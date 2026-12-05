@@ -17,16 +17,20 @@ import { formatDate } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
+import { SupportingAssetUpdateSheet } from '../../supporting-assets/components/supporting-asset-update-sheet';
 import { coveragePercent, rungTitle } from '../measured-controls-utils';
 import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
 import { MeasuredControlLevers } from './measured-control-levers';
 
 type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
 type CheckedAsset = MeasuredControl['unlinkedCheckedAssets'][number];
+type CarrierToExpose = MeasuredControl['carriersToExpose'][number];
 type ProposedRow = CheckedAsset & {
   id: string,
   /** The link to the scenario's data the asset has with no role, absent for an asset linked to no data. */
   unqualifiedLink?: { id: string, primaryAssetName: string },
+  /** The exposure of an asset carrying the data, which the reader sets. */
+  exposure?: CarrierToExpose['exposure'],
 };
 
 const verdictChip = (verdict: CheckedAsset['verdict']): ReactElement => {
@@ -37,20 +41,38 @@ const verdictChip = (verdict: CheckedAsset['verdict']): ReactElement => {
   }
 };
 
+const LinkCell: FunctionComponent<{ row: ProposedRow }> = ({ row }) => {
+  const { unqualifiedLink, exposure } = row;
+  if (exposure !== undefined) {
+    return exposure === 'unknown'
+      ? <span><Trans>Carries the data, exposure unknown</Trans></span>
+      : <span><Trans>Carries the data, not internet-facing</Trans></span>;
+  }
+  if (unqualifiedLink === undefined) {
+    return <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>None</Trans></Text>;
+  }
+  const primaryAssetName = unqualifiedLink.primaryAssetName;
+  return <span><Trans>{primaryAssetName}, role unknown</Trans></span>;
+};
+
 /**
- * The assets the scenario's data may travel through without counting: those linked to it with no
- * role, which the reader qualifies, then the tested internet-facing ones linked to no data at all.
+ * The assets the scenario's data travels through whose exposure the reader should set, then those
+ * it may travel through without counting: those linked to it with no role, which the reader
+ * qualifies, then the tested internet-facing ones linked to no data at all.
  */
 const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control: MeasuredControl }> = ({ riskScenarioId, control }) => {
   const [linking, setLinking] = useState<DataCarrierCandidate | null>(null);
+  const [exposing, setExposing] = useState<string | null>(null);
   const unnamedAsset = t`Unnamed asset`;
   const rows: Array<ProposedRow> = [
+    ...control.carriersToExpose.map((asset) => ({ ...asset, id: asset.supportingAssetId })),
     ...control.unqualifiedLinks.map(({ linkId, primaryAssetId: _primaryAssetId, primaryAssetName, ...asset }) =>
       ({ ...asset, id: linkId, unqualifiedLink: { id: linkId, primaryAssetName } })),
     ...control.unlinkedCheckedAssets.map((asset) => ({ ...asset, id: asset.supportingAssetId })),
   ];
   const shown = formatNumber(rows.length);
-  const total = formatNumber(control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount);
+  const totalCount = control.carriersToExpose.length + control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount;
+  const total = formatNumber(totalCount);
 
   const columns: Array<ColumnDefWithOptionsHeader<ProposedRow, unknown>> = [
     {
@@ -63,14 +85,7 @@ const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control:
       id: 'link',
       header: t`Link to the data`,
       size: 240,
-      cell: ({ row }): ReactElement => {
-        const { unqualifiedLink } = row.original;
-        if (unqualifiedLink === undefined) {
-          return <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>None</Trans></Text>;
-        }
-        const primaryAssetName = unqualifiedLink.primaryAssetName;
-        return <span><Trans>{primaryAssetName}, role unknown</Trans></span>;
-      },
+      cell: ({ row }): ReactElement => <LinkCell row={row.original} />,
     },
     {
       id: 'verdict',
@@ -89,8 +104,15 @@ const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control:
       header: '',
       size: 220,
       cell: ({ row }): ReactElement => {
-        const { supportingAssetId, unqualifiedLink } = row.original;
+        const { supportingAssetId, unqualifiedLink, exposure } = row.original;
         const name = assetNameText(row.original, unnamedAsset);
+        if (exposure !== undefined) {
+          return (
+            <Button type="button" priority="secondary" size="sm" onClick={() => setExposing(supportingAssetId)}>
+              <Trans>Set the exposure</Trans>
+            </Button>
+          );
+        }
         return (
           <Button
             type="button"
@@ -111,10 +133,17 @@ const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control:
       <Text variant="content-compact" className="text-default-secondary">
         <Trans>An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data.</Trans>
         {' '}
-        {control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount > rows.length && <Trans>{shown} of {total} assets, failing ones first.</Trans>}
+        {control.carriersToExpose.length > 0 && (
+          <>
+            <Trans>An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure.</Trans>
+            {' '}
+          </>
+        )}
+        {totalCount > rows.length && <Trans>{shown} of {total} assets, failing ones first.</Trans>}
       </Text>
       <DataPageLayout data={rows} columns={columns} isLoading={false} storageKey="riskScenarioProposedDataCarriers" enableSorting={false} />
       <LinkDataCarrierDrawer riskScenarioId={riskScenarioId} asset={linking} onClose={() => setLinking(null)} />
+      {exposing !== null && <SupportingAssetUpdateSheet supportingAssetId={exposing} open onClose={() => setExposing(null)} />}
     </div>
   );
 };
@@ -169,7 +198,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
       {!absent && levers !== undefined && (
         <MeasuredControlLevers levers={levers} ownFailed={control.failed - control.failingEndpoints} strengthRung={control.strengthRung} />
       )}
-      {(control.unqualifiedLinks.length > 0 || control.unlinkedCheckedAssets.length > 0) && <ProposedDataCarriers riskScenarioId={riskScenarioId} control={control} />}
+      {(control.carriersToExpose.length > 0 || control.unqualifiedLinks.length > 0 || control.unlinkedCheckedAssets.length > 0) && <ProposedDataCarriers riskScenarioId={riskScenarioId} control={control} />}
     </SectionCard>
   );
 };

@@ -93,6 +93,10 @@ msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 msgstr "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 
+#. placeholder {0}: data.unknownExposureCarriers
+msgid "{0, plural, one {# asset carrying the data has an unknown exposure, which counts as your CRQ settings say.} other {# assets carrying the data have an unknown exposure, which counts as your CRQ settings say.}}"
+msgstr "{0, plural, one {# asset carrying the data has an unknown exposure, which counts as your CRQ settings say.} other {# assets carrying the data have an unknown exposure, which counts as your CRQ settings say.}}"
+
 #. placeholder {0}: node.hiddenProviderCount
 #. placeholder {0}: organization.mappedAssetCount
 #. placeholder {0}: target?.assetCount ?? 0
@@ -2554,6 +2558,9 @@ msgstr "An assessment rates your organization against a framework, requirement b
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 
+msgid "An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure."
+msgstr "An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure."
+
 msgid "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
 msgstr "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
 
@@ -3596,6 +3603,12 @@ msgstr "Cards view"
 
 msgid "carried by the category, no finding and no test here"
 msgstr "carried by the category, no finding and no test here"
+
+msgid "Carries the data, exposure unknown"
+msgstr "Carries the data, exposure unknown"
+
+msgid "Carries the data, not internet-facing"
+msgstr "Carries the data, not internet-facing"
 
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Case-insensitive. A wildcard pattern matches the whole name."
@@ -8572,6 +8585,9 @@ msgstr "No ingested threat cites this CVE."
 msgid "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 msgstr "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 
+msgid "No internet-facing asset carries this scenario's data"
+msgstr "No internet-facing asset carries this scenario's data"
+
 msgid "No known category"
 msgstr "No known category"
 
@@ -9813,6 +9829,9 @@ msgstr "Outcome and targets"
 
 msgid "Outside the perimeter"
 msgstr "Outside the perimeter"
+
+msgid "Outside the perimeter, a harvest records the traffic of internet-facing assets only, so every attack is blocked and the loss reads zero."
+msgstr "Outside the perimeter, a harvest records the traffic of internet-facing assets only, so every attack is blocked and the loss reads zero."
 
 msgid "Outside tolerance"
 msgstr "Outside tolerance"
@@ -12097,6 +12116,12 @@ msgstr "Set of accounts granted the same access"
 
 msgid "Set of Kubernetes nodes managed together"
 msgstr "Set of Kubernetes nodes managed together"
+
+msgid "Set the exposure"
+msgstr "Set the exposure"
+
+msgid "Set the exposure of the assets carrying the data"
+msgstr "Set the exposure of the assets carrying the data"
 
 msgid "Set the risk scope threshold"
 msgstr "Set the risk scope threshold"

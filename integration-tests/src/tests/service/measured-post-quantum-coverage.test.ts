@@ -5,6 +5,7 @@ import {
   BusinessValueCategory_PersonalData,
   controlCapabilities,
   deriveSeedId,
+  riskScenarios,
 } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -31,7 +32,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
 
   const scoped = () => services.withOrigin(adminOrigin);
 
-  const createAsset = async (name: string, exposure: 'internet_facing' | 'internal' = 'internet_facing'): Promise<string> => {
+  const createAsset = async (name: string, exposure: 'internet_facing' | 'internal' | 'unknown' = 'internet_facing'): Promise<string> => {
     const id = uuidv7();
     await scoped().supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure, categoryId: 'host' });
     return id;
@@ -197,5 +198,34 @@ describe('the measured post-quantum coverage of a scenario', () => {
     expect(pqc.unlinkedCheckedAssets.map((asset) => [asset.supportingAssetId, asset.verdict])).toEqual([[vpn, 'failed'], [cdn, 'passed']]);
     expect(pqc.unlinkedCheckedAssets[0]?.checkedAt).toBeInstanceOf(Date);
     expect(pqc.unlinkedCheckedAssetCount).toBe(2);
+  });
+
+  it('should propose to set the exposure of the carriers nobody exposed, and say a harvest outside the perimeter reaches none', async () => {
+    const records = await createPrimaryAsset('Customer records');
+    const scenarioId = await createScenario(records);
+    const synced = await createAsset('synced front', 'unknown');
+    const internal = await createAsset('internal store', 'internal');
+    await link(synced, records, ['transmits']);
+    await link(internal, records, ['stores']);
+    await record([verdict(synced, 'passed', hoursAgo(1))]);
+
+    expect((await pqcOf(scenarioId)).carriersToExpose.map((asset) => [asset.supportingAssetId, asset.exposure])).toEqual([[synced, 'unknown']]);
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: false, unknownExposureCarriers: 1 });
+
+    await db.update(riskScenarios).set({ entryPath: 'outside_perimeter', framing: 'full_chain' }).where(eq(riskScenarios.id, scenarioId));
+
+    expect((await pqcOf(scenarioId)).carriersToExpose.map((asset) => asset.supportingAssetId).sort()).toEqual([internal, synced].sort());
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: true, unknownExposureCarriers: 1 });
+
+    await scoped().supportingAssets.updateSupportingAsset(synced, { exposure: 'internet_facing' });
+
+    expect((await pqcOf(scenarioId)).carriersToExpose).toEqual([]);
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: false, unknownExposureCarriers: 0 });
+  });
+
+  it('should say nothing of the harvest reach of a scenario of another outcome', async () => {
+    const records = await createPrimaryAsset('Customer records');
+
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(await createScenario(records, AttackOutcome_Ransomware))).toBeNull();
   });
 });
