@@ -209,15 +209,15 @@ export interface TlsPqcAssetVerdict {
 }
 
 /**
- * The verdict of the post-quantum control for one run on one OpenAEV asset it checked, `traces`
- * being the run's traces on that asset: failed when the run reports a key exchange defect on the
- * asset, passed otherwise. Its other defects (legacy protocol, no TLS 1.3, CA on P-256, key below
- * the transition floor) are misconfigurations that leave the verdict alone.
+ * The verdict of the post-quantum control for one run on one OpenAEV asset it reached, `traces`
+ * being the run's traces on that asset. Failed when the run reports a key exchange defect on the
+ * asset on any port, whatever its traces. Otherwise skipped when a trace says the asset was not
+ * tested or the run reports a port of it not checked, an unchecked port never reading protected.
+ * Passed otherwise. Its other defects (legacy protocol, no TLS 1.3, CA on P-256, key below the
+ * transition floor) are misconfigurations that leave the verdict alone.
  *
- * Whether the asset was checked comes from the check's own traces on it: executed or warning reads
- * checked, a skipped target or an error skipped. Without one it is deduced from the targeting, the
- * asset reading skipped when the run reports it not checked and no key exchange defect on another
- * of its ports.
+ * The source is the trace when the check left one on the asset, the deduction from the run's
+ * targets and findings otherwise.
  */
 export const tlsPqcVerdictOf = (
   run: TlsPqcInjectRun,
@@ -227,17 +227,15 @@ export const tlsPqcVerdictOf = (
   const kinds = run.findings
     .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
     .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value)?.kind ?? []);
-  const verdict = kinds.some((kind) => KEY_EXCHANGE_DEFECTS.has(kind)) ? 'failed' : 'passed';
-  if (traces.some(isCheckedTrace)) {
-    return { verdict, source: 'trace' };
+  const untested = traces.some(isUntestedTrace);
+  const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
+  if (kinds.some((kind) => KEY_EXCHANGE_DEFECTS.has(kind))) {
+    return { verdict: 'failed', source };
   }
-  if (traces.some(isUntestedTrace)) {
-    return { verdict: 'skipped', source: 'trace' };
+  if (untested || kinds.includes('not_checked')) {
+    return { verdict: 'skipped', source };
   }
-  if (verdict === 'passed' && kinds.includes('not_checked')) {
-    return { verdict: 'skipped', source: 'deduction' };
-  }
-  return { verdict, source: 'deduction' };
+  return { verdict: 'passed', source };
 };
 
 /** The scope a `tls-pqc` source is reported and enumerated under: the OpenAEV asset, since two folded onto one OpenCRQ asset are checked apart. */

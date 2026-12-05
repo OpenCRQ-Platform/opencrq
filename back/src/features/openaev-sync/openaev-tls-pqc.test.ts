@@ -231,9 +231,19 @@ describe('tlsPqcVerdictOf', () => {
       .toEqual({ verdict: 'passed', source: 'trace' });
   });
 
-  it('reads skipped from the trace of an asset with no target value or in error, over any finding', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid] }), 'asset-a', [skippedTrace])).toEqual({ verdict: 'skipped', source: 'trace' });
+  it('reads skipped from the trace of an asset with no target value or in error', () => {
+    expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [skippedTrace])).toEqual({ verdict: 'skipped', source: 'trace' });
     expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('ERROR', 'a.example: connection refused')])).toEqual({ verdict: 'skipped', source: 'trace' });
+  });
+
+  it('reads failed on a key exchange defect even when a trace says the asset was not tested', () => {
+    expect(tlsPqcVerdictOf(run({ findings: [noHybrid] }), 'asset-a', [trace('ERROR', 'a.example: connection reset')])).toEqual({ verdict: 'failed', source: 'trace' });
+    expect(tlsPqcVerdictOf(run({ findings: [handshakeFailed] }), 'asset-a', [skippedTrace])).toEqual({ verdict: 'failed', source: 'trace' });
+  });
+
+  it('never reads passed on an asset with a port not checked, whatever its trace', () => {
+    expect(tlsPqcVerdictOf(run({ findings: [notChecked] }), 'asset-a', [ready])).toEqual({ verdict: 'skipped', source: 'trace' });
+    expect(tlsPqcVerdictOf(run({ findings: [notChecked, ...otherDefects] }), 'asset-a', [notReady])).toEqual({ verdict: 'skipped', source: 'trace' });
   });
 
   it('deduces checked from the targeting when there is no trace, failed on a key exchange defect only', () => {
