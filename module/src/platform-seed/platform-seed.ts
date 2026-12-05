@@ -10,6 +10,7 @@ import { users } from '../modules/users/schema';
 import { BudgetReview_AcmeCorpRunningPeriod } from './data/ids';
 import { adminUser, seedUsers } from './data/users';
 import { recomputeEngineInputs } from './engine-inputs';
+import { priceHndlDemoScenarios } from './hndl-demo-runs';
 import { getPlatformSeeds, PLATFORM_SEED_PHASES } from './platform-seed-registry';
 import { readEngineReadings } from './seeders/crq-simulations-seeder';
 import './seeders';
@@ -18,6 +19,7 @@ export interface RunPlatformSeedOptions {
   adminEmail: string,
   adminPassword: string,
   largeEstate?: LargeEstateOptions | null,
+  hndlDemo?: boolean,
   xtmOneAccounts?: XtmOneSeedAccounts | null,
   /** The platform's load of the Default Threats dataset, run before the anchors are priced; none in tests. */
   loadDefaultThreats?: SeedDefaultThreatsLoad | null,
@@ -38,7 +40,16 @@ const seedPhase = async (
   const services = createServices([...allServiceDefinitions], tx);
   for (const seed of getPlatformSeeds(phase)) {
     console.log(`[platform-seed]   Seeding ${seed.name}...`);
-    await seed.fn({ db: tx, services, state, largeEstate: options.largeEstate ?? null, xtmOneAccounts: options.xtmOneAccounts ?? null, now, engineReadings });
+    await seed.fn({
+      db: tx,
+      services,
+      state,
+      largeEstate: options.largeEstate ?? null,
+      hndlDemo: options.hndlDemo ?? false,
+      xtmOneAccounts: options.xtmOneAccounts ?? null,
+      now,
+      engineReadings,
+    });
   }
 };
 
@@ -69,6 +80,10 @@ const seedHistory = async (db: DrizzleDB, options: RunPlatformSeedOptions, now: 
   await recomputeEngineInputs(services, now ?? new Date(), options.loadDefaultThreats ?? null);
   console.log('[platform-seed]   Pricing the simulated scenarios on the seeded estate...');
   const engineReadings = await readEngineReadings(db, services);
+  if (options.hndlDemo === true) {
+    console.log('[platform-seed]   Running the harvest now, decrypt later scenarios...');
+    await priceHndlDemoScenarios(services);
+  }
   await db.transaction(async (tx) => {
     await seedPhase(tx, 'history', options, now ?? await transactionClock(tx), engineReadings);
   });

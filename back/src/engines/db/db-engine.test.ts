@@ -50,6 +50,7 @@ vi.mock('../../config', () => ({
       enabled: true,
       admin: { email: 'admin@example.com', password: 'password' },
       large_estate: { enabled: false },
+      hndl_demo: { enabled: false },
     },
     initial_tenant: INITIAL_TENANT,
   }),

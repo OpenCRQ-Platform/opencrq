@@ -468,6 +468,25 @@ The sizes are yours to change: the profile is a set of numbers, not a flag, and 
 them holds its shape, so `{"assets": 10000, "findings": 30000, "mapped_assets": 3000}` gives a
 tenth of the park in seconds when the shape is what you need rather than the volume.
 
+### The harvest now, decrypt later demonstration
+
+A second profile, off by default, adds to the Acme tenant a risk scope, `Acme Bank Digital`, that
+shows every surface of the harvest now, decrypt later scenario: two primary assets with a sensitivity
+lifetime, the assets carrying their data with OpenAEV `tls-pqc` verdicts over two checks a few weeks
+apart and the misconfiguration findings of the failing ones, a supplier matched to a threat
+intelligence organization, the actors of the threat intelligence mirror, the post-quantum control
+declared, and three scenarios already priced by a full run each.
+
+```jsonc
+"platform_seed": {
+  "enabled": true,
+  "admin": { "email": "admin@example.com", "password": "Admin1234!" },
+  "hndl_demo": { "enabled": true }
+}
+```
+
+Like every profile, it is seeded on an empty database only: `yarn env:up --reset` after turning it on.
+
 ### Troubleshooting
 
 **"No container runtime found."** Docker Desktop or the Podman machine is not running. Start it and try again.
