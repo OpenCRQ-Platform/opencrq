@@ -249,6 +249,9 @@ const canonicalise = (source: AttackRunInputsSource): AttackRunInputsSource => (
     share: source.withoutInitialAccess.share,
     techniqueExternalIds: [...source.withoutInitialAccess.techniqueExternalIds].sort(compareCodePoints),
     ...(source.withoutInitialAccess.mode === undefined ? {} : { mode: source.withoutInitialAccess.mode }),
+    ...(source.withoutInitialAccess.endpointsOutsideEstate === undefined
+      ? {}
+      : { endpointsOutsideEstate: source.withoutInitialAccess.endpointsOutsideEstate }),
   },
   terminalTechniqueExternalIds: source.terminalTechniqueExternalIds === undefined
     ? undefined
