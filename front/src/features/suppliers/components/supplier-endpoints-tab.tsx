@@ -104,6 +104,7 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
       header: t`Category`,
       size: ENDPOINT_COLUMN_SIZES.category,
       accessorFn: (row) => getAssetCategoryLabel(row.categoryId),
+      cell: ({ row }): ReactElement => <CutText value={getAssetCategoryLabel(row.original.categoryId)} />,
     },
     {
       id: 'postQuantumVerdict',

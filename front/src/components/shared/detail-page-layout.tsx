@@ -21,12 +21,12 @@ export const DetailPageLayout: FunctionComponent<DetailPageLayoutProps> = ({ tit
           {titleLeading}
           <TooltipHintProvider>
             <TooltipHint hint={title}>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <Text as="h1" variant="title-md" className="truncate">{title}</Text>
               </div>
             </TooltipHint>
           </TooltipHintProvider>
-          {titleMeta && <div className="flex min-w-0 shrink items-center gap-2">{titleMeta}</div>}
+          {titleMeta && <div className="flex shrink-0 items-center gap-2">{titleMeta}</div>}
         </div>
         {actions && <div className="shrink-0">{actions}</div>}
       </div>
