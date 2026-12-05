@@ -1878,6 +1878,9 @@ msgstr "Un groupe formellement organisé avec un leader, généralement motivé 
 msgid "A function or a data set a regulator with fining power supervises: essential or important entities under NIS2, DORA, CER, telecom, energy or health regulators, export-controlled or defence technical data. Tick it together with the resource it regulates."
 msgstr "Une fonction ou un ensemble de données supervisé par un régulateur disposant d'un pouvoir de sanction : entités essentielles ou importantes au titre de NIS2, DORA, CER, régulateurs des télécoms, de l'énergie ou de la santé, données techniques sous contrôle à l'exportation ou de défense. À cocher avec la ressource qu'elle réglemente."
 
+msgid "A harvest that succeeds is never detected, so no incident base rate exists for it."
+msgstr "Une capture réussie n'est jamais détectée : aucun taux de base d'incidents n'existe pour elle."
+
 msgid "A high worst finding, or a breadth lifting a medium one into this band."
 msgstr "Un pire finding élevé, ou une largeur qui y porte un pire finding moyen."
 
@@ -12503,6 +12506,9 @@ msgstr "Fenêtre temporelle du taux de réussite"
 msgid "Suggested for this outcome"
 msgstr "Suggérés pour cette issue d'attaque"
 
+msgid "Suggested from this risk scope's {outcomeName} frequency. {reason}"
+msgstr "Suggérée d'après la fréquence {outcomeName} de ce périmètre de risque. {reason}"
+
 msgid "Suggested scenarios"
 msgstr "Scénarios suggérés"
 
@@ -13941,6 +13947,9 @@ msgstr "Ce scénario de risque a été supprimé ou n'est plus accessible."
 
 msgid "This risk scope could not be found."
 msgstr "Ce périmètre de risque est introuvable."
+
+msgid "This risk scope has no {outcomeName} frequency to suggest: enter the frequency by hand. {reason}"
+msgstr "Ce périmètre de risque n'a aucune fréquence {outcomeName} à suggérer : saisissez la fréquence à la main. {reason}"
 
 msgid "This risk scope has not answered the financial questionnaire yet."
 msgstr "Ce périmètre de risque n'a pas encore répondu au questionnaire financier."
