@@ -168,6 +168,16 @@ describe('the paths around the door', () => {
     expect(compileAttackRunLaw(internalOnly).unplayableObstacleKeys).toEqual(['outside_perimeter']);
   });
 
+  it('records the traffic to the endpoints outside the estate receiving the data, with no data holder exposed', () => {
+    const toSupplier = (endpointsOutsideEstate: number) => law({
+      door: CLOSED_DOOR,
+      withoutInitialAccess: { key: 'outside_perimeter', share: 1, techniqueExternalIds: HARVEST, mode: 'uncontested', endpointsOutsideEstate },
+    });
+    expect(evaluate(toSupplier(1)).outcomes.impactUndetected).toBe(1);
+    expect(compileAttackRunLaw(toSupplier(1)).unplayableObstacleKeys).toEqual([]);
+    expect(impact(evaluate(toSupplier(0)))).toBe(0);
+  });
+
   it('takes the capture as given with the access to the traffic assumed, whatever the estate holds', () => {
     const assumed = law({
       door: CLOSED_DOOR,

@@ -11,6 +11,7 @@ import {
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
 import { eq, like } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
@@ -90,6 +91,35 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     expect(exposed.vulnerability.mean).toBe(1);
     expect(exposed.outcomes.impactUndetected).toBe(1);
     expect(exposed.paths.withoutInitialAccess).toBe(1);
+  });
+
+  it('should record the traffic to a supplier endpoint receiving the data outside the perimeter', async () => {
+    const scoped = services.withOrigin(adminOrigin);
+    const serviceAccountId = uuidv7();
+    await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'OpenAEV bot' });
+    await scoped.integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const connectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
+    const idMap = await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).supportingAssets.bulkUpsertAssets([{
+      sourceAssetId: 'oaev-payroll-api',
+      categoryId: 'host',
+      connectorId,
+      source: 'openaev',
+      name: 'api.payroll.example',
+      properties: { family: 'machine', hostname: 'api.payroll.example' },
+    }]);
+    const endpointId = idMap.get('oaev-payroll-api')!;
+    const supplierId = uuidv7();
+    await scoped.suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped.suppliers.setSupplierEndpoints(supplierId, [endpointId]);
+    await setScenario({ entryPath: 'outside_perimeter' });
+    expect((await run()).vulnerability.mean).toBe(0);
+
+    await scoped.assetDependencies.createSupportToPrimaryLinks([
+      { id: uuidv7(), supportingAssetId: endpointId, primaryAssetId: scenario.primaryAssetId, roles: ['transmits'] },
+    ]);
+    const result = await run();
+    expect(result.vulnerability.mean).toBe(1);
+    expect(result.actors.flatMap((actor) => actor.unplayableObstacleKeys)).toEqual([]);
   });
 
   it('should take the capture as given with the access to the traffic assumed', async () => {

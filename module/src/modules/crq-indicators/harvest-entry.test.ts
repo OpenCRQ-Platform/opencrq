@@ -24,6 +24,15 @@ describe('harvestEntryOf', () => {
     });
   });
 
+  it('counts the supplier endpoints receiving the data on the path outside the perimeter alone', () => {
+    expect(harvestEntryOf({ entryPath: 'outside_perimeter', framing: 'full_chain', initialAccessTechniqueExternalId: null }, HARVEST, 2)).toEqual({
+      withoutInitialAccess: { key: 'outside_perimeter', share: 1, techniqueExternalIds: HARVEST, mode: 'uncontested', endpointsOutsideEstate: 2 },
+    });
+    expect(harvestEntryOf({ entryPath: 'already_inside', framing: 'full_chain', initialAccessTechniqueExternalId: null }, HARVEST, 2)).toEqual({
+      withoutInitialAccess: { key: 'already_inside', share: 1, techniqueExternalIds: HARVEST, mode: 'held_foothold' },
+    });
+  });
+
   it('takes the capture as given with the access to the traffic assumed, whatever the entry path', () => {
     for (const entryPath of ['any_initial_access', 'already_inside', 'outside_perimeter'] as const) {
       expect(harvestEntryOf({ entryPath, framing: 'access_assumed', initialAccessTechniqueExternalId: null }, HARVEST)).toEqual({

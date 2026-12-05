@@ -52,6 +52,7 @@ import { countriesService } from '../countries';
 import { sectorsService } from '../sectors';
 import { budgetReviewsService } from '../budget-reviews/service';
 import { declaredEstateService } from '../declared-estate/service';
+import { suppliersService } from '../suppliers/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
@@ -951,6 +952,7 @@ interface EngineDeps {
   cwe: ExtractPublicFromDef<typeof cweService>,
   budgetReviews: ExtractPublicFromDef<typeof budgetReviewsService>,
   declaredEstate: ExtractPublicFromDef<typeof declaredEstateService>,
+  suppliers: ExtractPublicFromDef<typeof suppliersService>,
 }
 
 export interface ScenarioPricingPass {
@@ -1154,7 +1156,12 @@ const runAttackRunEngine = async (
   if (harvestTechniqueExternalIds?.length === 0) {
     throw new NonRetryableError('Cannot run the attack run engine: the attack outcome ends on a harvest step with no technique');
   }
-  const harvestEntry = harvestTechniqueExternalIds === null ? null : harvestEntryOf(scenario, harvestTechniqueExternalIds);
+  const supplierEndpoints = harvestTechniqueExternalIds !== null && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
+    ? new Set((await Promise.all(primaryAssetIds.map((primaryAssetId) => deps.suppliers.getSupplierEndpointsOfPrimaryAsset(primaryAssetId))))
+      .flat()
+      .map((endpoint) => endpoint.supportingAssetId)).size
+    : 0;
+  const harvestEntry = harvestTechniqueExternalIds === null ? null : harvestEntryOf(scenario, harvestTechniqueExternalIds, supplierEndpoints);
   const withoutInitialAccess = harvestEntry === null ? withoutInitialAccessOf(catalogOutcomeId) : harvestEntry.withoutInitialAccess;
   const harvestTargetRoles = harvestTechniqueExternalIds === null ? undefined : HARVEST_TARGET_LINK_ROLES;
   const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques, [
@@ -1361,6 +1368,7 @@ export const crqIndicatorsService = defineService(
   countriesService,
   budgetReviewsService,
   declaredEstateService,
+  suppliersService,
 ]).implement({
   getScenariosPricedAgainstCapabilities: async (
     { repo, deps },

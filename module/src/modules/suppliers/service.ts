@@ -167,7 +167,6 @@ export const suppliersService = defineService(
   },
 
   /** The supplier endpoints a harvest now, decrypt later scenario on the primary asset counts outside the perimeter. */
-  // eslint-disable-next-line app/no-unused-service-method -- the harvest now, decrypt later outcome reads it, and ships after the suppliers
   getSupplierEndpointsOfPrimaryAsset: async ({ repo }, primaryAssetId: string): Promise<Array<SupplierEndpointOfPrimaryAsset>> =>
     await repo.findSupplierEndpointsOfPrimaryAsset(primaryAssetId),
 });

@@ -73,6 +73,11 @@ export interface AttackRunWithoutInitialAccess {
   readonly techniqueExternalIds: ReadonlyArray<string>,
   /** `one_attempt` when absent. */
   readonly mode?: AroundDoorMode,
+  /**
+   * Assets outside the estate the path records the data on, a supplier's endpoints: an `uncontested`
+   * path clears on them as on an eligible group of the estate. None when absent.
+   */
+  readonly endpointsOutsideEstate?: number,
 }
 
 /** The path key whose obstacle plays only on assets reachable from the Internet, whatever the technique. */
@@ -373,6 +378,8 @@ export interface CompiledAttackRunLaw {
       readonly share: number,
       readonly key: string,
       readonly mode: AroundDoorMode,
+      /** Whether the path finds nothing to play on, in the estate or outside it. */
+      readonly unplayable: boolean,
     } | null,
   },
 }
@@ -617,11 +624,14 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
           terminal.tacticExternalIds.includes(tacticExternalId)
           && isActionPlayable(terminal.stateBefore, tacticExternalId, technique.externalId)
         ))));
+    const obstacle = compileObstacle(terminal, stepTechniques(admitted, playableOnPathGroup), playableOnPathGroup);
+    const mode = declared.mode ?? 'one_attempt';
     return {
-      obstacle: compileObstacle(terminal, stepTechniques(admitted, playableOnPathGroup), playableOnPathGroup),
+      obstacle,
       share: declared.share,
       key: declared.key,
-      mode: declared.mode ?? 'one_attempt',
+      mode,
+      unplayable: mode === 'given' ? false : obstacle.unplayable && !(mode === 'uncontested' && (declared.endpointsOutsideEstate ?? 0) > 0),
     };
   })();
 
@@ -776,7 +786,7 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       ...(withoutInitialAccess !== null && withoutInitialAccess.share >= 1
         ? []
         : obstacles.filter((obstacle) => obstacle.unplayable).map((obstacle) => obstacle.key)),
-      ...(withoutInitialAccess?.obstacle.unplayable && withoutInitialAccess.mode !== 'given' ? [withoutInitialAccess.key] : []),
+      ...(withoutInitialAccess?.unplayable ? [withoutInitialAccess.key] : []),
     ],
     chains: { direct, withoutInitialAccess },
   };

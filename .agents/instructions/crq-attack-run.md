@@ -571,7 +571,7 @@ harvest reads (`harvestEntryOf`, `crq-indicators/harvest-entry.ts`):
 | any initial access (default), full chain (default) | the door, then the step |
 | a chosen initial access | the door plays that technique alone, at the parent grain, held by the class or not (`doorTechniqueExternalIds`) |
 | already inside | `already_inside`, share 1, `held_foothold`: the step alone, with the visits of an obstacle after the door, contested |
-| outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting), and no control contests it |
+| outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting) or a supplier endpoint receives the data (`getSupplierEndpointsOfPrimaryAsset`, `transmits` or `stores`, counted as `endpointsOutsideEstate`), and no control contests it |
 | access to the traffic assumed, whatever the entry path | `access_assumed`, share 1, `given`: the capture succeeds, unseen, whatever the estate holds |
 
 The path key `outside_perimeter` asks an exposed group of every technique it plays, which is what

@@ -1398,7 +1398,7 @@ const evaluate = (
       case 'given':
         return REACHED_UNSEEN;
       case 'uncontested':
-        return around.obstacle.unplayable ? NOT_REACHED : REACHED_UNSEEN;
+        return around.unplayable ? NOT_REACHED : REACHED_UNSEEN;
       case 'one_attempt':
       case 'held_foothold':
         return foldChain(

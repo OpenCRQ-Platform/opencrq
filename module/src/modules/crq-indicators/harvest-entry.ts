@@ -18,12 +18,23 @@ export interface HarvestEntry {
 
 /**
  * How the attacks of a scenario ending on a harvest reach it. With the access to the traffic assumed,
- * the capture is given whatever the entry path. Outside the perimeter, traffic is recorded on the wire
- * and nothing of the estate contests it. Already inside, the attacker starts from a foothold.
+ * the capture is given whatever the entry path. Outside the perimeter, traffic is recorded on the wire,
+ * to the estate's exposed data holders and to the supplier endpoints receiving the data alike, and
+ * nothing of the estate contests it. Already inside, the attacker starts from a foothold.
  */
-export const harvestEntryOf = (choice: HarvestEntryChoice, harvestTechniqueExternalIds: ReadonlyArray<string>): HarvestEntry => {
+export const harvestEntryOf = (
+  choice: HarvestEntryChoice,
+  harvestTechniqueExternalIds: ReadonlyArray<string>,
+  supplierEndpoints = 0,
+): HarvestEntry => {
   const around = (key: AttackRunWithoutInitialAccess['key'], mode: AttackRunWithoutInitialAccess['mode']): HarvestEntry => ({
-    withoutInitialAccess: { key, share: 1, techniqueExternalIds: harvestTechniqueExternalIds, mode },
+    withoutInitialAccess: {
+      key,
+      share: 1,
+      techniqueExternalIds: harvestTechniqueExternalIds,
+      mode,
+      ...(mode === 'uncontested' && supplierEndpoints > 0 ? { endpointsOutsideEstate: supplierEndpoints } : {}),
+    },
   });
   if (choice.framing === 'access_assumed') {
     return around('access_assumed', 'given');
