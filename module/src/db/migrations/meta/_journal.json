@@ -244,6 +244,13 @@
       "when": 1796440379419,
       "tag": "0034_openaev_check_verdicts",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796441416077,
+      "tag": "0035_suppliers",
+      "breakpoints": true
     }
   ],
   "version": "7",
