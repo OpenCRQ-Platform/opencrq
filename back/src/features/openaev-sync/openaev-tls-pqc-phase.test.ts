@@ -401,6 +401,19 @@ describe('the verdicts of syncTlsPqcChecks', () => {
     expect(result.goneInjects).toBe(1);
   });
 
+  it('marks only the injects OpenAEV answered 404 for when it fails to answer for others, and goes on', async () => {
+    mocks.listLiveCheckInjects.mockResolvedValue(['inject-relaunched', 'inject-unanswered']);
+    mocks.injectExists.mockImplementation((_tenantId: string, injectId: string) => (injectId === 'inject-unanswered'
+      ? Promise.reject(new Error('OpenAEV error (503)'))
+      : Promise.resolve(false)));
+
+    const result = await sync();
+
+    expect(mocks.markCheckInjectsGone).toHaveBeenCalledWith({ connectorId: 'connector-1', injectIds: ['inject-relaunched'] });
+    expect(result.goneInjects).toBe(1);
+    expect(mocks.saveTlsPqcCursor).toHaveBeenCalledOnce();
+  });
+
   it('marks nothing gone when the reading is cut short', async () => {
     const controller = new AbortController();
     mocks.listLiveCheckInjects.mockResolvedValue(['inject-relaunched']);

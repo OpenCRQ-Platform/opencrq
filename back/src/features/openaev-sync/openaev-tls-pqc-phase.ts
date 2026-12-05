@@ -222,11 +222,19 @@ const markGoneInjects = async (params: {
   const { client, svc, connectorId, openaevTenantId, read, signal } = params;
   const candidates = (await svc.openaevConnector.listLiveCheckInjects({ connectorId, openaevTenantId })).filter((injectId) => !read.has(injectId));
   const gone: Array<string> = [];
+  let unanswered = 0;
   await mapWithConcurrency(candidates, FETCH_CONCURRENCY, async (injectId) => {
-    if (!await client.injectExists(openaevTenantId, injectId)) {
-      gone.push(injectId);
+    try {
+      if (!await client.injectExists(openaevTenantId, injectId)) {
+        gone.push(injectId);
+      }
+    } catch {
+      unanswered++;
     }
   }, signal);
+  if (unanswered > 0) {
+    logWarn('OpenAEV did not say whether some tls-pqc injects still exist, they are checked again at the next sync', { openaevTenantId, injects: unanswered });
+  }
   if (signal.aborted) {
     return 0;
   }

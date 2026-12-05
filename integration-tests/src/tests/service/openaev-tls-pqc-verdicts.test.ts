@@ -349,6 +349,23 @@ describe('OpenAEV tls-pqc verdicts', () => {
     expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, openaevTenantId: 'oaev-tenant' })]);
   });
 
+  it('names the OpenAEV tenant of the source first seen on a finding of an asset two OpenAEV tenants report', async () => {
+    await services.withOrigin(connectorOrigin).openaevConnector.upsertAssets({
+      connectorId,
+      assets: [{ sourceAssetId: 'oaev-portal-elsewhere', openaevTenantId: 'oaev-other-tenant', needsDescriptionFetch: false, isEndpoint: true }],
+    });
+    await db.insert(supportingAssetSources).values([
+      { id: uuidv7(), tenantId, supportingAssetId: portalId, connectorId, sourceAssetId: 'oaev-portal', reportedCategoryId: 'host', firstSeenAt: hoursAgo(2) },
+      { id: uuidv7(), tenantId, supportingAssetId: portalId, connectorId, sourceAssetId: 'oaev-portal-elsewhere', reportedCategoryId: 'host', firstSeenAt: hoursAgo(48) },
+    ]);
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], LEGACY_TLS10)])]));
+
+    const [misconfiguration] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, portalId), isNotNull(assetEvidence.misconfigurationKind)));
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(misconfiguration.id);
+    expect(detail?.sources).toEqual([expect.objectContaining({ openaevTenantId: 'oaev-other-tenant' })]);
+  });
+
   it('shows a verdict to its own tenant only', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] })]));
     const other = await createTenantWithAdmin(services);
