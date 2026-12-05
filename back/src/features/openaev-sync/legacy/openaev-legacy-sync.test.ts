@@ -48,7 +48,7 @@ const mocks = {
   searchFindings: vi.fn(),
   buildTenantInventory: vi.fn(),
   syncTenantDescriptions: vi.fn(),
-  syncTenantMisconfigurations: vi.fn(),
+  syncTenantTlsPqcChecks: vi.fn(),
   updateProgress: vi.fn(),
   saveStateSnapshot: vi.fn(),
 };
@@ -102,7 +102,7 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
   openaevTenants: [TENANT_1],
   buildTenantInventory: mocks.buildTenantInventory,
   syncTenantDescriptions: mocks.syncTenantDescriptions,
-  syncTenantMisconfigurations: mocks.syncTenantMisconfigurations,
+  syncTenantTlsPqcChecks: mocks.syncTenantTlsPqcChecks,
   ...overrides,
 });
 
@@ -171,7 +171,7 @@ describe('runLegacySync', () => {
     mocks.searchFindings.mockResolvedValue(page([]));
     mocks.buildTenantInventory.mockResolvedValue(new Map([['asset-openaev-1', 'sa-uuid-1']]));
     mocks.syncTenantDescriptions.mockResolvedValue({ calls: 0 });
-    mocks.syncTenantMisconfigurations.mockResolvedValue(undefined);
+    mocks.syncTenantTlsPqcChecks.mockResolvedValue(undefined);
     mocks.updateProgress.mockResolvedValue(undefined);
     mocks.saveStateSnapshot.mockResolvedValue(undefined);
   });
@@ -764,7 +764,7 @@ describe('runLegacySync', () => {
     it('reads each OpenAEV tenant against its own asset map, before the completion is recorded', async () => {
       const order: Array<string> = [];
       mocks.buildTenantInventory.mockImplementation((openaevTenantId: string) => Promise.resolve(new Map([[`asset-${openaevTenantId}`, `sa-${openaevTenantId}`]])));
-      mocks.syncTenantMisconfigurations.mockImplementation((openaevTenantId: string) => {
+      mocks.syncTenantTlsPqcChecks.mockImplementation((openaevTenantId: string) => {
         order.push(`misconfigurations:${openaevTenantId}`);
         return Promise.resolve();
       });
@@ -775,7 +775,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps({ openaevTenants: [TENANT_1, TENANT_2] }));
 
-      expect(mocks.syncTenantMisconfigurations.mock.calls).toEqual([
+      expect(mocks.syncTenantTlsPqcChecks.mock.calls).toEqual([
         ['oa-tenant-1', new Map([['asset-oa-tenant-1', 'sa-oa-tenant-1']])],
         ['oa-tenant-2', new Map([['asset-oa-tenant-2', 'sa-oa-tenant-2']])],
       ]);

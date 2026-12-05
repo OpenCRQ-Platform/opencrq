@@ -225,9 +225,9 @@ vi.mock('./openaev-retirement', () => ({
 vi.mock('./legacy/openaev-legacy-client', () => ({ createOpenaevLegacyClient: mockCreateOpenaevLegacyClient }));
 vi.mock('./legacy/openaev-legacy-sync', () => ({ runLegacySync: mockRunLegacySync }));
 
-const { mockSyncTlsPqcMisconfigurations } = vi.hoisted(() => ({ mockSyncTlsPqcMisconfigurations: vi.fn() }));
+const { mockSyncTlsPqcChecks } = vi.hoisted(() => ({ mockSyncTlsPqcChecks: vi.fn() }));
 vi.mock('./openaev-tls-pqc-client', () => ({ createOpenaevTlsPqcClient: () => ({}) }));
-vi.mock('./openaev-tls-pqc-phase', () => ({ syncTlsPqcMisconfigurations: mockSyncTlsPqcMisconfigurations }));
+vi.mock('./openaev-tls-pqc-phase', () => ({ syncTlsPqcChecks: mockSyncTlsPqcChecks }));
 
 const {
   mockListTenants,
@@ -386,7 +386,7 @@ describe('openaevSyncHandler', () => {
     mockCreateOpenaevLegacyClient.mockReturnValue({ probeSnapshotExport: mockProbeSnapshotExport });
     mockProbeSnapshotExport.mockResolvedValue('available');
     mockRunLegacySync.mockResolvedValue(undefined);
-    mockSyncTlsPqcMisconfigurations.mockResolvedValue({ written: 0, assets: 0 });
+    mockSyncTlsPqcChecks.mockResolvedValue({ written: 0, assets: 0 });
     mockGetReportedOverviewFields.mockResolvedValue(new Map());
     mockRetireAttackEvidence.mockResolvedValue(0);
     mockRetireCveEvidence.mockResolvedValue(0);
@@ -1529,7 +1529,7 @@ describe('openaevSyncHandler', () => {
         order.push('observations');
         return Promise.resolve(noFullWalk);
       });
-      mockSyncTlsPqcMisconfigurations.mockImplementationOnce(() => {
+      mockSyncTlsPqcChecks.mockImplementationOnce(() => {
         order.push('misconfigurations');
         return Promise.resolve({ written: 0, assets: 0 });
       });
@@ -1537,7 +1537,7 @@ describe('openaevSyncHandler', () => {
       await openaevSyncHandler(makeCtx());
 
       expect(order).toEqual(['observations', 'misconfigurations']);
-      expect(mockSyncTlsPqcMisconfigurations.mock.calls[0][0]).toMatchObject({
+      expect(mockSyncTlsPqcChecks.mock.calls[0][0]).toMatchObject({
         connectorId: 'connector-id-abc',
         openaevTenantId: 'oa-tenant-1',
         assetIdMap: new Map([['asset-openaev-1', 'sa-uuid-1']]),
@@ -1545,7 +1545,7 @@ describe('openaevSyncHandler', () => {
     });
 
     it('lets the run go on when the checks cannot be read', async () => {
-      mockSyncTlsPqcMisconfigurations.mockRejectedValueOnce(new Error('OpenAEV auth error (403)'));
+      mockSyncTlsPqcChecks.mockRejectedValueOnce(new Error('OpenAEV auth error (403)'));
 
       await openaevSyncHandler(makeCtx());
 
@@ -1557,9 +1557,9 @@ describe('openaevSyncHandler', () => {
 
       await openaevSyncHandler(makeCtx());
       const legacyDeps: LegacySyncDeps = mockRunLegacySync.mock.calls[0][0];
-      await legacyDeps.syncTenantMisconfigurations('oa-tenant-9', new Map([['asset-9', 'sa-9']]));
+      await legacyDeps.syncTenantTlsPqcChecks('oa-tenant-9', new Map([['asset-9', 'sa-9']]));
 
-      expect(mockSyncTlsPqcMisconfigurations).toHaveBeenCalledWith(expect.objectContaining({ openaevTenantId: 'oa-tenant-9', assetIdMap: new Map([['asset-9', 'sa-9']]) }));
+      expect(mockSyncTlsPqcChecks).toHaveBeenCalledWith(expect.objectContaining({ openaevTenantId: 'oa-tenant-9', assetIdMap: new Map([['asset-9', 'sa-9']]) }));
     });
   });
 

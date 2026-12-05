@@ -1,8 +1,19 @@
 import { newError } from '@app/utils';
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
-import type { OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName, OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import { defineRepository } from '../../registry';
-import { isOpenaevSnapshotStream, OPENAEV_STREAMS, openaevAssets, openaevAttackObservations, openaevScanMeasurements, openaevSyncStreams, TLS_PQC_STREAM } from './schema';
+import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
+import {
+  isOpenaevSnapshotStream,
+  OPENAEV_STREAMS,
+  openaevAssets,
+  openaevAttackObservations,
+  openaevCheckVerdicts,
+  openaevScanMeasurements,
+  openaevSyncStreams,
+  TLS_PQC_STREAM,
+} from './schema';
 
 export interface StreamKey {
   connectorId: string,
@@ -75,6 +86,27 @@ export interface OpenaevAssetInput {
 export interface StoredPostureCounts {
   success: number,
   failed: number,
+}
+
+/** The verdict of one finished check inject on one OpenAEV asset, as the sync writes it. */
+export interface CheckVerdictInput {
+  supportingAssetId: string,
+  openaevAssetId: string,
+  checkName: OpenaevCheckName,
+  injectId: string,
+  simulationId: string | null,
+  verdict: CheckVerdict,
+  source: CheckVerdictSource,
+  checkedAt: Date,
+}
+
+/** An asset's current verdict for one check, across the OpenAEV assets folded onto it. */
+export interface LatestCheckVerdict {
+  verdict: CheckVerdict,
+  source: CheckVerdictSource,
+  checkedAt: Date,
+  injectId: string,
+  simulationId: string | null,
 }
 
 const streamKeyMatches = (key: StreamKey) => and(
@@ -463,6 +495,58 @@ export const openaevConnectorRepository = defineRepository({
     return row ?? null;
   },
 
+  /** One row per (OpenAEV asset, check, inject); a deduction never replaces a trace's verdict. */
+  upsertCheckVerdictRows: async (
+    { db }, tenantId: string, connectorId: string, rows: ReadonlyArray<CheckVerdictInput>,
+  ): Promise<void> => {
+    // A statement cannot touch the same conflict key twice.
+    const byKey = new Map<string, CheckVerdictInput>();
+    for (const row of rows) {
+      const key = `${row.openaevAssetId}\u0000${row.checkName}\u0000${row.injectId}`;
+      if (byKey.get(key)?.source !== 'trace') {
+        byKey.set(key, row);
+      }
+    }
+    const set = {
+      supportingAssetId: sql`excluded.supporting_asset_id`,
+      simulationId: sql`excluded.simulation_id`,
+      verdict: sql`excluded.verdict`,
+      source: sql`excluded.source`,
+      checkedAt: sql`excluded.checked_at`,
+    };
+    for (const chunk of chunked([...byKey.values()], UPSERT_CHUNK_SIZE)) {
+      await db.insert(openaevCheckVerdicts)
+        .values(chunk.map((row) => ({ ...row, id: uuidv7(), tenantId, connectorId })))
+        .onConflictDoUpdate({
+          target: [openaevCheckVerdicts.connectorId, openaevCheckVerdicts.openaevAssetId, openaevCheckVerdicts.checkName, openaevCheckVerdicts.injectId],
+          set: { ...set, updatedAt: updatedAtOnDataChange(openaevCheckVerdicts, set) },
+          setWhere: and(
+            or(sql`excluded.source = 'trace'`, eq(openaevCheckVerdicts.source, 'deduction')),
+            valuesChange(openaevCheckVerdicts, set),
+          ),
+        });
+    }
+  },
+
+  findLatestCheckVerdict: async (
+    { db, views }, supportingAssetId: string, checkName: OpenaevCheckName,
+  ): Promise<LatestCheckVerdict | null> => {
+    const verdicts = views.openaevCheckVerdicts;
+    const [row] = await db
+      .select({
+        verdict: verdicts.verdict,
+        source: verdicts.source,
+        checkedAt: verdicts.checkedAt,
+        injectId: verdicts.injectId,
+        simulationId: verdicts.simulationId,
+      })
+      .from(verdicts)
+      .where(and(eq(verdicts.supportingAssetId, supportingAssetId), eq(verdicts.checkName, checkName)))
+      .orderBy(desc(verdicts.checkedAt), desc(verdicts.id))
+      .limit(1);
+    return row ?? null;
+  },
+
   countScanCoverage: async (
     { db, views }, recentSince: Date,
   ): Promise<ScanCoverageCounts> => {
@@ -543,5 +627,6 @@ export const openaevConnectorRepository = defineRepository({
     await db.delete(openaevAttackObservations).where(eq(openaevAttackObservations.connectorId, connectorId));
     await db.delete(openaevAssets).where(eq(openaevAssets.connectorId, connectorId));
     await db.delete(openaevScanMeasurements).where(eq(openaevScanMeasurements.connectorId, connectorId));
+    await db.delete(openaevCheckVerdicts).where(eq(openaevCheckVerdicts.connectorId, connectorId));
   },
 });

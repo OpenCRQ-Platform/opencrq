@@ -237,6 +237,13 @@
       "when": 1796438893629,
       "tag": "0033_misconfiguration_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796440379419,
+      "tag": "0034_openaev_check_verdicts",
+      "breakpoints": true
     }
   ],
   "version": "7",
