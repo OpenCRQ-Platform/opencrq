@@ -82,8 +82,26 @@ describe('PriorityMisconfigurationsCard', () => {
     expect(await screen.findByText('Confidentiality: Very High')).toBeTruthy();
     expect(screen.getByText('Sensitive for 30 years')).toBeTruthy();
     expect(screen.getByText('In 2 harvest scenarios')).toBeTruthy();
-    expect(screen.getByText('1 of 2 failing assets: a share of the Post-quantum cryptography lever.')).toBeTruthy();
+    expect(screen.getByText(/^≈1\/2 of .\$200K$/)).toBeTruthy();
     expect(screen.queryByText('Ask the supplier')).toBeNull();
+  });
+
+  it('should name once the lever every row divides, rather than leave the reader to add the shares', async () => {
+    renderCard({
+      aleMean: 1_000_000,
+      findings: [finding, { ...finding, id: '00000000-0000-0000-0000-0000000000f2', supportingAssetId: '00000000-0000-0000-0000-0000000000b3', name: 'Gateway' }],
+      suppliers: [],
+    });
+
+    expect(await screen.findByText(/^Fixing all 2 failing assets: .\$200K\. Each fix is about 1\/2 of that, and the shares do not add up exactly\.$/)).toBeTruthy();
+    expect(screen.getAllByText(/^≈1\/2 of .\$200K$/)).toHaveLength(2);
+  });
+
+  it('should name no common lever over a single row', async () => {
+    renderCard({ aleMean: 1_000_000, findings: [finding], suppliers: [] });
+
+    expect(await screen.findByText('Portal')).toBeTruthy();
+    expect(screen.queryByText(/^Fixing all/)).toBeNull();
   });
 
   it('should list a supplier\'s failing endpoints apart, with the gain if the supplier fixed them', async () => {

@@ -10,7 +10,6 @@ import { useTRPC } from '../../../../lib';
 import { cn } from '../../../../utils';
 import { useCapabilityScopePosture } from '../hooks/use-scope-posture';
 import { AssessmentProvenanceLine } from '../ui/assessment-provenance-line';
-import { MeasuredControlTestsNote } from './measured-control-tests-note';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthLabel } from '../ui/strength-label';
 import {
@@ -23,6 +22,7 @@ import {
 import { assessmentSourceNames, assumedLevelOf, isUnfed, tenantAssessmentProvenance, writerProvenance } from '../utils/assessment-axes-utils';
 import { computeSoloEffectiveness, effectivenessGrid, formatEffectivenessPercent } from '../utils/capability-effectiveness';
 import { isNotDeployedOnScope, isScopeDeclared } from '../utils/scope-posture-utils';
+import { MeasuredControlTestsNote } from './measured-control-tests-note';
 
 type ShownPosture = {
   strengthRung: StrengthRung,

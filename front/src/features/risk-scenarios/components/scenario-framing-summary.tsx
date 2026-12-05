@@ -6,7 +6,6 @@ import type { FunctionComponent } from 'react';
 import { useTRPC } from '../../../lib';
 import { entryPathLabel, scenarioFramingNames } from './scenario-entry-names';
 
-/** The question a framing's figures answer, so a reader knows which one to quote for what. */
 const framingQuestion = (framing: ScenarioFraming): string => {
   switch (framing) {
     case 'access_assumed':

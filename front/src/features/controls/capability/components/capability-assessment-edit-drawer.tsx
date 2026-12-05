@@ -16,12 +16,12 @@ import { useToast, useTRPC } from '../../../../lib';
 import { ControlIdPill, DrawerForm, DrawerFormActions, DrawerLoading, FormDrawer, InfoTooltip, useFormDrawerContext } from '../../../../components/shared';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthInfo } from '../ui/strength-info';
-import { MeasuredControlTestsNote } from './measured-control-tests-note';
 import { strengthLabelOf } from '../ui/strength-label';
 import { EffectivenessBadge, effectivenessText } from '../ui/effectiveness-badge';
 import { computeSoloEffectiveness, isSameEffectiveness } from '../utils/capability-effectiveness';
 import { hasSaveWork, isSaveComplete, modeSwitchesOf, planAssessmentSave } from '../utils/assessment-axes-utils';
 import { inheritedPostureOf, planScopeSave, scopeDeclarationOf } from '../utils/scope-posture-utils';
+import { MeasuredControlTestsNote } from './measured-control-tests-note';
 
 interface AssessmentEditFormProps {
   capabilityId: string,

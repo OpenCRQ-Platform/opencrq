@@ -781,7 +781,10 @@ basket moving the bucket moves the untested assets only (`targetStateAt`). The c
 input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
 post-quantum control enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
-reading to the scenario's Controls tab with three proposals in one list, which the page never acts on
+reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`) and
+the coefficient an untested one counts at (`declaredCoverage`), so the page spells out the
+computation; `crqIndicators.getMeasuredControlTests` gives the tenant-wide passed and tested counts the
+control's own page shows beside its declared level. It also serves three proposals in one list, which the page never acts on
 by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
 `crq-indicators/harvest-reach.ts`: those of unknown exposure, and every one not internet-facing when
 the full chain outside the perimeter reaches none), then the links of the scenario's primary assets
@@ -812,6 +815,9 @@ at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-q
 `crq_top_rung_what_if_results`. `measuredLeversOf` reads both measured levers from the newest run
 owning the control's levers; `crqIndicators.getScenarioMeasuredLevers` serves them to the scenario's
 Controls tab and to its top controls, where a strength lever making the same step gives way to it.
+Each row carries the control's scope posture: a control acting through renders-unusable edges alone
+reaches no technique of the scenario, so it is missing from `getControlCapabilitiesForRiskScenario`,
+and the top controls read it, and its ordinary levers, from the measured levers instead.
 `crqIndicators.getScenarioPriorityMisconfigurations` lists the misconfiguration findings not dismissed
 on the tenant's own data carriers, ordered by the asset's share of the lever
 (`comparePriorityMisconfigurations`). Every failing asset has the same share, so the value of the

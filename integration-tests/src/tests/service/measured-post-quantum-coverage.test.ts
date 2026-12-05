@@ -135,6 +135,28 @@ describe('the measured post-quantum coverage of a scenario', () => {
       expect(pqc.coverage).toBeCloseTo((1 + 0.7 * 2) / 4, 12);
     });
 
+    it('should list every asset carrying the data, failing then passing then untested, with the coverage an untested one counts at', async () => {
+      const pqc = await pqcOf(scenarioId);
+
+      expect(pqc.declaredCoverage).toBeCloseTo(0.7, 12);
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.checkedAt !== null, carrier.suppliers])).toEqual([
+        ['storage', 'failed', true, []],
+        ['portal', 'passed', true, []],
+        ['archive', null, false, []],
+        ['gateway', null, false, []],
+      ]);
+    });
+
+    it('should count the tenant\'s tested assets by their latest verdict, whatever scenario carries them', async () => {
+      expect(await scoped().crqIndicators.getMeasuredControlTests('PQC')).toEqual({
+        checkName: 'tls-pqc',
+        tested: 3,
+        passed: 2,
+        provenStrengthRung: 'L1',
+      });
+      expect(await scoped().crqIndicators.getMeasuredControlTests('EDR')).toBeNull();
+    });
+
     it('should count an untested asset as not protected when nothing is declared', async () => {
       await scoped().controlCapabilities.upsertAssessment(pqcId, 'L0', 'L0', null);
 

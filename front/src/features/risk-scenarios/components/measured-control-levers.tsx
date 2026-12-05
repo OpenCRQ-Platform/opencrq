@@ -10,6 +10,7 @@ import { InfoTooltip } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDollar } from '../../../utils';
+import { formatNumber } from '../../../utils/format-number';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 import { riskLeft } from '../measured-controls-utils';
@@ -55,12 +56,12 @@ const fixFailingRow = (levers: MeasuredLevers, ownFailed: number, supplierFailed
   if (supplierFailed === 0) {
     return row;
   }
-  const own = plural(fixed, { one: '# of your own', other: '# of your own' });
+  const own = formatNumber(fixed);
   const endpoints = plural(supplierFailed, {
     one: '# supplier endpoint under Ask the supplier',
     other: '# supplier endpoints under Ask the supplier',
   });
-  return { ...row, caption: t`${own}, ${endpoints}` };
+  return { ...row, caption: t`${own} of your own, ${endpoints}` };
 };
 
 const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['supplierLevers'][number]): LeverRow =>

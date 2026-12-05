@@ -24,8 +24,8 @@ export const MeasuredControlTestsNote: FunctionComponent<{ controlExternalId: st
     ? <Trans>No OpenAEV test has reached one of your assets yet.</Trans>
     : tests.passed === 0
       ? plural(tests.tested, {
-        one: `Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.`,
-        other: `Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.`,
+        one: 'Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.',
+        other: 'Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.',
       })
       : <Trans>Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those.</Trans>;
   return (
