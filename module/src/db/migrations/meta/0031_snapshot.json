@@ -1,5 +1,5 @@
 {
-  "id": "0af6265f-e66d-4d19-b1f4-fed36438decc",
+  "id": "9cf5ade4-022c-4149-9389-2187598b52b2",
   "prevId": "000e4c11-f9e4-48a2-85ca-7946e67c74f7",
   "version": "7",
   "dialect": "postgresql",
@@ -3020,6 +3020,26 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
+        },
+        "entry_path": {
+          "name": "entry_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'any_initial_access'"
+        },
+        "initial_access_technique_external_id": {
+          "name": "initial_access_technique_external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "framing": {
+          "name": "framing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'full_chain'"
         }
       },
       "indexes": {
@@ -3112,6 +3132,18 @@
         "risk_scenarios_decryption_horizon_ck": {
           "name": "risk_scenarios_decryption_horizon_ck",
           "value": "\"risk_scenarios\".\"decryption_horizon_years\" IS NULL OR (\"risk_scenarios\".\"decryption_horizon_years\" >= 0 AND \"risk_scenarios\".\"decryption_horizon_years\" <= 100)"
+        },
+        "risk_scenarios_entry_path_ck": {
+          "name": "risk_scenarios_entry_path_ck",
+          "value": "\"risk_scenarios\".\"entry_path\" IN ('any_initial_access', 'chosen_initial_access', 'already_inside', 'outside_perimeter')"
+        },
+        "risk_scenarios_framing_ck": {
+          "name": "risk_scenarios_framing_ck",
+          "value": "\"risk_scenarios\".\"framing\" IN ('full_chain', 'access_assumed')"
+        },
+        "risk_scenarios_chosen_initial_access_ck": {
+          "name": "risk_scenarios_chosen_initial_access_ck",
+          "value": "(\"risk_scenarios\".\"entry_path\" = 'chosen_initial_access') = (\"risk_scenarios\".\"initial_access_technique_external_id\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -5270,6 +5302,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "unusable_duration": {
+          "name": "unusable_duration",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -5330,7 +5368,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "control_capability_edges_unusable_duration_ck": {
+          "name": "control_capability_edges_unusable_duration_ck",
+          "value": "(\"control_capability_edges\".\"function\" = 'renders_unusable') = (\"control_capability_edges\".\"unusable_duration\" IS NOT NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.control_capability_protected_families": {
@@ -6186,6 +6229,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "misconfiguration_check": {
+          "name": "misconfiguration_check",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "misconfiguration_kind": {
+          "name": "misconfiguration_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "misconfiguration_port": {
+          "name": "misconfiguration_port",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "security_platform_type": {
           "name": "security_platform_type",
           "type": "text",
@@ -6433,6 +6494,28 @@
           "method": "btree",
           "with": {}
         },
+        "asset_evidence_misconfiguration_tenant_idx": {
+          "name": "asset_evidence_misconfiguration_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "misconfiguration_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"asset_evidence\".\"misconfiguration_kind\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "asset_evidence_technique_changed_idx": {
           "name": "asset_evidence_technique_changed_idx",
           "columns": [
@@ -6548,7 +6631,10 @@
             "mitre_technique_id",
             "expectation_type",
             "security_platform_type",
-            "source_scenario_id"
+            "source_scenario_id",
+            "misconfiguration_check",
+            "misconfiguration_kind",
+            "misconfiguration_port"
           ]
         },
         "asset_evidence_id_tenant_id_uq": {
@@ -6564,7 +6650,7 @@
       "checkConstraints": {
         "asset_evidence_fk_exclusive_chk": {
           "name": "asset_evidence_fk_exclusive_chk",
-          "value": "(\"asset_evidence\".\"cve_id\" IS NOT NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL) OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NOT NULL AND \"asset_evidence\".\"expectation_type\" IS NOT NULL)"
+          "value": "(\"asset_evidence\".\"cve_id\" IS NOT NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NULL AND \"asset_evidence\".\"misconfiguration_port\" IS NULL) OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NOT NULL AND \"asset_evidence\".\"expectation_type\" IS NOT NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NULL AND \"asset_evidence\".\"misconfiguration_port\" IS NULL) OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NOT NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -11045,6 +11131,118 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.crq_failing_fix_what_if_results": {
+      "name": "crq_failing_fix_what_if_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "control_id": {
+          "name": "control_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failing_assets": {
+          "name": "failing_assets",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ale_reduction_mean": {
+          "name": "ale_reduction_mean",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ale_reduction_p10": {
+          "name": "ale_reduction_p10",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ale_reduction_p90": {
+          "name": "ale_reduction_p90",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "crq_failing_fix_what_if_results_control_idx": {
+          "name": "crq_failing_fix_what_if_results_control_idx",
+          "columns": [
+            {
+              "expression": "control_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crq_failing_fix_what_if_results_run_id_crq_indicator_runs_id_fk": {
+          "name": "crq_failing_fix_what_if_results_run_id_crq_indicator_runs_id_fk",
+          "tableFrom": "crq_failing_fix_what_if_results",
+          "tableTo": "crq_indicator_runs",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "crq_failing_fix_what_if_results_control_id_control_capabilities_id_fk": {
+          "name": "crq_failing_fix_what_if_results_control_id_control_capabilities_id_fk",
+          "tableFrom": "crq_failing_fix_what_if_results",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "control_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "crq_failing_fix_what_if_results_run_control_uniq": {
+          "name": "crq_failing_fix_what_if_results_run_control_uniq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id",
+            "control_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "crq_failing_fix_what_if_results_failing_ck": {
+          "name": "crq_failing_fix_what_if_results_failing_ck",
+          "value": "\"crq_failing_fix_what_if_results\".\"failing_assets\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.crq_indicator_group_scores": {
       "name": "crq_indicator_group_scores",
       "schema": "",
@@ -11936,6 +12134,83 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.crq_retention_what_if_results": {
+      "name": "crq_retention_what_if_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lifetime_years": {
+          "name": "lifetime_years",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ale_reduction_mean": {
+          "name": "ale_reduction_mean",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ale_reduction_p10": {
+          "name": "ale_reduction_p10",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ale_reduction_p90": {
+          "name": "ale_reduction_p90",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "crq_retention_what_if_results_run_id_crq_indicator_runs_id_fk": {
+          "name": "crq_retention_what_if_results_run_id_crq_indicator_runs_id_fk",
+          "tableFrom": "crq_retention_what_if_results",
+          "tableTo": "crq_indicator_runs",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "crq_retention_what_if_results_run_lifetime_uniq": {
+          "name": "crq_retention_what_if_results_run_lifetime_uniq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id",
+            "lifetime_years"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "crq_retention_what_if_results_lifetime_ck": {
+          "name": "crq_retention_what_if_results_lifetime_ck",
+          "value": "\"crq_retention_what_if_results\".\"lifetime_years\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.crq_technique_what_if_results": {
       "name": "crq_technique_what_if_results",
       "schema": "",
@@ -12018,6 +12293,119 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.crq_top_rung_what_if_results": {
+      "name": "crq_top_rung_what_if_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "control_id": {
+          "name": "control_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_strength": {
+          "name": "current_strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upgraded_strength": {
+          "name": "upgraded_strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ale_reduction_mean": {
+          "name": "ale_reduction_mean",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ale_reduction_p10": {
+          "name": "ale_reduction_p10",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ale_reduction_p90": {
+          "name": "ale_reduction_p90",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "crq_top_rung_what_if_results_control_idx": {
+          "name": "crq_top_rung_what_if_results_control_idx",
+          "columns": [
+            {
+              "expression": "control_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "crq_top_rung_what_if_results_run_id_crq_indicator_runs_id_fk": {
+          "name": "crq_top_rung_what_if_results_run_id_crq_indicator_runs_id_fk",
+          "tableFrom": "crq_top_rung_what_if_results",
+          "tableTo": "crq_indicator_runs",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "crq_top_rung_what_if_results_control_id_control_capabilities_id_fk": {
+          "name": "crq_top_rung_what_if_results_control_id_control_capabilities_id_fk",
+          "tableFrom": "crq_top_rung_what_if_results",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "control_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "crq_top_rung_what_if_results_run_control_uniq": {
+          "name": "crq_top_rung_what_if_results_run_control_uniq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id",
+            "control_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -14955,6 +15343,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "harvest_labelled": {
+          "name": "harvest_labelled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "last_observed_at": {
           "name": "last_observed_at",
           "type": "timestamp with time zone",
@@ -15813,6 +16208,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "judged_by_label": {
+          "name": "judged_by_label",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -15901,7 +16303,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "threat_analysis_outcome_probabilities_label_judged_ck": {
+          "name": "threat_analysis_outcome_probabilities_label_judged_ck",
+          "value": "NOT \"threat_analysis_outcome_probabilities\".\"judged_by_label\" OR \"threat_analysis_outcome_probabilities\".\"judged\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.threat_analysis_roles": {
@@ -17555,6 +17962,220 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.openaev_check_verdicts": {
+      "name": "openaev_check_verdicts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supporting_asset_id": {
+          "name": "supporting_asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "openaev_asset_id": {
+          "name": "openaev_asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_name": {
+          "name": "check_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inject_id": {
+          "name": "inject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "simulation_id": {
+          "name": "simulation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "openaev_check_verdicts_inject_asset_idx": {
+          "name": "openaev_check_verdicts_inject_asset_idx",
+          "columns": [
+            {
+              "expression": "connector_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "openaev_asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "check_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "inject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "openaev_check_verdicts_asset_latest_idx": {
+          "name": "openaev_check_verdicts_asset_latest_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "supporting_asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "check_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "openaev_check_verdicts_tenant_id_tenants_id_fk": {
+          "name": "openaev_check_verdicts_tenant_id_tenants_id_fk",
+          "tableFrom": "openaev_check_verdicts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "openaev_check_verdicts_connector_id_integration_settings_id_fk": {
+          "name": "openaev_check_verdicts_connector_id_integration_settings_id_fk",
+          "tableFrom": "openaev_check_verdicts",
+          "tableTo": "integration_settings",
+          "columnsFrom": [
+            "connector_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "openaev_check_verdicts_supporting_asset_tenant_fk": {
+          "name": "openaev_check_verdicts_supporting_asset_tenant_fk",
+          "tableFrom": "openaev_check_verdicts",
+          "tableTo": "supporting_assets",
+          "columnsFrom": [
+            "supporting_asset_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "openaev_check_verdicts_check_name_ck": {
+          "name": "openaev_check_verdicts_check_name_ck",
+          "value": "\"openaev_check_verdicts\".\"check_name\" IN ('tls-pqc')"
+        },
+        "openaev_check_verdicts_verdict_ck": {
+          "name": "openaev_check_verdicts_verdict_ck",
+          "value": "\"openaev_check_verdicts\".\"verdict\" IN ('passed', 'failed', 'skipped')"
+        },
+        "openaev_check_verdicts_source_ck": {
+          "name": "openaev_check_verdicts_source_ck",
+          "value": "\"openaev_check_verdicts\".\"source\" IN ('trace', 'deduction')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.openaev_scan_measurements": {
@@ -21767,6 +22388,236 @@
         }
       },
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.supplier_endpoints": {
+      "name": "supplier_endpoints",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supporting_asset_id": {
+          "name": "supporting_asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "supplier_endpoints_supporting_asset_idx": {
+          "name": "supplier_endpoints_supporting_asset_idx",
+          "columns": [
+            {
+              "expression": "supporting_asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "supplier_endpoints_tenant_id_tenants_id_fk": {
+          "name": "supplier_endpoints_tenant_id_tenants_id_fk",
+          "tableFrom": "supplier_endpoints",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "supplier_endpoints_supplier_fk": {
+          "name": "supplier_endpoints_supplier_fk",
+          "tableFrom": "supplier_endpoints",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "supplier_endpoints_supporting_asset_fk": {
+          "name": "supplier_endpoints_supporting_asset_fk",
+          "tableFrom": "supplier_endpoints",
+          "tableTo": "supporting_assets",
+          "columnsFrom": [
+            "supporting_asset_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "supplier_endpoints_pk": {
+          "name": "supplier_endpoints_pk",
+          "columns": [
+            "tenant_id",
+            "supplier_id",
+            "supporting_asset_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.suppliers": {
+      "name": "suppliers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_folded": {
+          "name": "name_folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "fold_text(name)",
+            "type": "stored"
+          }
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opencti_organization_stix_id": {
+          "name": "opencti_organization_stix_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "suppliers_tenant_name_idx": {
+          "name": "suppliers_tenant_name_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "name_folded",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"name\" collate \"C\"",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "suppliers_tenant_id_tenants_id_fk": {
+          "name": "suppliers_tenant_id_tenants_id_fk",
+          "tableFrom": "suppliers",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "suppliers_id_tenant_id_uq": {
+          "name": "suppliers_id_tenant_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "tenant_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
