@@ -26,6 +26,25 @@ describe('TlsPqcVerdictCard', () => {
     expect(screen.getByText('Reported by the check for this asset')).toBeTruthy();
   });
 
+  it('lists the history it is given, one row per inject in the order given', () => {
+    const history = [
+      { verdict: 'passed' as const, source: 'trace' as const, checkedAt: CHECKED_AT, injectId: 'inject-2' },
+      { verdict: 'failed' as const, source: 'deduction' as const, checkedAt: '2026-11-20T10:00:00.000Z', injectId: 'inject-1' },
+    ];
+    render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={history[0]} history={history} /></I18nProvider>);
+
+    expect(screen.getByText('History')).toBeTruthy();
+    expect(screen.getAllByText(/^inject-\d$/).map((cell) => cell.textContent)).toEqual(['inject-2', 'inject-1']);
+    expect(screen.getByText(formatDate('2026-11-20T10:00:00.000Z'))).toBeTruthy();
+    expect(screen.getByText('Failed')).toBeTruthy();
+  });
+
+  it('shows no history without one', () => {
+    render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={{ verdict: 'passed', source: 'trace', checkedAt: CHECKED_AT }} history={[]} /></I18nProvider>);
+
+    expect(screen.queryByText('History')).toBeNull();
+  });
+
   it('says a deduced verdict was deduced', () => {
     render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={{ verdict: 'failed', source: 'deduction', checkedAt: CHECKED_AT }} /></I18nProvider>);
 

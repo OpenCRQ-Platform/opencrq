@@ -1,8 +1,11 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import { Trans } from '@lingui/react/macro';
+import type { FunctionComponent, ReactElement } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { CardField, InfoField, MetricInfo, SectionCard } from '../../../components/shared';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { formatDate } from '../../../utils';
 
 type TlsPqcVerdict = 'passed' | 'failed' | 'skipped';
@@ -35,8 +38,56 @@ export const tlsPqcSourceLabel = (source: TlsPqcVerdictSource): string => {
   }
 };
 
-/** The asset's latest verdict of OpenAEV's post-quantum TLS check. */
-export const TlsPqcVerdictCard: FunctionComponent<{ reading: TlsPqcVerdictReading }> = ({ reading }) => (
+export interface TlsPqcVerdictHistoryEntry extends TlsPqcVerdictReading {
+  injectId: string,
+}
+
+type HistoryRow = TlsPqcVerdictHistoryEntry & { id: string };
+
+const historyColumns = (): Array<ColumnDefWithOptionsHeader<HistoryRow, unknown>> => [
+  {
+    id: 'checkedAt',
+    header: t`Checked on`,
+    size: 120,
+    cell: ({ row }): ReactElement => <span>{formatDate(row.original.checkedAt)}</span>,
+  },
+  {
+    id: 'verdict',
+    header: t`Verdict`,
+    size: 110,
+    cell: ({ row }): ReactElement => <Chip severity={TLS_PQC_VERDICT_SEVERITY[row.original.verdict]} label={tlsPqcVerdictLabel(row.original.verdict)} />,
+  },
+  {
+    id: 'source',
+    header: t`Source`,
+    size: 260,
+    cell: ({ row }): ReactElement => <span>{tlsPqcSourceLabel(row.original.source)}</span>,
+  },
+  {
+    id: 'inject',
+    header: t`Inject`,
+    size: 200,
+    cell: ({ row }): ReactElement => <span className="block truncate" title={row.original.injectId}>{row.original.injectId}</span>,
+  },
+];
+
+/** The verdicts of the check on the asset, most recent first, one row per inject. */
+const TlsPqcVerdictHistory: FunctionComponent<{ history: ReadonlyArray<TlsPqcVerdictHistoryEntry> }> = ({ history }) => (
+  <div className="col-span-2 flex flex-col gap-2">
+    <Text as="h3" variant="title-xs"><Trans>History</Trans></Text>
+    <DataPageLayout
+      data={history.map((entry) => ({ ...entry, id: `${entry.injectId}:${entry.checkedAt}` }))}
+      columns={historyColumns()}
+      isLoading={false}
+      storageKey="tlsPqcVerdictHistory"
+      enableSorting={false}
+      hideToolbar
+    />
+  </div>
+);
+
+/** The asset's latest verdict of OpenAEV's post-quantum TLS check, above its most recent verdicts when `history` is given. */
+export const TlsPqcVerdictCard: FunctionComponent<{ reading: TlsPqcVerdictReading, history?: ReadonlyArray<TlsPqcVerdictHistoryEntry> }> = ({ reading, history }) => (
   <SectionCard
     title={(
       <span className="flex items-center gap-1.5">
@@ -55,5 +106,6 @@ export const TlsPqcVerdictCard: FunctionComponent<{ reading: TlsPqcVerdictReadin
     </CardField>
     <InfoField title={t`Checked on`} value={formatDate(reading.checkedAt)} />
     <InfoField className="col-span-2" title={t`Source`} value={tlsPqcSourceLabel(reading.source)} />
+    {history !== undefined && history.length > 0 && <TlsPqcVerdictHistory history={history} />}
   </SectionCard>
 );

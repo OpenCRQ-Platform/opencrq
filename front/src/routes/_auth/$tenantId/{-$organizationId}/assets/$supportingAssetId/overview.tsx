@@ -48,6 +48,10 @@ const SupportingAssetOverviewPage = () => {
   const { data: tlsPqcVerdict } = useQuery(trpc.supportingAssets.getTlsPqcVerdict.queryOptions(
     { supportingAssetId: initialData.id },
   ));
+  const { data: tlsPqcVerdictHistory } = useQuery(trpc.supportingAssets.getTlsPqcVerdictHistory.queryOptions(
+    { supportingAssetId: initialData.id },
+    { enabled: tlsPqcVerdict != null },
+  ));
 
   if (!supportingAsset) {
     return null;
@@ -126,7 +130,7 @@ const SupportingAssetOverviewPage = () => {
           lines={postureHistory}
           isError={postureHistoryFailed}
         />
-        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} />}
+        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} history={tlsPqcVerdictHistory} />}
         <AssetPropertyCards properties={properties} manualProperties={supportingAsset.manualProperties} />
         {supportingAsset.relations.length > 0 && (
           <SectionCard title={t`Relations`}>

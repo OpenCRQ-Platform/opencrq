@@ -43,6 +43,9 @@ import { TIME_ZONE_INPUT } from '../time-zone';
 import { router } from '../../../trpc';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
 
+/** How many of an asset's post-quantum check verdicts its page shows. */
+const TLS_PQC_VERDICT_HISTORY_LIMIT = 10;
+
 const SUPPORTING_ASSET_SOURCE_SCHEMA = z.object({
   supportingAssetId: z.uuid(),
   connectorId: z.uuid().nullable(),
@@ -279,6 +282,18 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
     }).nullable())
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .openaevConnector.getLatestCheckVerdict(input.supportingAssetId, 'tls-pqc')),
+  // bounded-by: TLS_PQC_VERDICT_HISTORY_LIMIT verdicts of one asset
+  getTlsPqcVerdictHistory: procedure
+    .input(z.object({ supportingAssetId: z.uuid() }))
+    .output(z.array(z.object({
+      verdict: z.enum(CHECK_VERDICTS),
+      source: z.enum(CHECK_VERDICT_SOURCES),
+      checkedAt: z.date(),
+      injectId: z.string(),
+      simulationId: z.string().nullable(),
+    })).max(TLS_PQC_VERDICT_HISTORY_LIMIT))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .openaevConnector.getCheckVerdictHistory(input.supportingAssetId, 'tls-pqc', TLS_PQC_VERDICT_HISTORY_LIMIT)),
   /**
    * What a finding on the asset can reach along the attack paths OpenAEV showed (the hops proven or
    * inferred, stale ones left out) and the primary assets behind them: the blast radius XTM One

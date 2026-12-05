@@ -290,6 +290,11 @@ export const openaevConnectorService = defineService(
     { repo }, supportingAssetId: string, checkName: OpenaevCheckName,
   ): Promise<LatestCheckVerdict | null> => repo.findLatestCheckVerdict(supportingAssetId, checkName),
 
+  /** The asset's verdicts for a check, most recent first, at most `limit`, read under the caller's tenant isolation. */
+  getCheckVerdictHistory: async (
+    { repo }, supportingAssetId: string, checkName: OpenaevCheckName, limit: number,
+  ): Promise<Array<LatestCheckVerdict>> => repo.findCheckVerdictHistory(supportingAssetId, checkName, limit),
+
   /** The tenant's scanned assets, and those scanned since `recentSince`, for the scan coverage of the patch capability. */
   getScanCoverage: async ({ repo }, recentSince: Date): Promise<ScanCoverageCounts> => repo.countScanCoverage(recentSince),
 
