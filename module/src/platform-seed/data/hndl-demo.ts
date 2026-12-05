@@ -2,6 +2,7 @@ import type { SupportToPrimaryLinkRole } from '../../modules/asset-dependencies/
 import type { CheckVerdict, CheckVerdictSource } from '../../modules/openaev-connector/schema';
 import type { AssetCategory, AssetCriticality, AssetSubcategory, MisconfigurationKind } from '../../modules/supporting-assets/constants';
 import type { SupportingAssetExposure } from '../../modules/supporting-assets/schema';
+import { deriveSeedId } from '../../seed-ids';
 
 /**
  * The harvest now, decrypt later demonstration estate of the Acme tenant: the assets carrying two
@@ -396,7 +397,8 @@ export const buildHndlMirrorObjects = (now: Date): Array<StixObject> => {
   ];
   const techniques = new Set<string>();
   const relationship = (actor: MirrorActorSpec, kind: string, relationshipType: 'uses' | 'targets', targetRef: string, days: number, confidence: number): StixObject => ({
-    id: `relationship--hndl-demo-${actor.slug}-${kind}`,
+    // A UUID, as OpenCTI's own: the screens link a relationship to OpenCTI only by a resolvable STIX id.
+    id: `relationship--${deriveSeedId(`${actor.slug}-${kind}`, actor.stixId.slice('intrusion-set--'.length))}`,
     type: 'relationship',
     spec_version: SPEC_VERSION,
     relationship_type: relationshipType,
