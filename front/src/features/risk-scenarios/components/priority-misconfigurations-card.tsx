@@ -1,4 +1,4 @@
-import { Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -13,13 +13,19 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDollar } from '../../../utils';
+import { assetNameText } from '../../../utils/asset-name-utils';
+import { formatNumber } from '../../../utils/format-number';
 import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 import { AleReductionFigure } from './ale-reduction-figure';
 
-type PriorityMisconfiguration = NonNullable<inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioPriorityMisconfigurations']>['findings'][number];
+type PriorityMisconfigurations = NonNullable<inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioPriorityMisconfigurations']>;
+type PriorityMisconfiguration = PriorityMisconfigurations['findings'][number];
+type SupplierFix = PriorityMisconfigurations['suppliers'][number] & { id: string };
+type FailingFixLever = PriorityMisconfiguration['gain'];
 
-const notPriced = (gain: PriorityMisconfiguration['gain']): ReactElement | null => {
+const notPriced = (gain: FailingFixLever): ReactElement | null => {
   switch (gain.state) {
     case 'amount':
       return null;
@@ -34,22 +40,7 @@ const notPriced = (gain: PriorityMisconfiguration['gain']): ReactElement | null 
   }
 };
 
-const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: number | null }> = ({ finding, aleMean }) => {
-  const { gain, controlName, olderThanHeadline } = finding;
-  if (gain.state === 'amount') {
-    const control = controlName ?? '';
-    const share = plural(gain.failingAssets, {
-      one: `The whole lever of ${control}: this is its only failing asset.`,
-      other: `1 of # failing assets: a share of the ${control} lever.`,
-    });
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <AleReductionFigure mean={gain.mean} p10={gain.p10} p90={gain.p90} baselineAle={aleMean} />
-        <Text variant="content-caption" className="text-default-secondary">{share}</Text>
-        {olderThanHeadline && <OlderThanAleChip />}
-      </div>
-    );
-  }
+const UnpricedGain: FunctionComponent<{ gain: FailingFixLever }> = ({ gain }) => {
   const reason = notPriced(gain);
   return (
     <div className="flex items-center gap-1">
@@ -59,24 +50,94 @@ const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: 
   );
 };
 
-const AssetCell: FunctionComponent<{ finding: PriorityMisconfiguration }> = ({ finding }) => {
-  const supplierNames = finding.suppliers.map((supplier) => supplier.name).join(', ');
+const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: number | null }> = ({ finding, aleMean }) => {
+  const { gain, controlName, olderThanHeadline } = finding;
+  if (gain.state !== 'amount') {
+    return <UnpricedGain gain={gain} />;
+  }
+  const control = controlName ?? '';
+  const share = plural(gain.failingAssets, {
+    one: `The whole lever of ${control}: this is its only failing asset.`,
+    other: `1 of # failing assets: a share of the ${control} lever.`,
+  });
   return (
     <div className="flex flex-col items-start gap-1">
-      <AssetName name={finding.name} derivedName={finding.derivedName} className="font-medium" />
-      {finding.suppliers.length > 0 && (
-        <span className="flex flex-wrap items-center gap-2">
-          <Chip label={t`Ask the supplier`} />
-          <Text as="span" variant="content-caption" className="text-default-secondary">{supplierNames}</Text>
-        </span>
-      )}
+      <AleReductionFigure mean={gain.mean} p10={gain.p10} p90={gain.p90} baselineAle={aleMean} />
+      <Text variant="content-caption" className="text-default-secondary">{share}</Text>
+      {olderThanHeadline && <OlderThanAleChip />}
+    </div>
+  );
+};
+
+/** What breaks the tie between two equal shares, in the order it is read. */
+const DataValueCell: FunctionComponent<{ dataValue: PriorityMisconfiguration['dataValue'] }> = ({ dataValue }) => {
+  const confidentiality = dataValue.confidentiality === null ? t`Not set` : securityNeedLabel(dataValue.confidentiality);
+  const years = dataValue.sensitivityLifetimeYears === null ? null : formatNumber(dataValue.sensitivityLifetimeYears);
+  const scenarios = plural(dataValue.scenarioCount, { one: 'In # harvest scenario', other: 'In # harvest scenarios' });
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <span><Trans>Confidentiality: {confidentiality}</Trans></span>
+      <Text variant="content-caption" className="text-default-secondary">
+        {years === null ? <Trans>Sensitive forever</Trans> : <Trans>Sensitive for {years} years</Trans>}
+      </Text>
+      <Text variant="content-caption" className="text-default-secondary">{scenarios}</Text>
+    </div>
+  );
+};
+
+const SupplierGainCell: FunctionComponent<{ fix: SupplierFix, aleMean: number | null }> = ({ fix, aleMean }) => {
+  const { lever, olderThanHeadline } = fix;
+  if (lever.state !== 'amount') {
+    return <UnpricedGain gain={lever} />;
+  }
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <AleReductionFigure mean={lever.mean} p10={lever.p10} p90={lever.p90} baselineAle={aleMean} />
+      {olderThanHeadline && <OlderThanAleChip />}
+    </div>
+  );
+};
+
+/** Per supplier, its endpoints carrying the scenario's data that fail the check, and what the scenario gains if it fixed them all. */
+const AskTheSupplier: FunctionComponent<{ suppliers: Array<SupplierFix>, aleMean: number | null }> = ({ suppliers, aleMean }) => {
+  const unnamedAsset = t`Unnamed asset`;
+  const columns: Array<ColumnDefWithOptionsHeader<SupplierFix, unknown>> = [
+    {
+      id: 'supplier',
+      header: t`Supplier`,
+      size: 220,
+      cell: ({ row }): ReactElement => <span className="font-medium">{row.original.supplierName}</span>,
+    },
+    {
+      id: 'endpoints',
+      header: t`Failing endpoints`,
+      size: 300,
+      cell: ({ row }): ReactElement => (
+        <span>{row.original.endpoints.map((endpoint) => assetNameText(endpoint, unnamedAsset)).join(', ')}</span>
+      ),
+    },
+    {
+      id: 'gain',
+      header: t`Gain if the supplier fixes them`,
+      size: 260,
+      cell: ({ row }): ReactElement => <SupplierGainCell fix={row.original} aleMean={aleMean} />,
+    },
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <Text as="h3" variant="title-xs"><Trans>Ask the supplier</Trans></Text>
+      <Text variant="content-compact" className="text-default-secondary">
+        <Trans>A supplier's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that supplier fixed every one of its endpoints failing the check.</Trans>
+      </Text>
+      <DataPageLayout data={suppliers} columns={columns} isLoading={false} storageKey="riskScenarioAskTheSupplier" enableSorting={false} hideToolbar />
     </div>
   );
 };
 
 /**
- * The misconfigurations on the assets carrying a harvest now, decrypt later scenario's data, largest
- * "fix this asset" gain first. Nothing for a scenario of another outcome.
+ * The misconfigurations on the tenant's own assets carrying a harvest now, decrypt later scenario's
+ * data, largest "fix this asset" gain first, then the suppliers to ask. Nothing for a scenario of
+ * another outcome.
  */
 export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: string }> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
@@ -90,56 +151,71 @@ export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: 
     {
       id: 'finding',
       header: t`Misconfiguration`,
-      size: 300,
+      size: 260,
       cell: ({ row }): ReactElement => <span>{misconfigurationLabel(row.original.kind, row.original.port)}</span>,
     },
     {
       id: 'asset',
       header: t`Supporting Asset`,
-      size: 280,
-      cell: ({ row }): ReactElement => <AssetCell finding={row.original} />,
+      size: 240,
+      cell: ({ row }): ReactElement => <AssetName name={row.original.name} derivedName={row.original.derivedName} className="font-medium" />,
     },
     {
       id: 'gain',
       header: t`Fix gain (share)`,
-      size: 280,
+      size: 260,
       cell: ({ row }): ReactElement => <GainCell finding={row.original} aleMean={data?.aleMean ?? null} />,
     },
+    {
+      id: 'dataValue',
+      header: t`Data it carries`,
+      size: 220,
+      cell: ({ row }): ReactElement => <DataValueCell dataValue={row.original.dataValue} />,
+    },
   ];
+
+  const suppliers: Array<SupplierFix> = (data?.suppliers ?? []).map((fix) => ({ ...fix, id: fix.supplierId }));
 
   return (
     <SectionCard
       title={t`Misconfigurations to fix first`}
       headerAction={(
         <InfoTooltip label={t`How these findings are ordered`} side="bottom">
-          <span><Trans>The misconfigurations on the assets transmitting or storing this scenario's data, a supplier's endpoints included. A supplier's endpoint is theirs to fix.</Trans></span>
-          <span><Trans>Each gain is the asset's share of the lever of fixing every asset failing the check: the lever divided by the number of failing assets, whatever data each one carries.</Trans></span>
+          <span><Trans>The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart.</Trans></span>
+          <span><Trans>Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each.</Trans></span>
+          <span><Trans>Between equal gains, the asset carrying the most valuable data comes first: the highest confidentiality need of the primary assets it transmits or stores, then their longest sensitivity lifetime, then the number of harvest scenarios it counts in.</Trans></span>
         </InfoTooltip>
       )}
+      contentClassName="flex flex-col gap-4"
     >
       {isLoading || !data ? (
         <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-3">
           <Skeleton className="h-24 w-full" />
         </SkeletonGroup>
-      ) : data.findings.length === 0 ? (
-        <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No asset transmitting or storing this scenario's data has a misconfiguration.</Trans>
-        </Text>
       ) : (
-        <DataPageLayout
-          data={data.findings}
-          columns={columns}
-          isLoading={false}
-          storageKey="riskScenarioPriorityMisconfigurations"
-          enableSorting={false}
-          hideToolbar
-          onClickRow={(row) => {
-            void navigate({
-              to: '/$tenantId/{-$organizationId}/findings/$evidenceId',
-              params: (prev) => ({ ...prev, tenantId: prev.tenantId!, evidenceId: row.original.id }),
-            });
-          }}
-        />
+        <>
+          {data.findings.length === 0 ? (
+            <Text variant="content-compact" className="text-default-secondary">
+              <Trans>None of your assets transmitting or storing this scenario's data has a misconfiguration.</Trans>
+            </Text>
+          ) : (
+            <DataPageLayout
+              data={data.findings}
+              columns={columns}
+              isLoading={false}
+              storageKey="riskScenarioPriorityMisconfigurations"
+              enableSorting={false}
+              hideToolbar
+              onClickRow={(row) => {
+                void navigate({
+                  to: '/$tenantId/{-$organizationId}/findings/$evidenceId',
+                  params: (prev) => ({ ...prev, tenantId: prev.tenantId!, evidenceId: row.original.id }),
+                });
+              }}
+            />
+          )}
+          {suppliers.length > 0 && <AskTheSupplier suppliers={suppliers} aleMean={data.aleMean} />}
+        </>
       )}
     </SectionCard>
   );

@@ -658,7 +658,10 @@ drawn arrival comes before the harvest year plus that lifetime (`decryptedWhileS
 loss in full, with no discounting; any other world, and a world whose arrival never comes, prices 0:
 its magnitude is set to 0, so the ALE, the what-ifs and the annual loss read it. The vulnerability and
 the LEF count the decryptions the decrypt-later step leaves, whatever the arrival. The scenario's own lifetime and horizon fields of the
-earlier scaling are not read for this outcome.
+earlier scaling are not read for this outcome. The run stores the share of its worlds that price the
+loss (`crq_indicator_runs.decrypted_while_sensitive_share`, null for any other outcome), which the
+scenario's overview shows beside the loss: the post-quantum control moves the likelihood, never
+that share.
 
 **One attempt, "at least one exposed asset falls", and the door's exposure rule.** The TEF counts
 campaigns and a campaign has no door to retry, so this obstacle is one attempt and clears like the
@@ -776,17 +779,24 @@ basket moving the bucket moves the untested assets only (`targetStateAt`). The c
 input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
 post-quantum control enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
-reading to the scenario's Controls tab, with the tested internet-facing assets no primary asset is
-linked to, which the page proposes to link and never links itself.
+reading to the scenario's Controls tab with two proposals in one list, which the page never acts on
+by itself: the links of the scenario's primary assets whose role is `unknown`, from assets that are
+no harvest target of the scenario (`findScenarioUnqualifiedLinks`), whose role the reader sets to
+`transmits` or `stores` on the existing link, then the tested internet-facing assets no primary
+asset is linked to, which the reader links. A link left `unknown` never counts as a target.
 
-**A measured control with a failing asset has a fourth lever, "fix every failing asset"**: the
-control at the counts `withFailingFixed` gives (every failure passing, the untested assets held at
-the declared bucket, a strength declared `L0` lifted as a pass lifts it), through `targetStateAt`
-with the counts on the target. It is priced with the control's levers and stored in
-`crq_failing_fix_what_if_results` with the failing count it fixed. A misconfiguration finding of
-the check shows its asset's share of it, the lever divided by that count, per harvest scenario whose
-data the asset carries (`crqIndicators.getFixAssetGains`). The share is blind to which asset carries the most sensitive data: it ranks fixes, it
-is not an evaluation of one asset.
+**A measured control with a failing asset has a fourth lever, "fix every failing asset"**, the
+tenant's own: the control at the counts `withFailingFixed` gives for its own failing assets, a
+supplier's endpoints left out (`ownFailingAssets`; the untested assets held at the declared bucket, a
+strength declared `L0` lifted as a pass lifts it), through `targetStateAt` with the counts on the
+target. A supplier's endpoints are not the tenant's to fix: each supplier with a failing endpoint
+carrying the data gets its own lever, "ask the supplier", the same move on its endpoints alone
+(`failedBySupplier` of the counts, `countMeasuredCarriers`). Both are priced with the control's
+levers and stored in `crq_failing_fix_what_if_results` with the failing count they fixed, the
+supplier's id on a supplier's row and null on the tenant's. A misconfiguration finding of the check
+shows its asset's share of the lever its owner holds, the lever divided by that count, per harvest
+scenario whose data the asset carries (`crqIndicators.getFixAssetGains`). The share is blind to which
+asset carries the most sensitive data: it ranks fixes, it is not an evaluation of one asset.
 
 **A measured control above `L0` and below its top rung has a fifth lever, the top rung**: the control
 at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-quantum control, from
@@ -795,8 +805,12 @@ at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-q
 owning the control's levers; `crqIndicators.getScenarioMeasuredLevers` serves them to the scenario's
 Controls tab and to its top controls, where a strength lever making the same step gives way to it.
 `crqIndicators.getScenarioPriorityMisconfigurations` lists the misconfiguration findings not dismissed
-on the scenario's data carriers, a supplier's endpoints included with their supplier, ordered by the
-asset's share of the lever (`comparePriorityMisconfigurations`).
+on the tenant's own data carriers, ordered by the asset's share of the lever
+(`comparePriorityMisconfigurations`). Every failing asset has the same share, so the value of the
+data the asset carries breaks the tie, for the order only (`carriedDataValueOf`): the highest
+confidentiality need of the primary assets it transmits or stores, then their longest sensitivity
+lifetime (none reading as forever), then the harvest scenarios it counts in. Beside them it lists the
+suppliers to ask, each with its failing endpoints and its "ask the supplier" lever.
 
 **A shorter retention is read off the baseline, with no evaluation.** A world that a shorter lifetime
 still prices reads decrypted while sensitive under the run's lifetime too, and the decrypt-later step

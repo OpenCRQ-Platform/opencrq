@@ -16,6 +16,7 @@ import { riskLeft, rungTitle } from '../measured-controls-utils';
 import { AleReductionFigure } from './ale-reduction-figure';
 
 export type MeasuredLevers = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredLevers'][number];
+type FailingFixLever = MeasuredLevers['lever'];
 
 interface LeverRow {
   id: string,
@@ -30,20 +31,29 @@ const NOT_COMPUTED = <Trans>No simulation has priced the control levers of this 
 const NO_ALE = <Trans>The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them.</Trans>;
 const WORTH_NOTHING = <Trans>This move does not lower the simulated annual loss of this scenario.</Trans>;
 
-const fixFailingRow = (levers: MeasuredLevers, failed: number): LeverRow => {
-  const { lever } = levers;
-  const label = plural(lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : failed, {
-    one: 'Fix the failing asset',
-    other: 'Fix every failing asset (#)',
-  });
+const fixLeverRow = (id: string, label: string, lever: FailingFixLever): LeverRow => {
   switch (lever.state) {
-    case 'amount': return { id: 'fix-failing', label, gain: lever, reason: null };
-    case 'zero': return { id: 'fix-failing', label, gain: null, reason: WORTH_NOTHING };
-    case 'none-failing': return { id: 'fix-failing', label, gain: null, reason: <Trans>The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix.</Trans> };
-    case 'no-ale': return { id: 'fix-failing', label, gain: null, reason: NO_ALE };
-    case 'not-computed': return { id: 'fix-failing', label, gain: null, reason: NOT_COMPUTED };
+    case 'amount': return { id, label, gain: lever, reason: null };
+    case 'zero': return { id, label, gain: null, reason: WORTH_NOTHING };
+    case 'none-failing': return { id, label, gain: null, reason: <Trans>The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix.</Trans> };
+    case 'no-ale': return { id, label, gain: null, reason: NO_ALE };
+    case 'not-computed': return { id, label, gain: null, reason: NOT_COMPUTED };
   }
 };
+
+const fixedCount = (lever: FailingFixLever, fallback: number): number =>
+  (lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : fallback);
+
+const fixFailingRow = (levers: MeasuredLevers, ownFailed: number): LeverRow => fixLeverRow('fix-failing', plural(fixedCount(levers.lever, ownFailed), {
+  one: 'Fix the failing asset',
+  other: 'Fix every failing asset (#)',
+}), levers.lever);
+
+const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['supplierLevers'][number]): LeverRow =>
+  fixLeverRow(`ask-supplier-${supplierId}`, plural(fixedCount(lever, 0), {
+    one: `Ask ${supplierName} to fix its failing endpoint`,
+    other: `Ask ${supplierName} to fix its failing endpoints (#)`,
+  }), lever);
 
 const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRow => {
   const { topRung } = levers;
@@ -66,15 +76,20 @@ const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRo
 
 interface MeasuredControlLeversProps {
   levers: MeasuredLevers,
-  /** The failing assets the control counts today, named while no run priced the fix. */
-  failed: number,
+  /** The tenant's own failing assets the control counts today, its suppliers' endpoints left out, named while no run priced the fix. */
+  ownFailed: number,
   strengthRung: StrengthRung,
 }
 
-/** The two levers only a measured control has, each with the annual loss it removes and the one it leaves. */
-export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, failed, strengthRung }) => {
+/**
+ * The levers only a measured control has, each with the annual loss it removes and the one it leaves:
+ * fixing the tenant's own failing assets, asking each supplier to fix its failing endpoints, and the
+ * top strength rung.
+ */
+export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, strengthRung }) => {
   const rows = [
-    ...(failed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, failed)] : []),
+    ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed)] : []),
+    ...levers.supplierLevers.map(askSupplierRow),
     topRungRow(levers, strengthRung),
   ];
   const { aleMean } = levers;
@@ -121,7 +136,7 @@ export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps
         {levers.olderThanHeadline && <OlderThanAleChip />}
       </div>
       <Text variant="content-compact" className="text-default-secondary">
-        <Trans>Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made.</Trans>
+        <Trans>Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A supplier's endpoints are theirs to fix: asking the supplier is a lever of its own, out of fixing your failing assets.</Trans>
       </Text>
       <DataPageLayout data={rows} columns={columns} isLoading={false} storageKey="riskScenarioMeasuredControlLevers" enableSorting={false} hideToolbar />
     </div>
