@@ -3583,6 +3583,9 @@ msgstr "Check that XTM_ONE__TOKEN matches PLATFORM_REGISTRATION_TOKEN on XTM One
 msgid "Check that XTM_ONE__URL points to XTM One and that its version is compatible with this OpenCRQ."
 msgstr "Check that XTM_ONE__URL points to XTM One and that its version is compatible with this OpenCRQ."
 
+msgid "Checked on"
+msgstr "Checked on"
+
 msgid "Checking"
 msgstr "Checking"
 
@@ -4636,6 +4639,9 @@ msgstr "declared Very High"
 msgid "declared zero"
 msgstr "declared zero"
 
+msgid "Deduced from the check's findings"
+msgstr "Deduced from the check's findings"
+
 msgid "Default language"
 msgstr "Default language"
 
@@ -5627,6 +5633,10 @@ msgstr "Extortion payment will be recorded as zero across the board, rather than
 msgid "F · Funds and IP"
 msgstr "F · Funds and IP"
 
+msgid "Failed"
+msgstr "Failed"
+
+msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Failed"
 
@@ -9662,6 +9672,10 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "partly reached"
 
+msgctxt "post-quantum TLS check verdict"
+msgid "Passed"
+msgstr "Passed"
+
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 
@@ -9875,6 +9889,9 @@ msgstr "Portable computer used by one person"
 
 msgid "possibly true (40)"
 msgstr "possibly true (40)"
+
+msgid "Post-quantum TLS check"
+msgstr "Post-quantum TLS check"
 
 msgid "posture"
 msgstr "posture"
@@ -10277,6 +10294,9 @@ msgstr "Read from each day's latest simulation, on its annual loss distribution 
 msgid "Read from the annual loss distribution the scenario's latest simulation kept, from the share of years costing anything down to the 0.1% tail. It starts above the likelihood, the share of years with a loss event, because an attack stopped in time still costs its response."
 msgstr "Read from the annual loss distribution the scenario's latest simulation kept, from the share of years costing anything down to the 0.1% tail. It starts above the likelihood, the share of years with a loss event, because an attack stopped in time still costs its response."
 
+msgid "Read from the check's own result for this asset when it sends one. Otherwise deduced from the latest check that targeted the asset: failed when it reported a finding on it."
+msgstr "Read from the check's own result for this asset when it sends one. Otherwise deduced from the latest check that targeted the asset: failed when it reported a finding on it."
+
 msgid "Read from the CVSS vector"
 msgstr "Read from the CVSS vector"
 
@@ -10619,6 +10639,9 @@ msgstr "Reported by"
 
 msgid "Reported by {connector}"
 msgstr "Reported by {connector}"
+
+msgid "Reported by the check for this asset"
+msgstr "Reported by the check for this asset"
 
 msgid "Reported: {reported}"
 msgstr "Reported: {reported}"
@@ -11915,6 +11938,10 @@ msgstr "Size not published by the surveys: the figure for {sizeClass} is extende
 msgid "Size not set"
 msgstr "Size not set"
 
+msgctxt "post-quantum TLS check verdict"
+msgid "Skipped"
+msgstr "Skipped"
+
 msgid "Slug"
 msgstr "Slug"
 
@@ -12963,6 +12990,9 @@ msgstr "The last run went through."
 
 msgid "The latest published answer of each requirement linked to this control. A draft assessment never appears."
 msgstr "The latest published answer of each requirement linked to this control. A draft assessment never appears."
+
+msgid "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when it found no defect, failed when it found one, skipped when it found no address to test."
+msgstr "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when it found no defect, failed when it found one, skipped when it found no address to test."
 
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
