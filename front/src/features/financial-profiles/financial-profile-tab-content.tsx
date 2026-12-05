@@ -3,8 +3,8 @@ import { Button } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { joinCountryNames } from '../organizations/components/country-select-utils';
-import { InfoField, SectionCard } from '../../components/shared';
+import { CountryTags } from '../organizations/components/country-tags';
+import { CardField, InfoField, SectionCard } from '../../components/shared';
 import { formatNumber, formatRevenueBand } from '../../utils';
 import { EMPTY_VALUE } from '../../utils/empty-value';
 import { useTRPC } from '../../lib';
@@ -47,7 +47,7 @@ export const FinancialProfileTabContent: FunctionComponent<FinancialProfileTabCo
         <div className="grid grid-cols-2 gap-6">
           <InfoField title={t`Name`} value={organization.name} />
           <InfoField title={t`Sector`} value={organization.sector?.name ?? EMPTY_VALUE} />
-          <InfoField title={t`Countries`} value={organization.countries.length > 0 ? joinCountryNames(organization.countries) : EMPTY_VALUE} />
+          <CardField title={t`Countries`}><CountryTags countries={organization.countries} /></CardField>
           <InfoField title={t`Revenue band`} value={formatRevenueBand(organization.revenueBand)} />
           <InfoField title={t`Employees`} value={organization.employeeCount != null ? formatNumber(organization.employeeCount) : null} />
           <InfoField title={t`Loaded daily labour cost`} value={loadedDailyLabourCost !== null ? t`${loadedDailyLabourCost} USD / day` : null} />

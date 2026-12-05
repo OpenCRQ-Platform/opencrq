@@ -1514,8 +1514,8 @@ msgstr "{value} h"
 msgid "{value} min"
 msgstr "{value} min"
 
-msgid "{value}, which matches your risk scope's country"
-msgstr "{value}, which matches your risk scope's country"
+msgid "{value}, which matches one of your risk scope's countries"
+msgstr "{value}, which matches one of your risk scope's countries"
 
 msgid "{value}, which matches your risk scope's sector"
 msgstr "{value}, which matches your risk scope's sector"

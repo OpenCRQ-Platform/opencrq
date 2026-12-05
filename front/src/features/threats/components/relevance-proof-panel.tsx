@@ -45,7 +45,7 @@ export interface RelevanceProofTarget {
   resourceLevel: string | null,
   countries: Array<string>,
   sectors: Array<string>,
-  matchedCountry: string | null,
+  matchedCountries: Array<string>,
   matchedSector: string | null,
 }
 
@@ -378,11 +378,11 @@ const RelevanceProofBody: FunctionComponent<{
             </div>
             <div className="col-span-2 flex flex-col gap-2">
               <FieldLabel><Trans>Targeted countries</Trans></FieldLabel>
-              <DimensionTags variant="panel" kind="country" values={target.countries} matchedValue={target.matchedCountry} />
+              <DimensionTags variant="panel" kind="country" values={target.countries} matchedValues={target.matchedCountries} />
             </div>
             <div className="col-span-2 flex flex-col gap-2">
               <FieldLabel><Trans>Targeted sectors</Trans></FieldLabel>
-              <DimensionTags variant="panel" kind="sector" values={target.sectors} matchedValue={target.matchedSector} />
+              <DimensionTags variant="panel" kind="sector" values={target.sectors} matchedValues={target.matchedSector === null ? [] : [target.matchedSector]} />
             </div>
           </div>
         </Paper>

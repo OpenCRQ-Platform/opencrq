@@ -67,7 +67,7 @@ const row = (name: string, combinedRelevance: number, activityWeight: number) =>
   resourceLevel: null,
   countries: [],
   sectors: [],
-  matchedCountry: null,
+  matchedCountries: [],
   matchedSector: null,
 });
 

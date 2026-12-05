@@ -1049,11 +1049,11 @@ export const threatAnalysesService = defineService(
     // and sectors targeted by the threat are raw STIX names, matched elsewhere via ilike.
     const findMatch = (names: Array<string>, target: string | null): string | null =>
       (target ? names.find((name) => name.toLowerCase() === target.toLowerCase()) ?? null : null);
-    const findAnyMatch = (names: Array<string>, targets: ReadonlyArray<string>): string | null =>
-      targets.reduce<string | null>((found, target) => found ?? findMatch(names, target), null);
+    const findEveryMatch = (names: Array<string>, targets: ReadonlyArray<string>): Array<string> =>
+      names.filter((name) => targets.some((target) => name.toLowerCase() === target.toLowerCase()));
 
     const items = rows.map((row) => {
-      const matchedCountry = findAnyMatch(row.countries, params.organizationCountryNames ?? []);
+      const matchedCountries = findEveryMatch(row.countries, params.organizationCountryNames ?? []);
       const matchedSector = findMatch(row.sectors, params.organizationSectorName ?? null);
       // countryMatch/sectorMatch come back as `unknown` from the raw SQL `exists` expressions in
       // the repository — coerce them to proper booleans here.
@@ -1067,10 +1067,11 @@ export const threatAnalysesService = defineService(
         countryMatch,
         sectorMatch,
         combinedRelevance: computeRelevance({ weight: weightByAnalysisId.get(row.id) ?? 0, countryMatch, sectorMatch }),
-        // Matched entry first so it's the most prominent one in the list.
-        countries: matchedCountry ? [matchedCountry, ...row.countries.filter((c) => c !== matchedCountry)] : row.countries,
+        // Matched entries first so they are the most prominent ones in the list.
+        countries: [...matchedCountries, ...row.countries.filter((c) => !matchedCountries.includes(c))],
         sectors: matchedSector ? [matchedSector, ...row.sectors.filter((s) => s !== matchedSector)] : row.sectors,
-        matchedCountry,
+        matchedCountries,
+        matchedCountry: matchedCountries[0] ?? null,
         matchedSector,
       };
     }).sort(compareRelevantThreats);

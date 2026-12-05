@@ -8,30 +8,31 @@ export type DimensionKind = 'country' | 'sector';
 
 interface DimensionTagsProps {
   values: Array<string>,
-  matchedValue: string | null,
+  matchedValues: ReadonlyArray<string>,
   kind: DimensionKind,
   variant?: 'table' | 'panel',
 }
 
 /**
  * How many tags the cell prints before it closes with a counter. The backend already returns the
- * matched value first, so the values the counter hides are the ones that did not match.
+ * matched values first, so the values the counter hides are the ones that did not match, unless
+ * more of them match than the cell shows.
  */
 const MAX_VISIBLE_TAGS = 2;
 
 const matchPhrase = (kind: DimensionKind, value: string): string => (kind === 'country'
-  ? t`${value}, which matches your risk scope's country`
+  ? t`${value}, which matches one of your risk scope's countries`
   : t`${value}, which matches your risk scope's sector`);
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
 const TAG_CLASS = 'shrink-0 rounded border px-1.5 py-0.5';
 
 /**
- * Country or sector values as tags, the matched one first and marked, the rest plain. Position
+ * Country or sector values as tags, the matched ones first and marked, the rest plain. Position
  * states the match before any decoration does, so the fade at the end of the cell can never swallow
  * the finding.
  */
-export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, matchedValue, kind, variant }): ReactElement => {
+export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, matchedValues, kind, variant }): ReactElement => {
   const selectedVariant = variant ?? 'table';
   if (values.length === 0) {
     return <EmptyValue />;
@@ -40,7 +41,7 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
     return (
       <span className="flex flex-wrap items-center gap-2">
         {values.map((value) => {
-          const isMatched = value === matchedValue;
+          const isMatched = matchedValues.includes(value);
           if (!isMatched) {
             return <Chip key={value} label={value} entity={kind === 'country' ? 'location' : undefined} />;
           }
@@ -72,7 +73,7 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
         )}
       >
         {visible.map((value) => {
-          const isMatched = value === matchedValue;
+          const isMatched = matchedValues.includes(value);
           return (
             <Text
               as="span"

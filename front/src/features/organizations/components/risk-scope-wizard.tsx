@@ -25,7 +25,7 @@ import type { OptionalToleranceValues } from '../../risk-tolerance';
 import type { ScopeCreationShortfall, ScopeLaterItem } from '../risk-scope-wizard-utils';
 import type { ScopeFormValues } from './scope-form-fields';
 import { useToast, useTRPC } from '../../../lib';
-import { InfoField, InfoTooltip, MISSING_DATA_ACTION_CLASS, MissingDataAccordion, SectionCard, UnsavedChangesDialog } from '../../../components/shared';
+import { CardField, InfoField, InfoTooltip, MISSING_DATA_ACTION_CLASS, MissingDataAccordion, SectionCard, UnsavedChangesDialog } from '../../../components/shared';
 import { WizardStepIndicator } from '../../../components/shared/wizard-step-indicator';
 import { useHoldDoorbells } from '../../../providers/event-stream-provider';
 import { formatNumber } from '../../../utils';
@@ -54,7 +54,7 @@ import {
   runCreationWrites,
   scopeItemsToFillLater,
 } from '../risk-scope-wizard-utils';
-import { joinCountryNames } from './country-select-utils';
+import { CountryTags } from './country-tags';
 import { EMPTY_SCOPE_FORM, ScopeEstateFields, scopeFormSchema, ScopeIdentityFields } from './scope-form-fields';
 
 type WizardStepKey = 'identity' | 'estate' | 'declared-estate' | 'financial-profile' | 'review';
@@ -458,7 +458,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
                     <InfoField title={t`Legal Entity Name`} value={legalEntityName} />
                     <InfoField title={t`Domain`} value={domain} />
                     <InfoField title={t`Sector`} value={sector?.name} />
-                    <InfoField title={t`Countries`} value={selectedCountries.length > 0 ? joinCountryNames(selectedCountries) : null} />
+                    <CardField title={t`Countries`}><CountryTags countries={selectedCountries} /></CardField>
                     <InfoField title={t`Employee Count`} value={employeeCount != null ? formatNumber(employeeCount) : null} />
                     <InfoField title={t`Containment time (MTTC)`} value={reactionTime} />
                   </div>

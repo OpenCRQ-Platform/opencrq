@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
-import { joinCountryNames } from '../../../../../features/organizations/components/country-select-utils';
+import { CountryTags } from '../../../../../features/organizations/components/country-tags';
 import { CardField, InfoField, SectionCard } from '../../../../../components/shared';
 import { ExpandableText } from '../../../../../components/ui/expandable-text';
 import { NoMappedAssetBanner, useOpenScopeDrawer } from '../../../../../features/organizations';
@@ -57,7 +57,7 @@ const OrganizationDetailsOverview: FunctionComponent = () => {
             <div className="grid grid-cols-2 gap-6">
               <InfoField title={t`Legal Entity Name`} value={organization.legalEntityName} />
               <InfoField title={t`Sector`} value={organization.sector?.name} />
-              <InfoField title={t`Countries`} value={organization.countries.length > 0 ? joinCountryNames(organization.countries) : null} />
+              <CardField title={t`Countries`}><CountryTags countries={organization.countries} /></CardField>
               <InfoField title={t`Domain`} value={organization.domain} />
               <InfoField title={t`Annual Revenue`} value={formatRevenueBand(organization.revenueBand)} />
               <InfoField title={t`Employee Count`} value={formatEmployeeCount(organization.employeeCount)} />
