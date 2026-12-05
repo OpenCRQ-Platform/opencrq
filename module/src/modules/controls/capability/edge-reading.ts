@@ -5,8 +5,8 @@ import { sql } from 'drizzle-orm';
 /**
  * The function every reader takes a catalogue edge as, or null for one no reader takes. A classical
  * renders-unusable edge stands for the block the catalogue recorded before it had that effect, so it
- * reads as `prevent` and no figure moves. One lasting beyond the quantum horizon belongs to an outcome
- * that weighs the duration against the data's lifetime, which no reader does yet.
+ * reads as `prevent` and no figure moves. One lasting beyond the quantum horizon is read only by the
+ * decrypt-later step of a harvest, which weighs the duration against the data's lifetime.
  */
 export const readEdgeFunction = (
   fn: CatalogueEdgeFunction,

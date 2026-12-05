@@ -121,6 +121,7 @@ export type {
   AssessmentMode,
   AssessmentAxis,
   CoverageBasis,
+  UnusableDuration,
 } from './modules/controls/capability/constants';
 export type { DrataEvidencePair } from './modules/drata/capability-derivation';
 export { DEFAULT_COVERAGE_BUCKET, DEFAULT_STRENGTH_RUNG } from './modules/controls/capability/scope-posture';

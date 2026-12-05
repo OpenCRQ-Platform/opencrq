@@ -47,6 +47,7 @@ interface CapabilityTechniquesMatrixProps {
   capabilityFunction: CapabilityFunction,
   /** `isSimulationReachable` of the control; false keeps every validation addition off the matrix. */
   isReachable: boolean,
+  hasRendersUnusable: boolean,
 }
 
 /** A line of the table: an edge of the control, or a technique only OpenAEV tested it on. */
@@ -61,6 +62,7 @@ export const CapabilityTechniquesMatrix = ({
   edges,
   capabilityFunction,
   isReachable,
+  hasRendersUnusable,
 }: CapabilityTechniquesMatrixProps): ReactNode => {
   const trpc = useTRPC();
   const navigate = useNavigate();
@@ -177,6 +179,11 @@ export const CapabilityTechniquesMatrix = ({
               ? <Trans>The catalogue credits it with no prevention. If your deployment prevents something the catalogue does not credit, link it.</Trans>
               : <Trans>The catalogue credits it with no detection. If your deployment detects something the catalogue does not credit, link it.</Trans>}
           </Text>
+          {hasRendersUnusable && (
+            <Text variant="content-compact" className="mt-2 text-default-secondary">
+              <Trans>It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques.</Trans>
+            </Text>
+          )}
         </div>
         {addButton}
         {dialogs}

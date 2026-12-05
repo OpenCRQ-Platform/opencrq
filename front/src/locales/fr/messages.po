@@ -291,6 +291,10 @@ msgstr "{0, plural, one {Enregistrer mesure ce périmètre sur # actif.} other {
 msgid "{0, plural, one {technique covered} other {techniques covered}}"
 msgstr "{0, plural, one {technique couverte} other {techniques couvertes}}"
 
+#. placeholder {0}: links.length
+msgid "{0, plural, one {technique whose data stays unreadable} other {techniques whose data stays unreadable}}"
+msgstr "{0, plural, one {technique dont les données restent illisibles} other {techniques dont les données restent illisibles}}"
+
 #. placeholder {0}: split.worstAssetCount
 msgid "{0, plural, one {The asset at the worst level carries almost all of it.} other {The # assets at the worst level carry almost all of it.}}"
 msgstr "{0, plural, one {L'actif au niveau du pire pèse presque tout.} other {Les # actifs au niveau du pire pèsent presque tout.}}"
@@ -3442,6 +3446,9 @@ msgstr "Entre 1 et {maxYears} années entières, ou vide pour la dépense entiè
 msgid "Between equal gains, the asset carrying the most valuable data comes first: the highest confidentiality need of the primary assets it transmits or stores, then their longest sensitivity lifetime, then the number of harvest scenarios it counts in."
 msgstr "À gain égal, l'actif qui porte les données de plus grande valeur passe en premier : le plus haut besoin de confidentialité des actifs primaires qu'il transmet ou stocke, puis leur plus longue durée de sensibilité, puis le nombre de scénarios de collecte où il compte."
 
+msgid "Beyond the day a quantum computer can decrypt"
+msgstr "Au-delà du jour où un ordinateur quantique peut déchiffrer"
+
 msgid "Beyond the depth"
 msgstr "Au-delà de la profondeur"
 
@@ -6254,6 +6261,9 @@ msgstr "Suivre dans Intégrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Suit la source retenue pour la catégorie ; abandonnée si une catégorie définie manuellement ne l'inclut plus. Signalé — {reported}"
 
+msgid "For every other outcome, a link that holds until a quantum computer can decrypt counts as a block, so Prevention lists it too."
+msgstr "Pour toute autre issue, un lien qui tient jusqu'à ce qu'un ordinateur quantique puisse déchiffrer compte comme un blocage : la Prévention le liste donc aussi."
+
 msgid "Forever"
 msgstr "Pour toujours"
 
@@ -7129,6 +7139,9 @@ msgstr "La valeur affiche aucun dès que le renfort n'a rien séparé : pas d'ac
 
 msgid "It refuses connections until someone restarts it in OpenCTI, so nothing this connector does can take effect."
 msgstr "Il refuse les connexions tant que personne ne le redémarre dans OpenCTI : rien de ce que fait ce connecteur ne peut donc prendre effet."
+
+msgid "It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques."
+msgstr "Il rend plutôt inutilisables les données qu'une attaque emporte : l'onglet Rend inutilisable liste ces techniques."
 
 msgid "It says how far the asset can be compromised, not what it is worth: neither the asset criticality nor the flaws' impact plays a part."
 msgstr "Elle dit jusqu'où l'actif peut être compromis, pas ce qu'il vaut : ni la criticité de l'actif ni l'impact des failles n'entrent en jeu."
@@ -9664,6 +9677,9 @@ msgstr "Ouvrir Paramètres"
 msgid "Open prevention"
 msgstr "Ouvrir la prévention"
 
+msgid "Open renders unusable"
+msgstr "Ouvrir Rend inutilisable"
+
 msgid "Open risk scenarios"
 msgstr "Ouvrir les scénarios de risque"
 
@@ -11074,6 +11090,9 @@ msgstr "Renommer le tag"
 
 msgid "Rename the tenant"
 msgstr "Renommer le tenant"
+
+msgid "Renders unusable"
+msgstr "Rend inutilisable"
 
 msgid "Reopen"
 msgstr "Rouvrir"
@@ -13302,6 +13321,9 @@ msgstr "L'attaque commence par la seule technique d'accès initial que vous choi
 msgid "The attack starts through whichever initial access the threat actors use."
 msgstr "L'attaque commence par l'accès initial qu'utilisent les acteurs de la menace, quel qu'il soit."
 
+msgid "The attack still takes the data, but what it takes stays unreadable for as long as the encryption holds. Harvest now, decrypt later weighs that duration against how long the data stays sensitive."
+msgstr "L'attaque emporte toujours les données, mais ce qu'elle emporte reste illisible tant que le chiffrement tient. Harvest Now, Decrypt Later met cette durée en regard du temps pendant lequel les données restent sensibles."
+
 msgid "The attacker groups that target your sector and your country, and their techniques, drive the simulated attacks. Without a threat source, no scenario can be computed."
 msgstr "Les groupes d'attaquants qui visent votre secteur et votre pays, et leurs techniques, déterminent les attaques simulées. Sans source de menaces, aucun scénario ne peut être calculé."
 
@@ -15006,6 +15028,9 @@ msgstr "Injoignable depuis le {since} ({ago})."
 msgid "Unread"
 msgstr "Non lus"
 
+msgid "Unreadable"
+msgstr "Illisible"
+
 msgid "Unreadable answer"
 msgstr "Réponse illisible"
 
@@ -15027,6 +15052,9 @@ msgstr "Non testés"
 msgctxt "post-quantum TLS check verdict"
 msgid "Untested"
 msgstr "Non testé"
+
+msgid "Until a quantum computer can decrypt"
+msgstr "Jusqu'à ce qu'un ordinateur quantique puisse déchiffrer"
 
 msgid "Update"
 msgstr "Modifier"

@@ -340,7 +340,7 @@ export const controlCapabilityRepository = defineRepository({
       .limit(1)
       .then((rows) => toProvenance(rows.at(0)));
 
-    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, securityPlatformFamilies, protectedFamilies] = await Promise.all([
+    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, securityPlatformFamilies, protectedFamilies, rendersUnusable] = await Promise.all([
       tenantId
         ? db
           .select({
@@ -432,6 +432,23 @@ export const controlCapabilityRepository = defineRepository({
         .from(views.controlCapabilityProtectedFamilies)
         .where(eq(views.controlCapabilityProtectedFamilies.capabilityId, id))
         .orderBy(asc(views.controlCapabilityProtectedFamilies.categoryId)),
+      // Every renders-unusable edge, the classical ones `catalogueEdges` also reads as a block included.
+      db
+        .select({
+          techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          techniqueExternalId: views.controlCapabilityEdges.techniqueExternalId,
+          techniqueName: views.mitreTechniques.name,
+          unusableDuration: views.controlCapabilityEdges.unusableDuration,
+        })
+        .from(views.controlCapabilityEdges)
+        .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityEdges.mitreTechniqueId))
+        .where(and(
+          eq(views.controlCapabilityEdges.capabilityId, id),
+          eq(views.controlCapabilityEdges.function, 'renders_unusable'),
+        ))
+        .orderBy(asc(views.controlCapabilityEdges.techniqueExternalId))
+        .then((rows) => rows.flatMap(({ unusableDuration, ...technique }) =>
+          (unusableDuration === null ? [] : [{ ...technique, unusableDuration }]))),
     ]);
 
     const techniqueMeta = new Map(
@@ -493,6 +510,7 @@ export const controlCapabilityRepository = defineRepository({
       crosswalk,
       securityPlatformFamilies,
       protectedFamilies: protectedFamilies.map((row) => row.categoryId),
+      rendersUnusable,
     };
   },
 

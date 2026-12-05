@@ -101,7 +101,7 @@ const edge = (techniqueId: string, fn: CapabilityEdge['function']): CapabilityEd
 });
 
 /** Renders the matrix once the stored test readings have loaded. */
-const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = []) => {
+const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = [], hasRendersUnusable = false) => {
   const { calls, queryClient } = renderWithTrpc(
     <CapabilityTechniquesMatrix
       capabilityId="c1"
@@ -109,6 +109,7 @@ const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<Contro
       edges={edges}
       capabilityFunction="prevent"
       isReachable
+      hasRendersUnusable={hasRendersUnusable}
     />,
     { answers: { 'controlValidation.getControlTechniqueTestReadings': readings } },
   );
@@ -285,6 +286,18 @@ describe('CapabilityTechniquesMatrix', () => {
     expect(screen.getByText('This control does not prevent any technique.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Link a technique' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Reset the prevention links to catalogue recommendations' })).toBeNull();
+  });
+
+  it('should point an empty prevention to the renders-unusable links the control has', async () => {
+    const pointer = 'It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques.';
+    await renderMatrix([], [], true);
+
+    expect(screen.getByText('This control does not prevent any technique.')).toBeTruthy();
+    expect(screen.getByText(pointer)).toBeTruthy();
+
+    cleanup();
+    await renderMatrix([]);
+    expect(screen.queryByText(pointer)).toBeNull();
   });
 
   describe('sub-techniques', () => {
