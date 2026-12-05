@@ -1,6 +1,7 @@
 import { compareText } from '@app/utils/text-fold';
 import { Chip, Icon } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
+import type { BadgeGroupItem } from '../ui/badge-group';
 import { EmptyValue } from '../ui/empty-value';
 
 // Each flag is emitted as an asset of its own, never inlined, and fetched only when a tag shows it,
@@ -53,16 +54,37 @@ export const CountryTag: FunctionComponent<CountryTagProps> = ({ name, isoAlpha2
   );
 };
 
+type ScopeCountry = { id: string, name: string, isoAlpha2: string };
+
+const byName = (first: { name: string }, second: { name: string }): number => compareText(first.name, second.name);
+
+/** Countries as the badges of one line, alphabetical, for a `BadgeGroup` that folds the overflow into a counter. */
+export const countryBadges = (countries: ReadonlyArray<ScopeCountry>): Array<BadgeGroupItem> =>
+  countries.toSorted(byName).map((country) => ({ title: country.name, icon: <CountryFlag isoAlpha2={country.isoAlpha2} />, entity: 'location' }));
+
+interface CountryTagsProps {
+  countries: ReadonlyArray<ScopeCountry>,
+  /**
+   * Keeps the tags on one line, the first `maxVisible` then a counter naming the rest on hover.
+   * Fixed rather than measured: a table cell sizes to its content, so a measuring row would chase it.
+   */
+  maxVisible?: number,
+}
+
 /** Countries as tags in alphabetical order. */
-export const CountryTags: FunctionComponent<{ countries: ReadonlyArray<{ id: string, name: string, isoAlpha2: string }> }> = ({ countries }) => {
+export const CountryTags: FunctionComponent<CountryTagsProps> = ({ countries, maxVisible }) => {
   if (countries.length === 0) {
     return <EmptyValue />;
   }
+  const sorted = countries.toSorted(byName);
+  const visible = maxVisible === undefined ? sorted : sorted.slice(0, maxVisible);
+  const hidden = sorted.slice(visible.length);
   return (
-    <span className="flex min-w-0 flex-wrap gap-1.5">
-      {countries.toSorted((first, second) => compareText(first.name, second.name)).map((country) => (
+    <span className={maxVisible === undefined ? 'flex min-w-0 flex-wrap gap-1.5' : 'flex min-w-0 items-center gap-1.5 overflow-hidden'}>
+      {visible.map((country) => (
         <CountryTag key={country.id} name={country.name} isoAlpha2={country.isoAlpha2} />
       ))}
+      {hidden.length > 0 && <Chip className="shrink-0" label={`+${hidden.length}`} title={hidden.map((country) => country.name).join(', ')} />}
     </span>
   );
 };

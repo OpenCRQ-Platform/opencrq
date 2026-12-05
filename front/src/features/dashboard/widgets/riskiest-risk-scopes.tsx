@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { LifelineDirection } from '../../../components/shared';
 import { roundPercentPoints } from '@app/utils/decimals';
 import type { BadgeGroupItem } from '../../../components/ui';
-import { CountryFlag } from '../../../components/shared/country-flag';
+import { countryBadges } from '../../../components/shared/country-flag';
 import { BadgeGroup } from '../../../components/ui';
 import { MetricInfo } from '../../../components/shared';
 import { directionBetween } from '../../../components/shared/lifeline-utils';
@@ -63,9 +63,7 @@ const RiskScopeProfileFooter: FunctionComponent<{ profile: RiskScopeProfile }> =
   if (profile.sector) {
     badges.push({ title: profile.sector.name });
   }
-  for (const country of profile.countries) {
-    badges.push({ title: country.name, icon: <CountryFlag isoAlpha2={country.isoAlpha2} />, entity: 'location' });
-  }
+  badges.push(...countryBadges(profile.countries));
   return (
     <div className="mt-auto flex flex-col gap-2 border-t border-elevation-subtle-soft pt-3">
       <BadgeGroup items={badges} />

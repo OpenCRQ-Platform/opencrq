@@ -93,7 +93,7 @@ export const OrganizationsDataTable: FunctionComponent = () => {
       size: 180,
       accessorFn: (row): string => joinCountryNames(row.countries),
       cell: ({ row }): ReactElement => (
-        <CountryTags countries={row.original.countries} />
+        <CountryTags countries={row.original.countries} maxVisible={2} />
       ),
     },
     {

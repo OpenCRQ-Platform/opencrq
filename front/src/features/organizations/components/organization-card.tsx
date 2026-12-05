@@ -8,7 +8,7 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { formatCompactCount, formatRevenueBand } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { CurrentMark } from '../../../components/shared';
-import { CountryFlag } from '../../../components/shared/country-flag';
+import { countryBadges } from '../../../components/shared/country-flag';
 import { EntityCard } from '../../../components/ui';
 import { ScopePinButton } from './scope-pin-button';
 
@@ -47,9 +47,7 @@ export const OrganizationCard: FunctionComponent<OrganizationCardProps> = ({
   if (sector) {
     badges.push({ title: sector.name });
   }
-  for (const country of countries) {
-    badges.push({ title: country.name, icon: <CountryFlag isoAlpha2={country.isoAlpha2} />, entity: 'location' });
-  }
+  badges.push(...countryBadges(countries));
   return (
     <EntityCard
       title={name}

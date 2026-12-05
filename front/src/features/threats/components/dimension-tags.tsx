@@ -89,7 +89,7 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
         {visible.map((value) => {
           const isMatched = matchedValues.includes(value);
           if (kind === 'country') {
-            return <span key={value} className="flex shrink-0"><CountryValue value={value} matched={isMatched} /></span>;
+            return <span key={value} className="flex min-w-0 max-w-36 shrink-0"><CountryValue value={value} matched={isMatched} /></span>;
           }
           return (
             <Text
