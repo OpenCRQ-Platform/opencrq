@@ -176,6 +176,19 @@ describe('Organizations Validation (HTTP/tRPC)', () => {
     expect(read.json.result.data.reactionTimeMin).toBeNull();
   });
 
+  it('should read a single countryId as the whole set of countries, and null as none', async () => {
+    const countries = await services.withOrigin({ type: 'client', userId: adminId, tenantId }).countries.getCountries();
+    const idOf = (isoAlpha2: string) => countries.find((country) => country.isoAlpha2 === isoAlpha2)!.id;
+    const countryIdsOf = async () => (await client.query('organizations.getOrganization', { id: organizationId }, { tenantId })).json.result.data.countryIds;
+
+    expect((await update({ countryIds: [idOf('FR'), idOf('DE')] })).status).toBe(200);
+    expect((await update({ countryId: idOf('ES') })).status).toBe(200);
+    expect(await countryIdsOf()).toEqual([idOf('ES')]);
+
+    expect((await update({ countryId: null })).status).toBe(200);
+    expect(await countryIdsOf()).toEqual([]);
+  });
+
   describe('another tenant\'s sector or an unknown country', () => {
     let foreignSectorId: string;
 

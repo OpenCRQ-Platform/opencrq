@@ -87,6 +87,18 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
     expect(byScope.get(unset)?.outcomes.every(({ read }) => read.sizeSource === 'none')).toBe(true);
   });
 
+  it('should read a single countryId as a profile of that one country', async () => {
+    const countries = await services.withOrigin({ type: 'client', userId: adminId, tenantId }).countries.getCountries();
+    const franceId = countries.find((country) => country.isoAlpha3 === 'FRA')!.id;
+    const profile = { sectorId: null, employeeCount: 120, revenueBand: null };
+
+    const legacy = await client.query('crqIndicators.getTefCatalogReading', { ...profile, countryId: franceId }, { tenantId });
+    const listed = await client.query('crqIndicators.getTefCatalogReading', { ...profile, countryIds: [franceId] }, { tenantId });
+
+    expect(legacy.status).toBe(200);
+    expect(legacy.json.result.data).toEqual(listed.json.result.data);
+  });
+
   it.each([
     ['country', { countryIds: [uuidv7()], sectorId: null }],
     ['sector', { countryIds: [], sectorId: uuidv7() }],

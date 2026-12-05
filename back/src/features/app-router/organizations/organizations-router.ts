@@ -61,6 +61,7 @@ const OrganizationValuesSchema = z.object({
   legalEntityName: z.string().nullable().optional(),
   sectorId: z.uuid().nullable().optional(),
   countryIds: z.array(z.uuid()).transform((ids) => [...new Set(ids)]).optional(),
+  countryId: z.uuid().nullable().optional().meta({ deprecated: true, description: 'The one country of the scope, replacing its whole set; superseded by countryIds, which wins when both are sent.' }),
   revenueBand: z.enum(REVENUE_BAND_VALUES).nullable().optional(),
   employeeCount: z.number().int().nonnegative().nullable().optional(),
   domain: z.string().nullable().optional(),
@@ -122,6 +123,12 @@ const hasCoherentReactionTime = (data: {
   return min <= likely && likely <= max;
 };
 
+/** A caller written for a scope of one country sends `countryId`, which stands for the whole set. */
+const withCountryIds = <T extends { countryId?: string | null, countryIds?: Array<string> }>({ countryId, countryIds, ...values }: T) => {
+  const resolved = countryIds ?? (countryId === undefined ? undefined : (countryId === null ? [] : [countryId]));
+  return { ...values, ...(resolved === undefined ? {} : { countryIds: resolved }) };
+};
+
 const REACTION_TIME_MESSAGE = 'Reaction time must be either fully null or fully set, and satisfy: min <= likely <= max';
 
 const UpdateOrganizationInputSchema = OrganizationValuesSchema
@@ -172,7 +179,7 @@ export const organizationsRouter = (procedure: TenantProcedure) => router({
   createOrganizationsTransaction: procedure
     .input(z.array(CreateOrganizationInputSchema))
     .mutation(async ({ input, ctx: { services, origin } }) => withMappingErrors(() => services.withOrigin(origin)
-      .organizations.createOrganizations(input))),
+      .organizations.createOrganizations(input.map(withCountryIds)))),
   deleteOrganizations: procedure
     .input(z.array(z.uuid()))
     .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)
@@ -180,7 +187,7 @@ export const organizationsRouter = (procedure: TenantProcedure) => router({
   updateOrganization: procedure
     .input(UpdateOrganizationInputSchema)
     .mutation(async ({ input, ctx: { services, origin } }) => {
-      const { id, mapping, ...columns } = input;
+      const { id, mapping, ...columns } = withCountryIds(input);
       const values = {
         ...columns,
         ...(mapping === undefined ? {} : { mapping: { added: mapping.added ?? [], removed: mapping.removed ?? [] } }),
