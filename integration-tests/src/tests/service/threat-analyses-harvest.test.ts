@@ -112,6 +112,10 @@ describe('the actors likely to harvest encrypted data', () => {
 
   const harvestRowOf = async (stixId: string) => (await rowsOf(stixId)).find((row) => row.attackOutcomeId === harvestOutcomeId());
 
+  const admissionsOf = async (attackOutcomeId: string = harvestOutcomeId()) =>
+    (await services.withOrigin(adminOrigin).threatAnalyses.getRelevantForScenario({ attackOutcomeId, countryIds: [], sectorIds: [] }))
+      .items.map(({ stixId, kind, harvestAdmission }) => ({ stixId, kind, harvestAdmission }));
+
   const admittedStixIds = async (attackOutcomeId: string = harvestOutcomeId()) =>
     (await services.withOrigin(adminOrigin).threatAnalyses.getRelevantForScenario({ attackOutcomeId, countryIds: [], sectorIds: [] }))
       .items.map((item) => item.stixId).sort();
@@ -121,7 +125,22 @@ describe('the actors likely to harvest encrypted data', () => {
       await ingest(sniffingGroup(), counterWithEspionageAt(0.8));
 
       expect(await harvestRowOf(GROUP)).toMatchObject({ probability: 0.8, judged: false, judgedByLabel: false });
-      expect(await admittedStixIds()).toEqual([GROUP]);
+      expect(await admissionsOf()).toEqual([{ stixId: GROUP, kind: 'stix-import', harvestAdmission: 'rule' }]);
+    });
+
+    it('names the counter when it gives more than the rule', async () => {
+      await ingest(sniffingGroup(), {
+        version: OUTCOME_COUNTER_VERSION,
+        predict: () => OUTCOME_COUNTER_OUTCOMES.map((outcomeId) => (outcomeId === AttackOutcome_HarvestNowDecryptLater ? 0.9 : 0.8)),
+      });
+
+      expect(await admissionsOf()).toEqual([{ stixId: GROUP, kind: 'stix-import', harvestAdmission: 'counter' }]);
+    });
+
+    it('says nothing of the harvest admission for another outcome', async () => {
+      await ingest(sniffingGroup(), counterWithEspionageAt(0.8));
+
+      expect(await admissionsOf(deriveSeedId(tenantId, AttackOutcome_Espionage))).toEqual([{ stixId: GROUP, kind: 'stix-import', harvestAdmission: null }]);
     });
 
     it('leaves the same profile without any of the six collection techniques to the counter', async () => {
@@ -151,7 +170,7 @@ describe('the actors likely to harvest encrypted data', () => {
 
       expect((await analysisOf(GROUP)).outcomeEvidenceSufficient).toBe(false);
       expect(await harvestRowOf(GROUP)).toMatchObject({ probability: HARVEST_LABEL_PROBABILITY, judged: true, judgedByLabel: true });
-      expect(await admittedStixIds()).toEqual([GROUP]);
+      expect(await admissionsOf()).toEqual([{ stixId: GROUP, kind: 'stix-import', harvestAdmission: 'label' }]);
     });
 
     it('passes a campaign label to the intrusion set it is attributed to, in the same bundle or in a later one', async () => {

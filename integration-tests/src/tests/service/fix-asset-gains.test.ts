@@ -103,6 +103,13 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
     expect(gain.supplier).toBeNull();
   });
 
+  it('should give no share to an asset whose latest verdict passed, whatever the lever', async () => {
+    await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+    const [gain] = await gainsOf(crownJewel(3));
+    expect(gain).toMatchObject({ lever: { state: 'amount', failingAssets: 2 }, gain: { state: 'asset-passes' } });
+  });
+
   it('should give a supplier\'s endpoint its share of asking the supplier, never of the tenant\'s own lever', async () => {
     const supplierId = uuidv7();
     await scoped().suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
