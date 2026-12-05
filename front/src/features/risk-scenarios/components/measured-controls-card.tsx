@@ -133,7 +133,7 @@ export const MeasuredControlCard: FunctionComponent<{ riskScenarioId: string, co
   );
 };
 
-/** The controls a harvest now, decrypt later scenario measures on its own assets; nothing for another outcome. */
+/** The controls a harvest now, decrypt later scenario measures on its own assets, nothing for another outcome. */
 export const MeasuredControlsCard: FunctionComponent<{ riskScenarioId: string }> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));

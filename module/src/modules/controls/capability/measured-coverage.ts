@@ -33,7 +33,7 @@ export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict
 export const untestedAssets = (counts: MeasuredAssetCounts): number => counts.assets - counts.passed - counts.failed;
 
 /**
- * A passing asset counts as protected and a failing one as not, whatever is declared; an untested one
+ * A passing asset counts as protected and a failing one as not, whatever is declared, and an untested one
  * counts at the declared bucket's coefficient. With no asset to protect the control is absent.
  */
 export const measuredCoverage = (counts: MeasuredAssetCounts, bucket: CoverageBucket): number =>

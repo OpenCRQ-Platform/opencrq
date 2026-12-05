@@ -96,7 +96,7 @@ const LinkDataCarrierForm: FunctionComponent<{ riskScenarioId: string, asset: Da
   );
 };
 
-/** Proposes one asset as a carrier of the scenario's data; nothing is linked until the reader confirms. */
+/** Proposes one asset as a carrier of the scenario's data: nothing is linked until the reader confirms. */
 export const LinkDataCarrierDrawer: FunctionComponent<{
   riskScenarioId: string,
   asset: DataCarrierCandidate | null,

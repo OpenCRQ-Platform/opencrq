@@ -946,7 +946,7 @@ const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerpr
   await repo.insertTechniqueWhatIfResults([...rows.techniqueWhatIfs]);
 };
 
-/** How many internet-facing assets nothing links to a scenario lists; the rest are counted. */
+/** How many internet-facing assets nothing links to a scenario lists, the rest being counted. */
 export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
 
 export interface ScenarioMeasuredControl {
@@ -960,7 +960,7 @@ export interface ScenarioMeasuredControl {
   strengthRung: StrengthRung,
   /** The catalogue's own wording of that rung for this control. */
   strengthRungLabel: string | null,
-  /** In [0, 1]; 0 when the scenario links no asset carrying its data, which reads the control as absent. */
+  /** In [0, 1], and 0 when the scenario links no asset carrying its data, which reads the control as absent. */
   coverage: number,
   assets: number,
   passed: number,
