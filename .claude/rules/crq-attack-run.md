@@ -81,8 +81,9 @@ years are averaged at the top and at the bottom of each likelihood bin, each tim
 middle of the two, linear between timeframes from the survey year (2025). The share past 30 years
 (about 13 %), "more than 30 years, if ever" in the survey, names no year and reads `Infinity`. A
 primary asset's `sensitivity_lifetime_years` (1 to 100 whole years) is the figure it is compared with,
-by Harvest Now, Decrypt Later only (section 4, **The harvest step**): every other outcome prices every
-world as before.
+by Harvest Now, Decrypt Later only, in its loss and in its decrypt-later step (section 4, **The harvest
+step**). `worldDrawAt` hands it to the evaluation as `decryptionArrivalYear`; every other outcome
+prices every world as before.
 
 **Every draw is keyed by id, never by position.** Each quantity owns a shuffled permutation of the
 `N` cell centres of the unit interval, seeded by `deriveSeed(seed, key)`; world `i` reads cell `i`.
@@ -162,19 +163,22 @@ counter, which never reads the label. A campaign that gains or loses the label, 
 it, has the threats it is attributed to ingested again by the mirror. The quantum-vulnerable
 certificate labels of OpenCTI are not read: a certificate shows a signature, not the key exchange.
 
-**A renders-unusable edge is read as a block, or not at all, and never by the harvest outcome.** The catalogue's edges carry a third
+**A renders-unusable edge is a block for every outcome but the harvest, which weighs its duration.** The catalogue's edges carry a third
 function, `renders_unusable`: the attack takes the data, which stays unreadable for the edge's
-`unusableDuration`. No outcome weighs that duration yet, so every reader takes an edge through
-`readEdgeFunction` (`controls/capability/edge-reading.ts`, and its SQL twins in the repositories): a
-`classical` one reads as the `prevent` edge the catalogue recorded before it had the effect (TLS and
-WIFI on sniffing and interposition), so no figure moved, and a `beyond_quantum_horizon` one, the
-post-quantum control's, is read by nobody, the run, the reach of `CATALOGUE_CONTESTED_FAMILIES`, the
-controls screens and the finding score alike. Harvest Now, Decrypt Later records the data whether
-encryption leaves it readable or not, so its run reads no renders-unusable edge at all
-(`findAttackRunControlInputs` with `rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): TLS
-and WIFI on T1040 and T1557 block nothing there. A `prevent` edge the catalogue records beside them
-stays a block: TLS's on T1557 is the parent fold of its T1557.001 block, relay prevented by signing,
-which is no encryption link.
+`unusableDuration`. An attacker who uses the data at once is stopped by any encryption, so every
+reader but the harvest run takes an edge through `readEdgeFunction` (`controls/capability/edge-reading.ts`,
+and its SQL twins in the repositories): a `classical` one reads as the `prevent` edge the catalogue
+recorded before it had the effect (TLS and WIFI on sniffing and interposition), and a
+`beyond_quantum_horizon` one, the post-quantum control's, is read by nobody, the run, the reach of
+`CATALOGUE_CONTESTED_FAMILIES`, the controls screens and the finding score alike: the post-quantum
+control lowers no other outcome. Harvest Now, Decrypt Later records the data whether encryption leaves
+it readable or not, so its capture reads no renders-unusable edge (`findAttackRunControlInputs` with
+`rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): TLS and WIFI on T1040 and T1557 block
+nothing there. The same read hands each control its renders-unusable edges on the repertoire's
+techniques with their duration (`rendersUnusable`), which only the decrypt-later step reads (section 4);
+a tenant's removal of a classical edge, shown everywhere else as a block, removes it there too. A
+`prevent` edge the catalogue records beside them stays a block: TLS's on T1557 is the parent fold of
+its T1557.001 block, relay prevented by signing, which is no encryption link.
 
 **The obstacles** are derived, not written down: the walk table (`attack-walk.ts`) is walked from
 the empty state to the terminal tactic of the outcome, and tactics granting the same fact pool into
@@ -581,7 +585,8 @@ gathered data; the direct chain equals the long one. The step:
   read by the scenario group counts and the CVE claims alike): an intruder reading data in clear is
   Espionage, so only what transmits or stores the data is a harvest target. A scenario with none names
   `harvest` among its unplayable obstacles;
-- is contested like any obstacle after the door, the renders-unusable edges apart (section 1).
+- is contested like any obstacle after the door, the renders-unusable edges apart (section 1);
+- is followed by the decrypt-later step, below.
 
 The scenario chooses its entry path and its framing (`risk_scenarios.entry_path`, `framing` and, for a
 chosen initial access, `initial_access_technique_external_id`), which only an outcome ending on a
@@ -594,14 +599,48 @@ entry reprices the scenario.
 
 | Choice | Engine |
 | --- | --- |
-| any initial access (default), full chain (default) | the door, then the step |
+| any initial access (default), full chain (default) | the door, then the step, then decrypt later |
 | a chosen initial access | the door plays that technique alone, at the parent grain, held by the class or not (`doorTechniqueExternalIds`) |
 | already inside | `already_inside`, share 1, `held_foothold`: the step alone, with the visits of an obstacle after the door, contested |
 | outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting) or a supplier endpoint receives the data (`getSupplierEndpointsOfPrimaryAsset`, `transmits` or `stores`, counted as `endpointsOutsideEstate`), and no control contests it |
-| access to the traffic assumed, whatever the entry path | `access_assumed`, share 1, `given`: the capture succeeds, unseen, whatever the estate holds |
+| access to the traffic assumed, whatever the entry path | `access_assumed`, share 1, `given`: the capture succeeds, unseen, whatever the estate holds, and decrypt later is the only step played |
 
 The path key `outside_perimeter` asks an exposed group of every technique it plays, which is what
-T1498 and T1499 already asked, so Service Disruption is unchanged.
+T1498 and T1499 already asked, so Service Disruption is unchanged. Every row ends on the decrypt-later
+step.
+
+**Decrypt later is the last step of a harvest, on the likelihood.** A successful harvest is a
+decryption: data that stays unreadable is a failed attack, not a cheaper one, so the step moves the
+vulnerability, not the loss amount, which would leave the likelihood still whatever the post-quantum
+effort. It happens off the estate and plays no technique. A renders-unusable edge protects the data in
+a world when its protection lasts beyond the end of the data's sensitivity (`outlastsSensitivity`,
+`crq-indicators/engine/decrypt-later.ts`): a `classical` one holds until the world's drawn arrival, so
+it counts only where `decryptedWhileSensitive` is false (the data's value ends first, or the arrival
+never comes), a `beyond_quantum_horizon` one in every world. The step is contested like any step, each
+counted edge leaving `1 - θ x c` of what its technique took readable:
+
+```
+decrypted = 1 - SUM_t share_t x (1 - PROD_{edges on t counted in the world} (1 - θ x c))
+```
+
+`share_t` is the capture's choice of technique `t`: the obstacle's techniques at the class's
+prevalence, or, when the capture has no group of the estate to play on (given, or taken on a
+supplier's endpoint), the step's techniques the class holds, all of them when it holds none. An edge is
+read whatever the families its control protects, since a measured control's coverage is already
+counted on the scenario's own data carriers. The compiled step is `CompiledDecryptLater`
+(`decryptLater` of the law, `throughDoor` for the long and direct chains, `aroundDoor` for the path
+around the door); `evaluate` reads it from the world's control states after each chain is folded and
+before `mixAttackPaths`, moving `(1 - decrypted)` of the impacts to `blocked` (`afterDecryptLater`) and
+leaving the evictions, which came before the capture. A technique no edge contests leaves its share
+whole, so a step with nothing to read answers 1 exactly and the chain's outcomes are returned as they
+were. A control whose only edges the step reads reaches the run (`contested`), so its levers, plans
+and baskets are priced; a what-if on it replays every obstacle from the baseline, since none plays one
+of its techniques. No knockout applies: sabotage on the estate does not undo an encryption already
+recorded.
+
+With the strength rungs of the post-quantum control (`Hybrid offered` at `L1`, `Hybrid enforced` at
+`L3`) and its measured coverage, raising either lowers a harvest's likelihood in every world; a
+classical edge lowers it only in worlds that already price no loss, so the ALE never moves with it.
 
 **The loss of a harvest is all or nothing per world.** The run hands the engine `decryptLater`: the
 harvest year, the UTC year of the run, and the scenario's sensitivity lifetime, the longest of its
@@ -609,7 +648,7 @@ primary assets', none (sensitive forever) when one of them sets none or it names
 drawn arrival comes before the harvest year plus that lifetime (`decryptedWhileSensitive`) prices its
 loss in full, with no discounting; any other world, and a world whose arrival never comes, prices 0:
 its magnitude is set to 0, so the ALE, the what-ifs and the annual loss read it. The vulnerability and
-the LEF count the harvests whatever the arrival. The scenario's own lifetime and horizon fields of the
+the LEF count the decryptions the decrypt-later step leaves, whatever the arrival. The scenario's own lifetime and horizon fields of the
 earlier scaling are not read for this outcome.
 
 **One attempt, "at least one exposed asset falls", and the door's exposure rule.** The TEF counts
@@ -726,8 +765,8 @@ lifts a strength declared `L0` to `L1`. `withMeasuredCoverage` puts the counts o
 (`measured`), `controlWorldSpec` reads `c` in place of the bucket's coefficient, and a lever, plan or
 basket moving the bucket moves the untested assets only (`targetStateAt`). The counts enter the
 input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
-post-quantum control has no edge the engine reads yet, so no figure moves until the decrypt-later
-step reads its renders-unusable edges. `crqIndicators.getScenarioMeasuredControls` serves the same
+post-quantum control enters the run through its renders-unusable edges alone, which the decrypt-later
+step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
 reading to the scenario's Controls tab, with the tested internet-facing assets no primary asset is
 linked to, which the page proposes to link and never links itself.
 
@@ -1130,6 +1169,10 @@ observed estates, postures and incident outcomes, is still to come.
 - **A campaign's harvest label reaches an uploaded group only through the same upload.** The mirror
   ingests the group again when the label moves; a group an earlier upload wrote keeps its probability
   until it is uploaded again.
+- **The decrypt-later step reads shares fixed at compile time.** A capture's share of each technique
+  is the obstacle's choice, not the share of the successful captures each technique took, and a drawn
+  kind moving a group's weight leaves it where it is; an edge counts on every family, its control's
+  protected families aside.
 - **The capture outside the perimeter reads no class capability.** Recorded on the wire, it succeeds
   wherever a target is exposed, so only the TEF and the decryption arrival weigh that path.
 - **Access already held has a share of 0 for the data and destruction outcomes**: no source gives it
@@ -1214,7 +1257,8 @@ the door saturates under "at least one" (section 2).
 | the path around the door, as data | `attack-outcomes/data/attack-paths-data.ts` (`PATHS_WITHOUT_INITIAL_ACCESS`) |
 | worlds, keyed draws | `crq-indicators/engine/attack-run-worlds.ts` |
 | the decryption arrival's default distribution | `crq-indicators/engine/decryption-horizon.ts` |
-| the harvest step, its entry paths and framings, its loss | `attack-outcomes/data/attack-outcomes-data.ts` (`terminalStep`), `crq-indicators/engine/attack-walk.ts` (`HARVEST_STEP`), `crq-indicators/harvest-entry.ts` (`harvestEntryOf`, `HARVEST_TARGET_LINK_ROLES`), `crq-indicators/engine/engine-run.ts` (`decryptedWhileSensitive`) |
+| the harvest step, its entry paths and framings, its loss | `attack-outcomes/data/attack-outcomes-data.ts` (`terminalStep`), `crq-indicators/engine/attack-walk.ts` (`HARVEST_STEP`), `crq-indicators/harvest-entry.ts` (`harvestEntryOf`, `HARVEST_TARGET_LINK_ROLES`), `crq-indicators/engine/decrypt-later.ts` (`decryptedWhileSensitive`, `outlastsSensitivity`, `afterDecryptLater`) |
+| the decrypt-later step | `crq-indicators/engine/attack-run-law.ts` (`CompiledDecryptLater`), `crq-indicators/engine/attack-run-evaluation.ts` (`decryptedShareOf`), `crq-indicators/repository.ts` (`findAttackRunControlInputs`, `rendersUnusable`) |
 | the run, what-ifs | `crq-indicators/engine/engine-run.ts` |
 | walk, obstacles | `crq-indicators/engine/attack-walk.ts`, `attack-run-obstacles.ts` |
 | constants | `crq-indicators/engine/attack-run-constants.ts`, `engine-constants.ts`, `controls/capability/constants.ts` |
