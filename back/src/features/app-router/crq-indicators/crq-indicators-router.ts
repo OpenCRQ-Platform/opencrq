@@ -289,6 +289,26 @@ const CveScenarioGainsSchema = z.object({
   })),
 });
 
+const FailingFixLeverSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('amount'), failingAssets: z.number().int(), mean: z.number(), p10: z.number().nullable(), p90: z.number().nullable() }),
+  z.object({ state: z.literal('zero'), failingAssets: z.number().int() }),
+  z.object({ state: z.literal('none-failing') }),
+  z.object({ state: z.literal('no-ale') }),
+  z.object({ state: z.literal('not-computed') }),
+]);
+
+const FixAssetScenarioGainSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  organizationId: z.uuid(),
+  aleMean: z.number().nullable(),
+  controlName: z.string(),
+  lever: FailingFixLeverSchema,
+  gain: FailingFixLeverSchema,
+  computedAt: z.date().nullable(),
+  olderThanHeadline: z.boolean(),
+});
+
 const CheckedAssetSchema = z.object({
   supportingAssetId: z.uuid(),
   name: z.string().nullable(),
@@ -442,6 +462,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
         scopeOrganizationId: input.organizationId,
       });
     }),
+  // bounded-by: the harvest scenarios whose data one asset carries, once per control its check measures
+  getFixAssetGains: procedure
+    .input(z.object({ supportingAssetId: z.uuid(), checkName: z.enum(OPENAEV_CHECK_NAMES) }))
+    .output(z.array(FixAssetScenarioGainSchema))
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),
   getFigureFamilyDates: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(FigureFamilyDatesSchema.nullable())

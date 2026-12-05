@@ -280,6 +280,10 @@ msgstr "{0, plural, one {The other one counts for {otherEquivalent}.} other {The
 msgid "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 msgstr "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 
+#. placeholder {0}: gain.failingAssets
+msgid "{0, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
+msgstr "{0, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
+
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 
@@ -6038,11 +6042,17 @@ msgstr "Fiscal year start"
 msgid "Fix gain"
 msgstr "Fix gain"
 
+msgid "Fix gain (share)"
+msgstr "Fix gain (share)"
+
 msgid "Fix the name pattern to see the matching assets."
 msgstr "Fix the name pattern to see the matching assets."
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
+
+msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
+msgstr "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
 
 msgid "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
 msgstr "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
@@ -8700,6 +8710,9 @@ msgstr "No simulated scenario carries an annual loss exposure yet."
 
 msgid "No simulation has been run yet. Click \"Run Simulation\" to compute CRQ indicators."
 msgstr "No simulation has been run yet. Click \"Run Simulation\" to compute CRQ indicators."
+
+msgid "No simulation has priced the control levers of this scenario yet. Run a CRQ simulation."
+msgstr "No simulation has priced the control levers of this scenario yet. Run a CRQ simulation."
 
 msgid "No simulation has priced the CVEs of this scenario yet. Run a CRQ simulation."
 msgstr "No simulation has priced the CVEs of this scenario yet. Run a CRQ simulation."
@@ -13032,6 +13045,9 @@ msgstr "The constant the run recorded. What it is worth to a given draw depends 
 msgid "The control capabilities, how many are not assessed, and how many sit at each strength rung."
 msgstr "The control capabilities, how many are not assessed, and how many sit at each strength rung."
 
+msgid "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
+msgstr "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
+
 msgid "The control moves that would buy the most annual loss reduction, one per control."
 msgstr "The control moves that would buy the most annual loss reduction, one per control."
 
@@ -13223,6 +13239,12 @@ msgstr "The latest result of OpenAEV's post-quantum TLS check on this asset: pas
 
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
+
+msgid "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
+msgstr "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
+
+msgid "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
+msgstr "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 
 msgid "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 msgstr "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
@@ -13747,6 +13769,9 @@ msgstr "This assessment is published: its answers can no longer change until it 
 msgid "this asset"
 msgstr "this asset"
 
+msgid "This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
+msgstr "This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
+
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
 
@@ -13842,6 +13867,9 @@ msgstr "This filter does not admit everything the connector reads. It leaves out
 
 msgid "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
 msgstr "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
+
+msgid "This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset."
+msgstr "This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset."
 
 msgid "This finding has been deleted or is no longer accessible."
 msgstr "This finding has been deleted or is no longer accessible."
@@ -14944,6 +14972,9 @@ msgstr "What each strength rung demands"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
+
+msgid "What fixing it is worth"
+msgstr "What fixing it is worth"
 
 msgid "What gets through on average over the techniques, detailed on the controls tile."
 msgstr "What gets through on average over the techniques, detailed on the controls tile."
