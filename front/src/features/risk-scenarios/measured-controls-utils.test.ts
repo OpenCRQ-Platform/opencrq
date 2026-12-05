@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { commonLeverOf, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
+import { carrierMisconfigurationCounts, commonLeverOf, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
+
+describe('carrierMisconfigurationCounts', () => {
+  it('should count the misconfigurations and the suppliers to ask of a harvest scenario', () => {
+    expect(carrierMisconfigurationCounts({ findings: [{}, {}], suppliers: [{}] })).toEqual({ misconfigurations: 2, suppliers: 1 });
+    expect(carrierMisconfigurationCounts({ findings: [], suppliers: [{}] })).toEqual({ misconfigurations: 0, suppliers: 1 });
+  });
+
+  it('should count nothing for a scenario of another outcome or with nothing to fix', () => {
+    expect(carrierMisconfigurationCounts(null)).toBeNull();
+    expect(carrierMisconfigurationCounts(undefined)).toBeNull();
+    expect(carrierMisconfigurationCounts({ findings: [], suppliers: [] })).toBeNull();
+  });
+});
 
 describe('leverOfShare', () => {
   it('should multiply a share back into the lever it divides', () => {

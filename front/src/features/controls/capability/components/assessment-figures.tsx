@@ -10,6 +10,7 @@ import { useTRPC } from '../../../../lib';
 import { cn } from '../../../../utils';
 import { useCapabilityScopePosture } from '../hooks/use-scope-posture';
 import { AssessmentProvenanceLine } from '../ui/assessment-provenance-line';
+import { NamedRungScale } from '../ui/named-rung-scale';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthLabel } from '../ui/strength-label';
 import {
@@ -186,6 +187,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
               <AxisValue label={<Trans>Coverage</Trans>} value={coverageLabel(shown.coverageBucket)} scope={coverageScope} note={coverageNote} />
             </div>
           )}
+          <NamedRungScale controlExternalId={capability.externalId} declared={shown?.strengthRung ?? null} />
           <MeasuredControlTestsNote controlExternalId={capability.externalId} />
           {testedWhileAbsent && (
             <Text variant="content-compact" className="text-default-secondary">
