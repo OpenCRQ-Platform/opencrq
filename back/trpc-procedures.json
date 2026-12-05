@@ -5765,6 +5765,22 @@
               }
             ]
           },
+          "type": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vulnerability",
+                  "technique",
+                  "misconfiguration"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "technique": {
             "default": null,
             "anyOf": [

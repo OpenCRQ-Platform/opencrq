@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CveFindingDossier, TechniqueExpectationFindingPage } from '../../../../../features/finding-detail';
+import { CveFindingDossier, ObservedFindingPage } from '../../../../../features/finding-detail';
 import { getFindingTitle } from '../../../../../features/supporting-assets/finding-title';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { EntityUnavailable } from '../../../../../components/layout';
@@ -17,7 +17,7 @@ const FindingDetailLayout = () => {
   }
 
   return finding.cveId === null
-    ? <TechniqueExpectationFindingPage evidenceId={evidenceId} tenantId={tenantId} />
+    ? <ObservedFindingPage evidenceId={evidenceId} tenantId={tenantId} />
     : <CveFindingDossier evidenceId={evidenceId} tenantId={tenantId} cveId={finding.cveId} />;
 };
 

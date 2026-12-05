@@ -165,8 +165,9 @@ export const syncTlsPqcMisconfigurations = async (params: {
 
   let written = 0;
   if (current.length > 0) {
-    // Taken before the findings are written, so that what the latest check reported compares as fresher.
-    const enumeratedAt = now();
+    // Taken before the findings are written, so that what the latest check reported compares as
+    // fresher, and on the wall clock the evidence service stamps sources with.
+    const enumeratedAt = new Date();
     await svc.supportingAssets.markScopesEnumerated({
       connectorId,
       pairs: current.map(({ supportingAssetId, scope }) => ({ supportingAssetId, scope })),

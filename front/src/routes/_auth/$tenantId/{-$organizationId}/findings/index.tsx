@@ -1,4 +1,5 @@
-import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
+import type { FindingType } from '@app/module/client';
+import { FINDING_TYPE_VALUES, FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import { Button, Chip, Text } from '@filigran/design-system';
 import { createFileRoute, Link, stripSearchParams, useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import { Trans } from '@lingui/react/macro';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../components/ui/select';
 import { dismissedStateFilterLabel } from '../../../../../features/finding-detail';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
+import { FilterPill, FilterPillItem } from '../../../../../components/ui/filter-pill';
 import { ListEmptyCard } from '../../../../../components/ui/list-empty-card';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { FINDINGS_LIST_SEARCH_DEFAULTS, findingsListSearchSchema } from '../../../../../features/findings-home/findings-list-search';
@@ -56,6 +58,15 @@ const NoFindingInStateEmptyState = ({ searched }: { searched: boolean }): ReactE
   </div>
 );
 
+const findingTypeLabel = (type: FindingType): string => {
+  switch (type) {
+    case 'vulnerability': return t`Vulnerability`;
+    case 'technique': return t`Control Response`;
+    case 'misconfiguration': return t`Misconfiguration`;
+    default: return type satisfies never;
+  }
+};
+
 const FindingsPage = () => {
   const trpc = useTRPC();
   const navigate = useNavigate();
@@ -85,6 +96,7 @@ const FindingsPage = () => {
       state: filters.state === 'all' ? null : filters.state,
       source: resolvedSource === 'all' ? null : resolvedSource,
       vulnerability,
+      type: filters.type === 'all' ? null : filters.type,
       search: search === '' ? null : search,
       organizationId: organizationId ?? null,
       sortBy,
@@ -124,9 +136,9 @@ const FindingsPage = () => {
         )}
         emptyState={unscored > 0
           ? undefined
-          // `total` is narrowed by the state, the source, the vulnerability, the search and the scope
-          // alike, so only the view that narrows by none of them can say the tenant has collected nothing at all.
-          : (filters.state === 'applicable' && resolvedSource === 'all' && vulnerability === null && search === '' && organizationId === undefined && total === 0
+          // `total` is narrowed by the state, the source, the type, the vulnerability, the search and the
+          // scope alike, so only the view that narrows by none of them can say the tenant has collected nothing at all.
+          : (filters.state === 'applicable' && resolvedSource === 'all' && filters.type === 'all' && vulnerability === null && search === '' && organizationId === undefined && total === 0
             ? <FindingsEmptyState />
             : <NoFindingInStateEmptyState searched={search !== ''} />)}
         leftHeaderContent={(
@@ -166,6 +178,20 @@ const FindingsPage = () => {
                 <SelectItem value="all"><Trans>All states</Trans></SelectItem>
               </SelectContent>
             </Select>
+            <FilterPill label={t`Type`} valueLabel={filters.type === 'all' ? undefined : findingTypeLabel(filters.type)}>
+              {(['all', ...FINDING_TYPE_VALUES] as const).map((type) => (
+                <FilterPillItem
+                  key={type}
+                  selected={filters.type === type}
+                  onSelect={() => {
+                    setFilters({ type });
+                    setPage(1);
+                  }}
+                >
+                  {type === 'all' ? <Trans>All types</Trans> : findingTypeLabel(type)}
+                </FilterPillItem>
+              ))}
+            </FilterPill>
             <FindingSourceSelect
               value={resolvedSource}
               sourceCounts={sourceCounts}

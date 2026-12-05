@@ -11,8 +11,8 @@ import type {
   StoredPostureCounts,
 } from './repository';
 import type { OpenaevStream } from './schema';
-import { TLS_PQC_STREAM } from './schema';
 import { defineService } from '../../registry';
+import { TLS_PQC_STREAM } from './schema';
 import { openaevConnectorRepository } from './repository';
 
 export interface StreamStateInput {

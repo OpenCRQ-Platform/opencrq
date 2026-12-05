@@ -144,7 +144,9 @@ const findingsOfType = (views: RepositoryContext['views'], type: FindingType | n
     case 'vulnerability': return isNotNull(views.assetEvidence.cveId);
     case 'technique': return isNotNull(views.assetEvidence.mitreTechniqueId);
     case 'misconfiguration': return isMisconfiguration(views);
-    default: return undefined;
+    case null:
+    case undefined: return undefined;
+    default: return type satisfies never;
   }
 };
 
