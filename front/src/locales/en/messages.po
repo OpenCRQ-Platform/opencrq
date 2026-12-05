@@ -501,6 +501,9 @@ msgstr "{count, plural, one {# CVE no longer applies} other {# CVEs no longer ap
 msgid "{count, plural, one {# CVE no longer reported} other {# CVEs no longer reported}}"
 msgstr "{count, plural, one {# CVE no longer reported} other {# CVEs no longer reported}}"
 
+msgid "{count, plural, one {# endpoint} other {# endpoints}}"
+msgstr "{count, plural, one {# endpoint} other {# endpoints}}"
+
 msgid "{count, plural, one {# exploitation} other {# exploitations}}"
 msgstr "{count, plural, one {# exploitation} other {# exploitations}}"
 
@@ -3827,6 +3830,9 @@ msgstr "COMPLIANCE"
 msgid "Comprehensive vulnerability databases with severity, references and affected versions for every published CVE."
 msgstr "Comprehensive vulnerability databases with severity, references and affected versions for every published CVE."
 
+msgid "Compromise signal"
+msgstr "Compromise signal"
+
 msgid "Compute"
 msgstr "Compute"
 
@@ -4297,6 +4303,9 @@ msgstr "Create a risk scope"
 msgid "Create a risk treatment plan"
 msgstr "Create a risk treatment plan"
 
+msgid "Create a supplier"
+msgstr "Create a supplier"
+
 msgid "Create and compute"
 msgstr "Create and compute"
 
@@ -4532,6 +4541,15 @@ msgstr "Data change"
 msgid "Data entrusted by others"
 msgstr "Data entrusted by others"
 
+msgid "Data it receives or stores"
+msgstr "Data it receives or stores"
+
+msgid "Data it transmits or stores"
+msgstr "Data it transmits or stores"
+
+msgid "Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
+msgstr "Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
+
 msgid "Data theft extortion"
 msgstr "Data theft extortion"
 
@@ -4704,6 +4722,9 @@ msgstr "Delete role"
 
 msgid "Delete selected items"
 msgstr "Delete selected items"
+
+msgid "Delete supplier"
+msgstr "Delete supplier"
 
 msgid "Delete supporting asset"
 msgstr "Delete supporting asset"
@@ -5149,6 +5170,9 @@ msgstr "Edit the risk tolerance"
 msgid "Edit the risk tolerance of {name}"
 msgstr "Edit the risk tolerance of {name}"
 
+msgid "Edit the supplier"
+msgstr "Edit the supplier"
+
 msgctxt "a dependency whose roles changed"
 msgid "Edited"
 msgstr "Edited"
@@ -5244,8 +5268,14 @@ msgstr "Endpoint detection and response: agent on hosts"
 msgid "Endpoint URL"
 msgstr "Endpoint URL"
 
+msgid "Endpoints"
+msgstr "Endpoints"
+
 msgid "Endpoints and servers"
 msgstr "Endpoints and servers"
+
+msgid "Endpoints saved successfully."
+msgstr "Endpoints saved successfully."
 
 msgid "Engine"
 msgstr "Engine"
@@ -5264,6 +5294,9 @@ msgstr "Enter a CVE ID in the CVE-YYYY-NNNN format"
 
 msgid "Enter a maximum probability."
 msgstr "Enter a maximum probability."
+
+msgid "Enter a name"
+msgstr "Enter a name"
 
 msgid "Enter a name for the service account."
 msgstr "Enter a name for the service account."
@@ -5910,6 +5943,9 @@ msgstr "Finished at"
 
 msgid "Firewall"
 msgstr "Firewall"
+
+msgid "First named"
+msgstr "First named"
 
 msgid "First observation"
 msgstr "First observation"
@@ -6972,6 +7008,9 @@ msgstr "Last ingested"
 msgid "Last inventory"
 msgstr "Last inventory"
 
+msgid "Last named"
+msgstr "Last named"
+
 msgid "Last observation"
 msgstr "Last observation"
 
@@ -7020,6 +7059,9 @@ msgstr "Late"
 
 msgid "Later run"
 msgstr "Later run"
+
+msgid "Latest"
+msgstr "Latest"
 
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
@@ -7395,6 +7437,9 @@ msgstr "Manage dependencies of primary asset {name}"
 msgid "Manage dependencies of supporting asset {name}"
 msgstr "Manage dependencies of supporting asset {name}"
 
+msgid "Manage endpoints"
+msgstr "Manage endpoints"
+
 msgid "Manage in XTM One"
 msgstr "Manage in XTM One"
 
@@ -7403,6 +7448,9 @@ msgstr "Manage Security"
 
 msgid "Manage service account - {name}"
 msgstr "Manage service account - {name}"
+
+msgid "Manage the endpoints"
+msgstr "Manage the endpoints"
 
 msgid "Manage user - {email}"
 msgstr "Manage user - {email}"
@@ -7498,6 +7546,9 @@ msgstr "Master"
 
 msgid "Match"
 msgstr "Match"
+
+msgid "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
+msgstr "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
 
 msgid "Matched:"
 msgstr "Matched:"
@@ -8049,6 +8100,9 @@ msgstr "No asset is mapped yet."
 msgid "No asset matches."
 msgstr "No asset matches."
 
+msgid "No asset synchronised from OpenAEV matches"
+msgstr "No asset synchronised from OpenAEV matches"
+
 msgid "No asset with active findings."
 msgstr "No asset with active findings."
 
@@ -8219,6 +8273,9 @@ msgstr "No due date"
 
 msgid "No effectiveness recorded over this period."
 msgstr "No effectiveness recorded over this period."
+
+msgid "No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV."
+msgstr "No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV."
 
 msgid "no EPSS"
 msgstr "no EPSS"
@@ -8406,6 +8463,9 @@ msgstr "No one found"
 msgid "No OpenCRQ Posture recorded over this period."
 msgstr "No OpenCRQ Posture recorded over this period."
 
+msgid "No organization found"
+msgstr "No organization found"
+
 msgid "No owner"
 msgstr "No owner"
 
@@ -8438,6 +8498,9 @@ msgstr "No primary asset"
 
 msgid "No primary asset matches."
 msgstr "No primary asset matches."
+
+msgid "No primary asset's data reaches this supplier: link its endpoints to the primary assets they transmit or store."
+msgstr "No primary asset's data reaches this supplier: link its endpoints to the primary assets they transmit or store."
 
 msgid "No primary assets found"
 msgstr "No primary assets found"
@@ -9160,6 +9223,9 @@ msgstr "One-year return"
 msgid "Only"
 msgstr "Only"
 
+msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
+msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
+
 msgid "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 
@@ -9275,6 +9341,9 @@ msgstr "OpenAEV"
 
 msgid "OpenAEV {rate}"
 msgstr "OpenAEV {rate}"
+
+msgid "OpenAEV assets found"
+msgstr "OpenAEV assets found"
 
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
@@ -9442,6 +9511,9 @@ msgstr "Organization"
 
 msgid "Organization instance of a SaaS application"
 msgstr "Organization instance of a SaaS application"
+
+msgid "Organizations found"
+msgstr "Organizations found"
 
 msgid "Organized cybercrime"
 msgstr "Organized cybercrime"
@@ -10397,6 +10469,9 @@ msgstr "Realistic pairing, driver not called"
 msgid "Reason"
 msgstr "Reason"
 
+msgid "Received as"
+msgstr "Received as"
+
 msgid "Recentre the graph"
 msgstr "Recentre the graph"
 
@@ -10424,6 +10499,9 @@ msgstr "Reconnect"
 
 msgid "Reconnect the stream"
 msgstr "Reconnect the stream"
+
+msgid "Record your first supplier"
+msgstr "Record your first supplier"
 
 msgid "Recorded by {producer} on {entered}"
 msgstr "Recorded by {producer} on {entered}"
@@ -11187,6 +11265,12 @@ msgstr "Search a risk scope..."
 msgid "Search an asset..."
 msgstr "Search an asset..."
 
+msgid "Search an OpenAEV asset by name"
+msgstr "Search an OpenAEV asset by name"
+
+msgid "Search an organization by name"
+msgstr "Search an organization by name"
+
 msgid "Search assessments..."
 msgstr "Search assessments..."
 
@@ -11283,6 +11367,9 @@ msgstr "Search sectors..."
 msgid "Search service accounts..."
 msgstr "Search service accounts..."
 
+msgid "Search suppliers..."
+msgstr "Search suppliers..."
+
 msgid "Search tactics..."
 msgstr "Search tactics..."
 
@@ -11312,6 +11399,12 @@ msgstr "Search users..."
 
 msgid "Search weaknesses..."
 msgstr "Search weaknesses..."
+
+msgid "Searching the assets…"
+msgstr "Searching the assets…"
+
+msgid "Searching the threat intelligence…"
+msgstr "Searching the threat intelligence…"
 
 msgid "Searching XTM One…"
 msgstr "Searching XTM One…"
@@ -11429,6 +11522,9 @@ msgstr "See all scenarios"
 
 msgid "See all service accounts"
 msgstr "See all service accounts"
+
+msgid "See all suppliers"
+msgstr "See all suppliers"
 
 msgid "See all tactics"
 msgstr "See all tactics"
@@ -12335,6 +12431,21 @@ msgstr "Super Administrator"
 
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "Supervision raises both fine exposure and the legal effort of an incident."
+
+msgid "Supplier created successfully."
+msgstr "Supplier created successfully."
+
+msgid "Supplier deleted successfully."
+msgstr "Supplier deleted successfully."
+
+msgid "Supplier unavailable"
+msgstr "Supplier unavailable"
+
+msgid "Supplier updated successfully."
+msgstr "Supplier updated successfully."
+
+msgid "Suppliers"
+msgstr "Suppliers"
 
 msgid "support each other"
 msgstr "support each other"
@@ -13781,6 +13892,9 @@ msgstr "This stream replays no history"
 msgid "This stream's state could not be read."
 msgstr "This stream's state could not be read."
 
+msgid "This supplier has been deleted or is no longer accessible."
+msgstr "This supplier has been deleted or is no longer accessible."
+
 msgid "This tactic has been deleted or is no longer accessible."
 msgstr "This tactic has been deleted or is no longer accessible."
 
@@ -13886,6 +14000,9 @@ msgstr "This will permanently delete this risk treatment plan and the control ta
 msgid "This will permanently delete this role and remove it from all groups. This action cannot be undone."
 msgstr "This will permanently delete this role and remove it from all groups. This action cannot be undone."
 
+msgid "This will permanently delete this supplier. Its endpoints and their links to primary assets stay in place."
+msgstr "This will permanently delete this supplier. Its endpoints and their links to primary assets stay in place."
+
 msgid "This will permanently delete this supporting asset and all its dependency links. This action cannot be undone."
 msgstr "This will permanently delete this supporting asset and all its dependency links. This action cannot be undone."
 
@@ -13942,6 +14059,12 @@ msgstr "THREAT INTELLIGENCE"
 
 msgid "Threat intelligence kept current by subscribing to a Live Stream, instead of uploading STIX bundles by hand."
 msgstr "Threat intelligence kept current by subscribing to a Live Stream, instead of uploading STIX bundles by hand."
+
+msgid "Threat intelligence naming this organization as a victim tells whether the supplier is at risk."
+msgstr "Threat intelligence naming this organization as a victim tells whether the supplier is at risk."
+
+msgid "Threat intelligence organization"
+msgstr "Threat intelligence organization"
 
 msgid "Threat not found"
 msgstr "Threat not found"
@@ -14009,6 +14132,9 @@ msgstr "Threshold amount"
 msgid "Threshold applied"
 msgstr "Threshold applied"
 
+msgid "Through"
+msgstr "Through"
+
 msgid "Through XTM One"
 msgstr "Through XTM One"
 
@@ -14026,6 +14152,9 @@ msgstr "Time window"
 
 msgid "Time zone"
 msgstr "Time zone"
+
+msgid "Times named as a victim"
+msgstr "Times named as a victim"
 
 msgid "Timestamp"
 msgstr "Timestamp"
@@ -14213,6 +14342,9 @@ msgstr "Type"
 
 msgid "Type a search in the header to find risk scenarios, assets, threats, risk scopes and controls."
 msgstr "Type a search in the header to find risk scenarios, assets, threats, risk scopes and controls."
+
+msgid "Type at least two characters of a name"
+msgstr "Type at least two characters of a name"
 
 msgid "Type at least two characters of a name or an email"
 msgstr "Type at least two characters of a name or an email"
@@ -14780,6 +14912,9 @@ msgstr "What the range covers"
 
 msgid "What the risk tolerance is"
 msgstr "What the risk tolerance is"
+
+msgid "What the supplier does for you, and which data it receives."
+msgstr "What the supplier does for you, and which data it receives."
 
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "What the supporting asset does with the primary asset. A link can carry several roles."

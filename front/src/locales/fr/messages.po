@@ -501,6 +501,9 @@ msgstr "{count, plural, one {# CVE ne s'applique plus} other {# CVE ne s'appliqu
 msgid "{count, plural, one {# CVE no longer reported} other {# CVEs no longer reported}}"
 msgstr "{count, plural, one {# CVE n'est plus signalée} other {# CVE ne sont plus signalées}}"
 
+msgid "{count, plural, one {# endpoint} other {# endpoints}}"
+msgstr "{count, plural, one {# endpoint} other {# endpoints}}"
+
 msgid "{count, plural, one {# exploitation} other {# exploitations}}"
 msgstr "{count, plural, one {# exploitation} other {# exploitations}}"
 
@@ -3827,6 +3830,9 @@ msgstr "CONFORMITÉ"
 msgid "Comprehensive vulnerability databases with severity, references and affected versions for every published CVE."
 msgstr "Bases de vulnérabilités complètes : sévérité, références et versions affectées pour chaque CVE publiée."
 
+msgid "Compromise signal"
+msgstr "Signal de compromission"
+
 msgid "Compute"
 msgstr "Calcul"
 
@@ -4297,6 +4303,9 @@ msgstr "Créer un périmètre de risque"
 msgid "Create a risk treatment plan"
 msgstr "Créer un plan de traitement du risque"
 
+msgid "Create a supplier"
+msgstr "Créer un fournisseur"
+
 msgid "Create and compute"
 msgstr "Créer et calculer"
 
@@ -4532,6 +4541,15 @@ msgstr "Changement de données"
 msgid "Data entrusted by others"
 msgstr "Données confiées par des tiers"
 
+msgid "Data it receives or stores"
+msgstr "Données qu'il reçoit ou stocke"
+
+msgid "Data it transmits or stores"
+msgstr "Données qu'il transmet ou stocke"
+
+msgid "Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
+msgstr "Les données envoyées à un fournisseur quittent votre périmètre. Enregistrez le fournisseur, choisissez ses endpoints parmi les actifs qu'OpenAEV teste, et voyez quelles données lui parviennent."
+
 msgid "Data theft extortion"
 msgstr "Extorsion par vol de données"
 
@@ -4704,6 +4722,9 @@ msgstr "Supprimer le rôle"
 
 msgid "Delete selected items"
 msgstr "Supprimer les éléments sélectionnés"
+
+msgid "Delete supplier"
+msgstr "Supprimer le fournisseur"
 
 msgid "Delete supporting asset"
 msgstr "Supprimer l'actif support"
@@ -5149,6 +5170,9 @@ msgstr "Modifier la tolérance au risque"
 msgid "Edit the risk tolerance of {name}"
 msgstr "Modifier la tolérance au risque de {name}"
 
+msgid "Edit the supplier"
+msgstr "Modifier le fournisseur"
+
 msgctxt "a dependency whose roles changed"
 msgid "Edited"
 msgstr "Modifiée"
@@ -5244,8 +5268,14 @@ msgstr "Détection et réponse sur les terminaux : agent sur les hôtes"
 msgid "Endpoint URL"
 msgstr "URL du point de terminaison"
 
+msgid "Endpoints"
+msgstr "Endpoints"
+
 msgid "Endpoints and servers"
 msgstr "Postes et serveurs"
+
+msgid "Endpoints saved successfully."
+msgstr "Endpoints enregistrés avec succès."
 
 msgid "Engine"
 msgstr "Moteur"
@@ -5264,6 +5294,9 @@ msgstr "Saisissez un identifiant de CVE au format CVE-AAAA-NNNN"
 
 msgid "Enter a maximum probability."
 msgstr "Saisissez une probabilité maximale."
+
+msgid "Enter a name"
+msgstr "Saisissez un nom"
 
 msgid "Enter a name for the service account."
 msgstr "Saisissez un nom pour le compte de service."
@@ -5910,6 +5943,9 @@ msgstr "Terminé le"
 
 msgid "Firewall"
 msgstr "Pare-feu"
+
+msgid "First named"
+msgstr "Première mention"
 
 msgid "First observation"
 msgstr "Première observation"
@@ -6972,6 +7008,9 @@ msgstr "Dernière ingestion"
 msgid "Last inventory"
 msgstr "Dernier inventaire"
 
+msgid "Last named"
+msgstr "Dernière mention"
+
 msgid "Last observation"
 msgstr "Dernière observation"
 
@@ -7020,6 +7059,9 @@ msgstr "En retard"
 
 msgid "Later run"
 msgstr "Simulation d'après"
+
+msgid "Latest"
+msgstr "Les plus récentes"
 
 msgid "Latest run {latestAge}"
 msgstr "Dernière simulation {latestAge}"
@@ -7395,6 +7437,9 @@ msgstr "Gérer les dépendances de l'actif primaire {name}"
 msgid "Manage dependencies of supporting asset {name}"
 msgstr "Gérer les dépendances de l'actif support {name}"
 
+msgid "Manage endpoints"
+msgstr "Gérer les endpoints"
+
 msgid "Manage in XTM One"
 msgstr "Gérer dans XTM One"
 
@@ -7403,6 +7448,9 @@ msgstr "Gérer la sécurité"
 
 msgid "Manage service account - {name}"
 msgstr "Gérer le compte de service - {name}"
+
+msgid "Manage the endpoints"
+msgstr "Gérer les endpoints"
 
 msgid "Manage user - {email}"
 msgstr "Gérer l'utilisateur - {email}"
@@ -7498,6 +7546,9 @@ msgstr "Maîtrise"
 
 msgid "Match"
 msgstr "Correspondance"
+
+msgid "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
+msgstr "Associez le fournisseur à une organisation du renseignement sur la menace pour voir s'il est cité comme victime."
 
 msgid "Matched:"
 msgstr "Correspondance :"
@@ -8049,6 +8100,9 @@ msgstr "Aucun actif n'est encore mappé."
 msgid "No asset matches."
 msgstr "Aucun actif ne correspond."
 
+msgid "No asset synchronised from OpenAEV matches"
+msgstr "Aucun actif synchronisé depuis OpenAEV ne correspond"
+
 msgid "No asset with active findings."
 msgstr "Aucun actif avec des findings actifs."
 
@@ -8219,6 +8273,9 @@ msgstr "Sans échéance"
 
 msgid "No effectiveness recorded over this period."
 msgstr "Aucune efficacité enregistrée sur cette période."
+
+msgid "No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV."
+msgstr "Aucun endpoint pour l'instant. Choisissez les endpoints du fournisseur parmi les actifs synchronisés depuis OpenAEV."
 
 msgid "no EPSS"
 msgstr "pas d'EPSS"
@@ -8406,6 +8463,9 @@ msgstr "Aucune personne trouvée"
 msgid "No OpenCRQ Posture recorded over this period."
 msgstr "Aucune posture OpenCRQ enregistrée sur cette période."
 
+msgid "No organization found"
+msgstr "Aucune organisation trouvée"
+
 msgid "No owner"
 msgstr "Sans propriétaire"
 
@@ -8438,6 +8498,9 @@ msgstr "Aucun actif primaire"
 
 msgid "No primary asset matches."
 msgstr "Aucun actif primaire ne correspond."
+
+msgid "No primary asset's data reaches this supplier: link its endpoints to the primary assets they transmit or store."
+msgstr "Les données d'aucun actif primaire ne parviennent à ce fournisseur : liez ses endpoints aux actifs primaires qu'ils transmettent ou stockent."
 
 msgid "No primary assets found"
 msgstr "Aucun actif primaire trouvé"
@@ -9160,6 +9223,9 @@ msgstr "Retour sur un an"
 msgid "Only"
 msgstr "Uniquement"
 
+msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
+msgstr "Seuls les actifs synchronisés depuis OpenAEV peuvent être des endpoints : son contrôle TLS post-quantique les teste."
+
 msgid "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et le pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
 
@@ -9275,6 +9341,9 @@ msgstr "OpenAEV"
 
 msgid "OpenAEV {rate}"
 msgstr "OpenAEV {rate}"
+
+msgid "OpenAEV assets found"
+msgstr "Actifs OpenAEV trouvés"
 
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV n'a pas testé le contrôle {control} sur cette technique : l'efficacité est le déclaré, {declared}."
@@ -9442,6 +9511,9 @@ msgstr "Organisation"
 
 msgid "Organization instance of a SaaS application"
 msgstr "Instance d’organisation d’une application SaaS"
+
+msgid "Organizations found"
+msgstr "Organisations trouvées"
 
 msgid "Organized cybercrime"
 msgstr "Cybercriminalité organisée"
@@ -10397,6 +10469,9 @@ msgstr "Combinaison réaliste, inducteur non appelé"
 msgid "Reason"
 msgstr "Raison"
 
+msgid "Received as"
+msgstr "Reçues pour"
+
 msgid "Recentre the graph"
 msgstr "Recentrer le graphe"
 
@@ -10424,6 +10499,9 @@ msgstr "Reconnecter"
 
 msgid "Reconnect the stream"
 msgstr "Reconnecter le flux"
+
+msgid "Record your first supplier"
+msgstr "Enregistrez votre premier fournisseur"
 
 msgid "Recorded by {producer} on {entered}"
 msgstr "Enregistrée par {producer} le {entered}"
@@ -11187,6 +11265,12 @@ msgstr "Rechercher un périmètre de risque..."
 msgid "Search an asset..."
 msgstr "Rechercher un actif..."
 
+msgid "Search an OpenAEV asset by name"
+msgstr "Rechercher un actif OpenAEV par son nom"
+
+msgid "Search an organization by name"
+msgstr "Rechercher une organisation par son nom"
+
 msgid "Search assessments..."
 msgstr "Rechercher des évaluations..."
 
@@ -11283,6 +11367,9 @@ msgstr "Rechercher un secteur..."
 msgid "Search service accounts..."
 msgstr "Rechercher des comptes de service..."
 
+msgid "Search suppliers..."
+msgstr "Rechercher des fournisseurs..."
+
 msgid "Search tactics..."
 msgstr "Rechercher une tactique..."
 
@@ -11312,6 +11399,12 @@ msgstr "Rechercher des utilisateurs..."
 
 msgid "Search weaknesses..."
 msgstr "Rechercher des CWE..."
+
+msgid "Searching the assets…"
+msgstr "Recherche des actifs…"
+
+msgid "Searching the threat intelligence…"
+msgstr "Recherche dans le renseignement sur la menace…"
 
 msgid "Searching XTM One…"
 msgstr "Recherche dans XTM One…"
@@ -11429,6 +11522,9 @@ msgstr "Voir tous les scénarios"
 
 msgid "See all service accounts"
 msgstr "Voir tous les comptes de service"
+
+msgid "See all suppliers"
+msgstr "Voir tous les fournisseurs"
 
 msgid "See all tactics"
 msgstr "Voir toutes les tactiques"
@@ -12335,6 +12431,21 @@ msgstr "Super administrateur"
 
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "La supervision augmente à la fois l'exposition aux amendes et l'effort juridique d'un incident."
+
+msgid "Supplier created successfully."
+msgstr "Fournisseur créé avec succès."
+
+msgid "Supplier deleted successfully."
+msgstr "Fournisseur supprimé avec succès."
+
+msgid "Supplier unavailable"
+msgstr "Fournisseur indisponible"
+
+msgid "Supplier updated successfully."
+msgstr "Fournisseur mis à jour avec succès."
+
+msgid "Suppliers"
+msgstr "Fournisseurs"
 
 msgid "support each other"
 msgstr "se supportent mutuellement"
@@ -13781,6 +13892,9 @@ msgstr "Ce flux ne rejoue aucun historique"
 msgid "This stream's state could not be read."
 msgstr "L'état de ce flux n'a pas pu être lu."
 
+msgid "This supplier has been deleted or is no longer accessible."
+msgstr "Ce fournisseur a été supprimé ou n'est plus accessible."
+
 msgid "This tactic has been deleted or is no longer accessible."
 msgstr "Cette tactique a été supprimée ou n'est plus accessible."
 
@@ -13886,6 +14000,9 @@ msgstr "Cette action supprimera définitivement ce plan de traitement du risque 
 msgid "This will permanently delete this role and remove it from all groups. This action cannot be undone."
 msgstr "Cela supprimera définitivement ce rôle et le retirera de tous les groupes. Cette action est irréversible."
 
+msgid "This will permanently delete this supplier. Its endpoints and their links to primary assets stay in place."
+msgstr "Ce fournisseur sera définitivement supprimé. Ses endpoints et leurs liens aux actifs primaires restent en place."
+
 msgid "This will permanently delete this supporting asset and all its dependency links. This action cannot be undone."
 msgstr "Cette action supprimera définitivement cet actif support et tous ses liens de dépendance. Cette action est irréversible."
 
@@ -13942,6 +14059,12 @@ msgstr "RENSEIGNEMENT SUR LA MENACE"
 
 msgid "Threat intelligence kept current by subscribing to a Live Stream, instead of uploading STIX bundles by hand."
 msgstr "Renseignement sur la menace tenu à jour par abonnement à un flux en direct, au lieu de téléverser des bundles STIX à la main."
+
+msgid "Threat intelligence naming this organization as a victim tells whether the supplier is at risk."
+msgstr "Le renseignement sur la menace qui cite cette organisation comme victime indique si le fournisseur est à risque."
+
+msgid "Threat intelligence organization"
+msgstr "Organisation du renseignement sur la menace"
 
 msgid "Threat not found"
 msgstr "Menace introuvable"
@@ -14009,6 +14132,9 @@ msgstr "Montant du seuil"
 msgid "Threshold applied"
 msgstr "Seuil appliqué"
 
+msgid "Through"
+msgstr "Par"
+
 msgid "Through XTM One"
 msgstr "Via XTM One"
 
@@ -14026,6 +14152,9 @@ msgstr "Fenêtre temporelle"
 
 msgid "Time zone"
 msgstr "Fuseau horaire"
+
+msgid "Times named as a victim"
+msgstr "Citations comme victime"
 
 msgid "Timestamp"
 msgstr "Horodatage"
@@ -14213,6 +14342,9 @@ msgstr "Type"
 
 msgid "Type a search in the header to find risk scenarios, assets, threats, risk scopes and controls."
 msgstr "Saisissez une recherche dans l'en-tête pour trouver des scénarios de risque, des actifs, des menaces, des périmètres de risque et des contrôles."
+
+msgid "Type at least two characters of a name"
+msgstr "Saisissez au moins deux caractères d'un nom"
 
 msgid "Type at least two characters of a name or an email"
 msgstr "Saisissez au moins deux caractères d'un nom ou d'un e-mail"
@@ -14780,6 +14912,9 @@ msgstr "Ce que couvre la fourchette"
 
 msgid "What the risk tolerance is"
 msgstr "Ce qu'est la tolérance au risque"
+
+msgid "What the supplier does for you, and which data it receives."
+msgstr "Ce que le fournisseur fait pour vous, et quelles données il reçoit."
 
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "Ce que l'actif support fait de l'actif primaire. Un lien peut porter plusieurs rôles."
