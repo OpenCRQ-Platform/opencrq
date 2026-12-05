@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as SeedRegistry from './seed-registry';
 import type { SeedFunction } from './seed-registry';
 
-type Registry = typeof import('./seed-registry');
+type Registry = typeof SeedRegistry;
 
 const freshRegistry = async (): Promise<Registry> => {
   vi.resetModules();

@@ -4,8 +4,8 @@ import type { DrizzleDB } from './db';
 export type SeedFunction = (db: DrizzleDB) => Promise<void>;
 
 interface RegisteredSeed {
-  seed: SeedFunction;
-  after: () => ReadonlyArray<SeedFunction>;
+  seed: SeedFunction,
+  after: () => ReadonlyArray<SeedFunction>,
 }
 
 const registered: Array<RegisteredSeed> = [];
