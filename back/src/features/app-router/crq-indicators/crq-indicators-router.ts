@@ -417,6 +417,8 @@ const ScenarioMeasuredControlSchema = z.object({
   failed: z.number().int(),
   failingEndpoints: z.number().int(),
   untested: z.number().int(),
+  declaredCoverage: z.number(),
+  carriers: z.array(CheckedAssetSchema.extend({ suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })) })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),

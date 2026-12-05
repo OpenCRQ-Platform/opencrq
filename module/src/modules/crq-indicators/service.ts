@@ -34,6 +34,7 @@ import type { TefRange } from './tef-total';
 import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../budget-reviews/review-baskets';
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import { coverageCoefficient } from '../controls/capability/constants';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
@@ -1157,6 +1158,33 @@ export interface FixAssetScenarioGain {
 /** How many internet-facing assets nothing links to a scenario lists, the rest being counted. */
 export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
 
+export interface MeasuredCarrier extends CheckedAssetRow {
+  suppliers: Array<{ id: string, name: string }>,
+}
+
+/** Failing first, then passing, then untested, each by name, the order a reader acts on them. */
+const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
+
+const measuredCarriersOf = async (
+  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { supplierIds: ReadonlyArray<string> }>,
+): Promise<Array<MeasuredCarrier>> => {
+  const endpoints = await repo.findSuppliersOfEndpoints(carriers.filter((carrier) => carrier.supplierIds.length > 0).map((carrier) => carrier.supportingAssetId));
+  const suppliersOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+  const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
+  return carriers
+    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt }) => ({
+      supportingAssetId,
+      name,
+      derivedName,
+      verdict,
+      checkedAt,
+      suppliers: (suppliersOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.supplierId, name: row.supplierName })),
+    }))
+    .sort((one, other) => VERDICT_ORDER[one.verdict ?? 'untested'] - VERDICT_ORDER[other.verdict ?? 'untested']
+      || nameOf(one).localeCompare(nameOf(other))
+      || one.supportingAssetId.localeCompare(other.supportingAssetId));
+};
+
 export interface ScenarioMeasuredControl {
   capabilityId: string,
   capabilityExternalId: string,
@@ -1176,6 +1204,10 @@ export interface ScenarioMeasuredControl {
   /** Of `failed`, the suppliers' endpoints: theirs to fix, not the tenant's. */
   failingEndpoints: number,
   untested: number,
+  /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient. */
+  declaredCoverage: number,
+  /** Every asset `assets` counts, with its latest verdict and the suppliers whose endpoint it is. */
+  carriers: Array<MeasuredCarrier>,
   unlinkedCheckedAssets: Array<CheckedAssetRow>,
   unlinkedCheckedAssetCount: number,
   /** The scenario's links nobody gave a role, which carry its data or not: the reader qualifies them. */
@@ -1748,6 +1780,8 @@ export const crqIndicatorsService = defineService(
           failed: counts.failed,
           failingEndpoints: counts.failedEndpoints ?? 0,
           untested: untestedAssets(counts),
+          declaredCoverage: coverageCoefficient(posture.coverageBucket),
+          carriers: await measuredCarriersOf(repo, carriers),
           unlinkedCheckedAssets: unlinked.rows,
           unlinkedCheckedAssetCount: unlinked.total,
           unqualifiedLinks: unqualified.rows,

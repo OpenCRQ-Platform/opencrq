@@ -32,6 +32,8 @@ const PQC: Control = {
   failed: 3,
   failingEndpoints: 0,
   untested: 4,
+  declaredCoverage: 0.7,
+  carriers: [],
   unlinkedCheckedAssets: [],
   unlinkedCheckedAssetCount: 0,
   unqualifiedLinks: [],
@@ -48,9 +50,34 @@ describe('MeasuredControlCard', () => {
 
     expect(screen.getByText('58%')).toBeTruthy();
     expect(screen.getByText('Hybrid offered')).toBeTruthy();
-    expect(screen.getByText('Out of 10 supporting assets transmitting or storing the data.')).toBeTruthy();
+    expect(screen.getByText(/^Out of 10 supporting assets transmitting or storing the data\./)).toBeTruthy();
     expect(screen.getAllByText('3')).toHaveLength(2);
     expect(screen.getByText('4')).toBeTruthy();
+  });
+
+  it('spells out the coverage it computes and what the tests measured beside the declared level', () => {
+    renderCard(PQC);
+
+    expect(screen.getByText(/3 passed \+ 70% declared on 4 untested, over 10, is 58%\./)).toBeTruthy();
+    expect(screen.getByText(/^Declared: Absent, 70% coverage\. Measured: 3 of 6 tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least Hybrid offered on those\./)).toBeTruthy();
+    expect(screen.getByText(/count only for the untested assets \(4\)/)).toBeTruthy();
+  });
+
+  it('lists every asset carrying the data, a passed one and a supplier endpoint included', () => {
+    renderCard({
+      ...PQC,
+      carriers: [
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', suppliers: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }] },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', suppliers: [] },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, suppliers: [] },
+      ],
+    });
+
+    expect(screen.getByText('Assets carrying the data')).toBeTruthy();
+    expect(screen.getByText('Corporate Website')).toBeTruthy();
+    expect(screen.getByText('Protected, by its OpenAEV test')).toBeTruthy();
+    expect(screen.getByText('Endpoint of Ledgerline')).toBeTruthy();
+    expect(screen.getByText('70% protected, the declared coverage')).toBeTruthy();
   });
 
   it('reads the control as absent when the scenario links no asset carrying its data', () => {

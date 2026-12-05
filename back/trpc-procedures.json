@@ -3471,6 +3471,22 @@
       }
     },
     {
+      "path": "crqIndicators.getMeasuredControlTests",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityExternalId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "capabilityExternalId"
+        ]
+      }
+    },
+    {
       "path": "crqIndicators.getPendingComputation",
       "type": "query",
       "input": {

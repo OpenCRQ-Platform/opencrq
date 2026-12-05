@@ -8,6 +8,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { DataCarrierCandidate } from './link-data-carrier-drawer';
+import type { StrengthRung } from '@app/module/client';
 import type { MeasuredLevers } from './measured-control-levers';
 import { CardField, InfoField, MetricInfo, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -20,6 +21,7 @@ import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { SupportingAssetUpdateSheet } from '../../supporting-assets/components/supporting-asset-update-sheet';
 import { coveragePercent } from '../measured-controls-utils';
 import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
+import { MeasuredCarriersTable } from './measured-carriers-table';
 import { MeasuredControlLevers } from './measured-control-levers';
 
 type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
@@ -148,6 +150,9 @@ const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control:
   );
 };
 
+/** The rung one passing asset proves, as the coverage service reads it. */
+const PROVEN_BY_A_PASS: StrengthRung = 'L1';
+
 interface MeasuredControlCardProps {
   riskScenarioId: string,
   control: MeasuredControl,
@@ -159,6 +164,19 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
   const percent = coveragePercent(control.coverage);
   const strength = strengthLabel(control.strengthRung, control.capabilityExternalId);
   const assets = formatNumber(control.assets);
+  const passed = formatNumber(control.passed);
+  const untested = formatNumber(control.untested);
+  const declared = coveragePercent(control.declaredCoverage);
+  const tested = formatNumber(control.passed + control.failed);
+  const declaredStrength = strengthLabel(control.declaredStrengthRung, control.capabilityExternalId);
+  const proven = strengthLabel(PROVEN_BY_A_PASS, control.capabilityExternalId);
+  const declaredLine = t`Declared: ${declaredStrength}, ${declared}% coverage.`;
+  const measuredLine = control.passed + control.failed === 0
+    ? t`No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them.`
+    : control.passed === 0
+      ? t`Measured: none of the ${tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets (${untested}).`
+      : t`Measured: ${passed} of ${tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least ${proven} on those. The declared level and coverage count only for the untested assets (${untested}).`;
+  const declaredVersusMeasured = `${declaredLine} ${measuredLine}`;
   const { name } = control;
   return (
     <SectionCard
@@ -191,12 +209,19 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
             <InfoField title={t({ message: 'Failed', context: 'assets whose post-quantum TLS check failed' })} value={formatNumber(control.failed)} />
             <InfoField title={t`Untested`} value={formatNumber(control.untested)} />
             <Text variant="content-compact" className="col-span-5 text-default-secondary">
-              <Trans>Out of {assets} supporting assets transmitting or storing the data.</Trans>
+              <Trans>Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%.</Trans>
             </Text>
+            <Text variant="content-compact" className="col-span-5">{declaredVersusMeasured}</Text>
           </div>
         )}
+      {!absent && <MeasuredCarriersTable carriers={control.carriers} declaredCoverage={control.declaredCoverage} />}
       {!absent && levers !== undefined && (
-        <MeasuredControlLevers levers={levers} ownFailed={control.failed - control.failingEndpoints} strengthRung={control.strengthRung} />
+        <MeasuredControlLevers
+          levers={levers}
+          ownFailed={control.failed - control.failingEndpoints}
+          supplierFailed={control.failingEndpoints}
+          strengthRung={control.strengthRung}
+        />
       )}
       {(control.carriersToExpose.length > 0 || control.unqualifiedLinks.length > 0 || control.unlinkedCheckedAssets.length > 0) && <ProposedDataCarriers riskScenarioId={riskScenarioId} control={control} />}
     </SectionCard>
