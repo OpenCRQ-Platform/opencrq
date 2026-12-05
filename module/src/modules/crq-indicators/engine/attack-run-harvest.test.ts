@@ -3,6 +3,7 @@ import type { AttackRunActorClass, AttackRunConstants, AttackRunControl, AttackR
 import type { DoorEstate } from './attack-run-door';
 import type { AttackRunEvaluation } from './attack-run-evaluation';
 import type { EngineRunControl, EngineRunInputs, EngineRunResult } from './engine-run';
+import type { DecryptLaterLoss } from './decrypt-later';
 import { compileAttackRunLaw } from './attack-run-law';
 import { evaluateAttackRun, evaluateBaseline, evaluateWhatIf, prepareWorld, refreshWorld } from './attack-run-evaluation';
 import { buildObstacles } from './attack-run-obstacles';
@@ -342,7 +343,7 @@ describe('the decrypt-later step', () => {
     expect(evaluate({ ...exfiltration, controls: [postQuantum] }, 0.6).outcomes).toEqual(evaluate(exfiltration).outcomes);
   });
 
-  const run = (controls: ReadonlyArray<EngineRunControl>, decryptLater = tenYears): EngineRunResult => {
+  const run = (controls: ReadonlyArray<EngineRunControl>, decryptLater: DecryptLaterLoss = tenYears): EngineRunResult => {
     const engine = createEngineRun({
       terminalTacticExternalId: HARVEST_STEP,
       terminalTechniqueExternalIds: HARVEST,
