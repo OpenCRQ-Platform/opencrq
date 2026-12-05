@@ -40,12 +40,12 @@ describe('harvestProbabilityOf, the rule', () => {
 });
 
 describe('harvestProbabilityOf, the counter', () => {
-  it('gives the counter's probability to an actor the rule does not admit', () => {
+  it('gives an actor the rule does not admit the counter probability', () => {
     expect(harvestProbabilityOf({ ...espionageActor, actorClass: 'default', counterProbability: 0.35 }))
       .toEqual({ probability: 0.35, judged: false, judgedByLabel: false });
   });
 
-  it('keeps the larger of the counter's and the rule's for an admitted actor', () => {
+  it('keeps the larger of the counter and rule probabilities for an admitted actor', () => {
     expect(harvestProbabilityOf({ ...espionageActor, counterProbability: 0.95 }).probability).toBe(0.95);
     expect(harvestProbabilityOf({ ...espionageActor, counterProbability: 0.2 }).probability).toBe(0.8);
   });
