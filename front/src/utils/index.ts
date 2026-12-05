@@ -25,6 +25,7 @@ export * from './format-list';
 export * from './format-number';
 export * from './format-revenue-band';
 export * from './is-current-entry';
+export * from './openaev-link-utils';
 export * from './option-filter-utils';
 export * from './pert';
 export * from './scope-path-utils';

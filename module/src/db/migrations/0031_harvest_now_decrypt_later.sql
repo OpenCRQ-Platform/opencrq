@@ -46,6 +46,7 @@ CREATE TABLE "openaev_check_verdicts" (
 	"verdict" text NOT NULL,
 	"source" text NOT NULL,
 	"checked_at" timestamp with time zone NOT NULL,
+	"inject_gone_at" timestamp with time zone,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "openaev_check_verdicts_check_name_ck" CHECK ("openaev_check_verdicts"."check_name" IN ('tls-pqc')),
 	CONSTRAINT "openaev_check_verdicts_verdict_ck" CHECK ("openaev_check_verdicts"."verdict" IN ('passed', 'failed', 'skipped')),
@@ -73,6 +74,7 @@ CREATE TABLE "suppliers" (
 --> statement-breakpoint
 ALTER TABLE "asset_evidence" DROP CONSTRAINT "asset_evidence_uq";--> statement-breakpoint
 ALTER TABLE "asset_evidence" DROP CONSTRAINT "asset_evidence_fk_exclusive_chk";--> statement-breakpoint
+ALTER TABLE "openaev_assets" ADD COLUMN "is_endpoint" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "risk_scenarios" ADD COLUMN "entry_path" text DEFAULT 'any_initial_access' NOT NULL;--> statement-breakpoint
 ALTER TABLE "risk_scenarios" ADD COLUMN "initial_access_technique_external_id" text;--> statement-breakpoint
 ALTER TABLE "risk_scenarios" ADD COLUMN "framing" text DEFAULT 'full_chain' NOT NULL;--> statement-breakpoint

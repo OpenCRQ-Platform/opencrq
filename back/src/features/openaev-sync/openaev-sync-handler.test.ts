@@ -1282,9 +1282,9 @@ describe('openaevSyncHandler', () => {
       expect(mockUpsertOpenaevAssets).toHaveBeenCalledWith({
         connectorId: 'connector-id-abc',
         assets: [
-          { sourceAssetId: 'asset-endpoint-1', openaevTenantId: 'oa-tenant-1', needsDescriptionFetch: false },
-          { sourceAssetId: 'asset-cloud-1', openaevTenantId: 'oa-tenant-1', needsDescriptionFetch: true },
-          { sourceAssetId: 'asset-ai-1', openaevTenantId: 'oa-tenant-1', needsDescriptionFetch: false },
+          { sourceAssetId: 'asset-endpoint-1', openaevTenantId: 'oa-tenant-1', needsDescriptionFetch: false, isEndpoint: true },
+          { sourceAssetId: 'asset-cloud-1', openaevTenantId: 'oa-tenant-1', needsDescriptionFetch: true, isEndpoint: false },
+          { sourceAssetId: 'asset-ai-1', openaevTenantId: 'oa-tenant-1', needsDescriptionFetch: false, isEndpoint: false },
         ],
       });
     });

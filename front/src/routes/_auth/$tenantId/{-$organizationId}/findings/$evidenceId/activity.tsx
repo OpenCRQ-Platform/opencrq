@@ -26,6 +26,7 @@ const FindingActivityTab = () => {
       sourceFindingId: source.sourceFindingId,
       externalReference: source.externalReference,
       openaevUrl: connectorsStatus?.openaev.url ?? null,
+      openaevTenantId: source.openaevTenantId,
     }).finding ?? null,
   }));
 

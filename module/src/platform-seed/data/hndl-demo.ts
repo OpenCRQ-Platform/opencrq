@@ -12,6 +12,9 @@ import type { SupportingAssetExposure } from '../../modules/supporting-assets/sc
 export type HndlPrimaryAsset = 'customer' | 'research';
 
 /** Two runs of the same OpenAEV simulation, a few weeks apart: an asset checked by both has a lifeline. */
+/** OpenAEV's default tenant, where an OpenAEV with a single tenant keeps everything. */
+export const HNDL_OPENAEV_TENANT_ID = '2cffad3a-0001-4078-b0e2-ef74274022c3';
+
 export const HNDL_CHECK_WAVES = [
   { daysAgo: 41, injectId: '3f6c1a2e-7b4d-4e8a-9c1f-5a2b7d9e0c41', simulationId: '8a1d4c7e-2f5b-4a9c-b3e6-0d7f1a2c4e91' },
   { daysAgo: 9, injectId: '3f6c1a2e-7b4d-4e8a-9c1f-5a2b7d9e0c09', simulationId: '8a1d4c7e-2f5b-4a9c-b3e6-0d7f1a2c4e92' },

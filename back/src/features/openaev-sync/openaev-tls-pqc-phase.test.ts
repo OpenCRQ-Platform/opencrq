@@ -34,10 +34,13 @@ const mocks = {
   searchFinishedSimulations: vi.fn(),
   searchSimulationInjects: vi.fn(),
   getInject: vi.fn(),
+  injectExists: vi.fn(),
   searchInjectFindings: vi.fn(),
   listAssetGroups: vi.fn(),
   getAssetExecutionTraces: vi.fn(),
   recordCheckVerdicts: vi.fn(),
+  listLiveCheckInjects: vi.fn(),
+  markCheckInjectsGone: vi.fn(),
   getTlsPqcCursor: vi.fn(),
   saveTlsPqcCursor: vi.fn(),
   bulkUpsertEvidence: vi.fn(),
@@ -52,13 +55,20 @@ const client = {
   searchFinishedSimulations: mocks.searchFinishedSimulations,
   searchSimulationInjects: mocks.searchSimulationInjects,
   getInject: mocks.getInject,
+  injectExists: mocks.injectExists,
   searchInjectFindings: mocks.searchInjectFindings,
   listAssetGroups: mocks.listAssetGroups,
   getAssetExecutionTraces: mocks.getAssetExecutionTraces,
 } as unknown as OpenaevTlsPqcClient;
 
 const svc: TlsPqcPhaseServices = {
-  openaevConnector: { getTlsPqcCursor: mocks.getTlsPqcCursor, saveTlsPqcCursor: mocks.saveTlsPqcCursor, recordCheckVerdicts: mocks.recordCheckVerdicts },
+  openaevConnector: {
+    getTlsPqcCursor: mocks.getTlsPqcCursor,
+    saveTlsPqcCursor: mocks.saveTlsPqcCursor,
+    recordCheckVerdicts: mocks.recordCheckVerdicts,
+    listLiveCheckInjects: mocks.listLiveCheckInjects,
+    markCheckInjectsGone: mocks.markCheckInjectsGone,
+  },
   supportingAssets: {
     bulkUpsertEvidence: mocks.bulkUpsertEvidence,
     markScopesEnumerated: mocks.markScopesEnumerated,
@@ -96,6 +106,7 @@ describe('syncTlsPqcChecks', () => {
     mocks.getAssetExecutionTraces.mockResolvedValue([]);
     mocks.getTlsPqcCursor.mockResolvedValue(null);
     mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
+    mocks.listLiveCheckInjects.mockResolvedValue([]);
   });
 
   it('imports the findings of a finished check on a known asset as misconfigurations', async () => {
@@ -258,6 +269,7 @@ describe('the verdicts of syncTlsPqcChecks', () => {
     mocks.getAssetExecutionTraces.mockResolvedValue([]);
     mocks.getTlsPqcCursor.mockResolvedValue(null);
     mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
+    mocks.listLiveCheckInjects.mockResolvedValue([]);
   });
 
   const recorded = (): Array<unknown> => mocks.recordCheckVerdicts.mock.calls.flatMap((call: Array<{ verdicts: Array<unknown> }>) => call[0].verdicts);
@@ -373,5 +385,45 @@ describe('the verdicts of syncTlsPqcChecks', () => {
 
     expect(mocks.recordCheckVerdicts).not.toHaveBeenCalled();
     expect(mocks.saveTlsPqcCursor).not.toHaveBeenCalled();
+  });
+
+  it('marks gone the injects of earlier verdicts that OpenAEV answers 404 for, never one it just read', async () => {
+    givenInjects([tlsPqcInject('inject-new', '2026-12-04T10:00:00Z', ['asset-a'])], {});
+    mocks.listLiveCheckInjects.mockResolvedValue(['inject-new', 'inject-relaunched', 'inject-kept']);
+    mocks.injectExists.mockImplementation((_tenantId: string, injectId: string) => Promise.resolve(injectId === 'inject-kept'));
+
+    const result = await sync();
+
+    expect(mocks.listLiveCheckInjects).toHaveBeenCalledWith({ connectorId: 'connector-1', openaevTenantId: 'oa-tenant-1' });
+    expect(mocks.injectExists.mock.calls).toEqual(expect.arrayContaining([['oa-tenant-1', 'inject-relaunched'], ['oa-tenant-1', 'inject-kept']]));
+    expect(mocks.injectExists).toHaveBeenCalledTimes(2);
+    expect(mocks.markCheckInjectsGone).toHaveBeenCalledWith({ connectorId: 'connector-1', injectIds: ['inject-relaunched'] });
+    expect(result.goneInjects).toBe(1);
+  });
+
+  it('marks only the injects OpenAEV answered 404 for when it fails to answer for others, and goes on', async () => {
+    mocks.listLiveCheckInjects.mockResolvedValue(['inject-relaunched', 'inject-unanswered']);
+    mocks.injectExists.mockImplementation((_tenantId: string, injectId: string) => (injectId === 'inject-unanswered'
+      ? Promise.reject(new Error('OpenAEV error (503)'))
+      : Promise.resolve(false)));
+
+    const result = await sync();
+
+    expect(mocks.markCheckInjectsGone).toHaveBeenCalledWith({ connectorId: 'connector-1', injectIds: ['inject-relaunched'] });
+    expect(result.goneInjects).toBe(1);
+    expect(mocks.saveTlsPqcCursor).toHaveBeenCalledOnce();
+  });
+
+  it('marks nothing gone when the reading is cut short', async () => {
+    const controller = new AbortController();
+    mocks.listLiveCheckInjects.mockResolvedValue(['inject-relaunched']);
+    mocks.injectExists.mockImplementation(() => {
+      controller.abort();
+      return Promise.resolve(false);
+    });
+
+    await sync({ signal: controller.signal });
+
+    expect(mocks.markCheckInjectsGone).not.toHaveBeenCalled();
   });
 });

@@ -9721,6 +9721,9 @@ msgstr "Open technique findings grouped by technique, ranked by how many land on
 msgid "Open the asset"
 msgstr "Open the asset"
 
+msgid "Open the asset in OpenAEV"
+msgstr "Open the asset in OpenAEV"
+
 msgid "Open the connector"
 msgstr "Open the connector"
 
@@ -13247,6 +13250,9 @@ msgstr "Tenants"
 msgid "Terminates encrypted remote access tunnels"
 msgstr "Terminates encrypted remote access tunnels"
 
+msgid "Test"
+msgstr "Test"
+
 msgid "Tested assets"
 msgstr "Tested assets"
 
@@ -14521,6 +14527,9 @@ msgstr "This tenant isn't available."
 
 msgid "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
 msgstr "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
+
+msgid "This test was relaunched since and no longer exists in OpenAEV."
+msgstr "This test was relaunched since and no longer exists in OpenAEV."
 
 msgid "this threat"
 msgstr "this threat"

@@ -7,9 +7,14 @@ describe('sourceExternalUrl', () => {
       .toBe('https://security.microsoft.com/machines/v2/device-1/overview');
   });
 
-  it('builds an OpenAEV asset link off a base URL that does not end with a slash', () => {
-    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com', 'host'))
-      .toBe('https://openaev.example.com/admin/assets/asset-1');
+  it('opens an OpenAEV endpoint on its page, in the OpenAEV tenant it was synchronised from', () => {
+    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com', 'host', { openaevTenantId: 'oa-tenant-1', openaevAssetIsEndpoint: true }))
+      .toBe('https://openaev.example.com/oa-tenant-1/admin/assets/endpoints/asset-1');
+  });
+
+  it('builds no OpenAEV link for an asset that is not an endpoint, which has no page there', () => {
+    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com', 'host', { openaevTenantId: 'oa-tenant-1', openaevAssetIsEndpoint: false })).toBeNull();
+    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com', 'host')).toBeNull();
   });
 
   it('opens an identity on Defender\'s identity page, keyed by its Entra object id', () => {

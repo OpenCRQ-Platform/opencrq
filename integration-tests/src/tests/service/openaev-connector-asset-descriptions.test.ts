@@ -27,7 +27,7 @@ describe('openaevConnector service', () => {
     const registered = (fixture: TenantFixture) =>
       db.select().from(openaevAssets).where(eq(openaevAssets.connectorId, fixture.connectorId));
     const asset = (sourceAssetId: string, overrides: Partial<OpenaevAssetInput> = {}): OpenaevAssetInput => ({
-      sourceAssetId, openaevTenantId: OAEV_TENANT, needsDescriptionFetch: false, ...overrides,
+      sourceAssetId, openaevTenantId: OAEV_TENANT, needsDescriptionFetch: false, isEndpoint: false, ...overrides,
     });
     const upsert = (fixture: TenantFixture, assets: Array<OpenaevAssetInput>) =>
       streams(fixture).upsertAssets({ connectorId: fixture.connectorId, assets });

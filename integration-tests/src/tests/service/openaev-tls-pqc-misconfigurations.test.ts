@@ -20,6 +20,7 @@ const fakeOpenaev = (checks: Array<{ inject: OpenaevInjectDetail, findings: Arra
   searchFinishedSimulations: () => Promise.resolve(page([])),
   searchSimulationInjects: () => Promise.resolve(page([])),
   getInject: (_tenantId: string, injectId: string) => Promise.resolve(checks.find(({ inject }) => inject.inject_id === injectId)!.inject),
+  injectExists: (_tenantId: string, injectId: string) => Promise.resolve(checks.some(({ inject }) => inject.inject_id === injectId)),
   searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(checks.find(({ inject }) => inject.inject_id === injectId)!.findings)),
   getAssetExecutionTraces: () => Promise.resolve([]),
   listAssetGroups: () => Promise.resolve([]),

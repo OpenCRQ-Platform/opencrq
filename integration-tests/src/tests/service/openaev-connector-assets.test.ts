@@ -33,25 +33,33 @@ describe('openaevConnector service', () => {
       return rows[0].version;
     };
     const asset = (sourceAssetId: string, overrides: Partial<OpenaevAssetInput> = {}): OpenaevAssetInput => ({
-      sourceAssetId, openaevTenantId: OAEV_TENANT, needsDescriptionFetch: false, ...overrides,
+      sourceAssetId, openaevTenantId: OAEV_TENANT, needsDescriptionFetch: false, isEndpoint: false, ...overrides,
     });
     const upsert = (fixture: TenantFixture, assets: Array<OpenaevAssetInput>) =>
       streams(fixture).upsertAssets({ connectorId: fixture.connectorId, assets });
 
     describe('upsertAssets', () => {
       it('should register the assets under the caller tenant with no description fetched', async () => {
-        await upsert(a, [asset('asset-1', { needsDescriptionFetch: true }), asset('asset-2')]);
+        await upsert(a, [asset('asset-1', { needsDescriptionFetch: true }), asset('asset-2', { isEndpoint: true })]);
 
         expect((await registered(a)).sort((x, y) => x.sourceAssetId.localeCompare(y.sourceAssetId))).toEqual([
           {
             tenantId: a.tenantId, connectorId: a.connectorId, sourceAssetId: 'asset-1',
-            openaevTenantId: OAEV_TENANT, needsDescriptionFetch: true, descriptionFetchedAt: null,
+            openaevTenantId: OAEV_TENANT, needsDescriptionFetch: true, isEndpoint: false, descriptionFetchedAt: null,
           },
           {
             tenantId: a.tenantId, connectorId: a.connectorId, sourceAssetId: 'asset-2',
-            openaevTenantId: OAEV_TENANT, needsDescriptionFetch: false, descriptionFetchedAt: null,
+            openaevTenantId: OAEV_TENANT, needsDescriptionFetch: false, isEndpoint: true, descriptionFetchedAt: null,
           },
         ]);
+      });
+
+      it('should record that an asset became an endpoint', async () => {
+        await upsert(a, [asset('asset-1')]);
+
+        await upsert(a, [asset('asset-1', { isEndpoint: true })]);
+
+        expect((await registered(a))[0].isEndpoint).toBe(true);
       });
 
       it('should leave a row untouched when the same asset is upserted again unchanged', async () => {

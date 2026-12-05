@@ -34,10 +34,11 @@ describe('canResyncWithConnectors', () => {
 });
 
 describe('buildLinks', () => {
-  it('builds OpenAEV URLs correctly when base URL ends with a slash', () => {
+  it('opens each OpenAEV object of a finding in the OpenAEV tenant it was synchronised from', () => {
     const links = buildLinks({
       connectorSource: 'openaev',
       openaevUrl: 'https://openaev.example.com/',
+      openaevTenantId: 'oa-tenant-1',
       sourceScenarioId: 'sc-1',
       sourceSimulationId: 'sim-1',
       sourceInjectId: 'inj-1',
@@ -45,10 +46,25 @@ describe('buildLinks', () => {
       externalReference: 'finding-1',
     });
 
-    expect(links.scenario).toBe('https://openaev.example.com/admin/scenarios/sc-1');
-    expect(links.simulation).toBe('https://openaev.example.com/admin/simulations/sim-1');
-    expect(links.inject).toBe('https://openaev.example.com/admin/simulations/sim-1/injects/inj-1');
-    expect(links.finding).toBe('https://openaev.example.com/admin/findings/finding-1');
+    expect(links).toEqual({
+      scenario: 'https://openaev.example.com/oa-tenant-1/admin/scenarios/sc-1',
+      simulation: 'https://openaev.example.com/oa-tenant-1/admin/simulations/sim-1',
+      inject: 'https://openaev.example.com/oa-tenant-1/admin/simulations/sim-1/injects/inj-1/findings',
+      finding: 'https://openaev.example.com/oa-tenant-1/admin/findings?open=finding-1',
+    });
+  });
+
+  it('opens the inject of a finding outside any simulation as an atomic testing', () => {
+    const links = buildLinks({
+      connectorSource: 'openaev',
+      openaevUrl: 'https://openaev.example.com',
+      openaevTenantId: 'oa-tenant-1',
+      sourceSimulationId: null,
+      sourceInjectId: 'inj-1',
+      sourceFindingId: 'sa-1:tls-pqc:no_tls13',
+    });
+
+    expect(links).toEqual({ inject: 'https://openaev.example.com/oa-tenant-1/admin/atomic_testings/inj-1/findings' });
   });
 
   it('builds no OpenAEV finding link from our own provenance key', () => {

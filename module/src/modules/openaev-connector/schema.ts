@@ -82,6 +82,8 @@ export const openaevAssets = pgTable('openaev_assets', {
   openaevTenantId: text('openaev_tenant_id').notNull(),
   // The asset's description is only served by `GET /assets/{id}` (the `overview` enrichment route).
   needsDescriptionFetch: boolean('needs_description_fetch').notNull(),
+  // Only an endpoint has a page of its own in OpenAEV.
+  isEndpoint: boolean('is_endpoint').notNull().default(false),
   descriptionFetchedAt: timestamp('description_fetched_at', { withTimezone: true, mode: 'date' }),
 }, (table) => [
   primaryKey({ name: 'openaev_assets_pk', columns: [table.connectorId, table.sourceAssetId] }),
@@ -155,6 +157,8 @@ export const openaevCheckVerdicts = pgTable('openaev_check_verdicts', {
   source: text('source').notNull().$type<CheckVerdictSource>(),
   // The inject's finish date.
   checkedAt: timestamp('checked_at', { withTimezone: true, mode: 'date' }).notNull(),
+  // When a sync found the inject deleted in OpenAEV, which a relaunch of an atomic testing does.
+  injectGoneAt: timestamp('inject_gone_at', { withTimezone: true, mode: 'date' }),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('openaev_check_verdicts_inject_asset_idx').on(table.connectorId, table.openaevAssetId, table.checkName, table.injectId),
