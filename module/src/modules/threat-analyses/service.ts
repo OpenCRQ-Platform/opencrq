@@ -437,7 +437,7 @@ export const threatAnalysesService = defineService(
    * `counter` replaces the shipped model, which is loaded on first use otherwise: the platform seed
    * answers its demo threats from stored percentages rather than pay for the model.
    *
-   * The harvest outcome is scored beside the counter's (`harvestProbabilityOf`). A campaign's harvest
+   * The harvest outcome's row is `harvestProbabilityOf`'s, the counter's probability among its inputs. A campaign's harvest
    * label reaches the threats it is attributed to when they are ingested, from this bundle or as
    * stored, so `onHarvestLabelMoved` is told each threat a campaign gained or lost the label toward,
    * for a caller that can have it ingested again (the mirror rebuild).
@@ -468,6 +468,7 @@ export const threatAnalysesService = defineService(
     const harvestOutcomeRowId = attackOutcomeRows
       .find((row) => row.tenantId === tenantId && row.id === deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))?.id;
     const espionageIndex = OUTCOME_COUNTER_OUTCOMES.indexOf(AttackOutcome_Espionage);
+    const harvestIndex = OUTCOME_COUNTER_OUTCOMES.indexOf(AttackOutcome_HarvestNowDecryptLater);
 
     // A campaign of this bundle states its label afresh, so its stored one is not read.
     const bundleStixIds = new Set(parsed.map((entry) => entry.threat.stixId));
@@ -572,7 +573,7 @@ export const threatAnalysesService = defineService(
 
         const probabilityRows = OUTCOME_COUNTER_OUTCOMES.flatMap((catalogId, index) => {
           const attackOutcomeId = rowIdByCatalogId.get(catalogId);
-          if (attackOutcomeId === undefined) {
+          if (attackOutcomeId === undefined || catalogId === AttackOutcome_HarvestNowDecryptLater) {
             return [];
           }
           const judgedProbability = judged?.probabilities.get(catalogId);
@@ -590,6 +591,7 @@ export const threatAnalysesService = defineService(
           const harvest = harvestProbabilityOf({
             judgedProbability: judged?.probabilities.get(AttackOutcome_HarvestNowDecryptLater),
             labelled: harvestLabelled || labelledByCampaign,
+            counterProbability: counterProbabilities[harvestIndex],
             actorClass: existing?.actorClassOverride ?? stated.actorClass,
             espionage: {
               probability: judged?.probabilities.get(AttackOutcome_Espionage) ?? counterProbabilities[espionageIndex],

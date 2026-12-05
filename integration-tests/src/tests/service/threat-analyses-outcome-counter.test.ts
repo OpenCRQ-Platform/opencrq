@@ -1,6 +1,5 @@
 import type { EventOrigin } from '@app/module';
 import {
-  AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   deriveSeedId,
   OUTCOME_COUNTER_OUTCOMES,
@@ -100,13 +99,13 @@ describe('Outcome counter at ingestion', () => {
   const ransomwareOf = async (stixId: string): Promise<number> =>
     (await probabilitiesOf(stixId)).get(deriveSeedId(tenantId, AttackOutcome_Ransomware))!;
 
-  it('should write a percentage per counter outcome and the harvest, the model version and the evidence flag, parent and child alike', async () => {
+  it('should write a percentage per counter outcome, the model version and the evidence flag, parent and child alike', async () => {
     await ingest([campaignObject, attributedTo('c-g', CAMPAIGN, GROUP), groupObject]);
 
     for (const stixId of [GROUP, CAMPAIGN]) {
       const probabilities = await probabilitiesOf(stixId);
       expect([...probabilities.keys()].sort())
-        .toEqual([...OUTCOME_COUNTER_OUTCOMES, AttackOutcome_HarvestNowDecryptLater].map((id) => deriveSeedId(tenantId, id)).sort());
+        .toEqual(OUTCOME_COUNTER_OUTCOMES.map((id) => deriveSeedId(tenantId, id)).sort());
       expect([...probabilities.values()].every((value) => value >= 0 && value <= 1)).toBe(true);
       expect((await analysisOf(stixId)).outcomeModelVersion).toBe(OUTCOME_COUNTER_VERSION);
     }
@@ -149,7 +148,7 @@ describe('Outcome counter at ingestion', () => {
     await ingest([{ type: 'intrusion-set', id: BARE_GROUP, name: 'Nameless Collective', confidence: 80 }]);
 
     expect((await analysisOf(BARE_GROUP)).outcomeEvidenceSufficient).toBe(false);
-    expect((await probabilitiesOf(BARE_GROUP)).size).toBe(OUTCOME_COUNTER_OUTCOMES.length + 1);
+    expect((await probabilitiesOf(BARE_GROUP)).size).toBe(OUTCOME_COUNTER_OUTCOMES.length);
   });
 
   it('should not count a parent without minimum evidence as the evidence of its campaign, until the parent has some', async () => {

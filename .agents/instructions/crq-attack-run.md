@@ -141,13 +141,16 @@ matching country and x4 for a matching sector, x10 for both (`computeTau`; `MAX_
 relevance back into [0, 1]), read for the selected actors alone. The actors the Relevant Threats tab
 lists are exactly those the run draws from.
 
-**The actors that harvest are stored beside the counter's, by a rule and an analyst's label.** The
-counter scores no harvest, so each ingestion also stores a Harvest Now, Decrypt Later probability
-(`harvestProbabilityOf`, `threat-analyses/harvest-admission.ts`): a judgment set's when it states one;
+**The actors that harvest weigh the counter against a rule and an analyst's label.** The counter has a
+Harvest Now, Decrypt Later head, trained on MITRE ATT&CK alone with documented bulk collection of traffic
+as the positive signal (`calibration.json`'s `notes`), but each ingestion stores that outcome's
+probability through `harvestProbabilityOf` (`threat-analyses/harvest-admission.ts`): a judgment set's when it states one;
 else `HARVEST_LABEL_PROBABILITY`, judged, when the threat carries the OpenCTI label `HARVEST_LABEL` or a
 campaign attributed to it does (`judged_by_label`); else, for a state-sponsored actor whose Espionage
 probability is above 50 % on a record with enough evidence and which uses one of
-`HARVEST_COLLECTION_TECHNIQUES`, its Espionage probability; else 0. A judged row is its own evidence in
+`HARVEST_COLLECTION_TECHNIQUES`, the larger of its Espionage probability and the counter's; else the
+counter's. The head has no parent feature: a parent's percentages are read on the other outcomes only
+(`OUTCOME_COUNTER_PARENT_OUTCOMES`). A judged row is its own evidence in
 the selection, and the label leaves the threat's evidence flag, and so its other outcomes, to the
 counter, which never reads the label. A campaign that gains or loses the label, or is retracted holding
 it, has the threats it is attributed to ingested again by the mirror. The quantum-vulnerable

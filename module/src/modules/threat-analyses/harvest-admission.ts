@@ -43,13 +43,14 @@ export interface HarvestProbability {
 
 /**
  * The probability an actor harvests encrypted data, in order: the judgment set's when it states one,
- * the analyst's label, then the rule (state sponsored, Espionage above the admission threshold on a
- * record with enough evidence, and a collection technique), which carries the Espionage probability
- * over. Anything else is 0: the counter scores no harvest.
+ * the analyst's label, then the larger of the counter's and the rule's. The rule (state sponsored,
+ * Espionage above the admission threshold on a record with enough evidence, and a collection
+ * technique) carries the Espionage probability over, a floor under the counter for the profile it names.
  */
 export const harvestProbabilityOf = (actor: {
   judgedProbability: number | undefined,
   labelled: boolean,
+  counterProbability: number,
   actorClass: ActorClass,
   espionage: { probability: number, evidenceSufficient: boolean } | undefined,
   techniqueExternalIds: ReadonlyArray<string>,
@@ -66,5 +67,5 @@ export const harvestProbabilityOf = (actor: {
     && espionage.evidenceSufficient
     && espionage.probability > OUTCOME_WEIGHT_THRESHOLD
     && usesHarvestCollectionTechnique(actor.techniqueExternalIds);
-  return { probability: ruleAdmits ? espionage.probability : 0, judged: false, judgedByLabel: false };
+  return { probability: Math.max(actor.counterProbability, ruleAdmits ? espionage.probability : 0), judged: false, judgedByLabel: false };
 };

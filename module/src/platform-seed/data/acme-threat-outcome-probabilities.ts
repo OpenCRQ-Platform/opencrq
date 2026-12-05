@@ -17,6 +17,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.9708481199820057,
     0.0010860515230959869,
     0.0039751303399373165,
+    0.9999999847766543,
   ],
   'intrusion-set--seed-scattered-spider': [
     0.9203691780781534,
@@ -26,6 +27,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.00028474563160464216,
     0.0006464117578692057,
     0.004263677503554981,
+    0.007199101046163519,
   ],
   'intrusion-set--seed-alphv-blackcat': [
     0.9994842201752712,
@@ -35,6 +37,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.00028474563160464216,
     0.028944243472961307,
     0.003167839272375585,
+    0.05758419717165517,
   ],
   'intrusion-set--seed-lockbit': [
     0.9977517603242089,
@@ -44,6 +47,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.0007318442990496396,
     0.005382087850084949,
     0.011508106597324229,
+    0.01615582042095869,
   ],
   'intrusion-set--seed-volt-typhoon': [
     0.016983836767296104,
@@ -53,6 +57,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.9678017766443716,
     0.09072859100136423,
     0.02320500650285247,
+    0.9983245183282747,
   ],
   'intrusion-set--seed-apt28': [
     0.006791621460322577,
@@ -62,6 +67,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.9956328878153733,
     0.034094568881408056,
     0.011935082774983332,
+    0.9966390881563496,
   ],
   'intrusion-set--seed-apt29': [
     0.00479126258287253,
@@ -71,6 +77,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.9993008260848203,
     0.0007734940822013318,
     0.003341273011572054,
+    0.005959633881174321,
   ],
   'intrusion-set--seed-fin7': [
     0.9917834250166477,
@@ -80,6 +87,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.00028474563160464216,
     0.000259329997821023,
     0.0038835209113845383,
+    0.009626491704301049,
   ],
   'intrusion-set--seed-lazarus': [
     0.7882037451826198,
@@ -89,6 +97,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.0709568976634756,
     0.034606969457452494,
     0.2228334036982675,
+    0.8938500817846974,
   ],
   'intrusion-set--seed-sandworm': [
     0.206259634623881,
@@ -98,6 +107,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.07996626619718215,
     0.9995121470437973,
     0.5151378842219326,
+    0.942516543551522,
   ],
   'intrusion-set--seed-apt41': [
     0.007457923132712384,
@@ -107,6 +117,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.8624614225988058,
     0.000259329997821023,
     0.004769347612030184,
+    0.7260274649079366,
   ],
   'intrusion-set--seed-phantom-locker': [
     0.9645471301551288,
@@ -116,6 +127,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.06137382516151364,
     0.054304484292676015,
     0.02621383714443522,
+    0.0022048092594922747,
   ],
   'intrusion-set--seed-hollow-tide': [
     0.9862549103817502,
@@ -125,6 +137,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.022218147370754518,
     0.08735413796369643,
     0.032211367499968155,
+    0.001458825428586923,
   ],
   'threat-actor--seed-kraken-syndicate': [
     0.2942236470305257,
@@ -134,6 +147,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.0072332271285955934,
     0.23744947752697948,
     0.02170252471115275,
+    0.0002524760116084289,
   ],
   'intrusion-set--seed-unc-drift': [
     0.31693224477133336,
@@ -143,6 +157,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.1786428079012126,
     0.057864528084475016,
     0.01689386336730013,
+    0.013332826105483697,
   ],
   'campaign--seed-operation-ledger-lure': [
     0.27552396836221704,
@@ -152,6 +167,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.10916524102476133,
     0.020482600457593862,
     0.013227473577090703,
+    0.0009811357466148853,
   ],
   'campaign--seed-operation-gilded-checkout': [
     0.40026749663473515,
@@ -161,6 +177,7 @@ export const ACME_THREAT_OUTCOME_PROBABILITIES: Readonly<Record<string, Readonly
     0.06428020004342613,
     0.0025968819441725766,
     0.005014892168059203,
+    0.0021898086801094745,
   ],
 };
 

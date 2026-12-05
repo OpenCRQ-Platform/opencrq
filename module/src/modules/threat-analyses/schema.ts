@@ -306,8 +306,7 @@ defineSecurityPolicies(threatActivityAnchors, tenantIsolationPolicy);
 /**
  * One row per (analysis, attack outcome) holding the probability the offline model gives the actor
  * of leading to that outcome. Every outcome has a row, low probabilities included: a campaign
- * reads its group's seven probabilities, so an absent row would be read as zero rather than as
- * unknown.
+ * reads its group's probabilities, so an absent row would be read as zero rather than as unknown.
  *
  * `tenant_id` is denormalized so the row uses the plain tenant policy rather than a correlated
  * subquery through `analysis_id` on every read, and so the selection index can lead with it.

@@ -12,6 +12,7 @@ import {
 const espionageActor = {
   judgedProbability: undefined,
   labelled: false,
+  counterProbability: 0,
   actorClass: 'state_sponsored' as const,
   espionage: { probability: 0.8, evidenceSufficient: true },
   techniqueExternalIds: ['T1566', 'T1040'],
@@ -35,6 +36,23 @@ describe('harvestProbabilityOf, the rule', () => {
   it('does not admit an Espionage probability at or under the admission threshold, nor one without enough evidence', () => {
     expect(harvestProbabilityOf({ ...espionageActor, espionage: { probability: 0.5, evidenceSufficient: true } }).probability).toBe(0);
     expect(harvestProbabilityOf({ ...espionageActor, espionage: { probability: 0.9, evidenceSufficient: false } }).probability).toBe(0);
+  });
+});
+
+describe('harvestProbabilityOf, the counter', () => {
+  it('gives an actor the rule does not admit the counter probability', () => {
+    expect(harvestProbabilityOf({ ...espionageActor, actorClass: 'default', counterProbability: 0.35 }))
+      .toEqual({ probability: 0.35, judged: false, judgedByLabel: false });
+  });
+
+  it('keeps the larger of the counter and rule probabilities for an admitted actor', () => {
+    expect(harvestProbabilityOf({ ...espionageActor, counterProbability: 0.95 }).probability).toBe(0.95);
+    expect(harvestProbabilityOf({ ...espionageActor, counterProbability: 0.2 }).probability).toBe(0.8);
+  });
+
+  it('gives way to the label and to a judgment set', () => {
+    expect(harvestProbabilityOf({ ...espionageActor, labelled: true, counterProbability: 0.99 }).probability).toBe(HARVEST_LABEL_PROBABILITY);
+    expect(harvestProbabilityOf({ ...espionageActor, judgedProbability: 0.1, counterProbability: 0.99 }).probability).toBe(0.1);
   });
 });
 
