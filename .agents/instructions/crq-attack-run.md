@@ -575,10 +575,17 @@ gathered data; the direct chain equals the long one. The step:
   around the door (`stepTechniques`, `pathFamilies`); its noise is the loudest of each technique's own
   tactics;
 - plays only on the groups the scenario matches, and for this outcome a matched asset is one linked to
-  a primary asset of the scenario as `transmits` or `stores`, never `unknown` alone (`HARVEST_TARGET_LINK_ROLES`,
-  read by the scenario group counts and the CVE claims alike): an intruder reading data in clear is
-  Espionage, so only what transmits or stores the data is a harvest target. A scenario with none names
-  `harvest` among its unplayable obstacles;
+  a primary asset of the scenario under a harvest target role, never `unknown` alone (`targetLinkRoles`
+  of `harvestEntryOf`, read by the scenario group counts and the CVE claims alike). A scenario with none
+  names `harvest` among its unplayable obstacles;
+- **from a foothold, captures traffic alone.** An intruder reading data in clear is Espionage, so the
+  harvest adds risk only where clear text is out of reach: mirrored traffic, encrypted backups and
+  storage. The model cannot tell an encrypted store from a clear one, so on the door chain (any or a
+  chosen initial access) and already inside, the step plays only the traffic captures of the set
+  (`TRAFFIC_CAPTURE_TECHNIQUES`: T1040, T1557, T1020) on the assets linked `transmits`
+  (`INSIDE_HARVEST_TARGET_LINK_ROLES`). Outside the perimeter and with the access assumed, the step plays
+  the whole set on the assets linked `transmits` or `stores` (`HARVEST_TARGET_LINK_ROLES`). An entry
+  whose step keeps no technique refuses the run;
 - is contested like any obstacle after the door, the renders-unusable edges apart (section 1);
 - is followed by the decrypt-later step, below.
 
@@ -601,9 +608,9 @@ the scenario's TEF card which outcome it reads and why.
 
 | Choice | Engine |
 | --- | --- |
-| any initial access (default), full chain (default) | the door, then the step, then decrypt later |
-| a chosen initial access | the door plays that technique alone, at the parent grain, held by the class or not (`doorTechniqueExternalIds`) |
-| already inside | `already_inside`, share 1, `held_foothold`: the step alone, with the visits of an obstacle after the door, contested |
+| any initial access (default), full chain (default) | the door, then the step capturing traffic, then decrypt later |
+| a chosen initial access | the door plays that technique alone, at the parent grain, held by the class or not (`doorTechniqueExternalIds`), then the step capturing traffic |
+| already inside | `already_inside`, share 1, `held_foothold`: the step capturing traffic alone, with the visits of an obstacle after the door, contested |
 | outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting) or a supplier endpoint receives the data (`getSupplierEndpointsOfPrimaryAsset`, `transmits` or `stores`, counted as `endpointsOutsideEstate`), and no control contests it |
 | access to the traffic assumed, whatever the entry path | `access_assumed`, share 1, `given`: the capture succeeds, unseen, whatever the estate holds, and decrypt later is the only step played |
 
@@ -1291,7 +1298,7 @@ the door saturates under "at least one" (section 2).
 | the path around the door, as data | `attack-outcomes/data/attack-paths-data.ts` (`PATHS_WITHOUT_INITIAL_ACCESS`) |
 | worlds, keyed draws | `crq-indicators/engine/attack-run-worlds.ts` |
 | the decryption arrival's default distribution | `crq-indicators/engine/decryption-horizon.ts` |
-| the harvest step, its entry paths and framings, its loss | `attack-outcomes/data/attack-outcomes-data.ts` (`terminalStep`), `crq-indicators/engine/attack-walk.ts` (`HARVEST_STEP`), `crq-indicators/harvest-entry.ts` (`harvestEntryOf`, `HARVEST_TARGET_LINK_ROLES`), `crq-indicators/engine/decrypt-later.ts` (`decryptedWhileSensitive`, `outlastsSensitivity`, `afterDecryptLater`) |
+| the harvest step, its entry paths and framings, its loss | `attack-outcomes/data/attack-outcomes-data.ts` (`terminalStep`), `crq-indicators/engine/attack-walk.ts` (`HARVEST_STEP`), `crq-indicators/harvest-entry.ts` (`harvestEntryOf`, `TRAFFIC_CAPTURE_TECHNIQUES`, `INSIDE_HARVEST_TARGET_LINK_ROLES`, `HARVEST_TARGET_LINK_ROLES`), `crq-indicators/engine/decrypt-later.ts` (`decryptedWhileSensitive`, `outlastsSensitivity`, `afterDecryptLater`) |
 | the decrypt-later step | `crq-indicators/engine/attack-run-law.ts` (`CompiledDecryptLater`), `crq-indicators/engine/attack-run-evaluation.ts` (`decryptedShareOf`), `crq-indicators/repository.ts` (`findAttackRunControlInputs`, `rendersUnusable`) |
 | the run, what-ifs | `crq-indicators/engine/engine-run.ts` |
 | walk, obstacles | `crq-indicators/engine/attack-walk.ts`, `attack-run-obstacles.ts` |

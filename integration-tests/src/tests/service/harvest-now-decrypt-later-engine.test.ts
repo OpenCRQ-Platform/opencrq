@@ -71,7 +71,7 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     expect(result.ale.mean).toBeGreaterThan(0);
   });
 
-  it('should harvest only the assets that transmit or store the scenario data', async () => {
+  it('should harvest only the assets that transmit the scenario data from a foothold', async () => {
     await db.update(supportToPrimaryLinks).set({ roles: ['unknown'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
     expect((await run()).vulnerability.mean).toBe(0);
 
@@ -83,6 +83,20 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
     expect((await run()).vulnerability.mean).toBeGreaterThan(0);
   });
+
+  it('should capture only traffic from a foothold, and record a store from outside the perimeter alone', async () => {
+    await db.update(supportToPrimaryLinks).set({ roles: ['stores'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    for (const [entryPath, unplayable] of [['any_initial_access', 'harvest'], ['already_inside', 'already_inside']] as const) {
+      await setScenario({ entryPath });
+      const storing = await run();
+      expect(storing.vulnerability.mean).toBe(0);
+      expect(storing.actors.every((actor) => actor.unplayableObstacleKeys.includes(unplayable))).toBe(true);
+    }
+
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+    expect((await run()).vulnerability.mean).toBe(1);
+  }, 120_000);
 
   it('should record the traffic outside the perimeter, uncontested, only where a data holder is exposed', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });

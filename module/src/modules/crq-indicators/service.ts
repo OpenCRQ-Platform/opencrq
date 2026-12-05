@@ -65,7 +65,7 @@ import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
 import { HARVEST_STEP } from './engine/attack-walk';
-import { HARVEST_TARGET_LINK_ROLES, harvestEntryOf, sensitivityLifetimeOfScenario } from './harvest-entry';
+import { harvestEntryOf, sensitivityLifetimeOfScenario } from './harvest-entry';
 import { fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
 import { completeDeclaredEstate } from './declared-estate-completion';
 import { totalOfRanges } from './tef-total';
@@ -1394,18 +1394,19 @@ const runAttackRunEngine = async (
    * An outcome ending on a harvest prices what its attacks record of the scenario's data, whose
    * encryption does not stop the capture, and reads the entry path and the framing of the scenario.
    */
-  const harvestTechniqueExternalIds = terminalTacticExternalId === HARVEST_STEP ? harvestTechniquesOfOutcome(catalogOutcomeId) : null;
-  if (harvestTechniqueExternalIds?.length === 0) {
-    throw new NonRetryableError('Cannot run the attack run engine: the attack outcome ends on a harvest step with no technique');
-  }
-  const supplierEndpoints = harvestTechniqueExternalIds !== null && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
+  const harvest = terminalTacticExternalId === HARVEST_STEP;
+  const supplierEndpoints = harvest && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
     ? new Set((await Promise.all(primaryAssetIds.map((primaryAssetId) => deps.suppliers.getSupplierEndpointsOfPrimaryAsset(primaryAssetId))))
       .flat()
       .map((endpoint) => endpoint.supportingAssetId)).size
     : 0;
-  const harvestEntry = harvestTechniqueExternalIds === null ? null : harvestEntryOf(scenario, harvestTechniqueExternalIds, supplierEndpoints);
+  const harvestEntry = harvest ? harvestEntryOf(scenario, harvestTechniquesOfOutcome(catalogOutcomeId), supplierEndpoints) : null;
+  const harvestTechniqueExternalIds = harvestEntry?.techniqueExternalIds ?? null;
+  if (harvestTechniqueExternalIds?.length === 0) {
+    throw new NonRetryableError('Cannot run the attack run engine: the harvest step of the attack outcome plays no technique on this entry path');
+  }
   const withoutInitialAccess = harvestEntry === null ? withoutInitialAccessOf(catalogOutcomeId) : harvestEntry.withoutInitialAccess;
-  const harvestTargetRoles = harvestTechniqueExternalIds === null ? undefined : HARVEST_TARGET_LINK_ROLES;
+  const harvestTargetRoles = harvestEntry?.targetLinkRoles;
   const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques, [
     ...withoutInitialAccess?.techniqueExternalIds ?? [],
     ...harvestTechniqueExternalIds ?? [],
