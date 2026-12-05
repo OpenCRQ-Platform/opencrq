@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { organizations } from '@app/module';
+import { organizationCountries, organizations } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
@@ -49,7 +49,8 @@ describe('Organizations Service', () => {
     const sectors = await services.withOrigin(adminOrigin).sectors.getSectors();
     const countries = await services.withOrigin(adminOrigin).countries.getCountries();
     const sector = sectors[0];
-    const country = countries.find((c) => c.isoAlpha2 === 'FR')!;
+    const france = countries.find((c) => c.isoAlpha2 === 'FR')!;
+    const germany = countries.find((c) => c.isoAlpha2 === 'DE')!;
 
     await services.withOrigin(adminOrigin).organizations.createOrganizations([{
       id: orgId,
@@ -57,7 +58,7 @@ describe('Organizations Service', () => {
       description: 'Retail arm',
       legalEntityName: 'Acme Retail SAS',
       sectorId: sector.id,
-      countryId: country.id,
+      countryIds: [germany.id, france.id, germany.id],
       revenueBand: '100m_1b',
       employeeCount: 500,
       domain: 'acme-retail.example',
@@ -71,7 +72,7 @@ describe('Organizations Service', () => {
     expect(org!.description).toBe('Retail arm');
     expect(org!.legalEntityName).toBe('Acme Retail SAS');
     expect(org!.sectorId).toBe(sector.id);
-    expect(org!.countryId).toBe(country.id);
+    expect(org!.countries.map((c) => c.name)).toEqual(['France', 'Germany']);
     expect(org!.revenueBand).toBe('100m_1b');
     expect(org!.employeeCount).toBe(500);
     expect(org!.domain).toBe('acme-retail.example');
@@ -204,16 +205,37 @@ describe('Organizations Service', () => {
 
     await services.withOrigin(adminOrigin).organizations.updateOrganization(orgId, {
       sectorId: sector.id,
-      countryId: country.id,
+      countryIds: [country.id],
     });
 
     const org = await services.withOrigin(adminOrigin).organizations.getOrganization(orgId);
     expect(org!.sectorId).toBe(sector.id);
-    expect(org!.countryId).toBe(country.id);
+    expect(org!.countryIds).toEqual([country.id]);
     expect(org!.sector).toBeTruthy();
     expect(org!.sector!.name).toBe(sector.name);
-    expect(org!.country).toBeTruthy();
-    expect(org!.country!.name).toBe('France');
+    expect(org!.countries.map((c) => c.name)).toEqual(['France']);
+  });
+
+  it('should replace the countries with the set a save sends, and journal the change once', async () => {
+    const orgId = uuidv7();
+    const countries = await services.withOrigin(adminOrigin).countries.getCountries();
+    const idOf = (isoAlpha2: string) => countries.find((c) => c.isoAlpha2 === isoAlpha2)!.id;
+    const scoped = services.withOrigin(adminOrigin);
+    await scoped.organizations.createOrganizations([{ id: orgId, name: 'Multi', countryIds: [idOf('FR'), idOf('DE')] }]);
+
+    await scoped.organizations.updateOrganization(orgId, { countryIds: [idOf('DE'), idOf('ES')] });
+    await scoped.organizations.updateOrganization(orgId, { countryIds: [idOf('ES'), idOf('DE')] });
+
+    expect((await scoped.organizations.getOrganization(orgId))!.countries.map((c) => c.name)).toEqual(['Germany', 'Spain']);
+    const events = (await scoped.organizations.getIdentityHistory(orgId)).filter((event) => event.field === 'countryIds');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      before: [idOf('FR'), idOf('DE')].toSorted(),
+      after: [idOf('DE'), idOf('ES')].toSorted(),
+    });
+
+    await scoped.organizations.updateOrganization(orgId, { countryIds: [] });
+    expect((await scoped.organizations.getOrganization(orgId))!.countryIds).toEqual([]);
   });
 
   it('should return null sector and country when not set', async () => {
@@ -224,9 +246,9 @@ describe('Organizations Service', () => {
 
     const org = await services.withOrigin(adminOrigin).organizations.getOrganization(orgId);
     expect(org!.sectorId).toBeNull();
-    expect(org!.countryId).toBeNull();
+    expect(org!.countryIds).toEqual([]);
     expect(org!.sector).toBeNull();
-    expect(org!.country).toBeNull();
+    expect(org!.countries).toEqual([]);
   });
 
   describe('another tenant\'s sector or country', () => {
@@ -241,12 +263,12 @@ describe('Organizations Service', () => {
     });
 
     it('should refuse to create a scope in another tenant\'s sector or country, as in an unknown one', async () => {
-      const create = (values: { sectorId?: string, countryId?: string }) =>
+      const create = (values: { sectorId?: string, countryIds?: Array<string> }) =>
         services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: uuidv7(), name: 'Scope', ...values }]);
 
       await expect(create({ sectorId: foreignSectorId })).rejects.toThrow('Sector not found');
-      await expect(create({ countryId: foreignCountryId })).rejects.toThrow('Country not found');
-      await expect(create({ countryId: uuidv7() })).rejects.toThrow('Country not found');
+      await expect(create({ countryIds: [foreignCountryId] })).rejects.toThrow('Country not found');
+      await expect(create({ countryIds: [uuidv7()] })).rejects.toThrow('Country not found');
       expect(await services.withOrigin(adminOrigin).organizations.getOrganizations()).toHaveLength(0);
     });
 
@@ -266,18 +288,20 @@ describe('Organizations Service', () => {
 
       await expect(services.withOrigin(adminOrigin).organizations.updateOrganization(orgId, { sectorId: foreignSectorId }))
         .rejects.toThrow('Sector not found');
-      await expect(services.withOrigin(adminOrigin).organizations.updateOrganization(orgId, { countryId: foreignCountryId }))
+      await expect(services.withOrigin(adminOrigin).organizations.updateOrganization(orgId, { countryIds: [foreignCountryId] }))
         .rejects.toThrow('Country not found');
       const org = await services.withOrigin(adminOrigin).organizations.getOrganization(orgId);
       expect(org!.sectorId).toBeNull();
-      expect(org!.countryId).toBeNull();
+      expect(org!.countryIds).toEqual([]);
     });
 
     it('should refuse in the database a scope naming another tenant\'s sector or country', async () => {
       await expect(db.insert(organizations).values({ id: uuidv7(), tenantId, name: 'Scope', sectorId: foreignSectorId }))
         .rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'organizations_sector_tenant_fk' } });
-      await expect(db.insert(organizations).values({ id: uuidv7(), tenantId, name: 'Scope', countryId: foreignCountryId }))
-        .rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'organizations_country_tenant_fk' } });
+      const scopeId = uuidv7();
+      await db.insert(organizations).values({ id: scopeId, tenantId, name: 'Scope' });
+      await expect(db.insert(organizationCountries).values({ organizationId: scopeId, countryId: foreignCountryId, tenantId }))
+        .rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'organization_countries_country_tenant_fk' } });
     });
   });
 });

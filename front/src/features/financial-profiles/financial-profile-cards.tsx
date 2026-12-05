@@ -7,7 +7,7 @@ import { Controller, useFormState, useWatch } from 'react-hook-form';
 import type { FieldError, UseFormReturn } from 'react-hook-form';
 import type { FinancialProfileAnswers } from './financial-profile-schema';
 import { FormattedNumberInput, NullableNumberInput } from '../../components/shared';
-import { formatDollar, formatNumber, formatRevenueBand } from '../../utils';
+import { formatDollar, formatList, formatNumber, formatRevenueBand } from '../../utils';
 import {
   cardTransactionsBandOptions,
   contractedRevenueBandOptions,
@@ -48,8 +48,7 @@ interface Q1AnnualRevenueCardProps extends CardProps {
 }
 
 interface LoadedDailyLabourCostCardProps extends CardProps {
-  countryName: string | null | undefined,
-  countryIsoAlpha3: string | null | undefined,
+  countries: ReadonlyArray<{ name: string, isoAlpha3: string }>,
 }
 
 /**
@@ -57,9 +56,11 @@ interface LoadedDailyLabourCostCardProps extends CardProps {
  * Q# badge or "informs" chips. Never pre-filled: the country benchmark is shown beside the empty
  * field as guidance, and the kernel falls back to it at low confidence, as Q1 does with the band.
  */
-export const LoadedDailyLabourCostCard: FunctionComponent<LoadedDailyLabourCostCardProps> = ({ form, countryName, countryIsoAlpha3 }) => {
+export const LoadedDailyLabourCostCard: FunctionComponent<LoadedDailyLabourCostCardProps> = ({ form, countries }) => {
   const value = useWatch({ control: form.control, name: 'loadedDailyLabourCost' });
-  const benchmark = formatNumber(loadedDailyLabourCostBenchmark(countryIsoAlpha3));
+  const benchmark = formatNumber(loadedDailyLabourCostBenchmark(countries.map((country) => country.isoAlpha3)));
+  const countryNames = formatList(countries.map((country) => country.name));
+  const onlyCountryName = countries.at(0)?.name;
 
   return (
     <Paper elevation={1} className="flex flex-col gap-3 p-4">
@@ -77,9 +78,9 @@ export const LoadedDailyLabourCostCard: FunctionComponent<LoadedDailyLabourCostC
       </div>
       {value === null && (
         <Text as="p" variant="content-compact" className="text-default-secondary">
-          {countryIsoAlpha3 && countryName
-            ? t`Left blank, the ${benchmark} USD / day benchmark for ${countryName} is used and internal response labour is flagged as low confidence.`
-            : t`Left blank, the ${benchmark} USD / day platform default is used and internal response labour is flagged as low confidence.`}
+          {countries.length === 0 && t`Left blank, the ${benchmark} USD / day platform default is used and internal response labour is flagged as low confidence.`}
+          {onlyCountryName !== undefined && countries.length === 1 && t`Left blank, the ${benchmark} USD / day benchmark for ${onlyCountryName} is used and internal response labour is flagged as low confidence.`}
+          {countries.length > 1 && t`Left blank, the ${benchmark} USD / day average of the benchmarks of ${countryNames} is used and internal response labour is flagged as low confidence.`}
         </Text>
       )}
     </Paper>

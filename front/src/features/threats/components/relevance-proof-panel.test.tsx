@@ -38,7 +38,7 @@ const scenarioTarget: RelevanceProofTarget = {
   resourceLevel: 'government',
   countries: ['France'],
   sectors: ['Defense'],
-  matchedCountry: 'France',
+  matchedCountries: ['France'],
   matchedSector: null,
 };
 

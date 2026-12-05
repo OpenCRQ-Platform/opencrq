@@ -84,7 +84,7 @@ describe('Relevance proof (HTTP/tRPC)', () => {
 
     const organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Proof Org' }]);
-    await scoped.organizations.updateOrganization(organizationId, { countryId: france.id, sectorId: defense.id });
+    await scoped.organizations.updateOrganization(organizationId, { countryIds: [france.id], sectorId: defense.id });
 
     const primaryAssetId = uuidv7();
     await scoped.primaryAssets.createPrimaryAsset({

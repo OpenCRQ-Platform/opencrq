@@ -72,7 +72,7 @@ const sizeOf = (estimate: TefEstimate): string => (estimate.sizeSource === 'none
 
 const readOf = (estimate: TefEstimate) => (estimate.catalogId === null || estimate.sizeSource === null
   ? null
-  : { country: estimate.countryName ?? estimate.countryIsoAlpha3 ?? '', sector: estimate.sectorName ?? '', size: sizeOf(estimate), sizeSource: estimate.sizeSource });
+  : { country: estimate.countryNames.join(', '), sector: estimate.sectorName ?? '', size: sizeOf(estimate), sizeSource: estimate.sizeSource });
 
 type ReadDimension = 'country' | 'sector' | 'size';
 

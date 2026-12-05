@@ -5,6 +5,7 @@ import type { RemediationPace } from './remediation-pace';
 import { defineService } from '../../registry';
 import { aggregateTopControlMoves, aggregateTopControls } from '../crq-indicators/control-aggregation';
 import { familyRunOwnership } from '../crq-indicators/run-profile';
+import { organizationsService } from '../organizations';
 import { threatAnalysesService } from '../threat-analyses';
 import {
   buildDailyTrendSeries,
@@ -81,7 +82,7 @@ const techniqueRowsOf = async (repo: Repo, runs: FamilyRuns) => {
 export const dashboardService = defineService(
   'dashboard',
   dashboardRepository,
-).dependsOn(() => [threatAnalysesService]).implement({
+).dependsOn(() => [threatAnalysesService, organizationsService]).implement({
   getScenarioSummaries: async ({ repo }, organizationId?: string, windowDays: number = TREND_WINDOW_DAYS) => {
     const now = new Date();
     const windowStart = trendWindowStart(now, windowDays);
@@ -290,16 +291,18 @@ export const dashboardService = defineService(
   /** Scenarios sharing a targeting profile and an attack outcome admit the same threats, so each pair is admitted once. */
   getMostActiveThreats: async ({ repo, deps }, organizationId?: string) => {
     const scenarios = await repo.findScenarioTargets(organizationId);
+    const countryIdsByOrganization = new Map((await deps.organizations.getOrganizationProfiles()).map((profile) => [profile.id, profile.countryIds]));
     const profiles: Array<TargetingProfile> = [];
     const profileIndexByKey = new Map<string, number>();
     const profileIndexOf = (scenario: typeof scenarios[number]): number => {
-      const key = `${scenario.countryId}:${scenario.sectorId}`;
+      const countryIds = countryIdsByOrganization.get(scenario.organizationId) ?? [];
+      const key = `${countryIds.join(',')}:${scenario.sectorId}`;
       const known = profileIndexByKey.get(key);
       if (known !== undefined) {
         return known;
       }
       const index = profiles.push({
-        countryIds: scenario.countryId ? [scenario.countryId] : [],
+        countryIds,
         sectorIds: scenario.sectorId ? [scenario.sectorId] : [],
       }) - 1;
       profileIndexByKey.set(key, index);

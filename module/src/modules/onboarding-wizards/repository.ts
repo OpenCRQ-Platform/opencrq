@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, sql } from 'drizzle-orm';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { latestRunOf } from '../crq-indicators/latest-run';
@@ -14,7 +14,9 @@ export const onboardingWizardsRepository = defineRepository({
         id: views.onboardingWizards.id,
         organizationId: views.onboardingWizards.organizationId,
         sectorId: views.organizations.sectorId,
-        countryId: views.organizations.countryId,
+        hasCountry: sql<boolean>`${exists(db.select({ one: sql`1` })
+          .from(views.organizationCountries)
+          .where(eq(views.organizationCountries.organizationId, views.onboardingWizards.organizationId)))}`,
         toleranceId: views.organizationRiskTolerances.id,
       })
       .from(views.onboardingWizards)

@@ -53,7 +53,7 @@ export interface RelevantThreatRow {
   resourceLevel: string | null,
   countries: Array<string>,
   sectors: Array<string>,
-  matchedCountry: string | null,
+  matchedCountries: Array<string>,
   matchedSector: string | null,
 }
 
@@ -190,7 +190,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 220,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
-        <DimensionTags kind="country" values={row.original.countries} matchedValue={row.original.matchedCountry} />
+        <DimensionTags kind="country" values={row.original.countries} matchedValues={row.original.matchedCountries} />
       ),
     },
     {
@@ -199,7 +199,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 220,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
-        <DimensionTags kind="sector" values={row.original.sectors} matchedValue={row.original.matchedSector} />
+        <DimensionTags kind="sector" values={row.original.sectors} matchedValues={row.original.matchedSector === null ? [] : [row.original.matchedSector]} />
       ),
     },
   ];
@@ -228,7 +228,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
           resourceLevel: selectedRow.resourceLevel,
           countries: selectedRow.countries,
           sectors: selectedRow.sectors,
-          matchedCountry: selectedRow.matchedCountry,
+          matchedCountries: selectedRow.matchedCountries,
           matchedSector: selectedRow.matchedSector,
         }}
         onClose={() => setSelectedRow(null)}

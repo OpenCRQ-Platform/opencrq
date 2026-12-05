@@ -16,8 +16,7 @@ import { FinancialProfileSectionCards } from './financial-profile-sections';
 interface FinancialProfileQuestionnaireFieldsProps {
   form: UseFormReturn<FinancialProfileAnswers>,
   revenueBand: RevenueBand | null,
-  countryName: string | undefined,
-  countryIsoAlpha3: string | undefined,
+  countries: ReadonlyArray<{ name: string, isoAlpha3: string }>,
 }
 
 /**
@@ -27,8 +26,7 @@ interface FinancialProfileQuestionnaireFieldsProps {
 export const FinancialProfileQuestionnaireFields: FunctionComponent<FinancialProfileQuestionnaireFieldsProps> = ({
   form,
   revenueBand,
-  countryName,
-  countryIsoAlpha3,
+  countries,
 }) => {
   const values: FinancialProfileAnswers = { ...EMPTY_FINANCIAL_PROFILE_ANSWERS, ...useWatch({ control: form.control }) };
   const { answeredCount, totalCount } = computeProgress(values);
@@ -63,7 +61,7 @@ export const FinancialProfileQuestionnaireFields: FunctionComponent<FinancialPro
               <AccordionContent>
                 <div className="flex flex-col gap-3 pb-2">
                   <Text as="p" variant="content-compact" className="text-default-secondary">{SECTION_INTROS[section]()}</Text>
-                  {section === 'A' && <LoadedDailyLabourCostCard form={form} countryName={countryName} countryIsoAlpha3={countryIsoAlpha3} />}
+                  {section === 'A' && <LoadedDailyLabourCostCard form={form} countries={countries} />}
                   <FinancialProfileSectionCards section={section} form={form} revenueBand={revenueBand} />
                 </div>
               </AccordionContent>

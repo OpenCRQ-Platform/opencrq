@@ -54,21 +54,21 @@ const CATALOG: TefCatalog = {
   revenueBands: [],
 };
 
-const US_SCOPE = { id: '019e0000-0000-7000-8000-0000000000b1', name: 'US subsidiary', sectorId: FINANCE_ID, countryId: USA_ID, employeeCount: 6200, revenueBand: '100m_1b' };
-const FRANCE_SCOPE = { id: '019e0000-0000-7000-8000-0000000000b2', name: 'France headquarters', sectorId: FINANCE_ID, countryId: FRANCE_ID, employeeCount: 120, revenueBand: null };
-const NO_HEADCOUNT_SCOPE = { id: '019e0000-0000-7000-8000-0000000000b3', name: 'Mexico office', sectorId: FINANCE_ID, countryId: USA_ID, employeeCount: null, revenueBand: '100m_1b' };
+const US_SCOPE = { id: '019e0000-0000-7000-8000-0000000000b1', name: 'US subsidiary', sectorId: FINANCE_ID, countryIds: [USA_ID], employeeCount: 6200, revenueBand: '100m_1b' };
+const FRANCE_SCOPE = { id: '019e0000-0000-7000-8000-0000000000b2', name: 'France headquarters', sectorId: FINANCE_ID, countryIds: [FRANCE_ID], employeeCount: 120, revenueBand: null };
+const NO_HEADCOUNT_SCOPE = { id: '019e0000-0000-7000-8000-0000000000b3', name: 'Mexico office', sectorId: FINANCE_ID, countryIds: [USA_ID], employeeCount: null, revenueBand: '100m_1b' };
 
-interface Profile { countryId: string | null, sectorId: string | null, employeeCount: number | null, revenueBand: string | null }
+interface Profile { countryIds: Array<string>, sectorId: string | null, employeeCount: number | null, revenueBand: string | null }
 
 const readOf = (profile: Profile, likely: number, notMeasured: TefRead['notMeasured'] = []): TefRead => {
-  const country = profile.countryId === FRANCE_ID ? 'FR' : 'US';
+  const country = profile.countryIds.includes(FRANCE_ID) ? 'FR' : 'US';
   const counted = profile.employeeCount !== null;
   return {
     catalogue: { id: CATALOG.id, version: CATALOG.version },
-    countryIsoAlpha3: profile.countryId === FRANCE_ID ? 'FRA' : 'USA',
+    countryIsoAlpha3s: [profile.countryIds.includes(FRANCE_ID) ? 'FRA' : 'USA'],
     sectorName: 'Finance',
     sizeSource: counted ? 'employee_count' : 'revenue_band',
-    country,
+    countries: [country],
     sector: 'Finance',
     sizeClasses: counted
       ? [{ sizeClass: (profile.employeeCount ?? 0) >= 5000 ? '5000+' : '50-249', weight: 1 }]
@@ -83,7 +83,7 @@ const readOf = (profile: Profile, likely: number, notMeasured: TefRead['notMeasu
 
 /** Each outcome's read, and their total as the server computes it: the sum of their minimums, modes and maximums. */
 const readingFor = (profile: Profile): TefReading => {
-  const france = profile.countryId === FRANCE_ID;
+  const france = profile.countryIds.includes(FRANCE_ID);
   const sizeMark: TefRead['notMeasured'] = (profile.employeeCount ?? 0) >= 5000 ? ['size'] : [];
   const outcomes = [
     { attackOutcomeId: RANSOMWARE_ID, name: 'Ransomware', read: readOf(profile, france ? 0.2 : 0.4, sizeMark) },
@@ -181,7 +181,7 @@ describe('ThreatEventFrequencyPage, inside a risk scope', () => {
     await screen.findByText('1.52');
     expect(screen.getByText('0 employees')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Fill in the employee count' })).toBeNull();
-    expect(readingCalls(calls)).toEqual([{ countryId: USA_ID, sectorId: FINANCE_ID, employeeCount: 0, revenueBand: '100m_1b' }]);
+    expect(readingCalls(calls)).toEqual([{ countryIds: [USA_ID], sectorId: FINANCE_ID, employeeCount: 0, revenueBand: '100m_1b' }]);
   });
 
   it('should list the outcomes most frequent first, with their range and their scenarios', async () => {
@@ -223,7 +223,7 @@ describe('ThreatEventFrequencyPage, inside a risk scope', () => {
 
     await screen.findByText('1.52');
     expect(calls.every((call) => call.type === 'query')).toBe(true);
-    expect(readingCalls(calls)).toEqual([{ countryId: USA_ID, sectorId: FINANCE_ID, employeeCount: 6200, revenueBand: '100m_1b' }]);
+    expect(readingCalls(calls)).toEqual([{ countryIds: [USA_ID], sectorId: FINANCE_ID, employeeCount: 6200, revenueBand: '100m_1b' }]);
   });
 });
 
@@ -299,7 +299,7 @@ describe('ThreatEventFrequencyPage, the profile simulator', () => {
     const { calls } = renderPage(undefined);
 
     await screen.findByText('1.52');
-    expect(readingCalls(calls)).toEqual([{ countryId: USA_ID, sectorId: FINANCE_ID, employeeCount: null, revenueBand: '100m_1b' }]);
+    expect(readingCalls(calls)).toEqual([{ countryIds: [USA_ID], sectorId: FINANCE_ID, employeeCount: null, revenueBand: '100m_1b' }]);
     expect(screen.getByText('Revenue band')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Back to the default profile' }).disabled).toBe(true);
     expect(screen.queryByText('Risk Scenarios')).toBeNull();
@@ -309,7 +309,7 @@ describe('ThreatEventFrequencyPage, the profile simulator', () => {
     const { calls } = renderPage(undefined, US_SCOPE, `/?from=${FRANCE_SCOPE.id}`);
 
     expect(await screen.findByText('0.64')).toBeTruthy();
-    expect(readingCalls(calls)).toContainEqual({ countryId: FRANCE_ID, sectorId: FINANCE_ID, employeeCount: 120, revenueBand: null });
+    expect(readingCalls(calls)).toContainEqual({ countryIds: [FRANCE_ID], sectorId: FINANCE_ID, employeeCount: 120, revenueBand: null });
     expect(screen.queryByText('Revenue band')).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Back to the profile of France headquarters' }).disabled).toBe(true);
   });
@@ -318,11 +318,11 @@ describe('ThreatEventFrequencyPage, the profile simulator', () => {
     const { calls } = renderPage(undefined, US_SCOPE, `/?from=${FRANCE_SCOPE.id}&size=1000-4999`);
 
     await screen.findByText('0.64');
-    expect(readingCalls(calls)).toContainEqual({ countryId: FRANCE_ID, sectorId: FINANCE_ID, employeeCount: 1000, revenueBand: null });
+    expect(readingCalls(calls)).toContainEqual({ countryIds: [FRANCE_ID], sectorId: FINANCE_ID, employeeCount: 1000, revenueBand: null });
   });
 
   it('should read a changed part over the starting scope\'s, and go back to the scope on demand', async () => {
-    renderPage(undefined, US_SCOPE, `/?from=${FRANCE_SCOPE.id}&countryId=${USA_ID}`);
+    renderPage(undefined, US_SCOPE, `/?from=${FRANCE_SCOPE.id}&countryIds=%5B%22${USA_ID}%22%5D`);
 
     expect(await screen.findByText('1.52')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to the profile of France headquarters' }));

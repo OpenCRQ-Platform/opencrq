@@ -26,7 +26,7 @@ export const onboardingWizardsService = defineService(
     const progress = profile === undefined ? undefined : computeProgress(profile);
     const steps = stepStatusesOf({
       sectorId: row.sectorId,
-      countryId: row.countryId,
+      hasCountry: row.hasCountry,
       declaredKinds: await repo.countDeclaredEstateKinds(row.organizationId),
       hasSupportingAsset: await repo.hasSupportingAsset(),
       hasThreat: await repo.hasThreat(),

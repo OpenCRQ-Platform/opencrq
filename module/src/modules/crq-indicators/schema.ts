@@ -513,11 +513,15 @@ export const tefEstimates = pgTable('tef_estimates', {
   max: doublePrecision('max').notNull(),
   positioned: boolean('positioned').notNull(),
   fallbackReason: text('fallback_reason').$type<TefFallbackReason | null>(),
-  countryIsoAlpha3: text('country_iso_alpha3'),
+  /** The profile's countries, empty when it declares none. */
+  countryIsoAlpha3s: text('country_iso_alpha3s').array(),
   sectorName: text('sector_name'),
   sizeSource: text('size_source').$type<TefSizeSource | null>(),
-  /** ISO alpha-2, or `*` for the row of every country. */
-  readCountry: text('read_country'),
+  /**
+   * The country of the row read for each of `country_iso_alpha3s` in order, ISO alpha-2 or `*` for
+   * the row of every country; a single `*` when the profile declares none.
+   */
+  readCountries: text('read_countries').array(),
   /** `null` on a row read for every sector. */
   readSector: text('read_sector'),
   readSizeClasses: text('read_size_classes').array(),
@@ -533,7 +537,9 @@ export const tefEstimates = pgTable('tef_estimates', {
     AND ${table.catalogId} IS NOT NULL
     AND ${table.catalogVersion} IS NOT NULL
     AND ${table.sizeSource} IN (${sql.raw(TEF_SIZE_SOURCES.map((value) => `'${value}'`).join(', '))})
-    AND ${table.readCountry} IS NOT NULL
+    AND ${table.countryIsoAlpha3s} IS NOT NULL
+    AND ${table.readCountries} IS NOT NULL
+    AND cardinality(${table.readCountries}) = greatest(cardinality(${table.countryIsoAlpha3s}), 1)
     AND ${table.readSizeClasses} IS NOT NULL
     AND ${table.readSizeWeights} IS NOT NULL
     AND cardinality(${table.readSizeClasses}) = cardinality(${table.readSizeWeights})

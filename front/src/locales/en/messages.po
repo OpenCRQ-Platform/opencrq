@@ -1088,6 +1088,12 @@ msgstr "{name}: typed by hand, {likely} per year"
 msgid "{named} and {remaining} more"
 msgstr "{named} and {remaining} more"
 
+msgid "{names} are not measured: their figures come from every country."
+msgstr "{names} are not measured: their figures come from every country."
+
+msgid "{names} is not measured: its figure comes from every country."
+msgstr "{names} is not measured: its figure comes from every country."
+
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 
@@ -1508,8 +1514,8 @@ msgstr "{value} h"
 msgid "{value} min"
 msgstr "{value} min"
 
-msgid "{value}, which matches your risk scope's country"
-msgstr "{value}, which matches your risk scope's country"
+msgid "{value}, which matches one of your risk scope's countries"
+msgstr "{value}, which matches one of your risk scope's countries"
 
 msgid "{value}, which matches your risk scope's sector"
 msgstr "{value}, which matches your risk scope's sector"
@@ -2189,6 +2195,9 @@ msgstr "Add a line"
 msgid "Add a not-recommended driver"
 msgstr "Add a not-recommended driver"
 
+msgid "Add a region"
+msgstr "Add a region"
+
 msgid "Add a tag…"
 msgstr "Add a tag…"
 
@@ -2240,6 +2249,9 @@ msgstr "Added"
 
 msgid "Adding…"
 msgstr "Adding…"
+
+msgid "Adds every country of the region to the selection."
+msgstr "Adds every country of the region to the selection."
 
 msgid "adjacent network"
 msgstr "adjacent network"
@@ -4141,9 +4153,6 @@ msgstr "Country not filled in: the figure comes from every country."
 
 msgid "Country not measured: its level comes from a group of countries."
 msgstr "Country not measured: its level comes from a group of countries."
-
-msgid "Country not measured: the figure comes from every country."
-msgstr "Country not measured: the figure comes from every country."
 
 msgid "Country not set"
 msgstr "Country not set"
@@ -6316,8 +6325,8 @@ msgstr "How is the control implemented?"
 msgid "How many assets of each kind does this risk scope hold?"
 msgstr "How many assets of each kind does this risk scope hold?"
 
-msgid "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
-msgstr "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
+msgid "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its countries, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
+msgstr "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its countries, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
 
 msgid "How much money the business makes, and how much of it is margin."
 msgstr "How much money the business makes, and how much of it is margin."
@@ -7013,8 +7022,11 @@ msgstr "Left blank, competitive-advantage erosion produces no estimate, and scen
 msgid "Left blank, the {bandLabel} band's midpoint is used and the drivers it scales are flagged as low confidence."
 msgstr "Left blank, the {bandLabel} band's midpoint is used and the drivers it scales are flagged as low confidence."
 
-msgid "Left blank, the {benchmark} USD / day benchmark for {countryName} is used and internal response labour is flagged as low confidence."
-msgstr "Left blank, the {benchmark} USD / day benchmark for {countryName} is used and internal response labour is flagged as low confidence."
+msgid "Left blank, the {benchmark} USD / day average of the benchmarks of {countryNames} is used and internal response labour is flagged as low confidence."
+msgstr "Left blank, the {benchmark} USD / day average of the benchmarks of {countryNames} is used and internal response labour is flagged as low confidence."
+
+msgid "Left blank, the {benchmark} USD / day benchmark for {onlyCountryName} is used and internal response labour is flagged as low confidence."
+msgstr "Left blank, the {benchmark} USD / day benchmark for {onlyCountryName} is used and internal response labour is flagged as low confidence."
 
 msgid "Left blank, the {benchmark} USD / day platform default is used and internal response labour is flagged as low confidence."
 msgstr "Left blank, the {benchmark} USD / day platform default is used and internal response labour is flagged as low confidence."
@@ -9113,8 +9125,8 @@ msgstr "One-year return"
 msgid "Only"
 msgstr "Only"
 
-msgid "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
-msgstr "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
+msgid "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
+msgstr "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 
 msgid "Only what OpenCTI publishes from now on will arrive, and the threat actors already in it will not."
 msgstr "Only what OpenCTI publishes from now on will arrive, and the threat actors already in it will not."
@@ -11442,8 +11454,8 @@ msgstr "Select"
 msgid "Select a confidence level."
 msgstr "Select a confidence level."
 
-msgid "Select a country"
-msgstr "Select a country"
+msgid "Select a continent or a region"
+msgstr "Select a continent or a region"
 
 msgid "Select a framework"
 msgstr "Select a framework"
@@ -11498,6 +11510,9 @@ msgstr "Select business resources"
 
 msgid "Select category"
 msgstr "Select category"
+
+msgid "Select countries"
+msgstr "Select countries"
 
 msgid "Select criticality"
 msgstr "Select criticality"

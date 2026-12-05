@@ -76,7 +76,7 @@ describe('explainRelevance', () => {
     const explanation = explainRelevance({
       ...base,
       countryMatch: true,
-      countryName: 'France',
+      countryNames: ['France'],
       sectorName: 'Finance',
       countryClaims: [
         claim({ stixRelationId: 'low', relConfidence: 30 }),
@@ -89,5 +89,18 @@ describe('explainRelevance', () => {
     expect(explanation.country.claims.map((entry) => entry.stixRelationId)).toEqual(['high', 'low']);
     expect(explanation.country.organizationValue).toBe('France');
     expect(explanation.sector).toEqual({ matched: false, matchedValue: null, organizationValue: 'Finance', claims: [] });
+  });
+
+  it('should name only the organization countries the claims named', () => {
+    const explanation = explainRelevance({
+      ...base,
+      countryMatch: true,
+      countryNames: ['France', 'Germany', 'Spain'],
+      matchedCountryNames: ['Germany'],
+      countryClaims: [claim({ stixRelationId: 'one', relConfidence: 80 })],
+    });
+
+    expect(explanation.country.matchedValue).toBe('Germany');
+    expect(explanation.country.organizationValue).toBe('France, Germany, Spain');
   });
 });

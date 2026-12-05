@@ -336,7 +336,7 @@ describe('Attack Outcomes Service', () => {
       await services.withOrigin(adminOrigin).organizations.createOrganizations([{
         id: frenchOrganizationId,
         name: 'French Organization',
-        countryId: countries.find((country) => country.name === 'France')!.id,
+        countryIds: [countries.find((country) => country.name === 'France')!.id],
       }]);
       await createScenario(frenchOrganizationId, getBreachOutcomeId());
       // Both organizations read the same four threats, but the French one weighs the two groups

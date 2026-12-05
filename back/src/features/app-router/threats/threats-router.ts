@@ -215,8 +215,10 @@ const RelevantThreatSchema = z.object({
   resourceLevel: z.string().nullable(),
   countries: z.array(z.string()),
   sectors: z.array(z.string()),
-  // The exact targeted name that matches the organization's country/sector, if any: lets the
-  // frontend highlight it within `countries`/`sectors` without re-deriving the match itself.
+  // The exact targeted names that match the organization's countries/sector, if any: lets the
+  // frontend highlight them within `countries`/`sectors` without re-deriving the match itself.
+  matchedCountries: z.array(z.string()),
+  // The first of `matchedCountries`, for the callers written when a scope held one country.
   matchedCountry: z.string().nullable(),
   matchedSector: z.string().nullable(),
 });
@@ -437,9 +439,9 @@ export const threatsRouter = (procedure: TenantProcedure) => router({
 
       return scoped.threatAnalyses.getRelevantForScenario({
         attackOutcomeId: scenario.attackOutcomeId,
-        countryIds: organization.countryId ? [organization.countryId] : [],
+        countryIds: organization.countryIds,
         sectorIds: organization.sectorId ? [organization.sectorId] : [],
-        organizationCountryName: organization.country?.name ?? null,
+        organizationCountryNames: organization.countries.map((country) => country.name),
         organizationSectorName: organization.sector?.name ?? null,
       });
     }),
@@ -465,9 +467,9 @@ export const threatsRouter = (procedure: TenantProcedure) => router({
 
         return {
           attackOutcomeId: scenario.attackOutcomeId,
-          countryIds: organization.countryId ? [organization.countryId] : [],
+          countryIds: organization.countryIds,
           sectorIds: organization.sectorId ? [organization.sectorId] : [],
-          countryName: organization.country?.name ?? null,
+          countryNames: organization.countries.map((country) => country.name),
           sectorName: organization.sector?.name ?? null,
         };
       };

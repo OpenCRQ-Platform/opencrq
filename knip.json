@@ -28,6 +28,7 @@
         "lingui.config.ts",
         "vite.config.ts"
       ],
+      "ignoreDependencies": ["flag-icons"],
       "vite": false
     },
     "module": {

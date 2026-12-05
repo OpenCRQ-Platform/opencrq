@@ -79,7 +79,7 @@ describe('Attack outcome mixtures recompute', () => {
 
   const createOrganization = async (origin: EventOrigin, name: string, countryId?: string) => {
     const id = uuidv7();
-    await services.withOrigin(origin).organizations.createOrganizations([{ id, name, countryId }]);
+    await services.withOrigin(origin).organizations.createOrganizations([{ id, name, countryIds: countryId === undefined ? [] : [countryId] }]);
     return id;
   };
 

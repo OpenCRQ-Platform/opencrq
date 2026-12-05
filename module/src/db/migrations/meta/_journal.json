@@ -216,6 +216,13 @@
       "when": 1796395652885,
       "tag": "0030_risk_scenario_data_sensitivity",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796478936411,
+      "tag": "0031_risk_scope_countries",
+      "breakpoints": true
     }
   ],
   "version": "7",

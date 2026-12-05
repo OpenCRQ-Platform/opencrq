@@ -507,8 +507,8 @@ export const threatAnalysesRepository = defineRepository({
         // Drives the "This concerns you" highlighting on the Overview tab.
         matchesOrganization: exists(
           db.select({ one: sql`1` })
-            .from(views.organizations)
-            .where(eq(views.organizations.countryId, views.countries.id)),
+            .from(views.organizationCountries)
+            .where(eq(views.organizationCountries.countryId, views.countries.id)),
         ),
       })
         .from(views.threatAnalysisLocations)
@@ -1412,6 +1412,7 @@ export const threatAnalysesRepository = defineRepository({
         relStopTime: views.threatAnalysisLocations.relStopTime,
         relModified: views.threatAnalysisLocations.relModified,
         name: views.threatAnalysisLocations.name,
+        organizationCountryName: views.countries.name,
       })
         .from(views.threatAnalysisLocations)
         .innerJoin(views.countries, caseInsensitiveNameMatch(views.countries.name, views.threatAnalysisLocations.country))

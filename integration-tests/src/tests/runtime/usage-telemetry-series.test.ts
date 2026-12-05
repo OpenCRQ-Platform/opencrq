@@ -200,7 +200,7 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       const [scope] = await services.withOrigin(origin).organizations.getOrganizations();
       const [sector] = await services.withOrigin(origin).sectors.getSectors();
       const [country] = await services.withOrigin(origin).countries.getCountries();
-      await services.withOrigin(origin).organizations.updateOrganization(scope.id, { sectorId: sector.id, countryId: country.id });
+      await services.withOrigin(origin).organizations.updateOrganization(scope.id, { sectorId: sector.id, countryIds: [country.id] });
 
       const reads = labelledReadsOf(db);
       const steps = await byStep?.read(db, reads);

@@ -21,7 +21,7 @@ export const scopeFormSchema = z.object({
   description: z.string().nullable(),
   legalEntityName: z.string().nullable(),
   sectorId: z.string().nullable(),
-  countryId: z.string().nullable(),
+  countryIds: z.array(z.string()),
   employeeCount: z.number().int().nonnegative().nullable(),
   domain: z.string().nullable(),
   reactionTimeMin: z.number().nonnegative().nullable(),
@@ -66,7 +66,7 @@ export const EMPTY_SCOPE_FORM: ScopeFormValues = {
   description: null,
   legalEntityName: null,
   sectorId: null,
-  countryId: null,
+  countryIds: [],
   employeeCount: null,
   domain: null,
   reactionTimeMin: null,
@@ -131,14 +131,14 @@ export const ScopeIdentityFields: FunctionComponent<{ control: Control<ScopeForm
       />
       <Controller
         control={control}
-        name="countryId"
+        name="countryIds"
         render={({ field, fieldState }) => (
           <CountrySelect
             value={field.value}
             onValueChange={field.onChange}
             onBlur={field.onBlur}
-            triggerRef={field.ref}
-            label={t`Country`}
+            inputRef={field.ref}
+            label={t`Countries`}
             error={fieldState.error?.message}
           />
         )}
@@ -202,7 +202,7 @@ export const ScopeIdentityFields: FunctionComponent<{ control: Control<ScopeForm
       </div>
     </div>
     <Text as="p" variant="content-compact" className="text-default-secondary">
-      <Trans>Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size.</Trans>
+      <Trans>Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size.</Trans>
     </Text>
   </>
 );

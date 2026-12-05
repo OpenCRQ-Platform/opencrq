@@ -146,18 +146,22 @@ describe('resolveAnnualRevenueUsd', () => {
   // Same profile fixture: the labour-cost resolver mirrors this one.
   describe('resolveLoadedDailyLabourCostUsd', () => {
     it('uses the answered rate with no low-confidence flag', () => {
-      const resolved = resolveLoadedDailyLabourCostUsd({ ...baseProfile, loadedDailyLabourCostUsd: 410 }, { ...organization, countryIsoAlpha3: 'FRA' });
+      const resolved = resolveLoadedDailyLabourCostUsd({ ...baseProfile, loadedDailyLabourCostUsd: 410 }, { ...organization, countryIsoAlpha3s: ['FRA'] });
       expect(resolved).toEqual({ loadedDailyLabourCostUsd: 410, lowConfidence: false });
     });
 
     it('falls back to the country benchmark when the rate is blank, and flags low confidence', () => {
-      const resolved = resolveLoadedDailyLabourCostUsd(baseProfile, { ...organization, countryIsoAlpha3: 'FRA' });
+      const resolved = resolveLoadedDailyLabourCostUsd(baseProfile, { ...organization, countryIsoAlpha3s: ['FRA'] });
       expect(resolved).toEqual({ loadedDailyLabourCostUsd: 480, lowConfidence: true });
+    });
+
+    it('weighs the benchmarks of several countries alike', () => {
+      expect(resolveLoadedDailyLabourCostUsd(baseProfile, { ...organization, countryIsoAlpha3s: ['FRA', 'DEU'] })).toEqual({ loadedDailyLabourCostUsd: 490, lowConfidence: true });
     });
 
     it('falls back to the platform default when the country is unknown or has no benchmark', () => {
       expect(resolveLoadedDailyLabourCostUsd(baseProfile, organization)).toEqual({ loadedDailyLabourCostUsd: 300, lowConfidence: true });
-      expect(resolveLoadedDailyLabourCostUsd(baseProfile, { ...organization, countryIsoAlpha3: 'ATA' })).toEqual({ loadedDailyLabourCostUsd: 300, lowConfidence: true });
+      expect(resolveLoadedDailyLabourCostUsd(baseProfile, { ...organization, countryIsoAlpha3s: ['ATA'] })).toEqual({ loadedDailyLabourCostUsd: 300, lowConfidence: true });
     });
   });
 });

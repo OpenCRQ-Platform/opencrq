@@ -20,7 +20,7 @@ afterEach(() => {
 const FINANCE_ID = '019e0000-0000-7000-8000-000000000001';
 const USA_ID = '019e0000-0000-7000-8000-000000000003';
 const RANSOMWARE_ID = '019e0000-0000-7000-8000-0000000000a1';
-const SCOPE = { id: '019e0000-0000-7000-8000-0000000000b1', name: 'US subsidiary', sectorId: FINANCE_ID, countryId: USA_ID, employeeCount: 6200, revenueBand: '100m_1b' };
+const SCOPE = { id: '019e0000-0000-7000-8000-0000000000b1', name: 'US subsidiary', sectorId: FINANCE_ID, countryIds: [USA_ID], employeeCount: 6200, revenueBand: '100m_1b' };
 
 const CATALOG: TefCatalog = {
   id: 'opencrq-open-data',
@@ -38,10 +38,10 @@ const CATALOG: TefCatalog = {
 /** Ransomware on the scope's profile: 0.4 attempts a year, read for a size the surveys do not publish. */
 const READ: TefRead = {
   catalogue: { id: CATALOG.id, version: CATALOG.version },
-  countryIsoAlpha3: 'USA',
+  countryIsoAlpha3s: ['USA'],
   sectorName: 'Finance',
   sizeSource: 'employee_count',
-  country: 'US',
+  countries: ['US'],
   sector: 'Finance',
   sizeClasses: [{ sizeClass: '5000+', weight: 1 }],
   low: 0.072,

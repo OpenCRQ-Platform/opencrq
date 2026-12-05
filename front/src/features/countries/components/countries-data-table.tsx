@@ -5,7 +5,7 @@ import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useTRPC } from '../../../lib';
-import { getCountryFlagEmoji } from '../../../utils';
+import { CountryFlag } from '../../../components/shared/country-flag';
 
 interface Country {
   id: string,
@@ -27,7 +27,7 @@ export const CountriesDataTable: FunctionComponent = () => {
       sortFn: (rowA, rowB) => compareText(rowA.original.name, rowB.original.name),
       cell: ({ row }): ReactElement => (
         <span className="flex items-center gap-2">
-          <span aria-hidden="true">{getCountryFlagEmoji(row.original.isoAlpha2)}</span>
+          <CountryFlag isoAlpha2={row.original.isoAlpha2} />
           <span className="font-medium">{row.original.name}</span>
         </span>
       ),

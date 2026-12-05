@@ -49,14 +49,17 @@ export interface TefCatalogueRef {
 /** One attack outcome's frequency read in a catalogue package for a profile. */
 export interface TefCatalogRead {
   catalogue: TefCatalogueRef,
-  /** The profile's country, `null` when it declares none. */
-  countryIsoAlpha3: string | null,
+  /** The profile's countries, empty when it declares none. */
+  countryIsoAlpha3s: Array<string>,
   /** The profile's sector, `null` when it declares none. */
   sectorName: string | null,
   sizeSource: TefSizeSource,
-  /** The row's country: ISO alpha-2, or `*` for the row of every country the catalogue does not cover. */
-  country: string,
-  /** The row's sector, `null` for the row of every sector. */
+  /**
+   * The row's country for each of `countryIsoAlpha3s` in order: ISO alpha-2, or `*` for the row of
+   * every country where the catalogue does not cover it. A single `*` when the profile declares none.
+   */
+  countries: Array<string>,
+  /** The rows' sector, `null` as soon as one country read the row of every sector. */
   sector: string | null,
   /** One class from an employee count, the classes a revenue band spans, every class without either. */
   sizeClasses: Array<TefSizeClassShare>,
@@ -79,7 +82,7 @@ export type TefEstimateWithRead = Pick<TefEstimate, 'id' | 'riskScenarioId' | 'c
 };
 
 export interface TefCatalogProfile {
-  countryId: string | null,
+  countryIds: Array<string>,
   sectorId: string | null,
   employeeCount: number | null,
   revenueBand: RevenueBand | null,

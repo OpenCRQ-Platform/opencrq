@@ -18,7 +18,7 @@ the wizard, and the read endpoint and the UI are always reachable. A tenant the 
 
 - A **Get started page** listing eight steps: Company, Assets, Threats, Defenses, Finances,
   Tolerance, Protect, Scenarios, all of which open.
-- A **Company step** editing the name, sector, country, revenue band and employee count of the tenant's
+- A **Company step** editing the name, sector, countries, revenue band and employee count of the tenant's
   first risk scope, saved as the reader types (section 10).
 - An **Assets step** that fills the tenant's estate from Microsoft Defender, OpenAEV, by hand, by declaring
   orders of magnitude, or any mix of them (section 6).
@@ -107,7 +107,7 @@ per tenant by the repository and across tenants by `readWizardFacts`, which
 `integration-tests/src/tests/service/onboarding-wizards.test.ts` holds equal to the page at every
 stage. A new step or a changed fact is added to both.
 
-- Company is `done` when the scope has both a sector and a country. The name stays editable but
+- Company is `done` when the scope has a sector and at least one country. The name stays editable but
   does not count; the revenue band is optional.
 - A step is `todo`, `started` or `done`. Only Assets, Finances and Defenses can be `started`; the other
   steps stay `todo` or `done`.
@@ -352,8 +352,8 @@ add up, and all lead to the same status rule (any threat, section 4). No tile is
 The step shows the whole financial profile questionnaire, `FinancialProfileQuestionnaireFields`, the
 component the risk scope wizard and the scope's drawer render: its eight sections, each with its
 "x of y" count, under the "x of 21 answered" bar. Nothing is pre-filled, by sector or by country: the
-form opens on the stored profile, or on empty answers. The country the labour cost benchmark reads
-is the scope's own (`organization.country`).
+form opens on the stored profile, or on empty answers. The countries the labour cost benchmark reads
+are the scope's own (`organization.countries`), their benchmarks averaged alike.
 
 - **It saves as the reader answers** (section 10), through the existing
   `financialProfiles.saveFinancialProfile`, which the step's form (`useFinancialProfileForm`)
@@ -439,7 +439,7 @@ started ones and the syncing ones itself:
 **Company, Finances and Tolerance save as the reader types**, like Defenses (section 12), with no
 success toast (`skipSuccessToast`) and no step-level save on Next: a failed write keeps the global error
 toast, and nothing blocks leaving the step, but Tolerance with exactly one field filled (section 9).
-- Company: a select (sector, country, revenue band) writes on change; the name and the employee count
+- Company: a select (sector, countries, revenue band) writes on change, the countries as their whole set; the name and the employee count
   (`NullableNumberInput`, a whole number from 0, blank meaning none) write on blur. Each write goes through
   `organizations.updateOrganization` with that field alone, and only when it differs from the scope's.
   A blank name or a decimal count fails the schema: it shows its error and nothing is written.

@@ -107,6 +107,7 @@ export const DATASETS = [
     notice: 'opencti-datasets.txt',
     files: [
       `${MODULES}/countries/data/countries-data.ts`,
+      `${MODULES}/countries/data/regions-data.ts`,
       `${MODULES}/sectors/data/sectors-data.ts`,
     ],
     versions: [],

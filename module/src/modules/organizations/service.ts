@@ -17,6 +17,7 @@ import { OPEN_ESTATE } from './estate-filter';
 import { organizationsRepository } from './repository';
 
 type CreateOrganizationValues = Omit<typeof organizations.$inferInsert, 'tenantId'> & {
+  countryIds?: Array<string>,
   mappedAssetIds?: Array<string>,
 };
 
@@ -27,12 +28,14 @@ export interface EstateMappingDelta {
 }
 
 type UpdateOrganizationValues = Partial<Omit<typeof organizations.$inferInsert, 'tenantId' | 'estateChangedAt'>> & {
+  /** The whole set the scope operates in once saved, not a delta: a scope names a handful of countries. */
+  countryIds?: Array<string>,
   mapping?: EstateMappingDelta,
 };
 
-const firmographyIds = (values: Array<{ sectorId?: string | null, countryId?: string | null }>) => ({
+const firmographyIds = (values: Array<{ sectorId?: string | null, countryIds?: Array<string> }>) => ({
   sectorIds: [...new Set(values.flatMap(({ sectorId }) => (sectorId ? [sectorId] : [])))],
-  countryIds: [...new Set(values.flatMap(({ countryId }) => (countryId ? [countryId] : [])))],
+  countryIds: [...new Set(values.flatMap(({ countryIds }) => countryIds ?? []))],
 });
 
 /**
@@ -113,8 +116,15 @@ type IdentityValues = Partial<Omit<IdentityRow, 'estateMode'>>;
 const reactionTimeOf = (min: number | null, likely: number | null, max: number | null): JournalValue =>
   (min === null && likely === null && max === null ? null : [min, likely, max]);
 
-/** Undefined when the save leaves the field out; the three reaction times read as one value. */
+/**
+ * Undefined when the save leaves the field out; the three reaction times read as one value, and the
+ * countries as one sorted list, `null` when there is none, so a reordered save journals nothing.
+ */
 const identityValueOf = (field: OrganizationIdentityField, values: IdentityValues, stored: IdentityRow): JournalValue | undefined => {
+  if (field === 'countryIds') {
+    const { countryIds } = values;
+    return countryIds === undefined ? undefined : (countryIds.length === 0 ? null : [...new Set(countryIds)].toSorted());
+  }
   if (field !== 'reactionTime') {
     return values[field];
   }
@@ -181,7 +191,7 @@ export const organizationsService = defineService(
       await atomic(async ({ repo: atomicRepo }) => {
         await atomicRepo.validateFirmographyIds(firmographyIds(values));
         try {
-          await atomicRepo.insertOrganizations(values.map(({ mappedAssetIds: _mapped, ...v }) => ({
+          await atomicRepo.insertOrganizations(values.map(({ mappedAssetIds: _mapped, countryIds: _countries, ...v }) => ({
             ...v,
             tenantId,
             estateChangedAt: v.estateMode === 'closed' ? new Date() : null,
@@ -192,6 +202,8 @@ export const organizationsService = defineService(
           }
           throw error;
         }
+        await atomicRepo.insertOrganizationCountries(values.flatMap((organization) =>
+          [...new Set(organization.countryIds ?? [])].map((countryId) => ({ organizationId: organization.id, countryId, tenantId }))));
         for (const organization of values) {
           const added = await insertMappingRows(atomicRepo, organization.id, tenantId, organization.mappedAssetIds ?? []);
           await journalMapping(atomicRepo, { tenantId, organizationId: organization.id, userId }, { added, removed: [], estateMode: null });
@@ -205,8 +217,8 @@ export const organizationsService = defineService(
      * re-ticking an asset the scope already maps changes no estate.
      */
     updateOrganization: async ({ repo, atomic, eventOrigin }, id: string, values: UpdateOrganizationValues) => {
-      const { mapping, ...columns } = values;
-      await repo.validateFirmographyIds(firmographyIds([columns]));
+      const { mapping, countryIds, ...columns } = values;
+      await repo.validateFirmographyIds(firmographyIds([{ sectorId: columns.sectorId, countryIds }]));
       const tenantId = requireTenantId(eventOrigin);
       const scope = { tenantId, organizationId: id, userId: originUserId(eventOrigin) ?? null };
       return await atomic(async ({ repo: atomicRepo }) => {
@@ -226,7 +238,13 @@ export const organizationsService = defineService(
           ? { from: before.estateMode, to: columns.estateMode }
           : null;
         await journalMapping(atomicRepo, scope, { added, removed, estateMode });
-        await atomicRepo.insertIdentityEvents(identityEvents(before, columns, scope));
+        if (countryIds !== undefined) {
+          const wanted = new Set(countryIds);
+          const held = new Set(before.countryIds);
+          await atomicRepo.deleteOrganizationCountries(id, before.countryIds.filter((countryId) => !wanted.has(countryId)));
+          await atomicRepo.insertOrganizationCountries([...wanted].filter((countryId) => !held.has(countryId)).map((countryId) => ({ organizationId: id, countryId, tenantId })));
+        }
+        await atomicRepo.insertIdentityEvents(identityEvents(before, { ...columns, countryIds }, scope));
         const estateChanged = estateMode !== null || added.length > 0 || removed.length > 0;
         const changes = { ...columns, ...(estateChanged ? { estateChangedAt: new Date() } : {}) };
         return Object.keys(changes).length === 0 ? undefined : await atomicRepo.updateOrganization(id, changes);

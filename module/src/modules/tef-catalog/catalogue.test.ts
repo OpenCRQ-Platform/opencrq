@@ -77,10 +77,31 @@ describe('the fallback rule', () => {
   });
 
   it('reads an absent country or sector as the row for every value, and an absent size as every class alike', () => {
-    const lookup = lookupTefCatalogue(catalogue, { countryIsoAlpha2: null, sector: null, employeeCount: null, revenueBand: null }, R);
-    expect(lookup).toMatchObject({ country: '*', sector: '*', sizeSource: 'none', notMeasured: ['country'], sourceIds: ['s'] });
+    const lookup = lookupTefCatalogue(catalogue, { countryIsoAlpha2s: [], sector: null, employeeCount: null, revenueBand: null }, R);
+    expect(lookup).toMatchObject({ countries: ['*'], sector: '*', sizeSource: 'none', notMeasured: ['country'], sourceIds: ['s'] });
     expect(lookup.likely).toBeCloseTo(5, 12);
     expect(lookup.sizeClasses).toEqual(TEF_SIZE_CLASSES.map((sizeClass) => ({ sizeClass, weight: 1 / 6 })));
+  });
+});
+
+describe('several countries', () => {
+  it('mixes the read of each country alike and records the row read for each, in the asked order', () => {
+    const catalogue = currentTefCatalogue();
+    const profile = { sector: 'Finance', employeeCount: 120, revenueBand: null };
+    const france = lookupTefCatalogue(catalogue, { ...profile, countryIsoAlpha2s: ['FR'] }, AttackOutcome_Ransomware);
+    const japan = lookupTefCatalogue(catalogue, { ...profile, countryIsoAlpha2s: ['JP'] }, AttackOutcome_Ransomware);
+    const both = lookupTefCatalogue(catalogue, { ...profile, countryIsoAlpha2s: ['FR', 'JP'] }, AttackOutcome_Ransomware);
+    expect(both.countries).toEqual(['FR', '*']);
+    expect(both.low).toBeCloseTo((france.low + japan.low) / 2, 12);
+    expect(both.likely).toBeCloseTo((france.likely + japan.likely) / 2, 12);
+    expect(both.high).toBeCloseTo((france.high + japan.high) / 2, 12);
+    expect(both.notMeasured).toEqual(expect.arrayContaining([...france.notMeasured, ...japan.notMeasured]));
+  });
+
+  it('reads a country asked twice once', () => {
+    const catalogue = currentTefCatalogue();
+    const once = lookupTefCatalogue(catalogue, { countryIsoAlpha2s: ['FR'], sector: 'Finance', employeeCount: 120, revenueBand: null }, AttackOutcome_Ransomware);
+    expect(lookupTefCatalogue(catalogue, { countryIsoAlpha2s: ['FR', 'fr'], sector: 'Finance', employeeCount: 120, revenueBand: null }, AttackOutcome_Ransomware)).toEqual(once);
   });
 });
 
@@ -91,7 +112,7 @@ describe('the size class', () => {
   });
 
   it('reads a declared count of zero employees as the smallest class, not as an undeclared count', () => {
-    const read = lookupTefCatalogue(currentTefCatalogue(), { countryIsoAlpha2: 'FR', sector: 'Finance', employeeCount: 0, revenueBand: '10m_100m' }, AttackOutcome_Ransomware);
+    const read = lookupTefCatalogue(currentTefCatalogue(), { countryIsoAlpha2s: ['FR'], sector: 'Finance', employeeCount: 0, revenueBand: '10m_100m' }, AttackOutcome_Ransomware);
     expect(read.sizeSource).toBe('employee_count');
     expect(read.sizeClasses).toEqual([{ sizeClass: '0-9', weight: 1 }]);
   });
@@ -106,7 +127,7 @@ describe('the size class', () => {
 
   it('reads a profile with no employee count as the classes its revenue band spans, each point mixed by weight', () => {
     const catalogue = currentTefCatalogue();
-    const byRevenue = lookupTefCatalogue(catalogue, { countryIsoAlpha2: 'FR', sector: 'Finance', employeeCount: null, revenueBand: '10m_100m' }, AttackOutcome_Ransomware);
+    const byRevenue = lookupTefCatalogue(catalogue, { countryIsoAlpha2s: ['FR'], sector: 'Finance', employeeCount: null, revenueBand: '10m_100m' }, AttackOutcome_Ransomware);
     expect(byRevenue.sizeSource).toBe('revenue_band');
     expect(byRevenue.sizeClasses.map((share) => share.sizeClass)).toEqual(['10-49', '50-249', '250-999']);
     const rows = byRevenue.sizeClasses.map(({ sizeClass, weight }) => ({ weight, row: readTefCatalogueRow(catalogue, AttackOutcome_Ransomware, 'FR', 'Finance', sizeClass) }));
@@ -118,7 +139,7 @@ describe('the size class', () => {
 
   it('reads a profile with no size as every class, each point averaged alike', () => {
     const catalogue = currentTefCatalogue();
-    const unsized = lookupTefCatalogue(catalogue, { countryIsoAlpha2: 'FR', sector: 'Finance', employeeCount: null, revenueBand: null }, AttackOutcome_Ransomware);
+    const unsized = lookupTefCatalogue(catalogue, { countryIsoAlpha2s: ['FR'], sector: 'Finance', employeeCount: null, revenueBand: null }, AttackOutcome_Ransomware);
     expect(unsized.sizeSource).toBe('none');
     const rows = TEF_SIZE_CLASSES.map((sizeClass) => readTefCatalogueRow(catalogue, AttackOutcome_Ransomware, 'FR', 'Finance', sizeClass));
     const averaged = (point: (row: { low: number, likely: number, high: number }) => number): number => rows.reduce((sum, row) => sum + point(row), 0) / rows.length;

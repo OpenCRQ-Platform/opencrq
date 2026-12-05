@@ -60,8 +60,7 @@ const FinancesForm: FunctionComponent<{ organizationId: string }> = ({ organizat
         <FinancialProfileQuestionnaireFields
           form={form}
           revenueBand={organization.revenueBand}
-          countryName={organization.country?.name}
-          countryIsoAlpha3={organization.country?.isoAlpha3}
+          countries={organization.countries}
         />
       </form>
     </OnboardingStepLayout>

@@ -20,7 +20,7 @@ describe('CRQ Indicators: open-data TEF catalogue', () => {
   const idsOf = async (sectorName: string, isoAlpha3: string) => {
     const sectors = await services.withOrigin(adminOrigin).sectors.getSectors();
     const countries = await services.withOrigin(adminOrigin).countries.getCountries();
-    return { sectorId: sectors.find((sector) => sector.name === sectorName)!.id, countryId: countries.find((country) => country.isoAlpha3 === isoAlpha3)!.id };
+    return { sectorId: sectors.find((sector) => sector.name === sectorName)!.id, countryIds: [countries.find((country) => country.isoAlpha3 === isoAlpha3)!.id] };
   };
 
   beforeEach(async () => {
@@ -60,10 +60,10 @@ describe('CRQ Indicators: open-data TEF catalogue', () => {
 
   describe('reading', () => {
     it('should read a profile exactly as the auto estimate of a risk scope with that profile', async () => {
-      const { sectorId, countryId } = await idsOf('Health', 'DEU');
+      const { sectorId, countryIds } = await idsOf('Health', 'DEU');
       const organizationId = uuidv7();
       await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: organizationId, name: 'Scope' }]);
-      await services.withOrigin(adminOrigin).organizations.updateOrganization(organizationId, { sectorId, countryId, revenueBand: '100m_1b', employeeCount: 700 });
+      await services.withOrigin(adminOrigin).organizations.updateOrganization(organizationId, { sectorId, countryIds, revenueBand: '100m_1b', employeeCount: 700 });
       const riskScenarioId = uuidv7();
       const attackOutcomeId = deriveSeedId(tenantId, AttackOutcome_Ransomware);
       await services.withOrigin(adminOrigin).riskScenarios.createRiskScenario({
@@ -71,18 +71,18 @@ describe('CRQ Indicators: open-data TEF catalogue', () => {
       });
       const estimate = await services.withOrigin(adminOrigin).crqIndicators.getAutoTefEstimate(riskScenarioId, tenantId);
 
-      const reading = await services.withOrigin(adminOrigin).crqIndicators.getTefCatalogReading({ sectorId, countryId, employeeCount: 700, revenueBand: '100m_1b' }, tenantId);
+      const reading = await services.withOrigin(adminOrigin).crqIndicators.getTefCatalogReading({ sectorId, countryIds, employeeCount: 700, revenueBand: '100m_1b' }, tenantId);
 
       expect(reading.outcomes).toHaveLength(7);
       expect(reading.outcomes.find((outcome) => outcome.attackOutcomeId === attackOutcomeId)?.read).toEqual(estimate.read);
-      expect(estimate.read).toMatchObject({ country: 'DE', sector: 'Health', sizeSource: 'employee_count', sizeClasses: [{ sizeClass: '250-999', weight: 1 }] });
+      expect(estimate.read).toMatchObject({ countries: ['DE'], sector: 'Health', sizeSource: 'employee_count', sizeClasses: [{ sizeClass: '250-999', weight: 1 }] });
     });
 
     it('should read a profile with no field on the row of every country and sector, mixing every size class', async () => {
-      const reading = await services.withOrigin(adminOrigin).crqIndicators.getTefCatalogReading({ sectorId: null, countryId: null, employeeCount: null, revenueBand: null }, tenantId);
+      const reading = await services.withOrigin(adminOrigin).crqIndicators.getTefCatalogReading({ sectorId: null, countryIds: [], employeeCount: null, revenueBand: null }, tenantId);
 
       for (const { read } of reading.outcomes) {
-        expect(read).toMatchObject({ countryIsoAlpha3: null, sectorName: null, sizeSource: 'none', country: '*', sector: null });
+        expect(read).toMatchObject({ countryIsoAlpha3s: [], sectorName: null, sizeSource: 'none', countries: ['*'], sector: null });
         expect(read.sizeClasses.map((share) => share.sizeClass)).toEqual(['0-9', '10-49', '50-249', '250-999', '1000-4999', '5000+']);
         expect(read.notMeasured).toContain('country');
         expect(read.low).toBeLessThanOrEqual(read.likely);
@@ -91,7 +91,7 @@ describe('CRQ Indicators: open-data TEF catalogue', () => {
     });
 
     it('should give the total attempts the sums of the outcomes\' minimums, modes and maximums', async () => {
-      const reading = await services.withOrigin(adminOrigin).crqIndicators.getTefCatalogReading({ sectorId: null, countryId: null, employeeCount: 6200, revenueBand: null }, tenantId);
+      const reading = await services.withOrigin(adminOrigin).crqIndicators.getTefCatalogReading({ sectorId: null, countryIds: [], employeeCount: 6200, revenueBand: null }, tenantId);
       const sumOf = (pick: (read: { low: number, likely: number, high: number }) => number): number => reading.outcomes.reduce((sum, { read }) => sum + pick(read), 0);
 
       expect(reading.total.low).toBeCloseTo(sumOf((read) => read.low), 12);
@@ -107,10 +107,10 @@ describe('CRQ Indicators: open-data TEF catalogue', () => {
       const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
       const outsider = await createTenantUser(services, db, otherOrigin);
       const claimingThisTenant: EventOrigin = { type: 'client', userId: outsider.userId, tenantId };
-      const { sectorId, countryId } = await idsOf('Finance', 'FRA');
+      const { sectorId, countryIds } = await idsOf('Finance', 'FRA');
 
       const catalog = await services.withOrigin(claimingThisTenant).crqIndicators.getTefCatalog(tenantId);
-      const reading = services.withOrigin(claimingThisTenant).crqIndicators.getTefCatalogReading({ sectorId, countryId, employeeCount: 50, revenueBand: null }, tenantId);
+      const reading = services.withOrigin(claimingThisTenant).crqIndicators.getTefCatalogReading({ sectorId, countryIds, employeeCount: 50, revenueBand: null }, tenantId);
 
       expect(catalog.outcomes).toEqual([]);
       expect(catalog.sectors).toEqual([]);

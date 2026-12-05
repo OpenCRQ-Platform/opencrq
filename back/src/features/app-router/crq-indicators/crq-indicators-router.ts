@@ -89,10 +89,10 @@ const TefCatalogueRefSchema = z.object({ id: z.string(), version: z.string() });
 const TefSizeClassShareSchema = z.object({ sizeClass: z.enum(TEF_SIZE_CLASSES), weight: z.number().min(0).max(1) });
 const TefCatalogReadSchema = z.object({
   catalogue: TefCatalogueRefSchema,
-  countryIsoAlpha3: z.string().nullable(),
+  countryIsoAlpha3s: z.array(z.string()),
   sectorName: z.string().nullable(),
   sizeSource: z.enum(TEF_SIZE_SOURCES),
-  country: z.string(),
+  countries: z.array(z.string()),
   sector: z.string().nullable(),
   sizeClasses: z.array(TefSizeClassShareSchema),
   low: z.number(),
@@ -261,11 +261,15 @@ const TefCatalogReadingSchema = z.object({
 const TefScopeReadingSchema = TefCatalogReadingSchema.extend({ organizationId: z.uuid() });
 
 const TefCatalogProfileInput = z.object({
-  countryId: z.uuid().nullable(),
+  countryIds: z.array(z.uuid()).optional(),
+  countryId: z.uuid().nullable().optional().meta({ deprecated: true, description: 'The one country of the profile; superseded by countryIds, which wins when both are sent.' }),
   sectorId: z.uuid().nullable(),
   employeeCount: z.number().int().min(0).nullable(),
   revenueBand: z.enum(REVENUE_BAND_VALUES).nullable(),
-});
+}).transform(({ countryIds, countryId, ...profile }) => ({
+  ...profile,
+  countryIds: [...new Set(countryIds ?? (countryId ? [countryId] : []))],
+}));
 
 const CveScenarioGainsSchema = z.object({
   actorCount: z.number().int(),

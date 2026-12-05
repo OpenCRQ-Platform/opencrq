@@ -160,8 +160,11 @@ const loadScenarioDerivation = async (
 
   const result = deriveEstimates(
     financialProfileToKernelInput(profile, declaredEstate),
-    // The country picks the labour-cost benchmark D1.4 falls back to when the rate is left blank.
-    organizationToKernelInput({ ...organization, countryIsoAlpha3: resolveCountryIsoAlpha3(tenantId, organization.countryId) }),
+    // The countries pick the labour-cost benchmark D1.4 falls back to when the rate is left blank.
+    organizationToKernelInput({
+      ...organization,
+      countryIsoAlpha3s: organization.countryIds.flatMap((countryId) => resolveCountryIsoAlpha3(tenantId, countryId) ?? []),
+    }),
     catalogueCells,
   );
 

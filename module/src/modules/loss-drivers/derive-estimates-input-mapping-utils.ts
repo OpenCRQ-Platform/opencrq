@@ -30,7 +30,7 @@ import type {
 
 type FinancialProfileRow = typeof financialProfiles.$inferSelect;
 type DeclaredEstateRow = { kind: DeclaredEstateKind, low: number, high: number };
-type OrganizationRow = Pick<typeof organizations.$inferSelect, 'revenueBand' | 'employeeCount'> & { countryIsoAlpha3?: string | null };
+type OrganizationRow = Pick<typeof organizations.$inferSelect, 'revenueBand' | 'employeeCount'> & { countryIsoAlpha3s?: Array<string> };
 
 const mapNullable = <TFrom extends string, TTo>(value: TFrom | null, table: Record<TFrom, TTo>): TTo | null =>
   value === null ? null : table[value];
@@ -200,11 +200,11 @@ export const financialProfileToKernelInput = (profile: FinancialProfileRow, decl
 });
 
 /**
- * The organization row's shape already matches `OrganizationInput` field-for-field. The country code
- * is not a column of the row: the caller resolves it from `countryId` when it has one.
+ * The organization row's shape already matches `OrganizationInput` field-for-field. The country codes
+ * are not a column of the row: the caller resolves them from the scope's country ids.
  */
 export const organizationToKernelInput = (organization: OrganizationRow): OrganizationInput => ({
   revenueBand: organization.revenueBand,
   employeeCount: organization.employeeCount,
-  countryIsoAlpha3: organization.countryIsoAlpha3,
+  countryIsoAlpha3s: organization.countryIsoAlpha3s,
 });
