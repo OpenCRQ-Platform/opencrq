@@ -64,10 +64,17 @@ type OutcomeCounter = ReturnType<typeof loadOutcomeCounter>;
 
 const bundleOf = (objects: Array<Record<string, unknown>>) => ({ type: 'bundle', id: 'bundle--cccccccc-0000-4000-8000-0000000000ff', objects });
 
-/** Gives Espionage the stated probability and every other counter outcome 0.1, whatever the record. */
+const COUNTER_HARVEST = 0.05;
+
+/** Gives Espionage the stated probability, the harvest outcome `COUNTER_HARVEST` and every other outcome 0.1, whatever the record. */
 const counterWithEspionageAt = (espionage: number): OutcomeCounter => ({
   version: OUTCOME_COUNTER_VERSION,
-  predict: () => OUTCOME_COUNTER_OUTCOMES.map((outcomeId) => (outcomeId === AttackOutcome_Espionage ? espionage : 0.1)),
+  predict: () => OUTCOME_COUNTER_OUTCOMES.map((outcomeId) => {
+    if (outcomeId === AttackOutcome_Espionage) {
+      return espionage;
+    }
+    return outcomeId === AttackOutcome_HarvestNowDecryptLater ? COUNTER_HARVEST : 0.1;
+  }),
 });
 
 describe('the actors likely to harvest encrypted data', () => {
@@ -117,10 +124,10 @@ describe('the actors likely to harvest encrypted data', () => {
       expect(await admittedStixIds()).toEqual([GROUP]);
     });
 
-    it('does not admit the same profile without any of the six collection techniques', async () => {
+    it('leaves the same profile without any of the six collection techniques to the counter', async () => {
       await ingest([groupObject(), techniqueObject(PHISHING, 'T1566'), relationship('21', 'uses', GROUP, PHISHING)], counterWithEspionageAt(0.8));
 
-      expect((await harvestRowOf(GROUP))?.probability).toBe(0);
+      expect((await harvestRowOf(GROUP))?.probability).toBe(COUNTER_HARVEST);
       expect(await admittedStixIds()).toEqual([]);
     });
 
@@ -189,7 +196,7 @@ describe('the actors likely to harvest encrypted data', () => {
     it('changes nothing for quantum-vulnerable certificate labels', async () => {
       await ingest([{ type: 'intrusion-set', id: GROUP, name: 'Quiet Listeners', confidence: 90, labels: ['quantum-vulnerable'] }], counterWithEspionageAt(0.1));
 
-      expect(await harvestRowOf(GROUP)).toMatchObject({ probability: 0, judged: false, judgedByLabel: false });
+      expect(await harvestRowOf(GROUP)).toMatchObject({ probability: COUNTER_HARVEST, judged: false, judgedByLabel: false });
       expect((await analysisOf(GROUP)).harvestLabelled).toBe(false);
       expect(await admittedStixIds()).toEqual([]);
     });
