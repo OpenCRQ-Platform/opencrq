@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, openaevCheckVerdicts } from '@app/module';
+import { assetEvidence, openaevCheckVerdicts, supportingAssetSources } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
@@ -30,6 +30,7 @@ const fakeOpenaev = (checks: Array<FakeCheck>, groups: Record<string, Array<stri
     searchFinishedSimulations: () => Promise.resolve(page([])),
     searchSimulationInjects: () => Promise.resolve(page([])),
     getInject: (_tenantId: string, injectId: string) => Promise.resolve(byId(injectId).inject),
+    injectExists: (_tenantId: string, injectId: string) => Promise.resolve(checks.some(({ inject }) => inject.inject_id === injectId)),
     searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(byId(injectId).findings)),
     getAssetExecutionTraces: (_tenantId: string, injectId: string, assetId: string) => Promise.resolve(byId(injectId).traces?.[assetId] ?? []),
     listAssetGroups: () => Promise.resolve(Object.entries(groups).map(([groupId, assetIds]) => ({
@@ -87,6 +88,7 @@ const hoursAgo = (hours: number): Date => new Date(Date.now() - hours * 3_600_00
 describe('OpenAEV tls-pqc verdicts', () => {
   let adminOrigin: EventOrigin;
   let connectorOrigin: EventOrigin;
+  let tenantId: string;
   let connectorId: string;
   let portalId: string;
   let backofficeId: string;
@@ -127,17 +129,49 @@ describe('OpenAEV tls-pqc verdicts', () => {
     await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
     await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
     connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
-    connectorOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
+    tenantId = setup.tenantId;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
     portalId = await createAsset('portal');
     backofficeId = await createAsset('backoffice');
     mailId = await createAsset('mail');
+    await services.withOrigin(connectorOrigin).openaevConnector.upsertAssets({
+      connectorId,
+      assets: ['oaev-portal', 'oaev-backoffice', 'oaev-mail'].map((sourceAssetId) => ({
+        sourceAssetId, openaevTenantId: 'oaev-tenant', needsDescriptionFetch: false, isEndpoint: sourceAssetId !== 'oaev-mail',
+      })),
+    });
   });
 
   it('records the verdict of a targeted asset with the inject, its finish date and its source', async () => {
     const finishedAt = hoursAgo(1);
     await sync(fakeOpenaev([check('inject-1', finishedAt, { assets: ['oaev-portal'] })]));
 
-    expect(await latest(portalId)).toEqual({ verdict: 'passed', source: 'deduction', checkedAt: finishedAt, injectId: 'inject-1', simulationId: null });
+    expect(await latest(portalId)).toEqual({
+      verdict: 'passed',
+      source: 'deduction',
+      checkedAt: finishedAt,
+      injectId: 'inject-1',
+      simulationId: null,
+      openaevAssetId: 'oaev-portal',
+      openaevTenantId: 'oaev-tenant',
+      openaevAssetIsEndpoint: true,
+      injectGone: false,
+    });
+  });
+
+  it('marks gone the verdicts of an inject a relaunch deleted, leaving the injects OpenAEV still has', async () => {
+    const relaunched = check('inject-1', hoursAgo(3), { assets: ['oaev-portal'] });
+    const kept = check('inject-2', hoursAgo(2), { assets: ['oaev-mail'] });
+    await sync(fakeOpenaev([relaunched, kept]));
+
+    await sync(fakeOpenaev([kept, check('inject-3', hoursAgo(1), { assets: ['oaev-portal'] })]));
+
+    const portalHistory = await services.withOrigin(adminOrigin).openaevConnector.getCheckVerdictHistory(portalId, 'tls-pqc', 10);
+    expect(portalHistory.map(({ injectId, injectGone }) => ({ injectId, injectGone }))).toEqual([
+      { injectId: 'inject-3', injectGone: false },
+      { injectId: 'inject-1', injectGone: true },
+    ]);
+    expect(await latest(mailId)).toMatchObject({ injectId: 'inject-2', injectGone: false, openaevAssetIsEndpoint: false });
   });
 
   it('fails an asset its trace says was checked on its key exchange only, its other defects staying misconfigurations', async () => {
@@ -298,6 +332,21 @@ describe('OpenAEV tls-pqc verdicts', () => {
 
     expect(await history(portalId)).toEqual([{ injectId: 'inject-new', verdict: 'passed', source: 'deduction' }]);
     expect(await history(backofficeId)).toEqual([{ injectId: 'inject-new', verdict: 'passed', source: 'deduction' }]);
+  });
+
+  it('names the OpenAEV tenant and kind of the asset on its sources and on the findings the check imported', async () => {
+    await db.insert(supportingAssetSources).values({
+      id: uuidv7(), tenantId, supportingAssetId: portalId,
+      connectorId, sourceAssetId: 'oaev-portal', reportedCategoryId: 'host',
+    });
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], LEGACY_TLS10)])]));
+
+    const asset = await services.withOrigin(adminOrigin).supportingAssets.getSupportingAsset(portalId);
+    expect(asset?.sources.find((source) => source.connectorId === connectorId)).toMatchObject({ openaevTenantId: 'oaev-tenant', openaevAssetIsEndpoint: true });
+    const [misconfiguration] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, portalId), isNotNull(assetEvidence.misconfigurationKind)));
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(misconfiguration.id);
+    expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, openaevTenantId: 'oaev-tenant' })]);
   });
 
   it('shows a verdict to its own tenant only', async () => {

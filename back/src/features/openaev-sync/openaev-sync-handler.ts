@@ -335,12 +335,14 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
     if (finalInputs.length > 0) {
       const overviewAssetIdSet = new Set(overviewAssetIds);
+      const endpointAssetIdSet = new Set(machineAssetIds);
       await svc.openaevConnector.upsertAssets({
         connectorId,
         assets: finalInputs.map(({ sourceAssetId }) => ({
           sourceAssetId,
           openaevTenantId,
           needsDescriptionFetch: overviewAssetIdSet.has(sourceAssetId),
+          isEndpoint: endpointAssetIdSet.has(sourceAssetId),
         })),
       });
     }

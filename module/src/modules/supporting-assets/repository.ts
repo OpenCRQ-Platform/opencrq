@@ -16,6 +16,7 @@ import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { isIntegrationSource } from '../integration-settings/schema';
+import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from './enabled-identities';
@@ -728,6 +729,8 @@ export const supportingAssetsRepository = defineRepository({
         reportedCriticalityRule: views.supportingAssetSources.reportedCriticalityRule,
         reportedUrl: views.supportingAssetSources.reportedUrl,
         reportedLinkedPerson: views.supportingAssetSources.reportedLinkedPerson,
+        openaevTenantId: views.openaevAssets.openaevTenantId,
+        openaevAssetIsEndpoint: views.openaevAssets.isEndpoint,
         machineProperties: {
           tenantId: views.supportingAssetMachineProperties.tenantId,
           hostname: views.supportingAssetMachineProperties.hostname,
@@ -782,6 +785,10 @@ export const supportingAssetsRepository = defineRepository({
       .leftJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, views.supportingAssetSources.id))
       .leftJoin(views.supportingAssetAiTargetProperties, eq(views.supportingAssetAiTargetProperties.supportingAssetSourceId, views.supportingAssetSources.id))
       .leftJoin(views.supportingAssetIdentityProperties, eq(views.supportingAssetIdentityProperties.supportingAssetSourceId, views.supportingAssetSources.id))
+      .leftJoin(views.openaevAssets, and(
+        eq(views.openaevAssets.connectorId, views.supportingAssetSources.connectorId),
+        eq(views.openaevAssets.sourceAssetId, views.supportingAssetSources.sourceAssetId),
+      ))
       .where(inArray(views.supportingAssetSources.supportingAssetId, assetIds))
       // Oldest observation first: readers that show a single source must not see it change
       // between two identical requests.
@@ -1680,6 +1687,7 @@ export const supportingAssetsRepository = defineRepository({
         source: views.integrationSettings.source,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
         externalReference: views.assetEvidenceSources.externalReference,
+        openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, views.assetEvidenceSources.connectorId),
         reportedSeverity: views.assetEvidenceSources.reportedSeverity,
         reason: views.assetEvidenceSources.reason,
         firstSeenAt: views.assetEvidenceSources.firstSeenAt,
@@ -1687,6 +1695,7 @@ export const supportingAssetsRepository = defineRepository({
         evaluatedAt: views.assetEvidenceSources.evaluatedAt,
       })
       .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .leftJoin(views.integrationSettings, eq(views.assetEvidenceSources.connectorId, views.integrationSettings.id))
       .where(inArray(views.assetEvidenceSources.assetEvidenceId, evidenceIds))
       // Oldest source first: readers that show a single source must not see it change between

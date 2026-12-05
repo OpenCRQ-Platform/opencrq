@@ -13,6 +13,7 @@ import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
+import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
@@ -258,6 +259,7 @@ const evidenceLines = (
       scenarioId: sql<string | null>`max(${results.scenarioId})`.as('line_scenario_id'),
       simulationId: latestOf<string | null>(results, results.simulationId).as('line_simulation_id'),
       scenarioName: latestOf<string | null>(results, results.scenarioName).as('line_scenario_name'),
+      latestSupportingAssetId: latestOf<string>(results, results.supportingAssetId).as('line_supporting_asset_id'),
       evaluatedAt: sql<Date>`max(${results.measuredAt})`.as('line_evaluated_at'),
       validated: sql<number>`count(distinct ${results.supportingAssetId}) - ${contradicted}`.as('validated_assets'),
       contradicted: sql<number>`${contradicted}`.as('contradicted_assets'),
@@ -407,6 +409,7 @@ export const controlValidationRepository = defineRepository({
         scenarioId: lines.scenarioId,
         scenarioName: lines.scenarioName,
         simulationId: lines.simulationId,
+        openaevTenantId: openaevTenantOfAsset({ db, views }, lines.latestSupportingAssetId),
         evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidence.evaluatedAt),
         validated: sql<number>`${lines.validated}`.mapWith(Number),
         contradicted: sql<number>`${lines.contradicted}`.mapWith(Number),

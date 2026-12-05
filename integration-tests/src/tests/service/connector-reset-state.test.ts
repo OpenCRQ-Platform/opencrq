@@ -106,7 +106,7 @@ describe('openaev connector reset state (HTTP/tRPC)', () => {
     });
     await connectorState().upsertAssets({
       connectorId,
-      assets: [{ sourceAssetId: 'asset-1', openaevTenantId: key.openaevTenantId, needsDescriptionFetch: true }],
+      assets: [{ sourceAssetId: 'asset-1', openaevTenantId: key.openaevTenantId, needsDescriptionFetch: true, isEndpoint: false }],
     });
   });
 

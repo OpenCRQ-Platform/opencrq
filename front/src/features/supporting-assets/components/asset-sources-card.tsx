@@ -4,13 +4,14 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { AssetCategory, AssetCriticality } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import type { OpenaevSourceAsset } from '../source-external-url';
 import { InfoTooltip, MetricInfo } from '../../../components/shared';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetExposureLabel } from '../../../utils';
 import { sourceExternalUrl } from '../source-external-url';
 
-interface AssetSourceEntry {
+interface AssetSourceEntry extends OpenaevSourceAsset {
   connectorId: string | null,
   /** `user` for the observation a person typed by hand, which reports no machine and links nowhere. */
   origin: 'connector' | 'user',
@@ -35,7 +36,7 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
   // for an observation whose connector was deleted — hence the origin, not the missing source.
   const name = isManual ? t`Set by hand` : (entry.source === null ? t`Unknown source` : (getConnectorNameBySource(entry.source) ?? entry.source));
   const icon = entry.source === null ? null : getConnectorIconBySource(entry.source);
-  const externalUrl = isManual ? null : sourceExternalUrl(entry.source, entry.sourceAssetId, connectorUrl, entry.reportedCategoryId);
+  const externalUrl = isManual ? null : sourceExternalUrl(entry.source, entry.sourceAssetId, connectorUrl, entry.reportedCategoryId, entry);
   const firstSeen = entry.firstSeenAt === null ? t`Unknown` : formatDate(entry.firstSeenAt);
   const lastSeen = entry.lastSeenAt === null ? t`Unknown` : formatDate(entry.lastSeenAt);
   const reported = [

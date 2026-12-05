@@ -63,7 +63,9 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
     sourceSimulationId: finding.sourceSimulationId,
     sourceInjectId: finding.sourceInjectId,
     sourceFindingId: primarySource?.sourceFindingId ?? null,
+    externalReference: primarySource?.externalReference ?? null,
     openaevUrl,
+    openaevTenantId: primarySource?.openaevTenantId ?? null,
   });
 
   const techniqueExternalId = finding.mitreTechniqueExternalId;

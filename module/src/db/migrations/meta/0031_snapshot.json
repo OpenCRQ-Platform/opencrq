@@ -17746,6 +17746,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "is_endpoint": {
+          "name": "is_endpoint",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "description_fetched_at": {
           "name": "description_fetched_at",
           "type": "timestamp with time zone",
@@ -18046,6 +18053,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "inject_gone_at": {
+          "name": "inject_gone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",

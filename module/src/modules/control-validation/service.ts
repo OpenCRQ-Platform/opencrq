@@ -216,6 +216,8 @@ export interface ValidationEvidenceLine {
   /** The scenario name and simulation of the line's latest result. */
   scenarioName: string | null,
   simulationId: string | null,
+  /** The OpenAEV tenant of the asset measured last, which the scenario and its simulations belong to. */
+  openaevTenantId: string | null,
   securityPlatformType: string,
   verdict: ProvenVerdict,
   evaluatedAt: Date,
@@ -266,6 +268,7 @@ const toLine = (row: EvidenceLineRow): ValidationEvidenceLine => ({
   scenarioId: row.scenarioId,
   scenarioName: row.scenarioName,
   simulationId: row.simulationId,
+  openaevTenantId: row.openaevTenantId,
   securityPlatformType: row.securityPlatformType,
   verdict: row.contradicted > 0 ? 'contradicted' : 'validated',
   evaluatedAt: row.evaluatedAt,

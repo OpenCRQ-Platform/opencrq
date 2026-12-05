@@ -52,6 +52,8 @@ const SupportingAssetOverviewPage = () => {
     { supportingAssetId: initialData.id },
     { enabled: tlsPqcVerdict != null },
   ));
+  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
+  const openaevUrl = connectorsStatus?.openaev.url ?? null;
 
   if (!supportingAsset) {
     return null;
@@ -130,7 +132,7 @@ const SupportingAssetOverviewPage = () => {
           lines={postureHistory}
           isError={postureHistoryFailed}
         />
-        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} history={tlsPqcVerdictHistory} />}
+        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} history={tlsPqcVerdictHistory} openaevUrl={openaevUrl} />}
         <AssetPropertyCards properties={properties} manualProperties={supportingAsset.manualProperties} />
         {supportingAsset.relations.length > 0 && (
           <SectionCard title={t`Relations`}>
