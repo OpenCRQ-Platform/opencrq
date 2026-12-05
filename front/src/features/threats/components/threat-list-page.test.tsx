@@ -35,7 +35,8 @@ const renderPage = (props: Partial<ComponentProps<typeof ThreatListPage>> = {}) 
 
 const header = (): HTMLElement => {
   const heading = screen.getByRole('heading', { level: 1, name: 'Threats' });
-  const row = heading.parentElement?.parentElement;
+  // The title row of DetailPageLayout: the heading sits inside its tooltip wrapper, so walk up to the row, not a fixed depth.
+  const row = heading.closest<HTMLElement>('div.justify-between');
   if (!row) {
     throw new Error('no page header');
   }
