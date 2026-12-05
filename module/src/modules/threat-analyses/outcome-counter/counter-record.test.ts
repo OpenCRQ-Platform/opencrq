@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedAttribution, ParsedSector, ParsedTechnique, ParsedThreat } from '../stix-bundle-parser';
 import { parseThreatBundle } from '../stix-bundle-parser';
+import { AttackOutcome_HarvestNowDecryptLater } from '../../attack-outcomes/data/attack-outcomes-ids';
 import { buildCounterParents, buildCounterRecord, orderParentsFirst } from './counter-record';
-import { loadOutcomeCounter, OUTCOME_COUNTER_OUTCOMES } from './outcome-counter';
+import { loadOutcomeCounter, OUTCOME_COUNTER_OUTCOMES, OUTCOME_COUNTER_PARENT_OUTCOMES } from './outcome-counter';
 
 const provenance = {
   stixRelationId: 'relationship--0',
@@ -224,7 +225,6 @@ describe('the counter fed by a parsed bundle', () => {
 
     const probabilities = loadOutcomeCounter().predict(record);
     expect(probabilities).toHaveLength(OUTCOME_COUNTER_OUTCOMES.length);
-    expect(probabilities).toHaveLength(7);
     for (const value of probabilities) {
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThanOrEqual(1);
@@ -313,7 +313,14 @@ describe('buildCounterParents', () => {
 
   it('ignores a stored row naming an outcome the counter does not know', () => {
     const stored = [...storedFor('a'), { stixId: 'a', attackOutcomeId: 'row-custom', probability: 0.99, evidenceSufficient: true }];
-    expect(buildCounterParents([link('a')], stored, rowIdByCatalogId)[0].probabilities).toHaveLength(OUTCOME_COUNTER_OUTCOMES.length);
+    expect(buildCounterParents([link('a')], stored, rowIdByCatalogId)[0].probabilities).toHaveLength(OUTCOME_COUNTER_PARENT_OUTCOMES.length);
+  });
+
+  it('hands over a parent whose harvest now, decrypt later percentage is not stored yet', () => {
+    const harvest = OUTCOME_COUNTER_OUTCOMES.indexOf(AttackOutcome_HarvestNowDecryptLater);
+    expect(OUTCOME_COUNTER_PARENT_OUTCOMES).not.toContain(AttackOutcome_HarvestNowDecryptLater);
+    expect(buildCounterParents([link('a')], storedFor('a', [harvest]), rowIdByCatalogId)[0].probabilities)
+      .toEqual([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
   });
 
   it('flags a parent without minimum evidence, still handing over its percentages', () => {
