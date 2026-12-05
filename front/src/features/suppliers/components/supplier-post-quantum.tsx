@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { InfoTooltip, SectionCard } from '../../../components/shared';
+import { CutText, InfoTooltip, SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useCopyToClipboard } from '../../../hooks';
@@ -15,7 +15,6 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { AleReductionFigure } from '../../risk-scenarios/components/ale-reduction-figure';
 import { TLS_PQC_VERDICT_SEVERITY, tlsPqcSourceLabel, tlsPqcVerdictLabel } from '../../supporting-assets/components/tls-pqc-verdict-card';
-import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 import { supplierRequestText } from '../supplier-request-text';
 import { failingEndpoints, POST_QUANTUM_CHECK } from '../suppliers-utils';
 
@@ -56,14 +55,14 @@ export const EndpointMisconfigurationsCell: FunctionComponent<{ endpoint: PostQu
   return (
     <ul className="flex flex-col gap-1">
       {endpoint.misconfigurations.map((misconfiguration) => (
-        <li key={misconfiguration.id}>
+        <li key={misconfiguration.id} className="min-w-0">
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId"
             params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', evidenceId: misconfiguration.id })}
-            className="text-filigran-brand-primary hover:underline focus-visible:underline"
+            className="block min-w-0 text-filigran-brand-primary hover:underline focus-visible:underline"
             onClick={(event) => event.stopPropagation()}
           >
-            {misconfigurationLabel(misconfiguration.kind, misconfiguration.port)}
+            <CutText value={misconfigurationLabel(misconfiguration.kind, misconfiguration.port)} />
           </Link>
         </li>
       ))}
@@ -86,15 +85,23 @@ const unpricedReason = (lever: ScenarioLever['lever']): ReactElement | null => {
   }
 };
 
+const OLDER_THAN_ALE_HINT = (): string => t`Older than the ALE: priced before the scenario's latest simulation.`;
+
 const LeverCell: FunctionComponent<{ row: ScenarioLever }> = ({ row }) => {
   const { lever, aleMean, olderThanHeadline } = row;
   if (lever.state === 'amount') {
     const endpoints = plural(lever.failingAssets, { one: 'If it fixes its # failing endpoint', other: 'If it fixes its # failing endpoints' });
     return (
-      <div className="flex flex-col items-start gap-1">
-        <AleReductionFigure mean={lever.mean} p10={lever.p10} p90={lever.p90} baselineAle={aleMean} />
-        <Text variant="content-caption" className="text-default-secondary">{endpoints}</Text>
-        {olderThanHeadline && <OlderThanAleChip />}
+      <div className="flex min-w-0 flex-col items-start">
+        <AleReductionFigure
+          mean={lever.mean}
+          p10={lever.p10}
+          p90={lever.p90}
+          baselineAle={aleMean}
+          oneLine
+          hintExtra={olderThanHeadline ? <span>{OLDER_THAN_ALE_HINT()}</span> : undefined}
+        />
+        <CutText value={endpoints} className="text-default-secondary text-xs" />
       </div>
     );
   }
@@ -105,6 +112,13 @@ const LeverCell: FunctionComponent<{ row: ScenarioLever }> = ({ row }) => {
     </div>
   );
 };
+
+/**
+ * The column widths of Ask the supplier. The table is laid out fixed (`DataPageLayout`
+ * `fixedColumnWidths`) and the widths add up to the card at a 1080 px screen (796 px), so it never
+ * scrolls sideways (Design standards s.3); a cut name or list is shown whole in a tooltip.
+ */
+const ASK_COLUMN_SIZES = { name: 280, endpoints: 260, gain: 256 } as const;
 
 interface AskTheSupplierCardProps {
   readout: SupplierPostQuantum | undefined,
@@ -132,36 +146,36 @@ export const AskTheSupplierCard: FunctionComponent<AskTheSupplierCardProps> = ({
     {
       id: 'name',
       header: t`Risk scenario`,
-      size: 300,
+      size: ASK_COLUMN_SIZES.name,
       cell: ({ row }): ReactElement => (
         <Link
           to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
           params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', organizationId: row.original.organizationId, riskScenarioId: row.original.id })}
-          className="text-filigran-brand-primary hover:underline focus-visible:underline"
+          className="block min-w-0 text-filigran-brand-primary hover:underline focus-visible:underline"
         >
-          {row.original.name}
+          <CutText value={row.original.name} />
         </Link>
       ),
     },
     {
       id: 'endpoints',
       header: t`Failing endpoints carrying its data`,
-      size: 300,
+      size: ASK_COLUMN_SIZES.endpoints,
       cell: ({ row }): ReactElement => (row.original.failingEndpointIds.length === 0
         ? <EmptyValue />
         : (
-          <span>
-            {row.original.failingEndpointIds
+          <CutText
+            value={row.original.failingEndpointIds
               .map((id) => endpointById.get(id))
               .flatMap((endpoint) => (endpoint === undefined ? [] : [assetNameText(endpoint, unnamed)]))
               .join(', ')}
-          </span>
+          />
         )),
     },
     {
       id: 'gain',
       header: t`Gain if the supplier fixes them`,
-      size: 280,
+      size: ASK_COLUMN_SIZES.gain,
       cell: ({ row }): ReactElement => <LeverCell row={row.original} />,
     },
   ];
@@ -181,19 +195,22 @@ export const AskTheSupplierCard: FunctionComponent<AskTheSupplierCardProps> = ({
         </Button>
       )}
     >
-      <DataPageLayout
-        data={readout?.scenarios ?? []}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="supplierAskTheSupplier"
-        enableSorting={false}
-        hideToolbar
-        emptyState={(
-          <Text variant="content-base" className="text-default-secondary">
-            <Trans>None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario.</Trans>
-          </Text>
-        )}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={readout?.scenarios ?? []}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="supplierAskTheSupplier"
+          enableSorting={false}
+          hideToolbar
+          fixedColumnWidths
+          emptyState={(
+            <Text variant="content-base" className="text-default-secondary">
+              <Trans>None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario.</Trans>
+            </Text>
+          )}
+        />
+      </TooltipHintProvider>
     </SectionCard>
   );
 };

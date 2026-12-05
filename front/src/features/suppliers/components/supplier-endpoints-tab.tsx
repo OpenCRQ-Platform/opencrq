@@ -9,7 +9,7 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import type { SupplierPostQuantum } from './supplier-post-quantum';
 import type { Supplier, SupplierEndpoint as Endpoint } from './supplier-types';
 import { AssetName } from '../../../components/shared/asset-name';
-import { SectionCard } from '../../../components/shared';
+import { SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
@@ -63,6 +63,13 @@ interface EndpointsCardProps {
   onManage: () => void,
 }
 
+/**
+ * The column widths of a supplier's Endpoints card. The table is laid out fixed
+ * (`DataPageLayout` `fixedColumnWidths`) and these widths add up to the card at a 1080 px screen
+ * (796 px), so it never scrolls sideways (Design standards s.3); wider screens share the room out.
+ */
+const ENDPOINT_COLUMN_SIZES = { name: 150, category: 96, verdict: 136, misconfigurations: 160, data: 140, source: 114 } as const;
+
 const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoading, postQuantum, openaevUrl, onManage }) => {
   const navigate = useNavigate();
   const count = endpoints?.length ?? 0;
@@ -71,34 +78,34 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
     {
       id: 'name',
       header: t`Endpoint`,
-      size: 260,
+      size: ENDPOINT_COLUMN_SIZES.name,
       accessorFn: (row) => row.name ?? row.derivedName ?? '',
       cell: ({ row }): ReactElement => <AssetName name={row.original.name} derivedName={row.original.derivedName} className="font-medium" />,
     },
     {
       id: 'category',
       header: t`Category`,
-      size: 160,
+      size: ENDPOINT_COLUMN_SIZES.category,
       accessorFn: (row) => getAssetCategoryLabel(row.categoryId),
     },
     {
       id: 'postQuantumVerdict',
       header: t`Post-quantum TLS check`,
-      size: 200,
+      size: ENDPOINT_COLUMN_SIZES.verdict,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointVerdictCell endpoint={postQuantumById.get(row.original.id)} />,
     },
     {
       id: 'misconfigurations',
       header: t`Open misconfigurations`,
-      size: 300,
+      size: ENDPOINT_COLUMN_SIZES.misconfigurations,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointMisconfigurationsCell endpoint={postQuantumById.get(row.original.id)} />,
     },
     {
       id: 'data',
       header: t`Data it transmits or stores`,
-      size: 420,
+      size: ENDPOINT_COLUMN_SIZES.data,
       enableSorting: false,
       accessorFn: (row) => row.dataLinks.map((link) => link.primaryAssetName).join(', '),
       cell: ({ row }): ReactElement => (row.original.dataLinks.length === 0
@@ -117,7 +124,7 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
     {
       id: 'source',
       header: t`Source`,
-      size: 170,
+      size: ENDPOINT_COLUMN_SIZES.source,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointSourceCell openaevUrl={openaevUrl} endpoint={postQuantumById.get(row.original.id)} />,
     },
@@ -129,24 +136,27 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
       titleVariant="inside"
       headerAction={<Button priority="secondary" size="sm" onClick={onManage}><Trans>Manage endpoints</Trans></Button>}
     >
-      <DataPageLayout
-        data={endpoints ?? []}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="supplierEndpoints"
-        hidePagination
-        onClickRow={(row) => {
-          void navigate({
-            to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
-            params: (prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, supportingAssetId: row.original.id }),
-          });
-        }}
-        emptyState={(
-          <Text variant="content-base" className="text-default-secondary">
-            <Trans>No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV.</Trans>
-          </Text>
-        )}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={endpoints ?? []}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="supplierEndpoints"
+          hidePagination
+          fixedColumnWidths
+          onClickRow={(row) => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
+              params: (prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, supportingAssetId: row.original.id }),
+            });
+          }}
+          emptyState={(
+            <Text variant="content-base" className="text-default-secondary">
+              <Trans>No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV.</Trans>
+            </Text>
+          )}
+        />
+      </TooltipHintProvider>
     </SectionCard>
   );
 };

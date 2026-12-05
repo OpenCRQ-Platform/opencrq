@@ -8,6 +8,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -68,7 +69,10 @@ export const SuppliersDataTable: FunctionComponent = () => {
       header: t`Description`,
       size: 320,
       accessorFn: (row) => row.description ?? '',
-      cell: ({ row }): ReactElement => <span className="line-clamp-1">{row.original.description ?? <EmptyValue />}</span>,
+      cell: ({ row }): ReactElement => {
+        const description = row.original.description ?? '';
+        return description === '' ? <EmptyValue /> : <CutText value={description} className="max-w-[288px]" />;
+      },
     },
     {
       id: 'actions',
@@ -93,32 +97,34 @@ export const SuppliersDataTable: FunctionComponent = () => {
 
   return (
     <>
-      <DataPageLayout
-        data={data ?? []}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="suppliers"
-        search={{ placeholder: t`Search suppliers...`, texts: (supplier) => [supplier.name, supplier.organizationName, supplier.description] }}
-        onCreate={() => setCreateOpen(true)}
-        onClickRow={(row) => handleNavigate(row.original.id)}
-        onDeleteItems={(ids) => deleteSuppliers.mutate(ids)}
-        emptyState={(
-          <ListEmptyCard
-            title={<Trans>Record your first supplier</Trans>}
-            body={(
-              <Trans>
-                Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets
-                OpenAEV tests, and see which data reaches it.
-              </Trans>
-            )}
-            actions={(
-              <Button onClick={() => setCreateOpen(true)}>
-                <Trans>Create a supplier</Trans>
-              </Button>
-            )}
-          />
-        )}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={data ?? []}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="suppliers"
+          search={{ placeholder: t`Search suppliers...`, texts: (supplier) => [supplier.name, supplier.organizationName, supplier.description] }}
+          onCreate={() => setCreateOpen(true)}
+          onClickRow={(row) => handleNavigate(row.original.id)}
+          onDeleteItems={(ids) => deleteSuppliers.mutate(ids)}
+          emptyState={(
+            <ListEmptyCard
+              title={<Trans>Record your first supplier</Trans>}
+              body={(
+                <Trans>
+                  Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets
+                  OpenAEV tests, and see which data reaches it.
+                </Trans>
+              )}
+              actions={(
+                <Button onClick={() => setCreateOpen(true)}>
+                  <Trans>Create a supplier</Trans>
+                </Button>
+              )}
+            />
+          )}
+        />
+      </TooltipHintProvider>
       <SupplierFormDrawer open={isCreateOpen} onClose={() => setCreateOpen(false)} supplier={null} onSaved={handleNavigate} />
       <DeleteConfirmDialog
         open={confirmationDialog.isOpen}
