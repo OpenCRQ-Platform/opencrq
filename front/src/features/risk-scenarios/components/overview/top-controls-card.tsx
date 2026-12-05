@@ -1,5 +1,5 @@
-import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
+import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { TopControlToImprove } from '../../use-scenario-control-rows';
 import { ControlIdPill, SectionCard } from '../../../../components/shared';
@@ -31,13 +31,17 @@ const ControlRow: FunctionComponent<{ control: TopControlToImprove }> = ({ contr
       <Text as="span" variant="content-compact" className="min-w-0 truncate">{control.name}</Text>
     </span>
     <div className="flex shrink-0 items-center gap-3">
-      <ControlEvolutionBadges
-        dimension={control.dimension}
-        currentStrength={control.currentStrength}
-        upgradedStrength={control.upgradedStrength}
-        currentCoverage={control.currentCoverage}
-        upgradedCoverage={control.upgradedCoverage}
-      />
+      {control.measured?.kind === 'fix-failing'
+        ? <Chip label={plural(control.measured.failingAssets, { one: 'Fix # failing asset', other: 'Fix # failing assets' })} />
+        : (
+          <ControlEvolutionBadges
+            dimension={control.dimension}
+            currentStrength={control.currentStrength}
+            upgradedStrength={control.upgradedStrength}
+            currentCoverage={control.currentCoverage}
+            upgradedCoverage={control.upgradedCoverage}
+          />
+        )}
       <Text as="span" variant="content-compact" className="whitespace-nowrap text-feedback-success-primary">
         -{formatDollar(control.aleReduction)}
       </Text>
@@ -59,7 +63,7 @@ const TopControlsBody: FunctionComponent<Omit<TopControlsCardProps, 'isMixturePe
     );
   }
   return (hasWhatIfData ? topControlsToImprove : PLACEHOLDER_ROWS).map((control) => (
-    <ControlRow key={`${control.controlId}-${control.dimension}`} control={control} />
+    <ControlRow key={`${control.controlId}-${control.measured?.kind ?? control.dimension}`} control={control} />
   ));
 };
 

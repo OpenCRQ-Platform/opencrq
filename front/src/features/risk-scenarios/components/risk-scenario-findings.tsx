@@ -26,6 +26,7 @@ import { daysSince, formatDate, getAssetCategoryLabel, isEvidenceStateFilter } f
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { RiskScenarioUniqueCves } from './risk-scenario-unique-cves';
 import { FigureFamilyDate } from './figure-family-date';
+import { PriorityMisconfigurationsCard } from './priority-misconfigurations-card';
 import { isFindingsSeverityFilter } from './risk-scenario-findings-utils';
 
 type RiskScenarioFinding = inferRouterOutputs<TRPCRouter>['riskScenarios']['listFindingsForRiskScenario']['items'][number];
@@ -364,6 +365,7 @@ export const RiskScenarioFindings: FunctionComponent<RiskScenarioFindingsProps> 
 
   return (
     <div className="flex flex-col gap-4">
+      <PriorityMisconfigurationsCard riskScenarioId={riskScenarioId} />
       <div className="flex items-center gap-3 flex-wrap">
         <IconButtonGroup items={viewItems} value={filters.view} onChange={(view) => setFilters({ view })} />
         <Text as="span" variant="content-compact" className="text-default-secondary">

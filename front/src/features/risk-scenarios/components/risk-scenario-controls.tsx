@@ -23,6 +23,7 @@ import { ControlEvolutionBadges } from './control-evolution-badges';
 import { leverDimensionLabel } from './lever-dimension-label';
 import { FigureFamilyDate } from './figure-family-date';
 import { MeasuredControlsCard } from './measured-controls-card';
+import { RetentionWhatIfCard } from './retention-what-if-card';
 import { ScenarioConfigurationAccordion } from './scenario-configuration-accordion';
 import { ScenarioMixturePendingNotice } from './scenario-mixture-pending-notice';
 import { useMissingDataItems } from './use-missing-data-items';
@@ -264,6 +265,8 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       <ScenarioConfigurationAccordion items={configItems} />
 
       <MeasuredControlsCard riskScenarioId={riskScenarioId} />
+
+      <RetentionWhatIfCard riskScenarioId={riskScenarioId} />
 
       <div className="flex items-center gap-2">
         <Text as="h2" variant="title-sm"><Trans>How to strengthen your defence</Trans></Text>
