@@ -57,7 +57,7 @@ import {
   LossDriver_LostMarginFromDowntime,
   LossDriver_RegulatoryFines,
 } from '../../modules/loss-drivers/data';
-import { organizationAssets, organizations } from '../../modules/organizations/schema';
+import { organizationAssets, organizationCountries, organizations } from '../../modules/organizations/schema';
 import { primaryAssetBusinessValueCategories } from '../../modules/business-value-categories/schema';
 import { primaryAssets } from '../../modules/primary-assets/schema';
 import { resolveSeverityBand } from '../../modules/finding-score/bands';
@@ -734,7 +734,6 @@ const seedScopeAndScenarios = async (
     description: 'Branch and retail estate of the bank, measured over its own machines rather than the group library.',
     legalEntityName: 'Acme Retail Network SA',
     sectorId: deriveSeedId(Tenant_Acme, sectorCatalogId('Finance')),
-    countryId: deriveSeedId(Tenant_Acme, countryCatalogId('USA')),
     revenueBand: '1b_10b',
     employeeCount: 9_000,
     domain: 'retail.acme-bank.example',
@@ -743,6 +742,11 @@ const seedScopeAndScenarios = async (
     reactionTimeMax: 48,
     estateMode: 'closed',
     estateChangedAt: now,
+  }]);
+  await db.insert(organizationCountries).values([{
+    organizationId: Organization_AcmeRetailNetwork,
+    countryId: deriveSeedId(Tenant_Acme, countryCatalogId('USA')),
+    tenantId: Tenant_Acme,
   }]);
 
   await db.insert(financialProfiles).values([{

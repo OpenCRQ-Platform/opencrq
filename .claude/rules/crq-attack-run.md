@@ -29,7 +29,7 @@ ALE(w) = SUM_a  TEF(w) x share_a x magnitude(w) x pricedFraction(outcomes_a(w))
 
 | Term | Source |
 | --- | --- |
-| `TEF(w)` | the scenario's PERT range (manual, or the open-data catalogue's read for the risk scope's country, sector and size: the employee count's class, else the classes a revenue band spans, else every class alike), one stratified column. It counts **attack campaigns** per year, not exposure |
+| `TEF(w)` | the scenario's PERT range (manual, or the open-data catalogue's read for the risk scope's countries, sector and size: the employee count's class, else the classes a revenue band spans, else every class alike, and several countries mixed alike), one stratified column. It counts **attack campaigns** per year, not exposure |
 | `share_a` | the sum of the admitted actors' shares of the class |
 | `magnitude(w)` | the sum of one stratified PERT column per loss driver |
 | `outcomes_a(w)` | `blocked`, `evicted`, `impactDetected`, `impactUndetected`, summing to 1: the mixture of the paths an attack takes after the door, below |

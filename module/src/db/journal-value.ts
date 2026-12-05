@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { timestamp } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
-export const journalValueSchema = z.union([z.string(), z.number(), z.boolean(), z.array(z.number().nullable())]).nullable();
+export const journalValueSchema = z.union([z.string(), z.number(), z.boolean(), z.array(z.number().nullable()), z.array(z.string())]).nullable();
 
 export type JournalValue = z.infer<typeof journalValueSchema>;
 

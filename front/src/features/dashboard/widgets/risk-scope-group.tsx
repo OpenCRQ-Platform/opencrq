@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import { getRouteApi } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
+import { joinCountryNames } from '../../organizations/components/country-select-utils';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
@@ -51,7 +52,7 @@ export const RiskScopeGroup: FunctionComponent<RiskScopeGroupProps> = ({ organiz
     <DashboardGroup icon="building-2" title={t`Risk scope`}>
       <ScopeFields>
         <ScopeFieldCard title={t`Name`} value={organization?.name} />
-        <ScopeFieldCard title={t`Country`} value={organization?.country?.name} />
+        <ScopeFieldCard title={t`Countries`} value={!organization || organization.countries.length === 0 ? undefined : joinCountryNames(organization.countries)} />
         <ScopeFieldCard title={t`Sector`} value={organization?.sector?.name} />
         <ScopeFieldCard title={t`Annual revenue`} value={revenue} figure />
       </ScopeFields>

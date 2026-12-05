@@ -44,7 +44,7 @@ describe('Intrusion Set Analyses Service', () => {
   const getOutcomeId = (catalogId: string): string => deriveSeedId(tenantId, catalogId);
 
   describe('getRelevantForScenario', () => {
-    const relevantFor = async (params: { attackOutcomeId: string, countryIds?: Array<string>, sectorIds?: Array<string>, organizationCountryName?: string | null, organizationSectorName?: string | null, analysisIds?: Array<string> }) =>
+    const relevantFor = async (params: { attackOutcomeId: string, countryIds?: Array<string>, sectorIds?: Array<string>, organizationCountryNames?: Array<string>, organizationSectorName?: string | null, analysisIds?: Array<string> }) =>
       services.withOrigin(adminOrigin).threatAnalyses.getRelevantForScenario({ countryIds: [], sectorIds: [], ...params });
 
     const ingest = async (...entries: Array<ParsedThreatInput>) =>
@@ -208,7 +208,7 @@ describe('Intrusion Set Analyses Service', () => {
       const { items: [matched] } = await relevantFor({
         attackOutcomeId: ransomwareOutcomeId,
         countryIds: [france.id],
-        organizationCountryName: 'FRANCE',
+        organizationCountryNames: ['Spain', 'FRANCE'],
         organizationSectorName: 'defense',
       });
       expect(matched.matchedCountry).toBe('France');
@@ -220,7 +220,7 @@ describe('Intrusion Set Analyses Service', () => {
       const { items: [noOrgNameMatch] } = await relevantFor({
         attackOutcomeId: ransomwareOutcomeId,
         countryIds: [france.id],
-        organizationCountryName: 'Germany',
+        organizationCountryNames: ['Germany'],
         organizationSectorName: null,
       });
       expect(noOrgNameMatch.matchedCountry).toBeNull();

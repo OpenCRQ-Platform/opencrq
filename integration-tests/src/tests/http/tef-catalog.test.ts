@@ -53,7 +53,7 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
   });
 
   it('should serve a member the read of every outcome for a profile', async () => {
-    const res = await client.query('crqIndicators.getTefCatalogReading', { countryId: null, sectorId: null, employeeCount: 120, revenueBand: null }, { tenantId });
+    const res = await client.query('crqIndicators.getTefCatalogReading', { countryIds: [], sectorId: null, employeeCount: 120, revenueBand: null }, { tenantId });
 
     expect(res.status).toBe(200);
     const reading: { outcomes: Array<{ read: { sizeSource: string, sizeClasses: Array<{ sizeClass: string }> } }> } = res.json.result.data;
@@ -62,7 +62,7 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
   });
 
   it('should refuse a profile with a negative employee count', async () => {
-    const res = await client.query('crqIndicators.getTefCatalogReading', { countryId: null, sectorId: null, employeeCount: -1, revenueBand: null }, { tenantId });
+    const res = await client.query('crqIndicators.getTefCatalogReading', { countryIds: [], sectorId: null, employeeCount: -1, revenueBand: null }, { tenantId });
 
     expect(res.json.error.data.code).toBe('BAD_REQUEST');
   });
@@ -73,12 +73,12 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
     const franceId = countries.find((country) => country.isoAlpha3 === 'FRA')!.id;
     const [withHeadcount, unset] = [uuidv7(), uuidv7()];
     await services.withOrigin(adminOrigin).organizations.createOrganizations([
-      { id: withHeadcount, name: 'With headcount', countryId: franceId, employeeCount: 120 },
+      { id: withHeadcount, name: 'With headcount', countryIds: [franceId], employeeCount: 120 },
       { id: unset, name: 'Unset' },
     ]);
 
     const res = await client.query('crqIndicators.getTefCatalogScopeReadings', undefined, { tenantId });
-    const alone = await client.query('crqIndicators.getTefCatalogReading', { countryId: franceId, sectorId: null, employeeCount: 120, revenueBand: null }, { tenantId });
+    const alone = await client.query('crqIndicators.getTefCatalogReading', { countryIds: [franceId], sectorId: null, employeeCount: 120, revenueBand: null }, { tenantId });
 
     expect(res.status).toBe(200);
     const readings: Array<{ organizationId: string, total: unknown, outcomes: Array<{ read: { sizeSource: string } }> }> = res.json.result.data;
@@ -88,8 +88,8 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
   });
 
   it.each([
-    ['country', { countryId: uuidv7(), sectorId: null }],
-    ['sector', { countryId: null, sectorId: uuidv7() }],
+    ['country', { countryIds: [uuidv7()], sectorId: null }],
+    ['sector', { countryIds: [], sectorId: uuidv7() }],
   ])('should answer a profile naming an unknown %s as not found rather than read it for every one', async (field, ids) => {
     const res = await client.query('crqIndicators.getTefCatalogReading', { ...ids, employeeCount: 120, revenueBand: null }, { tenantId });
 
@@ -102,7 +102,7 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
     await logInAsMemberOfAnotherTenant();
 
     const catalog = await client.query('crqIndicators.getTefCatalog', undefined, { tenantId });
-    const reading = await client.query('crqIndicators.getTefCatalogReading', { countryId: null, sectorId: null, employeeCount: null, revenueBand: null }, { tenantId });
+    const reading = await client.query('crqIndicators.getTefCatalogReading', { countryIds: [], sectorId: null, employeeCount: null, revenueBand: null }, { tenantId });
 
     const scopes = await client.query('crqIndicators.getTefCatalogScopeReadings', undefined, { tenantId });
 

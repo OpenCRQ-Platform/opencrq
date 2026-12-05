@@ -61,8 +61,8 @@ const RiskScopeProfileFooter: FunctionComponent<{ profile: RiskScopeProfile }> =
   if (profile.sector) {
     badges.push({ title: profile.sector.name });
   }
-  if (profile.country) {
-    badges.push({ title: profile.country.name });
+  for (const country of profile.countries) {
+    badges.push({ title: country.name });
   }
   return (
     <div className="mt-auto flex flex-col gap-2 border-t border-elevation-subtle-soft pt-3">

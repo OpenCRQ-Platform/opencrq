@@ -52,15 +52,20 @@ export const revenueBandSizeClasses = (band: RevenueBand): Array<TefCatalogueSiz
 };
 
 export interface TefCatalogueProfile {
-  readonly countryIsoAlpha2: string | null,
+  /** Empty when the profile declares no country. */
+  readonly countryIsoAlpha2s: ReadonlyArray<string>,
   readonly sector: string | null,
   readonly employeeCount: number | null,
   readonly revenueBand: RevenueBand | null,
 }
 
 export interface TefCatalogueLookup {
-  /** The row read: its country (ISO alpha-2 or `*`) and sector (a name or `*`). */
-  readonly country: string,
+  /**
+   * The country of the row read for each asked country, in the asked order (ISO alpha-2, or `*` where
+   * the catalogue does not cover it); a single `*` when the profile declares none.
+   */
+  readonly countries: ReadonlyArray<string>,
+  /** `*` as soon as one country's row is the one for every sector. */
   readonly sector: string,
   /** One class from the employee count, the classes a revenue band spans, every class without either. */
   readonly sizeClasses: ReadonlyArray<TefCatalogueSizeShare>,
@@ -101,37 +106,37 @@ const mixedRange = (rows: ReadonlyArray<TefCatalogueRow>, weights: ReadonlyArray
 /**
  * An outcome's frequency for a profile. The size class is the employee count's; without one, the
  * classes the revenue band spans are read and mixed by weight (`mixedRange`); without either, every
- * class mixed alike.
+ * class mixed alike. Several countries are mixed alike: a profile does not say how its activity
+ * splits between them.
  */
 export const lookupTefCatalogue = (catalogue: TefCatalogue, profile: TefCatalogueProfile, outcomeId: string): TefCatalogueLookup => {
-  const country = profile.countryIsoAlpha2?.toUpperCase() ?? TEF_ANY;
+  const askedCountries = profile.countryIsoAlpha2s.length === 0 ? [TEF_ANY] : [...new Set(profile.countryIsoAlpha2s.map((country) => country.toUpperCase()))];
   const sector = profile.sector ?? TEF_ANY;
-  const finish = (sizeSource: TefSizeSource, sizeClasses: ReadonlyArray<TefCatalogueSizeShare>, rows: ReadonlyArray<TefCatalogueRow>, range: { low: number, likely: number, high: number }): TefCatalogueLookup => {
-    const heaviest = sizeClasses.reduce((best, share, i) => (share.weight > (sizeClasses[best]?.weight ?? 0) ? i : best), 0);
+  const [sizeSource, sizeClasses]: [TefSizeSource, ReadonlyArray<TefCatalogueSizeShare>] = profile.employeeCount !== null
+    ? ['employee_count', [{ sizeClass: sizeClassOfEmployees(profile.employeeCount), weight: 1 }]]
+    : (profile.revenueBand === null ? ['none', TEF_EVERY_SIZE] : ['revenue_band', revenueBandSizeClasses(profile.revenueBand)]);
+  const sizeWeights = sizeClasses.map((share) => share.weight);
+  const heaviest = sizeClasses.reduce((best, share, i) => (share.weight > (sizeClasses[best]?.weight ?? 0) ? i : best), 0);
+  const perCountry = askedCountries.map((country) => {
+    const rows = sizeClasses.map((share) => readTefCatalogueRow(catalogue, outcomeId, country, sector, share.sizeClass));
     const main = rows[heaviest] ?? rows[0];
     if (main === undefined) {
       throw newError('The TEF catalogue read no row', { catalogue: catalogue.id, outcomeId });
     }
-    return {
-      country: main.country,
-      sector: main.sector,
-      sizeClasses,
-      sizeSource,
-      low: range.low,
-      likely: range.likely,
-      high: range.high,
-      notMeasured: TEF_NOT_MEASURED.filter((mark) => rows.some((row) => row.notMeasured.includes(mark))),
-      sourceIds: [...new Set(rows.flatMap((row) => row.sourceIds))].toSorted(),
-    };
+    return { main, rows, range: mixedRange(rows, sizeWeights) };
+  });
+  const allRows = perCountry.flatMap(({ rows }) => rows);
+  const share = 1 / perCountry.length;
+  const mixed = (point: 'low' | 'likely' | 'high'): number => perCountry.reduce((sum, { range }) => sum + share * range[point], 0);
+  return {
+    countries: perCountry.map(({ main }) => main.country),
+    sector: perCountry.some(({ main }) => main.sector === TEF_ANY) ? TEF_ANY : (perCountry[0]?.main.sector ?? TEF_ANY),
+    sizeClasses,
+    sizeSource,
+    low: mixed('low'),
+    likely: mixed('likely'),
+    high: mixed('high'),
+    notMeasured: TEF_NOT_MEASURED.filter((mark) => allRows.some((row) => row.notMeasured.includes(mark))),
+    sourceIds: [...new Set(allRows.flatMap((row) => row.sourceIds))].toSorted(),
   };
-  if (profile.employeeCount !== null) {
-    const sizeClass = sizeClassOfEmployees(profile.employeeCount);
-    const row = readTefCatalogueRow(catalogue, outcomeId, country, sector, sizeClass);
-    return finish('employee_count', [{ sizeClass, weight: 1 }], [row], row);
-  }
-  const mixed = (sizeSource: TefSizeSource, shares: ReadonlyArray<TefCatalogueSizeShare>): TefCatalogueLookup => {
-    const rows = shares.map((share) => readTefCatalogueRow(catalogue, outcomeId, country, sector, share.sizeClass));
-    return finish(sizeSource, shares, rows, mixedRange(rows, shares.map((share) => share.weight)));
-  };
-  return profile.revenueBand === null ? mixed('none', TEF_EVERY_SIZE) : mixed('revenue_band', revenueBandSizeClasses(profile.revenueBand));
 };

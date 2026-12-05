@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const companyFormSchema = z.object({
   name: z.string(),
   sectorId: z.string().nullable(),
-  countryId: z.string().nullable(),
+  countryIds: z.array(z.string()),
   revenueBand: z.enum(REVENUE_BAND_VALUES).nullable(),
   employeeCount: z.number().int().nonnegative().nullable(),
 }).superRefine((data, ctx) => {

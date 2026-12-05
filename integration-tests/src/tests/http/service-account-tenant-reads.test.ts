@@ -83,7 +83,7 @@ describe('Service account reads of tenant data (HTTP/tRPC)', () => {
     const countries = await scoped.countries.getCountries();
     organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'France scope' }]);
-    await scoped.organizations.updateOrganization(organizationId, { countryId: countries.find((country) => country.name === 'France')!.id });
+    await scoped.organizations.updateOrganization(organizationId, { countryIds: [countries.find((country) => country.name === 'France')!.id] });
 
     const ransomwareId = deriveSeedId(setup.tenantId, AttackOutcome_Ransomware);
     scenarioId = uuidv7();

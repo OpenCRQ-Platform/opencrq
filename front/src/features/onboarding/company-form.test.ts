@@ -8,7 +8,7 @@ beforeAll(() => {
   i18n.activate('en');
 });
 
-const values: CompanyFormValues = { name: '  Acme  ', sectorId: 'sector-id', countryId: null, revenueBand: null, employeeCount: null };
+const values: CompanyFormValues = { name: '  Acme  ', sectorId: 'sector-id', countryIds: [], revenueBand: null, employeeCount: null };
 
 describe('companyFormSchema', () => {
   it('requires a name that is not blank', () => {

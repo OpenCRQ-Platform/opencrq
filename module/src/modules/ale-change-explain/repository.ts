@@ -5,8 +5,11 @@ import { and, asc, between, countDistinct, desc, eq, gt, inArray, isNull, lte, o
 import { unionAll } from 'drizzle-orm/pg-core';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
+import { countriesData } from '../countries/data/countries-data';
 import { estateFilter, estateOfMappedScope, OPEN_ESTATE } from '../organizations/estate-filter';
 import { SYNC_ORIGINS } from '../supporting-assets/constants';
+
+const countryNameByIsoAlpha3 = new Map(countriesData.map((country) => [country.isoAlpha3, country.name]));
 
 export const aleChangeExplainRepository = defineRepository({
   findScenarioRuns: async ({ db, views }, riskScenarioId: string, runIds: ReadonlyArray<string>) =>
@@ -320,8 +323,9 @@ export const aleChangeExplainRepository = defineRepository({
       .from(views.crqIndicatorRuns)
       .where(inArray(views.crqIndicatorRuns.id, [...runIds])),
 
+  /** Countries are named from the catalogue the tenant's rows are seeded from, so a read keeps no join per country. */
   findTefEstimatesByScenarioId: async ({ db, views }, riskScenarioId: string) =>
-    db
+    (await db
       .select({
         id: views.tefEstimates.id,
         catalogVintage: views.tefEstimates.catalogVintage,
@@ -330,17 +334,18 @@ export const aleChangeExplainRepository = defineRepository({
         min: views.tefEstimates.min,
         likely: views.tefEstimates.likely,
         max: views.tefEstimates.max,
-        countryIsoAlpha3: views.tefEstimates.countryIsoAlpha3,
-        countryName: views.countries.name,
+        countryIsoAlpha3s: views.tefEstimates.countryIsoAlpha3s,
         sectorName: views.tefEstimates.sectorName,
         sizeSource: views.tefEstimates.sizeSource,
         readSizeClasses: views.tefEstimates.readSizeClasses,
         createdAt: views.tefEstimates.createdAt,
       })
       .from(views.tefEstimates)
-      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.tefEstimates.riskScenarioId))
-      .leftJoin(views.countries, and(eq(views.countries.tenantId, views.riskScenarios.tenantId), eq(views.countries.isoAlpha3, views.tefEstimates.countryIsoAlpha3)))
       .where(eq(views.tefEstimates.riskScenarioId, riskScenarioId))
-      .orderBy(asc(views.tefEstimates.createdAt), asc(views.tefEstimates.id)),
+      .orderBy(asc(views.tefEstimates.createdAt), asc(views.tefEstimates.id)))
+      .map(({ countryIsoAlpha3s, ...estimate }) => ({
+        ...estimate,
+        countryNames: (countryIsoAlpha3s ?? []).map((isoAlpha3) => countryNameByIsoAlpha3.get(isoAlpha3) ?? isoAlpha3),
+      })),
 
 });

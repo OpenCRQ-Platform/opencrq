@@ -381,9 +381,9 @@ const withScoreAndThreats = async (
   if (cveTargets.length > 0) {
     const { items: relevant } = await scoped.threatAnalyses.getRelevantForScenario({
       attackOutcomeId: scenario.attackOutcomeId,
-      countryIds: organization.countryId ? [organization.countryId] : [],
+      countryIds: organization.countryIds,
       sectorIds: organization.sectorId ? [organization.sectorId] : [],
-      organizationCountryName: organization.country?.name ?? null,
+      organizationCountryNames: organization.countries.map((country) => country.name),
       organizationSectorName: organization.sector?.name ?? null,
       analysisIds: [...new Set(cveTargets.map((target) => target.analysisId))],
     });

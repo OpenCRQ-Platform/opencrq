@@ -91,7 +91,7 @@ const ScopeDrawerBody: FunctionComponent<ScopeDrawerBodyProps> = ({ organization
         description: organization.description,
         legalEntityName: organization.legalEntityName,
         sectorId: organization.sectorId,
-        countryId: organization.countryId,
+        countryIds: organization.countryIds,
         employeeCount: organization.employeeCount,
         domain: organization.domain,
         reactionTimeMin: organization.reactionTimeMin,
@@ -105,10 +105,10 @@ const ScopeDrawerBody: FunctionComponent<ScopeDrawerBodyProps> = ({ organization
 
   const estateMode = useWatch({ control: form.control, name: 'estateMode' });
   const mapping = useWatch({ control: form.control, name: 'mapping' });
-  const countryId = useWatch({ control: form.control, name: 'countryId' });
-  // The country the reader is choosing one tab away, not the stored one: the labour benchmark the
-  // questionnaire shows as guidance must follow it.
-  const country = countries?.find((candidate) => candidate.id === countryId);
+  const countryIds = useWatch({ control: form.control, name: 'countryIds' });
+  // The countries the reader is choosing one tab away, not the stored ones: the labour benchmark the
+  // questionnaire shows as guidance must follow them.
+  const selectedCountries = (countries ?? []).filter((candidate) => countryIds.includes(candidate.id));
 
   const questionnaire = useFinancialProfileForm(organizationId);
   const declaredEstate = useDeclaredEstateForm(organizationId);
@@ -222,8 +222,7 @@ const ScopeDrawerBody: FunctionComponent<ScopeDrawerBodyProps> = ({ organization
           <FinancialProfileQuestionnaireFields
             form={questionnaire.form}
             revenueBand={organization.revenueBand}
-            countryName={country?.name}
-            countryIsoAlpha3={country?.isoAlpha3}
+            countries={selectedCountries}
           />
         </TabsContent>
 

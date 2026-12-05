@@ -300,6 +300,8 @@ export type {
   CostliestIncidentBand,
 } from './modules/financial-profiles/constants';
 export { loadedDailyLabourCostBenchmark } from './modules/financial-profiles/labour-cost-benchmark';
+export { regionsData } from './modules/countries/data/regions-data';
+export type { RegionData } from './modules/countries/data/regions-data';
 // Zod and the band tuples only, so the browser bundle takes no runtime edge to Drizzle.
 export { EMPTY_FINANCIAL_PROFILE_ANSWERS, FINANCIAL_PROFILE_ANSWER_FIELDS, financialProfileAnswersSchema, MAX_FINANCIAL_AMOUNT_USD } from './modules/financial-profiles/validation';
 export type { FinancialProfileAnswerField, FinancialProfileAnswers } from './modules/financial-profiles/validation';

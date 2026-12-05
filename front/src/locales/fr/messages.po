@@ -1088,6 +1088,12 @@ msgstr "{name} : saisie à la main, {likely} par an"
 msgid "{named} and {remaining} more"
 msgstr "{named} et {remaining} autres"
 
+msgid "{names} are not measured: their figures come from every country."
+msgstr "{names} ne sont pas mesurés : leurs chiffres viennent de l'ensemble des pays."
+
+msgid "{names} is not measured: its figure comes from every country."
+msgstr "{names} n'est pas mesuré : son chiffre vient de l'ensemble des pays."
+
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# non applicable} other {# non applicables}}"
 
@@ -2189,6 +2195,9 @@ msgstr "Ajouter une ligne"
 msgid "Add a not-recommended driver"
 msgstr "Ajouter un inducteur non recommandé"
 
+msgid "Add a region"
+msgstr "Ajouter une région"
+
 msgid "Add a tag…"
 msgstr "Ajouter un tag…"
 
@@ -2240,6 +2249,9 @@ msgstr "Ajouté"
 
 msgid "Adding…"
 msgstr "Ajout…"
+
+msgid "Adds every country of the region to the selection."
+msgstr "Ajoute à la sélection tous les pays de la région."
 
 msgid "adjacent network"
 msgstr "réseau adjacent"
@@ -4141,9 +4153,6 @@ msgstr "Pays non renseigné : le chiffre vient de l'ensemble des pays."
 
 msgid "Country not measured: its level comes from a group of countries."
 msgstr "Pays non mesuré : son niveau vient d'un ensemble de pays."
-
-msgid "Country not measured: the figure comes from every country."
-msgstr "Pays non mesuré : le chiffre vient de l'ensemble des pays."
 
 msgid "Country not set"
 msgstr "Pays non renseigné"
@@ -6316,8 +6325,8 @@ msgstr "Comment le contrôle est-il mis en œuvre ?"
 msgid "How many assets of each kind does this risk scope hold?"
 msgstr "Combien d'actifs de chaque type ce périmètre de risque compte-t-il ?"
 
-msgid "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
-msgstr "Combien de tentatives d'attaque une organisation subit par an, par issue d'attaque, lues dans le catalogue pour son pays, son secteur et sa taille. Un scénario de risque en mode automatique part de la valeur de son issue d'attaque."
+msgid "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its countries, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
+msgstr "Combien de tentatives d'attaque une organisation subit par an, par issue d'attaque, lues dans le catalogue pour ses pays, son secteur et sa taille. Un scénario de risque en mode automatique part de la valeur de son issue d'attaque."
 
 msgid "How much money the business makes, and how much of it is margin."
 msgstr "Combien d'argent l'entreprise génère, et quelle part est de la marge."
@@ -7013,8 +7022,11 @@ msgstr "Laissée vide, l'érosion de l'avantage concurrentiel ne produit aucune 
 msgid "Left blank, the {bandLabel} band's midpoint is used and the drivers it scales are flagged as low confidence."
 msgstr "Laissé vide, le point médian de la tranche {bandLabel} est utilisé et les inducteurs qu'il met à l'échelle sont signalés comme peu fiables."
 
-msgid "Left blank, the {benchmark} USD / day benchmark for {countryName} is used and internal response labour is flagged as low confidence."
-msgstr "Laissé vide, la référence de {benchmark} USD / jour pour {countryName} est utilisée et la main-d'œuvre de réponse interne est signalée comme peu fiable."
+msgid "Left blank, the {benchmark} USD / day average of the benchmarks of {countryNames} is used and internal response labour is flagged as low confidence."
+msgstr "Laissé vide, la moyenne des références de {countryNames}, soit {benchmark} USD / jour, est utilisée et la main-d'œuvre de réponse interne est signalée comme peu fiable."
+
+msgid "Left blank, the {benchmark} USD / day benchmark for {onlyCountryName} is used and internal response labour is flagged as low confidence."
+msgstr "Laissé vide, la référence de {benchmark} USD / jour pour {onlyCountryName} est utilisée et la main-d'œuvre de réponse interne est signalée comme peu fiable."
 
 msgid "Left blank, the {benchmark} USD / day platform default is used and internal response labour is flagged as low confidence."
 msgstr "Laissé vide, la valeur par défaut de la plateforme de {benchmark} USD / jour est utilisée et la main-d'œuvre de réponse interne est signalée comme peu fiable."
@@ -9113,8 +9125,8 @@ msgstr "Retour sur un an"
 msgid "Only"
 msgstr "Uniquement"
 
-msgid "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
-msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et le pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
+msgid "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
+msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et les pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
 
 msgid "Only what OpenCTI publishes from now on will arrive, and the threat actors already in it will not."
 msgstr "Seul ce qu'OpenCTI publie à partir de maintenant arrivera, et les acteurs déjà présents n'arriveront pas."
@@ -11442,8 +11454,8 @@ msgstr "Sélectionner"
 msgid "Select a confidence level."
 msgstr "Sélectionnez un niveau de confiance."
 
-msgid "Select a country"
-msgstr "Sélectionner un pays"
+msgid "Select a continent or a region"
+msgstr "Sélectionner un continent ou une région"
 
 msgid "Select a framework"
 msgstr "Sélectionnez un référentiel"
@@ -11498,6 +11510,9 @@ msgstr "Sélectionner des ressources métier"
 
 msgid "Select category"
 msgstr "Sélectionner une catégorie"
+
+msgid "Select countries"
+msgstr "Sélectionner des pays"
 
 msgid "Select criticality"
 msgstr "Sélectionner la criticité"

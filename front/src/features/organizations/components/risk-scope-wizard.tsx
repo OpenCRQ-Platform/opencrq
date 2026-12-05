@@ -54,6 +54,7 @@ import {
   runCreationWrites,
   scopeItemsToFillLater,
 } from '../risk-scope-wizard-utils';
+import { joinCountryNames } from './country-select-utils';
 import { EMPTY_SCOPE_FORM, ScopeEstateFields, scopeFormSchema, ScopeIdentityFields } from './scope-form-fields';
 
 type WizardStepKey = 'identity' | 'estate' | 'declared-estate' | 'financial-profile' | 'review';
@@ -160,7 +161,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
     legalEntityName,
     domain,
     sectorId,
-    countryId,
+    countryIds,
     employeeCount,
     reactionTimeMin,
     reactionTimeLikely,
@@ -169,9 +170,9 @@ export const RiskScopeWizard: FunctionComponent = () => {
     mapping,
   ] = useWatch({
     control: form.control,
-    name: ['name', 'description', 'legalEntityName', 'domain', 'sectorId', 'countryId', 'employeeCount', 'reactionTimeMin', 'reactionTimeLikely', 'reactionTimeMax', 'estateMode', 'mapping'],
+    name: ['name', 'description', 'legalEntityName', 'domain', 'sectorId', 'countryIds', 'employeeCount', 'reactionTimeMin', 'reactionTimeLikely', 'reactionTimeMax', 'estateMode', 'mapping'],
   });
-  const country = countries?.find((candidate) => candidate.id === countryId);
+  const selectedCountries = (countries ?? []).filter((candidate) => countryIds.includes(candidate.id));
   const sector = sectors?.find((candidate) => candidate.id === sectorId);
   const reactionTime = formatReactionTime(reactionTimeMin, reactionTimeLikely, reactionTimeMax);
 
@@ -440,8 +441,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
               <FinancialProfileQuestionnaireFields
                 form={questionnaire.form}
                 revenueBand={null}
-                countryName={country?.name}
-                countryIsoAlpha3={country?.isoAlpha3}
+                countries={selectedCountries}
               />
             </>
           )}
@@ -458,7 +458,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
                     <InfoField title={t`Legal Entity Name`} value={legalEntityName} />
                     <InfoField title={t`Domain`} value={domain} />
                     <InfoField title={t`Sector`} value={sector?.name} />
-                    <InfoField title={t`Country`} value={country?.name} />
+                    <InfoField title={t`Countries`} value={selectedCountries.length > 0 ? joinCountryNames(selectedCountries) : null} />
                     <InfoField title={t`Employee Count`} value={employeeCount != null ? formatNumber(employeeCount) : null} />
                     <InfoField title={t`Containment time (MTTC)`} value={reactionTime} />
                   </div>

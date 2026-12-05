@@ -18,6 +18,7 @@ import { formatCompactCount, formatRevenueBand, isCurrentEntry } from '../../../
 import { estateLabel } from '../estate-label';
 import { useOpenScopeWizard } from '../use-open-scope-wizard';
 import { useScopePins } from '../use-scope-pins';
+import { joinCountryNames } from './country-select-utils';
 import { OrganizationCard } from './organization-card';
 import { PerimeterEmptyActionLabel, PerimeterEmptyBody, PerimeterEmptyTitle } from './perimeter-empty-copy';
 import { ScopePinButton } from './scope-pin-button';
@@ -31,7 +32,7 @@ interface Organization {
   estateMode: EstateMode,
   mappedAssetCount: number,
   sector: { id: string, name: string } | null,
-  country: { id: string, name: string } | null,
+  countries: ReadonlyArray<{ id: string, name: string }>,
 }
 
 export const OrganizationsDataTable: FunctionComponent = () => {
@@ -86,11 +87,12 @@ export const OrganizationsDataTable: FunctionComponent = () => {
       ),
     },
     {
-      id: 'country',
-      header: t`Country`,
-      size: 140,
+      id: 'countries',
+      header: t`Countries`,
+      size: 180,
+      accessorFn: (row): string => joinCountryNames(row.countries),
       cell: ({ row }): ReactElement => (
-        <span>{row.original.country?.name ?? <EmptyValue />}</span>
+        <span>{row.original.countries.length > 0 ? joinCountryNames(row.original.countries) : <EmptyValue />}</span>
       ),
     },
     {
@@ -170,7 +172,7 @@ export const OrganizationsDataTable: FunctionComponent = () => {
             name={org.name}
             description={org.description ?? null}
             sector={org.sector ?? null}
-            country={org.country ?? null}
+            countries={org.countries}
             employeeCount={org.employeeCount ?? null}
             revenueBand={org.revenueBand ?? null}
             estate={estateLabel(org)}

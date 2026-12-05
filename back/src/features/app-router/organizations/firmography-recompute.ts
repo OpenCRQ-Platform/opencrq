@@ -5,19 +5,19 @@ import { createLogger } from '../../../utils/logger';
 const { logFromError } = createLogger({ feature: 'firmography-recompute' });
 
 /** The firmography fields `resolveAutoTef` reads; a change here can move an auto-mode scenario's TEF. */
-export const FIRMOGRAPHY_FIELDS = ['sectorId', 'countryId', 'revenueBand', 'employeeCount'] as const;
+export const FIRMOGRAPHY_FIELDS = ['sectorId', 'countryIds', 'revenueBand', 'employeeCount'] as const;
 
 export interface OrganizationFirmographySnapshot {
   tenantId: string,
   sectorId: string | null,
-  countryId: string | null,
+  countryIds: ReadonlyArray<string>,
   revenueBand: string | null,
   employeeCount: number | null,
 }
 
 /** A stable string identifying a firmography value: used as the `tef-recompute` job's idempotency key suffix. */
 const firmographyVersion = (org: OrganizationFirmographySnapshot): string =>
-  FIRMOGRAPHY_FIELDS.map((field) => String(org[field])).join('|');
+  FIRMOGRAPHY_FIELDS.map((field) => (field === 'countryIds' ? org.countryIds.toSorted().join(',') : String(org[field]))).join('|');
 
 interface TefRecomputeJob {
   kind: string,

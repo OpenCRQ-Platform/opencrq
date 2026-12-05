@@ -15,7 +15,7 @@ export interface OrganizationCardProps {
   name: string,
   description: string | null,
   sector: { id: string, name: string } | null,
-  country: { id: string, name: string } | null,
+  countries: ReadonlyArray<{ id: string, name: string }>,
   employeeCount: number | null,
   revenueBand: RevenueBand | null,
   estate: string,
@@ -31,7 +31,7 @@ export const OrganizationCard: FunctionComponent<OrganizationCardProps> = ({
   name,
   description,
   sector,
-  country,
+  countries,
   employeeCount,
   revenueBand,
   estate,
@@ -45,7 +45,7 @@ export const OrganizationCard: FunctionComponent<OrganizationCardProps> = ({
   if (sector) {
     badges.push({ title: sector.name });
   }
-  if (country) {
+  for (const country of countries) {
     badges.push({ title: country.name });
   }
   return (

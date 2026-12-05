@@ -189,7 +189,7 @@ describe('Organizations Validation (HTTP/tRPC)', () => {
 
     it('should answer not found on create, not a server error', async () => {
       const sector = await create({ sectorId: foreignSectorId });
-      const country = await create({ countryId: uuidv7() });
+      const country = await create({ countryIds: [uuidv7()] });
 
       expect(sector.json.error).toMatchObject({ message: 'Sector not found', data: { code: 'NOT_FOUND' } });
       expect(country.json.error).toMatchObject({ message: 'Country not found', data: { code: 'NOT_FOUND' } });
@@ -197,7 +197,7 @@ describe('Organizations Validation (HTTP/tRPC)', () => {
 
     it('should answer not found on update, not a server error', async () => {
       const sector = await update({ sectorId: foreignSectorId });
-      const country = await update({ countryId: uuidv7() });
+      const country = await update({ countryIds: [uuidv7()] });
 
       expect(sector.json.error).toMatchObject({ message: 'Sector not found', data: { code: 'NOT_FOUND' } });
       expect(country.json.error).toMatchObject({ message: 'Country not found', data: { code: 'NOT_FOUND' } });

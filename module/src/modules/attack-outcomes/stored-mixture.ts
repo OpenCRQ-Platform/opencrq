@@ -10,7 +10,7 @@ export interface MixturePair {
 
 /** A pair carrying a risk scenario, with the targeting profile of its organization. */
 export interface ScenarioMixturePair extends MixturePair {
-  countryId: string | null,
+  countryIds: Array<string>,
   sectorId: string | null,
 }
 

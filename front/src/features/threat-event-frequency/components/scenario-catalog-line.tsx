@@ -39,7 +39,7 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
   const { data: reading } = useQuery(trpc.crqIndicators.getTefCatalogReading.queryOptions(
     !manual || scope === undefined || scope === null
       ? skipToken
-      : { countryId: scope.countryId, sectorId: scope.sectorId, employeeCount: scope.employeeCount, revenueBand: scope.revenueBand },
+      : { countryIds: scope.countryIds, sectorId: scope.sectorId, employeeCount: scope.employeeCount, revenueBand: scope.revenueBand },
   ));
   if (catalog === undefined || scope === undefined || scope === null) {
     return null;
@@ -75,7 +75,7 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
         : (
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-default-primary">{outcomeName}</span>
-            <ProfileChips labels={labels} notes={profileNotes([read])} />
+            <ProfileChips labels={labels} notes={profileNotes([read], catalog.countries)} />
           </span>
         )}
       <Link

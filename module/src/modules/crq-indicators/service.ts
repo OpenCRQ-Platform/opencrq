@@ -253,13 +253,17 @@ export const currentTefCatalogueRef = (): { id: string, version: string } => {
   return { id, version };
 };
 
+interface ProfileCountry {
+  isoAlpha2: string,
+  isoAlpha3: string,
+}
+
 interface OrganizationFirmography {
   sectorId: string | null,
-  countryId: string | null,
   revenueBand: RevenueBand | null,
   employeeCount: number | null,
   sector: { name: string } | null,
-  country: { isoAlpha2: string, isoAlpha3: string } | null,
+  countries: Array<ProfileCountry>,
 }
 
 interface AutoTefDeps {
@@ -280,10 +284,10 @@ interface AutoTefDeps {
 interface StoredTefRead {
   catalogId: string,
   catalogVersion: string,
-  countryIsoAlpha3: string | null,
+  countryIsoAlpha3s: Array<string>,
   sectorName: string | null,
   sizeSource: TefSizeSource,
-  readCountry: string,
+  readCountries: Array<string>,
   readSector: string | null,
   readSizeClasses: Array<string>,
   readSizeWeights: Array<number>,
@@ -302,20 +306,20 @@ interface AutoTefResolution {
 export class TefCatalogProfileUnknownIdError extends StructuredError {
   override readonly name: string = 'TefCatalogProfileUnknownIdError';
 
-  constructor(field: 'countryId' | 'sectorId') {
-    super(field === 'countryId' ? 'The TEF catalogue profile names an unknown country' : 'The TEF catalogue profile names an unknown sector', { data: { field } });
+  constructor(field: 'countryIds' | 'sectorId') {
+    super(field === 'countryIds' ? 'The TEF catalogue profile names an unknown country' : 'The TEF catalogue profile names an unknown sector', { data: { field } });
   }
 }
 
 interface AskedProfile {
-  country: { isoAlpha2: string, isoAlpha3: string } | null,
+  countries: Array<ProfileCountry>,
   sectorName: string | null,
   employeeCount: number | null,
   revenueBand: RevenueBand | null,
 }
 
 const askedProfileOf = (organization: OrganizationFirmography | undefined): AskedProfile => ({
-  country: organization?.countryId != null && organization.country !== null ? organization.country : null,
+  countries: organization?.countries ?? [],
   sectorName: organization?.sectorId != null && organization.sector !== null ? organization.sector.name : null,
   employeeCount: organization?.employeeCount ?? null,
   revenueBand: organization?.revenueBand ?? null,
@@ -323,7 +327,7 @@ const askedProfileOf = (organization: OrganizationFirmography | undefined): Aske
 
 const readTefCatalogue = (catalogue: TefCatalogue, asked: AskedProfile, outcomeId: string): TefCatalogueLookup =>
   lookupTefCatalogue(catalogue, {
-    countryIsoAlpha2: asked.country?.isoAlpha2 ?? null,
+    countryIsoAlpha2s: asked.countries.map((country) => country.isoAlpha2),
     sector: asked.sectorName,
     employeeCount: asked.employeeCount,
     revenueBand: asked.revenueBand,
@@ -332,10 +336,10 @@ const readTefCatalogue = (catalogue: TefCatalogue, asked: AskedProfile, outcomeI
 const storedReadOf = (catalogue: TefCatalogue, lookup: TefCatalogueLookup, asked: AskedProfile): StoredTefRead => ({
   catalogId: catalogue.id,
   catalogVersion: catalogue.version,
-  countryIsoAlpha3: asked.country?.isoAlpha3 ?? null,
+  countryIsoAlpha3s: asked.countries.map((country) => country.isoAlpha3),
   sectorName: asked.sectorName,
   sizeSource: lookup.sizeSource,
-  readCountry: lookup.country,
+  readCountries: [...lookup.countries],
   readSector: lookup.sector === TEF_ANY ? null : lookup.sector,
   readSizeClasses: lookup.sizeClasses.map((share) => share.sizeClass),
   readSizeWeights: lookup.sizeClasses.map((share) => share.weight),
@@ -355,7 +359,7 @@ const computeAutoTefResolution = (
 ): AutoTefResolution => {
   const asked = askedProfileOf(organization);
   const lookup = readTefCatalogue(catalogue, asked, outcomeId);
-  const complete = asked.country !== null && asked.sectorName !== null && lookup.sizeSource !== 'none';
+  const complete = asked.countries.length > 0 && asked.sectorName !== null && lookup.sizeSource !== 'none';
   return {
     range: { low: lookup.low, likely: lookup.likely, high: lookup.high },
     positioned: complete,
@@ -385,10 +389,10 @@ const isSizeClass = (value: string): value is TefSizeClass => (TEF_SIZE_CLASSES 
 
 const apiReadOf = (read: StoredTefRead, range: { low: number, likely: number, high: number }): TefCatalogRead => ({
   catalogue: { id: read.catalogId, version: read.catalogVersion },
-  countryIsoAlpha3: read.countryIsoAlpha3,
+  countryIsoAlpha3s: read.countryIsoAlpha3s,
   sectorName: read.sectorName,
   sizeSource: read.sizeSource,
-  country: read.readCountry,
+  countries: read.readCountries,
   sector: read.readSector,
   sizeClasses: read.readSizeClasses.flatMap((sizeClass, i) => (isSizeClass(sizeClass) ? [{ sizeClass, weight: read.readSizeWeights[i] ?? 0 }] : [])),
   low: range.low,
@@ -398,17 +402,17 @@ const apiReadOf = (read: StoredTefRead, range: { low: number, likely: number, hi
   sources: catalogueSources(tefCatalogueOf(read.catalogId, read.catalogVersion), read.sourceIds),
 });
 
-type StoredEstimateRead = Pick<TefEstimate, 'catalogId' | 'catalogVersion' | 'min' | 'likely' | 'max' | 'countryIsoAlpha3' | 'sectorName' | 'sizeSource' | 'readCountry' | 'readSector' | 'readSizeClasses' | 'readSizeWeights' | 'notMeasured' | 'sourceIds'>;
+type StoredEstimateRead = Pick<TefEstimate, 'catalogId' | 'catalogVersion' | 'min' | 'likely' | 'max' | 'countryIsoAlpha3s' | 'sectorName' | 'sizeSource' | 'readCountries' | 'readSector' | 'readSizeClasses' | 'readSizeWeights' | 'notMeasured' | 'sourceIds'>;
 
 /** The read an estimate records, `null` on one of the multiplier vintages. */
 const estimateReadOf = (estimate: StoredEstimateRead): TefCatalogRead | null => {
-  const { catalogId, catalogVersion, sizeSource, readCountry, readSizeClasses, readSizeWeights, notMeasured, sourceIds } = estimate;
-  if (catalogId === null || catalogVersion === null || sizeSource === null || readCountry === null
+  const { catalogId, catalogVersion, countryIsoAlpha3s, sizeSource, readCountries, readSizeClasses, readSizeWeights, notMeasured, sourceIds } = estimate;
+  if (catalogId === null || catalogVersion === null || countryIsoAlpha3s === null || sizeSource === null || readCountries === null
     || readSizeClasses === null || readSizeWeights === null || notMeasured === null || sourceIds === null) {
     return null;
   }
   return apiReadOf(
-    { catalogId, catalogVersion, countryIsoAlpha3: estimate.countryIsoAlpha3, sectorName: estimate.sectorName, sizeSource, readCountry, readSector: estimate.readSector, readSizeClasses, readSizeWeights, notMeasured, sourceIds },
+    { catalogId, catalogVersion, countryIsoAlpha3s, sectorName: estimate.sectorName, sizeSource, readCountries, readSector: estimate.readSector, readSizeClasses, readSizeWeights, notMeasured, sourceIds },
     { low: estimate.min, likely: estimate.likely, high: estimate.max },
   );
 };
@@ -452,16 +456,16 @@ const catalogueReader = async (deps: CatalogueReaderDeps, tenantId: string): Pro
   const sectorById = new Map(sectorRows.map((sector) => [sector.id, sector]));
   const countryById = new Map(countryRows.map((country) => [country.id, country]));
   return (profile) => {
-    const country = profile.countryId === null ? null : countryById.get(profile.countryId);
-    if (country === undefined) {
-      throw new TefCatalogProfileUnknownIdError('countryId');
+    const countries = profile.countryIds.map((countryId) => countryById.get(countryId));
+    if (countries.some((country) => country === undefined)) {
+      throw new TefCatalogProfileUnknownIdError('countryIds');
     }
     const sector = profile.sectorId === null ? null : sectorById.get(profile.sectorId);
     if (sector === undefined) {
       throw new TefCatalogProfileUnknownIdError('sectorId');
     }
     const asked: AskedProfile = {
-      country: country === null ? null : { isoAlpha2: country.isoAlpha2, isoAlpha3: country.isoAlpha3 },
+      countries: countries.flatMap((country) => (country === undefined ? [] : [{ isoAlpha2: country.isoAlpha2, isoAlpha3: country.isoAlpha3 }])),
       sectorName: sector?.name ?? null,
       employeeCount: profile.employeeCount,
       revenueBand: profile.revenueBand,
@@ -525,10 +529,10 @@ const carriesSameEstimate = (stored: TefEstimate, resolution: AutoTefResolution)
     && stored.max === resolution.range.high
     && stored.positioned === resolution.positioned
     && stored.fallbackReason === resolution.fallbackReason
-    && stored.countryIsoAlpha3 === read.countryIsoAlpha3
+    && sameList(stored.countryIsoAlpha3s, read.countryIsoAlpha3s)
     && stored.sectorName === read.sectorName
     && stored.sizeSource === read.sizeSource
-    && stored.readCountry === read.readCountry
+    && sameList(stored.readCountries, read.readCountries)
     && stored.readSector === read.readSector
     && sameList(stored.readSizeClasses, read.readSizeClasses)
     && sameList(stored.readSizeWeights, read.readSizeWeights)

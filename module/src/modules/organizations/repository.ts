@@ -1,21 +1,80 @@
 import type { RiskTolerance } from './constants';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { RepositoryContext } from '../../registry';
 import { defineRepository } from '../../registry';
 import { CountryNotFoundError, MappedAssetNotVisibleError, SectorNotFoundError } from './errors';
 import {
   organizationAssetMappingEventAssets,
   organizationAssetMappingEvents,
   organizationAssets,
+  organizationCountries,
   organizationIdentityEvents,
   organizationRiskTolerances,
   organizations,
   organizationUnpins,
 } from './schema';
 
+export interface ScopeCountry {
+  id: string,
+  tenantId: string,
+  name: string,
+  isoAlpha2: string,
+  isoAlpha3: string,
+}
+
+/** Every scope's countries when `organizationIds` is left out, each list sorted by name. */
+const countriesByOrganization = async ({ db, views }: RepositoryContext, organizationIds?: Array<string>): Promise<Map<string, Array<ScopeCountry>>> => {
+  const query = db
+    .select({
+      organizationId: views.organizationCountries.organizationId,
+      id: views.countries.id,
+      tenantId: views.countries.tenantId,
+      name: views.countries.name,
+      isoAlpha2: views.countries.isoAlpha2,
+      isoAlpha3: views.countries.isoAlpha3,
+    })
+    .from(views.organizationCountries)
+    .innerJoin(views.countries, eq(views.organizationCountries.countryId, views.countries.id));
+  const rows = await (organizationIds === undefined ? query : query.where(inArray(views.organizationCountries.organizationId, organizationIds)))
+    .orderBy(asc(views.countries.name), asc(views.countries.id));
+  const byOrganization = new Map<string, Array<ScopeCountry>>();
+  for (const { organizationId, ...country } of rows) {
+    byOrganization.set(organizationId, [...byOrganization.get(organizationId) ?? [], country]);
+  }
+  return byOrganization;
+};
+
+/**
+ * The country ids alone, no `countries` join: an observed job's reads become its subscription, and
+ * the loss-estimate derivation must not wake on an edit of a country label.
+ */
+const countryIdsByOrganization = async ({ db, views }: RepositoryContext, organizationIds?: Array<string>): Promise<Map<string, Array<string>>> => {
+  const query = db
+    .select({ organizationId: views.organizationCountries.organizationId, countryId: views.organizationCountries.countryId })
+    .from(views.organizationCountries);
+  const rows = await (organizationIds === undefined ? query : query.where(inArray(views.organizationCountries.organizationId, organizationIds)))
+    .orderBy(asc(views.organizationCountries.countryId));
+  const byOrganization = new Map<string, Array<string>>();
+  for (const { organizationId, countryId } of rows) {
+    byOrganization.set(organizationId, [...byOrganization.get(organizationId) ?? [], countryId]);
+  }
+  return byOrganization;
+};
+
 export const organizationsRepository = defineRepository({
   insertOrganizations: ({ db }, values: Array<typeof organizations.$inferInsert>) => db.insert(organizations).values(values),
   deleteOrganizations: ({ db }, ids: Array<string>) => db.delete(organizations).where(inArray(organizations.id, ids)),
   updateOrganization: ({ db }, id: string, values: Partial<typeof organizations.$inferInsert>) => db.update(organizations).set(values).where(eq(organizations.id, id)),
+  insertOrganizationCountries: async ({ db }, values: Array<typeof organizationCountries.$inferInsert>) => {
+    if (values.length > 0) {
+      await db.insert(organizationCountries).values(values);
+    }
+  },
+  deleteOrganizationCountries: async ({ db }, organizationId: string, countryIds: Array<string>) => {
+    if (countryIds.length > 0) {
+      await db.delete(organizationCountries).where(and(eq(organizationCountries.organizationId, organizationId), inArray(organizationCountries.countryId, countryIds)));
+    }
+  },
   validateFirmographyIds: async ({ db, views }, ids: { sectorIds: Array<string>, countryIds: Array<string> }) => {
     if (ids.sectorIds.length > 0) {
       const found = await db.select({ id: views.sectors.id }).from(views.sectors).where(inArray(views.sectors.id, ids.sectorIds));
@@ -30,7 +89,8 @@ export const organizationsRepository = defineRepository({
       }
     }
   },
-  findOrganizationById: async ({ db, views }, id: string) => {
+  findOrganizationById: async (ctx, id: string) => {
+    const { db, views } = ctx;
     const result = await db
       .select({
         id: views.organizations.id,
@@ -39,7 +99,6 @@ export const organizationsRepository = defineRepository({
         description: views.organizations.description,
         legalEntityName: views.organizations.legalEntityName,
         sectorId: views.organizations.sectorId,
-        countryId: views.organizations.countryId,
         revenueBand: views.organizations.revenueBand,
         employeeCount: views.organizations.employeeCount,
         domain: views.organizations.domain,
@@ -54,23 +113,16 @@ export const organizationsRepository = defineRepository({
           name: views.sectors.name,
           description: views.sectors.description,
         },
-        country: {
-          id: views.countries.id,
-          tenantId: views.countries.tenantId,
-          name: views.countries.name,
-          isoAlpha2: views.countries.isoAlpha2,
-          isoAlpha3: views.countries.isoAlpha3,
-        },
       })
       .from(views.organizations)
       .leftJoin(views.sectors, eq(views.organizations.sectorId, views.sectors.id))
-      .leftJoin(views.countries, eq(views.organizations.countryId, views.countries.id))
       .where(eq(views.organizations.id, id))
       .limit(1);
     const row = result.at(0);
     if (!row) {
       return undefined;
     }
+    const countries = (await countriesByOrganization(ctx, [row.id])).get(row.id) ?? [];
     return {
       id: row.id,
       tenantId: row.tenantId,
@@ -78,7 +130,6 @@ export const organizationsRepository = defineRepository({
       description: row.description,
       legalEntityName: row.legalEntityName,
       sectorId: row.sectorId,
-      countryId: row.countryId,
       revenueBand: row.revenueBand,
       employeeCount: row.employeeCount,
       domain: row.domain,
@@ -88,7 +139,8 @@ export const organizationsRepository = defineRepository({
       estateMode: row.estateMode,
       estateChangedAt: row.estateChangedAt,
       sector: row.sector?.id != null ? row.sector : null,
-      country: row.country?.id != null ? row.country : null,
+      countryIds: countries.map((country) => country.id),
+      countries,
     };
   },
 
@@ -96,23 +148,26 @@ export const organizationsRepository = defineRepository({
    * The identity a save compares against and the estate mode it may switch, the row held until the
    * transaction ends so two saves journal one after the other. Holds only inside `atomic`.
    */
-  lockOrganizationForUpdate: async ({ db, views }, id: string) => (await db
-    .select({
-      name: views.organizations.name,
-      description: views.organizations.description,
-      legalEntityName: views.organizations.legalEntityName,
-      domain: views.organizations.domain,
-      sectorId: views.organizations.sectorId,
-      countryId: views.organizations.countryId,
-      employeeCount: views.organizations.employeeCount,
-      reactionTimeMin: views.organizations.reactionTimeMin,
-      reactionTimeLikely: views.organizations.reactionTimeLikely,
-      reactionTimeMax: views.organizations.reactionTimeMax,
-      estateMode: views.organizations.estateMode,
-    })
-    .from(views.organizations)
-    .where(eq(views.organizations.id, id))
-    .for('no key update')).at(0),
+  lockOrganizationForUpdate: async (ctx, id: string) => {
+    const { db, views } = ctx;
+    const row = (await db
+      .select({
+        name: views.organizations.name,
+        description: views.organizations.description,
+        legalEntityName: views.organizations.legalEntityName,
+        domain: views.organizations.domain,
+        sectorId: views.organizations.sectorId,
+        employeeCount: views.organizations.employeeCount,
+        reactionTimeMin: views.organizations.reactionTimeMin,
+        reactionTimeLikely: views.organizations.reactionTimeLikely,
+        reactionTimeMax: views.organizations.reactionTimeMax,
+        estateMode: views.organizations.estateMode,
+      })
+      .from(views.organizations)
+      .where(eq(views.organizations.id, id))
+      .for('no key update')).at(0);
+    return row === undefined ? undefined : { ...row, countryIds: (await countryIdsByOrganization(ctx, [id])).get(id) ?? [] };
+  },
 
   /** The estate declaration alone: what every reader of a scope's estate resolves before its own query. */
   findOrganizationEstateById: async ({ db, views }, id: string) => (await db
@@ -131,31 +186,40 @@ export const organizationsRepository = defineRepository({
    * subscription, so joining in decoration this derivation never consumes would fan a tenant-wide
    * recompute out to every edit of a sector or country label.
    */
-  findOrganizationCoreById: async ({ db, views }, id: string) => (await db
-    .select({
-      id: views.organizations.id,
-      tenantId: views.organizations.tenantId,
-      sectorId: views.organizations.sectorId,
-      countryId: views.organizations.countryId,
-      revenueBand: views.organizations.revenueBand,
-      employeeCount: views.organizations.employeeCount,
-    })
-    .from(views.organizations)
-    .where(eq(views.organizations.id, id))
-    .limit(1)).at(0),
+  findOrganizationCoreById: async (ctx, id: string) => {
+    const { db, views } = ctx;
+    const row = (await db
+      .select({
+        id: views.organizations.id,
+        tenantId: views.organizations.tenantId,
+        sectorId: views.organizations.sectorId,
+        revenueBand: views.organizations.revenueBand,
+        employeeCount: views.organizations.employeeCount,
+      })
+      .from(views.organizations)
+      .where(eq(views.organizations.id, id))
+      .limit(1)).at(0);
+    return row === undefined ? undefined : { ...row, countryIds: (await countryIdsByOrganization(ctx, [id])).get(id) ?? [] };
+  },
 
   /** The columns a TEF catalogue read places a scope by, without the joins the full list makes. */
-  findOrganizationProfiles: async ({ db, views }) => await db
-    .select({
-      id: views.organizations.id,
-      countryId: views.organizations.countryId,
-      sectorId: views.organizations.sectorId,
-      employeeCount: views.organizations.employeeCount,
-      revenueBand: views.organizations.revenueBand,
-    })
-    .from(views.organizations),
+  findOrganizationProfiles: async (ctx) => {
+    const { db, views } = ctx;
+    const rows = await db
+      .select({
+        id: views.organizations.id,
+        sectorId: views.organizations.sectorId,
+        employeeCount: views.organizations.employeeCount,
+        revenueBand: views.organizations.revenueBand,
+      })
+      .from(views.organizations);
+    const countryIds = await countryIdsByOrganization(ctx);
+    return rows.map((row) => ({ ...row, countryIds: countryIds.get(row.id) ?? [] }));
+  },
 
-  findAllOrganizations: async ({ db, views }) => {
+  findAllOrganizations: async (ctx) => {
+    const { db, views } = ctx;
+    const countriesOf = await countriesByOrganization(ctx);
     const result = await db
       .select({
         id: views.organizations.id,
@@ -164,7 +228,6 @@ export const organizationsRepository = defineRepository({
         description: views.organizations.description,
         legalEntityName: views.organizations.legalEntityName,
         sectorId: views.organizations.sectorId,
-        countryId: views.organizations.countryId,
         revenueBand: views.organizations.revenueBand,
         employeeCount: views.organizations.employeeCount,
         domain: views.organizations.domain,
@@ -179,36 +242,31 @@ export const organizationsRepository = defineRepository({
           name: views.sectors.name,
           description: views.sectors.description,
         },
-        country: {
-          id: views.countries.id,
-          tenantId: views.countries.tenantId,
-          name: views.countries.name,
-          isoAlpha2: views.countries.isoAlpha2,
-          isoAlpha3: views.countries.isoAlpha3,
-        },
       })
       .from(views.organizations)
-      .leftJoin(views.sectors, eq(views.organizations.sectorId, views.sectors.id))
-      .leftJoin(views.countries, eq(views.organizations.countryId, views.countries.id));
-    return result.map((row) => ({
-      id: row.id,
-      tenantId: row.tenantId,
-      name: row.name,
-      description: row.description,
-      legalEntityName: row.legalEntityName,
-      sectorId: row.sectorId,
-      countryId: row.countryId,
-      revenueBand: row.revenueBand,
-      employeeCount: row.employeeCount,
-      domain: row.domain,
-      reactionTimeMin: row.reactionTimeMin,
-      reactionTimeLikely: row.reactionTimeLikely,
-      reactionTimeMax: row.reactionTimeMax,
-      estateMode: row.estateMode,
-      estateChangedAt: row.estateChangedAt,
-      sector: row.sector?.id != null ? row.sector : null,
-      country: row.country?.id != null ? row.country : null,
-    }));
+      .leftJoin(views.sectors, eq(views.organizations.sectorId, views.sectors.id));
+    return result.map((row) => {
+      const countries = countriesOf.get(row.id) ?? [];
+      return {
+        id: row.id,
+        tenantId: row.tenantId,
+        name: row.name,
+        description: row.description,
+        legalEntityName: row.legalEntityName,
+        sectorId: row.sectorId,
+        revenueBand: row.revenueBand,
+        employeeCount: row.employeeCount,
+        domain: row.domain,
+        reactionTimeMin: row.reactionTimeMin,
+        reactionTimeLikely: row.reactionTimeLikely,
+        reactionTimeMax: row.reactionTimeMax,
+        estateMode: row.estateMode,
+        estateChangedAt: row.estateChangedAt,
+        sector: row.sector?.id != null ? row.sector : null,
+        countryIds: countries.map((country) => country.id),
+        countries,
+      };
+    });
   },
 
   /**

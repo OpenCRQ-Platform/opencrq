@@ -1,4 +1,5 @@
 import type { EstateMode, FinancialProfileAnswerField, OrganizationIdentityField } from '@app/module/client';
+import { compareText } from '@app/utils/text-fold';
 import { t } from '@lingui/core/macro';
 import type { ScopeEventSource } from './scope-events-utils';
 import { EMPTY_VALUE } from '../../utils/empty-value';
@@ -24,7 +25,7 @@ import {
 } from '../financial-profiles/financial-profile-band-labels';
 import { QUESTION_LABELS } from '../financial-profiles/financial-profile-questions';
 
-export type JournalValue = string | number | boolean | ReadonlyArray<number | null> | null;
+export type JournalValue = string | number | boolean | ReadonlyArray<number | null> | ReadonlyArray<string> | null;
 
 export const scopeEventSourceLabel = (source: ScopeEventSource): string => {
   switch (source) {
@@ -113,7 +114,7 @@ export const financialValueLabel = (field: FinancialProfileAnswerField, value: J
   if (typeof value === 'string') {
     return BAND_OPTIONS[field]?.().find((option) => option.value === value)?.label ?? value;
   }
-  return value.join(' / ');
+  return value.map(String).join(' / ');
 };
 
 const IDENTITY_FIELD_LABELS: Record<OrganizationIdentityField, () => string> = {
@@ -122,7 +123,7 @@ const IDENTITY_FIELD_LABELS: Record<OrganizationIdentityField, () => string> = {
   legalEntityName: () => t`Legal Entity Name`,
   domain: () => t`Domain`,
   sectorId: () => t`Sector`,
-  countryId: () => t`Country`,
+  countryIds: () => t`Countries`,
   employeeCount: () => t`Employee Count`,
   reactionTime: () => t`Containment time (MTTC)`,
 };
@@ -140,13 +141,17 @@ export const identityValueLabel = (
   if (value === null) {
     return noAnswerLabel();
   }
+  if (field === 'countryIds') {
+    const ids = Array.isArray(value) ? value.map(String) : [String(value)];
+    return ids.map((id) => namesById.get(id) ?? t`Deleted country`).toSorted(compareText).join(', ');
+  }
   if (Array.isArray(value)) {
     const [best, typical, worst] = value;
     const range = `${hours(best)} / ${hours(typical)} / ${hours(worst)}`;
     return t`${range} h`;
   }
-  if (field === 'sectorId' || field === 'countryId') {
-    return namesById.get(String(value)) ?? (field === 'sectorId' ? t`Deleted sector` : t`Deleted country`);
+  if (field === 'sectorId') {
+    return namesById.get(String(value)) ?? t`Deleted sector`;
   }
   return typeof value === 'number' ? formatNumber(value) : String(value);
 };

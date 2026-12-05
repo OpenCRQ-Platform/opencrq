@@ -61,10 +61,12 @@ export const compareClaimsByStrength = (first: ClaimEvidence, second: ClaimEvide
 const explainTargeting = (params: {
   matched: boolean,
   name?: string | null,
+  /** Narrower than `name` when the organization holds several values and the claims named some. */
+  matchedName?: string | null,
   claims: Array<DimensionClaimEvidence>,
 }): TargetingExplanation => ({
   matched: params.matched,
-  matchedValue: params.matched ? params.name ?? null : null,
+  matchedValue: params.matched ? params.matchedName ?? params.name ?? null : null,
   organizationValue: params.name ?? null,
   claims: [...params.claims].sort(compareClaimsByStrength),
 });
@@ -80,7 +82,9 @@ export const explainRelevance = (params: {
   sectorMatch: boolean,
   countryClaims: Array<DimensionClaimEvidence>,
   sectorClaims: Array<DimensionClaimEvidence>,
-  countryName?: string | null,
+  /** The organization's countries, and those of them the country claims named. */
+  countryNames?: ReadonlyArray<string>,
+  matchedCountryNames?: ReadonlyArray<string>,
   sectorName?: string | null,
 }): RelevanceExplanation => ({
   score: computeRelevance({
@@ -88,6 +92,11 @@ export const explainRelevance = (params: {
     countryMatch: params.countryMatch,
     sectorMatch: params.sectorMatch,
   }),
-  country: explainTargeting({ matched: params.countryMatch, name: params.countryName, claims: params.countryClaims }),
+  country: explainTargeting({
+    matched: params.countryMatch,
+    name: params.countryNames?.length ? params.countryNames.join(', ') : null,
+    matchedName: params.matchedCountryNames?.length ? params.matchedCountryNames.join(', ') : null,
+    claims: params.countryClaims,
+  }),
   sector: explainTargeting({ matched: params.sectorMatch, name: params.sectorName, claims: params.sectorClaims }),
 });

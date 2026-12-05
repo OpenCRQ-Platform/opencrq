@@ -45,7 +45,7 @@ const renderStep = (stored: { employeeCount: number | null } = { employeeCount: 
         },
         finished: false,
       },
-      'organizations.getOrganization': { id: 'scope-id', name: 'Enterprise', sectorId: null, countryId: null, revenueBand: null, ...stored },
+      'organizations.getOrganization': { id: 'scope-id', name: 'Enterprise', sectorId: null, countryIds: [], revenueBand: null, ...stored },
       'sectors.getSectors': [{ id: 'sector-id', name: 'Healthcare' }],
       'countries.getCountries': [],
       'organizations.updateOrganization': (input: unknown) => {

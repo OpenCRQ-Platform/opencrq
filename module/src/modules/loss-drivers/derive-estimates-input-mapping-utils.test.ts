@@ -201,7 +201,6 @@ describe('organizationToKernelInput', () => {
       description: null,
       legalEntityName: null,
       sectorId: null,
-      countryId: 'country-id',
       revenueBand: '10m_100m',
       employeeCount: 150,
       domain: null,
@@ -215,15 +214,15 @@ describe('organizationToKernelInput', () => {
     expect(organizationToKernelInput(organization)).toEqual({
       revenueBand: '10m_100m',
       employeeCount: 150,
-      countryIsoAlpha3: undefined,
+      countryIsoAlpha3s: undefined,
     });
   });
 
-  it('carries the country code the caller resolved', () => {
-    expect(organizationToKernelInput({ revenueBand: null, employeeCount: null, countryIsoAlpha3: 'FRA' })).toEqual({
+  it('carries the country codes the caller resolved', () => {
+    expect(organizationToKernelInput({ revenueBand: null, employeeCount: null, countryIsoAlpha3s: ['FRA', 'DEU'] })).toEqual({
       revenueBand: null,
       employeeCount: null,
-      countryIsoAlpha3: 'FRA',
+      countryIsoAlpha3s: ['FRA', 'DEU'],
     });
   });
 });

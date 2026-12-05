@@ -437,9 +437,9 @@ export const threatsRouter = (procedure: TenantProcedure) => router({
 
       return scoped.threatAnalyses.getRelevantForScenario({
         attackOutcomeId: scenario.attackOutcomeId,
-        countryIds: organization.countryId ? [organization.countryId] : [],
+        countryIds: organization.countryIds,
         sectorIds: organization.sectorId ? [organization.sectorId] : [],
-        organizationCountryName: organization.country?.name ?? null,
+        organizationCountryNames: organization.countries.map((country) => country.name),
         organizationSectorName: organization.sector?.name ?? null,
       });
     }),
@@ -465,9 +465,9 @@ export const threatsRouter = (procedure: TenantProcedure) => router({
 
         return {
           attackOutcomeId: scenario.attackOutcomeId,
-          countryIds: organization.countryId ? [organization.countryId] : [],
+          countryIds: organization.countryIds,
           sectorIds: organization.sectorId ? [organization.sectorId] : [],
-          countryName: organization.country?.name ?? null,
+          countryNames: organization.countries.map((country) => country.name),
           sectorName: organization.sector?.name ?? null,
         };
       };

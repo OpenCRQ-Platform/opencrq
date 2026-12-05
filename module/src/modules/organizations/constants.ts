@@ -15,7 +15,7 @@ export const ORGANIZATION_IDENTITY_FIELDS = [
   'legalEntityName',
   'domain',
   'sectorId',
-  'countryId',
+  'countryIds',
   'employeeCount',
   'reactionTime',
 ] as const;

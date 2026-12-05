@@ -5,7 +5,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
-import type { ProfileLabels, ProfileNotes, ScenarioTefGap, ScopeScenarioTef, TefOutcomeReading, TefRange, TefReading } from '../threat-event-frequency-utils';
+import type { CountryName, ProfileLabels, ProfileNotes, ScenarioTefGap, ScopeScenarioTef, TefOutcomeReading, TefRange, TefReading } from '../threat-event-frequency-utils';
 import { InfoTooltip, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useOpenScopeDrawer } from '../../organizations';
@@ -300,16 +300,18 @@ interface ProfileFrequencyProps {
   reading: TefReading,
   labels: ProfileLabels,
   hasEmployeeCount: boolean,
+  /** The catalogue's countries, naming those a read fell back for. */
+  countries: ReadonlyArray<CountryName>,
   /** Absent for a profile the simulator holds. */
   scope?: FrequencyScope,
 }
 
-export const ProfileFrequency: FunctionComponent<ProfileFrequencyProps> = ({ reading, labels, hasEmployeeCount, scope }): ReactNode => (
+export const ProfileFrequency: FunctionComponent<ProfileFrequencyProps> = ({ reading, labels, hasEmployeeCount, countries, scope }): ReactNode => (
   <>
     <ProfileCard
       total={reading.total}
       labels={labels}
-      notes={profileNotes(reading.outcomes.map(({ read }) => read))}
+      notes={profileNotes(reading.outcomes.map(({ read }) => read), countries)}
       scopeId={scope?.id}
       hasEmployeeCount={hasEmployeeCount}
     />

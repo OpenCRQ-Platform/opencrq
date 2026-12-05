@@ -11,6 +11,7 @@ const {
   declaredEstate,
   financialProfiles,
   onboardingWizards,
+  organizationCountries,
   organizationRiskTolerances,
   organizations,
   primaryAssets,
@@ -63,7 +64,7 @@ export const readWizardFacts = async (db: DrizzleDB): Promise<Array<WizardFacts>
     .select({
       tenantId: wizard.tenantId,
       sectorId: organizations.sectorId,
-      countryId: organizations.countryId,
+      hasCountry: sql<boolean>`exists (select 1 from ${organizationCountries} where ${organizationCountries.organizationId} = ${wizard.organizationId})`,
       declaredKinds: sql<number>`(select count(*) from ${declaredEstate} where ${declaredEstate.organizationId} = ${wizard.organizationId})::int`,
       assessed: sql<number>`(
         select count(*) from ${controlCapabilities}

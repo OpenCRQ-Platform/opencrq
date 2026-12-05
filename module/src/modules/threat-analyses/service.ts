@@ -1023,9 +1023,9 @@ export const threatAnalysesService = defineService(
     attackOutcomeId: string,
     countryIds: Array<string>,
     sectorIds: Array<string>,
-    // The organization's own country/sector name, used only for the "matched entry" highlight
+    // The organization's own country/sector names, used only for the "matched entry" highlight
     // below — the selection itself comes from the stored outcome percentages.
-    organizationCountryName?: string | null,
+    organizationCountryNames?: Array<string>,
     organizationSectorName?: string | null,
     analysisIds?: Array<string>,
   }) => {
@@ -1049,9 +1049,11 @@ export const threatAnalysesService = defineService(
     // and sectors targeted by the threat are raw STIX names, matched elsewhere via ilike.
     const findMatch = (names: Array<string>, target: string | null): string | null =>
       (target ? names.find((name) => name.toLowerCase() === target.toLowerCase()) ?? null : null);
+    const findAnyMatch = (names: Array<string>, targets: ReadonlyArray<string>): string | null =>
+      targets.reduce<string | null>((found, target) => found ?? findMatch(names, target), null);
 
     const items = rows.map((row) => {
-      const matchedCountry = findMatch(row.countries, params.organizationCountryName ?? null);
+      const matchedCountry = findAnyMatch(row.countries, params.organizationCountryNames ?? []);
       const matchedSector = findMatch(row.sectors, params.organizationSectorName ?? null);
       // countryMatch/sectorMatch come back as `unknown` from the raw SQL `exists` expressions in
       // the repository — coerce them to proper booleans here.
@@ -1093,7 +1095,7 @@ export const threatAnalysesService = defineService(
     attackOutcomeId: string,
     countryIds?: Array<string>,
     sectorIds?: Array<string>,
-    countryName?: string | null,
+    countryNames?: Array<string>,
     sectorName?: string | null,
   }) => {
     const analysis = await repo.findAnalysisOrigin(params.analysisId);
@@ -1125,7 +1127,8 @@ export const threatAnalysesService = defineService(
       ...row,
       openctiStixRelationId: isConnectorActor ? row.stixRelationId : null,
     });
-    const locationClaims = claims.locations.map(withOpenCtiRelationId);
+    const locationClaims = claims.locations.map(({ organizationCountryName: _matched, ...claim }) => withOpenCtiRelationId(claim));
+    const matchedCountryNames = [...new Set(claims.locations.map((claim) => claim.organizationCountryName))].toSorted();
     const sectorClaims = claims.sectors.map(withOpenCtiRelationId);
 
     // The claim reads are already narrowed to the organization's own countries and sectors, so a
@@ -1139,7 +1142,8 @@ export const threatAnalysesService = defineService(
         sectorMatch: sectorClaims.length > 0,
         countryClaims: locationClaims,
         sectorClaims,
-        countryName: params.countryName,
+        countryNames: params.countryNames,
+        matchedCountryNames,
         sectorName: params.sectorName,
       })
       : null;

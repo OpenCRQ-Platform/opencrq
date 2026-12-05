@@ -17,8 +17,12 @@ describe('threatEventFrequencyListSearchSchema', () => {
   });
 
   it('should keep a starting scope and a profile', () => {
-    const search = { from: ID, sectorId: ID, countryId: ID, size: '1000-4999', revenueBand: '1b_10b' };
+    const search = { from: ID, sectorId: ID, countryIds: [ID], size: '1000-4999', revenueBand: '1b_10b' };
     expect(threatEventFrequencyListSearchSchema.parse(search)).toEqual(search);
+  });
+
+  it('should drop countries that are no ids', () => {
+    expect(threatEventFrequencyListSearchSchema.parse({ countryIds: ['france'] })).toEqual({ countryIds: undefined });
   });
 
   it('should drop a profile part that is no id or no revenue band', () => {
