@@ -573,7 +573,12 @@ gathered data; the direct chain equals the long one. The step:
 
 The scenario chooses its entry path and its framing (`risk_scenarios.entry_path`, `framing` and, for a
 chosen initial access, `initial_access_technique_external_id`), which only an outcome ending on a
-harvest reads (`harvestEntryOf`, `crq-indicators/harvest-entry.ts`):
+harvest reads (`harvestEntryOf`, `crq-indicators/harvest-entry.ts`). An outcome offers the choice by
+declaring it (`scenarioProposals` of its catalogue entry), and the service refuses a choice away from
+the defaults for an outcome that does not (`ScenarioProposalRefusedError`). A chosen initial access is
+one the door plays (`PLAYED_INITIAL_ACCESS_TECHNIQUES`). Assuming the access sets the scenario's TEF by
+hand, from the estimate it had, since it then counts captures rather than campaigns; any change of the
+entry reprices the scenario.
 
 | Choice | Engine |
 | --- | --- |
