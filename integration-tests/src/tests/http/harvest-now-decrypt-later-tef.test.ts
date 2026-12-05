@@ -14,7 +14,9 @@ describe('Harvest now, decrypt later: suggested threat event frequency (HTTP/tRP
   let client: ReturnType<typeof createTrpcTestClient>;
   let tenantId: string;
   let organizationId: string;
-  let profile: { sectorId: string, countryId: string, employeeCount: number, revenueBand: null };
+  let profile: { sectorId: string, countryIds: Array<string>, employeeCount: number, revenueBand: null };
+  let japanId: string;
+  let origin: { type: 'client', userId: string, tenantId: string };
 
   const outcomeId = (catalogId: string) => deriveSeedId(tenantId, catalogId);
   const create = async (attackOutcomeId: string, entry: Record<string, unknown> = {}) => {
@@ -39,28 +41,41 @@ describe('Harvest now, decrypt later: suggested threat event frequency (HTTP/tRP
     await signInAsFirstAdmin(client, { id: adminId, email: 'admin@test.com' });
     tenantId = uuidv7();
     await services.withOrigin({ type: 'platform', userId: adminId }).tenants.createTenant({ id: tenantId, name: 'Tenant' }, adminId);
-    const origin = { type: 'client' as const, userId: adminId, tenantId };
+    origin = { type: 'client' as const, userId: adminId, tenantId };
     const sectors = await services.withOrigin(origin).sectors.getSectors();
     const countries = await services.withOrigin(origin).countries.getCountries();
     profile = {
       sectorId: sectors.find((sector) => sector.name === 'Finance')!.id,
-      countryId: countries.find((country) => country.isoAlpha3 === 'FRA')!.id,
+      countryIds: [countries.find((country) => country.isoAlpha3 === 'FRA')!.id],
       employeeCount: 700,
       revenueBand: null,
     };
+    japanId = countries.find((country) => country.isoAlpha3 === 'JPN')!.id;
     organizationId = uuidv7();
     await services.withOrigin(origin).organizations.createOrganizations([{ id: organizationId, name: 'Scope' }]);
-    await services.withOrigin(origin).organizations.updateOrganization(organizationId, { sectorId: profile.sectorId, countryId: profile.countryId, employeeCount: 700 });
+    await services.withOrigin(origin).organizations.updateOrganization(organizationId, { sectorId: profile.sectorId, countryIds: profile.countryIds, employeeCount: 700 });
   });
 
   it('should read the risk scope\'s Espionage frequency in automatic mode', async () => {
     const id = await create(outcomeId(AttackOutcome_HarvestNowDecryptLater));
     const espionage = await catalogueReadOf(AttackOutcome_Espionage);
 
-    const estimate: { min: number, likely: number, max: number, read: Read & { country: string, sector: string } } = await query('crqIndicators.getAutoTefEstimate', { riskScenarioId: id });
+    const estimate: { min: number, likely: number, max: number, read: Read & { countries: Array<string>, sector: string } } = await query('crqIndicators.getAutoTefEstimate', { riskScenarioId: id });
 
     expect({ low: estimate.min, likely: estimate.likely, high: estimate.max }).toEqual({ low: espionage.low, likely: espionage.likely, high: espionage.high });
-    expect(estimate.read).toMatchObject({ ...espionage, country: 'FR' });
+    expect(estimate.read).toMatchObject({ ...espionage, countries: ['FR'] });
+  });
+
+  it('should read the Espionage frequency of a risk scope operating in two countries as their equal-weight mix', async () => {
+    profile = { ...profile, countryIds: [...profile.countryIds, japanId] };
+    await services.withOrigin(origin).organizations.updateOrganization(organizationId, { countryIds: profile.countryIds });
+    const id = await create(outcomeId(AttackOutcome_HarvestNowDecryptLater));
+    const espionage = await catalogueReadOf(AttackOutcome_Espionage);
+
+    const estimate: { min: number, likely: number, max: number, read: Read & { countries: Array<string> } } = await query('crqIndicators.getAutoTefEstimate', { riskScenarioId: id });
+
+    expect({ low: estimate.min, likely: estimate.likely, high: estimate.max }).toEqual({ low: espionage.low, likely: espionage.likely, high: espionage.high });
+    expect(estimate.read.countries).toHaveLength(2);
   });
 
   it('should say which frequency is suggested and why', async () => {

@@ -20,7 +20,7 @@ afterEach(() => {
 const SCENARIO_ID = '019e0000-0000-7000-8000-0000000000c1';
 const HNDL_ID = '019e0000-0000-7000-8000-0000000000a2';
 const ESPIONAGE_ID = '019e0000-0000-7000-8000-0000000000a1';
-const SCOPE = { id: '019e0000-0000-7000-8000-0000000000b1', name: 'Scope', sectorId: null, countryId: null, employeeCount: null, revenueBand: null };
+const SCOPE = { id: '019e0000-0000-7000-8000-0000000000b1', name: 'Scope', sectorId: null, countryIds: [], employeeCount: null, revenueBand: null };
 
 const CATALOG: TefCatalog = {
   id: 'opencrq-open-data',
@@ -37,10 +37,10 @@ const CATALOG: TefCatalog = {
 
 const READ: TefRead = {
   catalogue: { id: CATALOG.id, version: CATALOG.version },
-  countryIsoAlpha3: null,
+  countryIsoAlpha3s: [],
   sectorName: null,
   sizeSource: 'none',
-  country: '*',
+  countries: ['*'],
   sector: null,
   sizeClasses: [],
   low: 0.01,
