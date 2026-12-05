@@ -408,6 +408,46 @@ describe('the decrypt-later step', () => {
     expect(run([declared(postQuantum, 'L1', 'L1')]).failingFixValues).toEqual([]);
   });
 
+  it('prices enforcing the exchange of a measured control as a run at its top rung, the verdicts held', () => {
+    const measured = { assets: 4, passed: 1, failed: 2 };
+    const offered = run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]);
+    const enforced = run([{ ...declared(postQuantum, 'L3', 'L1'), measured }]);
+
+    expect(offered.topRungValues).toHaveLength(1);
+    const [lever] = offered.topRungValues;
+    expect(lever).toMatchObject({ currentStrengthRung: 'L1', upgradedStrengthRung: 'L3' });
+    expect(lever.aleReduction.mean).toBeGreaterThan(0);
+    expect(lever.aleReduction.mean).toBeCloseTo(offered.ale.mean - enforced.ale.mean, 6);
+    expect(enforced.topRungValues).toEqual([]);
+  });
+
+  it('offers the top rung neither to a control no check measures nor to one declared absent', () => {
+    expect(run([declared(postQuantum, 'L1', 'L1')]).topRungValues).toEqual([]);
+    expect(run([{ ...declared(postQuantum, 'L0', 'L1'), measured: { assets: 2, passed: 0, failed: 2 } }]).topRungValues).toEqual([]);
+  });
+
+  it('prices each shorter lifetime as a run with that lifetime, every control held', () => {
+    const controls = [{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 1, failed: 2 } }];
+    const current = run(controls, tenYears);
+
+    expect(current.retentionValues.map((value) => value.lifetimeYears)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    for (const lifetimeYears of [3, 7]) {
+      const shorter = run(controls, { ...tenYears, sensitivityLifetimeYears: lifetimeYears });
+      const value = current.retentionValues.find((entry) => entry.lifetimeYears === lifetimeYears)!;
+      expect(value.aleReduction.mean).toBeCloseTo(current.ale.mean - shorter.ale.mean, 6);
+    }
+    expect(current.retentionValues[0].aleReduction.mean).toBeGreaterThanOrEqual(current.retentionValues[8].aleReduction.mean);
+  });
+
+  it('prices no lifetime of data sensitive forever past the last arrival the worlds drew', () => {
+    const forever = run([], { harvestYear: 2026, sensitivityLifetimeYears: null });
+    const lifetimes = forever.retentionValues.map((value) => value.lifetimeYears);
+    const longest = lifetimes[lifetimes.length - 1];
+
+    expect(lifetimes[0]).toBe(1);
+    expect(run([], { harvestYear: 2026, sensitivityLifetimeYears: longest + 1 }).ale.mean).toBeCloseTo(forever.ale.mean, 6);
+  });
+
   it('lowers the likelihood by a classical link and never the loss, which those worlds no longer carry', () => {
     const none = run([], { harvestYear: 2026, sensitivityLifetimeYears: 5 });
     const encrypted = run([declared(classical, 'L3', 'L3')], { harvestYear: 2026, sensitivityLifetimeYears: 5 });

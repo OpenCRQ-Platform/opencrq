@@ -484,6 +484,45 @@ export const crqFailingFixWhatIfResults = pgTable('crq_failing_fix_what_if_resul
 defineSecurityPolicies(crqFailingFixWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
+ * A measured control's move to its top strength rung on one run, its coverage and verdicts held.
+ * Written by a run computing the control's levers when the control sat above `L0` and below the top.
+ */
+export const crqTopRungWhatIfResults = pgTable('crq_top_rung_what_if_results', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  controlId: uuid('control_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  currentStrength: text('current_strength').notNull().$type<StrengthRung>(),
+  upgradedStrength: text('upgraded_strength').notNull().$type<StrengthRung>(),
+  aleReductionMean: doublePrecision('ale_reduction_mean'),
+  aleReductionP10: doublePrecision('ale_reduction_p10'),
+  aleReductionP90: doublePrecision('ale_reduction_p90'),
+}, (table) => [
+  unique('crq_top_rung_what_if_results_run_control_uniq').on(table.runId, table.controlId),
+  index('crq_top_rung_what_if_results_control_idx').on(table.controlId),
+]);
+
+defineSecurityPolicies(crqTopRungWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
+ * What one harvest run's ALE drops by when the scenario's data stays sensitive `lifetime_years` after
+ * the harvest instead of its primary assets' lifetime, priced on the run's own worlds. Written by every
+ * priced harvest run, for the lifetimes shorter than its own that can move the figure.
+ */
+export const crqRetentionWhatIfResults = pgTable('crq_retention_what_if_results', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  lifetimeYears: integer('lifetime_years').notNull(),
+  aleReductionMean: doublePrecision('ale_reduction_mean'),
+  aleReductionP10: doublePrecision('ale_reduction_p10'),
+  aleReductionP90: doublePrecision('ale_reduction_p90'),
+}, (table) => [
+  unique('crq_retention_what_if_results_run_lifetime_uniq').on(table.runId, table.lifetimeYears),
+  check('crq_retention_what_if_results_lifetime_ck', sql`${table.lifetimeYears} > 0`),
+]);
+
+defineSecurityPolicies(crqRetentionWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
  * The distribution of one run's annual loss, one row per run, its `id` reusing the run's. The
  * losses are the quantiles at `probabilities`, paired by position, and the levels are stored with
  * them so a row reads alike whatever grid the engine samples on later.

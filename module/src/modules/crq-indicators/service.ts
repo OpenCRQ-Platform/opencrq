@@ -17,13 +17,14 @@ import type {
 } from './types';
 import type { crqIndicatorRunAnnualLosses, CrqReachGapKind, TefFallbackReason } from './schema';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { AssetCategory, AssetSubcategory } from '../supporting-assets/constants';
+import type { AssetCategory, AssetSubcategory, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { SupportingAssetExposure } from '../supporting-assets/schema';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
 import type { AttackRunReachReport } from './attack-run-inputs';
 import type { EngineRunResult } from './engine/engine-run';
 import type { CveGainSource, CveGainState } from './cve-gain-state';
 import type { FailingFixLever } from './failing-fix-lever';
+import type { TopRungLever } from './top-rung-lever';
 import type { CrqRunProfile } from './run-profile';
 import type { EngineRunRows } from './result-fingerprint';
 import type { AnnualLossDistribution } from './engine/annual-loss';
@@ -59,7 +60,7 @@ import { suppliersService } from '../suppliers/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
-import { countMeasuredAssets, MEASURED_CONTROLS, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
+import { countMeasuredAssets, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -72,6 +73,8 @@ import { aggregateTopControls } from './control-aggregation';
 import { actorCveRoutes } from './actor-cve-routes';
 import { cveGainState } from './cve-gain-state';
 import { failingFixAmount, failingFixLever, fixAssetShare } from './failing-fix-lever';
+import { topRungLever } from './top-rung-lever';
+import { comparePriorityMisconfigurations } from './priority-misconfigurations';
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
 import { fingerprintOf } from './run-fingerprint';
 import { resultFingerprintOf } from './result-fingerprint';
@@ -949,6 +952,26 @@ const engineRunRows = (params: {
     aleReductionP90: euros(value.aleReduction.p90),
   }));
 
+  const topRungWhatIfs = result.topRungValues.map((value) => ({
+    id: uuidv7(),
+    runId: params.runId,
+    controlId: value.controlId,
+    currentStrength: value.currentStrengthRung,
+    upgradedStrength: value.upgradedStrengthRung,
+    aleReductionMean: euros(value.aleReduction.mean),
+    aleReductionP10: euros(value.aleReduction.p10),
+    aleReductionP90: euros(value.aleReduction.p90),
+  }));
+
+  const retentionWhatIfs = result.retentionValues.map((value) => ({
+    id: uuidv7(),
+    runId: params.runId,
+    lifetimeYears: value.lifetimeYears,
+    aleReductionMean: euros(value.aleReduction.mean),
+    aleReductionP10: euros(value.aleReduction.p10),
+    aleReductionP90: euros(value.aleReduction.p90),
+  }));
+
   const cveWhatIfs = result.cveValues.map((value) => ({
     id: uuidv7(),
     runId: params.runId,
@@ -989,6 +1012,8 @@ const engineRunRows = (params: {
     budgetReviewAnnualLosses: reviewAnnualLosses,
     controlWhatIfs,
     failingFixWhatIfs,
+    topRungWhatIfs,
+    retentionWhatIfs,
     cveWhatIfs,
     techniqueWhatIfs,
   };
@@ -1006,32 +1031,39 @@ const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerpr
   await repo.insertBudgetReviewResults([...rows.budgetReviewResults], [...rows.budgetReviewAnnualLosses]);
   await repo.insertWhatIfResults([...rows.controlWhatIfs]);
   await repo.insertFailingFixWhatIfResults([...rows.failingFixWhatIfs]);
+  await repo.insertTopRungWhatIfResults([...rows.topRungWhatIfs]);
+  await repo.insertRetentionWhatIfResults([...rows.retentionWhatIfs]);
   await repo.insertCveWhatIfResults([...rows.cveWhatIfs]);
   await repo.insertTechniqueWhatIfResults([...rows.techniqueWhatIfs]);
 };
 
-export interface ScenarioFailingFixLever {
+export interface ScenarioMeasuredLevers {
   riskScenarioId: string,
   controlId: string,
   capabilityExternalId: string,
   controlName: string,
+  /** "Fix every failing asset". */
   lever: FailingFixLever,
-  /** When the run the lever is read from was computed, null when no run computed it. */
+  topRung: TopRungLever,
+  /** When the run the levers are read from was computed, null when no run computed them. */
   computedAt: Date | null,
   /** That run is older than the scenario's latest. */
   olderThanHeadline: boolean,
+  /** The scenario's latest ALE, null with no run or no ALE. */
+  aleMean: number | null,
 }
 
 /**
- * The "fix every failing asset" lever of each measured control on each scenario named, read from the
- * newest run that computed the control's levers, as the other levers are. A scenario gets one entry per
- * measured control, whatever its outcome: one of another outcome reads `not-computed`.
+ * The levers only a measured control has, "fix every failing asset" and the top strength rung, of each
+ * measured control on each scenario named, read from the newest run that computed the control's
+ * levers, as the other levers are. A scenario gets one entry per measured control, whatever its
+ * outcome: one of another outcome reads `not-computed`.
  */
-const failingFixLeversOf = async (
+const measuredLeversOf = async (
   repo: CrqRepo,
   riskScenarioIds: ReadonlyArray<string>,
   capabilityExternalIds: ReadonlyArray<string> = MEASURED_CONTROLS.map((control) => control.capabilityExternalId),
-): Promise<Array<ScenarioFailingFixLever>> => {
+): Promise<Array<ScenarioMeasuredLevers>> => {
   if (riskScenarioIds.length === 0) {
     return [];
   }
@@ -1041,28 +1073,33 @@ const failingFixLeversOf = async (
     repo.findFamilyRunsByScenarioIds('levers', [...riskScenarioIds]),
   ]);
   const { owns, runIds } = familyRunOwnership(leverRuns, 'levers');
-  const [rows, sources] = await Promise.all([
-    repo.findFailingFixWhatIfResultsByRunIds([...runIds], capabilities.map((capability) => capability.id)),
+  const controlIds = capabilities.map((capability) => capability.id);
+  const [rows, topRungRows, sources] = await Promise.all([
+    repo.findFailingFixWhatIfResultsByRunIds([...runIds], controlIds),
+    repo.findTopRungWhatIfResultsByRunIds([...runIds], controlIds),
     repo.findRunSourcesByIds([...runIds]),
   ]);
   const rowOf = new Map(rows.map((row) => [`${row.runId}/${row.controlId}`, row]));
+  const topRungRowOf = new Map(topRungRows.map((row) => [`${row.runId}/${row.controlId}`, row]));
   const sourceById = new Map(sources.map((run) => [run.runId, run]));
-  const latestByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.runId]));
+  const latestByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run]));
   const runsByScenarioId = Map.groupBy(leverRuns, (run) => run.riskScenarioId);
-  return riskScenarioIds.flatMap((riskScenarioId) => capabilities.map((capability): ScenarioFailingFixLever => {
+  return riskScenarioIds.flatMap((riskScenarioId) => capabilities.map((capability): ScenarioMeasuredLevers => {
     const owner = (runsByScenarioId.get(riskScenarioId) ?? []).find((run) => owns(run.runId, capability.id));
     const source = owner === undefined ? undefined : sourceById.get(owner.runId);
+    const key = source === undefined ? null : `${source.runId}/${capability.id}`;
+    const sourceReading = source === undefined ? null : { withoutAle: source.aleMean === null };
+    const latest = latestByScenarioId.get(riskScenarioId);
     return {
       riskScenarioId,
       controlId: capability.id,
       capabilityExternalId: capability.externalId,
       controlName: capability.name,
-      lever: failingFixLever({
-        row: source === undefined ? null : rowOf.get(`${source.runId}/${capability.id}`) ?? null,
-        source: source === undefined ? null : { withoutAle: source.aleMean === null },
-      }),
+      lever: failingFixLever({ row: key === null ? null : rowOf.get(key) ?? null, source: sourceReading }),
+      topRung: topRungLever({ row: key === null ? null : topRungRowOf.get(key) ?? null, source: sourceReading }),
       computedAt: source?.createdAt ?? null,
-      olderThanHeadline: source !== undefined && source.runId !== latestByScenarioId.get(riskScenarioId),
+      olderThanHeadline: source !== undefined && source.runId !== latest?.runId,
+      aleMean: latest?.aleMean ?? null,
     };
   }));
 };
@@ -1104,6 +1141,38 @@ export interface ScenarioMeasuredControl {
   unlinkedCheckedAssetCount: number,
 }
 
+export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
+  rungLabels: Array<{ rung: StrengthRung, label: string }>,
+}
+
+export interface ScenarioRetentionWhatIf {
+  /** The lifetime the scenario's primary assets give today, null for forever. */
+  lifetimeYears: number | null,
+  /** The latest run's ALE, the figure each level is a reduction of. */
+  aleMean: number | null,
+  computedAt: Date | null,
+  /** The shorter lifetimes the latest run priced, shortest first; a shorter one past the last saves nothing. */
+  levels: Array<{ lifetimeYears: number, mean: number | null, p10: number | null, p90: number | null }>,
+}
+
+export interface ScenarioPriorityMisconfiguration {
+  id: string,
+  supportingAssetId: string,
+  name: string | null,
+  derivedName: string | null,
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+  port: number | null,
+  /** The suppliers whose endpoint the asset is: their fix to make. */
+  suppliers: Array<{ id: string, name: string }>,
+  /** The control the check measures, null when it measures none. */
+  controlName: string | null,
+  /** The asset's share of that control's "fix every failing asset" lever. */
+  gain: FailingFixLever,
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
+
 interface EngineDeps {
   riskScenarios: ExtractPublicFromDef<typeof riskScenariosService>,
   organizations: ExtractPublicFromDef<typeof organizationsService>,
@@ -1116,6 +1185,17 @@ interface EngineDeps {
   declaredEstate: ExtractPublicFromDef<typeof declaredEstateService>,
   suppliers: ExtractPublicFromDef<typeof suppliersService>,
 }
+
+const harvestScenarioOf = async (
+  deps: Pick<EngineDeps, 'riskScenarios' | 'attackOutcomes'>, riskScenarioId: string,
+): Promise<{ organizationId: string } | 'unreadable' | 'other-outcome'> => {
+  const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
+  if (!scenario) {
+    return 'unreadable';
+  }
+  const outcome = await deps.attackOutcomes.getAttackOutcome(scenario.attackOutcomeId);
+  return outcome?.terminalTactic === HARVEST_STEP ? { organizationId: scenario.organizationId } : 'other-outcome';
+};
 
 export interface ScenarioPricingPass {
   priced: number,
@@ -1601,7 +1681,7 @@ export const crqIndicatorsService = defineService(
     }
     const scenarioIds = scenarios.map((scenario) => scenario.id);
     const [levers, latestRuns] = await Promise.all([
-      failingFixLeversOf(repo, scenarioIds, measured),
+      measuredLeversOf(repo, scenarioIds, measured),
       repo.findLatestRunsByScenarioIds(scenarioIds),
     ]);
     const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
@@ -1620,6 +1700,98 @@ export const crqIndicatorsService = defineService(
         olderThanHeadline: entry.olderThanHeadline,
       }];
     }).sort((one, other) => failingFixAmount(other.gain) - failingFixAmount(one.gain) || one.name.localeCompare(other.name));
+  },
+
+  /**
+   * The levers only a measured control has, of each control a harvest now, decrypt later scenario
+   * measures, with the catalogue's wording of its rungs. Empty for a scenario of another outcome, null
+   * for one the caller cannot read.
+   */
+  getScenarioMeasuredLevers: async (
+    { repo, deps, eventOrigin }, riskScenarioId: string,
+  ): Promise<Array<ScenarioMeasuredLeversRow> | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable') {
+      return null;
+    }
+    if (scenario === 'other-outcome') {
+      return [];
+    }
+    const [levers, postures] = await Promise.all([
+      measuredLeversOf(repo, [riskScenarioId]),
+      repo.findCapabilityPosturesByExternalIds(
+        MEASURED_CONTROLS.map((control) => control.capabilityExternalId), requireTenantId(eventOrigin), scenario.organizationId,
+      ),
+    ]);
+    return levers.map((entry) => ({
+      ...entry,
+      rungLabels: postures.find((posture) => posture.id === entry.controlId)?.rungLabels ?? [],
+    }));
+  },
+
+  /**
+   * What a shorter lifetime of a harvest now, decrypt later scenario's data would leave of its risk,
+   * read from its latest run, with the lifetime its primary assets give today. Null for a scenario of
+   * another outcome or one the caller cannot read.
+   */
+  getScenarioRetentionWhatIf: async ({ repo, deps }, riskScenarioId: string): Promise<ScenarioRetentionWhatIf | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [lifetimes, latestRuns] = await Promise.all([
+      repo.findScenarioSensitivityLifetimes(riskScenarioId),
+      repo.findLatestRunsByScenarioIds([riskScenarioId]),
+    ]);
+    const latest = latestRuns.at(0);
+    const [levels, sources] = latest === undefined
+      ? [[], []]
+      : await Promise.all([repo.findRetentionWhatIfResultsByRunId(latest.runId), repo.findRunSourcesByIds([latest.runId])]);
+    return {
+      lifetimeYears: sensitivityLifetimeOfScenario(lifetimes),
+      aleMean: latest?.aleMean ?? null,
+      computedAt: sources.at(0)?.createdAt ?? null,
+      levels,
+    };
+  },
+
+  /**
+   * The misconfiguration findings to fix first for a harvest now, decrypt later scenario: those on the
+   * assets carrying its data, a supplier's endpoints included, each with its asset's share of the "fix
+   * every failing asset" lever of the control its check measures, largest first. Null for a scenario of
+   * another outcome or one the caller cannot read.
+   */
+  getScenarioPriorityMisconfigurations: async (
+    { repo, deps }, riskScenarioId: string,
+  ): Promise<{ aleMean: number | null, findings: Array<ScenarioPriorityMisconfiguration> } | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [findings, levers] = await Promise.all([
+      repo.findScenarioCarrierMisconfigurations(riskScenarioId),
+      measuredLeversOf(repo, [riskScenarioId]),
+    ]);
+    const suppliers = await repo.findSuppliersOfEndpoints([...new Set(findings.map((finding) => finding.supportingAssetId))]);
+    const suppliersByAssetId = Map.groupBy(suppliers, (supplier) => supplier.supportingAssetId);
+    const leverByCheck = new Map(levers.flatMap((entry) => {
+      const checkName = measuredCheckOf(entry.capabilityExternalId);
+      return checkName === null ? [] : [[checkName as string, entry] as const];
+    }));
+    return {
+      aleMean: levers.at(0)?.aleMean ?? null,
+      findings: findings.map((finding): ScenarioPriorityMisconfiguration => {
+        const lever = leverByCheck.get(finding.check);
+        return {
+          ...finding,
+          suppliers: (suppliersByAssetId.get(finding.supportingAssetId) ?? []).map((supplier) => ({ id: supplier.supplierId, name: supplier.supplierName })),
+          controlName: lever?.controlName ?? null,
+          gain: lever === undefined ? { state: 'not-computed' } : fixAssetShare(lever.lever),
+          computedAt: lever?.computedAt ?? null,
+          olderThanHeadline: lever?.olderThanHeadline ?? false,
+        };
+      }).sort(comparePriorityMisconfigurations),
+    };
   },
 
   getScenariosPricedAgainstCapabilities: async (

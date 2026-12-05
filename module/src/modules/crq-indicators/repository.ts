@@ -40,7 +40,9 @@ import {
   crqIndicatorRunUnplayableObstacles,
   crqIndicatorTefInputs,
   crqPlanWhatIfResults,
+  crqRetentionWhatIfResults,
   crqTechniqueWhatIfResults,
+  crqTopRungWhatIfResults,
   tefEstimates,
 } from './schema';
 
@@ -1039,6 +1041,54 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
+   * The misconfiguration findings not dismissed on the assets carrying a scenario's data, as
+   * `findScenarioDataCarrierVerdicts` counts them. A check keys one finding per asset, defect and port.
+   */
+  findScenarioCarrierMisconfigurations: async ({ db, views }, riskScenarioId: string) => {
+    const links = views.supportToPrimaryLinks;
+    const evidence = views.assetEvidence;
+    const carriers = db
+      .selectDistinct({ supportingAssetId: links.supportingAssetId })
+      .from(views.riskScenarioPrimaryAssets)
+      .innerJoin(links, eq(links.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId))
+      .where(and(
+        eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId),
+        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
+      ));
+    const rows = await db
+      .select({
+        id: evidence.id,
+        supportingAssetId: evidence.supportingAssetId,
+        name: views.supportingAssets.name,
+        derivedName: views.supportingAssets.derivedName,
+        check: evidence.misconfigurationCheck,
+        kind: evidence.misconfigurationKind,
+        port: evidence.misconfigurationPort,
+      })
+      .from(evidence)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
+      .where(and(
+        inArray(evidence.supportingAssetId, carriers),
+        isNotNull(evidence.misconfigurationKind),
+        ne(evidence.currentState, 'dismissed'),
+      ));
+    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+  },
+
+  /** The suppliers whose endpoints the assets are, by asset. */
+  findSuppliersOfEndpoints: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({ supportingAssetId: views.supplierEndpoints.supportingAssetId, supplierId: views.suppliers.id, supplierName: views.suppliers.name })
+      .from(views.supplierEndpoints)
+      .innerJoin(views.suppliers, eq(views.suppliers.id, views.supplierEndpoints.supplierId))
+      .where(inUuids(views.supplierEndpoints.supportingAssetId, [...supportingAssetIds]))
+      .orderBy(...orderByFolded(views.suppliers.nameFolded, views.suppliers.name, false), asc(views.suppliers.id));
+  },
+
+  /**
    * The harvest now, decrypt later scenarios whose data an asset carries: those naming a primary asset
    * the asset is linked to as transmitting or storing it, as `findScenarioDataCarrierVerdicts` counts it.
    */
@@ -1362,6 +1412,48 @@ export const crqIndicatorsRepository = defineRepository({
       })
       .from(rows)
       .where(and(inArray(rows.runId, runIds), inArray(rows.controlId, controlIds)));
+  },
+
+  insertTopRungWhatIfResults: ({ db }, values: Array<typeof crqTopRungWhatIfResults.$inferInsert>) => {
+    if (values.length === 0) {
+      return Promise.resolve();
+    }
+    return db.insert(crqTopRungWhatIfResults).values(values);
+  },
+
+  findTopRungWhatIfResultsByRunIds: async ({ db, views }, runIds: Array<string>, controlIds: Array<string>) => {
+    if (runIds.length === 0 || controlIds.length === 0) {
+      return [];
+    }
+    const rows = views.crqTopRungWhatIfResults;
+    return db
+      .select({
+        runId: rows.runId,
+        controlId: rows.controlId,
+        currentStrength: rows.currentStrength,
+        upgradedStrength: rows.upgradedStrength,
+        mean: rows.aleReductionMean,
+        p10: rows.aleReductionP10,
+        p90: rows.aleReductionP90,
+      })
+      .from(rows)
+      .where(and(inArray(rows.runId, runIds), inArray(rows.controlId, controlIds)));
+  },
+
+  insertRetentionWhatIfResults: ({ db }, values: Array<typeof crqRetentionWhatIfResults.$inferInsert>) => {
+    if (values.length === 0) {
+      return Promise.resolve();
+    }
+    return db.insert(crqRetentionWhatIfResults).values(values);
+  },
+
+  findRetentionWhatIfResultsByRunId: async ({ db, views }, runId: string) => {
+    const rows = views.crqRetentionWhatIfResults;
+    return db
+      .select({ lifetimeYears: rows.lifetimeYears, mean: rows.aleReductionMean, p10: rows.aleReductionP10, p90: rows.aleReductionP90 })
+      .from(rows)
+      .where(eq(rows.runId, runId))
+      .orderBy(asc(rows.lifetimeYears));
   },
 
   findWhatIfResultsByRunIds: async ({ db, views }, runIds: Array<string>) => {

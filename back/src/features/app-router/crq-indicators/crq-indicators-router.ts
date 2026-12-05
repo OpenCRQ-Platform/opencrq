@@ -9,6 +9,8 @@ import {
   cvesRunProfile,
   JOB_CATALOGUE,
   leversRunProfile,
+  MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_KIND_VALUES,
   OPENAEV_CHECK_NAMES,
   REVENUE_BAND_VALUES,
   STRENGTH_RUNGS,
@@ -309,6 +311,63 @@ const FixAssetScenarioGainSchema = z.object({
   olderThanHeadline: z.boolean(),
 });
 
+const TopRungLeverSchema = z.discriminatedUnion('state', [
+  z.object({
+    state: z.literal('amount'),
+    currentStrength: z.enum(STRENGTH_RUNGS),
+    upgradedStrength: z.enum(STRENGTH_RUNGS),
+    mean: z.number(),
+    p10: z.number().nullable(),
+    p90: z.number().nullable(),
+  }),
+  z.object({ state: z.literal('zero'), currentStrength: z.enum(STRENGTH_RUNGS), upgradedStrength: z.enum(STRENGTH_RUNGS) }),
+  z.object({ state: z.literal('not-offered') }),
+  z.object({ state: z.literal('no-ale') }),
+  z.object({ state: z.literal('not-computed') }),
+]);
+
+const ScenarioMeasuredLeversSchema = z.object({
+  controlId: z.uuid(),
+  capabilityExternalId: z.string(),
+  controlName: z.string(),
+  lever: FailingFixLeverSchema,
+  topRung: TopRungLeverSchema,
+  computedAt: z.date().nullable(),
+  olderThanHeadline: z.boolean(),
+  aleMean: z.number().nullable(),
+  rungLabels: z.array(z.object({ rung: z.enum(STRENGTH_RUNGS), label: z.string() })),
+});
+
+const ScenarioRetentionWhatIfSchema = z.object({
+  lifetimeYears: z.number().int().nullable(),
+  aleMean: z.number().nullable(),
+  computedAt: z.date().nullable(),
+  levels: z.array(z.object({
+    lifetimeYears: z.number().int(),
+    mean: z.number().nullable(),
+    p10: z.number().nullable(),
+    p90: z.number().nullable(),
+  })),
+});
+
+const ScenarioPriorityMisconfigurationsSchema = z.object({
+  aleMean: z.number().nullable(),
+  findings: z.array(z.object({
+    id: z.uuid(),
+    supportingAssetId: z.uuid(),
+    name: z.string().nullable(),
+    derivedName: z.string().nullable(),
+    check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+    kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+    port: z.number().int().nullable(),
+    suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    controlName: z.string().nullable(),
+    gain: FailingFixLeverSchema,
+    computedAt: z.date().nullable(),
+    olderThanHeadline: z.boolean(),
+  })),
+});
+
 const CheckedAssetSchema = z.object({
   supportingAssetId: z.uuid(),
   name: z.string().nullable(),
@@ -381,6 +440,28 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return measured;
     }),
+  // bounded-by: the catalogue's measured controls, one entry each
+  getScenarioMeasuredLevers: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.array(ScenarioMeasuredLeversSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const levers = await services.withOrigin(origin).crqIndicators.getScenarioMeasuredLevers(input.riskScenarioId);
+      if (levers === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return levers;
+    }),
+  getScenarioRetentionWhatIf: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(ScenarioRetentionWhatIfSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getScenarioRetentionWhatIf(input.riskScenarioId)),
+  // bounded-by: the misconfiguration findings on the assets carrying one scenario's data
+  getScenarioPriorityMisconfigurations: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(ScenarioPriorityMisconfigurationsSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getScenarioPriorityMisconfigurations(input.riskScenarioId)),
   // The run in flight, if any. Read from the server so every Run control of the scenario agrees on
   // it — a second window, a reload and the page's two buttons included.
   getActiveSimulation: procedure

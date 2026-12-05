@@ -14,6 +14,7 @@ import type {
 } from './attack-run-law';
 import type { AttackRunControlDeclaration, AttackRunWorlds, ControlLever, ControlTarget, ControlWorldColumns, PertRange } from './attack-run-worlds';
 import type { CoverageBucket, StrengthRung } from '../../controls/capability/constants';
+import { STRENGTH_RUNGS } from '../../controls/capability/constants';
 import type { AttackRunControlState, AttackRunOutcomes, PreparedWorld } from './attack-run-evaluation';
 import type { AnnualLossDistribution } from './annual-loss';
 import type { AttackPathShares } from './attack-paths-mix';
@@ -39,7 +40,7 @@ import { ANNUAL_LOSS_YEARS_PER_WORLD, sampleAnnualLosses } from './annual-loss';
 import { pertQuantile } from './distributions';
 import { pricedFraction } from './priced-fraction';
 import { createPrng, deriveSeed } from './prng';
-import { decryptedWhileSensitive } from './decrypt-later';
+import { decryptedWhileSensitive, retentionSavingsOf, shorterLifetimesOf } from './decrypt-later';
 
 /**
  * Relative band around zero where a flaw's what-if counts for exactly 0. The flaw's own law sums
@@ -264,6 +265,23 @@ export interface AttackRunFailingFixValue {
   readonly aleReduction: AttackRunSpread,
 }
 
+/**
+ * A measured control's move to its top strength rung, its coverage and the verdicts it reads held:
+ * for the post-quantum control, from a hybrid exchange offered to one enforced.
+ */
+export interface AttackRunTopRungValue {
+  readonly controlId: string,
+  readonly currentStrengthRung: StrengthRung,
+  readonly upgradedStrengthRung: StrengthRung,
+  readonly aleReduction: AttackRunSpread,
+}
+
+/** What a harvest's worlds lose when its data stays sensitive `lifetimeYears` after the harvest, every control held. */
+export interface AttackRunRetentionValue {
+  readonly lifetimeYears: number,
+  readonly aleReduction: AttackRunSpread,
+}
+
 export interface AttackRunPlanValue {
   readonly planId: string,
   /** `ALE(declared) - ALE(the whole plan in place)`, world by world, on the run's own worlds. */
@@ -355,6 +373,10 @@ export interface EngineRunResult {
   readonly controlValues: ReadonlyArray<AttackRunControlValue>,
   /** One per measured control of `controlValues` with a failing asset. */
   readonly failingFixValues: ReadonlyArray<AttackRunFailingFixValue>,
+  /** One per measured control of `controlValues` above `L0` and below the top rung. */
+  readonly topRungValues: ReadonlyArray<AttackRunTopRungValue>,
+  /** One per lifetime `shorterLifetimesOf` gives, for a priced harvest; none otherwise. */
+  readonly retentionValues: ReadonlyArray<AttackRunRetentionValue>,
   readonly planValues: ReadonlyArray<AttackRunPlanValue>,
   readonly basketDifferenceValues: ReadonlyArray<AttackRunBasketDifferenceValue>,
   /** One per basket `annualLossBaskets` names, in its order. */
@@ -363,6 +385,8 @@ export interface EngineRunResult {
   /** One per priced CVE of the door, in the door's order, then one per floor-only CVE. */
   readonly cveValues: ReadonlyArray<AttackRunCveValue>,
 }
+
+const TOP_STRENGTH_RUNG: StrengthRung = STRENGTH_RUNGS[STRENGTH_RUNGS.length - 1];
 
 const UPGRADED_COVERAGE: ControlLever = { strength: 'declared', coverage: 'upgraded' };
 const UPGRADED_STRENGTH: ControlLever = { strength: 'upgraded', coverage: 'declared' };
@@ -693,6 +717,10 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
     const fixed = withFailingFixed(control.measured);
     return { strengthRung: measuredStrengthRung(fixed, control.strengthRung), coverageBucket: control.coverageBucket, measured: fixed };
   });
+  const topRungTargets = inputs.controls.map((control): ControlTarget | null =>
+    (control.measured === undefined || control.strengthRung === 'L0' || control.strengthRung === TOP_STRENGTH_RUNG
+      ? null
+      : { strengthRung: TOP_STRENGTH_RUNG, coverageBucket: control.coverageBucket }));
 
   const lefSeries = new Float64Array(worldCount);
   const eventRates = eventRatesOf(worldCount);
@@ -705,6 +733,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
     deploy: new Float64Array(worldCount),
   }));
   const failingFixSeries = failingFixTargets.map((target) => (target === null ? null : new Float64Array(worldCount)));
+  const topRungSeries = topRungTargets.map((target) => (target === null ? null : new Float64Array(worldCount)));
   /** The whole posture of one plan or basket, priced per world and summed over the mixture like `aleSeries`. */
   const planSeries = postures.map(() => new Float64Array(worldCount));
   const basketIndexById = new Map(baskets.map((basket, index) => [basket.basketId, plans.length + index]));
@@ -785,6 +814,11 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
         const failingFixSaving = failingFixSeries[controlIndex];
         if (failingFix !== null && failingFixSaving !== null) {
           failingFixSaving[world] += savingAt(targetStateAt(columnsOf, failingFix));
+        }
+        const topRung = topRungTargets[controlIndex];
+        const topRungSaving = topRungSeries[controlIndex];
+        if (topRung !== null && topRungSaving !== null) {
+          topRungSaving[world] += savingAt(targetStateAt(columnsOf, topRung));
         }
         yield;
       }
@@ -1000,6 +1034,18 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
           ? [{ controlId: control.controlId, failingAssets: control.measured.failed, aleReduction: spreadOf(series) }]
           : [];
       }),
+      topRungValues: inputs.controls.flatMap((control, controlIndex) => {
+        const series = topRungSeries[controlIndex];
+        return leverPriced[controlIndex] && series !== null
+          ? [{ controlId: control.controlId, currentStrengthRung: control.strengthRung, upgradedStrengthRung: TOP_STRENGTH_RUNG, aleReduction: spreadOf(series) }]
+          : [];
+      }),
+      retentionValues: decryptLater === undefined || !evaluatesWhatIfs
+        ? []
+        : shorterLifetimesOf(decryptLater, columns.decryptionArrivalYear).map((lifetimeYears) => ({
+          lifetimeYears,
+          aleReduction: spreadOf(retentionSavingsOf(decryptLater, lifetimeYears, aleSeries, columns.decryptionArrivalYear)),
+        })),
       planValues: plans.map((plan, planIndex) => ({
         planId: plan.planId,
         aleReduction: spreadOf(planSavingsOf(planIndex)),
