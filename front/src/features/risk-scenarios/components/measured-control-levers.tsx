@@ -21,7 +21,6 @@ interface LeverRow {
   id: string,
   label: string,
   gain: { mean: number, p10: number | null, p90: number | null } | null,
-  /** Why the gain is not an amount, when it is not. */
   reason: ReactElement | null,
 }
 
