@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mitreTechniquesData } from '../../mitre-attack/data';
-import * as outcomeIds from './attack-outcomes-ids';
 import { TEF_OUTCOME_BY_KEY } from '../../tef-catalog/catalogue-constants';
 import { deriveSeedId } from '../../../seed-ids';
+import * as outcomeIds from './attack-outcomes-ids';
 import { ATTACK_OUTCOMES, harvestTechniquesOf, terminalStepKeyOf } from './attack-outcomes-data';
 import { borrowedFrequencyOf, frequencyCatalogOutcomeId } from './attack-outcomes-seed';
 
