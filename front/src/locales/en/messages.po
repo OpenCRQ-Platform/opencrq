@@ -4798,6 +4798,10 @@ msgstr "Data entrusted by others"
 msgid "Data it carries"
 msgstr "Data it carries"
 
+msgctxt "short column header"
+msgid "Data it carries"
+msgstr "Data it carries"
+
 msgid "Data it receives or stores"
 msgstr "Data it receives or stores"
 
@@ -9783,6 +9787,10 @@ msgstr "Open in OpenCTI"
 msgid "Open its page"
 msgstr "Open its page"
 
+msgid "Open misconfigurations"
+msgstr "Open misconfigurations"
+
+msgctxt "short column header"
 msgid "Open misconfigurations"
 msgstr "Open misconfigurations"
 

@@ -70,6 +70,8 @@ interface EndpointsCardProps {
  * (796 px), so it never scrolls sideways (Design standards s.3); wider screens share the room out.
  * The verdict column is sized to its whole header ("Post-quantum TLS check"): the DataTable header
  * label wrapper does not shrink, so a header wider than its column is clipped, not cut with an ellipsis.
+ * The misconfigurations and data headers therefore draw a short label that fits its column at 1080 in
+ * every locale, the full wording in the header tooltip.
  */
 const ENDPOINT_COLUMN_SIZES = { name: 116, category: 90, verdict: 180, misconfigurations: 150, data: 150, source: 110 } as const;
 
@@ -117,14 +119,14 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
     },
     {
       id: 'misconfigurations',
-      header: () => <CutText value={t`Open misconfigurations`} />,
+      header: () => <CutText value={t`Open misconfigurations`}>{t({ message: 'Open misconfigurations', context: 'short column header' })}</CutText>,
       size: ENDPOINT_COLUMN_SIZES.misconfigurations,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointMisconfigurationsCell endpoint={postQuantumById.get(row.original.id)} />,
     },
     {
       id: 'data',
-      header: () => <CutText value={t`Data it transmits or stores`} />,
+      header: () => <CutText value={t`Data it transmits or stores`}>{t({ message: 'Data it carries', context: 'short column header' })}</CutText>,
       size: ENDPOINT_COLUMN_SIZES.data,
       enableSorting: false,
       accessorFn: (row) => row.dataLinks.map((link) => link.primaryAssetName).join(', '),

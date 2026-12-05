@@ -4798,11 +4798,15 @@ msgstr "Données confiées par des tiers"
 msgid "Data it carries"
 msgstr "Données qu'il porte"
 
+msgctxt "short column header"
+msgid "Data it carries"
+msgstr "Données portées"
+
 msgid "Data it receives or stores"
 msgstr "Données qu'il reçoit ou stocke"
 
 msgid "Data it transmits or stores"
-msgstr "Données qu'il transmet ou stocke"
+msgstr "Données qu’il transmet ou stocke"
 
 msgid "Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
 msgstr "Les données envoyées à un fournisseur quittent votre périmètre. Enregistrez le fournisseur, choisissez ses endpoints parmi les actifs qu'OpenAEV teste, et voyez quelles données lui parviennent."
@@ -9785,6 +9789,10 @@ msgstr "Ouvrir la fiche"
 
 msgid "Open misconfigurations"
 msgstr "Mauvaises configurations ouvertes"
+
+msgctxt "short column header"
+msgid "Open misconfigurations"
+msgstr "Mauvais réglages"
 
 msgid "Open Parameters"
 msgstr "Ouvrir Paramètres"
