@@ -1,14 +1,15 @@
 import { Paper, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { ApexOptions } from 'apexcharts';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { BuildFigure, BuildMove, BuildMoveLine, RiskPoint, WithoutBuildGap } from '../budget-review-utils';
+import type { TimeSeries, TimeSeriesMark, TimeSeriesRange, TimeSeriesXLine } from '../../../components/shared/time-series-chart';
 import { MetricInfo } from '../../../components/shared';
-import { ApexChart } from '../../../components/shared/apex-chart';
-import { buildChartTooltip, buildTimelineChartOptions, chartSeriesColors, chartVerdictColor } from '../../../components/shared/chart-utils';
+import { ChartTooltip, chartTooltipDay } from '../../../components/shared/chart-tooltip';
+import { chartSeriesColors, chartVerdictColor } from '../../../components/shared/chart-utils';
+import { TimeSeriesChart } from '../../../components/shared/time-series-chart';
 import { useTRPC } from '../../../lib';
 import { useTheme } from '../../../providers';
 import { formatDate } from '../../../utils';
@@ -25,10 +26,6 @@ import {
   withoutBuildGap,
 } from '../budget-review-utils';
 
-type ChartAnnotations = NonNullable<ApexOptions['annotations']>;
-type PointAnnotations = NonNullable<ChartAnnotations['points']>[number];
-type XAxisAnnotations = NonNullable<ChartAnnotations['xaxis']>[number];
-
 const CHART_HEIGHT = 260;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
@@ -38,20 +35,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const GAP_LAYOUT = { bracketFrom: 8, bracketTo: 16, labels: 24, end: 8, titleCharPx: 7.5, noteCharPx: 5.5 };
 /** Hundredths of the period drawn right of the last day when no bracket needs the room. */
 const PLAIN_MARGIN = 3;
-/** The plot is the chart's measured width less its y axis, a common width until it is measured. */
-const PLOT_LAYOUT = { yAxisPx: 64, defaultPx: 720 };
+/** The plot is the chart's measured width less its y axis and right margin, a common width until it is measured. */
+const PLOT_LAYOUT = { axesPx: 76, defaultPx: 720 };
 const VALUE_LABEL_SIZE = 12;
 /** The move labels stack upward from just above the approximation label, their width guessed from a generous glyph width. */
 const MOVE_LABEL_LAYOUT = { baseOffsetY: -18, rowHeight: 14, charPx: 6.5, gapPx: 12 };
-/**
- * The marker groups of the p10 to p90 band and of the bracket, series 2 and 3: drawings carried as
- * series, which ApexCharts would give a hover dot like any data with no option to spare them.
- */
-const DRAWING_MARKERS = [2, 3].map((index) => `.apexcharts-series-markers-wrap[data\\:realIndex='${index}']`).join(', ');
-// eslint-disable-next-line lingui/no-unlocalized-strings -- CSS selector, not copy
-const ALE_LINE = '.apexcharts-series[data\\:realIndex="0"] path';
 
-/** ApexCharts takes no opacity per line series, so a translucent one is given an `rgba()` colour. */
+/** A translucent series colour: the p10 to p90 band is a wide line drawn see-through. */
 const withAlpha = (hex: string, alpha: number): string => {
   const value = Number.parseInt(hex.slice(1), 16);
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS colour expression, not copy
@@ -73,18 +63,12 @@ const pointLabel = (
   y: number,
   text: string,
   { color, textAnchor, offsetX = 0, offsetY = 0, fontSize = VALUE_LABEL_SIZE, fontWeight = 500, marker = 0 }: LabelOptions,
-): PointAnnotations => ({
+): TimeSeriesMark => ({
   x,
   y,
-  marker: { size: marker, fillColor: color, strokeColor: color, strokeWidth: 0 },
-  label: {
-    text,
-    textAnchor,
-    offsetX,
-    offsetY,
-    borderWidth: 0,
-    style: { background: 'transparent', color, fontSize: `${fontSize}px`, fontWeight, padding: { left: 0, right: 0, top: 0, bottom: 0 } },
-  },
+  color,
+  marker,
+  label: { text, textAnchor, offsetX, offsetY, fontSize, fontWeight },
 });
 
 const approximationLabel = (pricedAt: Date, periodEnd: string): string => {
@@ -139,21 +123,6 @@ const RiskChart: FunctionComponent<RiskChartProps> = ({ points, gap, moves, peri
       }
     };
   }, []);
-  /*
-   * Both events fire once the tooltip has drawn its dots. The months right of the curve's end lie
-   * past the period, under the bracket's labels, and ApexCharts' time axis takes no label formatter.
-   */
-  const tidyDrawing = (): void => {
-    const chart = chartRef.current;
-    chart?.querySelectorAll(DRAWING_MARKERS).forEach((group) => group.remove());
-    const end = chart?.querySelector(ALE_LINE)?.getBoundingClientRect().right;
-    if (chart === null || end === undefined) {
-      return;
-    }
-    chart.querySelectorAll<SVGTextElement>('.apexcharts-xaxis-label').forEach((label) => {
-      label.style.visibility = label.getBoundingClientRect().left > end ? 'hidden' : '';
-    });
-  };
   const [lineColor] = chartSeriesColors(effectiveTheme);
   const counterfactualColor = chartVerdictColor(effectiveTheme, 'bad');
   const mutedColor = chartVerdictColor(effectiveTheme, 'neutral');
@@ -163,7 +132,7 @@ const RiskChart: FunctionComponent<RiskChartProps> = ({ points, gap, moves, peri
   const firstX = dayTimestamp(first.date);
   const lastX = dayTimestamp(last.date);
   const spanMs = Math.max(lastX - xMin, 30 * DAY_MS);
-  const plotPx = chartWidth > 0 ? chartWidth - PLOT_LAYOUT.yAxisPx : PLOT_LAYOUT.defaultPx;
+  const plotPx = chartWidth > 0 ? chartWidth - PLOT_LAYOUT.axesPx : PLOT_LAYOUT.defaultPx;
   // A gap that raises the exposure puts the scope without the work under the curve's end, and the labels swap sides.
   const falls = gap === null || gap.reduction > 0;
   const arrow = falls ? '↓' : '↑';
@@ -185,9 +154,8 @@ const RiskChart: FunctionComponent<RiskChartProps> = ({ points, gap, moves, peri
   const xMax = lastX + marginMs;
 
   /*
-   * A series holds only its own days, never null padding: on series of unequal dates ApexCharts
-   * drops the null values but not their dates before pairing them, which shears the hover onto
-   * the wrong day. So the tooltip reads its point from the series it hit, by that series' index.
+   * A series holds only its own days, never null padding, and the chart reports the hovered point
+   * by its index in the series it hit: the tooltip reads its point from that series.
    */
   const pointsBySeries = [points, points.filter((point) => point.without !== null)];
   // A move day the curve has no point on shows on the next point it has.
@@ -195,92 +163,86 @@ const RiskChart: FunctionComponent<RiskChartProps> = ({ points, gap, moves, peri
     const after = series[index - 1]?.date ?? '';
     return moves.flatMap(({ date, lines }) => (date > after && date <= series[index].date ? lines : []));
   };
-
-  const base = buildTimelineChartOptions({
-    mode: effectiveTheme,
-    yFormatter: formatDollar,
-    xLabelFormat: 'MMM',
-    xMin,
-    xMax,
-    customTooltip: ({ dataPointIndex, seriesIndex }) => {
-      const series = pointsBySeries[seriesIndex];
-      const point = series?.[dataPointIndex] ?? last;
-      const { without } = point;
-      const moved = series?.[dataPointIndex] === undefined ? [] : movedBy(series, dataPointIndex);
-      return buildChartTooltip({
-        timestamp: dayTimestamp(point.date),
-        rows: [
+  const tooltip = ({ dataPointIndex, seriesIndex }: { dataPointIndex: number, seriesIndex: number }) => {
+    const series = pointsBySeries[seriesIndex];
+    const point = series?.[dataPointIndex] ?? last;
+    const { without } = point;
+    const moved = series?.[dataPointIndex] === undefined ? [] : movedBy(series, dataPointIndex);
+    return (
+      <ChartTooltip
+        heading={chartTooltipDay(dayTimestamp(point.date))}
+        caps
+        rows={[
           { label: t`Simulated ALE`, value: formatDollar(point.ale), strong: without === null },
           ...(without === null
             ? []
             : [{ label: t`Without the period's work`, value: formatDollar(without), strong: true }]),
           ...moved.map((line) => ({ label: line.finished ? t`Build line finished` : t`Build work`, value: moveValue(line) })),
-        ],
-      });
-    },
-  });
+        ]}
+      />
+    );
+  };
 
-  const valueLabels: Array<PointAnnotations> = [
+  const valueLabels: Array<TimeSeriesMark> = [
     pointLabel(firstX, first.ale, formatDollar(first.ale), { color: lineColor, textAnchor: 'start', offsetX: 6, marker: 4 }),
     ...(points.length > 1
       ? [pointLabel(lastX, last.ale, formatDollar(last.ale), { color: lineColor, textAnchor: 'end', offsetX: -8, offsetY: falls ? 30 : 0, marker: 4 })]
       : []),
   ];
-  const aleSeries = { name: t`Simulated ALE`, type: 'line', data: points.map((point) => [dayTimestamp(point.date), point.ale]) };
+  const aleSeries: TimeSeries = {
+    kind: 'line',
+    name: t`Simulated ALE`,
+    data: points.map((point) => ({ x: dayTimestamp(point.date), y: point.ale })),
+    color: lineColor,
+    width: 2.5,
+  };
+  const chartProps = {
+    height: CHART_HEIGHT,
+    ariaLabel: t`Risk over the period`,
+    yFormatter: formatDollar,
+     
+    xTickFormat: { month: 'short' } as const,
+    xMin,
+    xMax,
+    yMin: 0,
+    // The months right of the curve's end lie past the period, under the bracket's labels.
+    xTicksUntil: lastX,
+    tooltip,
+  };
 
   if (gap === null) {
     return (
       <div ref={chartRef}>
-        <ApexChart
-          type="line"
-          height={CHART_HEIGHT}
-          width="100%"
-          options={{ ...base, colors: [lineColor], annotations: { points: valueLabels } }}
-          series={[aleSeries]}
-        />
+        <TimeSeriesChart {...chartProps} series={[aleSeries]} marks={valueLabels} />
       </div>
     );
   }
 
   const [, withoutPoints] = pointsBySeries;
-  const zone: Array<XAxisAnnotations> = approximatedOn === null
+  const zone: Array<TimeSeriesRange> = approximatedOn === null
     ? []
     : [{
-      x: xMin,
-      x2: lastX,
-      fillColor: 'transparent',
+      from: xMin,
+      to: lastX,
+      fill: 'transparent',
       opacity: 0,
-      borderColor: 'transparent',
-      label: {
-        text: approximationLabel(approximatedOn, periodEnd),
-        orientation: 'horizontal',
-        position: 'bottom',
-        textAnchor: 'start',
-        offsetX: 4,
-        borderWidth: 0,
-        style: { background: 'transparent', color: mutedColor, fontSize: '11px' },
-      },
+      label: { text: approximationLabel(approximatedOn, periodEnd), color: mutedColor },
     }];
   const moveRows = labelRows(moves.map(({ date, lines }) => ({
     start: dayTimestamp(date),
     width: (moveLabel(lines).length * MOVE_LABEL_LAYOUT.charPx + MOVE_LABEL_LAYOUT.gapPx) * msPerPx,
   })));
-  const moveMarkers: Array<XAxisAnnotations> = moves.map(({ date, lines }, index) => ({
+  const moveMarkers: Array<TimeSeriesXLine> = moves.map(({ date, lines }, index) => ({
     x: dayTimestamp(date),
-    borderColor: mutedColor,
-    strokeDashArray: 3,
+    color: mutedColor,
+    dash: 3,
     label: {
       text: moveLabel(lines),
-      orientation: 'horizontal',
-      position: 'bottom',
-      textAnchor: 'start',
-      offsetX: 4,
+      color: mutedColor,
       offsetY: MOVE_LABEL_LAYOUT.baseOffsetY - moveRows[index] * MOVE_LABEL_LAYOUT.rowHeight,
-      borderWidth: 0,
-      style: { background: 'transparent', color: mutedColor, fontSize: '11px' },
     },
   }));
-  const moveDots = moves.flatMap(({ date }): Array<PointAnnotations> => {
+  const moveDots = moves.flatMap(({ date }): Array<TimeSeriesMark> => {
     const without = withoutPoints.find((point) => point.date >= date)?.without ?? null;
     return without === null ? [] : [pointLabel(dayTimestamp(date), without, '', { color: mutedColor, textAnchor: 'start', marker: 3 })];
   });
@@ -292,62 +254,73 @@ const RiskChart: FunctionComponent<RiskChartProps> = ({ points, gap, moves, peri
   const middle = (gap.current + gap.without) / 2;
   const withoutSpread = gap.withoutSpread;
 
-  const options = {
-    ...base,
-    colors: [lineColor, counterfactualColor, withAlpha(counterfactualColor, 0.18), gapColor],
-    stroke: { curve: 'straight' as const, width: [2.5, 2, 12, 1.5], dashArray: [0, 5, 0, 3] },
-    chart: { ...base.chart, events: { ...base.chart?.events, mounted: tidyDrawing, updated: tidyDrawing } },
-    annotations: {
-      xaxis: [...zone, ...moveMarkers],
-      points: [
-        ...valueLabels,
-        ...moveDots,
-        pointLabel(lastX, gap.without, formatDollar(gap.without), {
-          color: counterfactualColor,
-          ...pointLabelSide(lastX, xMin),
-          offsetY: falls ? 0 : 30,
-          marker: 4,
-        }),
-        pointLabel(labelX, middle, gapTitle, {
-          color: gapColor,
-          textAnchor: 'start',
-          offsetY: -6,
-          fontSize: 14,
-          fontWeight: 600,
-        }),
-        pointLabel(labelX, middle, gapNote, {
-          color: mutedColor,
-          textAnchor: 'start',
-          offsetY: 9,
-          fontSize: 11,
-          fontWeight: 400,
-        }),
-        ...(gapSpread === null
-          ? []
-          : [pointLabel(labelX, middle, gapSpread, { color: mutedColor, textAnchor: 'start', offsetY: 23, fontSize: 11, fontWeight: 400 })]),
-      ],
-    },
-  };
+  const marks: Array<TimeSeriesMark> = [
+    ...valueLabels,
+    ...moveDots,
+    pointLabel(lastX, gap.without, formatDollar(gap.without), {
+      color: counterfactualColor,
+      ...pointLabelSide(lastX, xMin),
+      offsetY: falls ? 0 : 30,
+      marker: 4,
+    }),
+    pointLabel(labelX, middle, gapTitle, {
+      color: gapColor,
+      textAnchor: 'start',
+      offsetY: -6,
+      fontSize: 14,
+      fontWeight: 600,
+    }),
+    pointLabel(labelX, middle, gapNote, {
+      color: mutedColor,
+      textAnchor: 'start',
+      offsetY: 9,
+      fontSize: 11,
+      fontWeight: 400,
+    }),
+    ...(gapSpread === null
+      ? []
+      : [pointLabel(labelX, middle, gapSpread, { color: mutedColor, textAnchor: 'start', offsetY: 23, fontSize: 11, fontWeight: 400 })]),
+  ];
 
   return (
     <div ref={chartRef}>
-      <ApexChart
-        type="line"
-        height={CHART_HEIGHT}
-        width="100%"
-        options={options}
+      <TimeSeriesChart
+        {...chartProps}
+        ranges={zone}
+        xLines={moveMarkers}
+        marks={marks}
         series={[
           aleSeries,
-          { name: t`Without the period's work`, type: 'line', data: withoutPoints.map((point): [number, number | null] => [dayTimestamp(point.date), point.without]) },
           {
+            kind: 'line',
+            name: t`Without the period's work`,
+            data: withoutPoints.flatMap((point) => (point.without === null ? [] : [{ x: dayTimestamp(point.date), y: point.without }])),
+            color: counterfactualColor,
+            width: 2,
+            dash: 5,
+          },
+          // Drawings carried as series: no hover dot and no tooltip of their own.
+          {
+            kind: 'line',
             name: t`Without the period's work, p10 to p90`,
-            type: 'line',
-            data: withoutSpread === null ? [] : [[lastX, withoutSpread.low], [lastX, withoutSpread.high]],
+            data: withoutSpread === null ? [] : [{ x: lastX, y: withoutSpread.low }, { x: lastX, y: withoutSpread.high }],
+            color: withAlpha(counterfactualColor, 0.18),
+            width: 12,
+            inert: true,
           },
           {
+            kind: 'line',
             name: t`Build work of the period`,
-            type: 'line',
-            data: [[bracketFrom, gap.current], [bracketTo, gap.current], [bracketTo, gap.without], [bracketFrom, gap.without]],
+            data: [
+              { x: bracketFrom, y: gap.current },
+              { x: bracketTo, y: gap.current },
+              { x: bracketTo, y: gap.without },
+              { x: bracketFrom, y: gap.without },
+            ],
+            color: gapColor,
+            width: 1.5,
+            dash: 3,
+            inert: true,
           },
         ]}
       />

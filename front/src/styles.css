@@ -171,20 +171,6 @@
   }
 }
 
-/*
- * ApexCharts 4 appends its own stylesheet to <head> after ours, hence the `.apexcharts-canvas`
- * ancestor to outrank it. Its dark tooltip is translucent, which shows the curve through the text,
- * so it takes the surface of the design system's tooltip (its `bg-tooltip` utility).
- */
-.apexcharts-canvas .apexcharts-tooltip.apexcharts-theme-dark {
-  background: var(--border-elevation-subtle);
-}
-
-/* ApexCharts 4 sets a bolder weight, as an SVG attribute, on each month or year boundary of a time axis. */
-.apexcharts-xaxis-label {
-  font-weight: 400;
-}
-
 .data-table-pending-host tbody {
   transition: opacity 150ms ease;
 }

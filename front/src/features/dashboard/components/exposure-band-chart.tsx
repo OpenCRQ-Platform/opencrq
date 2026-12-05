@@ -1,11 +1,14 @@
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { BandChartSeries } from '../exposure-band-utils';
-import { ApexChart } from '../../../components/shared/apex-chart';
 import { bandAxisWindow, buildForecastSegment } from '../exposure-band-utils';
-import { buildTimelineChartOptions } from '../../../components/shared/chart-utils';
+import { chartForecastZone, chartSeriesColors, chartVerdictColor } from '../../../components/shared/chart-utils';
+import { TimeSeriesChart } from '../../../components/shared/time-series-chart';
 import { useTheme } from '../../../providers';
 
 const DEFAULT_HEIGHT = 300;
+const LINE_WIDTH = 2.5;
+const FORECAST_DASH = 5;
+const FORECAST_MARKER = 5;
 
 /**
  * History fills this share of the width; the rest is held open for forecast. The reserve only has
@@ -26,7 +29,7 @@ interface ExposureBandChartProps {
    * mapped back onto that array by this component, so the contract holds whether or not a
    * projection is showing.
    */
-  renderTooltip: (dataPointIndex: number) => string,
+  renderTooltip: (dataPointIndex: number) => ReactNode,
   /** Projected total after the hovered move. Null hides the series entirely. */
   forecastMean: number | null,
   ariaLabel: string,
@@ -40,49 +43,44 @@ export const ExposureBandChart: FunctionComponent<ExposureBandChartProps> = ({
   // AssignmentPattern in a component's parameter object.
   const chartHeight = height ?? DEFAULT_HEIGHT;
   const { effectiveTheme } = useTheme();
+  const [seriesColor] = chartSeriesColors(effectiveTheme);
+  const forecastColor = chartVerdictColor(effectiveTheme, 'good');
+  const zone = chartForecastZone(effectiveTheme);
   const window = bandAxisWindow(series.points, HISTORY_FILL_RATIO);
   const forecastSegment = forecastMean === null
     ? []
     : buildForecastSegment(series.points, window, forecastMean);
-  const withForecast = forecastSegment.length > 0;
-
-  const options = buildTimelineChartOptions({
-    mode: effectiveTheme,
-    yFormatter,
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- date-fns pattern, not copy
-    xLabelFormat: 'dd MMM',
-    xMin: window?.min,
-    xMax: window?.max,
-    withForecast,
-    forecastMarkerIndex: forecastSegment.length - 1,
-    forecastZoneFrom: series.points.at(-1)?.x,
-    /*
-     * The forecast series carries two points on x values outside the history domain, so its
-     * length does not match the measured line and ApexCharts falls back to a non-shared tooltip
-     * keyed on whichever series was captured. When that is the forecast, `dataPointIndex` is 0 or
-     * 1 in ITS array, which would read out the second day of the window as if it were the
-     * projection. Anchor it to the last measured point instead, which is where the forecast
-     * segment starts and the only history the projection is a statement about.
-     */
-    customTooltip: ({ dataPointIndex, seriesIndex }) => renderTooltip(
-      seriesIndex >= HISTORY_SERIES_COUNT ? series.points.length - 1 : dataPointIndex,
-    ),
-  });
+  const forecastEnd = forecastSegment.at(-1);
+  const zoneFrom = series.points.at(-1)?.x;
 
   return (
-    <div role="img" aria-label={ariaLabel}>
-      <ApexChart
-        type="line"
-        height={chartHeight}
-        width="100%"
-        options={options}
-        series={[
-          { name: seriesNames.line, type: 'line', data: series.line },
-          ...(withForecast
-            ? [{ name: seriesNames.forecast, type: 'line', data: forecastSegment }]
-            : []),
-        ]}
-      />
-    </div>
+    <TimeSeriesChart
+      ariaLabel={ariaLabel}
+      height={chartHeight}
+      yFormatter={yFormatter}
+       
+      xTickFormat={{ day: '2-digit', month: 'short' }}
+      xMin={window?.min}
+      xMax={window?.max}
+      yMin={0}
+      series={[
+        { kind: 'line', name: seriesNames.line, data: series.line, color: seriesColor, width: LINE_WIDTH },
+        ...(forecastSegment.length > 0
+          ? [{ kind: 'line' as const, name: seriesNames.forecast, data: forecastSegment, color: forecastColor, width: LINE_WIDTH, dash: FORECAST_DASH }]
+          : []),
+      ]}
+      // Marks the region as "not measured". Drawn whether or not a projection is showing, so the
+      // empty right-hand side reads as reserved space rather than as missing data.
+      ranges={zoneFrom === undefined || window === null ? [] : [{ from: zoneFrom, to: window.max, fill: zone.fill, opacity: zone.opacity }]}
+      marks={forecastEnd === undefined ? [] : [{ x: forecastEnd.x, y: forecastEnd.y, color: forecastColor, marker: FORECAST_MARKER }]}
+      /*
+       * The forecast series carries two points on x values outside the history domain, so its
+       * index is one of ITS array. Anchor it to the last measured point instead, which is where
+       * the forecast segment starts and the only history the projection is a statement about.
+       */
+      tooltip={({ dataPointIndex, seriesIndex }) => renderTooltip(
+        seriesIndex >= HISTORY_SERIES_COUNT ? series.points.length - 1 : dataPointIndex,
+      )}
+    />
   );
 };
