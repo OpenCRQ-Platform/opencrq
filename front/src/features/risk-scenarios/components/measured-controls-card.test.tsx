@@ -2,9 +2,14 @@
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import type { ComponentProps } from 'react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { ComponentProps, ReactNode } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MeasuredControlCard } from './measured-controls-card';
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  Link: ({ to, children }: { to: string, children: ReactNode }) => <a data-to={to}>{children}</a>,
+}));
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -42,7 +47,7 @@ const PQC: Control = {
 };
 
 const renderCard = (control: Control) =>
-  render(<I18nProvider i18n={i18n}><MeasuredControlCard riskScenarioId="0193a000-0000-7000-8000-000000000002" control={control} /></I18nProvider>);
+  render(<I18nProvider i18n={i18n}><MeasuredControlCard control={control} /></I18nProvider>);
 
 describe('MeasuredControlCard', () => {
   it('shows the measured coverage, the strength in the catalogue\'s words and the counts behind it', () => {
@@ -76,9 +81,10 @@ describe('MeasuredControlCard', () => {
     renderCard({
       ...PQC,
       carriers: [
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', suppliers: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }] },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', suppliers: [] },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, suppliers: [] },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', suppliers: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], skipped: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', suppliers: [], skipped: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, suppliers: [], skipped: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000024', name: 'Branch VPN', derivedName: null, verdict: null, checkedAt: null, suppliers: [], skipped: true },
       ],
     });
 
@@ -86,7 +92,8 @@ describe('MeasuredControlCard', () => {
     expect(screen.getByText('Corporate Website')).toBeTruthy();
     expect(screen.getByText('Protected, by its OpenAEV test')).toBeTruthy();
     expect(screen.getByText('Endpoint of Ledgerline')).toBeTruthy();
-    expect(screen.getByText('70% protected, the declared coverage')).toBeTruthy();
+    expect(screen.getAllByText('70% protected, the declared coverage')).toHaveLength(2);
+    expect(screen.getByText('Skipped (counts as untested)')).toBeTruthy();
   });
 
   it('reads the control as absent when the scenario links no asset carrying its data', () => {
@@ -96,7 +103,7 @@ describe('MeasuredControlCard', () => {
     expect(screen.queryByText('0%')).toBeNull();
   });
 
-  it('proposes to qualify an asset linked to the data with no role, beside one to link', () => {
+  it('points to the Targets tab for the assets to link or qualify rather than list them', () => {
     renderCard({
       ...PQC,
       unqualifiedLinks: [{
@@ -114,9 +121,8 @@ describe('MeasuredControlCard', () => {
       unlinkedCheckedAssetCount: 1,
     });
 
-    expect(screen.getByText('Assets to link or qualify')).toBeTruthy();
-    expect(screen.getByText('Customer records, role unknown')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Qualify the role' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Link to this scenario\'s data' })).toBeTruthy();
+    expect(screen.queryByText('Assets to link or qualify')).toBeNull();
+    expect(screen.getByText(/^2 assets may carry this scenario's data without counting in its coverage\./)).toBeTruthy();
+    expect(screen.getByText('Link or qualify them on the Targets tab').closest('a')?.dataset.to).toBe('targets');
   });
 });

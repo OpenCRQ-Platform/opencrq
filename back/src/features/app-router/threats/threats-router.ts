@@ -1,5 +1,6 @@
 import {
   activityWeightFor,
+  HARVEST_ADMISSION_REASONS,
   SEVERITY_BANDS,
   THREAT_CVE_PRESENCES,
   THREAT_ENTITY_TYPES,
@@ -221,6 +222,10 @@ const RelevantThreatSchema = z.object({
   // frontend highlight it within `countries`/`sectors` without re-deriving the match itself.
   matchedCountry: z.string().nullable(),
   matchedSector: z.string().nullable(),
+  // Where the row comes from: two sources can each hold an actor of the same name.
+  kind: z.enum(THREAT_SOURCE_KINDS),
+  // Which step admits the actor for the harvest now, decrypt later outcome, null for another outcome.
+  harvestAdmission: z.enum(HARVEST_ADMISSION_REASONS).nullable(),
 });
 
 // Written by hand rather than derived from the `*DetailSchema` above: those omit `producerStixId`,

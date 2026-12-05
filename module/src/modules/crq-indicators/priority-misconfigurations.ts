@@ -1,5 +1,5 @@
 import type { SecurityNeedLevel } from '../primary-assets/constants';
-import type { FailingFixLever } from './failing-fix-lever';
+import type { FixAssetGain } from './failing-fix-lever';
 import { SECURITY_NEED_LEVELS } from '../primary-assets/constants';
 import { failingFixAmount } from './failing-fix-lever';
 
@@ -41,18 +41,22 @@ export interface RankedMisconfiguration {
   derivedName: string | null,
   kind: string,
   port: number | null,
-  gain: FailingFixLever,
+  gain: FixAssetGain,
   dataValue: CarriedDataValue,
 }
 
 /**
- * Largest "fix this asset" gain first, an unpriced one counting as 0. Every failing asset has the
+ * A misconfiguration of an asset that passes the check last, since fixing it gains nothing, then the
+ * largest "fix this asset" gain first, an unpriced one counting as 0. Every failing asset has the
  * same share, so the value of the data the asset carries breaks the tie: confidentiality need, then
  * sensitivity lifetime, then the scenarios it counts in. Then by asset, defect and port, the id
  * breaking the last tie so the list never reorders between two reads.
  */
+const passesRank = (gain: FixAssetGain): number => (gain.state === 'asset-passes' ? 1 : 0);
+
 export const comparePriorityMisconfigurations = (one: RankedMisconfiguration, other: RankedMisconfiguration): number =>
-  failingFixAmount(other.gain) - failingFixAmount(one.gain)
+  passesRank(one.gain) - passesRank(other.gain)
+  || failingFixAmount(other.gain) - failingFixAmount(one.gain)
   || confidentialityRank(other.dataValue.confidentiality) - confidentialityRank(one.dataValue.confidentiality)
   || Math.sign(lifetimeRank(other.dataValue.sensitivityLifetimeYears) - lifetimeRank(one.dataValue.sensitivityLifetimeYears))
   || other.dataValue.scenarioCount - one.dataValue.scenarioCount

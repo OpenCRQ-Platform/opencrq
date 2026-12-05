@@ -14,11 +14,13 @@ import { coveragePercent } from '../measured-controls-utils';
 type MeasuredCarrier = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number]['carriers'][number];
 type CarrierRow = MeasuredCarrier & { id: string };
 
-const VerdictChip: FunctionComponent<{ verdict: MeasuredCarrier['verdict'] }> = ({ verdict }) => {
-  switch (verdict) {
+const VerdictChip: FunctionComponent<{ carrier: MeasuredCarrier }> = ({ carrier }) => {
+  switch (carrier.verdict) {
     case 'passed': return <Chip severity="low" label={t({ message: 'Passed', context: 'post-quantum TLS check verdict' })} />;
     case 'failed': return <Chip severity="high" label={t({ message: 'Failed', context: 'post-quantum TLS check verdict' })} />;
-    case null: return <Chip label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
+    case null: return carrier.skipped
+      ? <Chip label={t({ message: 'Skipped (counts as untested)', context: 'post-quantum TLS check verdict' })} />
+      : <Chip label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
   }
 };
 
@@ -52,8 +54,8 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
     {
       id: 'verdict',
       header: t`Verdict`,
-      size: 120,
-      cell: ({ row }): ReactElement => <VerdictChip verdict={row.original.verdict} />,
+      size: 200,
+      cell: ({ row }): ReactElement => <VerdictChip carrier={row.original} />,
     },
     {
       id: 'checkedAt',

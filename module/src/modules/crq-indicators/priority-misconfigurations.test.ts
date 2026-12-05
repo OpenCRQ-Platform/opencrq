@@ -26,6 +26,16 @@ describe('comparePriorityMisconfigurations', () => {
     expect(ranked.map((row) => row.id)).toEqual(['c', 'b', 'a']);
   });
 
+  it('should put a misconfiguration of an asset passing the check below every other, unpriced ones included', () => {
+    const ranked = [
+      finding('a', { gain: { state: 'asset-passes' }, dataValue: { confidentiality: 'very_high', sensitivityLifetimeYears: null, scenarioCount: 9 } }),
+      finding('b', { gain: { state: 'not-computed' } }),
+      finding('c', { gain: amount(100) }),
+    ].sort(comparePriorityMisconfigurations);
+
+    expect(ranked.map((row) => row.id)).toEqual(['c', 'b', 'a']);
+  });
+
   it('should break a tie of gains by the confidentiality, then the lifetime, then the scenarios of the data carried', () => {
     const ranked = [
       finding('a', { gain: amount(100), dataValue: { confidentiality: 'high', sensitivityLifetimeYears: 30, scenarioCount: 4 } }),

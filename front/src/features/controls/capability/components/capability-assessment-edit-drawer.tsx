@@ -61,6 +61,7 @@ const AxisChoices = <T extends string>({ question, infoLabel, info, values, labe
             key={option}
             type="button"
             fullWidth
+            className="h-auto min-h-9 whitespace-normal px-2 py-1 text-center"
             priority={option === value ? 'primary' : 'secondary'}
             aria-pressed={option === value}
             onClick={() => onChange(option)}

@@ -6,13 +6,16 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { StrengthRung } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { WhatIfEntry } from '../scenario-control-rows-utils';
 import { InfoTooltip } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDollar } from '../../../utils';
 import { formatNumber } from '../../../utils/format-number';
+import { coverageLabel } from '../../controls/capability/ui/coverage-label';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
+import { isMaximalStep } from '../scenario-control-rows-utils';
 import { riskLeft } from '../measured-controls-utils';
 import { AleReductionFigure } from './ale-reduction-figure';
 
@@ -86,6 +89,44 @@ const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRo
   }
 };
 
+const stepLabel = (step: WhatIfEntry, capabilityExternalId: string): string => {
+  const strengthOf = (rung: StrengthRung): string => strengthLabel(rung, capabilityExternalId);
+  switch (step.dimension) {
+    case 'strength': {
+      const from = strengthOf(step.currentStrength);
+      const to = strengthOf(step.upgradedStrength);
+      return t`${from} to ${to}`;
+    }
+    case 'coverage': {
+      const from = coverageLabel(step.currentCoverage);
+      const to = coverageLabel(step.upgradedCoverage);
+      return t`Coverage ${from} to ${to}`;
+    }
+    case 'deploy': {
+      const strength = strengthOf(step.upgradedStrength);
+      const coverage = coverageLabel(step.upgradedCoverage);
+      return t`Deploy at ${strength}, coverage ${coverage}`;
+    }
+  }
+};
+
+/**
+ * The one-notch moves every control gets, as the Top Controls card reads them. A strength step to
+ * the top rung is the top rung row already, and a maximal step moves nothing.
+ */
+const stepRows = (steps: ReadonlyArray<WhatIfEntry>, capabilityExternalId: string): Array<LeverRow> => steps
+  .filter((step) => !isMaximalStep(step) && !(step.dimension === 'strength' && step.upgradedStrength === TOP_STRENGTH_RUNG))
+  .map((step) => {
+    const id = `step-${step.dimension}`;
+    const label = stepLabel(step, capabilityExternalId);
+    if (step.aleReductionMean === null) {
+      return { id, label, gain: null, reason: NO_ALE };
+    }
+    return step.aleReductionMean > 0
+      ? { id, label, gain: { mean: step.aleReductionMean, p10: step.aleReductionP10, p90: step.aleReductionP90 }, reason: null }
+      : { id, label, gain: null, reason: WORTH_NOTHING };
+  });
+
 interface MeasuredControlLeversProps {
   levers: MeasuredLevers,
   /** The tenant's own failing assets the control counts today, its suppliers' endpoints left out, named while no run priced the fix. */
@@ -93,17 +134,20 @@ interface MeasuredControlLeversProps {
   /** The failing assets that are a supplier's endpoint, priced under asking that supplier. */
   supplierFailed: number,
   strengthRung: StrengthRung,
+  /** The run's one-notch moves of this control, the ones the Top Controls card ranks with these levers. */
+  steps: ReadonlyArray<WhatIfEntry>,
 }
 
 /**
- * The levers only a measured control has, each with the annual loss it removes and the one it leaves:
- * fixing the tenant's own failing assets, asking each supplier to fix its failing endpoints, and the
- * top strength rung.
+ * Every lever of a measured control, each with the annual loss it removes and the one it leaves:
+ * fixing the tenant's own failing assets, asking each supplier to fix its failing endpoints, the
+ * one-notch moves every control gets, and the top strength rung.
  */
-export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, supplierFailed, strengthRung }) => {
+export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, supplierFailed, strengthRung, steps }) => {
   const rows = [
     ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed, supplierFailed)] : []),
     ...levers.supplierLevers.map(askSupplierRow),
+    ...stepRows(steps, levers.capabilityExternalId),
     topRungRow(levers, strengthRung),
   ];
   const { aleMean } = levers;

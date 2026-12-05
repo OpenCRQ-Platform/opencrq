@@ -29,6 +29,12 @@ describe('fixAssetShare', () => {
       .toEqual({ state: 'amount', failingAssets: 4, mean: 200, p10: 25, p90: null });
   });
 
+  it('gives no share to an asset that passes the check, whatever the lever', () => {
+    expect(fixAssetShare({ state: 'amount', failingAssets: 4, mean: 800, p10: 100, p90: null }, true)).toEqual({ state: 'asset-passes' });
+    expect(fixAssetShare({ state: 'not-computed' }, true)).toEqual({ state: 'asset-passes' });
+    expect(failingFixAmount({ state: 'asset-passes' })).toBe(0);
+  });
+
   it('keeps every other state as it is', () => {
     expect(fixAssetShare({ state: 'zero', failingAssets: 3 })).toEqual({ state: 'zero', failingAssets: 3 });
     expect(fixAssetShare({ state: 'none-failing' })).toEqual({ state: 'none-failing' });

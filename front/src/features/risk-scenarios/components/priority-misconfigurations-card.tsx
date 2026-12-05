@@ -24,7 +24,8 @@ import { AleReductionFigure } from './ale-reduction-figure';
 type PriorityMisconfigurations = NonNullable<inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioPriorityMisconfigurations']>;
 type PriorityMisconfiguration = PriorityMisconfigurations['findings'][number];
 type SupplierFix = PriorityMisconfigurations['suppliers'][number] & { id: string };
-type FailingFixLever = PriorityMisconfiguration['gain'];
+type FixAssetGain = PriorityMisconfiguration['gain'];
+type FailingFixLever = Exclude<FixAssetGain, { state: 'asset-passes' }>;
 
 const notPriced = (gain: FailingFixLever): ReactElement | null => {
   switch (gain.state) {
@@ -53,6 +54,13 @@ const UnpricedGain: FunctionComponent<{ gain: FailingFixLever }> = ({ gain }) =>
 
 const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: number | null }> = ({ finding, aleMean }) => {
   const { gain, controlName, olderThanHeadline } = finding;
+  if (gain.state === 'asset-passes') {
+    return (
+      <Text variant="content-caption" className="text-default-secondary">
+        <Trans>This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.</Trans>
+      </Text>
+    );
+  }
   if (gain.state !== 'amount') {
     return <UnpricedGain gain={gain} />;
   }
@@ -204,6 +212,7 @@ export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: 
           <span><Trans>The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart.</Trans></span>
           <span><Trans>Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each.</Trans></span>
           <span><Trans>Between equal gains, the asset carrying the most valuable data comes first: the highest confidentiality need of the primary assets it transmits or stores, then their longest sensitivity lifetime, then the number of harvest scenarios it counts in.</Trans></span>
+          <span><Trans>A misconfiguration of an asset that already negotiates hybrid post-quantum key exchange comes last, with no gain: the check's verdict is what the risk reads, and fixing it does not change it.</Trans></span>
         </InfoTooltip>
       )}
       contentClassName="flex flex-col gap-4"

@@ -1287,6 +1287,8 @@ export const threatAnalysesRepository = defineRepository({
       activityScore: views.threatAnalyses.activityScore,
       attackOutcomeId: views.threatAnalysisOutcomeProbabilities.attackOutcomeId,
       probability: views.threatAnalysisOutcomeProbabilities.probability,
+      judged: views.threatAnalysisOutcomeProbabilities.judged,
+      judgedByLabel: views.threatAnalysisOutcomeProbabilities.judgedByLabel,
     })
       .from(views.threatAnalysisOutcomeProbabilities)
       .innerJoin(views.threatAnalyses, and(
@@ -1396,6 +1398,7 @@ export const threatAnalysesRepository = defineRepository({
       stixId: views.threatAnalyses.stixId,
       name: views.threatAnalyses.name,
       entityType: views.threatAnalyses.entityType,
+      kind: views.threatAnalyses.kind,
       mitreGroupId: views.threatAnalyses.mitreGroupId,
       resourceLevel: views.threatAnalyses.resourceLevel,
       lastObservedAt: views.threatAnalyses.lastObservedAt,
@@ -1428,6 +1431,7 @@ export const threatAnalysesRepository = defineRepository({
         views.threatAnalyses.stixId,
         views.threatAnalyses.name,
         views.threatAnalyses.entityType,
+        views.threatAnalyses.kind,
         views.threatAnalyses.mitreGroupId,
         views.threatAnalyses.resourceLevel,
         views.threatAnalyses.lastObservedAt,

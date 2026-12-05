@@ -4,6 +4,7 @@ import {
   carriesHarvestLabel,
   HARVEST_LABEL,
   HARVEST_LABEL_PROBABILITY,
+  harvestAdmissionReason,
   harvestProbabilityOf,
   usesHarvestCollectionTechnique,
   withoutHarvestLabel,
@@ -90,5 +91,23 @@ describe('the harvest label', () => {
     expect(carriesHarvestLabel(certificateLabels)).toBe(false);
     expect(withoutHarvestLabel(certificateLabels)).toEqual(certificateLabels);
     expect(deriveActorClass(certificateLabels, null)).toBeNull();
+  });
+});
+
+describe('harvestAdmissionReason', () => {
+  const unjudged = { probability: 0.7, judged: false, judgedByLabel: false };
+
+  it('names a judgment set and the analyst label apart', () => {
+    expect(harvestAdmissionReason({ ...unjudged, judged: true }, 0.7)).toBe('judgment');
+    expect(harvestAdmissionReason({ ...unjudged, judged: true, judgedByLabel: true }, 0.7)).toBe('label');
+  });
+
+  it('reads an unjudged probability equal to the Espionage one as the rule carrying it over', () => {
+    expect(harvestAdmissionReason(unjudged, 0.7)).toBe('rule');
+  });
+
+  it('reads any other unjudged probability as the counter\'s', () => {
+    expect(harvestAdmissionReason(unjudged, 0.6)).toBe('counter');
+    expect(harvestAdmissionReason(unjudged, undefined)).toBe('counter');
   });
 });

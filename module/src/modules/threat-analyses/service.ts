@@ -8,6 +8,7 @@ import type { ThreatSourceKind } from './source-kinds';
 import type { MixtureGroupInput, TechniqueLink } from './technique-weighting';
 import type { OutcomeCounter } from './outcome-counter/outcome-counter';
 import type { InferRepository } from '../../registry';
+import type { HarvestAdmissionReason } from './harvest-admission';
 import { defineService } from '../../registry';
 import { cveService } from '../cve';
 import { threatRelevanceSettingsService } from '../threat-relevance-settings';
@@ -23,7 +24,7 @@ import { DEFAULT_RELATION_CONFIDENCE } from './constants';
 import { bucketDistribution } from './outcome-distribution';
 import { threatAnalysesRepository } from './repository';
 import { explainRelevance } from './relevance-proof';
-import { carriesHarvestLabel, HARVEST_LABEL, harvestProbabilityOf, withoutHarvestLabel } from './harvest-admission';
+import { carriesHarvestLabel, HARVEST_LABEL, harvestAdmissionReason, harvestProbabilityOf, withoutHarvestLabel } from './harvest-admission';
 import { resolveCatalogAttackOutcomeRowIds } from './outcome-counter/catalog-outcome-rows';
 import { buildCounterParents, buildCounterRecord, orderParentsFirst } from './outcome-counter/counter-record';
 import { hasMinimumEvidence, loadOutcomeCounter, OUTCOME_COUNTER_OUTCOMES, OUTCOME_COUNTER_VERSION } from './outcome-counter/outcome-counter';
@@ -167,6 +168,26 @@ const selectThreats = async (
     },
   ])));
   return { byOutcomeId, analysisIds, targetingByProfile };
+};
+
+/**
+ * Why each selected actor counts toward the harvest now, decrypt later outcome, by analysis; null for
+ * another outcome, whose admission is the counter's alone.
+ */
+const harvestReasonsOf = async (
+  repo: InferRepository<typeof threatAnalysesRepository>,
+  attackOutcomeId: string,
+  selected: ReadonlyArray<{ id: string, probability: number, judged: boolean, judgedByLabel: boolean }>,
+): Promise<Map<string, HarvestAdmissionReason> | null> => {
+  const [outcome] = await repo.findAttackOutcomesByIds([attackOutcomeId]);
+  if (outcome === undefined || outcome.id !== deriveSeedId(outcome.tenantId, AttackOutcome_HarvestNowDecryptLater)) {
+    return null;
+  }
+  const espionageId = deriveSeedId(outcome.tenantId, AttackOutcome_Espionage);
+  const espionage = new Map((await repo.findSufficientOutcomeProbabilities(selected.map((threat) => threat.id)))
+    .filter((row) => row.attackOutcomeId === espionageId)
+    .map((row) => [row.analysisId, row.probability]));
+  return new Map(selected.map((threat) => [threat.id, harvestAdmissionReason(threat, espionage.get(threat.id))]));
 };
 
 /**
@@ -1106,6 +1127,7 @@ export const threatAnalysesService = defineService(
       threat.id,
       effectiveOutcomeWeight({ probability: threat.probability, evidenceSufficient: true }),
     ]));
+    const harvestReasonByAnalysisId = await harvestReasonsOf(repo, params.attackOutcomeId, selected);
     const rows = await repo.findRelevantForScenario({
       countryIds: params.countryIds,
       sectorIds: params.sectorIds,
@@ -1138,6 +1160,7 @@ export const threatAnalysesService = defineService(
         sectors: matchedSector ? [matchedSector, ...row.sectors.filter((s) => s !== matchedSector)] : row.sectors,
         matchedCountry,
         matchedSector,
+        harvestAdmission: harvestReasonByAnalysisId?.get(row.id) ?? null,
       };
     }).sort(compareRelevantThreats);
 

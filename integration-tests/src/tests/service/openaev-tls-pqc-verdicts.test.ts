@@ -255,6 +255,23 @@ describe('OpenAEV tls-pqc verdicts', () => {
     ]);
   });
 
+  it('serves the history most recent first, capped, to its own tenant only', async () => {
+    await sync(fakeOpenaev([
+      check('inject-1', hoursAgo(3), { assets: ['oaev-portal'] }, [finding(['oaev-portal'])]),
+      check('inject-2', hoursAgo(2), { assets: ['oaev-portal'] }),
+      check('inject-3', hoursAgo(1), { assets: ['oaev-portal'] }),
+    ]));
+    const verdictHistory = (origin: EventOrigin, limit: number) => services.withOrigin(origin).openaevConnector.getCheckVerdictHistory(portalId, 'tls-pqc', limit);
+
+    expect((await verdictHistory(adminOrigin, 10)).map(({ injectId, verdict }) => ({ injectId, verdict }))).toEqual([
+      { injectId: 'inject-3', verdict: 'passed' },
+      { injectId: 'inject-2', verdict: 'passed' },
+      { injectId: 'inject-1', verdict: 'failed' },
+    ]);
+    expect((await verdictHistory(adminOrigin, 2)).map(({ injectId }) => injectId)).toEqual(['inject-3', 'inject-2']);
+    expect(await verdictHistory((await createTenantWithAdmin(services)).origin, 10)).toEqual([]);
+  });
+
   it('credits an older run only with the assets it tested when its group grew before the next run', async () => {
     const older = check('inject-old', hoursAgo(3), { groups: ['fronts'] }, [finding(['oaev-portal'])], { 'oaev-portal': [warning] });
     const newer = check('inject-new', hoursAgo(1), { groups: ['fronts'] }, [finding(['oaev-mail'])], {

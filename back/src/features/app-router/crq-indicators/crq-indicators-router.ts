@@ -303,6 +303,8 @@ const FailingFixLeverSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('not-computed') }),
 ]);
 
+const FixAssetGainSchema = z.discriminatedUnion('state', [...FailingFixLeverSchema.options, z.object({ state: z.literal('asset-passes') })]);
+
 const FixAssetScenarioGainSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -311,7 +313,7 @@ const FixAssetScenarioGainSchema = z.object({
   controlName: z.string(),
   supplier: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   lever: FailingFixLeverSchema,
-  gain: FailingFixLeverSchema,
+  gain: FixAssetGainSchema,
   computedAt: z.date().nullable(),
   olderThanHeadline: z.boolean(),
 });
@@ -410,7 +412,7 @@ const ScenarioPriorityMisconfigurationsSchema = z.object({
     kind: z.enum(MISCONFIGURATION_KIND_VALUES),
     port: z.number().int().nullable(),
     controlName: z.string().nullable(),
-    gain: FailingFixLeverSchema,
+    gain: FixAssetGainSchema,
     dataValue: z.object({
       confidentiality: z.enum(SECURITY_NEED_LEVELS).nullable(),
       sensitivityLifetimeYears: z.number().int().nullable(),
@@ -454,7 +456,7 @@ const ScenarioMeasuredControlSchema = z.object({
   failingEndpoints: z.number().int(),
   untested: z.number().int(),
   declaredCoverage: z.number(),
-  carriers: z.array(CheckedAssetSchema.extend({ suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })) })),
+  carriers: z.array(CheckedAssetSchema.extend({ suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),

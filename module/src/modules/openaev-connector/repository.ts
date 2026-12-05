@@ -547,6 +547,24 @@ export const openaevConnectorRepository = defineRepository({
     return row ?? null;
   },
 
+  findCheckVerdictHistory: async (
+    { db, views }, supportingAssetId: string, checkName: OpenaevCheckName, limit: number,
+  ): Promise<Array<LatestCheckVerdict>> => {
+    const verdicts = views.openaevCheckVerdicts;
+    return db
+      .select({
+        verdict: verdicts.verdict,
+        source: verdicts.source,
+        checkedAt: verdicts.checkedAt,
+        injectId: verdicts.injectId,
+        simulationId: verdicts.simulationId,
+      })
+      .from(verdicts)
+      .where(and(eq(verdicts.supportingAssetId, supportingAssetId), eq(verdicts.checkName, checkName)))
+      .orderBy(desc(verdicts.checkedAt), desc(verdicts.id))
+      .limit(limit);
+  },
+
   countScanCoverage: async (
     { db, views }, recentSince: Date,
   ): Promise<ScanCoverageCounts> => {

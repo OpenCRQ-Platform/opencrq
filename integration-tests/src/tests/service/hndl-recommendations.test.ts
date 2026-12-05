@@ -174,6 +174,17 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       expect(first.gain.state === 'amount' && first.gain.mean).toBeCloseTo(levers.lever.state === 'amount' ? levers.lever.mean / 2 : Number.NaN, 6);
     });
 
+    it('should list a misconfiguration of an asset passing the check last, with no share', async () => {
+      const onPassing = await misconfiguration(crownJewel(3), 'legacy_protocol');
+      const onFailing = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
+      expect(priority.findings.map((finding) => finding.id)).toEqual([onFailing, onPassing]);
+      expect(priority.findings[0].gain).toMatchObject({ state: 'amount', failingAssets: 2 });
+      expect(priority.findings[1].gain).toEqual({ state: 'asset-passes' });
+    });
+
     it('should order two equal shares by the confidentiality of the data each asset carries, and say why', async () => {
       const secretsId = uuidv7();
       await scoped().primaryAssets.createPrimaryAsset({
@@ -218,6 +229,17 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         endpoints: [expect.objectContaining({ supportingAssetId: crownJewel(2) })],
         lever: levers.supplierLevers[0].lever,
       })]);
+    });
+  });
+
+  describe('carriers', () => {
+    it('should tell a carrier the check skipped from one it never reached, both counted untested', async () => {
+      await recordVerdicts([[crownJewel(4), 'skipped']]);
+
+      const [control] = (await scoped().crqIndicators.getScenarioMeasuredControls(scenario.riskScenarioId))!;
+      const carrier = (id: string) => control.carriers.find((row) => row.supportingAssetId === id);
+      expect(carrier(crownJewel(4))).toMatchObject({ verdict: null, skipped: true });
+      expect(carrier(crownJewel(1))).toMatchObject({ verdict: 'failed', skipped: false });
     });
   });
 
