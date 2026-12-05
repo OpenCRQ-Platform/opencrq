@@ -9,7 +9,7 @@ interface ChartTooltipRowProps {
 }
 
 /** One label/value line of a chart tooltip. */
-export const ChartTooltipRow: FunctionComponent<ChartTooltipRowProps> = ({ label, value, strong = false }) => (
+export const ChartTooltipRow: FunctionComponent<ChartTooltipRowProps> = ({ label, value, strong }) => (
   <div className="flex justify-between gap-5">
     <span className="opacity-70">{label}</span>
     <span className="tabular-nums" style={{ fontWeight: strong ? 700 : 600 }}>{value}</span>
@@ -27,8 +27,8 @@ interface ChartTooltipProps {
 }
 
 /** The shell of every chart tooltip on the dashboards: a heading over a column of rows. */
-export const ChartTooltip: FunctionComponent<ChartTooltipProps> = ({ heading, rows, caps = false, minWidth = 216, footer }) => (
-  <div className="content-compact px-[11px] py-[9px]" style={{ minWidth }}>
+export const ChartTooltip: FunctionComponent<ChartTooltipProps> = ({ heading, rows, caps, minWidth, footer }) => (
+  <div className="content-compact px-[11px] py-[9px]" style={{ minWidth: minWidth ?? 216 }}>
     <div className={caps ? 'mb-[5px] font-semibold uppercase tracking-[0.04em]' : 'mb-[5px] font-semibold'}>{heading}</div>
     {rows.map((row) => <ChartTooltipRow key={row.label} {...row} />)}
     {footer}
