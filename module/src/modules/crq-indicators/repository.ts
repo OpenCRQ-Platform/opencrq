@@ -775,8 +775,9 @@ export const crqIndicatorsRepository = defineRepository({
    * repertoire's techniques only.
    */
   /**
-   * `rendersUnusableBlocks` false leaves the renders-unusable edges out, for an outcome whose attack
-   * takes the data whether encryption leaves it readable or not.
+   * `rendersUnusableBlocks` false reads the renders-unusable edges with their duration, as the
+   * decrypt-later step of a harvest does, instead of as blocks of the capture: the capture takes the
+   * data whether encryption leaves it readable or not.
    */
   findAttackRunControlInputs: async (
     { db, views },
@@ -814,7 +815,7 @@ export const crqIndicatorsRepository = defineRepository({
     ]);
     const candidateIds = [...new Set([...repertoireIds, ...stageRows.map((row) => row.id)])];
 
-    const [catalogueRows, overrideRows, capabilityRows] = await Promise.all([
+    const [catalogueRows, overrideRows, capabilityRows, unusableRows] = await Promise.all([
       db
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
@@ -841,15 +842,36 @@ export const crqIndicatorsRepository = defineRepository({
       db
         .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId })
         .from(views.controlCapabilities),
+      rendersUnusableBlocks
+        ? Promise.resolve([])
+        : db
+          .select({
+            capabilityId: views.controlCapabilityEdges.capabilityId,
+            techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+            duration: views.controlCapabilityEdges.unusableDuration,
+          })
+          .from(views.controlCapabilityEdges)
+          .where(and(
+            inArray(views.controlCapabilityEdges.mitreTechniqueId, [...repertoireIds]),
+            eq(views.controlCapabilityEdges.function, 'renders_unusable'),
+          )),
     ]);
 
     const edges = resolveEffectiveEdges(catalogueRows, overrideRows)
       .filter(isScoredEdge)
       .filter((edge) => repertoireIds.has(edge.techniqueId) || edge.function === 'prevent');
-    if (edges.length === 0) {
+    // Every other screen shows a classical link as a block, so a tenant removes it as one.
+    const removedBlocks = new Set(overrideRows
+      .filter((row) => row.kind === 'removed' && row.function === 'prevent')
+      .map((row) => `${row.capabilityId}|${row.techniqueId}`));
+    const unusableLinks = unusableRows.flatMap((row) => (row.duration === null
+      || (row.duration === 'classical' && removedBlocks.has(`${row.capabilityId}|${row.techniqueId}`))
+      ? []
+      : [{ capabilityId: row.capabilityId, techniqueId: row.techniqueId, duration: row.duration }]));
+    if (edges.length === 0 && unusableLinks.length === 0) {
       return [];
     }
-    const capabilityIds = [...new Set(edges.map((edge) => edge.capabilityId))];
+    const capabilityIds = [...new Set([...edges, ...unusableLinks].map((edge) => edge.capabilityId))];
     const [assessmentRows, scopeOverrideRows, testedRows] = await Promise.all([
       db
         .select({
@@ -897,7 +919,7 @@ export const crqIndicatorsRepository = defineRepository({
       ...nodeRows.map((row) => [row.id, row.externalId] as const),
       ...stageRows.map((row) => [row.id, row.externalId] as const),
     ]);
-    const missingExternalIds = [...new Set(edges
+    const missingExternalIds = [...new Set([...edges, ...unusableLinks]
       .map((edge) => edge.techniqueId)
       .filter((techniqueId) => !externalIdByTechniqueId.has(techniqueId)))];
     if (missingExternalIds.length > 0) {
@@ -927,6 +949,12 @@ export const crqIndicatorsRepository = defineRepository({
           const externalId = externalIdByTechniqueId.get(edge.techniqueId);
           return externalId === undefined ? [] : [externalId];
         }))];
+      const rendersUnusable = unusableLinks
+        .filter((link) => link.capabilityId === capabilityId)
+        .flatMap((link) => {
+          const techniqueExternalId = externalIdByTechniqueId.get(link.techniqueId);
+          return techniqueExternalId === undefined ? [] : [{ techniqueExternalId, duration: link.duration }];
+        });
       return [{
         controlId: capabilityId,
         capabilityExternalId,
@@ -935,6 +963,7 @@ export const crqIndicatorsRepository = defineRepository({
         preventTechniqueExternalIds: covered('prevent'),
         detectTechniqueExternalIds: covered('detect'),
         tested: (testedByCapability.get(capabilityId) ?? []).map(({ capabilityId: _capabilityId, ...cell }) => cell),
+        ...(rendersUnusable.length === 0 ? {} : { rendersUnusable }),
       }];
     });
   },

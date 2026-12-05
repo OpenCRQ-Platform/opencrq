@@ -1,7 +1,8 @@
 import type { ActorClass } from '../threat-analyses/actor-classes';
 import type { AssetCategory, DeclaredCriticality } from '../supporting-assets/constants';
-import type { DecryptLaterLoss, EngineRunActor, EngineRunBasket, EngineRunBasketDifference, EngineRunControl, EngineRunInputs, EngineRunPlan } from './engine/engine-run';
-import type { AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
+import type { EngineRunActor, EngineRunBasket, EngineRunBasketDifference, EngineRunControl, EngineRunInputs, EngineRunPlan } from './engine/engine-run';
+import type { DecryptLaterLoss } from './engine/decrypt-later';
+import type { AttackRunRendersUnusableLink, AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { MeasuredAssetCounts } from '../controls/capability/measured-coverage';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
@@ -159,6 +160,8 @@ export interface AttackRunInputsSource {
     readonly tested?: ReadonlyArray<AttackRunTestedCell>,
     /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
     readonly measured?: MeasuredAssetCounts,
+    /** The links the decrypt-later step of a harvest reads; absent for any other outcome. */
+    readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
   }>,
   readonly estate: {
     readonly counts: ReadonlyArray<EstateCountRow>,
@@ -239,6 +242,11 @@ const canonicalise = (source: AttackRunInputsSource): AttackRunInputsSource => (
       ...control,
       tested: [...control.tested].sort((first, second) => compareCodePoints(first.function, second.function)
         || compareCodePoints(first.techniqueExternalId, second.techniqueExternalId)),
+    }))
+    .map((control) => (control.rendersUnusable === undefined ? control : {
+      ...control,
+      rendersUnusable: [...control.rendersUnusable].sort((first, second) => compareCodePoints(first.techniqueExternalId, second.techniqueExternalId)
+        || compareCodePoints(first.duration, second.duration)),
     })),
   estate: {
     ...source.estate,
@@ -351,6 +359,7 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
       detectTechniqueExternalIds: control.detectTechniqueExternalIds,
       ...(tested.length === 0 ? {} : { tested }),
       ...(control.measured === undefined ? {} : { measured: control.measured }),
+      ...(control.rendersUnusable === undefined || control.rendersUnusable.length === 0 ? {} : { rendersUnusable: control.rendersUnusable }),
     };
   });
 

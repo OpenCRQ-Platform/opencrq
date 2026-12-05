@@ -7,7 +7,8 @@ import { compileAttackRunLaw } from './attack-run-law';
 import { evaluateAttackRun, prepareWorld } from './attack-run-evaluation';
 import { buildObstacles } from './attack-run-obstacles';
 import { HARVEST_STEP } from './attack-walk';
-import { createEngineRun, decryptedWhileSensitive } from './engine-run';
+import { createEngineRun } from './engine-run';
+import { decryptedWhileSensitive } from './decrypt-later';
 
 /**
  * An outcome ending on a harvest: a foothold, then one step playing the harvest techniques whatever
