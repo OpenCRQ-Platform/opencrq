@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failingEndpoints, receivedPrimaryAssets } from './suppliers-utils';
+import { checkTally, distinctScenarioCount, failingEndpoints, longestSensitivityLifetime, receivedPrimaryAssets, supplierSources } from './suppliers-utils';
 
 const link = (primaryAssetId: string, roles: Array<'transmits' | 'stores'>) => ({
   primaryAssetId,
@@ -40,5 +40,42 @@ describe('failingEndpoints', () => {
     ], 'tls-pqc');
 
     expect(failing.map(({ endpoint, failedAt }) => ({ id: endpoint.id, failedAt }))).toEqual([{ id: 'failed', failedAt: '2026-11-02' }]);
+  });
+});
+
+describe('checkTally', () => {
+  const check = (verdict: 'passed' | 'failed' | null) => ({ checkName: 'tls-pqc', counted: verdict === null ? null : { verdict } });
+
+  it('should count the failed endpoints out of those with a counted verdict, leaving the untested and the only skipped out', () => {
+    expect(checkTally([
+      { checks: [check('failed')] },
+      { checks: [check('passed')] },
+      { checks: [check(null)] },
+      { checks: [] },
+      { checks: [{ checkName: 'other', counted: { verdict: 'failed' as const } }] },
+    ], 'tls-pqc')).toEqual({ failed: 1, tested: 2 });
+  });
+});
+
+describe('longestSensitivityLifetime', () => {
+  it('should keep the longest lifetime set, and null when none is', () => {
+    expect(longestSensitivityLifetime([{ sensitivityLifetimeYears: 8 }, { sensitivityLifetimeYears: null }, { sensitivityLifetimeYears: 25 }])).toBe(25);
+    expect(longestSensitivityLifetime([{ sensitivityLifetimeYears: null }])).toBeNull();
+    expect(longestSensitivityLifetime([])).toBeNull();
+  });
+});
+
+describe('distinctScenarioCount', () => {
+  it('should count a scenario measured by two controls once', () => {
+    expect(distinctScenarioCount([{ id: 'a' }, { id: 'a' }, { id: 'b' }])).toBe(2);
+  });
+});
+
+describe('supplierSources', () => {
+  it('should name OpenAEV once the supplier has an endpoint and OpenCTI once it is matched to an organization', () => {
+    expect(supplierSources(2, 'identity--1')).toEqual(['openaev', 'opencti']);
+    expect(supplierSources(0, 'identity--1')).toEqual(['opencti']);
+    expect(supplierSources(1, null)).toEqual(['openaev']);
+    expect(supplierSources(0, null)).toEqual([]);
   });
 });

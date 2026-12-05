@@ -781,6 +781,10 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
+#. js-lingui-explicit-id
+msgid "{failed} failed of {tested}"
+msgstr "{failed} failed of {tested}"
+
 msgid "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 msgstr "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 
@@ -863,6 +867,9 @@ msgstr "{grantedCount} of {totalCount} capabilities granted via {groupCount} gro
 
 msgid "{groups} groups, {campaigns} campaigns · {loadedOn}"
 msgstr "{groups} groups, {campaigns} campaigns · {loadedOn}"
+
+msgid "{harvestScenarioCount, plural, one {Harvest now, decrypt later scenario} other {Harvest now, decrypt later scenarios}}"
+msgstr "{harvestScenarioCount, plural, one {Harvest now, decrypt later scenario} other {Harvest now, decrypt later scenarios}}"
 
 msgctxt "assessment sources"
 msgid "{head} and {rest}"
@@ -972,6 +979,9 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
+
+msgid "{longestSensitivityLifetimeYears, plural, one {# year} other {# years}}"
+msgstr "{longestSensitivityLifetimeYears, plural, one {# year} other {# years}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1306,6 +1316,9 @@ msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # prima
 
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
+
+msgid "{receivedPrimaryAssetCount, plural, one {Primary asset received} other {Primary assets received}}"
+msgstr "{receivedPrimaryAssetCount, plural, one {Primary asset received} other {Primary assets received}}"
 
 msgid "{referenceDwellDays, plural, one {# day} other {# days}}"
 msgstr "{referenceDwellDays, plural, one {# day} other {# days}}"
@@ -4623,6 +4636,9 @@ msgstr "CRQ indicator settings updated successfully."
 
 msgid "CRQ Indicators"
 msgstr "CRQ Indicators"
+
+msgid "CTEM cases on its endpoints"
+msgstr "CTEM cases on its endpoints"
 
 msgid "CTEM Command Center"
 msgstr "CTEM Command Center"
@@ -10538,6 +10554,10 @@ msgstr "Primary Assets"
 msgid "Primary assets · {count}"
 msgstr "Primary assets · {count}"
 
+#. js-lingui-explicit-id
+msgid "Primary assets received, up to {lifetime}"
+msgstr "Primary assets received, up to {lifetime}"
+
 msgid "Primary assets shown on the graph"
 msgstr "Primary assets shown on the graph"
 
@@ -10910,6 +10930,9 @@ msgstr "Reason"
 
 msgid "Received as"
 msgstr "Received as"
+
+msgid "Received data"
+msgstr "Received data"
 
 msgid "Recentre the graph"
 msgstr "Recentre the graph"
@@ -12031,6 +12054,9 @@ msgstr "See the simulations and findings of this object in OpenAEV."
 
 msgid "See the tests in {control} › Validation"
 msgstr "See the tests in {control} › Validation"
+
+msgid "See the Threat intelligence tab"
+msgstr "See the Threat intelligence tab"
 
 msgid "See the whole chain"
 msgstr "See the whole chain"
@@ -14150,6 +14176,9 @@ msgstr "The worst finding, <0>{worstScore}</0>, raised by its breadth over <1>{a
 msgid "The worst finding's score, raised when the vulnerability reaches other assets at a close level. Capped at 100."
 msgstr "The worst finding's score, raised when the vulnerability reaches other assets at a close level. Capped at 100."
 
+msgid "The XTM One CTEM cases opened on this supplier's endpoints will show here."
+msgstr "The XTM One CTEM cases opened on this supplier's endpoints will show here."
+
 msgid "The yearly cost this outcome is expected to carry, summed across every risk scenario naming it."
 msgstr "The yearly cost this outcome is expected to carry, summed across every risk scenario naming it."
 
@@ -14761,6 +14790,10 @@ msgstr "Time zone"
 
 msgid "Times named as a victim"
 msgstr "Times named as a victim"
+
+#. js-lingui-explicit-id
+msgid "Times named as a victim, last on {lastNamed}"
+msgstr "Times named as a victim, last on {lastNamed}"
 
 msgid "Timestamp"
 msgstr "Timestamp"
@@ -15414,6 +15447,9 @@ msgstr "What an attacker can move out, and what your research is worth."
 
 msgid "What an attempt is"
 msgstr "What an attempt is"
+
+msgid "What asking the supplier gains"
+msgstr "What asking the supplier gains"
 
 msgid "what breaks if it works"
 msgstr "what breaks if it works"
