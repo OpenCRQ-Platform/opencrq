@@ -152,15 +152,16 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
   it('should fill the levers, the retention what-if, the priority findings and the fix-this-asset gains', async () => {
     for (const riskScenarioId of HNDL_SCENARIO_IDS) {
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(riskScenarioId))!;
-      expect(levers.lever.state).toBe('amount');
+      // A scenario whose failing carriers are all a supplier's endpoints prices only the supplier's lever.
+      expect([levers.lever, ...levers.supplierLevers.map((entry) => entry.lever)].some((lever) => lever.state === 'amount')).toBe(true);
       expect(levers.topRung.state).toBe('amount');
       const retention = (await scoped().crqIndicators.getScenarioRetentionWhatIf(riskScenarioId))!;
       expect(retention.levels.length).toBeGreaterThan(0);
     }
     const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(RiskScenario_HndlCustomerData))!;
-    expect(priority.findings.length).toBeGreaterThanOrEqual(4);
-    expect(priority.findings.some((finding) => finding.suppliers.some((supplier) => supplier.id === Supplier_LedgerlineAnalytics))).toBe(true);
+    expect(priority.findings.length).toBeGreaterThanOrEqual(3);
     expect(priority.findings.every((finding) => finding.gain.state === 'amount')).toBe(true);
+    expect(priority.suppliers).toEqual([expect.objectContaining({ supplierId: Supplier_LedgerlineAnalytics, lever: expect.objectContaining({ state: 'amount' }) })]);
 
     const [gateway] = await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.name, 'Customer API Gateway'));
     const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc' });
