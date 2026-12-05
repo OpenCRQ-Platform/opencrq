@@ -1,2 +1,0 @@
-ALTER TABLE "control_capability_edges" ADD COLUMN "unusable_duration" text;--> statement-breakpoint
-ALTER TABLE "control_capability_edges" ADD CONSTRAINT "control_capability_edges_unusable_duration_ck" CHECK (("control_capability_edges"."function" = 'renders_unusable') = ("control_capability_edges"."unusable_duration" IS NOT NULL));
