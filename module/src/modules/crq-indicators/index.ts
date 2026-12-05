@@ -7,3 +7,4 @@ export * from './service';
 export * from './types';
 export * from './run-profile';
 export * from './cve-gain-state';
+export * from './failing-fix-lever';

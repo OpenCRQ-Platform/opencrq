@@ -264,6 +264,12 @@ describe('the coverage of a control measured on the scenario', () => {
       .toBeCloseTo(declaredStrength('L3') * 0.3, 12);
   });
 
+  it('reads other verdicts a target names, the untested assets still at the bucket', () => {
+    const [control] = worldsOf([declaration('PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L2', measured: { assets: 10, passed: 6, failed: 0 } }).preventEfficacy)
+      .toBeCloseTo(declaredStrength('L3') * 0.88, 12);
+  });
+
   it('is absent when the scenario links no asset carrying its data', () => {
     const [control] = worldsOf([declaration('PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0 } })]).controls;
     expect(controlStateAt(control, DECLARED_LEVER).deployed).toBe(false);

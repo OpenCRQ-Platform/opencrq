@@ -3,6 +3,7 @@ import type {
   crqBudgetReviewResults,
   crqControlWhatIfResults,
   crqCveWhatIfResults,
+  crqFailingFixWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
   crqIndicatorRunReachGaps,
@@ -27,6 +28,7 @@ export interface EngineRunRows {
   readonly budgetReviewAnnualLosses: ReadonlyArray<typeof crqBudgetReviewAnnualLosses.$inferInsert>,
   readonly controlWhatIfs: ReadonlyArray<typeof crqControlWhatIfResults.$inferInsert>,
   readonly cveWhatIfs: ReadonlyArray<typeof crqCveWhatIfResults.$inferInsert>,
+  readonly failingFixWhatIfs: ReadonlyArray<typeof crqFailingFixWhatIfResults.$inferInsert>,
   readonly techniqueWhatIfs: ReadonlyArray<typeof crqTechniqueWhatIfResults.$inferInsert>,
 }
 
@@ -66,6 +68,7 @@ export const resultFingerprintOf = (rows: EngineRunRows, appVersion: string | nu
       planWhatIfs: rows.planWhatIfs.map(plain),
       controlWhatIfs: rows.controlWhatIfs.map(plain),
       cveWhatIfs: rows.cveWhatIfs.map(plain),
+      failingFixWhatIfs: rows.failingFixWhatIfs.map(plain),
       techniqueWhatIfs: rows.techniqueWhatIfs.map(plain),
     }),
   });

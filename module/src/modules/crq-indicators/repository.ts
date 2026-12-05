@@ -23,6 +23,7 @@ import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
 import { HARVEST_TARGET_LINK_ROLES } from './harvest-entry';
+import { HARVEST_STEP } from './engine/attack-walk';
 import { familyRunsQuery } from './family-runs';
 import { latestRunFirst, latestRunOf } from './latest-run';
 import { PHISHING_STAGE_TECHNIQUES } from './engine/attack-run-constants';
@@ -31,6 +32,7 @@ import {
   crqBudgetReviewResults,
   crqControlWhatIfResults,
   crqCveWhatIfResults,
+  crqFailingFixWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
   crqIndicatorRunReachGaps,
@@ -1037,6 +1039,39 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
+   * The harvest now, decrypt later scenarios whose data an asset carries: those naming a primary asset
+   * the asset is linked to as transmitting or storing it, as `findScenarioDataCarrierVerdicts` counts it.
+   */
+  findHarvestScenariosCarriedByAsset: async ({ db, views }, supportingAssetId: string) => {
+    const links = views.supportToPrimaryLinks;
+    return db
+      .selectDistinct({
+        id: views.riskScenarios.id,
+        name: views.riskScenarios.name,
+        organizationId: views.riskScenarios.organizationId,
+      })
+      .from(links)
+      .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
+      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
+      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
+      .where(and(
+        eq(links.supportingAssetId, supportingAssetId),
+        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
+        eq(views.attackOutcomes.terminalTactic, HARVEST_STEP),
+      ));
+  },
+
+  findCapabilitiesByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>) => {
+    if (externalIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+      .from(views.controlCapabilities)
+      .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
+  },
+
+  /**
    * The internet-facing assets a check reached that no primary asset is linked to, failing ones first,
    * with their latest verdict, and how many there are in all.
    */
@@ -1302,6 +1337,31 @@ export const crqIndicatorsRepository = defineRepository({
       return Promise.resolve();
     }
     return db.insert(crqControlWhatIfResults).values(values);
+  },
+
+  insertFailingFixWhatIfResults: ({ db }, values: Array<typeof crqFailingFixWhatIfResults.$inferInsert>) => {
+    if (values.length === 0) {
+      return Promise.resolve();
+    }
+    return db.insert(crqFailingFixWhatIfResults).values(values);
+  },
+
+  findFailingFixWhatIfResultsByRunIds: async ({ db, views }, runIds: Array<string>, controlIds: Array<string>) => {
+    if (runIds.length === 0 || controlIds.length === 0) {
+      return [];
+    }
+    const rows = views.crqFailingFixWhatIfResults;
+    return db
+      .select({
+        runId: rows.runId,
+        controlId: rows.controlId,
+        failingAssets: rows.failingAssets,
+        mean: rows.aleReductionMean,
+        p10: rows.aleReductionP10,
+        p90: rows.aleReductionP90,
+      })
+      .from(rows)
+      .where(and(inArray(rows.runId, runIds), inArray(rows.controlId, controlIds)));
   },
 
   findWhatIfResultsByRunIds: async ({ db, views }, runIds: Array<string>) => {
