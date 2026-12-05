@@ -1,6 +1,6 @@
 import { newError } from '@app/utils';
 import type { AttackerState } from './walk-resolver';
-import { RESOURCE_TOUCHING_TACTIC_EXTERNAL_IDS, TACTIC_WALK_RULES } from './attack-walk';
+import { HARVEST_STEP, RESOURCE_TOUCHING_TACTIC_EXTERNAL_IDS, TACTIC_WALK_RULES } from './attack-walk';
 import { tacticDepth } from './walk-depth';
 import { EMPTY_ATTACKER_STATE, grantEffects, isActionPlayable } from './walk-resolver';
 
@@ -45,7 +45,7 @@ export const buildObstacles = (terminalTacticExternalId: string): Array<AttackRu
     key: terminalTacticExternalId,
     tacticExternalIds: [terminalTacticExternalId],
     depth: tacticDepth(terminalTacticExternalId, terminalTacticExternalId),
-    resourceTouching: RESOURCE_TOUCHING_TACTIC_EXTERNAL_IDS.includes(terminalTacticExternalId),
+    resourceTouching: RESOURCE_TOUCHING_TACTIC_EXTERNAL_IDS.includes(terminalTacticExternalId) || terminalTacticExternalId === HARVEST_STEP,
     stateBefore: state,
   });
   return obstacles;

@@ -16,6 +16,7 @@ const OUTCOME_CODE_BY_ID: Record<string, string> = {
   [outcomeIds.AttackOutcome_DataBreachResale]: 'DBR',
   [outcomeIds.AttackOutcome_FinancialFraudFundsTheft]: 'FFT',
   [outcomeIds.AttackOutcome_Espionage]: 'SEG',
+  [outcomeIds.AttackOutcome_HarvestNowDecryptLater]: 'HNDL',
   [outcomeIds.AttackOutcome_ServiceDisruption]: 'SD',
   [outcomeIds.AttackOutcome_DestructiveAttack]: 'DA',
 };
@@ -48,8 +49,8 @@ const DRIVER_CODE_BY_ID: Record<string, string> = {
   [lossIds.LossDriver_CompetitiveAdvantageErosion]: 'D8.2',
 };
 
-const CELL_COUNT = 35;
-const ACTIVATION_COUNT = 255;
+const CELL_COUNT = 39;
+const ACTIVATION_COUNT = 278;
 
 const cellCode = (cell: { attackOutcomeId: string, businessValueCategoryId: string }) =>
   `${OUTCOME_CODE_BY_ID[cell.attackOutcomeId]} × ${CATEGORY_CODE_BY_ID[cell.businessValueCategoryId]}`;
@@ -99,32 +100,32 @@ describe('LOSS_ACTIVATION_MATRIX structure', () => {
 });
 
 describe('LOSS_ACTIVATION_MATRIX invariants', () => {
-  it('S1: holds 35 compatible cells over 255 activations', () => {
+  it('S1: holds 39 compatible cells over 278 activations', () => {
     expect(LOSS_ACTIVATION_MATRIX).toHaveLength(CELL_COUNT);
     expect(LOSS_ACTIVATION_MATRIX.reduce((total, cell) => total + cell.lossDriverIds.length, 0))
       .toBe(ACTIVATION_COUNT);
   });
 
   it('S2: activates each of the nineteen drivers on its pinned number of cells', () => {
-    expect(countOf('D1.1')).toBe(28);
-    expect(countOf('D1.2')).toBe(28);
-    expect(countOf('D1.3')).toBe(25);
-    expect(countOf('D1.4')).toBe(28);
+    expect(countOf('D1.1')).toBe(31);
+    expect(countOf('D1.2')).toBe(31);
+    expect(countOf('D1.3')).toBe(27);
+    expect(countOf('D1.4')).toBe(31);
     expect(countOf('D2.1')).toBe(14);
     expect(countOf('D2.2')).toBe(2);
     expect(countOf('D3.1')).toBe(9);
     expect(countOf('D3.2')).toBe(9);
     expect(countOf('D4.1')).toBe(10);
     expect(countOf('D5.1')).toBe(2);
-    expect(countOf('D6.1')).toBe(9);
-    expect(countOf('D6.2')).toBe(7);
-    expect(countOf('D7.1')).toBe(15);
-    expect(countOf('D7.2')).toBe(15);
-    expect(countOf('D7.3')).toBe(17);
+    expect(countOf('D6.1')).toBe(10);
+    expect(countOf('D6.2')).toBe(8);
+    expect(countOf('D7.1')).toBe(17);
+    expect(countOf('D7.2')).toBe(17);
+    expect(countOf('D7.3')).toBe(19);
     expect(countOf('D7.4')).toBe(3);
-    expect(countOf('D7.5')).toBe(10);
-    expect(countOf('D8.1')).toBe(21);
-    expect(countOf('D8.2')).toBe(3);
+    expect(countOf('D7.5')).toBe(11);
+    expect(countOf('D8.1')).toBe(23);
+    expect(countOf('D8.2')).toBe(4);
 
     // Every driver of the catalog is reachable: a driver on zero cells could never be recommended.
     for (const driver of LOSS_DRIVERS) {
@@ -132,15 +133,15 @@ describe('LOSS_ACTIVATION_MATRIX invariants', () => {
     }
   });
 
-  it('S3: spreads the cells 7/5/5/3/4/5/6 by outcome and 3/3/3/6/3/3/5/1/1/7 by resource', () => {
+  it('S3: spreads the cells 7/5/5/3/4/4/5/6 by outcome and 3/3/3/7/3/4/6/1/1/8 by resource', () => {
     const cellsPerOutcome = (code: string) =>
       LOSS_ACTIVATION_MATRIX.filter((cell) => OUTCOME_CODE_BY_ID[cell.attackOutcomeId] === code).length;
     const cellsPerCategory = (code: string) =>
       LOSS_ACTIVATION_MATRIX.filter((cell) => CATEGORY_CODE_BY_ID[cell.businessValueCategoryId] === code).length;
 
-    expect(['RW', 'DTE', 'DBR', 'FFT', 'SEG', 'SD', 'DA'].map(cellsPerOutcome)).toEqual([7, 5, 5, 3, 4, 5, 6]);
+    expect(['RW', 'DTE', 'DBR', 'FFT', 'SEG', 'HNDL', 'SD', 'DA'].map(cellsPerOutcome)).toEqual([7, 5, 5, 3, 4, 4, 5, 6]);
     expect(BUSINESS_VALUE_CATEGORIES.map((category) => cellsPerCategory(category.code)))
-      .toEqual([3, 3, 3, 6, 3, 3, 5, 1, 1, 7]);
+      .toEqual([3, 3, 3, 7, 3, 4, 6, 1, 1, 8]);
   });
 
   it('S4: places the response, extortion, theft, card, hardware and fine drivers exactly where the model allows', () => {

@@ -1,6 +1,7 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, not, notExists, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, not, notExists, or, sql } from 'drizzle-orm';
 import type { AssetCategory } from '../supporting-assets/schema';
+import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { PrimaryUserRow } from './attack-run-door-estate';
 import type { CrqRunFamily } from './run-profile';
@@ -14,7 +15,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
-import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
+import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
@@ -579,12 +580,14 @@ export const crqIndicatorsRepository = defineRepository({
    * The same grain, restricted to the assets the scenario's primary resources declare a dependency
    * on. Counted distinct: an asset supporting two of the scenario's resources is one asset.
    */
+  /** `linkRoles` keeps only the assets linked to a primary asset under one of them; any role when absent. */
   findScenarioGroupCountsByCategoryExposureAndCriticality: async (
     { db, views },
     categoryIds: Array<AssetCategory>,
     tenantId: string,
     primaryAssetIds: Array<string>,
     estate: ResolvedEstate,
+    linkRoles?: ReadonlyArray<SupportToPrimaryLinkRole>,
   ) => {
     if (categoryIds.length === 0 || primaryAssetIds.length === 0) {
       return [];
@@ -602,6 +605,7 @@ export const crqIndicatorsRepository = defineRepository({
         eq(views.supportingAssets.tenantId, tenantId),
         inArray(views.supportingAssets.categoryId, categoryIds),
         inArray(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds),
+        linkRoles === undefined ? undefined : arrayOverlaps(views.supportToPrimaryLinks.roles, [...linkRoles]),
         estateFilter({ db, views }, estate, views.supportingAssets.id),
       ))
       .groupBy(views.supportingAssets.categoryId, views.supportingAssets.exposure, views.supportingAssets.criticality);
@@ -619,6 +623,7 @@ export const crqIndicatorsRepository = defineRepository({
     cveExternalIds: Array<string>,
     primaryAssetIds: Array<string>,
     estate: ResolvedEstate,
+    linkRoles?: ReadonlyArray<SupportToPrimaryLinkRole>,
   ) => {
     if (categoryIds.length === 0 || cveExternalIds.length === 0) {
       return [];
@@ -643,6 +648,7 @@ export const crqIndicatorsRepository = defineRepository({
       .leftJoin(views.supportToPrimaryLinks, and(
         eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id),
         primaryAssetIds.length === 0 ? sql`false` : inArray(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds),
+        linkRoles === undefined ? undefined : arrayOverlaps(views.supportToPrimaryLinks.roles, [...linkRoles]),
       ))
       .innerJoin(views.assetEvidence, and(
         eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id),
@@ -755,7 +761,17 @@ export const crqIndicatorsRepository = defineRepository({
    * does not play still acts there, and the stage folds a sub-technique to its parent. Such an edge reaches no per-technique product of the law, which indexes edges by the
    * repertoire's techniques only.
    */
-  findAttackRunControlInputs: async ({ db, views }, techniqueIds: Array<string>, tenantId: string, organizationId: string) => {
+  /**
+   * `rendersUnusableBlocks` false leaves the renders-unusable edges out, for an outcome whose attack
+   * takes the data whether encryption leaves it readable or not.
+   */
+  findAttackRunControlInputs: async (
+    { db, views },
+    techniqueIds: Array<string>,
+    tenantId: string,
+    organizationId: string,
+    { rendersUnusableBlocks = true }: { rendersUnusableBlocks?: boolean } = {},
+  ) => {
     if (techniqueIds.length === 0) {
       return [];
     }
@@ -793,7 +809,10 @@ export const crqIndicatorsRepository = defineRepository({
           function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
-        .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds), isReadEdge(views.controlCapabilityEdges))),
+        .where(and(
+          inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds),
+          rendersUnusableBlocks ? isReadEdge(views.controlCapabilityEdges) : isBlockOrDetectEdge(views.controlCapabilityEdges),
+        )),
       db
         .select({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
@@ -923,6 +942,16 @@ export const crqIndicatorsRepository = defineRepository({
       })
       .from(views.controlCapabilityScopeOverrides)
       .where(inArray(views.controlCapabilityScopeOverrides.capabilityId, capabilityIds));
+  },
+
+  /** The sensitivity lifetime of each primary asset of the scenario, null where none is set. */
+  findScenarioSensitivityLifetimes: async ({ db, views }, riskScenarioId: string): Promise<Array<number | null>> => {
+    const rows = await db
+      .select({ sensitivityLifetimeYears: views.primaryAssets.sensitivityLifetimeYears })
+      .from(views.riskScenarioPrimaryAssets)
+      .innerJoin(views.primaryAssets, eq(views.primaryAssets.id, views.riskScenarioPrimaryAssets.primaryAssetId))
+      .where(eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId));
+    return rows.map((row) => row.sensitivityLifetimeYears);
   },
 
   findScenarioPrimaryAssetIds: async ({ db, views }, riskScenarioId: string) => {

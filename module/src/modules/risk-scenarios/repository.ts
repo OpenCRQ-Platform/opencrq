@@ -191,6 +191,9 @@ export const riskScenariosRepository = defineRepository({
         tefMode: views.riskScenarios.tefMode,
         sensitivityLifetimeYears: views.riskScenarios.sensitivityLifetimeYears,
         decryptionHorizonYears: views.riskScenarios.decryptionHorizonYears,
+        entryPath: views.riskScenarios.entryPath,
+        initialAccessTechniqueExternalId: views.riskScenarios.initialAccessTechniqueExternalId,
+        framing: views.riskScenarios.framing,
         organization: {
           id: views.organizations.id,
           name: views.organizations.name,
@@ -936,6 +939,9 @@ export const riskScenariosRepository = defineRepository({
       tefMode: views.riskScenarios.tefMode,
       sensitivityLifetimeYears: views.riskScenarios.sensitivityLifetimeYears,
       decryptionHorizonYears: views.riskScenarios.decryptionHorizonYears,
+      entryPath: views.riskScenarios.entryPath,
+      initialAccessTechniqueExternalId: views.riskScenarios.initialAccessTechniqueExternalId,
+      framing: views.riskScenarios.framing,
     })
     .from(views.riskScenarios)
     .where(eq(views.riskScenarios.id, riskScenarioId))

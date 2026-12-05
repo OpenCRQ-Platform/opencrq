@@ -244,7 +244,7 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
         {unplayablePaths.length > 0 && (
           <Text variant="content-compact" className="text-feedback-warning-primary">
             {unplayablePaths.includes('outside_perimeter')
-              ? <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. A denial of service needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says.</Trans>
+              ? <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. An attack from outside the perimeter needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says.</Trans>
               : <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access.</Trans>}
           </Text>
         )}

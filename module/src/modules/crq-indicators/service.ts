@@ -40,7 +40,7 @@ import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
-import { attackOutcomesService, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
+import { ATTACK_OUTCOMES, attackOutcomesService, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
 import { attackSurfacesService } from '../attack-surfaces/service';
 import { riskScenariosService } from '../risk-scenarios';
 import { scenarioLossEstimatesService } from '../scenario-loss-estimates';
@@ -52,12 +52,15 @@ import { countriesService } from '../countries';
 import { sectorsService } from '../sectors';
 import { budgetReviewsService } from '../budget-reviews/service';
 import { declaredEstateService } from '../declared-estate/service';
+import { suppliersService } from '../suppliers/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
+import { HARVEST_STEP } from './engine/attack-walk';
+import { HARVEST_TARGET_LINK_ROLES, harvestEntryOf, sensitivityLifetimeOfScenario } from './harvest-entry';
 import { fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
 import { completeDeclaredEstate } from './declared-estate-completion';
 import { totalOfRanges } from './tef-total';
@@ -679,6 +682,12 @@ const withoutInitialAccessOf = (catalogOutcomeId: string | undefined) => {
   return path === undefined ? undefined : { key: path.key, share: path.share, techniqueExternalIds: path.techniqueExternalIds };
 };
 
+/** The parent techniques of the catalogue outcome's harvest step, the grain the engine plays. */
+const harvestTechniquesOfOutcome = (catalogOutcomeId: string | undefined): Array<string> => {
+  const outcome = ATTACK_OUTCOMES.find((candidate) => candidate.id === catalogOutcomeId);
+  return outcome === undefined ? [] : [...new Set(harvestTechniquesOf(outcome.terminalStep).map(foldToParentTechnique))];
+};
+
 /** Every row one engine run writes. The user-entered TEF inputs are read and never written. */
 const engineRunRows = (params: {
   runId: string,
@@ -943,6 +952,7 @@ interface EngineDeps {
   cwe: ExtractPublicFromDef<typeof cweService>,
   budgetReviews: ExtractPublicFromDef<typeof budgetReviewsService>,
   declaredEstate: ExtractPublicFromDef<typeof declaredEstateService>,
+  suppliers: ExtractPublicFromDef<typeof suppliersService>,
 }
 
 export interface ScenarioPricingPass {
@@ -1137,8 +1147,28 @@ const runAttackRunEngine = async (
     repo.findActorCveExternalIds(analysisIds),
     repo.findActorTechniqueExternalIds(analysisIds),
   ]);
-  const withoutInitialAccess = withoutInitialAccessOf(outcomeCatalogId(tenantId, scenario.attackOutcomeId));
-  const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques, withoutInitialAccess?.techniqueExternalIds);
+  const catalogOutcomeId = outcomeCatalogId(tenantId, scenario.attackOutcomeId);
+  /*
+   * An outcome ending on a harvest prices what its attacks record of the scenario's data, whose
+   * encryption does not stop the capture, and reads the entry path and the framing of the scenario.
+   */
+  const harvestTechniqueExternalIds = terminalTacticExternalId === HARVEST_STEP ? harvestTechniquesOfOutcome(catalogOutcomeId) : null;
+  if (harvestTechniqueExternalIds?.length === 0) {
+    throw new NonRetryableError('Cannot run the attack run engine: the attack outcome ends on a harvest step with no technique');
+  }
+  const supplierEndpoints = harvestTechniqueExternalIds !== null && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
+    ? new Set((await Promise.all(primaryAssetIds.map((primaryAssetId) => deps.suppliers.getSupplierEndpointsOfPrimaryAsset(primaryAssetId))))
+      .flat()
+      .map((endpoint) => endpoint.supportingAssetId)).size
+    : 0;
+  const harvestEntry = harvestTechniqueExternalIds === null ? null : harvestEntryOf(scenario, harvestTechniqueExternalIds, supplierEndpoints);
+  const withoutInitialAccess = harvestEntry === null ? withoutInitialAccessOf(catalogOutcomeId) : harvestEntry.withoutInitialAccess;
+  const harvestTargetRoles = harvestTechniqueExternalIds === null ? undefined : HARVEST_TARGET_LINK_ROLES;
+  const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques, [
+    ...withoutInitialAccess?.techniqueExternalIds ?? [],
+    ...harvestTechniqueExternalIds ?? [],
+    ...harvestEntry?.doorTechniqueExternalIds ?? [],
+  ]);
   const externalIdByTechniqueId = new Map(repertoireRows.map((row) => [row.id, row.externalId]));
   const techniqueIds = repertoireRows.map((row) => row.id);
 
@@ -1154,7 +1184,7 @@ const runAttackRunEngine = async (
   const categoryIds = [...new Set(applicablePairs.map((pair) => pair.categoryId))];
   const noReview: ReviewPricing = { baskets: [], differences: [], figures: [], exceedances: [] };
   const [controls, reviewPricing] = await Promise.all([
-    repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId),
+    repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId, { rendersUnusableBlocks: harvestTechniqueExternalIds === null }),
     priceBudgetReviews ? deps.budgetReviews.getBudgetReviewPricing(scenario.organizationId) : Promise.resolve(noReview),
   ]);
 
@@ -1171,8 +1201,8 @@ const runAttackRunEngine = async (
   }
   const [counts, scenarioGroupCounts, actorCveClaims, unscannedAssetCount, doorCounts, entryOpenings, primaryUsers, tef, lossEstimates, reactionTime] = await Promise.all([
     repo.findEstateCountsByCategoryExposureAndCriticality(categoryIds, tenantId, estate),
-    repo.findScenarioGroupCountsByCategoryExposureAndCriticality(categoryIds, tenantId, primaryAssetIds, estate),
-    repo.findActorCveClaimsOnAssets(categoryIds, tenantId, [...new Set(actorCves.map((row) => row.cveExternalId))], primaryAssetIds, estate),
+    repo.findScenarioGroupCountsByCategoryExposureAndCriticality(categoryIds, tenantId, primaryAssetIds, estate, harvestTargetRoles),
+    repo.findActorCveClaimsOnAssets(categoryIds, tenantId, [...new Set(actorCves.map((row) => row.cveExternalId))], primaryAssetIds, estate, harvestTargetRoles),
     repo.findUnscannedAssetCount(categoryIds, tenantId, estate),
     repo.findDoorEstateCounts(tenantId, estate, primaryAssetIds),
     repo.findEntryOpenings(tenantId, estate, primaryAssetIds),
@@ -1182,14 +1212,21 @@ const runAttackRunEngine = async (
     repo.findOrganizationReactionTime(scenario.organizationId),
   ]);
   const weaknessLink = await deps.cwe.getEffectiveTechniques(tenantId, actorCveClaims.flatMap((row) => row.cwe ?? []));
+  const sensitivityLifetimes = harvestTechniqueExternalIds === null ? null : await repo.findScenarioSensitivityLifetimes(riskScenarioId);
   const priceable = tef !== null && lossEstimates.length > 0;
   const computed = priceable ? profile : FULL_RUN_PROFILE;
   const planTargets = computed.plans === 'all' || computed.plans.length > 0
     ? (await repo.findTreatmentPlanTargets(scenario.organizationId)).filter((plan) => computesSubject(computed.plans, plan.planId))
     : [];
 
+  const lossDrivers = lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! }));
   const { inputs, reach } = await resolveAttackRunInputs({
     terminalTacticExternalId,
+    ...(harvestTechniqueExternalIds === null ? {} : { terminalTechniqueExternalIds: harvestTechniqueExternalIds }),
+    ...(harvestEntry?.doorTechniqueExternalIds === undefined ? {} : { doorTechniqueExternalIds: harvestEntry.doorTechniqueExternalIds }),
+    ...(sensitivityLifetimes === null ? {} : {
+      decryptLater: { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) },
+    }),
     applicableFamiliesByTechnique,
     mixture: outcomeTechniques.mixtureGroups.map((group) => ({
       groupKey: group.groupKey,
@@ -1217,12 +1254,9 @@ const runAttackRunEngine = async (
     unknownCriticalityCountsAs: settings.unknownCriticalityCountsAs,
     withoutInitialAccess,
     tef,
-    // Harvest now, decrypt later: a scenario stating a data sensitivity lifetime prices only the share
-    // of its loss still sensitive at the decryption horizon; any other scenario keeps its drivers as they are.
-    lossDrivers: scaleLossDriversBySensitivity(
-      lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! })),
-      dataSensitivityLifetimeOf(scenario),
-    ),
+    // A scenario stating a data sensitivity lifetime prices only the share of its loss still sensitive
+    // at the decryption horizon, unless its outcome weighs the drawn decryption arrival itself.
+    lossDrivers: sensitivityLifetimes === null ? scaleLossDriversBySensitivity(lossDrivers, dataSensitivityLifetimeOf(scenario)) : lossDrivers,
     reactionTimeHours: reactionTimeRangeOf(reactionTime),
     worlds: Math.min(settings.iterations, MAX_CRQ_ITERATIONS),
     seed: riskScenarioId,
@@ -1334,6 +1368,7 @@ export const crqIndicatorsService = defineService(
   countriesService,
   budgetReviewsService,
   declaredEstateService,
+  suppliersService,
 ]).implement({
   getScenariosPricedAgainstCapabilities: async (
     { repo, deps },

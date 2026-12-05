@@ -30,3 +30,10 @@ export const readEdgeFunctionSql = (edges: EdgeColumns): SQL<CapabilityFunction>
 /** The rows `readEdgeFunction` does not answer null for. */
 export const isReadEdge = (edges: EdgeColumns): SQL =>
   sql`(${edges.function} <> 'renders_unusable' OR ${edges.unusableDuration} = 'classical')`;
+
+/**
+ * The rows an outcome reads when encryption does not stop its attack, which takes the data whether it
+ * can read it or not: every edge but a renders-unusable one.
+ */
+export const isBlockOrDetectEdge = (edges: EdgeColumns): SQL =>
+  sql`${edges.function} <> 'renders_unusable'`;

@@ -74,14 +74,15 @@ evaluated inside every world, so a cross-attacker comparison and every what-if a
 differences with no simulation noise. The number of worlds is capped by `MAX_CRQ_ITERATIONS` and
 the run seed is the risk scenario id.
 
-**The decryption arrival is drawn, and read by no outcome yet.** `decryptionArrivalYear`, keyed
+**The decryption arrival is drawn, and read by the harvest outcome alone.** `decryptionArrivalYear`, keyed
 `decryption-arrival`, inverts the default distribution of `decryption-horizon.ts`: the Global Risk
 Institute's Quantum Threat Timeline Report 2025, whose experts' raw answers at 5, 10, 15, 20 and 30
 years are averaged at the top and at the bottom of each likelihood bin, each timeframe reading the
 middle of the two, linear between timeframes from the survey year (2025). The share past 30 years
 (about 13 %), "more than 30 years, if ever" in the survey, names no year and reads `Infinity`. A
-primary asset's `sensitivity_lifetime_years` (1 to 100 whole years) is the figure an outcome will
-compare it with; until one does, no figure moves.
+primary asset's `sensitivity_lifetime_years` (1 to 100 whole years) is the figure it is compared with,
+by Harvest Now, Decrypt Later only (section 4, **The harvest step**): every other outcome prices every
+world as before.
 
 **Every draw is keyed by id, never by position.** Each quantity owns a shuffled permutation of the
 `N` cell centres of the unit interval, seeded by `deriveSeed(seed, key)`; world `i` reads cell `i`.
@@ -149,18 +150,25 @@ matching country and x4 for a matching sector, x10 for both (`computeTau`; `MAX_
 relevance back into [0, 1]), read for the selected actors alone. The actors the Relevant Threats tab
 lists are exactly those the run draws from.
 
-**A renders-unusable edge is read as a block, or not at all.** The catalogue's edges carry a third
+**A renders-unusable edge is read as a block, or not at all, and never by the harvest outcome.** The catalogue's edges carry a third
 function, `renders_unusable`: the attack takes the data, which stays unreadable for the edge's
 `unusableDuration`. No outcome weighs that duration yet, so every reader takes an edge through
 `readEdgeFunction` (`controls/capability/edge-reading.ts`, and its SQL twins in the repositories): a
 `classical` one reads as the `prevent` edge the catalogue recorded before it had the effect (TLS and
 WIFI on sniffing and interposition), so no figure moved, and a `beyond_quantum_horizon` one, the
 post-quantum control's, is read by nobody, the run, the reach of `CATALOGUE_CONTESTED_FAMILIES`, the
-controls screens and the finding score alike.
+controls screens and the finding score alike. Harvest Now, Decrypt Later records the data whether
+encryption leaves it readable or not, so its run reads no renders-unusable edge at all
+(`findAttackRunControlInputs` with `rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): TLS
+and WIFI on T1040 and T1557 block nothing there. A `prevent` edge the catalogue records beside them
+stays a block: TLS's on T1557 is the parent fold of its T1557.001 block, relay prevented by signing,
+which is no encryption link.
 
 **The obstacles** are derived, not written down: the walk table (`attack-walk.ts`) is walked from
 the empty state to the terminal tactic of the outcome, and tactics granting the same fact pool into
-one obstacle. For an Impact scenario (TA0040) the chain is `foothold` (the door), `credentials`,
+one obstacle. An outcome whose objective no tactic fits ends on `HARVEST_STEP` instead, a pseudo-tactic
+with its own rule (`HARVEST_STEP_RULE`, foothold required, nothing granted), outside the table: its
+walk is the door then the harvest (section 4). For an Impact scenario (TA0040) the chain is `foothold` (the door), `credentials`,
 `knowledge`, `deep_access`, then the terminal tactic. Five support functions (tooling, discretion,
 sabotage, persistence, channel) each read the repertoire's techniques of one tactic.
 
@@ -543,6 +551,49 @@ it (`playedTechniques`); one no chain plays has neither. The chain has one obsta
 nothing is left to react in. At a share of 1 the door, the long and the direct chains weigh 0 and
 are not folded: the evaluation keeps the door's clear and the path shares, and the fields of the
 long chain alone read 0.
+
+**The harvest step.** Harvest Now, Decrypt Later declares no terminal tactic: its terminal step
+(`terminalStep` in `attack-outcomes-data.ts`, stored as `harvest` in `attack_outcomes.terminal_tactic`)
+is a set of techniques whatever their tactic, T1040, T1557, T1020.001, T1530, T1039, T1602, T1599,
+T1600 and T1689, played at the parent grain the engine prices (T1020 for T1020.001). No tactic fits
+them all, and the decryption is no technique: it happens off the estate. Its walk is two obstacles,
+the door then `harvest`, so an attack reaches it from a foothold, with no lateral movement and no
+gathered data; the direct chain equals the long one. The step:
+
+- plays the set's techniques the class holds at their prevalence, the whole set at equal shares when
+  it holds none, on the families the surface admits, not narrowed by the catalogue, like the path
+  around the door (`stepTechniques`, `pathFamilies`); its noise is the loudest of each technique's own
+  tactics;
+- plays only on the groups the scenario matches, and for this outcome a matched asset is one linked to
+  a primary asset of the scenario as `transmits` or `stores`, never `unknown` alone (`HARVEST_TARGET_LINK_ROLES`,
+  read by the scenario group counts and the CVE claims alike): an intruder reading data in clear is
+  Espionage, so only what transmits or stores the data is a harvest target. A scenario with none names
+  `harvest` among its unplayable obstacles;
+- is contested like any obstacle after the door, the renders-unusable edges apart (section 1).
+
+The scenario chooses its entry path and its framing (`risk_scenarios.entry_path`, `framing` and, for a
+chosen initial access, `initial_access_technique_external_id`), which only an outcome ending on a
+harvest reads (`harvestEntryOf`, `crq-indicators/harvest-entry.ts`):
+
+| Choice | Engine |
+| --- | --- |
+| any initial access (default), full chain (default) | the door, then the step |
+| a chosen initial access | the door plays that technique alone, at the parent grain, held by the class or not (`doorTechniqueExternalIds`) |
+| already inside | `already_inside`, share 1, `held_foothold`: the step alone, with the visits of an obstacle after the door, contested |
+| outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting) or a supplier endpoint receives the data (`getSupplierEndpointsOfPrimaryAsset`, `transmits` or `stores`, counted as `endpointsOutsideEstate`), and no control contests it |
+| access to the traffic assumed, whatever the entry path | `access_assumed`, share 1, `given`: the capture succeeds, unseen, whatever the estate holds |
+
+The path key `outside_perimeter` asks an exposed group of every technique it plays, which is what
+T1498 and T1499 already asked, so Service Disruption is unchanged.
+
+**The loss of a harvest is all or nothing per world.** The run hands the engine `decryptLater`: the
+harvest year, the UTC year of the run, and the scenario's sensitivity lifetime, the longest of its
+primary assets', none (sensitive forever) when one of them sets none or it names none. A world whose
+drawn arrival comes before the harvest year plus that lifetime (`decryptedWhileSensitive`) prices its
+loss in full, with no discounting; any other world, and a world whose arrival never comes, prices 0:
+its magnitude is set to 0, so the ALE, the what-ifs and the annual loss read it. The vulnerability and
+the LEF count the harvests whatever the arrival. The scenario's own lifetime and horizon fields of the
+earlier scaling are not read for this outcome.
 
 **One attempt, "at least one exposed asset falls", and the door's exposure rule.** The TEF counts
 campaigns and a campaign has no door to retry, so this obstacle is one attempt and clears like the
@@ -1034,6 +1085,11 @@ observed estates, postures and incident outcomes, is still to come.
   it on the fallen assets alone could take away.
 - **No path goes through an account already held.** Reading the data or taking the control plane
   from an account needs that account's entitlements on a target, which the estate does not record.
+- **A harvest plays parents.** T1020.001, traffic duplication, is played as T1020, so an actor documented
+  for automated exfiltration counts as holding it; the actors that harvest are not selected yet, so a
+  scenario of this outcome waits for a mixture admitting some.
+- **The capture outside the perimeter reads no class capability.** Recorded on the wire, it succeeds
+  wherever a target is exposed, so only the TEF and the decryption arrival weigh that path.
 - **Access already held has a share of 0 for the data and destruction outcomes**: no source gives it
   per outcome, and an employee is not an external campaign.
 - **Service Disruption prices denial of service alone, on exposed groups.** Its TEF counts DDoS
@@ -1115,6 +1171,7 @@ the door saturates under "at least one" (section 2).
 | the path around the door, as data | `attack-outcomes/data/attack-paths-data.ts` (`PATHS_WITHOUT_INITIAL_ACCESS`) |
 | worlds, keyed draws | `crq-indicators/engine/attack-run-worlds.ts` |
 | the decryption arrival's default distribution | `crq-indicators/engine/decryption-horizon.ts` |
+| the harvest step, its entry paths and framings, its loss | `attack-outcomes/data/attack-outcomes-data.ts` (`terminalStep`), `crq-indicators/engine/attack-walk.ts` (`HARVEST_STEP`), `crq-indicators/harvest-entry.ts` (`harvestEntryOf`, `HARVEST_TARGET_LINK_ROLES`), `crq-indicators/engine/engine-run.ts` (`decryptedWhileSensitive`) |
 | the run, what-ifs | `crq-indicators/engine/engine-run.ts` |
 | walk, obstacles | `crq-indicators/engine/attack-walk.ts`, `attack-run-obstacles.ts` |
 | constants | `crq-indicators/engine/attack-run-constants.ts`, `engine-constants.ts`, `controls/capability/constants.ts` |

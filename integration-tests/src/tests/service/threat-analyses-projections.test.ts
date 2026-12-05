@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { AttackOutcome_DestructiveAttack, AttackOutcome_Ransomware, AttackOutcome_ServiceDisruption, attackOutcomes, deriveSeedId, LIST_PROJECTION_BATCH_SIZE, LIST_PROJECTION_VERSION, THREAT_RELEVANCE_DEFAULTS, threatAnalyses, threatAnalysisCounts, threatAnalysisOutcomeProbabilities, threatOutcomeScores } from '@app/module';
+import { AttackOutcome_DestructiveAttack, AttackOutcome_HarvestNowDecryptLater, AttackOutcome_Ransomware, AttackOutcome_ServiceDisruption, attackOutcomes, deriveSeedId, LIST_PROJECTION_BATCH_SIZE, LIST_PROJECTION_VERSION, THREAT_RELEVANCE_DEFAULTS, threatAnalyses, threatAnalysisCounts, threatAnalysisOutcomeProbabilities, threatOutcomeScores } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { uuidv7 } from 'uuidv7';
@@ -619,7 +619,7 @@ describe('Intrusion Set Analyses Service', () => {
       const scores = await services.withOrigin(adminOrigin).threatAnalyses
         .getOutcomeScoresForAnalysis(analysisId);
 
-      expect(scores).toHaveLength(7);
+      expect(scores).toHaveLength(8);
       expect(scores[0].attackOutcomeId).toBe(disruptionOutcomeId);
       expect(scores[0].score).toBe(await readStoredProbability(db, entry.threat.stixId, disruptionOutcomeId));
       const percentages = scores.map((outcome) => outcome.score ?? -1);
@@ -644,8 +644,11 @@ describe('Intrusion Set Analyses Service', () => {
       expect(counterScored.every((outcome) => outcome.judgedOn === null)).toBe(true);
       expect(partial.filter((outcome) => outcome.judgedOn !== null).map((outcome) => outcome.attackOutcomeId)).toEqual([disruptionOutcomeId]);
       expect(partial.find((outcome) => outcome.attackOutcomeId === disruptionOutcomeId)?.judgedOn).toBe('2026-11-02');
-      expect(judged).toHaveLength(7);
-      expect(judged.every((outcome) => outcome.judgedOn === '2026-11-02')).toBe(true);
+      expect(judged).toHaveLength(8);
+      // The counter scores no harvest, so that outcome holds no row a judgment could date.
+      const harvestOutcomeId = getOutcomeId(AttackOutcome_HarvestNowDecryptLater);
+      expect(judged.filter((outcome) => outcome.judgedOn === null).map((outcome) => outcome.attackOutcomeId)).toEqual([harvestOutcomeId]);
+      expect(judged.filter((outcome) => outcome.attackOutcomeId !== harvestOutcomeId).every((outcome) => outcome.judgedOn === '2026-11-02')).toBe(true);
     });
 
     it('should return no percentage at all for a threat whose record lacks the minimum evidence', async () => {
@@ -655,7 +658,7 @@ describe('Intrusion Set Analyses Service', () => {
 
       const thin = await services.withOrigin(adminOrigin).threatAnalyses.getOutcomeScoresForAnalysis(analysisId);
 
-      expect(thin).toHaveLength(7);
+      expect(thin).toHaveLength(8);
       expect(thin.every((outcome) => outcome.score === null && !outcome.evidenceSufficient)).toBe(true);
     });
 
@@ -670,7 +673,7 @@ describe('Intrusion Set Analyses Service', () => {
       // own outcomes but no percentage, so nothing leaks.
       const scores = await services.withOrigin(otherOrigin).threatAnalyses
         .getOutcomeScoresForAnalysis(analysisId);
-      expect(scores).toHaveLength(7);
+      expect(scores).toHaveLength(8);
       expect(scores.every((outcome) => outcome.score === null && !outcome.evidenceSufficient)).toBe(true);
     });
   });

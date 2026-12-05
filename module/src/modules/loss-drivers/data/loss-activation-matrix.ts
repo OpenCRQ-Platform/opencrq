@@ -4,6 +4,7 @@ import {
   AttackOutcome_DestructiveAttack,
   AttackOutcome_Espionage,
   AttackOutcome_FinancialFraudFundsTheft,
+  AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   AttackOutcome_ServiceDisruption,
 } from '../../attack-outcomes/data/attack-outcomes-ids';
@@ -56,13 +57,13 @@ export interface LossActivationCell {
 }
 
 /**
- * The activation matrix: 35 compatible cells over 255 activations.
+ * The activation matrix: 39 compatible cells over 278 activations.
  *
  * A cell can be wider than its resource alone would open: the columns were carried over from the
  * nine-entry model, where one industrial column fed both the physical and the commitments entry.
  *
  * Compatibility is never written down. A pairing absent from this list is one the model holds to be
- * unrealistic, and the 35 missing cells are exactly the complement of the 35 below.
+ * unrealistic, and the 41 missing cells are exactly the complement of the 39 below.
  *
  * The matrix **recommends**, it never gates. Nothing built on it may refuse a save, delete an
  * amount or hide a driver: a scenario is always free to price any driver of the catalog, and one
@@ -399,6 +400,56 @@ export const LOSS_ACTIVATION_MATRIX: ReadonlyArray<LossActivationCell> = [
   },
   {
     attackOutcomeId: AttackOutcome_Espionage,
+    businessValueCategoryId: BusinessValueCategory_RegulatedFunctionOrData,
+    lossDriverIds: [
+      LossDriver_RegulatoryFines,
+    ],
+  },
+
+  // --- Harvest now, decrypt later (HNDL) ---
+  // Espionage's cells, the data being disclosed once decrypted, with no system to restore after a capture.
+  {
+    attackOutcomeId: AttackOutcome_HarvestNowDecryptLater,
+    businessValueCategoryId: BusinessValueCategory_PersonalData,
+    lossDriverIds: [
+      LossDriver_ForensicsIncidentManagement,
+      LossDriver_IncidentLegalCounsel,
+      LossDriver_CrisisCommunications,
+      LossDriver_InternalResponseSurgeLabor,
+      LossDriver_NotificationCallHandling,
+      LossDriver_IdentityCreditProtection,
+      LossDriver_LitigationDefense,
+      LossDriver_SettlementsDamages,
+      LossDriver_RegulatoryFines,
+      LossDriver_CustomerAttritionWinBack,
+    ],
+  },
+  {
+    attackOutcomeId: AttackOutcome_HarvestNowDecryptLater,
+    businessValueCategoryId: BusinessValueCategory_ProprietaryInformation,
+    lossDriverIds: [
+      LossDriver_ForensicsIncidentManagement,
+      LossDriver_IncidentLegalCounsel,
+      LossDriver_InternalResponseSurgeLabor,
+      LossDriver_CompetitiveAdvantageErosion,
+    ],
+  },
+  {
+    attackOutcomeId: AttackOutcome_HarvestNowDecryptLater,
+    businessValueCategoryId: BusinessValueCategory_DataEntrustedByOthers,
+    lossDriverIds: [
+      LossDriver_ForensicsIncidentManagement,
+      LossDriver_IncidentLegalCounsel,
+      LossDriver_CrisisCommunications,
+      LossDriver_InternalResponseSurgeLabor,
+      LossDriver_LitigationDefense,
+      LossDriver_SettlementsDamages,
+      LossDriver_ContractualPenalties,
+      LossDriver_CustomerAttritionWinBack,
+    ],
+  },
+  {
+    attackOutcomeId: AttackOutcome_HarvestNowDecryptLater,
     businessValueCategoryId: BusinessValueCategory_RegulatedFunctionOrData,
     lossDriverIds: [
       LossDriver_RegulatoryFines,

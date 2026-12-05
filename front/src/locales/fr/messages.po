@@ -2099,6 +2099,9 @@ msgstr "Relations d'accès"
 msgid "Access to the platform administration section."
 msgstr "Accès à la section d'administration de la plateforme."
 
+msgid "Access to the traffic assumed"
+msgstr "Accès au trafic supposé acquis"
+
 msgid "Access, the one divided by the other"
 msgstr "Accès, l'un divisé par l'autre"
 
@@ -2452,6 +2455,9 @@ msgstr "Déjà dans ce plan : ces cibles remplacent celles qu’il contient."
 
 msgid "Already in this plan."
 msgstr "Déjà dans ce plan."
+
+msgid "Already inside the estate"
+msgstr "Déjà dans le parc"
 
 msgid "also {others}"
 msgstr "aussi {others}"
@@ -3047,8 +3053,8 @@ msgstr "Chemin d'attaque"
 msgid "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access."
 msgstr "Chemin d'attaque non joué ({pathNames}) : aucun actif de ce périmètre ne peut être attaqué sans accès initial."
 
-msgid "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. A denial of service needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says."
-msgstr "Chemin d'attaque non joué ({pathNames}) : aucun actif de ce périmètre ne peut être attaqué sans accès initial. Un déni de service exige un actif exposé à Internet, et un actif d'exposition inconnue compte selon le réglage du tenant."
+msgid "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. An attack from outside the perimeter needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says."
+msgstr "Chemin d'attaque non joué ({pathNames}) : aucun actif de ce périmètre ne peut être attaqué sans accès initial. Une attaque depuis l'extérieur du périmètre exige un actif exposé à Internet, et un actif d'exposition inconnue compte selon le réglage du tenant."
 
 msgid "Attack pattern <0>{ref}</0> {name}"
 msgstr "Motif d'attaque <0>{ref}</0> {name}"
