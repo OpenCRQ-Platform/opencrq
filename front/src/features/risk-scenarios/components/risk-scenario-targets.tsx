@@ -29,6 +29,7 @@ import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
 import { useOpenRiskScenarioEdit } from './risk-scenario-edit-context';
+import { ProposedDataCarriersCards } from './proposed-data-carriers';
 
 type TargetsPage = NonNullable<inferRouterOutputs<TRPCRouter>['riskScenarios']['listDerivedSupportingAssets']>;
 type TargetRow = TargetsPage['items'][number] & { id: string };
@@ -250,6 +251,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
 
   return (
     <div className="flex flex-col gap-6">
+      <ProposedDataCarriersCards riskScenarioId={riskScenarioId} />
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
         {view === 'graph' && <DependencyGraphDepthSelect depth={graphDepth} onDepthChange={setGraphDepth} />}

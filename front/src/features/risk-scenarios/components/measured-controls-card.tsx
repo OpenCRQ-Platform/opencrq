@@ -1,169 +1,38 @@
-import { Button, Chip, Text } from '@filigran/design-system';
+import { Text } from '@filigran/design-system';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import type { FunctionComponent, ReactElement } from 'react';
-import { useState } from 'react';
-import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { DataCarrierCandidate } from './link-data-carrier-drawer';
+import type { FunctionComponent } from 'react';
 import type { StrengthRung } from '@app/module/client';
 import type { MeasuredLevers } from './measured-control-levers';
 import type { WhatIfEntry } from '../scenario-control-rows-utils';
 import { CardField, InfoField, MetricInfo, SectionCard } from '../../../components/shared';
-import { DataPageLayout } from '../../../components/ui/data-page-layout';
-import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
-import { formatDate } from '../../../utils';
-import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { NamedRungScale } from '../../controls/capability/ui/named-rung-scale';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
-import { SupportingAssetUpdateSheet } from '../../supporting-assets/components/supporting-asset-update-sheet';
 import { coveragePercent } from '../measured-controls-utils';
-import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
 import { MeasuredCarriersTable } from './measured-carriers-table';
 import { MeasuredControlLevers } from './measured-control-levers';
+import { proposedDataCarrierCount } from './proposed-data-carriers';
 
 type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
-type CheckedAsset = MeasuredControl['unlinkedCheckedAssets'][number];
-type CarrierToExpose = MeasuredControl['carriersToExpose'][number];
-type ProposedRow = CheckedAsset & {
-  id: string,
-  /** The link to the scenario's data the asset has with no role, absent for an asset linked to no data. */
-  unqualifiedLink?: { id: string, primaryAssetName: string },
-  /** The exposure of an asset carrying the data, which the reader sets. */
-  exposure?: CarrierToExpose['exposure'],
-};
-
-const verdictChip = (verdict: CheckedAsset['verdict']): ReactElement => {
-  switch (verdict) {
-    case 'passed': return <Chip severity="low" label={t({ message: 'Passed', context: 'post-quantum TLS check verdict' })} />;
-    case 'failed': return <Chip severity="high" label={t({ message: 'Failed', context: 'post-quantum TLS check verdict' })} />;
-    case null: return <EmptyValue />;
-  }
-};
-
-const LinkCell: FunctionComponent<{ row: ProposedRow }> = ({ row }) => {
-  const { unqualifiedLink, exposure } = row;
-  if (exposure !== undefined) {
-    return exposure === 'unknown'
-      ? <span><Trans>Carries the data, exposure unknown</Trans></span>
-      : <span><Trans>Carries the data, not internet-facing</Trans></span>;
-  }
-  if (unqualifiedLink === undefined) {
-    return <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>None</Trans></Text>;
-  }
-  const primaryAssetName = unqualifiedLink.primaryAssetName;
-  return <span><Trans>{primaryAssetName}, role unknown</Trans></span>;
-};
-
-/**
- * The assets the scenario's data travels through whose exposure the reader should set, then those
- * it may travel through without counting: those linked to it with no role, which the reader
- * qualifies, then the tested internet-facing ones linked to no data at all.
- */
-const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control: MeasuredControl }> = ({ riskScenarioId, control }) => {
-  const [linking, setLinking] = useState<DataCarrierCandidate | null>(null);
-  const [exposing, setExposing] = useState<string | null>(null);
-  const unnamedAsset = t`Unnamed asset`;
-  const rows: Array<ProposedRow> = [
-    ...control.carriersToExpose.map((asset) => ({ ...asset, id: asset.supportingAssetId })),
-    ...control.unqualifiedLinks.map(({ linkId, primaryAssetId: _primaryAssetId, primaryAssetName, ...asset }) =>
-      ({ ...asset, id: linkId, unqualifiedLink: { id: linkId, primaryAssetName } })),
-    ...control.unlinkedCheckedAssets.map((asset) => ({ ...asset, id: asset.supportingAssetId })),
-  ];
-  const shown = formatNumber(rows.length);
-  const totalCount = control.carriersToExpose.length + control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount;
-  const total = formatNumber(totalCount);
-
-  const columns: Array<ColumnDefWithOptionsHeader<ProposedRow, unknown>> = [
-    {
-      id: 'asset',
-      header: t`Supporting Asset`,
-      size: 260,
-      cell: ({ row }): ReactElement => <span className="font-medium">{assetNameText(row.original, unnamedAsset)}</span>,
-    },
-    {
-      id: 'link',
-      header: t`Link to the data`,
-      size: 240,
-      cell: ({ row }): ReactElement => <LinkCell row={row.original} />,
-    },
-    {
-      id: 'verdict',
-      header: t`Verdict`,
-      size: 120,
-      cell: ({ row }): ReactElement => verdictChip(row.original.verdict),
-    },
-    {
-      id: 'checkedAt',
-      header: t`Checked on`,
-      size: 140,
-      cell: ({ row }): ReactElement => (row.original.checkedAt === null ? <EmptyValue /> : <span>{formatDate(row.original.checkedAt)}</span>),
-    },
-    {
-      id: 'action',
-      header: '',
-      size: 220,
-      cell: ({ row }): ReactElement => {
-        const { supportingAssetId, unqualifiedLink, exposure } = row.original;
-        const name = assetNameText(row.original, unnamedAsset);
-        if (exposure !== undefined) {
-          return (
-            <Button type="button" priority="secondary" size="sm" onClick={() => setExposing(supportingAssetId)}>
-              <Trans>Set the exposure</Trans>
-            </Button>
-          );
-        }
-        return (
-          <Button
-            type="button"
-            priority="secondary"
-            size="sm"
-            onClick={() => setLinking({ supportingAssetId, name, ...(unqualifiedLink === undefined ? {} : { unqualifiedLink }) })}
-          >
-            {unqualifiedLink === undefined ? <Trans>Link to this scenario's data</Trans> : <Trans>Qualify the role</Trans>}
-          </Button>
-        );
-      },
-    },
-  ];
-
-  return (
-    <div className="flex flex-col gap-2">
-      <Text as="h3" variant="title-xs"><Trans>Assets to link or qualify</Trans></Text>
-      <Text variant="content-compact" className="text-default-secondary">
-        <Trans>An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data.</Trans>
-        {' '}
-        {control.carriersToExpose.length > 0 && (
-          <>
-            <Trans>An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure.</Trans>
-            {' '}
-          </>
-        )}
-        {totalCount > rows.length && <Trans>{shown} of {total} assets, failing ones first.</Trans>}
-      </Text>
-      <DataPageLayout data={rows} columns={columns} isLoading={false} storageKey="riskScenarioProposedDataCarriers" enableSorting={false} />
-      <LinkDataCarrierDrawer riskScenarioId={riskScenarioId} asset={linking} onClose={() => setLinking(null)} />
-      {exposing !== null && <SupportingAssetUpdateSheet supportingAssetId={exposing} open onClose={() => setExposing(null)} />}
-    </div>
-  );
-};
 
 /** The rung one passing asset proves, as the coverage service reads it. */
 const PROVEN_BY_A_PASS: StrengthRung = 'L1';
 
 interface MeasuredControlCardProps {
-  riskScenarioId: string,
   control: MeasuredControl,
   levers?: MeasuredLevers,
   steps?: ReadonlyArray<WhatIfEntry>,
 }
 
-export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ riskScenarioId, control, levers, steps }) => {
+export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ control, levers, steps }) => {
   const absent = control.assets === 0;
+  const proposed = proposedDataCarrierCount(control);
   const percent = coveragePercent(control.coverage);
   const strength = strengthLabel(control.strengthRung, control.capabilityExternalId);
   const assets = formatNumber(control.assets);
@@ -230,7 +99,22 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
           steps={steps ?? []}
         />
       )}
-      {(control.carriersToExpose.length > 0 || control.unqualifiedLinks.length > 0 || control.unlinkedCheckedAssets.length > 0) && <ProposedDataCarriers riskScenarioId={riskScenarioId} control={control} />}
+      {proposed > 0 && (
+        <Text variant="content-compact" className="text-default-secondary">
+          {plural(proposed, {
+            one: "# asset may carry this scenario's data without counting in its coverage.",
+            other: "# assets may carry this scenario's data without counting in its coverage.",
+          })}
+          {' '}
+          <Link
+            from="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
+            to="targets"
+            className="text-filigran-brand-primary hover:underline focus-visible:underline"
+          >
+            <Trans>Link or qualify them on the Targets tab</Trans>
+          </Link>
+        </Text>
+      )}
     </SectionCard>
   );
 };
@@ -244,7 +128,6 @@ export const MeasuredControlsCard: FunctionComponent<{ riskScenarioId: string }>
   return (data ?? []).map((control) => (
     <MeasuredControlCard
       key={control.capabilityId}
-      riskScenarioId={riskScenarioId}
       control={control}
       levers={levers?.find((entry) => entry.controlId === control.capabilityId)}
       steps={(whatIf ?? []).filter((entry) => entry.controlId === control.capabilityId)}

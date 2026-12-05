@@ -785,8 +785,8 @@ step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves 
 reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`) and
 the coefficient an untested one counts at (`declaredCoverage`), so the page spells out the
 computation; `crqIndicators.getMeasuredControlTests` gives the tenant-wide passed and tested counts the
-control's own page shows beside its declared level. It also serves three proposals in one list, which the page never acts on
-by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
+control's own page shows beside its declared level. It also serves three proposals in one list, which the scenario's
+Targets tab shows (the Controls tab only points there) and never acts on by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
 `crq-indicators/harvest-reach.ts`: those of unknown exposure, and every one not internet-facing when
 the full chain outside the perimeter reaches none), then the links of the scenario's primary assets
 whose role is `unknown`, from assets that are no harvest target of the scenario

@@ -1272,6 +1272,9 @@ msgstr "{probability} aujourd'hui"
 msgid "{probability} without the build work"
 msgstr "{probability} sans les travaux"
 
+msgid "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
+msgstr "{proposed, plural, one {# actif peut porter les données de ce scénario sans compter dans sa couverture.} other {# actifs peuvent porter les données de ce scénario sans compter dans sa couverture.}}"
+
 #. js-lingui-explicit-id
 msgid "{range} employees"
 msgstr "{range} employés"
@@ -7481,6 +7484,9 @@ msgstr "Lier des actifs"
 
 msgid "Link every asset on this page"
 msgstr "Lier tous les actifs de cette page"
+
+msgid "Link or qualify them on the Targets tab"
+msgstr "Les lier ou les qualifier dans l'onglet Cibles"
 
 msgid "Link to the data"
 msgstr "Lien aux données"
