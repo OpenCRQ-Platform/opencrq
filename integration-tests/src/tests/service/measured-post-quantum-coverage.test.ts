@@ -96,7 +96,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     organizationId = uuidv7();
     await scoped().organizations.createOrganizations([{ id: organizationId, name: 'Acme Industries' }]);
     const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PQC'));
-    pqcId = pqc!.id;
+    pqcId = pqc.id;
   });
 
   describe('on a scenario whose data travels through tested and untested assets', () => {

@@ -92,11 +92,12 @@ export const MeasuredControlCard: FunctionComponent<{ riskScenarioId: string, co
   const percent = coveragePercent(control.coverage);
   const strength = control.strengthRungLabel === null ? strengthLabel(control.strengthRung) : rungTitle(control.strengthRungLabel);
   const assets = formatNumber(control.assets);
+  const { name } = control;
   return (
     <SectionCard
       title={(
         <span className="flex items-center gap-1.5">
-          {t`${control.name}, measured on this scenario's data`}
+          {t`${name}, measured on this scenario's data`}
           <MetricInfo
             title={t`Measured coverage`}
             what={t`The share of the supporting assets transmitting or storing this scenario's data that the control protects.`}

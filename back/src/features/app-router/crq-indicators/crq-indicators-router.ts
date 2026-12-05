@@ -7,8 +7,8 @@ import {
   CVE_ID_PATTERN,
   cvesRunProfile,
   JOB_CATALOGUE,
-  OPENAEV_CHECK_NAMES,
   leversRunProfile,
+  OPENAEV_CHECK_NAMES,
   REVENUE_BAND_VALUES,
   STRENGTH_RUNGS,
   techniquesRunProfile,
@@ -348,6 +348,7 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return { jobId };
     }),
+  // bounded-by: the catalogue's measured controls, one entry each, their unlinked assets capped
   getScenarioMeasuredControls: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(z.array(ScenarioMeasuredControlSchema))

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { uuidv7 } from 'uuidv7';
@@ -32,7 +32,6 @@ export interface DataCarrierCandidate {
 
 const LinkDataCarrierForm: FunctionComponent<{ riskScenarioId: string, asset: DataCarrierCandidate }> = ({ riskScenarioId, asset }) => {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const { closeDrawer } = useFormDrawerContext();
   const { data: scenario } = useQuery(trpc.riskScenarios.getRiskScenario.queryOptions({ id: riskScenarioId }));
   const primaryAssets = scenario?.primaryAssets ?? [];
@@ -44,10 +43,7 @@ const LinkDataCarrierForm: FunctionComponent<{ riskScenarioId: string, asset: Da
 
   const createLink = useMutation(trpc.assetDependencies.createSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Asset linked to the scenario's data.` },
-    onSuccess: async () => {
-      closeDrawer();
-      await queryClient.invalidateQueries({ queryKey: trpc.crqIndicators.getScenarioMeasuredControls.queryKey({ riskScenarioId }) });
-    },
+    onSuccess: () => closeDrawer(),
   }));
 
   const onSubmit = ({ primaryAssetId, roles }: LinkValues) => {

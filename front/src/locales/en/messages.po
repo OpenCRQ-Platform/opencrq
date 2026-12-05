@@ -280,10 +280,6 @@ msgstr "{0, plural, one {The other one counts for {otherEquivalent}.} other {The
 msgid "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 msgstr "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 
-#. placeholder {0}: control.name
-msgid "{0}, measured on this scenario's data"
-msgstr "{0}, measured on this scenario's data"
-
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 
@@ -1065,6 +1061,9 @@ msgstr "{name}, {low} to {high}"
 #. js-lingui-explicit-id
 msgid "{name}, attempts per year"
 msgstr "{name}, attempts per year"
+
+msgid "{name}, measured on this scenario's data"
+msgstr "{name}, measured on this scenario's data"
 
 msgid "{name}, not inherited"
 msgstr "{name}, not inherited"

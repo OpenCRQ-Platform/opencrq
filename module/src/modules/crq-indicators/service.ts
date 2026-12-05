@@ -58,6 +58,7 @@ import { suppliersService } from '../suppliers/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
+import { countMeasuredAssets, MEASURED_CONTROLS, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -76,7 +77,6 @@ import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
 import { withMeasuredCoverage } from './measured-controls';
-import { countMeasuredAssets, MEASURED_CONTROLS, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 
 type CrqRepo = InferRepository<typeof crqIndicatorsRepository>;
 
