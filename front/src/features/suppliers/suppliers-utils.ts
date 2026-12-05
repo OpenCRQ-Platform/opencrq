@@ -70,3 +70,29 @@ export const failingEndpoints = <Endpoint extends CheckedEndpoint>(
   const counted = endpoint.checks.find((check) => check.checkName === checkName)?.counted;
   return counted?.verdict === 'failed' ? [{ endpoint, failedAt: counted.checkedAt }] : [];
 });
+
+interface TalliedEndpoint {
+  checks: Array<{ checkName: string, counted: { verdict: 'passed' | 'failed' } | null }>,
+}
+
+/** How many endpoints the check counts as failed, out of those it counts at all: one only ever skipped is untested. */
+export const checkTally = (endpoints: ReadonlyArray<TalliedEndpoint>, checkName: string): { failed: number, tested: number } => {
+  const counted = endpoints.flatMap((endpoint) => {
+    const verdict = endpoint.checks.find((check) => check.checkName === checkName)?.counted?.verdict;
+    return verdict === undefined ? [] : [verdict];
+  });
+  return { failed: counted.filter((verdict) => verdict === 'failed').length, tested: counted.length };
+};
+
+export const longestSensitivityLifetime = (received: ReadonlyArray<{ sensitivityLifetimeYears: number | null }>): number | null =>
+  received.reduce<number | null>((longest, { sensitivityLifetimeYears: years }) =>
+    (years !== null && (longest === null || years > longest) ? years : longest), null);
+
+/** The levers list one row per scenario and measured control: a scenario counts once. */
+export const distinctScenarioCount = (scenarios: ReadonlyArray<{ id: string }>): number => new Set(scenarios.map(({ id }) => id)).size;
+
+/** The products a supplier's page reads: OpenAEV for its endpoints and their verdicts, OpenCTI once it is matched to an organization. */
+export const supplierSources = (endpointCount: number, openctiOrganizationStixId: string | null): Array<'openaev' | 'opencti'> => [
+  ...(endpointCount > 0 ? ['openaev' as const] : []),
+  ...(openctiOrganizationStixId === null ? [] : ['opencti' as const]),
+];

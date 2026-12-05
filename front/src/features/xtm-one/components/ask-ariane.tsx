@@ -26,6 +26,7 @@ import {
   DialogFooter,
   DialogTitle,
   Icon,
+  IconButton,
 } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useLocation } from '@tanstack/react-router';
@@ -167,26 +168,41 @@ interface AskArianeButtonProps {
   isEnterpriseEdition: boolean,
   onClick: () => void,
   ref?: Ref<HTMLButtonElement>,
+  /** The glyph alone, for a row of page actions. */
+  compact?: boolean,
 }
 
-const AskArianeButton: FunctionComponent<AskArianeButtonProps> = ({ isEnterpriseEdition, onClick, ref }) => {
+const AskArianeButton: FunctionComponent<AskArianeButtonProps> = ({ isEnterpriseEdition, onClick, ref, compact }) => {
   const label = t`Ask Ariane - AI assistant`;
   return (
     <TooltipHintProvider>
       <TooltipHint hint={label}>
-        <Button
-          ref={ref}
-          variant="ia"
-          priority="tertiary"
-          // As OpenCTI's AskArianeButton: the filigran-icon XTM One logo at 20px, painted plain AI purple. The `ia`
-          // variant gradients the label only and the icon keeps `currentColor`, which is white in the dark header.
-          startIcon={<Icon name="custom/xtmone" size={20} aria-hidden className="text-filigran-ia-primary" />}
-          endIcon={isEnterpriseEdition ? undefined : <span aria-hidden><Chip label={t`EE`} severity="ee" size="sm" /></span>}
-          aria-label={label}
-          onClick={onClick}
-        >
-          {t`Ask Ariane`}
-        </Button>
+        {compact === true
+          ? (
+            <IconButton
+              ref={ref}
+              variant="ia"
+              priority="secondary"
+              aria-label={label}
+              icon={<Icon name="custom/xtmone" size={20} gradient="ia" />}
+              onClick={onClick}
+            />
+          )
+          : (
+            <Button
+              ref={ref}
+              variant="ia"
+              priority="tertiary"
+              // As OpenCTI's AskArianeButton: the filigran-icon XTM One logo at 20px, painted plain AI purple. The `ia`
+              // variant gradients the label only and the icon keeps `currentColor`, which is white in the dark header.
+              startIcon={<Icon name="custom/xtmone" size={20} aria-hidden className="text-filigran-ia-primary" />}
+              endIcon={isEnterpriseEdition ? undefined : <span aria-hidden><Chip label={t`EE`} severity="ee" size="sm" /></span>}
+              aria-label={label}
+              onClick={onClick}
+            >
+              {t`Ask Ariane`}
+            </Button>
+          )}
       </TooltipHint>
     </TooltipHintProvider>
   );
@@ -233,7 +249,7 @@ const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogProps> =
 );
 
 /** Never mounts the chat panel: every chat route refuses a Community platform. */
-const CommunityEditionLauncher: FunctionComponent<{ xtmOneUrl: string | null }> = ({ xtmOneUrl }) => {
+const CommunityEditionLauncher: FunctionComponent<{ xtmOneUrl: string | null, compact?: boolean }> = ({ xtmOneUrl, compact }) => {
   const [open, setOpen] = useState(false);
   // Radix gives the focus back to a `DialogTrigger` only, and the launcher sits outside the dialog.
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -241,7 +257,7 @@ const CommunityEditionLauncher: FunctionComponent<{ xtmOneUrl: string | null }> 
   const canManagePlatform = useCanManagePlatform();
   return (
     <>
-      <AskArianeButton ref={launcherRef} isEnterpriseEdition={false} onClick={() => setOpen(true)} />
+      <AskArianeButton ref={launcherRef} isEnterpriseEdition={false} compact={compact} onClick={() => setOpen(true)} />
       <EnterpriseEditionDialog
         open={open}
         onOpenChange={setOpen}
@@ -294,6 +310,27 @@ const AskArianeLauncher: FunctionComponent<AskArianeLauncherProps> = ({ firstNam
       )}
     </>
   );
+};
+
+/**
+ * Ask Ariane among a page's own actions, answering as the header's launcher does. On Enterprise
+ * Edition it toggles the panel that launcher holds, through the main layout, so outside that layout
+ * it renders nothing.
+ */
+export const AskArianeAction: FunctionComponent = () => {
+  const { data: settings } = useXtmOneSettings();
+  const eeEnabled = useEnterpriseEdition();
+  const layout = useAskArianeLayout();
+  if (settings?.configured !== true) {
+    return null;
+  }
+  if (!eeEnabled) {
+    return <CommunityEditionLauncher xtmOneUrl={toHttpUrl(settings.url)} compact />;
+  }
+  if (layout === null) {
+    return null;
+  }
+  return <AskArianeButton isEnterpriseEdition compact onClick={() => layout.setMode(layout.mode ? null : 'sidebar')} />;
 };
 
 /**

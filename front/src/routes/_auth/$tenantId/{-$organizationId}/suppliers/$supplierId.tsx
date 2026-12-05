@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { EntityUnavailable } from '../../../../../components/layout';
 import { SupplierPage } from '../../../../../features';
@@ -23,13 +23,17 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/suppli
     return { supplier, crumb: supplier.name };
   },
   notFoundComponent: SupplierNotFound,
-  component: function SupplierRoute() {
+  component: function SupplierLayout() {
     const trpc = useTRPC();
     const { supplier: initialData } = Route.useLoaderData();
     const { data: supplier } = useQuery(trpc.suppliers.getSupplier.queryOptions({ id: initialData.id }, { initialData }));
     if (!supplier) {
       throw notFound();
     }
-    return <SupplierPage supplier={supplier} />;
+    return (
+      <SupplierPage supplier={supplier}>
+        <Outlet />
+      </SupplierPage>
+    );
   },
 });
