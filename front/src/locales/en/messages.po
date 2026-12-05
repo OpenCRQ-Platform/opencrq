@@ -1878,6 +1878,9 @@ msgstr "A formally organized group with a leader, typically motivated by a speci
 msgid "A function or a data set a regulator with fining power supervises: essential or important entities under NIS2, DORA, CER, telecom, energy or health regulators, export-controlled or defence technical data. Tick it together with the resource it regulates."
 msgstr "A function or a data set a regulator with fining power supervises: essential or important entities under NIS2, DORA, CER, telecom, energy or health regulators, export-controlled or defence technical data. Tick it together with the resource it regulates."
 
+msgid "A harvest that succeeds is never detected, so no incident base rate exists for it."
+msgstr "A harvest that succeeds is never detected, so no incident base rate exists for it."
+
 msgid "A high worst finding, or a breadth lifting a medium one into this band."
 msgstr "A high worst finding, or a breadth lifting a medium one into this band."
 
@@ -12503,6 +12506,9 @@ msgstr "Success rate time window"
 msgid "Suggested for this outcome"
 msgstr "Suggested for this outcome"
 
+msgid "Suggested from this risk scope's {outcomeName} frequency. {reason}"
+msgstr "Suggested from this risk scope's {outcomeName} frequency. {reason}"
+
 msgid "Suggested scenarios"
 msgstr "Suggested scenarios"
 
@@ -13941,6 +13947,9 @@ msgstr "This risk scenario has been deleted or is no longer accessible."
 
 msgid "This risk scope could not be found."
 msgstr "This risk scope could not be found."
+
+msgid "This risk scope has no {outcomeName} frequency to suggest: enter the frequency by hand. {reason}"
+msgstr "This risk scope has no {outcomeName} frequency to suggest: enter the frequency by hand. {reason}"
 
 msgid "This risk scope has not answered the financial questionnaire yet."
 msgstr "This risk scope has not answered the financial questionnaire yet."

@@ -1,6 +1,6 @@
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { SeedFunction } from '../../../seed-registry';
-import type { AttackOutcomeReference } from './attack-outcomes-data';
+import type { AttackOutcomeReference, BorrowedFrequencyReason } from './attack-outcomes-data';
 import type { ScenarioProposal } from './attack-paths-data';
 import { deriveSeedId } from '../../../seed-ids';
 import { registerSeed } from '../../../seed-registry';
@@ -44,6 +44,21 @@ export const outcomeCatalogId = (tenantId: string, rowId: string): string | unde
 /** What a scenario of the tenant's outcome row may choose beyond the defaults, none for a row outside the catalog. */
 export const scenarioProposalsOf = (tenantId: string, rowId: string): ReadonlyArray<ScenarioProposal> =>
   ATTACK_OUTCOMES.find((outcome) => deriveSeedId(tenantId, outcome.id) === rowId)?.scenarioProposals ?? [];
+
+/** The catalogue outcome whose frequency the tenant's outcome row reads, the row itself when it borrows none. */
+export const frequencyCatalogOutcomeId = (catalogOutcomeId: string): string =>
+  ATTACK_OUTCOMES.find((outcome) => outcome.id === catalogOutcomeId)?.frequencyBorrowedFrom?.outcomeId ?? catalogOutcomeId;
+
+/** The frequency the tenant's outcome row borrows, with the tenant's row of the lending outcome. */
+export const borrowedFrequencyOf = (
+  tenantId: string,
+  rowId: string,
+): { catalogOutcomeId: string, attackOutcomeId: string, reason: BorrowedFrequencyReason } | undefined => {
+  const borrowed = ATTACK_OUTCOMES.find((outcome) => deriveSeedId(tenantId, outcome.id) === rowId)?.frequencyBorrowedFrom;
+  return borrowed === undefined
+    ? undefined
+    : { catalogOutcomeId: borrowed.outcomeId, attackOutcomeId: deriveSeedId(tenantId, borrowed.outcomeId), reason: borrowed.reason };
+};
 
 const TECHNIQUE_ID_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique.id]));
 

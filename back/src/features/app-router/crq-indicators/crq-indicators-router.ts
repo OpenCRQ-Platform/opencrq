@@ -1,4 +1,5 @@
 import {
+  BORROWED_FREQUENCY_REASONS,
   COVERAGE_BUCKETS,
   crqControlWhatIfResults,
   crqIndicatorGroupScores,
@@ -19,6 +20,7 @@ import {
   TEF_SIZE_SOURCES,
   TefCatalogProfileUnknownIdError,
   tefEstimates,
+  TefSuggestionUnavailableError,
   THREAT_ENTITY_TYPES,
 } from '@app/module';
 import type { CrqRunProfile } from '@app/module';
@@ -31,7 +33,7 @@ import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
-import { withNotFoundOn } from '../structured-error-conflict';
+import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 import { crqSimulationIdempotencyKey, enqueueRequestedCrqSimulation } from '../../crq-indicators/crq-simulation-queue';
 import { FINANCIAL_ESTIMATES_RECOMPUTE_JOB } from '../../financial-estimates-recompute/financial-estimates-recompute-queue';
@@ -491,7 +493,8 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       if (!origin.tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      if (await services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, origin.tenantId)) {
+      const tenantId = origin.tenantId;
+      if (await withBadRequestOn(TefSuggestionUnavailableError, () => services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, tenantId))) {
         countRiskScenarioEdit(telemetry);
       }
     }),
@@ -499,11 +502,22 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(TefEstimateSchema)
     .query(({ input, ctx: { services, origin } }) => {
-      if (!origin.tenantId) {
+      const tenantId = origin.tenantId;
+      if (!tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      return services.withOrigin(origin).crqIndicators.getAutoTefEstimate(input.riskScenarioId, origin.tenantId);
+      return withBadRequestOn(TefSuggestionUnavailableError, () => services.withOrigin(origin).crqIndicators.getAutoTefEstimate(input.riskScenarioId, tenantId));
     }),
+  getTefSuggestion: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.object({
+      attackOutcomeId: z.uuid(),
+      attackOutcomeName: z.string(),
+      reason: z.enum(BORROWED_FREQUENCY_REASONS),
+      available: z.boolean(),
+    }).nullable())
+    .query(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).crqIndicators.getTefSuggestion(input.riskScenarioId, origin.tenantId)),
   // eslint-disable-next-line app/no-unbounded-list-query -- grows with the scope's scenarios
   getScopeScenarioTefs: procedure
     .input(z.object({ organizationId: z.uuid() }))

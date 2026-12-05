@@ -72,6 +72,10 @@ export interface TefCatalogueLookup {
   readonly sourceIds: ReadonlyArray<string>,
 }
 
+/** The package loader refuses an outcome without its row for every country, sector and size, so that row decides. */
+export const catalogueMeasuresOutcome = (catalogue: TefCatalogue, outcomeId: string): boolean =>
+  catalogue.row(outcomeId, TEF_ANY, TEF_ANY, TEF_ANY) !== undefined;
+
 /**
  * The platform's one fallback rule: the exact row, else the row for every sector, then for every
  * sector and size, and the same three again for every country (`*`). Absent values are asked as `*`.

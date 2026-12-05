@@ -21,6 +21,7 @@ import { formatEventsPerYear } from './crq-tef-input-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 type TefMode = RouterOutputs['crqIndicators']['getTefMode'];
+type TefSuggestion = NonNullable<RouterOutputs['crqIndicators']['getTefSuggestion']>;
 
 const formSchema = z
   .object({
@@ -91,6 +92,21 @@ const ReadOnlyTefField: FunctionComponent<ReadOnlyTefFieldProps> = ({ label, val
   </div>
 );
 
+const TefSuggestionNote: FunctionComponent<{ suggestion: TefSuggestion }> = ({ suggestion }) => {
+  const outcomeName = suggestion.attackOutcomeName;
+  const reasons: Record<TefSuggestion['reason'], string> = {
+    undetected_harvest: t`A harvest that succeeds is never detected, so no incident base rate exists for it.`,
+  };
+  const reason = reasons[suggestion.reason];
+  return (
+    <Text as="p" variant="content-compact" className="mt-3 text-default-secondary">
+      {suggestion.available
+        ? <Trans>Suggested from this risk scope's {outcomeName} frequency. {reason}</Trans>
+        : <Trans>This risk scope has no {outcomeName} frequency to suggest: enter the frequency by hand. {reason}</Trans>}
+    </Text>
+  );
+};
+
 interface CrqTefInputProps {
   riskScenarioId: string,
   organizationId: string,
@@ -101,16 +117,19 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
   const trpc = useTRPC();
   const { data: tefMode } = useQuery(trpc.crqIndicators.getTefMode.queryOptions({ riskScenarioId }));
   const isAuto = tefMode === 'auto';
+  const { data: suggestion } = useQuery(trpc.crqIndicators.getTefSuggestion.queryOptions({ riskScenarioId }));
+  const suggestionUnavailable = suggestion?.available === false;
 
   const { data: tefInput } = useQuery(trpc.crqIndicators.getTefInput.queryOptions(
     { riskScenarioId },
     { enabled: !isAuto },
   ));
   // Fetched only in auto mode: the endpoint computes-and-persists a `tef_estimates` row when none
-  // exists yet, which must not happen for manual-mode scenarios.
+  // exists yet, which must not happen for manual-mode scenarios. A scenario whose suggested frequency
+  // is unavailable has no estimate to read.
   const { data: autoEstimate } = useQuery(trpc.crqIndicators.getAutoTefEstimate.queryOptions(
     { riskScenarioId },
-    { enabled: isAuto },
+    { enabled: isAuto && suggestion !== undefined && !suggestionUnavailable },
   ));
 
   // skipSuccessToast: auto-saved silently whenever the form has valid values
@@ -150,7 +169,7 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
 
   const modeItems: Array<IconButtonGroupItem<TefMode>> = [
     { value: 'manual', icon: <Icon name="pencil" size={16} />, tooltip: t`Manual` },
-    { value: 'auto', icon: <Icon name="sparkles" size={16} />, tooltip: t`Auto` },
+    { value: 'auto', icon: <Icon name="sparkles" size={16} />, tooltip: t`Auto`, disabled: suggestionUnavailable },
   ];
 
   return (
@@ -204,10 +223,11 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
           </form>
         </FormProvider>
       )}
+      {suggestion && <TefSuggestionNote suggestion={suggestion} />}
       {tefMode !== undefined && (
         <ScenarioCatalogLine
           organizationId={organizationId}
-          attackOutcomeId={attackOutcomeId}
+          attackOutcomeId={suggestion?.attackOutcomeId ?? attackOutcomeId}
           tefMode={tefMode}
           likely={(isAuto ? autoEstimate?.likely : tefInput?.likely) ?? null}
           autoRead={(isAuto ? autoEstimate?.read : undefined) ?? null}

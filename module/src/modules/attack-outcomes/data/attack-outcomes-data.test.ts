@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mitreTechniquesData } from '../../mitre-attack/data';
+import { TEF_OUTCOME_BY_KEY } from '../../tef-catalog/catalogue-constants';
+import { deriveSeedId } from '../../../seed-ids';
 import * as outcomeIds from './attack-outcomes-ids';
 import { ATTACK_OUTCOMES, harvestTechniquesOf, terminalStepKeyOf } from './attack-outcomes-data';
+import { borrowedFrequencyOf, frequencyCatalogOutcomeId } from './attack-outcomes-seed';
 
 // The catalog is closed reference data: every count below is pinned as a literal so that any edit
 // to the seed source shows up as a reviewed diff in this file rather than passing silently.
@@ -32,7 +35,7 @@ describe('ATTACK_OUTCOMES', () => {
   // an outcome fails this test instead of passing review unnoticed.
   it('exposes exactly the expected keys on every outcome entry', () => {
     for (const outcome of ATTACK_OUTCOMES) {
-      expect(Object.keys(outcome).filter((key) => key !== 'scenarioProposals').sort()).toEqual([
+      expect(Object.keys(outcome).filter((key) => key !== 'scenarioProposals' && key !== 'frequencyBorrowedFrom').sort()).toEqual([
         'criteriaReached',
         'description',
         'id',
@@ -126,6 +129,29 @@ describe('ATTACK_OUTCOMES outcome techniques', () => {
     for (const outcome of ATTACK_OUTCOMES) {
       expect(outcome.signatureTechniqueExternalIds.length).toBeGreaterThan(0);
     }
+  });
+
+  it('lets harvest now, decrypt later alone borrow a frequency, the one the catalogue reads for Espionage', () => {
+    const borrowing = ATTACK_OUTCOMES.flatMap((outcome) => (outcome.frequencyBorrowedFrom === undefined ? [] : [[outcome.id, outcome.frequencyBorrowedFrom]]));
+    expect(borrowing).toEqual([[outcomeIds.AttackOutcome_HarvestNowDecryptLater, { outcomeId: outcomeIds.AttackOutcome_Espionage, reason: 'undetected_harvest' }]]);
+    expect(Object.values(TEF_OUTCOME_BY_KEY)).toContain(outcomeIds.AttackOutcome_Espionage);
+  });
+
+  it('reads every other outcome frequency on its own catalogue row', () => {
+    expect(frequencyCatalogOutcomeId(outcomeIds.AttackOutcome_HarvestNowDecryptLater)).toBe(outcomeIds.AttackOutcome_Espionage);
+    for (const outcomeId of Object.values(TEF_OUTCOME_BY_KEY)) {
+      expect(frequencyCatalogOutcomeId(outcomeId)).toBe(outcomeId);
+    }
+  });
+
+  it('names the tenant row of the lending outcome', () => {
+    const tenantId = '0190c0de-0000-7000-8000-000000000001';
+    expect(borrowedFrequencyOf(tenantId, deriveSeedId(tenantId, outcomeIds.AttackOutcome_HarvestNowDecryptLater))).toEqual({
+      catalogOutcomeId: outcomeIds.AttackOutcome_Espionage,
+      attackOutcomeId: deriveSeedId(tenantId, outcomeIds.AttackOutcome_Espionage),
+      reason: 'undetected_harvest',
+    });
+    expect(borrowedFrequencyOf(tenantId, deriveSeedId(tenantId, outcomeIds.AttackOutcome_Espionage))).toBeUndefined();
   });
 
   it('never lists the same identifier twice within one outcome', () => {

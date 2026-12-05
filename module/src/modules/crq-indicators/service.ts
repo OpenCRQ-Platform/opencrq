@@ -1,7 +1,7 @@
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { newError, StructuredError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
-import type { OutcomeEvidenceMode, OutcomeTechniques, OutcomeTechniqueScope } from '../attack-outcomes';
+import type { BorrowedFrequencyReason, OutcomeEvidenceMode, OutcomeTechniques, OutcomeTechniqueScope } from '../attack-outcomes';
 import type { TefMode } from '../risk-scenarios/schema';
 import type { TefCatalogue, TefCatalogueLookup, TefSizeClass, TefSizeSource } from '../tef-catalog';
 import type {
@@ -42,14 +42,14 @@ import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
-import { ATTACK_OUTCOMES, attackOutcomesService, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
+import { ATTACK_OUTCOMES, attackOutcomesService, borrowedFrequencyOf, frequencyCatalogOutcomeId, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
 import { attackSurfacesService } from '../attack-surfaces/service';
 import { riskScenariosService } from '../risk-scenarios';
 import { scenarioLossEstimatesService } from '../scenario-loss-estimates';
 import { crqIndicatorSettingsService, freshPhishingFailureRate, MAX_CRQ_ITERATIONS } from '../crq-indicator-settings';
 import { cweService } from '../cwe/service';
 import { DEFAULT_ACTOR_CLASS, resolveEffectiveActorClass } from '../threat-analyses/actor-classes';
-import { currentTefCatalogue, lookupTefCatalogue, revenueBandSizeClasses, TEF_ANY, TEF_OUTCOME_BY_KEY, TEF_SIZE_CLASSES, tefCatalogueOf } from '../tef-catalog';
+import { catalogueMeasuresOutcome, currentTefCatalogue, lookupTefCatalogue, revenueBandSizeClasses, TEF_ANY, TEF_OUTCOME_BY_KEY, TEF_SIZE_CLASSES, tefCatalogueOf } from '../tef-catalog';
 import { countriesService } from '../countries';
 import { sectorsService } from '../sectors';
 import { budgetReviewsService } from '../budget-reviews/service';
@@ -303,6 +303,18 @@ interface AutoTefResolution {
   positioned: boolean,
   fallbackReason: TefFallbackReason | null,
   read: StoredTefRead,
+}
+
+/**
+ * A scenario whose outcome borrows another's frequency, when the catalogue in force does not measure
+ * that one: it has no frequency to suggest, so it runs on a value set by hand.
+ */
+export class TefSuggestionUnavailableError extends StructuredError {
+  override readonly name: string = 'TefSuggestionUnavailableError';
+
+  constructor(riskScenarioId: string) {
+    super('The TEF catalogue reads no frequency to suggest for this risk scenario', { data: { riskScenarioId } });
+  }
 }
 
 /** A catalogue profile naming a country or a sector the caller's tenant does not hold. */
@@ -566,8 +578,13 @@ const computeAndPersistAutoTefEstimate = async (
   if (!catalogOutcomeId) {
     throw newError('Attack outcome does not resolve to a catalog id for this tenant', { riskScenarioId, attackOutcomeId: scenario.attackOutcomeId });
   }
+  const catalogue = currentTefCatalogue();
+  const readOutcomeId = frequencyCatalogOutcomeId(catalogOutcomeId);
+  if (!catalogueMeasuresOutcome(catalogue, readOutcomeId)) {
+    throw new TefSuggestionUnavailableError(riskScenarioId);
+  }
   const organization = await deps.organizations.getOrganization(scenario.organizationId);
-  const resolution = computeAutoTefResolution(currentTefCatalogue(), catalogOutcomeId, organization);
+  const resolution = computeAutoTefResolution(catalogue, readOutcomeId, organization);
   const stored = await repo.findLatestTefEstimate(riskScenarioId);
   if (stored && carriesSameEstimate(stored, resolution) && await keepStored(stored)) {
     return stored;
@@ -595,6 +612,34 @@ const readOrComputeAutoTefEstimate = async (
     : computeAndPersistAutoTefEstimate(repo, deps, riskScenarioId, tenantId);
 };
 
+/** The lending outcome, by the tenant's row, and whether the catalogue in force measures it. */
+export interface TefSuggestion {
+  attackOutcomeId: string,
+  attackOutcomeName: string,
+  reason: BorrowedFrequencyReason,
+  available: boolean,
+}
+
+/** `undefined` for a scenario this origin cannot read, or whose outcome reads its own catalogue row. */
+const tefSuggestionOf = async (
+  deps: AutoTefDeps & Pick<CatalogueReaderDeps, 'attackOutcomes'>,
+  riskScenarioId: string,
+  tenantId: string,
+): Promise<TefSuggestion | undefined> => {
+  const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
+  const borrowed = scenario === undefined ? undefined : borrowedFrequencyOf(tenantId, scenario.attackOutcomeId);
+  if (borrowed === undefined) {
+    return undefined;
+  }
+  const lender = (await deps.attackOutcomes.getAttackOutcomes()).find((outcome) => outcome.id === borrowed.attackOutcomeId);
+  return {
+    attackOutcomeId: borrowed.attackOutcomeId,
+    attackOutcomeName: lender?.name ?? '',
+    reason: borrowed.reason,
+    available: catalogueMeasuresOutcome(currentTefCatalogue(), borrowed.catalogOutcomeId),
+  };
+};
+
 const buildTefInputForSimulation = async (
   repo: CrqRepo,
   deps: AutoTefDeps,
@@ -603,8 +648,13 @@ const buildTefInputForSimulation = async (
   tenantId: string,
 ): Promise<TefInput | null> => {
   if (tefMode === 'auto') {
-    const estimateRow = await readOrComputeAutoTefEstimate(repo, deps, riskScenarioId, tenantId);
-    return { min: estimateRow.min, likely: estimateRow.likely, max: estimateRow.max };
+    const estimateRow = await readOrComputeAutoTefEstimate(repo, deps, riskScenarioId, tenantId).catch((error: unknown) => {
+      if (error instanceof TefSuggestionUnavailableError) {
+        return null;
+      }
+      throw error;
+    });
+    return estimateRow === null ? null : { min: estimateRow.min, likely: estimateRow.likely, max: estimateRow.max };
   }
   const tefInputRow = await repo.findTefInput(riskScenarioId);
   return tefInputRow ? { min: tefInputRow.min, likely: tefInputRow.likely, max: tefInputRow.max } : null;
@@ -1884,6 +1934,9 @@ export const crqIndicatorsService = defineService(
     return organizations.map((organization) => ({ organizationId: organization.id, ...read(organization) }));
   },
 
+  getTefSuggestion: async ({ deps }, riskScenarioId: string, tenantId: string): Promise<TefSuggestion | null> =>
+    await tefSuggestionOf(deps, riskScenarioId, tenantId) ?? null,
+
   // Falls back to the column's own default, so a scenario this origin cannot read does not report
   // the one mode no new scenario carries.
   getTefMode: async ({ deps }, riskScenarioId: string): Promise<TefMode> =>
@@ -1902,7 +1955,14 @@ export const crqIndicatorsService = defineService(
     if (current === tefMode) {
       return true;
     }
+    const suggestion = await tefSuggestionOf(deps, riskScenarioId, tenantId);
+    if (tefMode === 'auto' && suggestion?.available === false) {
+      throw new TefSuggestionUnavailableError(riskScenarioId);
+    }
     await deps.riskScenarios.setTefMode(riskScenarioId, tefMode);
+    if (suggestion?.available === false) {
+      return true;
+    }
     if (tefMode === 'auto') {
       await computeAndPersistAutoTefEstimate(repo, deps, riskScenarioId, tenantId, async (stored) => {
         // The scenario may have run on a hand-entered triplet while it was away, and the estimate
