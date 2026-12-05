@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AttackRunControlDeclaration } from './attack-run-worlds';
 import { coverageCoefficient, STRENGTH_RUNGS } from '../../controls/capability/constants';
 import { buildAttackRunWorlds, controlStateAt, controlWorldSpec, DECLARED_LEVER, declaredPreventEfficacy, declaredStrength, targetStateAt, worldDrawAt } from './attack-run-worlds';
+import { DECRYPTION_HORIZON_SURVEY_YEAR, decryptionArrivalProbability } from './decryption-horizon';
 
 /**
  * The world layer's own properties: the ones that make a difference between two evaluations mean
@@ -245,5 +246,37 @@ describe('the efficacy of a control', () => {
   it('is declaredPreventEfficacy', () => {
     const spec = controlWorldSpec(declaration('EDR', { strengthRung: 'L1', coverageBucket: 'L2' }));
     expect(declaredPreventEfficacy(spec)).toBe(declaredStrength('L1') * coverageCoefficient('L2'));
+  });
+});
+
+describe('the arrival of a decrypting quantum computer', () => {
+  it('draws one arrival year per world', () => {
+    const { decryptionArrivalYear } = worldsOf([]);
+    expect(decryptionArrivalYear).toHaveLength(WORLDS);
+    expect(decryptionArrivalYear.every((year) => year > DECRYPTION_HORIZON_SURVEY_YEAR)).toBe(true);
+  });
+
+  it('stratifies the column exactly on the survey distribution', () => {
+    const { decryptionArrivalYear } = worldsOf([]);
+    for (const years of [5, 10, 15, 20, 30]) {
+      const arrived = decryptionArrivalYear.filter((year) => year <= DECRYPTION_HORIZON_SURVEY_YEAR + years).length;
+      expect(Math.abs(arrived / WORLDS - decryptionArrivalProbability(years))).toBeLessThanOrEqual(1 / WORLDS);
+    }
+    const never = decryptionArrivalYear.filter((year) => year === Number.POSITIVE_INFINITY).length;
+    expect(Math.abs(never / WORLDS - (1 - decryptionArrivalProbability(30)))).toBeLessThanOrEqual(1 / WORLDS);
+  });
+
+  it('replays identically on a fixed seed and differs on another', () => {
+    expect(worldsOf([], 'seed').decryptionArrivalYear).toEqual(worldsOf([], 'seed').decryptionArrivalYear);
+    expect(worldsOf([], 'seed').decryptionArrivalYear).not.toEqual(worldsOf([], 'other').decryptionArrivalYear);
+  });
+
+  it('does not move when controls, CVEs or families are added, and moves none of their columns', () => {
+    const bare = worldsOf([declaration('EDR')], 'seed', {}, { cveIds: ['cve-1'], familyIds: ['host'] });
+    const crowded = worldsOf([declaration('EDR'), declaration('MFA')], 'seed', {}, { cveIds: ['cve-1', 'cve-2'], familyIds: ['host', 'web'] });
+    expect(crowded.decryptionArrivalYear).toEqual(bare.decryptionArrivalYear);
+    expect(crowded.controls[0].knockout).toEqual(bare.controls[0].knockout);
+    expect(crowded.cveUniform[0]).toEqual(bare.cveUniform[0]);
+    expect(crowded.familyUniform[0]).toEqual(bare.familyUniform[0]);
   });
 });

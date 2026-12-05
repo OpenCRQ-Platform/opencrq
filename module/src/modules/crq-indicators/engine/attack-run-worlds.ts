@@ -9,6 +9,7 @@ import {
   STRENGTH_RUNGS,
 } from '../../controls/capability/constants';
 import { ATTACK_RUN_THETA_CAP, phishingStageAnchorOf } from './attack-run-constants';
+import { decryptionArrivalYear } from './decryption-horizon';
 import { createPrng, deriveSeed } from './prng';
 
 /**
@@ -17,7 +18,8 @@ import { createPrng, deriveSeed } from './prng';
  *
  * A control is read at its declared strength and coverage in every world. What a
  * world draws is what holds for the year: which CVE exploits circulate, which families hold an
- * unknown flaw, and the uniforms the sabotage knockouts are decided against. Each drawn quantity
+ * unknown flaw, the uniforms the sabotage knockouts are decided against, and the year a quantum
+ * computer able to decrypt today's key exchange arrives. Each drawn quantity
  * owns a **shuffled permutation of the unit interval's `N` cells**, keyed by a stable identity, and
  * world `i` reads cell `i` of it. Two consequences the engine cannot do without:
  *
@@ -85,6 +87,8 @@ export interface AttackRunWorlds {
   /** The drawn kinds, in the order given, and per kind the uniform its count is read from. */
   readonly declaredKinds: ReadonlyArray<AttackRunDeclaredKind>,
   readonly declaredUniform: Array<Float64Array>,
+  /** Per world, the calendar year a decrypting quantum computer arrives (`decryption-horizon.ts`), `Infinity` for never. */
+  readonly decryptionArrivalYear: Float64Array,
 }
 
 export interface PertRange {
@@ -198,6 +202,7 @@ export const buildAttackRunWorlds = ({
   familyUniform: familyIds.map((familyId) => uniformColumn(worlds, deriveSeed(seed, `floor:${familyId}`))),
   declaredKinds,
   declaredUniform: declaredKinds.map((declared) => uniformColumn(worlds, deriveSeed(seed, `declared:${declared.kind}`))),
+  decryptionArrivalYear: uniformColumn(worlds, deriveSeed(seed, 'decryption-arrival')).map(decryptionArrivalYear),
 });
 
 export interface ControlLever {
