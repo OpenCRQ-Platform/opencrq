@@ -3,13 +3,13 @@ import type { FunctionComponent, PointerEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formatTimeTick, nearestIndex, niceTicks, timeTicks } from './time-series-chart-utils';
 
-export interface TimeSeriesPoint {
+interface TimeSeriesPoint {
   x: number,
   y: number,
 }
 
 /** A line drawn straight between its points. */
-export interface TimeSeriesLine {
+interface TimeSeriesLine {
   kind: 'line',
   name: string,
   data: ReadonlyArray<TimeSeriesPoint>,
@@ -22,7 +22,7 @@ export interface TimeSeriesLine {
 }
 
 /** Columns grouped by x with the other bar series. */
-export interface TimeSeriesBars {
+interface TimeSeriesBars {
   kind: 'bar',
   name: string,
   data: ReadonlyArray<TimeSeriesPoint>,
@@ -54,7 +54,7 @@ export interface TimeSeriesXLine {
 }
 
 /** A horizontal rule at `y`, its label above it at the left of the plot. */
-export interface TimeSeriesYLine {
+interface TimeSeriesYLine {
   y: number,
   color: string,
   dash: number,
@@ -79,7 +79,7 @@ export interface TimeSeriesMark {
 }
 
 /** Which point of which series the pointer is on: the index is within that series' own data. */
-export interface TimeSeriesHover {
+interface TimeSeriesHover {
   seriesIndex: number,
   dataPointIndex: number,
 }

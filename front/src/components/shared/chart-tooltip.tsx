@@ -1,7 +1,7 @@
 import { i18n } from '@lingui/core';
 import type { FunctionComponent, ReactNode } from 'react';
 
-export interface ChartTooltipRowProps {
+interface ChartTooltipRowProps {
   label: string,
   value: string,
   /** The one figure the tooltip exists to state. */
