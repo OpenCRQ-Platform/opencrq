@@ -47,7 +47,7 @@ export const FinancialProfileTabContent: FunctionComponent<FinancialProfileTabCo
         <div className="grid grid-cols-2 gap-6">
           <InfoField title={t`Name`} value={organization.name} />
           <InfoField title={t`Sector`} value={organization.sector?.name ?? EMPTY_VALUE} />
-          <CardField title={t`Countries`}><CountryTags countries={organization.countries} /></CardField>
+          <CardField title={t`Countries`} className="min-w-0"><CountryTags countries={organization.countries} /></CardField>
           <InfoField title={t`Revenue band`} value={formatRevenueBand(organization.revenueBand)} />
           <InfoField title={t`Employees`} value={organization.employeeCount != null ? formatNumber(organization.employeeCount) : null} />
           <InfoField title={t`Loaded daily labour cost`} value={loadedDailyLabourCost !== null ? t`${loadedDailyLabourCost} USD / day` : null} />

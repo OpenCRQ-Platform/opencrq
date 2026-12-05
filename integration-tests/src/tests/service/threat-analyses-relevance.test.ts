@@ -235,9 +235,9 @@ describe('Intrusion Set Analyses Service', () => {
       await ingest({
         ...entry,
         locations: [
-          { ...france!, stixId: 'location--united-states', stixRelationId: 'relationship--united-states', name: 'United States of America', country: 'United States of America' },
+          { ...france, stixId: 'location--united-states', stixRelationId: 'relationship--united-states', name: 'United States of America', country: 'United States of America' },
           ...entry.locations,
-          { ...france!, stixId: 'location--germany', stixRelationId: 'relationship--germany', name: 'Germany', country: 'Germany' },
+          { ...france, stixId: 'location--germany', stixRelationId: 'relationship--germany', name: 'Germany', country: 'Germany' },
         ],
       });
       const countries = await services.withOrigin(adminOrigin).countries.getCountries();

@@ -23,14 +23,16 @@ export const CountryTags: FunctionComponent<{ countries: ReadonlyArray<CountryTa
     return <EmptyValue />;
   }
   return (
-    <span className="flex flex-wrap gap-1.5">
+    <span className="flex min-w-0 flex-wrap gap-1.5">
       {countries.toSorted((first, second) => compareText(first.name, second.name)).map((country) => {
         const flagUrl = FLAG_URL_BY_ISO_ALPHA_2.get(country.isoAlpha2.toUpperCase());
         return (
           <Chip
             key={country.id}
             label={country.name}
+            title={country.name}
             entity="location"
+            className="min-w-0 max-w-full"
             startIcon={flagUrl === undefined
               ? <Icon name="earth" size={16} />
               : <img src={flagUrl} alt="" width={16} height={12} className="rounded-[2px]" />}

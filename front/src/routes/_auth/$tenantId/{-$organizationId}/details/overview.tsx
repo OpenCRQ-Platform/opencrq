@@ -57,7 +57,7 @@ const OrganizationDetailsOverview: FunctionComponent = () => {
             <div className="grid grid-cols-2 gap-6">
               <InfoField title={t`Legal Entity Name`} value={organization.legalEntityName} />
               <InfoField title={t`Sector`} value={organization.sector?.name} />
-              <CardField title={t`Countries`}><CountryTags countries={organization.countries} /></CardField>
+              <CardField title={t`Countries`} className="min-w-0"><CountryTags countries={organization.countries} /></CardField>
               <InfoField title={t`Domain`} value={organization.domain} />
               <InfoField title={t`Annual Revenue`} value={formatRevenueBand(organization.revenueBand)} />
               <InfoField title={t`Employee Count`} value={formatEmployeeCount(organization.employeeCount)} />

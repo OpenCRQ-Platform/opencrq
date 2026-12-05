@@ -458,7 +458,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
                     <InfoField title={t`Legal Entity Name`} value={legalEntityName} />
                     <InfoField title={t`Domain`} value={domain} />
                     <InfoField title={t`Sector`} value={sector?.name} />
-                    <CardField title={t`Countries`}><CountryTags countries={selectedCountries} /></CardField>
+                    <CardField title={t`Countries`} className="min-w-0"><CountryTags countries={selectedCountries} /></CardField>
                     <InfoField title={t`Employee Count`} value={employeeCount != null ? formatNumber(employeeCount) : null} />
                     <InfoField title={t`Containment time (MTTC)`} value={reactionTime} />
                   </div>
