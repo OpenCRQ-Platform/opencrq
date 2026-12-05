@@ -76,9 +76,10 @@ describe('MeasuredControlCard', () => {
     renderCard({
       ...PQC,
       carriers: [
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', suppliers: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }] },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', suppliers: [] },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, suppliers: [] },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', suppliers: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], skipped: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', suppliers: [], skipped: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, suppliers: [], skipped: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000024', name: 'Branch VPN', derivedName: null, verdict: null, checkedAt: null, suppliers: [], skipped: true },
       ],
     });
 
@@ -86,7 +87,8 @@ describe('MeasuredControlCard', () => {
     expect(screen.getByText('Corporate Website')).toBeTruthy();
     expect(screen.getByText('Protected, by its OpenAEV test')).toBeTruthy();
     expect(screen.getByText('Endpoint of Ledgerline')).toBeTruthy();
-    expect(screen.getByText('70% protected, the declared coverage')).toBeTruthy();
+    expect(screen.getAllByText('70% protected, the declared coverage')).toHaveLength(2);
+    expect(screen.getByText('Skipped (counts as untested)')).toBeTruthy();
   });
 
   it('reads the control as absent when the scenario links no asset carrying its data', () => {

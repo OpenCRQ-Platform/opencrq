@@ -44,9 +44,13 @@ const shareCaption = (gain: { failingAssets: number, mean: number }, controlName
   });
 };
 
+const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.`;
+
 const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
   const { gain, controlName, supplier, aleMean: baselineAle } = row;
   switch (gain.state) {
+    case 'asset-passes':
+      return <Text variant="content-caption" className="text-default-secondary">{ASSET_PASSES_LINE()}</Text>;
     case 'amount': {
       const share = shareCaption(gain, controlName, supplier);
       return (
@@ -89,7 +93,27 @@ const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row
   }
 };
 
-const scenarioColumns = (): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown>> => [
+const gainColumn = (): ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown> => ({
+  id: 'gain',
+  accessorFn: (row) => (row.gain.state === 'amount' ? row.gain.mean : null),
+  header: t`Fix gain (share)`,
+  size: COLUMN_SIZES.gain,
+  cell: ({ row }): ReactElement => {
+    const { olderThanHeadline, computedAt } = row.original;
+    const computedOn = computedAt === null ? null : formatDateTime(computedAt);
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <FixAssetGainCell row={row.original} />
+        {olderThanHeadline && <OlderThanAleChip />}
+        {olderThanHeadline && computedOn !== null && (
+          <Text variant="content-caption" className="text-default-secondary"><Trans>Computed on {computedOn}</Trans></Text>
+        )}
+      </div>
+    );
+  },
+});
+
+const scenarioColumns = (withGain: boolean): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown>> => [
   {
     id: 'name',
     accessorFn: (row) => row.name,
@@ -115,26 +139,9 @@ const scenarioColumns = (): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow
     size: COLUMN_SIZES.ale,
     cell: ({ row }): ReactElement => (row.original.aleMean === null ? <EmptyValue /> : <span>{formatDollar(row.original.aleMean)}</span>),
   },
-  {
-    id: 'gain',
-    accessorFn: (row) => (row.gain.state === 'amount' ? row.gain.mean : null),
-    header: t`Fix gain (share)`,
-    size: COLUMN_SIZES.gain,
-    cell: ({ row }): ReactElement => {
-      const { olderThanHeadline, computedAt } = row.original;
-      const computedOn = computedAt === null ? null : formatDateTime(computedAt);
-      return (
-        <div className="flex flex-col items-start gap-1">
-          <FixAssetGainCell row={row.original} />
-          {olderThanHeadline && <OlderThanAleChip />}
-          {olderThanHeadline && computedOn !== null && (
-            <Text variant="content-caption" className="text-default-secondary"><Trans>Computed on {computedOn}</Trans></Text>
-          )}
-        </div>
-      );
-    },
-  },
+  ...(withGain ? [gainColumn()] : []),
 ];
+
 
 const FixAssetGainsInfoTooltip: FunctionComponent = () => (
   <InfoTooltip label={t`How these gains are computed`} side="bottom">
@@ -153,6 +160,7 @@ interface FixAssetGainsCardProps {
 export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ supportingAssetId, checkName }) => {
   const trpc = useTRPC();
   const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getFixAssetGains.queryOptions({ supportingAssetId, checkName }));
+  const assetPasses = data !== undefined && data.length > 0 && data.every((row) => row.gain.state === 'asset-passes');
 
   return (
     <SectionCard title={t`What fixing it is worth`} headerAction={<FixAssetGainsInfoTooltip />}>
@@ -169,11 +177,13 @@ export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ s
       ) : (
         <div className="flex flex-col gap-2">
           <Text variant="content-compact">
-            <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>
+            {assetPasses
+              ? ASSET_PASSES_LINE()
+              : <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>}
           </Text>
           <DataPageLayout
             data={data}
-            columns={scenarioColumns()}
+            columns={scenarioColumns(!assetPasses)}
             storageKey="fix-asset-gains"
             enableSorting={false}
             hideToolbar

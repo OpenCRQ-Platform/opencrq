@@ -39,11 +39,21 @@ export const failingFixLever = (
 };
 
 /**
+ * What fixing a misconfiguration of one asset is worth: its share of the lever, or `asset-passes`
+ * when the asset's latest verdict of the check passed. The verdict is the key-exchange fact the lever
+ * moves, so a misconfiguration left on a passing asset changes nothing of it.
+ */
+export type FixAssetGain = FailingFixLever | { state: 'asset-passes' };
+
+/**
  * One failing asset's share of the lever: the lever divided by the failing assets the run counted.
  * Blind to which of them carries the most sensitive data, it ranks fixes and never sums to an exact
  * evaluation of one asset.
  */
-export const fixAssetShare = (lever: FailingFixLever): FailingFixLever => {
+export const fixAssetShare = (lever: FailingFixLever, assetPasses = false): FixAssetGain => {
+  if (assetPasses) {
+    return { state: 'asset-passes' };
+  }
   if (lever.state !== 'amount') {
     return lever;
   }
@@ -52,4 +62,4 @@ export const fixAssetShare = (lever: FailingFixLever): FailingFixLever => {
 };
 
 /** The euros a lever or a share is worth, for ordering: nothing priced counts as 0. */
-export const failingFixAmount = (lever: FailingFixLever): number => (lever.state === 'amount' ? lever.mean : 0);
+export const failingFixAmount = (lever: FixAssetGain): number => (lever.state === 'amount' ? lever.mean : 0);

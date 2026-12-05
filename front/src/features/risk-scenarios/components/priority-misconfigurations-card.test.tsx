@@ -104,6 +104,17 @@ describe('PriorityMisconfigurationsCard', () => {
     expect(screen.queryByText(/^Fixing all/)).toBeNull();
   });
 
+  it('should give no share to a misconfiguration of an asset that already passes the check', async () => {
+    renderCard({
+      aleMean: 1_000_000,
+      findings: [finding, { ...finding, id: '00000000-0000-0000-0000-0000000000f2', supportingAssetId: '00000000-0000-0000-0000-0000000000b3', name: 'Gateway', gain: { state: 'asset-passes' } }],
+      suppliers: [],
+    });
+
+    expect(await screen.findByText('This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.')).toBeTruthy();
+    expect(screen.getAllByText(/^≈1\/2 of .\$200K$/)).toHaveLength(1);
+  });
+
   it('should list a supplier\'s failing endpoints apart, with the gain if the supplier fixed them', async () => {
     renderCard({ aleMean: 1_000_000, findings: [], suppliers: [supplier] });
 
