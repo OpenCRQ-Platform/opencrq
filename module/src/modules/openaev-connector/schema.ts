@@ -130,7 +130,7 @@ export type OpenaevCheckName = (typeof OPENAEV_CHECK_NAMES)[number];
 export const CHECK_VERDICTS = ['passed', 'failed', 'skipped'] as const;
 export type CheckVerdict = (typeof CHECK_VERDICTS)[number];
 
-/** Where a verdict comes from: the check's own trace on the asset, or what its findings and skipped targets imply. */
+/** What says the check reached the asset: its own trace on it, or the inject's targets and findings. */
 export const CHECK_VERDICT_SOURCES = ['trace', 'deduction'] as const;
 export type CheckVerdictSource = (typeof CHECK_VERDICT_SOURCES)[number];
 

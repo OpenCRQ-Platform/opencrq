@@ -68,7 +68,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(verdicts).toHaveLength(13);
     expect(new Set(verdicts.map((row) => row.supportingAssetId)).size).toBe(10);
     expect(count((row) => row.verdict === 'skipped')).toBe(1);
-    expect(count((row) => row.source === 'deduction')).toBe(2);
+    expect(count((row) => row.source === 'deduction')).toBe(1);
     expect(count((row) => row.verdict === 'failed')).toBe(6);
     expect(count((row) => row.verdict === 'passed')).toBe(6);
   });
@@ -76,7 +76,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
   it('should open misconfiguration findings of several kinds, one closed by the later check', async () => {
     const findings = await db.select({ kind: assetEvidence.misconfigurationKind, state: assetEvidence.currentState }).from(assetEvidence)
       .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.misconfigurationKind)));
-    expect(findings).toHaveLength(8);
+    expect(findings).toHaveLength(11);
     expect(new Set(findings.map((finding) => finding.kind))).toEqual(new Set(['no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'key_below_transition_floor']));
     expect(findings.filter((finding) => finding.state === 'dismissed')).toEqual([{ kind: 'legacy_protocol', state: 'dismissed' }]);
   });

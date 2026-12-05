@@ -30,6 +30,6 @@ describe('TlsPqcVerdictCard', () => {
     render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={{ verdict: 'failed', source: 'deduction', checkedAt: CHECKED_AT }} /></I18nProvider>);
 
     expect(screen.getByText('Failed')).toBeTruthy();
-    expect(screen.getByText('Deduced from the check\'s findings')).toBeTruthy();
+    expect(screen.getByText('Deduced from the check\'s targets and findings')).toBeTruthy();
   });
 });

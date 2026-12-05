@@ -1,9 +1,9 @@
 import type { EventOrigin } from '@app/module';
-import { openaevCheckVerdicts } from '@app/module';
+import { assetEvidence, openaevCheckVerdicts } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -57,16 +57,27 @@ const check = (
   traces,
 });
 
-const finding = (assetIds: Array<string>): OpenaevInjectFinding => ({
+const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
+const LEGACY_TLS10 = 'portal.example:443: legacy protocol TLSv1 accepted [legacy protocol]';
+const LEGACY_TLS11 = 'portal.example:443: legacy protocol TLSv1.1 accepted [legacy protocol]';
+const CA_ON_P256 = 'portal.example:443: CA certificate \'WE2\' uses an ECDSA P-256 key, distrusted by Chrome from 2027-03-15 [CA on P-256]';
+const LEAF_BELOW_FLOOR = 'portal.example:443: certificate \'leaf\' key ECDSA P-256 is below the transition floor [key below transition floor]';
+const NOT_CHECKED = 'portal.example:443: not checked (scan time limit reached) [not checked]';
+
+/** A finding as OpenAEV serves it: the injector's line, then its status in brackets. */
+const finding = (assetIds: Array<string>, value = NO_HYBRID): OpenaevInjectFinding => ({
   finding_id: uuidv7(),
   finding_type: 'vulnerability',
-  finding_value: 'portal.example:443: TLS 1.3 not supported [no TLS 1.3]',
-  finding_assets: assetIds.map((assetId) => ({ asset_id: assetId })),
+  finding_value: value,
+  finding_assets: assetIds.map((assetId) => ({ asset_id: assetId, asset_name: assetId })),
 });
 
-const executed: OpenaevExecutionTrace = { execution_status: 'EXECUTED', execution_message: 'portal.example (asset portal): post-quantum ready (portal.example:443)' };
-const warning: OpenaevExecutionTrace = { execution_status: 'WARNING', execution_message: 'portal.example (asset portal): not post-quantum ready (portal.example:443)' };
-const skipped: OpenaevExecutionTrace = { execution_status: 'WARNING', execution_message: 'portal: not scanned, no seen IP (target property seen_ip)' };
+const trace = (status: string, message: string): OpenaevExecutionTrace => ({
+  execution_status: status, execution_message: message, execution_action: 'EXECUTION', execution_time: new Date().toISOString(),
+});
+const executed = trace('EXECUTED', 'portal.example (asset portal): post-quantum ready (portal.example:443)');
+const warning = trace('WARNING', 'portal.example (asset portal): not post-quantum ready (portal.example:443)');
+const skipped = trace('WARNING', 'portal: not scanned, no seen IP (target property seen_ip)');
 
 const hoursAgo = (hours: number): Date => new Date(Date.now() - hours * 3_600_000);
 
@@ -76,6 +87,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
   let connectorId: string;
   let portalId: string;
   let backofficeId: string;
+  let mailId: string;
 
   const sync = async (client: OpenaevTlsPqcClient) =>
     syncTlsPqcChecks({
@@ -83,7 +95,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
       svc: services.withOrigin(connectorOrigin),
       connectorId,
       openaevTenantId: 'oaev-tenant',
-      assetIdMap: new Map([['oaev-portal', portalId], ['oaev-backoffice', backofficeId]]),
+      assetIdMap: new Map([['oaev-portal', portalId], ['oaev-backoffice', backofficeId], ['oaev-mail', mailId]]),
       signal: new AbortController().signal,
       now: () => new Date(),
     });
@@ -115,6 +127,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
     connectorOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
     portalId = await createAsset('portal');
     backofficeId = await createAsset('backoffice');
+    mailId = await createAsset('mail');
   });
 
   it('records the verdict of a targeted asset with the inject, its finish date and its source', async () => {
@@ -124,27 +137,46 @@ describe('OpenAEV tls-pqc verdicts', () => {
     expect(await latest(portalId)).toEqual({ verdict: 'passed', source: 'deduction', checkedAt: finishedAt, injectId: 'inject-1', simulationId: null });
   });
 
-  it('reads an executed trace as passed and a warning as failed', async () => {
-    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal', 'oaev-backoffice'] }, [], {
+  it('fails an asset its trace says was checked on its key exchange only, its other defects staying misconfigurations', async () => {
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { groups: ['fronts'] }, [
+      finding(['oaev-portal'], LEAF_BELOW_FLOOR),
+      finding(['oaev-backoffice'], LEGACY_TLS10),
+      finding(['oaev-backoffice'], LEGACY_TLS11),
+      finding(['oaev-backoffice'], CA_ON_P256),
+      finding(['oaev-backoffice'], LEAF_BELOW_FLOOR),
+      finding(['oaev-mail'], NO_HYBRID),
+      finding(['oaev-mail'], CA_ON_P256),
+    ], {
       'oaev-portal': [executed],
       'oaev-backoffice': [warning],
-    })]));
+      'oaev-mail': [warning],
+    })], { fronts: ['oaev-portal', 'oaev-backoffice', 'oaev-mail'] }));
 
     expect(await latest(portalId)).toMatchObject({ verdict: 'passed', source: 'trace' });
-    expect(await latest(backofficeId)).toMatchObject({ verdict: 'failed', source: 'trace' });
+    expect(await latest(backofficeId)).toMatchObject({ verdict: 'passed', source: 'trace' });
+    expect(await latest(mailId)).toMatchObject({ verdict: 'failed', source: 'trace' });
+    const misconfigurations = await db.select({ kind: assetEvidence.misconfigurationKind })
+      .from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, backofficeId), isNotNull(assetEvidence.misconfigurationKind)));
+    expect(misconfigurations.map(({ kind }) => kind).sort()).toEqual(['ca_on_p256', 'key_below_transition_floor', 'legacy_protocol']);
   });
 
-  it('deduces failed for an asset targeted through a group that carries a finding of the inject', async () => {
-    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { groups: ['edge'] }, [finding(['oaev-portal'])])], { edge: ['oaev-portal', 'oaev-backoffice'] }));
+  it('deduces from the targeting that an asset with no trace was checked, failed on a key exchange defect only', async () => {
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { groups: ['edge'] }, [
+      finding(['oaev-portal']),
+      finding(['oaev-backoffice'], LEGACY_TLS10),
+      finding(['oaev-mail'], NOT_CHECKED),
+    ])], { edge: ['oaev-portal', 'oaev-backoffice', 'oaev-mail'] }));
 
     expect(await latest(portalId)).toMatchObject({ verdict: 'failed', source: 'deduction' });
     expect(await latest(backofficeId)).toMatchObject({ verdict: 'passed', source: 'deduction' });
+    expect(await latest(mailId)).toMatchObject({ verdict: 'skipped', source: 'deduction' });
   });
 
-  it('deduces skipped for an asset the trace of skipped targets names', async () => {
+  it('reads skipped from the trace of skipped targets', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [], { 'oaev-portal': [skipped] })]));
 
-    expect(await latest(portalId)).toMatchObject({ verdict: 'skipped', source: 'deduction' });
+    expect(await latest(portalId)).toMatchObject({ verdict: 'skipped', source: 'trace' });
   });
 
   it('gives no verdict to a target with no asset, nor to an asset no check targeted', async () => {
@@ -156,9 +188,10 @@ describe('OpenAEV tls-pqc verdicts', () => {
   });
 
   it('keeps the trace over a deduction of the same inject, whichever sync brought it first', async () => {
-    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'])])]));
-    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'])], { 'oaev-portal': [executed] })]));
-    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'])])]));
+    const notChecked = [finding(['oaev-portal'], NOT_CHECKED)];
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, notChecked)]));
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, notChecked, { 'oaev-portal': [executed] })]));
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, notChecked)]));
 
     expect(await history(portalId)).toEqual([{ injectId: 'inject-1', verdict: 'passed', source: 'trace' }]);
   });
