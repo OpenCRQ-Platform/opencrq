@@ -9,7 +9,7 @@ import '../../mitre-attack/data/mitre-attack-seed';
 import { mitreTechniquesData } from '../../mitre-attack/data/mitre-techniques';
 import { tenants } from '../../tenants/schema';
 import { attackOutcomeMitreTechniques, attackOutcomes } from '../schema';
-import { ATTACK_OUTCOMES } from './attack-outcomes-data';
+import { ATTACK_OUTCOMES, terminalStepKeyOf } from './attack-outcomes-data';
 
 /**
  * The tenant's attack-outcome rows, derived from {@link ATTACK_OUTCOMES}.
@@ -23,7 +23,7 @@ export const buildAttackOutcomeRows = (tenantId: string): Array<typeof attackOut
     name: outcome.name,
     description: outcome.description,
     referenceDwellDays: outcome.referenceDwellDays,
-    terminalTactic: outcome.terminalTacticExternalId,
+    terminalTactic: terminalStepKeyOf(outcome.terminalStep),
     reachesAvailability: outcome.criteriaReached.availability,
     reachesIntegrity: outcome.criteriaReached.integrity,
     reachesConfidentiality: outcome.criteriaReached.confidentiality,

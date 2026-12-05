@@ -1314,6 +1314,10 @@ const resumeAt = (world: PreparedWorld, interdiction: TechniqueInterdiction | un
   return world.movedControl >= 0 ? world.resume.control[world.movedControl] : 0;
 };
 
+/** A capture nothing contests is never seen: no control watches it. */
+const REACHED_UNSEEN: AttackRunOutcomes = { blocked: 0, evicted: 0, impactDetected: 0, impactUndetected: 1 };
+const NOT_REACHED: AttackRunOutcomes = { blocked: 1, evicted: 0, impactDetected: 0, impactUndetected: 0 };
+
 /**
  * The door is evaluated once and each chain an attack can take folds from it: the long chain
  * through the other assets, the direct one through the targets, and the one around the door. A
@@ -1386,9 +1390,26 @@ const evaluate = (
     directClears = Array.from(world.scratchClear.subarray(0, directIndexes.length));
   }
 
-  const aroundFold = around === null
-    ? null
-    : foldChain(scope, { indexes: world.terminalChain, hasDoor: false, terminal: around.obstacle, oneAttempt: true }, head, 0, undefined);
+  const aroundOutcomes = ((): AttackRunOutcomes | null => {
+    if (around === null) {
+      return null;
+    }
+    switch (around.mode) {
+      case 'given':
+        return REACHED_UNSEEN;
+      case 'uncontested':
+        return around.obstacle.unplayable ? NOT_REACHED : REACHED_UNSEEN;
+      case 'one_attempt':
+      case 'held_foothold':
+        return foldChain(
+          scope,
+          { indexes: world.terminalChain, hasDoor: false, terminal: around.obstacle, oneAttempt: around.mode === 'one_attempt' },
+          head,
+          0,
+          undefined,
+        ).outcomes;
+    }
+  })();
 
   const mixed = mixAttackPaths({
     doorTarget,
@@ -1396,12 +1417,12 @@ const evaluate = (
     direct: directFold?.outcomes ?? null,
     long: longFold?.outcomes ?? null,
     withoutInitialAccessShare: around?.share ?? 0,
-    withoutInitialAccess: aroundFold?.outcomes ?? null,
+    withoutInitialAccess: aroundOutcomes,
   });
 
   return {
     outcomes: mixed.outcomes,
-    reach: longFold !== null && directFold === null && aroundFold === null ? longFold.reach : 1 - mixed.outcomes.blocked,
+    reach: longFold !== null && directFold === null && aroundOutcomes === null ? longFold.reach : 1 - mixed.outcomes.blocked,
     paths: mixed.shares,
     direct: directClears === null ? null : { clearByObstacle: directClears },
     reachedUnseen: longFold?.reachedUnseen ?? 0,

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AttackerState } from './walk-resolver';
-import { ATTACK_OUTCOMES } from '../../attack-outcomes/data/attack-outcomes-data';
+import { ATTACK_OUTCOMES, terminalStepKeyOf } from '../../attack-outcomes/data/attack-outcomes-data';
 import { mitreTacticsData } from '../../mitre-attack/data/mitre-tactics';
 import { mitreTechniquesData } from '../../mitre-attack/data/mitre-techniques';
 import {
   ATTACK_WALK_TABLES_RELEASE,
   ATTACKER_FACTS,
+  HARVEST_STEP,
   PRE_COMPROMISE_TACTIC_EXTERNAL_IDS,
   RESOURCE_TOUCHING_TACTIC_EXTERNAL_IDS,
   TACTIC_WALK_RULES,
@@ -126,23 +127,36 @@ describe('the walk resolver', () => {
   });
 });
 
-describe('the seven-outcome walk', () => {
+describe('the eight-outcome walk', () => {
+  const TACTIC_OUTCOMES = ATTACK_OUTCOMES.flatMap((outcome) => ('tacticExternalId' in outcome.terminalStep
+    ? [{ name: outcome.name, terminal: outcome.terminalStep.tacticExternalId }]
+    : []));
+
   it('reaches each declared terminal from an empty state through the table alone, and only there', () => {
-    expect(ATTACK_OUTCOMES).toHaveLength(7);
+    expect(ATTACK_OUTCOMES).toHaveLength(8);
+    expect(TACTIC_OUTCOMES).toHaveLength(7);
     for (const outcome of ATTACK_OUTCOMES) {
+      const terminal = terminalStepKeyOf(outcome.terminalStep);
       const { state, succeeded } = walkToClosure();
-      expect(isObjectiveReached(succeeded, outcome.terminalTacticExternalId), outcome.name).toBe(false);
-      expect(isActionPlayable(state, outcome.terminalTacticExternalId), outcome.name).toBe(true);
-      expect(isObjectiveReached([...succeeded, outcome.terminalTacticExternalId], outcome.terminalTacticExternalId), outcome.name).toBe(true);
+      expect(isObjectiveReached(succeeded, terminal), outcome.name).toBe(false);
+      expect(isActionPlayable(state, terminal), outcome.name).toBe(true);
+      expect(isObjectiveReached([...succeeded, terminal], terminal), outcome.name).toBe(true);
     }
   });
 
-  it('never reaches an objective without credentials, the Valid Accounts door included', () => {
+  it('never reaches a tactic objective without credentials, the Valid Accounts door included', () => {
     const { state } = walkToClosure(['TA0004', 'TA0006']);
     expect(state.has('credentials')).toBe(false);
-    for (const outcome of ATTACK_OUTCOMES) {
-      expect(isActionPlayable(state, outcome.terminalTacticExternalId), outcome.name).toBe(false);
+    for (const outcome of TACTIC_OUTCOMES) {
+      expect(isActionPlayable(state, outcome.terminal), outcome.name).toBe(false);
     }
+  });
+
+  it('reaches the harvest step from a foothold alone', () => {
+    expect(isActionPlayable(EMPTY_ATTACKER_STATE, HARVEST_STEP)).toBe(false);
+    expect(isActionPlayable(new Set(['foothold']), HARVEST_STEP)).toBe(true);
+    expect(walkRuleFor(HARVEST_STEP)).toEqual({ tacticExternalId: HARVEST_STEP, requires: ['foothold'], grants: [], terminal: true });
+    expect(playableTactics(new Set(['foothold']))).not.toContain(HARVEST_STEP);
   });
 
   it('reaches exfiltration only after collection has gathered data', () => {

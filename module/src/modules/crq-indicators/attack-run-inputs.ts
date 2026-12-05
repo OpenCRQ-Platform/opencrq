@@ -1,6 +1,6 @@
 import type { ActorClass } from '../threat-analyses/actor-classes';
 import type { AssetCategory, DeclaredCriticality } from '../supporting-assets/constants';
-import type { EngineRunActor, EngineRunBasket, EngineRunBasketDifference, EngineRunControl, EngineRunInputs, EngineRunPlan } from './engine/engine-run';
+import type { DecryptLaterLoss, EngineRunActor, EngineRunBasket, EngineRunBasketDifference, EngineRunControl, EngineRunInputs, EngineRunPlan } from './engine/engine-run';
 import type { AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
@@ -127,9 +127,15 @@ const CATALOGUE_CONTESTED_FAMILIES: ReadonlyMap<string, ReadonlySet<AssetCategor
 
 export interface AttackRunInputsSource {
   readonly terminalTacticExternalId: string,
+  /** The parent techniques of a harvest step, which every actor plays whether its CTI documents them or not. */
+  readonly terminalTechniqueExternalIds?: ReadonlyArray<string>,
+  /** The parent techniques the door plays in place of the class's own, held or not. */
+  readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
+  readonly decryptLater?: DecryptLaterLoss,
   /**
    * Per technique external id, the asset families the surface table admits it on. It must carry the
-   * techniques of `withoutInitialAccess` too: one with no family here is dropped from the path.
+   * techniques of `withoutInitialAccess`, of the harvest step and of the chosen door too: one with no
+   * family here is dropped from where it is played.
    */
   readonly applicableFamiliesByTechnique: ReadonlyMap<string, ReadonlyArray<AssetCategory>>,
   readonly mixture: ReadonlyArray<{
@@ -242,7 +248,14 @@ const canonicalise = (source: AttackRunInputsSource): AttackRunInputsSource => (
     key: source.withoutInitialAccess.key,
     share: source.withoutInitialAccess.share,
     techniqueExternalIds: [...source.withoutInitialAccess.techniqueExternalIds].sort(compareCodePoints),
+    ...(source.withoutInitialAccess.mode === undefined ? {} : { mode: source.withoutInitialAccess.mode }),
   },
+  terminalTechniqueExternalIds: source.terminalTechniqueExternalIds === undefined
+    ? undefined
+    : [...new Set(source.terminalTechniqueExternalIds)].sort(compareCodePoints),
+  doorTechniqueExternalIds: source.doorTechniqueExternalIds === undefined
+    ? undefined
+    : [...new Set(source.doorTechniqueExternalIds)].sort(compareCodePoints),
   plans: [...source.plans]
     .sort((first, second) => compareCodePoints(first.planId, second.planId))
     .map((plan) => ({
@@ -349,11 +362,16 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
   }
 
   /*
-   * The path around the door is never closed by what the catalogue can contest: its techniques keep
-   * every family the surface admits, on the side of the repertoire only that path reads, and a pair
-   * the catalogue cannot contest is no entry of the reach report unless the class holds the technique.
+   * The path around the door, a harvest step and a chosen door are never closed by what the catalogue
+   * can contest: their techniques keep every family the surface admits, on the side of the repertoire
+   * only they read, and a pair the catalogue cannot contest is no entry of the reach report unless the
+   * class holds the technique.
    */
-  const pathTechniqueIds = source.withoutInitialAccess?.techniqueExternalIds.filter((externalId) => applicableOn(externalId).length > 0) ?? [];
+  const pathTechniqueIds = [...new Set([
+    ...source.withoutInitialAccess?.techniqueExternalIds ?? [],
+    ...source.terminalTechniqueExternalIds ?? [],
+    ...source.doorTechniqueExternalIds ?? [],
+  ])].filter((externalId) => applicableOn(externalId).length > 0);
   const pathTechniqueOf = (externalId: string, prevalence: number): AttackRunTechnique => {
     const applicable = applicableOn(externalId);
     const contested = CATALOGUE_CONTESTED_FAMILIES.get(externalId) ?? new Set<AssetCategory>();
@@ -411,7 +429,8 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
   const door = buildDoorEstate({
     techniqueExternalIds: [...new Set(pending.flatMap(({ actor }) => actor.repertoire
       .filter(isDoorTechnique)
-      .map((technique) => technique.externalId.split('.')[0])))],
+      .map((technique) => technique.externalId.split('.')[0])))]
+      .filter((externalId) => source.doorTechniqueExternalIds?.includes(externalId) ?? true),
     applicableFamiliesByTechnique: source.applicableFamiliesByTechnique,
     counts: source.estate.door.counts,
     openings: source.estate.door.openings,
@@ -476,6 +495,9 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
   return {
     inputs: {
       terminalTacticExternalId: source.terminalTacticExternalId,
+      ...(source.terminalTechniqueExternalIds === undefined ? {} : { terminalTechniqueExternalIds: source.terminalTechniqueExternalIds }),
+      ...(source.doorTechniqueExternalIds === undefined ? {} : { doorTechniqueExternalIds: source.doorTechniqueExternalIds }),
+      ...(source.decryptLater === undefined ? {} : { decryptLater: source.decryptLater }),
       controls,
       actors,
       plans: source.plans,

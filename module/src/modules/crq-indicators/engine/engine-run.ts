@@ -94,7 +94,18 @@ export interface EngineRunControl extends AttackRunControlDeclaration {
 }
 
 export interface EngineRunInputs {
+  /** The terminal tactic, or `HARVEST_STEP` for a step played as `terminalTechniqueExternalIds`. */
   readonly terminalTacticExternalId: string,
+  /** The parent techniques of a `HARVEST_STEP`; absent for a terminal tactic. */
+  readonly terminalTechniqueExternalIds?: ReadonlyArray<string>,
+  /** The parent techniques the door plays in place of the class's own; absent for the class's. */
+  readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
+  /**
+   * When the data an attack lands is read only once a quantum computer can decrypt it. A world then
+   * prices its loss in full when its drawn arrival comes before the end of the data's sensitivity,
+   * counted from the year of the harvest, and nothing otherwise. Absent, every world prices its loss.
+   */
+  readonly decryptLater?: DecryptLaterLoss,
   readonly controls: ReadonlyArray<EngineRunControl>,
   readonly actors: ReadonlyArray<EngineRunActor>,
   readonly tef: PertRange | null,
@@ -141,6 +152,17 @@ export interface EngineRunInputs {
   /** The what-if passes beyond the baseline and its memoryless replay; every one of them when absent. */
   readonly whatIfs?: EngineRunWhatIfs,
 }
+
+export interface DecryptLaterLoss {
+  /** The calendar year the data is harvested in. */
+  readonly harvestYear: number,
+  /** Whole years the data stays sensitive after its harvest; null when it stays sensitive forever. */
+  readonly sensitivityLifetimeYears: number | null,
+}
+
+/** Whether a world whose decrypting quantum computer arrives in `arrivalYear` reads the harvested data while it is still sensitive. */
+export const decryptedWhileSensitive = (decryptLater: DecryptLaterLoss, arrivalYear: number): boolean =>
+  arrivalYear < decryptLater.harvestYear + (decryptLater.sensitivityLifetimeYears ?? Number.POSITIVE_INFINITY);
 
 /**
  * The baseline does not depend on these: every draw comes from its own seeded stream and the
@@ -578,6 +600,8 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
   const actors: Array<ActorState> = inputs.actors.map((actor) => {
     const lawInputs = {
       terminalTacticExternalId: inputs.terminalTacticExternalId,
+      terminalTechniqueExternalIds: inputs.terminalTechniqueExternalIds,
+      doorTechniqueExternalIds: inputs.doorTechniqueExternalIds,
       actorClass: actor.knobs,
       repertoire: actor.repertoire,
       groups: actor.groups,
@@ -627,6 +651,14 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       magnitudeColumn[world] += column[world];
     }
   });
+  const { decryptLater } = inputs;
+  if (decryptLater !== undefined) {
+    for (let world = 0; world < worldCount; world += 1) {
+      if (!decryptedWhileSensitive(decryptLater, columns.decryptionArrivalYear[world])) {
+        magnitudeColumn[world] = 0;
+      }
+    }
+  }
 
   const controlLevers = inputs.controls.map(offeredLevers);
   const leverPriced = inputs.controls.map((control) => whatIfs.leverControlIds === 'all' || whatIfs.leverControlIds.has(control.controlId));

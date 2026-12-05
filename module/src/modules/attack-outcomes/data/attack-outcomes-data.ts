@@ -1,10 +1,12 @@
 import type { CriterionInheritance, SecurityCriterion } from '../../asset-dependencies/link-roles';
+import { HARVEST_STEP } from '../../crq-indicators/engine/attack-walk';
 import {
   AttackOutcome_DataBreachResale,
   AttackOutcome_DataTheftExtortion,
   AttackOutcome_DestructiveAttack,
   AttackOutcome_Espionage,
   AttackOutcome_FinancialFraudFundsTheft,
+  AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   AttackOutcome_ServiceDisruption,
 } from './attack-outcomes-ids';
@@ -26,6 +28,24 @@ import {
  */
 export type TerminalTacticExternalId = 'TA0010' | 'TA0040';
 
+/**
+ * What realizes an outcome: a terminal tactic, or a harvest, a set of techniques whatever their tactic
+ * taken from a foothold alone, for an objective no tactic fits.
+ */
+export type TerminalStep =
+  | { readonly tacticExternalId: TerminalTacticExternalId }
+  | { readonly harvestTechniqueExternalIds: ReadonlyArray<string> };
+
+/** What the `terminal_tactic` column stores: the terminal tactic, or the harvest step. */
+export type TerminalStepKey = TerminalTacticExternalId | typeof HARVEST_STEP;
+
+export const terminalStepKeyOf = (step: TerminalStep): TerminalStepKey =>
+  ('tacticExternalId' in step ? step.tacticExternalId : HARVEST_STEP);
+
+/** The techniques a harvest step plays, empty for a terminal tactic. */
+export const harvestTechniquesOf = (step: TerminalStep): ReadonlyArray<string> =>
+  ('harvestTechniqueExternalIds' in step ? step.harvestTechniqueExternalIds : []);
+
 export type CriteriaReached = Record<SecurityCriterion, CriterionInheritance>;
 
 export interface AttackOutcomeReference {
@@ -40,7 +60,7 @@ export interface AttackOutcomeReference {
    * criterion is above `none`, since the share of the attack a link transmits divides by their sum.
    */
   criteriaReached: CriteriaReached,
-  terminalTacticExternalId: TerminalTacticExternalId,
+  terminalStep: TerminalStep,
   signatureTechniqueExternalIds: ReadonlyArray<string>,
   relatedTechniqueExternalIds: ReadonlyArray<string>,
 }
@@ -59,7 +79,7 @@ export interface AttackOutcomeReference {
 export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_Ransomware,
-    terminalTacticExternalId: 'TA0040',
+    terminalStep: { tacticExternalId: 'TA0040' },
     name: 'Ransomware',
     description: 'Encryption-led extortion monetized by ransom, with exfiltration usually riding along.',
     referenceDwellDays: 3,
@@ -69,7 +89,7 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   },
   {
     id: AttackOutcome_DataTheftExtortion,
-    terminalTacticExternalId: 'TA0010',
+    terminalStep: { tacticExternalId: 'TA0010' },
     name: 'Data Theft Extortion',
     description: 'Data copied and monetized through publication or suppression pressure, without encryption.',
     referenceDwellDays: 5,
@@ -79,7 +99,7 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   },
   {
     id: AttackOutcome_DataBreachResale,
-    terminalTacticExternalId: 'TA0010',
+    terminalStep: { tacticExternalId: 'TA0010' },
     name: 'Data Breach & Resale',
     description: 'Data copied and monetized away from the victim, learned through disclosure or downstream fraud.',
     referenceDwellDays: 21,
@@ -89,7 +109,7 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   },
   {
     id: AttackOutcome_FinancialFraudFundsTheft,
-    terminalTacticExternalId: 'TA0040',
+    terminalStep: { tacticExternalId: 'TA0040' },
     name: 'Financial Fraud & Funds Theft',
     description: 'Money obtained directly through business email compromise, payment diversion, payroll fraud and payment-infrastructure raids.',
     referenceDwellDays: 5,
@@ -99,7 +119,7 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   },
   {
     id: AttackOutcome_Espionage,
-    terminalTacticExternalId: 'TA0010',
+    terminalStep: { tacticExternalId: 'TA0010' },
     name: 'Espionage',
     description: 'Sustained covert collection of strategic information.',
     referenceDwellDays: 122,
@@ -108,8 +128,20 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
     relatedTechniqueExternalIds: ['T1014', 'T1070', 'T1542', 'T1133', 'T1685', 'T1113', 'T1056'],
   },
   {
+    id: AttackOutcome_HarvestNowDecryptLater,
+    terminalStep: {
+      harvestTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
+    },
+    name: 'Harvest Now, Decrypt Later',
+    description: 'Encrypted data recorded today, to be read once a quantum computer can break the key exchange that protects it.',
+    referenceDwellDays: 122,
+    criteriaReached: { availability: 'none', integrity: 'none', confidentiality: 'full', traceability: 'none' },
+    signatureTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039'],
+    relatedTechniqueExternalIds: ['T1602', 'T1599', 'T1600', 'T1689'],
+  },
+  {
     id: AttackOutcome_ServiceDisruption,
-    terminalTacticExternalId: 'TA0040',
+    terminalStep: { tacticExternalId: 'TA0040' },
     name: 'Service Disruption',
     description: 'Interruption of a service as the end state itself.',
     referenceDwellDays: 1,
@@ -119,7 +151,7 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   },
   {
     id: AttackOutcome_DestructiveAttack,
-    terminalTacticExternalId: 'TA0040',
+    terminalStep: { tacticExternalId: 'TA0040' },
     name: 'Destructive Attack',
     description: 'Irreversible damage with no monetization channel.',
     referenceDwellDays: 30,

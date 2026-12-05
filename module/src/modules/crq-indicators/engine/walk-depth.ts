@@ -1,5 +1,5 @@
 import type { AttackerFact } from './attack-walk';
-import { TACTIC_WALK_RULES } from './attack-walk';
+import { HARVEST_STEP_RULE, TACTIC_WALK_RULES } from './attack-walk';
 
 /**
  * Depth of a step, the `d` the asset weighting reads: 0 at the door, 1 at the objective.
@@ -73,7 +73,7 @@ const prerequisiteCost = (requires: ReadonlyArray<AttackerFact>): number => {
 };
 
 const TACTIC_COST = new Map<string, number>(
-  TACTIC_WALK_RULES.map((rule) => [rule.tacticExternalId, prerequisiteCost(rule.requires)]),
+  [...TACTIC_WALK_RULES, HARVEST_STEP_RULE].map((rule) => [rule.tacticExternalId, prerequisiteCost(rule.requires)]),
 );
 
 /** Facts a tactic transitively costs, the raw grading {@link tacticDepth} normalizes. */

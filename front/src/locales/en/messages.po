@@ -2099,6 +2099,9 @@ msgstr "Access relations"
 msgid "Access to the platform administration section."
 msgstr "Access to the platform administration section."
 
+msgid "Access to the traffic assumed"
+msgstr "Access to the traffic assumed"
+
 msgid "Access, the one divided by the other"
 msgstr "Access, the one divided by the other"
 
@@ -2452,6 +2455,9 @@ msgstr "Already in this plan: these targets replace the ones it holds."
 
 msgid "Already in this plan."
 msgstr "Already in this plan."
+
+msgid "Already inside the estate"
+msgstr "Already inside the estate"
 
 msgid "also {others}"
 msgstr "also {others}"
@@ -3047,8 +3053,8 @@ msgstr "Attack Path"
 msgid "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access."
 msgstr "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access."
 
-msgid "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. A denial of service needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says."
-msgstr "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. A denial of service needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says."
+msgid "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. An attack from outside the perimeter needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says."
+msgstr "Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. An attack from outside the perimeter needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says."
 
 msgid "Attack pattern <0>{ref}</0> {name}"
 msgstr "Attack pattern <0>{ref}</0> {name}"
