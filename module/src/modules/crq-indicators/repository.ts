@@ -1182,29 +1182,74 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     const verdicts = views.openaevCheckVerdicts;
-    const latestOf = (countedOnly: boolean) => db
-      .selectDistinctOn([verdicts.supportingAssetId], {
-        supportingAssetId: verdicts.supportingAssetId,
-        verdict: verdicts.verdict,
-        source: verdicts.source,
-        checkedAt: verdicts.checkedAt,
-      })
-      .from(verdicts)
-      .where(and(
-        inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
-        eq(verdicts.checkName, checkName),
-        countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
-      ))
-      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id));
-    const [latest, counted] = await Promise.all([latestOf(false), latestOf(true)]);
+    const assets = views.openaevAssets;
+    const ofCheck = (countedOnly: boolean) => and(
+      inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
+      eq(verdicts.checkName, checkName),
+      countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
+    );
+    const latestFirst = [verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)] as const;
+    const [latest, counted] = await Promise.all([
+      db
+        .selectDistinctOn([verdicts.supportingAssetId], {
+          supportingAssetId: verdicts.supportingAssetId,
+          verdict: verdicts.verdict,
+          source: verdicts.source,
+          checkedAt: verdicts.checkedAt,
+          injectId: verdicts.injectId,
+          simulationId: verdicts.simulationId,
+          openaevAssetId: verdicts.openaevAssetId,
+          openaevTenantId: assets.openaevTenantId,
+          openaevAssetIsEndpoint: assets.isEndpoint,
+          injectGoneAt: verdicts.injectGoneAt,
+        })
+        .from(verdicts)
+        .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
+        .where(ofCheck(false))
+        .orderBy(...latestFirst),
+      db
+        .selectDistinctOn([verdicts.supportingAssetId], {
+          supportingAssetId: verdicts.supportingAssetId,
+          verdict: verdicts.verdict,
+          checkedAt: verdicts.checkedAt,
+        })
+        .from(verdicts)
+        .where(ofCheck(true))
+        .orderBy(...latestFirst),
+    ]);
     const countedByAsset = new Map(counted.map((row) => [row.supportingAssetId, row]));
-    return latest.map((row) => {
+    return latest.map(({ openaevAssetIsEndpoint, injectGoneAt, ...row }) => {
       const standing = countedByAsset.get(row.supportingAssetId);
       return {
         ...row,
+        openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
+        injectGone: injectGoneAt !== null,
         counted: standing === undefined || standing.verdict === 'skipped' ? null : { verdict: standing.verdict, checkedAt: standing.checkedAt },
       };
     });
+  },
+
+  /**
+   * The OpenAEV asset each asset was first synchronised from, with its OpenAEV tenant; an asset no
+   * OpenAEV connector registers has no row.
+   */
+  findOpenaevAssetsOfAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const sources = views.supportingAssetSources;
+    const assets = views.openaevAssets;
+    return db
+      .selectDistinctOn([sources.supportingAssetId], {
+        supportingAssetId: sources.supportingAssetId,
+        assetId: assets.sourceAssetId,
+        openaevTenantId: assets.openaevTenantId,
+        isEndpoint: assets.isEndpoint,
+      })
+      .from(sources)
+      .innerJoin(assets, and(eq(assets.connectorId, sources.connectorId), eq(assets.sourceAssetId, sources.sourceAssetId)))
+      .where(inUuids(sources.supportingAssetId, [...supportingAssetIds]))
+      .orderBy(sources.supportingAssetId, asc(sources.firstSeenAt), asc(sources.id));
   },
 
   /** The misconfiguration findings not dismissed on the assets, as `findScenarioCarrierMisconfigurations` reads them. */
