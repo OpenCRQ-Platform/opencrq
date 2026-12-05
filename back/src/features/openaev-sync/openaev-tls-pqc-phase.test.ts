@@ -264,7 +264,7 @@ describe('the verdicts of syncTlsPqcChecks', () => {
 
   it('records a verdict per asset the check targeted, with the inject, its finish date and its source', async () => {
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a', 'asset-b'], { inject_exercise: 'simulation-1' })], {
-      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+      'inject-1': [finding('a.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]', ['asset-a'])],
     });
 
     await sync();
@@ -286,14 +286,16 @@ describe('the verdicts of syncTlsPqcChecks', () => {
     expect(recorded()).toHaveLength(2);
   });
 
-  it('reads the trace the check left on each asset', async () => {
-    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {});
+  it('reads from the trace the check left on each asset that it was checked, and from its findings whether it passed', async () => {
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
+      'inject-1': [finding('a.example:443: legacy protocol TLSv1 accepted [legacy protocol]', ['asset-a'])],
+    });
     mocks.getAssetExecutionTraces.mockResolvedValue([{ execution_status: 'WARNING', execution_message: 'a.example (asset a): not post-quantum ready' }]);
 
     await sync();
 
     expect(mocks.getAssetExecutionTraces).toHaveBeenCalledWith('oa-tenant-1', 'inject-1', 'asset-a');
-    expect(recorded()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', verdict: 'failed', source: 'trace' })]);
+    expect(recorded()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', verdict: 'passed', source: 'trace' })]);
   });
 
   it('records the verdict of every run in the window, the older ones as history', async () => {
@@ -301,7 +303,7 @@ describe('the verdicts of syncTlsPqcChecks', () => {
       tlsPqcInject('inject-old', '2026-12-01T10:00:00Z', ['asset-a']),
       tlsPqcInject('inject-new', '2026-12-04T10:00:00Z', ['asset-a']),
     ], {
-      'inject-old': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+      'inject-old': [finding('a.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]', ['asset-a'])],
     });
 
     await sync();
@@ -325,7 +327,7 @@ describe('the verdicts of syncTlsPqcChecks', () => {
 
   it('deduces from the findings alone when the inject is gone before its traces are read', async () => {
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
-      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+      'inject-1': [finding('a.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]', ['asset-a'])],
     });
     mocks.getAssetExecutionTraces.mockRejectedValue(new OpenaevNotFoundError('gone'));
 

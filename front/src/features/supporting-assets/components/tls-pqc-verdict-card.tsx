@@ -31,7 +31,7 @@ const verdictLabel = (verdict: TlsPqcVerdict): string => {
 const sourceLabel = (source: TlsPqcVerdictSource): string => {
   switch (source) {
     case 'trace': return t`Reported by the check for this asset`;
-    case 'deduction': return t`Deduced from the check's findings`;
+    case 'deduction': return t`Deduced from the check's targets and findings`;
   }
 };
 
@@ -43,8 +43,8 @@ export const TlsPqcVerdictCard: FunctionComponent<{ reading: TlsPqcVerdictReadin
         {t`Post-quantum TLS check`}
         <MetricInfo
           title={t`Post-quantum TLS check`}
-          what={t`The latest result of OpenAEV's post-quantum TLS check on this asset: passed when it found no defect, failed when it found one, skipped when it found no address to test.`}
-          how={t`Read from the check's own result for this asset when it sends one. Otherwise deduced from the latest check that targeted the asset: failed when it reported a finding on it.`}
+          what={t`The latest result of OpenAEV's post-quantum TLS check on this asset: passed when the asset negotiates a hybrid post-quantum key exchange, failed when it does not or the handshake failed, skipped when it was not tested. Its other defects are listed as findings and do not fail it.`}
+          how={t`Whether the asset was tested is read from the check's own result for this asset when it sends one, otherwise from the latest check that targeted it. The verdict comes from the key exchange findings that check reported on it.`}
         />
       </span>
     )}

@@ -176,22 +176,31 @@ export const openaevExecutionTraceSchema = z.looseObject({
 export type OpenaevExecutionTrace = z.infer<typeof openaevExecutionTraceSchema>;
 
 // `SUCCESS` is what OpenAEV called an executed trace before it renamed the status.
-const PASSED_TRACE_STATUSES = new Set(['EXECUTED', 'SUCCESS']);
-const FAILED_TRACE_STATUS = 'WARNING';
+const EXECUTED_TRACE_STATUSES = new Set(['EXECUTED', 'SUCCESS']);
+// The injector's warning covers every defect, so it says the asset was checked, never that it failed.
+const WARNING_TRACE_STATUS = 'WARNING';
 const INFO_TRACE_STATUS = 'INFO';
 // The warning the injector sends on an asset it found no target value for, never checked:
 // `<asset>: not scanned, <reason> (target property <property>)`. A tested asset's trace never says it.
 const SKIPPED_TRACE_MESSAGE = /: not scanned, /;
 
+// A failed handshake leaves the key exchange unconfirmed, which the control cannot count as protected.
+const KEY_EXCHANGE_DEFECTS: ReadonlySet<MisconfigurationKind> = new Set(['no_hybrid_key_exchange', 'handshake_failed']);
+
 const traceStatus = (trace: OpenaevExecutionTrace): string => trace.execution_status?.toUpperCase() ?? '';
 
 const isSkippedTrace = (trace: OpenaevExecutionTrace): boolean =>
-  traceStatus(trace) === FAILED_TRACE_STATUS && SKIPPED_TRACE_MESSAGE.test(trace.execution_message ?? '');
+  traceStatus(trace) === WARNING_TRACE_STATUS && SKIPPED_TRACE_MESSAGE.test(trace.execution_message ?? '');
+
+const isCheckedTrace = (trace: OpenaevExecutionTrace): boolean => {
+  const status = traceStatus(trace);
+  return !isSkippedTrace(trace) && (status === WARNING_TRACE_STATUS || EXECUTED_TRACE_STATUSES.has(status));
+};
 
 /** A trace saying the check did not test the asset: a skipped target, an error, an agent missing. */
 const isUntestedTrace = (trace: OpenaevExecutionTrace): boolean => {
   const status = traceStatus(trace);
-  return isSkippedTrace(trace) || !(status === FAILED_TRACE_STATUS || status === INFO_TRACE_STATUS || PASSED_TRACE_STATUSES.has(status));
+  return isSkippedTrace(trace) || !(status === WARNING_TRACE_STATUS || status === INFO_TRACE_STATUS || EXECUTED_TRACE_STATUSES.has(status));
 };
 
 export interface TlsPqcAssetVerdict {
@@ -200,30 +209,33 @@ export interface TlsPqcAssetVerdict {
 }
 
 /**
- * The verdict of one run on one OpenAEV asset it checked, `traces` being the run's traces on that
- * asset. The check's own trace on the asset decides: executed reads passed, warning failed. Without
- * one, the verdict is deduced: failed when the run reported a finding on the asset, skipped when a
- * trace on it says it was not tested (no target value for it, an error), passed otherwise.
+ * The verdict of the post-quantum control for one run on one OpenAEV asset it reached, `traces`
+ * being the run's traces on that asset. Failed when the run reports a key exchange defect on the
+ * asset on any port, whatever its traces. Otherwise skipped when a trace says the asset was not
+ * tested or the run reports a port of it not checked, an unchecked port never reading protected.
+ * Passed otherwise. Its other defects (legacy protocol, no TLS 1.3, CA on P-256, key below the
+ * transition floor) are misconfigurations that leave the verdict alone.
+ *
+ * The source is the trace when the check left one on the asset, the deduction from the run's
+ * targets and findings otherwise.
  */
 export const tlsPqcVerdictOf = (
   run: TlsPqcInjectRun,
   openaevAssetId: string,
   traces: ReadonlyArray<OpenaevExecutionTrace>,
 ): TlsPqcAssetVerdict => {
-  const outcomes = traces.filter((trace) => !isSkippedTrace(trace)).map(traceStatus);
-  if (outcomes.includes(FAILED_TRACE_STATUS)) {
-    return { verdict: 'failed', source: 'trace' };
+  const kinds = run.findings
+    .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
+    .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value)?.kind ?? []);
+  const untested = traces.some(isUntestedTrace);
+  const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
+  if (kinds.some((kind) => KEY_EXCHANGE_DEFECTS.has(kind))) {
+    return { verdict: 'failed', source };
   }
-  if (outcomes.some((status) => PASSED_TRACE_STATUSES.has(status))) {
-    return { verdict: 'passed', source: 'trace' };
+  if (untested || kinds.includes('not_checked')) {
+    return { verdict: 'skipped', source };
   }
-  if (run.findings.some((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))) {
-    return { verdict: 'failed', source: 'deduction' };
-  }
-  if (traces.some(isUntestedTrace)) {
-    return { verdict: 'skipped', source: 'deduction' };
-  }
-  return { verdict: 'passed', source: 'deduction' };
+  return { verdict: 'passed', source };
 };
 
 /** The scope a `tls-pqc` source is reported and enumerated under: the OpenAEV asset, since two folded onto one OpenCRQ asset are checked apart. */
@@ -294,7 +306,8 @@ export const buildTlsPqcEvidenceRows = (params: {
       sourceSimulationId: run.simulationId,
       sourceInjectId: run.injectId,
       connectorId,
-      // Stable across runs, unlike OpenAEV's finding id, which is new with every inject.
+      // OpenAEV keeps one finding per value and asset across injects: two legacy protocols on one
+      // port are two of its findings, one defect here.
       sourceFindingId: `${openaevAssetId}:tls-pqc:${key}`,
       externalReference: finding.finding_id,
       scope: tlsPqcScope(openaevAssetId),

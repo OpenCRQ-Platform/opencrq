@@ -102,7 +102,12 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     links: [transmitsCustomer],
     checks: [
       { wave: 0, verdict: 'passed', source: 'trace', defects: [] },
-      { wave: 1, verdict: 'failed', source: 'trace', defects: [noTls13('mobile-api.acme-bank.example', 443)] },
+      {
+        wave: 1,
+        verdict: 'failed',
+        source: 'trace',
+        defects: [noHybrid('mobile-api.acme-bank.example', 443), noTls13('mobile-api.acme-bank.example', 443)],
+      },
     ],
   },
   {
@@ -125,7 +130,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internet_facing',
     criticality: 'high',
     links: [{ primaryAsset: 'customer', roles: ['stores', 'transmits'] }],
-    checks: [{ wave: 1, verdict: 'failed', source: 'deduction', defects: [shortKey('sftp.acme-bank.example', 22)] }],
+    checks: [{ wave: 1, verdict: 'failed', source: 'deduction', defects: [noHybrid('sftp.acme-bank.example', 22), shortKey('sftp.acme-bank.example', 22)] }],
   },
   {
     name: 'Branch VPN Concentrator',
@@ -136,7 +141,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internet_facing',
     criticality: 'high',
     links: [transmitsCustomer],
-    checks: [{ wave: 1, verdict: 'skipped', source: 'deduction', defects: [] }],
+    checks: [{ wave: 1, verdict: 'skipped', source: 'trace', defects: [] }],
   },
   {
     name: 'Payments Message Bus',
@@ -227,7 +232,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
       wave: 1,
       verdict: 'failed',
       source: 'trace',
-      defects: [legacyProtocol('partners.acme-bank.example', 443), noTls13('partners.acme-bank.example', 443)],
+      defects: [noHybrid('partners.acme-bank.example', 443), legacyProtocol('partners.acme-bank.example', 443), noTls13('partners.acme-bank.example', 443)],
     }],
   },
 ];

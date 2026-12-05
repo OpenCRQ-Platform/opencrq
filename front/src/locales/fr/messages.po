@@ -4764,8 +4764,8 @@ msgstr "zéro déclaré"
 msgid "Decrypted while still sensitive"
 msgstr "Déchiffrées pendant leur sensibilité"
 
-msgid "Deduced from the check's findings"
-msgstr "Déduit des findings du contrôle"
+msgid "Deduced from the check's targets and findings"
+msgstr "Déduit des cibles et des findings du contrôle"
 
 msgid "Default language"
 msgstr "Langue par défaut"
@@ -10584,9 +10584,6 @@ msgstr "Lue sur la dernière simulation de chaque jour, dans sa distribution des
 msgid "Read from the annual loss distribution the scenario's latest simulation kept, from the share of years costing anything down to the 0.1% tail. It starts above the likelihood, the share of years with a loss event, because an attack stopped in time still costs its response."
 msgstr "Lue dans la distribution des pertes annuelles conservée par la dernière simulation du scénario, de la part des années qui coûtent quelque chose jusqu'à la queue à 0,1 %. Elle part au-dessus de la vraisemblance, la part des années avec un événement de perte, car une attaque arrêtée à temps coûte encore sa réponse."
 
-msgid "Read from the check's own result for this asset when it sends one. Otherwise deduced from the latest check that targeted the asset: failed when it reported a finding on it."
-msgstr "Lu dans le résultat que le contrôle envoie pour cet actif quand il en envoie un. Sinon déduit du dernier contrôle qui a ciblé l'actif : échoué quand il a remonté un finding sur lui."
-
 msgid "Read from the CVSS vector"
 msgstr "Lue du vecteur CVSS"
 
@@ -13389,8 +13386,8 @@ msgstr "La dernière exécution a abouti."
 msgid "The latest published answer of each requirement linked to this control. A draft assessment never appears."
 msgstr "La réponse publiée la plus récente de chaque exigence liée à ce contrôle. Une évaluation en brouillon n'apparaît jamais."
 
-msgid "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when it found no defect, failed when it found one, skipped when it found no address to test."
-msgstr "Le dernier résultat du contrôle TLS post-quantique d'OpenAEV sur cet actif : réussi quand il n'a trouvé aucun défaut, échoué quand il en a trouvé un, ignoré quand il n'a trouvé aucune adresse à tester."
+msgid "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when the asset negotiates a hybrid post-quantum key exchange, failed when it does not or the handshake failed, skipped when it was not tested. Its other defects are listed as findings and do not fail it."
+msgstr "Le dernier résultat du contrôle TLS post-quantique d'OpenAEV sur cet actif : réussi quand l'actif négocie un échange de clés hybride post-quantique, échoué quand il ne le négocie pas ou que la négociation TLS a échoué, ignoré quand il n'a pas été testé. Ses autres défauts sont listés comme findings et ne le font pas échouer."
 
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "La dernière simulation n'a conservé aucune distribution des pertes annuelles : il n'y a pas de courbe à tracer. Lancez une simulation pour la tracer."
@@ -15373,6 +15370,9 @@ msgstr "Est-ce que quelqu'un exploite réellement cette faille. Le facteur est l
 
 msgid "Whether business lost during downtime comes back later, or is gone."
 msgstr "Si l'activité perdue pendant l'interruption revient plus tard, ou est perdue définitivement."
+
+msgid "Whether the asset was tested is read from the check's own result for this asset when it sends one, otherwise from the latest check that targeted it. The verdict comes from the key exchange findings that check reported on it."
+msgstr "Le fait que l'actif ait été testé est lu dans le résultat propre du contrôle pour cet actif quand il en envoie un, sinon dans le dernier contrôle qui l'a ciblé. Le verdict vient des findings d'échange de clés que ce contrôle a remontés sur lui."
 
 msgid "Whether your team closes findings as fast as they arrive, per severity band."
 msgstr "Si votre équipe ferme les findings aussi vite qu'ils arrivent, par tranche de sévérité."
