@@ -3430,30 +3430,6 @@
       }
     },
     {
-      "path": "crqIndicators.getFixAssetGains",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supportingAssetId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "checkName": {
-            "type": "string",
-            "enum": [
-              "tls-pqc"
-            ]
-          }
-        },
-        "required": [
-          "supportingAssetId",
-          "checkName"
-        ]
-      }
-    },
-    {
       "path": "crqIndicators.getLatestRun",
       "type": "query",
       "input": {
@@ -3467,22 +3443,6 @@
         },
         "required": [
           "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getMeasuredControlTests",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "capabilityExternalId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "capabilityExternalId"
         ]
       }
     },
@@ -3561,91 +3521,6 @@
       }
     },
     {
-      "path": "crqIndicators.getScenarioMeasuredControls",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getScenarioMeasuredLevers",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getScenarioOutsideHarvestReach",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getScenarioPriorityMisconfigurations",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getScenarioRetentionWhatIf",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
       "path": "crqIndicators.getScopeScenarioTefs",
       "type": "query",
       "input": {
@@ -3663,23 +3538,6 @@
       }
     },
     {
-      "path": "crqIndicators.getSupplierPostQuantum",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supplierId"
-        ]
-      }
-    },
-    {
       "path": "crqIndicators.getTefCatalog",
       "type": "query",
       "input": null
@@ -3690,7 +3548,17 @@
       "input": {
         "type": "object",
         "properties": {
+          "countryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
           "countryId": {
+            "deprecated": true,
+            "description": "The one country of the profile; superseded by countryIds, which wins when both are sent.",
             "anyOf": [
               {
                 "type": "string",
@@ -3746,7 +3614,6 @@
           }
         },
         "required": [
-          "countryId",
           "sectorId",
           "employeeCount",
           "revenueBand"
@@ -3777,23 +3644,6 @@
     },
     {
       "path": "crqIndicators.getTefMode",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getTefSuggestion",
       "type": "query",
       "input": {
         "type": "object",
@@ -5924,22 +5774,6 @@
               }
             ]
           },
-          "type": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "vulnerability",
-                  "technique",
-                  "misconfiguration"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "technique": {
             "default": null,
             "anyOf": [
@@ -7473,7 +7307,17 @@
                 }
               ]
             },
+            "countryIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
             "countryId": {
+              "deprecated": true,
+              "description": "The one country of the scope, replacing its whole set; superseded by countryIds, which wins when both are sent.",
               "anyOf": [
                 {
                   "type": "string",
@@ -7780,7 +7624,17 @@
               }
             ]
           },
+          "countryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
           "countryId": {
+            "deprecated": true,
+            "description": "The one country of the scope, replacing its whole set; superseded by countryIds, which wins when both are sent.",
             "anyOf": [
               {
                 "type": "string",
@@ -8615,18 +8469,6 @@
                 "type": "null"
               }
             ]
-          },
-          "sensitivityLifetimeYears": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -8852,18 +8694,6 @@
                 "type": "null"
               }
             ]
-          },
-          "sensitivityLifetimeYears": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -8958,28 +8788,6 @@
               {
                 "type": "null"
               }
-            ]
-          },
-          "entryPath": {
-            "type": "string",
-            "enum": [
-              "any_initial_access",
-              "chosen_initial_access",
-              "already_inside",
-              "outside_perimeter"
-            ]
-          },
-          "initialAccessTechniqueExternalId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "framing": {
-            "type": "string",
-            "enum": [
-              "full_chain",
-              "access_assumed"
             ]
           }
         },
@@ -9088,11 +8896,6 @@
           "riskScenarioId"
         ]
       }
-    },
-    {
-      "path": "riskScenarios.getEntryInitialAccessTechniques",
-      "type": "query",
-      "input": null
     },
     {
       "path": "riskScenarios.getEvidenceHealth",
@@ -9463,28 +9266,6 @@
               {
                 "type": "null"
               }
-            ]
-          },
-          "entryPath": {
-            "type": "string",
-            "enum": [
-              "any_initial_access",
-              "chosen_initial_access",
-              "already_inside",
-              "outside_perimeter"
-            ]
-          },
-          "initialAccessTechniqueExternalId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "framing": {
-            "type": "string",
-            "enum": [
-              "full_chain",
-              "access_assumed"
             ]
           }
         },
@@ -10160,283 +9941,6 @@
       "path": "signOut",
       "type": "mutation",
       "input": null
-    },
-    {
-      "path": "suppliers.createSupplier",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 4000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "openctiOrganizationStixId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 256
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "description",
-          "openctiOrganizationStixId"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.deleteSuppliers",
-      "type": "mutation",
-      "input": {
-        "type": "array",
-        "items": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-        }
-      }
-    },
-    {
-      "path": "suppliers.getSupplier",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "id"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.getSupplierCompromiseSignal",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supplierId"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.getSupplierCtemCases",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supplierId"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.getSupplierEndpoints",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supplierId"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.getSupplierReports",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supplierId"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.getSupplierTargetingThreats",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supplierId"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.getSuppliers",
-      "type": "query",
-      "input": null
-    },
-    {
-      "path": "suppliers.searchEndpointCandidates",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "search": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "search"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.searchThreatIntelOrganizations",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "search": {
-            "type": "string",
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "search"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.setSupplierEndpoints",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "supportingAssetIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        },
-        "required": [
-          "supplierId",
-          "supportingAssetIds"
-        ]
-      }
-    },
-    {
-      "path": "suppliers.updateSupplier",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 4000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "openctiOrganizationStixId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 256
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id"
-        ]
-      }
     },
     {
       "path": "supportingAssets.createAssetEvidence",
@@ -11445,40 +10949,6 @@
         },
         "required": [
           "categoryId"
-        ]
-      }
-    },
-    {
-      "path": "supportingAssets.getTlsPqcVerdict",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supportingAssetId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supportingAssetId"
-        ]
-      }
-    },
-    {
-      "path": "supportingAssets.getTlsPqcVerdictHistory",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supportingAssetId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "supportingAssetId"
         ]
       }
     },

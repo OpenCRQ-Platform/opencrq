@@ -84,7 +84,7 @@ describe('Relevance proof (HTTP/tRPC)', () => {
 
     const organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Proof Org' }]);
-    await scoped.organizations.updateOrganization(organizationId, { countryId: france.id, sectorId: defense.id });
+    await scoped.organizations.updateOrganization(organizationId, { countryIds: [france.id], sectorId: defense.id });
 
     const primaryAssetId = uuidv7();
     await scoped.primaryAssets.createPrimaryAsset({
@@ -212,7 +212,7 @@ describe('Relevance proof (HTTP/tRPC)', () => {
     const res = await client.query('threats.getRelevanceProof', { analysisId, scenarioId: riskScenarioId }, { tenantId });
 
     expect(res.status).toBe(200);
-    expect(res.json.result.data.outcome).toEqual({ probability: stored, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null, judgedByLabel: null });
+    expect(res.json.result.data.outcome).toEqual({ probability: stored, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null });
     expect(res.json.result.data.outcome.signals).toBeUndefined();
   });
 

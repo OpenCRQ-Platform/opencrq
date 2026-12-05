@@ -25,7 +25,6 @@ Used in:
   module/src/modules/threat-analyses/__fixtures__/renumbered-attack-pattern.json
   module/src/modules/threat-analyses/__fixtures__/salt-typhoon-bundle.json
   module/src/platform-seed/data/acme-threat-bundle.ts
-  module/src/platform-seed/data/hndl-demo.ts
 
 Copyright line taken from: the marking definition of the ATT&CK Enterprise 20.0 STIX bundle, and the ATT&CK terms of use.
 
@@ -192,12 +191,13 @@ OpenCTI datasets (no release carried)
 
 Used in:
   module/src/modules/countries/data/countries-data.ts
+  module/src/modules/countries/data/regions-data.ts
   module/src/modules/sectors/data/sectors-data.ts
 
 Copyright line taken from: the LICENSE of the datasets repository, which names no holder.
 
 OpenCTI datasets, https://github.com/OpenCTI-Platform/datasets (data/geography.json for the
-countries, data/sectors.json for the sectors), licensed under the Apache License, Version 2.0. The
+countries and the regions holding them, data/sectors.json for the sectors), licensed under the Apache License, Version 2.0. The
 repository states no copyright holder in its LICENSE or README.
 
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in

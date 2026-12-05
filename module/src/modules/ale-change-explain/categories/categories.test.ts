@@ -63,7 +63,6 @@ const baseRun: ComparedRunRow = {
   uncontestedPairCount: 0,
   uncontestablePairCount: 0,
   aleAtMemorylessDetection: null,
-  decryptedWhileSensitiveShare: null,
   profile: ['techniques', 'levers', 'plans'],
   groupScores: [
     { actorClass: 'ransomware_operator', share: 0.41 },
@@ -858,14 +857,13 @@ describe('attack frequency category', () => {
   type Estimate = Awaited<ReturnType<CategoryResolverInput['repo']['findTefEstimatesByScenarioId']>>[number];
 
   const estimate = (id: string, createdAt: string, [min, likely, max]: [number, number, number] = [1, 4, 7]): Estimate =>
-    ({ id, catalogVintage: 2, catalogId: null, catalogVersion: null, min, likely, max, countryIsoAlpha3: null, countryName: null, sectorName: null, sizeSource: null, readSizeClasses: null, createdAt: new Date(createdAt) });
+    ({ id, catalogVintage: 2, catalogId: null, catalogVersion: null, min, likely, max, countryNames: [], sectorName: null, sizeSource: null, readSizeClasses: null, createdAt: new Date(createdAt) });
   const openData = (id: string, createdAt: string, read: Partial<Estimate>, triplet: [number, number, number] = [1, 4, 7]): Estimate => ({
     ...estimate(id, createdAt, triplet),
     catalogVintage: null,
     catalogId: 'opencrq-open-data',
     catalogVersion: '1.0.0',
-    countryIsoAlpha3: 'FRA',
-    countryName: 'France',
+    countryNames: ['France'],
     sectorName: 'Finance',
     sizeSource: 'employee_count',
     readSizeClasses: ['50-249'],
@@ -896,8 +894,8 @@ describe('attack frequency category', () => {
   it('explains a moved country, and a size read from the revenue band once the employee count is cleared', async () => {
     const estimates = [
       openData('first', '2026-09-20T00:00:00Z', {}),
-      openData('second', '2026-10-02T00:00:00Z', { countryIsoAlpha3: 'DEU', countryName: 'Germany' }, [1, 3, 7]),
-      openData('third', '2026-10-04T00:00:00Z', { countryIsoAlpha3: 'DEU', countryName: 'Germany', sizeSource: 'revenue_band', readSizeClasses: ['10-49', '50-249', '250-999'] }),
+      openData('second', '2026-10-02T00:00:00Z', { countryNames: ['Germany'] }, [1, 3, 7]),
+      openData('third', '2026-10-04T00:00:00Z', { countryNames: ['Germany'], sizeSource: 'revenue_band', readSizeClasses: ['10-49', '50-249', '250-999'] }),
     ];
 
     const events = await attackFrequencyCategory.resolve(between(before, after, readTef(estimates)));

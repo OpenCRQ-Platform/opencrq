@@ -1,6 +1,5 @@
 import {
   activityWeightFor,
-  HARVEST_ADMISSION_REASONS,
   SEVERITY_BANDS,
   THREAT_CVE_PRESENCES,
   THREAT_ENTITY_TYPES,
@@ -190,15 +189,13 @@ const AnalysisDetailSchema = z.object({
 
 // The counter's stored percentage for the outcome, null on every outcome when `evidenceSufficient` is
 // false: the threat's record is too thin for its percentages to say anything. `judgedOn` is the calendar
-// date of the judgment set when a judgment set gave this row's percentage, null otherwise.
-// `judgedByLabel` names the analyst's label when that label gave it.
+// date of the judgment set when a judgment gave this row's percentage, null when the counter did.
 const OutcomeScoreDetailSchema = z.object({
   attackOutcomeId: z.uuid(),
   outcomeName: z.string(),
   score: z.number().min(0).max(1).nullable(),
   evidenceSufficient: z.boolean(),
   judgedOn: z.iso.date().nullable(),
-  judgedByLabel: z.string().nullable(),
 });
 
 const RelevantThreatSchema = z.object({
@@ -218,14 +215,12 @@ const RelevantThreatSchema = z.object({
   resourceLevel: z.string().nullable(),
   countries: z.array(z.string()),
   sectors: z.array(z.string()),
-  // The exact targeted name that matches the organization's country/sector, if any: lets the
-  // frontend highlight it within `countries`/`sectors` without re-deriving the match itself.
+  // The exact targeted names that match the organization's countries/sector, if any: lets the
+  // frontend highlight them within `countries`/`sectors` without re-deriving the match itself.
+  matchedCountries: z.array(z.string()),
+  // The first of `matchedCountries`, for the callers written when a scope held one country.
   matchedCountry: z.string().nullable(),
   matchedSector: z.string().nullable(),
-  // Where the row comes from: two sources can each hold an actor of the same name.
-  kind: z.enum(THREAT_SOURCE_KINDS),
-  // Which step admits the actor for the harvest now, decrypt later outcome, null for another outcome.
-  harvestAdmission: z.enum(HARVEST_ADMISSION_REASONS).nullable(),
 });
 
 // Written by hand rather than derived from the `*DetailSchema` above: those omit `producerStixId`,
@@ -248,14 +243,13 @@ const DimensionClaimSchema = z.object({ ...proofClaimFields, name: z.string() })
 
 // What was stored for the threat on this outcome: the percentage (null when none was) and whether the
 // threat's record had enough data for the percentage to weigh. `judgedOn` is the calendar date of the
-// judgment set the percentage comes from, and `judgedByLabel` the analyst's label that gave it, both null
-// when the counter or a rule gave it. The panel states these and nothing about how the model reached them.
+// judgment set the percentage comes from, null when the counter gave it. The panel states these and nothing
+// about how the model reached them.
 const OutcomeAssessmentSchema = z.object({
   probability: z.number().min(0).max(1).nullable(),
   evidenceSufficient: z.boolean(),
   modelVersion: z.string().nullable(),
   judgedOn: z.iso.date().nullable(),
-  judgedByLabel: z.string().nullable(),
 });
 
 const DimensionExplanationSchema = z.object({
@@ -445,9 +439,9 @@ export const threatsRouter = (procedure: TenantProcedure) => router({
 
       return scoped.threatAnalyses.getRelevantForScenario({
         attackOutcomeId: scenario.attackOutcomeId,
-        countryIds: organization.countryId ? [organization.countryId] : [],
+        countryIds: organization.countryIds,
         sectorIds: organization.sectorId ? [organization.sectorId] : [],
-        organizationCountryName: organization.country?.name ?? null,
+        organizationCountryNames: organization.countries.map((country) => country.name),
         organizationSectorName: organization.sector?.name ?? null,
       });
     }),
@@ -473,9 +467,9 @@ export const threatsRouter = (procedure: TenantProcedure) => router({
 
         return {
           attackOutcomeId: scenario.attackOutcomeId,
-          countryIds: organization.countryId ? [organization.countryId] : [],
+          countryIds: organization.countryIds,
           sectorIds: organization.sectorId ? [organization.sectorId] : [],
-          countryName: organization.country?.name ?? null,
+          countryNames: organization.countries.map((country) => country.name),
           sectorName: organization.sector?.name ?? null,
         };
       };
