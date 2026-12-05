@@ -303,6 +303,7 @@ const ScenarioMeasuredControlSchema = z.object({
   declaredStrengthRung: z.enum(STRENGTH_RUNGS),
   declaredCoverageBucket: z.enum(COVERAGE_BUCKETS),
   strengthRung: z.enum(STRENGTH_RUNGS),
+  strengthRungLabel: z.string().nullable(),
   coverage: z.number(),
   assets: z.number().int(),
   passed: z.number().int(),

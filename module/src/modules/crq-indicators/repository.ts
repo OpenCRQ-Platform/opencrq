@@ -1057,7 +1057,7 @@ export const crqIndicatorsRepository = defineRepository({
     };
   },
 
-  /** The scope's resolved posture of the capabilities given by catalogue id, with their name. */
+  /** The scope's resolved posture of the capabilities given by catalogue id, with their name and the catalogue's label of each rung. */
   findCapabilityPosturesByExternalIds: async (
     { db, views }, externalIds: ReadonlyArray<string>, tenantId: string, organizationId: string,
   ) => {
@@ -1072,7 +1072,7 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     const capabilityIds = capabilities.map((row) => row.id);
-    const [assessments, overrides] = await Promise.all([
+    const [assessments, overrides, rungLabels] = await Promise.all([
       db
         .select({
           capabilityId: views.controlCapabilityAssessments.capabilityId,
@@ -1092,12 +1092,21 @@ export const crqIndicatorsRepository = defineRepository({
           inArray(views.controlCapabilityScopeOverrides.capabilityId, capabilityIds),
           eq(views.controlCapabilityScopeOverrides.organizationId, organizationId),
         )),
+      db
+        .select({
+          capabilityId: views.controlCapabilityStrengthRungLabels.capabilityId,
+          rung: views.controlCapabilityStrengthRungLabels.rung,
+          label: views.controlCapabilityStrengthRungLabels.label,
+        })
+        .from(views.controlCapabilityStrengthRungLabels)
+        .where(inArray(views.controlCapabilityStrengthRungLabels.capabilityId, capabilityIds)),
     ]);
     const assessmentOf = new Map(assessments.map((row) => [row.capabilityId, row]));
     const overrideOf = new Map(overrides.map((row) => [row.capabilityId, row]));
     return capabilities.map((capability) => ({
       ...capability,
       ...resolveScopePosture(assessmentOf.get(capability.id), overrideOf.get(capability.id)),
+      rungLabels: rungLabels.filter((row) => row.capabilityId === capability.id).map(({ rung, label }) => ({ rung, label })),
     }));
   },
 

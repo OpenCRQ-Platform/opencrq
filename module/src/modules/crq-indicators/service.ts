@@ -958,6 +958,8 @@ export interface ScenarioMeasuredControl {
   declaredCoverageBucket: CoverageBucket,
   /** The declared rung, lifted to the first one above absent when one of the scenario's assets passes. */
   strengthRung: StrengthRung,
+  /** The catalogue's own wording of that rung for this control. */
+  strengthRungLabel: string | null,
   /** In [0, 1]; 0 when the scenario links no asset carrying its data, which reads the control as absent. */
   coverage: number,
   assets: number,
@@ -1428,6 +1430,7 @@ export const crqIndicatorsService = defineService(
           repo.findUnlinkedCheckedAssets(checkName, UNLINKED_CHECKED_ASSETS_LIMIT),
         ]);
         const counts = countMeasuredAssets(carriers.map((row) => row.verdict));
+        const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
         return {
           capabilityId: posture.id,
           capabilityExternalId,
@@ -1435,7 +1438,8 @@ export const crqIndicatorsService = defineService(
           checkName,
           declaredStrengthRung: posture.strengthRung,
           declaredCoverageBucket: posture.coverageBucket,
-          strengthRung: measuredStrengthRung(counts, posture.strengthRung),
+          strengthRung,
+          strengthRungLabel: posture.rungLabels.find((row) => row.rung === strengthRung)?.label ?? null,
           coverage: measuredCoverage(counts, posture.coverageBucket),
           assets: counts.assets,
           passed: counts.passed,

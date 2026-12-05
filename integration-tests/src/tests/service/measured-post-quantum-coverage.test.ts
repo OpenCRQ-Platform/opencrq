@@ -141,7 +141,9 @@ describe('the measured post-quantum coverage of a scenario', () => {
     });
 
     it('should lift a control declared absent to hybrid offered once one asset passes', async () => {
-      expect((await pqcOf(scenarioId)).strengthRung).toBe('L1');
+      const pqc = await pqcOf(scenarioId);
+      expect(pqc.strengthRung).toBe('L1');
+      expect(pqc.strengthRungLabel).toMatch(/^Hybrid offered:/);
     });
 
     it('should recompute the coverage when a new verdict reaches one of the assets', async () => {
