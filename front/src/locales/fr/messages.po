@@ -3022,6 +3022,10 @@ msgstr "Les évaluations appartiennent au tenant, pas à un périmètre de risqu
 msgid "Asset"
 msgstr "Actif"
 
+msgctxt "OpenAEV source link"
+msgid "Asset"
+msgstr "Actif"
+
 msgid "Asset detail"
 msgstr "Détail de l'actif"
 
@@ -13278,6 +13282,9 @@ msgstr "Termine les tunnels chiffrés d’accès distant"
 
 msgid "Test"
 msgstr "Test"
+
+msgid "Test of {testedOn}"
+msgstr "Test du {testedOn}"
 
 msgid "Tested assets"
 msgstr "Actifs testés"

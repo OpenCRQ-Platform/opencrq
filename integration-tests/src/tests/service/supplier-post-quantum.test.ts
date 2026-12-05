@@ -4,7 +4,10 @@ import {
   AttackOutcome_HarvestNowDecryptLater,
   controlCapabilities,
   crqFailingFixWhatIfResults,
+  openaevAssets,
+  openaevCheckVerdicts,
   supplierEndpoints,
+  supportingAssetSources,
   supportToPrimaryLinks,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
@@ -36,19 +39,30 @@ describe('a supplier\'s post-quantum readout', { timeout: 120_000 }, () => {
   const scoped = () => services.withOrigin(adminOrigin);
   const crownJewel = (index: number) => scenario.assetIdByName.get(`Crown jewel ${index}`)!;
 
-  const recordVerdict = async (supportingAssetId: string, verdict: CheckVerdictInput['verdict'], checkedAt: Date) => {
+  const recordVerdict = async (
+    supportingAssetId: string, verdict: CheckVerdictInput['verdict'], checkedAt: Date, test: { injectId?: string, simulationId?: string } = {},
+  ) => {
     await services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({
       connectorId,
       verdicts: [{
         supportingAssetId,
         openaevAssetId: `oaev-${supportingAssetId}`,
         checkName: 'tls-pqc',
-        injectId: uuidv7(),
-        simulationId: null,
+        injectId: test.injectId ?? uuidv7(),
+        simulationId: test.simulationId ?? null,
         verdict,
         source: 'trace',
         checkedAt,
       }],
+    });
+  };
+
+  const synchronisedFromOpenaev = async (supportingAssetId: string, openaevTenantId: string) => {
+    await db.insert(openaevAssets).values({
+      tenantId, connectorId, sourceAssetId: `oaev-${supportingAssetId}`, openaevTenantId, needsDescriptionFetch: false, isEndpoint: true,
+    });
+    await db.insert(supportingAssetSources).values({
+      id: uuidv7(), supportingAssetId, tenantId, connectorId, sourceAssetId: `oaev-${supportingAssetId}`, reportedCategoryId: 'host',
     });
   };
 
@@ -103,10 +117,40 @@ describe('a supplier\'s post-quantum readout', { timeout: 120_000 }, () => {
       source: 'trace',
       checkedAt: new Date('2026-11-05T00:00:00Z'),
       counted: { verdict: 'failed', checkedAt: new Date('2026-11-01T00:00:00Z') },
+      injectId: expect.any(String),
+      simulationId: null,
+      openaevAssetId: `oaev-${crownJewel(1)}`,
+      openaevTenantId: null,
+      openaevAssetIsEndpoint: false,
+      injectGone: false,
     }]);
     expect(endpointOf(1).misconfigurations).toEqual([{ id: open, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 }]);
     expect(endpointOf(2).checks).toMatchObject([{ verdict: 'passed', counted: { verdict: 'passed' } }]);
     expect(endpointOf(3).checks).toEqual([]);
+  });
+
+  it('should carry each endpoint\'s OpenAEV asset and the test behind its latest verdict, a relaunched one marked gone', async () => {
+    await synchronisedFromOpenaev(crownJewel(1), 'oaev-tenant');
+    await recordVerdict(crownJewel(1), 'failed', new Date('2026-11-01T00:00:00Z'), { injectId: 'inject-old' });
+    await recordVerdict(crownJewel(1), 'failed', new Date('2026-11-26T00:00:00Z'), { injectId: 'inject-1', simulationId: 'simulation-1' });
+    await recordVerdict(crownJewel(2), 'passed', new Date('2026-11-02T00:00:00Z'), { injectId: 'inject-2' });
+    await db.update(openaevCheckVerdicts).set({ injectGoneAt: new Date() }).where(eq(openaevCheckVerdicts.injectId, 'inject-2'));
+
+    const readout = (await scoped().crqIndicators.getSupplierPostQuantum(supplierId))!;
+    const endpointOf = (index: number) => readout.endpoints.find((endpoint) => endpoint.id === crownJewel(index))!;
+
+    expect(endpointOf(1).openaevAsset).toEqual({ assetId: `oaev-${crownJewel(1)}`, openaevTenantId: 'oaev-tenant', isEndpoint: true });
+    expect(endpointOf(1).checks).toMatchObject([{
+      injectId: 'inject-1',
+      simulationId: 'simulation-1',
+      openaevAssetId: `oaev-${crownJewel(1)}`,
+      openaevTenantId: 'oaev-tenant',
+      openaevAssetIsEndpoint: true,
+      injectGone: false,
+    }]);
+    expect(endpointOf(2).openaevAsset).toBeNull();
+    expect(endpointOf(2).checks).toMatchObject([{ injectId: 'inject-2', simulationId: null, injectGone: true }]);
+    expect(endpointOf(3)).toMatchObject({ openaevAsset: null, checks: [] });
   });
 
   it('should give each harvest scenario the supplier\'s own lever, with its failing endpoints carrying the data', async () => {

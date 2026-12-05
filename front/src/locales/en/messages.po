@@ -3022,6 +3022,10 @@ msgstr "Assessments belong to the tenant, not to a risk scope: this card shows o
 msgid "Asset"
 msgstr "Asset"
 
+msgctxt "OpenAEV source link"
+msgid "Asset"
+msgstr "Asset"
+
 msgid "Asset detail"
 msgstr "Asset detail"
 
@@ -13278,6 +13282,9 @@ msgstr "Terminates encrypted remote access tunnels"
 
 msgid "Test"
 msgstr "Test"
+
+msgid "Test of {testedOn}"
+msgstr "Test of {testedOn}"
 
 msgid "Tested assets"
 msgstr "Tested assets"

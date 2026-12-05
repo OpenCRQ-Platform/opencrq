@@ -1293,6 +1293,22 @@ export interface SupplierEndpointCheck {
   checkedAt: Date,
   /** The latest passed or failed verdict, the one the scenarios' pricing counts; null while there is none. */
   counted: { verdict: 'passed' | 'failed', checkedAt: Date } | null,
+  /** The OpenAEV test of the latest verdict and the asset it ran on. */
+  injectId: string,
+  simulationId: string | null,
+  openaevAssetId: string,
+  /** `null` once the connector no longer registers the asset. */
+  openaevTenantId: string | null,
+  openaevAssetIsEndpoint: boolean,
+  /** A relaunch deletes the inject it replaces. */
+  injectGone: boolean,
+}
+
+/** The OpenAEV asset an endpoint was first synchronised from, in the OpenAEV tenant that reported it. */
+export interface SupplierEndpointOpenaevAsset {
+  assetId: string,
+  openaevTenantId: string,
+  isEndpoint: boolean,
 }
 
 export interface SupplierPostQuantumEndpoint {
@@ -1300,6 +1316,8 @@ export interface SupplierPostQuantumEndpoint {
   name: string | null,
   derivedName: string | null,
   categoryId: AssetCategory,
+  /** `null` for an endpoint no OpenAEV connector registers. */
+  openaevAsset: SupplierEndpointOpenaevAsset | null,
   /** One per measured control's check that reached the endpoint; none for an untested endpoint. */
   checks: Array<SupplierEndpointCheck>,
   misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind, port: number | null }>,
@@ -1930,12 +1948,14 @@ export const crqIndicatorsService = defineService(
     }
     const endpoints = await deps.suppliers.getSupplierEndpoints(supplierId);
     const endpointIds = endpoints.map((endpoint) => endpoint.id);
-    const [checks, misconfigurations, carried] = await Promise.all([
+    const [checks, misconfigurations, carried, openaevAssets] = await Promise.all([
       Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
         ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, checkName) }))),
       repo.findOpenMisconfigurationsOfAssets(endpointIds),
       repo.findHarvestScenariosCarriedByAssets(endpointIds),
+      repo.findOpenaevAssetsOfAssets(endpointIds),
     ]);
+    const openaevAssetById = new Map(openaevAssets.map(({ supportingAssetId, ...asset }) => [supportingAssetId, asset]));
     const levers = await measuredLeversOf(repo, [...new Set(carried.map((row) => row.id))]);
     const scenarioById = new Map(carried.map((row) => [row.id, row]));
     const carriersByScenarioId = Map.groupBy(carried, (row) => row.id);
@@ -1948,6 +1968,7 @@ export const crqIndicatorsService = defineService(
         name: endpoint.name,
         derivedName: endpoint.derivedName,
         categoryId: endpoint.categoryId,
+        openaevAsset: openaevAssetById.get(endpoint.id) ?? null,
         checks: checks.flatMap(({ checkName, rows }) => rows
           .filter((row) => row.supportingAssetId === endpoint.id)
           .map(({ supportingAssetId: _supportingAssetId, ...row }) => ({ checkName, ...row }))),

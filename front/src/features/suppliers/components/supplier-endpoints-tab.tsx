@@ -1,9 +1,9 @@
-import { Button, Text } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { SupplierPostQuantum } from './supplier-post-quantum';
@@ -13,19 +13,57 @@ import { SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
-import { getAssetCategoryLabel } from '../../../utils';
+import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { LinkRoleChips } from '../../asset-dependencies/components/link-role-display';
+import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations/components/connectors-list';
+import { endpointSourceLinks } from '../endpoint-source-utils';
 import { SupplierEndpointsDrawer } from './supplier-endpoints-drawer';
 import { EndpointMisconfigurationsCell, EndpointVerdictCell } from './supplier-post-quantum';
+
+const OPENAEV = 'openaev';
+
+/** Opens the origin object in a new tab, never the row it sits in. */
+const SourceLink: FunctionComponent<{ href: string, children: ReactNode }> = ({ href, children }) => {
+  const icon = getConnectorIconBySource(OPENAEV);
+  const name = getConnectorNameBySource(OPENAEV) ?? OPENAEV;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 text-filigran-brand-primary hover:underline focus-visible:underline"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {icon !== null && <img src={icon} alt={name} title={name} className="h-4 w-4 shrink-0 rounded-full object-contain" />}
+      <Text as="span" variant="content-compact">{children}</Text>
+      <Icon name="external-link" size={16} />
+    </a>
+  );
+};
+
+const EndpointSourceCell: FunctionComponent<{ openaevUrl: string | null, endpoint: SupplierPostQuantum['endpoints'][number] | undefined }> = ({ openaevUrl, endpoint }) => {
+  const { asset, test } = endpointSourceLinks(openaevUrl, endpoint);
+  if (asset === null && test === null) {
+    return <EmptyValue />;
+  }
+  const testedOn = test === null ? null : formatDate(test.checkedAt);
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      {asset !== null && <SourceLink href={asset}><Trans context="OpenAEV source link">Asset</Trans></SourceLink>}
+      {test !== null && <SourceLink href={test.href}><Trans>Test of {testedOn}</Trans></SourceLink>}
+    </div>
+  );
+};
 
 interface EndpointsCardProps {
   endpoints: Array<Endpoint> | undefined,
   isLoading: boolean,
   postQuantum: SupplierPostQuantum | undefined,
+  openaevUrl: string | null,
   onManage: () => void,
 }
 
-const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoading, postQuantum, onManage }) => {
+const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoading, postQuantum, openaevUrl, onManage }) => {
   const navigate = useNavigate();
   const count = endpoints?.length ?? 0;
   const postQuantumById = new Map((postQuantum?.endpoints ?? []).map((endpoint) => [endpoint.id, endpoint]));
@@ -76,6 +114,13 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
           </ul>
         )),
     },
+    {
+      id: 'source',
+      header: t`Source`,
+      size: 170,
+      enableSorting: false,
+      cell: ({ row }): ReactElement => <EndpointSourceCell openaevUrl={openaevUrl} endpoint={postQuantumById.get(row.original.id)} />,
+    },
   ];
 
   return (
@@ -111,10 +156,17 @@ export const SupplierEndpointsTab: FunctionComponent<{ supplier: Supplier }> = (
   const [isEndpointsOpen, setEndpointsOpen] = useState(false);
   const { data: endpoints, isLoading } = useQuery(trpc.suppliers.getSupplierEndpoints.queryOptions({ supplierId: supplier.id }));
   const { data: postQuantum } = useQuery(trpc.crqIndicators.getSupplierPostQuantum.queryOptions({ supplierId: supplier.id }));
+  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
 
   return (
     <>
-      <EndpointsCard endpoints={endpoints} isLoading={isLoading} postQuantum={postQuantum ?? undefined} onManage={() => setEndpointsOpen(true)} />
+      <EndpointsCard
+        endpoints={endpoints}
+        isLoading={isLoading}
+        postQuantum={postQuantum ?? undefined}
+        openaevUrl={connectorsStatus?.openaev.url ?? null}
+        onManage={() => setEndpointsOpen(true)}
+      />
       <SupplierEndpointsDrawer
         open={isEndpointsOpen}
         onClose={() => setEndpointsOpen(false)}
