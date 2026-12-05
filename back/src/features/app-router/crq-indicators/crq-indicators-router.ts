@@ -508,7 +508,6 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return withBadRequestOn(TefSuggestionUnavailableError, () => services.withOrigin(origin).crqIndicators.getAutoTefEstimate(input.riskScenarioId, tenantId));
     }),
-  // The frequency a scenario is suggested when its outcome has no catalogue row of its own; null otherwise.
   getTefSuggestion: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(z.object({
