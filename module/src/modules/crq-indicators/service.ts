@@ -1192,8 +1192,24 @@ export interface ScenarioOutsideHarvestReach {
   unknownExposureCarriers: number,
 }
 
+/** What a measured control's check found across the tenant's assets, whatever scenario carries them. */
+export interface MeasuredControlTests {
+  checkName: OpenaevCheckName,
+  /** The assets whose latest verdict is a pass or a fail. */
+  tested: number,
+  passed: number,
+  /** The rung the passing assets prove at least, absent while none passes. */
+  provenStrengthRung: StrengthRung,
+}
+
 export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
   rungLabels: Array<{ rung: StrengthRung, label: string }>,
+  /**
+   * The control's posture on the scenario's scope, read here because a control acting on no outcome
+   * but its own, as the post-quantum one does, is absent from the scenario's control list.
+   */
+  strengthRung: StrengthRung,
+  coverageBucket: CoverageBucket,
 }
 
 export interface ScenarioRetentionWhatIf {
@@ -1744,6 +1760,21 @@ export const crqIndicatorsService = defineService(
     }));
   },
 
+  /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
+  getMeasuredControlTests: async ({ repo }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
+    const checkName = measuredCheckOf(capabilityExternalId);
+    if (checkName === null) {
+      return null;
+    }
+    const { passed, failed } = await repo.countLatestCheckVerdicts(checkName);
+    return {
+      checkName,
+      tested: passed + failed,
+      passed,
+      provenStrengthRung: measuredStrengthRung({ assets: passed + failed, passed, failed }, 'L0'),
+    };
+  },
+
   /**
    * Whether a harvest now, decrypt later scenario taken outside the perimeter finds an asset carrying
    * its data to record traffic on, and how many of the tenant's carriers have an unknown exposure.
@@ -1826,10 +1857,15 @@ export const crqIndicatorsService = defineService(
         MEASURED_CONTROLS.map((control) => control.capabilityExternalId), requireTenantId(eventOrigin), scenario.organizationId,
       ),
     ]);
-    return levers.map((entry) => ({
-      ...entry,
-      rungLabels: postures.find((posture) => posture.id === entry.controlId)?.rungLabels ?? [],
-    }));
+    return levers.flatMap((entry) => {
+      const posture = postures.find((row) => row.id === entry.controlId);
+      return posture === undefined ? [] : [{
+        ...entry,
+        rungLabels: posture.rungLabels,
+        strengthRung: posture.strengthRung,
+        coverageBucket: posture.coverageBucket,
+      }];
+    });
   },
 
   /**

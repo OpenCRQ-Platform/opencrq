@@ -339,6 +339,15 @@ const ScenarioMeasuredLeversSchema = z.object({
   olderThanHeadline: z.boolean(),
   aleMean: z.number().nullable(),
   rungLabels: z.array(z.object({ rung: z.enum(STRENGTH_RUNGS), label: z.string() })),
+  strengthRung: z.enum(STRENGTH_RUNGS),
+  coverageBucket: z.enum(COVERAGE_BUCKETS),
+});
+
+const MeasuredControlTestsSchema = z.object({
+  checkName: z.enum(OPENAEV_CHECK_NAMES),
+  tested: z.number().int(),
+  passed: z.number().int(),
+  provenStrengthRung: z.enum(STRENGTH_RUNGS),
 });
 
 const ScenarioRetentionWhatIfSchema = z.object({
@@ -477,6 +486,11 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.object({ reachesNoCarrier: z.boolean(), unknownExposureCarriers: z.number().int() }).nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getScenarioOutsideHarvestReach(input.riskScenarioId)),
+  getMeasuredControlTests: procedure
+    .input(z.object({ capabilityExternalId: z.string().min(1) }))
+    .output(MeasuredControlTestsSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getMeasuredControlTests(input.capabilityExternalId)),
   getScenarioRetentionWhatIf: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(ScenarioRetentionWhatIfSchema.nullable())
