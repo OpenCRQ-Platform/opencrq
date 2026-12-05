@@ -3845,6 +3845,9 @@ msgstr "Citations dated per month, {firstMonth} to {lastMonth}: {series}"
 msgid "Cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 
+msgid "Cited threats"
+msgstr "Cited threats"
+
 msgid "Claim and jurisdiction count"
 msgstr "Claim and jurisdiction count"
 
@@ -7405,9 +7408,6 @@ msgstr "Late"
 msgid "Later run"
 msgstr "Later run"
 
-msgid "Latest"
-msgstr "Latest"
-
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
 
@@ -7774,6 +7774,9 @@ msgstr "Main navigation"
 msgid "Mainframe"
 msgstr "Mainframe"
 
+msgid "Malware"
+msgstr "Malware"
+
 msgid "Manage"
 msgstr "Manage"
 
@@ -7906,6 +7909,9 @@ msgstr "Master"
 
 msgid "Match"
 msgstr "Match"
+
+msgid "Match an organization"
+msgstr "Match an organization"
 
 msgid "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
 msgstr "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
@@ -8923,6 +8929,9 @@ msgstr "No relevant threats found"
 msgid "No relevant threats identified yet."
 msgstr "No relevant threats identified yet."
 
+msgid "No report you may read in OpenCTI names this organization."
+msgstr "No report you may read in OpenCTI names this organization."
+
 msgid "No requirement matches these filters."
 msgstr "No requirement matches these filters."
 
@@ -9879,6 +9888,9 @@ msgstr "OpenCRQ's internal model gives each threat a probability of leading to t
 msgid "OpenCTI"
 msgstr "OpenCTI"
 
+msgid "OpenCTI could not be read, so the reports that name this organization are unknown. Try again later."
+msgstr "OpenCTI could not be read, so the reports that name this organization are unknown. Try again later."
+
 msgid "OpenCTI did not answer, so the filter of the stream in use could not be read."
 msgstr "OpenCTI did not answer, so the filter of the stream in use could not be read."
 
@@ -9887,6 +9899,9 @@ msgstr "OpenCTI did not recognise you, most likely because it has no account for
 
 msgid "OpenCTI does not let you read this threat."
 msgstr "OpenCTI does not let you read this threat."
+
+msgid "OpenCTI holds more reports that name this organization: these are the {count} latest published. Open the organization in OpenCTI to see them all."
+msgstr "OpenCTI holds more reports that name this organization: these are the {count} latest published. Open the organization in OpenCTI to see them all."
 
 msgid "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell what you are allowed to see there. It shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an administrator to link OpenCTI to XTM One, or to show every member what the connector reads."
 msgstr "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell what you are allowed to see there. It shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an administrator to link OpenCTI to XTM One, or to show every member what the connector reads."
@@ -10709,6 +10724,9 @@ msgstr "Published"
 msgid "Published by CISA"
 msgstr "Published by CISA"
 
+msgid "Published on"
+msgstr "Published on"
+
 msgid "published on {publishedOn}"
 msgstr "published on {publishedOn}"
 
@@ -11175,6 +11193,9 @@ msgstr "Reopen the assessment?"
 msgid "Repeatable"
 msgstr "Repeatable"
 
+msgid "Report"
+msgstr "Report"
+
 msgid "Reported again by {name}, severity {severity}."
 msgstr "Reported again by {name}, severity {severity}."
 
@@ -11195,6 +11216,9 @@ msgstr "Reported: {reported}"
 
 msgid "Reports"
 msgstr "Reports"
+
+msgid "Reports that name it"
+msgstr "Reports that name it"
 
 msgid "Request copied"
 msgstr "Request copied"
@@ -12526,6 +12550,9 @@ msgstr "Simulations"
 
 msgid "Simulator"
 msgstr "Simulator"
+
+msgid "Since"
+msgstr "Since"
 
 msgid "single"
 msgstr "single"
@@ -14102,6 +14129,9 @@ msgstr "The TEF is now read from catalog version {to}, it was {from}"
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 
+msgid "The threat intelligence names no threat that targets this organization."
+msgstr "The threat intelligence names no threat that targets this organization."
+
 msgid "The threats that lead to this outcome, ranked by outcome probability."
 msgstr "The threats that lead to this outcome, ranked by outcome probability."
 
@@ -14534,6 +14564,9 @@ msgstr "This stream's state could not be read."
 msgid "This supplier has been deleted or is no longer accessible."
 msgstr "This supplier has been deleted or is no longer accessible."
 
+msgid "This supplier is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
+msgstr "This supplier is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
+
 msgid "This tactic has been deleted or is no longer accessible."
 msgstr "This tactic has been deleted or is no longer accessible."
 
@@ -14755,6 +14788,9 @@ msgstr "Threats processed"
 
 msgid "Threats targeting this CVE over the last year"
 msgstr "Threats targeting this CVE over the last year"
+
+msgid "Threats that target it"
+msgstr "Threats that target it"
 
 msgid "Threats to load"
 msgstr "Threats to load"

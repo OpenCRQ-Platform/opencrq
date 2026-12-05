@@ -1,5 +1,6 @@
 import {
   ASSET_CATEGORY_VALUES,
+  requireTenantId,
   SUPPLIER_DESCRIPTION_MAX_LENGTH,
   SUPPLIER_NAME_MAX_LENGTH,
   SUPPLIER_SEARCH_MAX_LENGTH,
@@ -7,10 +8,14 @@ import {
   SUPPORT_TO_PRIMARY_LINK_ROLES,
   UnknownThreatIntelOrganizationError,
 } from '@app/module';
+import type { DrizzleDB } from '@app/module';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
+import { config } from '../../../config';
 import { router } from '../../../trpc';
 import { withBadRequestOn } from '../structured-error-conflict';
+import { readerAuthorization } from '../xtm/xtm-router';
+import { readSupplierReports } from './opencti-reports';
 
 const STIX_ID_MAX_LENGTH = 256;
 
@@ -35,7 +40,7 @@ const supplierFields = {
   openctiOrganizationStixId: z.string().trim().min(1).max(STIX_ID_MAX_LENGTH).nullable(),
 };
 
-export const suppliersRouter = (procedure: TenantProcedure) => router({
+export const suppliersRouter = (procedure: TenantProcedure, db: DrizzleDB) => router({
   createSupplier: procedure
     .input(z.object({ id: z.uuid(), ...supplierFields }))
     .mutation(async ({ input, ctx: { services, origin } }) => withBadRequestOn(
@@ -91,4 +96,46 @@ export const suppliersRouter = (procedure: TenantProcedure) => router({
   getSupplierCompromiseSignal: procedure
     .input(z.object({ supplierId: z.uuid() }))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).suppliers.getSupplierCompromiseSignal(input.supplierId)),
+  // bounded-by: the targets relationships naming one organization
+  getSupplierTargetingThreats: procedure
+    .input(z.object({ supplierId: z.uuid() }))
+    .output(z.array(z.object({
+      relationshipStixId: z.string(),
+      threatStixId: z.string().nullable(),
+      threatId: z.uuid().nullable(),
+      threatName: z.string().nullable(),
+      threatType: z.string().nullable(),
+      startAt: z.string().nullable(),
+      authorName: z.string().nullable(),
+    })))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).suppliers.getSupplierTargetingThreats(input.supplierId)),
+  // bounded-by: SUPPLIER_REPORTS_LIMIT
+  getSupplierReports: procedure
+    // OpenCTI's answer, which no table write here moves.
+    .meta({ reads: [] })
+    .input(z.object({ supplierId: z.uuid() }))
+    .output(z.discriminatedUnion('available', [
+      z.object({
+        available: z.literal(true),
+        reports: z.array(z.object({
+          stixId: z.string(),
+          title: z.string(),
+          publishedAt: z.string().nullable(),
+          authorName: z.string().nullable(),
+          citedThreats: z.array(z.object({ stixId: z.string(), name: z.string() })),
+        })),
+        truncated: z.boolean(),
+      }),
+      z.object({ available: z.literal(false) }),
+    ]))
+    .query(async ({ input, ctx: { services, origin, user } }) => {
+      const tenantId = requireTenantId(origin);
+      const supplier = await services.withOrigin(origin).suppliers.getSupplier(input.supplierId);
+      const organizationStixId = supplier?.openctiOrganizationStixId ?? null;
+      if (organizationStixId === null) {
+        return { available: true as const, reports: [], truncated: false };
+      }
+      // As the reader, whatever the tenant's threat visibility: a report is read for them alone.
+      return readSupplierReports(config().connectors?.opencti?.[tenantId], readerAuthorization(db, user), organizationStixId);
+    }),
 });

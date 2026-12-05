@@ -166,6 +166,37 @@ export const suppliersService = defineService(
     };
   },
 
+  /** `threatId` is null for a threat OpenCRQ never admitted; a threat the reader may not read is named by nothing. */
+  getSupplierTargetingThreats: async ({ repo, eventOrigin }, supplierId: string) => {
+    const tenantId = requireTenantId(eventOrigin);
+    const organizationStixId = (await repo.findSupplierById(supplierId))?.openctiOrganizationStixId ?? null;
+    if (organizationStixId === null) {
+      return [];
+    }
+    const claims = await repo.findVictimClaims(tenantId, organizationStixId);
+    const threatStixIds = claims.flatMap((claim) => (claim.threatStixId === null ? [] : [claim.threatStixId]));
+    const authorStixIds = claims.flatMap((claim) => (claim.authorStixId === null ? [] : [claim.authorStixId]));
+    const objects = new Map((await repo.findMirrorObjectNames(tenantId, [...threatStixIds, ...authorStixIds]))
+      .map((object) => [object.stixId, object]));
+    const threatIds = await repo.findThreatAnalysisIdsByStixIds(threatStixIds);
+    return claims
+      .map((claim) => ({ claim, at: victimClaimDate(claim) }))
+      .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0) || a.claim.stixId.localeCompare(b.claim.stixId))
+      .map(({ claim, at }) => {
+        const threat = claim.threatStixId === null ? undefined : objects.get(claim.threatStixId);
+        const threatStixId = threat === undefined ? null : threat.stixId;
+        return {
+          relationshipStixId: claim.stixId,
+          threatStixId,
+          threatId: threatStixId === null ? null : threatIds.get(threatStixId) ?? null,
+          threatName: threat?.name ?? null,
+          threatType: threat?.stixType ?? null,
+          startAt: at?.toISOString() ?? null,
+          authorName: claim.authorStixId === null ? null : objects.get(claim.authorStixId)?.name ?? null,
+        };
+      });
+  },
+
   /** The supplier endpoints a harvest now, decrypt later scenario on the primary asset counts outside the perimeter. */
   getSupplierEndpointsOfPrimaryAsset: async ({ repo }, primaryAssetId: string): Promise<Array<SupplierEndpointOfPrimaryAsset>> =>
     await repo.findSupplierEndpointsOfPrimaryAsset(primaryAssetId),
