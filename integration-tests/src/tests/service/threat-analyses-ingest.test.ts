@@ -768,7 +768,7 @@ describe('Intrusion Set Analyses Service', () => {
   });
 
   describe('stored outcome probabilities', () => {
-    it('should store one probability per counter outcome and one for the harvest at ingest', async () => {
+    it('should store one probability per counter outcome, the harvest included, at ingest', async () => {
       await services.withOrigin(adminOrigin).threatAnalyses.ingestBundle([buildParsedEntry('initial')], tenantId, 'stix-import');
       const [{ id: analysisId }] = await services.withOrigin(adminOrigin).threatAnalyses.list(DEFAULT_LIST_PARAMS).then((r) => r.items);
 
