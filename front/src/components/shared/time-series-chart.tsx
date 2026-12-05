@@ -53,7 +53,7 @@ export interface TimeSeriesXLine {
   label?: ChartLabel & { offsetY: number },
 }
 
-/** A horizontal rule at `y`, its label above it at the left of the plot. */
+/** A horizontal rule at `y`, its label above it at the right of the plot. */
 interface TimeSeriesYLine {
   y: number,
   color: string,
@@ -110,6 +110,8 @@ interface TimeSeriesChartProps {
 
 const MARGIN = { top: 12, right: 12, bottom: 28, left: 64 };
 const LEGEND_HEIGHT = 24;
+/** The card layer the charts sit on: the halo that keeps a rule label readable over a column. */
+const Y_LINE_LABEL_HALO = 'var(--bg-elevation-default-layer-2)';
 const X_TICK_SPACING_PX = 72;
 const Y_TICK_COUNT = 5;
 const HOVER_DOT = 5;
@@ -280,7 +282,20 @@ export const TimeSeriesChart: FunctionComponent<TimeSeriesChartProps> = ({
             <g key={`y-${line.y}`}>
               <line x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(line.y)} y2={y(line.y)} stroke={line.color} strokeDasharray={line.dash} />
               {line.label !== undefined && (
-                <text className="font-content-caption text-content-caption" x={MARGIN.left + 4} y={y(line.y) - 4} fill={line.color}>{line.label}</text>
+                // At the right end, with a halo in the card background, so no column runs under the text.
+                <text
+                  className="font-content-caption text-content-caption"
+                  x={MARGIN.left + plotWidth - 4}
+                  y={y(line.y) - 4}
+                  textAnchor="end"
+                  fill={line.color}
+                  stroke={Y_LINE_LABEL_HALO}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                >
+                  {line.label}
+                </text>
               )}
             </g>
           ))}
