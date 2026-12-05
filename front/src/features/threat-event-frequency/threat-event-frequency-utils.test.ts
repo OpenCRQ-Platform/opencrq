@@ -39,10 +39,10 @@ const CATALOG: TefCatalog = {
 
 const read = (overrides: Partial<TefRead> = {}): TefRead => ({
   catalogue: { id: CATALOG.id, version: CATALOG.version },
-  countryIsoAlpha3: 'FRA',
+  countryIsoAlpha3s: ['FRA'],
   sectorName: 'Finance',
   sizeSource: 'employee_count',
-  country: 'FR',
+  countries: ['FR'],
   sector: 'Finance',
   sizeClasses: [{ sizeClass: '50-249', weight: 1 }],
   low: 0.1,
@@ -53,7 +53,9 @@ const read = (overrides: Partial<TefRead> = {}): TefRead => ({
   ...overrides,
 });
 
-const FRANCE: FrequencyProfile = { countryId: FRANCE_ID, sectorId: FINANCE_ID, employeeCount: 120, revenueBand: null };
+const COUNTRIES = CATALOG.countries;
+
+const FRANCE: FrequencyProfile = { countryIds: [FRANCE_ID], sectorId: FINANCE_ID, employeeCount: 120, revenueBand: null };
 
 describe('size classes', () => {
   it('should read a class\'s headcount bounds, the open class with none above', () => {
@@ -65,7 +67,7 @@ describe('size classes', () => {
 
 describe('startingProfile', () => {
   it('should start without a risk scope from Finance in the United States, sized by a revenue band', () => {
-    expect(startingProfile(CATALOG, undefined)).toEqual({ countryId: USA_ID, sectorId: FINANCE_ID, employeeCount: null, revenueBand: '100m_1b' });
+    expect(startingProfile(CATALOG, undefined)).toEqual({ countryIds: [USA_ID], sectorId: FINANCE_ID, employeeCount: null, revenueBand: '100m_1b' });
   });
 
   it('should read a sector or country the tenant no longer has as unset', () => {
@@ -84,13 +86,13 @@ describe('simulatedProfile', () => {
     expect(simulatedProfile(CATALOG, { size: 'unknown', revenueBand: '1b_10b' }, FRANCE)).toEqual({ ...FRANCE, employeeCount: null, revenueBand: '1b_10b' });
   });
 
-  it('should ignore a country the tenant does not have', () => {
-    expect(simulatedProfile(CATALOG, { countryId: '019e0000-0000-7000-8000-0000000000ff' }, FRANCE)).toEqual(FRANCE);
+  it('should drop a country the tenant does not have', () => {
+    expect(simulatedProfile(CATALOG, { countryIds: ['019e0000-0000-7000-8000-0000000000ff', USA_ID] }, FRANCE).countryIds).toEqual([USA_ID]);
   });
 
   it('should round-trip a changed profile through the choices the address keeps', () => {
-    const changed = simulatedProfile(CATALOG, { countryId: USA_ID, size: '5000+' }, FRANCE);
-    expect(choicesFor(changed, FRANCE)).toEqual({ countryId: USA_ID, sectorId: undefined, size: '5000+', revenueBand: undefined });
+    const changed = simulatedProfile(CATALOG, { countryIds: [USA_ID], size: '5000+' }, FRANCE);
+    expect(choicesFor(changed, FRANCE)).toEqual({ countryIds: [USA_ID], sectorId: undefined, size: '5000+', revenueBand: undefined });
     expect(sameProfile(simulatedProfile(CATALOG, choicesFor(changed, FRANCE), FRANCE), changed)).toBe(true);
     expect(sizeChoiceOf({ ...FRANCE, employeeCount: null })).toBe('unknown');
     expect(sizeChoiceOf({ ...FRANCE, employeeCount: 0 })).toBe('0-9');
@@ -116,29 +118,37 @@ describe('rangePercent', () => {
 
 describe('profileNotes', () => {
   it('should note nothing for a row that measures the whole profile', () => {
-    expect(profileNotes([read()])).toEqual({ country: null, sector: null, size: null });
+    expect(profileNotes([read()], COUNTRIES)).toEqual({ country: null, sector: null, size: null });
   });
 
   it('should tell a country the catalogue does not cover from one read on a pooled level', () => {
-    expect(profileNotes([read({ country: '*', notMeasured: ['country'] })]).country).toBe('not_covered');
-    expect(profileNotes([read({ notMeasured: ['country'] })]).country).toBe('pooled');
-    expect(profileNotes([read({ countryIsoAlpha3: null, country: '*' })]).country).toBe('unset');
+    expect(profileNotes([read({ countries: ['*'], notMeasured: ['country'] })], COUNTRIES).country).toEqual({ kind: 'not_covered', names: ['France'] });
+    expect(profileNotes([read({ notMeasured: ['country'] })], COUNTRIES).country).toEqual({ kind: 'pooled' });
+    expect(profileNotes([read({ countryIsoAlpha3s: [], countries: ['*'] })], COUNTRIES).country).toEqual({ kind: 'unset' });
+  });
+
+  it('should name only the asked countries that fell back, across the reads', () => {
+    const mixed = read({ countryIsoAlpha3s: ['FRA', 'USA'], countries: ['FR', '*'] });
+    const other = read({ countryIsoAlpha3s: ['FRA', 'USA'], countries: ['*', '*'] });
+    expect(profileNotes([mixed], COUNTRIES).country).toEqual({ kind: 'not_covered', names: ['United States of America'] });
+    expect(profileNotes([mixed, other], COUNTRIES).country).toEqual({ kind: 'not_covered', names: ['United States of America', 'France'] });
+    expect(profileNotes([read({ countryIsoAlpha3s: ['FRA', 'USA'], countries: ['FR', 'US'] })], COUNTRIES).country).toBeNull();
   });
 
   it('should tell a sector read on every sector from one measured in other countries', () => {
-    expect(profileNotes([read({ sector: null, notMeasured: ['sector'] })]).sector).toBe('every_sector');
-    expect(profileNotes([read({ notMeasured: ['sector'] })]).sector).toBe('other_countries');
+    expect(profileNotes([read({ sector: null, notMeasured: ['sector'] })], COUNTRIES).sector).toBe('every_sector');
+    expect(profileNotes([read({ notMeasured: ['sector'] })], COUNTRIES).sector).toBe('other_countries');
   });
 
   it('should name the classes a revenue band spans, and the class a headcount extends', () => {
     const byRevenue = read({ sizeSource: 'revenue_band', sizeClasses: [{ sizeClass: '50-249', weight: 0.3 }, { sizeClass: '250-999', weight: 0.3 }, { sizeClass: '5000+', weight: 0.4 }] });
-    expect(profileNotes([byRevenue]).size).toEqual({ kind: 'revenue_band', from: '50-249', to: '5000+' });
-    expect(profileNotes([read({ sizeClasses: [{ sizeClass: '5000+', weight: 1 }], notMeasured: ['size'] })]).size).toEqual({ kind: 'extended', sizeClass: '5000+' });
-    expect(profileNotes([read({ sizeSource: 'none', sizeClasses: [...TEF_EVERY_SIZE], notMeasured: ['size'] })]).size).toEqual({ kind: 'unset' });
+    expect(profileNotes([byRevenue], COUNTRIES).size).toEqual({ kind: 'revenue_band', from: '50-249', to: '5000+' });
+    expect(profileNotes([read({ sizeClasses: [{ sizeClass: '5000+', weight: 1 }], notMeasured: ['size'] })], COUNTRIES).size).toEqual({ kind: 'extended', sizeClass: '5000+' });
+    expect(profileNotes([read({ sizeSource: 'none', sizeClasses: [...TEF_EVERY_SIZE], notMeasured: ['size'] })], COUNTRIES).size).toEqual({ kind: 'unset' });
   });
 
   it('should name the widest read any outcome falls back to', () => {
-    expect(profileNotes([read({ notMeasured: ['sector'] }), read({ sector: null }), read()]).sector).toBe('every_sector');
+    expect(profileNotes([read({ notMeasured: ['sector'] }), read({ sector: null }), read()], COUNTRIES).sector).toBe('every_sector');
   });
 });
 

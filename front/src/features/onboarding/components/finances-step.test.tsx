@@ -44,7 +44,7 @@ const renderStep = (overrides: TrpcAnswers = {}) => {
         },
         finished: false,
       },
-      'organizations.getOrganization': { id: 'scope-id', name: 'Enterprise', revenueBand: null },
+      'organizations.getOrganization': { id: 'scope-id', name: 'Enterprise', revenueBand: null, countries: [] },
       'financialProfiles.getFinancialProfile': null,
       'financialProfiles.saveFinancialProfile': (input: unknown) => {
         saveInputs.push(input);

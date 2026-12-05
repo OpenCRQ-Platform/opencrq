@@ -8,5 +8,6 @@ export * from './perimeter-empty-card';
 export * from './scope-drawer';
 export * from './sector-select';
 export * from './country-select';
+export * from './country-select-utils';
 export * from './revenue-band-select';
 export * from './risk-scope-wizard';

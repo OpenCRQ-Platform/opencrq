@@ -26,7 +26,6 @@ export const organizations = pgTable('organizations', {
   description: text('description'),
   legalEntityName: text('legal_entity_name'),
   sectorId: uuid('sector_id'),
-  countryId: uuid('country_id'),
   revenueBand: text('revenue_band').$type<RevenueBand>(),
   employeeCount: integer('employee_count'),
   domain: text('domain'),
@@ -38,21 +37,41 @@ export const organizations = pgTable('organizations', {
 }, (table) => [
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique(ORGANIZATIONS_ID_TENANT_UNIQUE).on(table.id, table.tenantId),
-  // A sector or a country goes only with its tenant, whose cascade takes the scope too. The seed's
-  // realignment of their ids reaches the scope through the update cascade.
+  // A sector goes only with its tenant, whose cascade takes the scope too. The seed's realignment
+  // of its ids reaches the scope through the update cascade.
   foreignKey({
     name: 'organizations_sector_tenant_fk',
     columns: [table.sectorId, table.tenantId],
     foreignColumns: [sectors.id, sectors.tenantId],
   }).onUpdate('cascade'),
-  foreignKey({
-    name: 'organizations_country_tenant_fk',
-    columns: [table.countryId, table.tenantId],
-    foreignColumns: [countries.id, countries.tenantId],
-  }).onUpdate('cascade'),
 ]);
 
 defineSecurityPolicies(organizations, tenantIsolationPolicy);
+
+/**
+ * The countries a scope operates in. A junction rather than an array column so that the seed's
+ * realignment of country ids reaches the scope through the update cascade.
+ */
+export const organizationCountries = pgTable('organization_countries', {
+  organizationId: uuid('organization_id').notNull(),
+  countryId: uuid('country_id').notNull(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+}, (table) => [
+  primaryKey({ columns: [table.organizationId, table.countryId] }),
+  foreignKey({
+    name: 'organization_countries_organization_tenant_fk',
+    columns: [table.organizationId, table.tenantId],
+    foreignColumns: [organizations.id, organizations.tenantId],
+  }).onDelete('cascade'),
+  foreignKey({
+    name: 'organization_countries_country_tenant_fk',
+    columns: [table.countryId, table.tenantId],
+    foreignColumns: [countries.id, countries.tenantId],
+  }).onUpdate('cascade'),
+  index('organization_countries_country_idx').on(table.countryId),
+]);
+
+defineSecurityPolicies(organizationCountries, tenantIsolationPolicy);
 
 /**
  * The assets a closed scope is measured over. Every reader joins it rather than resolving it to a

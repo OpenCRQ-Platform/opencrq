@@ -96,8 +96,8 @@ describe('CISO threats endpoints (HTTP/tRPC)', () => {
       { id: franceScopeId, name: 'France scope' },
       { id: germanyScopeId, name: 'Germany scope' },
     ]);
-    await scoped.organizations.updateOrganization(franceScopeId, { countryId: countryId('France') });
-    await scoped.organizations.updateOrganization(germanyScopeId, { countryId: countryId('Germany') });
+    await scoped.organizations.updateOrganization(franceScopeId, { countryIds: [countryId('France')] });
+    await scoped.organizations.updateOrganization(germanyScopeId, { countryIds: [countryId('Germany')] });
 
     const scenario = async (organizationId: string, name: string, attackOutcome: string) => {
       const id = uuidv7();

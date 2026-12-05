@@ -14,7 +14,7 @@ const everyFacts = function* (): Generator<WizardFacts> {
             for (const hasFlag of flags) {
               yield {
                 sectorId: company ? 's' : null,
-                countryId: company ? 'c' : null,
+                hasCountry: company,
                 declaredKinds,
                 hasSupportingAsset,
                 hasThreat: hasFlag,

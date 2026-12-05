@@ -23,14 +23,14 @@ const CompanyForm: FunctionComponent<{ organizationId: string }> = ({ organizati
 
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
-    defaultValues: { name: '', sectorId: null, countryId: null, revenueBand: null, employeeCount: null },
+    defaultValues: { name: '', sectorId: null, countryIds: [], revenueBand: null, employeeCount: null },
     // A doorbell refetching the scope must not undo what the reader is typing.
     resetOptions: { keepDirtyValues: true },
     values: organization
       ? {
         name: organization.name,
         sectorId: organization.sectorId,
-        countryId: organization.countryId,
+        countryIds: organization.countryIds,
         revenueBand: organization.revenueBand,
         employeeCount: organization.employeeCount,
       }
@@ -111,17 +111,17 @@ const CompanyForm: FunctionComponent<{ organizationId: string }> = ({ organizati
           />
           <Controller
             control={form.control}
-            name="countryId"
+            name="countryIds"
             render={({ field, fieldState }) => (
               <CountrySelect
                 value={field.value}
-                onValueChange={(countryId) => {
-                  field.onChange(countryId);
-                  void saveFields({ countryId });
+                onValueChange={(countryIds) => {
+                  field.onChange(countryIds);
+                  void saveFields({ countryIds });
                 }}
                 onBlur={field.onBlur}
-                triggerRef={field.ref}
-                label={t`Country`}
+                inputRef={field.ref}
+                label={t`Countries`}
                 error={fieldState.error?.message}
               />
             )}

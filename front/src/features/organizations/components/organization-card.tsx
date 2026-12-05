@@ -3,10 +3,12 @@ import { Trans } from '@lingui/react/macro';
 import type { RevenueBand } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { Icon } from '@filigran/design-system';
+import type { BadgeGroupItem } from '../../../components/ui';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { formatCompactCount, formatRevenueBand } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { CurrentMark } from '../../../components/shared';
+import { countryBadges } from '../../../components/shared/country-flag';
 import { EntityCard } from '../../../components/ui';
 import { ScopePinButton } from './scope-pin-button';
 
@@ -15,7 +17,7 @@ export interface OrganizationCardProps {
   name: string,
   description: string | null,
   sector: { id: string, name: string } | null,
-  country: { id: string, name: string } | null,
+  countries: ReadonlyArray<{ id: string, name: string, isoAlpha2: string }>,
   employeeCount: number | null,
   revenueBand: RevenueBand | null,
   estate: string,
@@ -31,7 +33,7 @@ export const OrganizationCard: FunctionComponent<OrganizationCardProps> = ({
   name,
   description,
   sector,
-  country,
+  countries,
   employeeCount,
   revenueBand,
   estate,
@@ -41,13 +43,11 @@ export const OrganizationCard: FunctionComponent<OrganizationCardProps> = ({
   onPinnedChange,
   isCurrent,
 }) => {
-  const badges: Array<{ title: string }> = [{ title: estate }];
+  const badges: Array<BadgeGroupItem> = [{ title: estate }];
   if (sector) {
     badges.push({ title: sector.name });
   }
-  if (country) {
-    badges.push({ title: country.name });
-  }
+  badges.push(...countryBadges(countries));
   return (
     <EntityCard
       title={name}

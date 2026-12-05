@@ -49,7 +49,7 @@ describe('CRQ Indicators — auto TEF (tef_estimates)', () => {
     const countries = await services.withOrigin(adminOrigin).countries.getCountries();
     await services.withOrigin(adminOrigin).organizations.updateOrganization(organizationId, {
       sectorId: profile.sector === undefined ? null : sectors.find((s) => s.name === profile.sector)!.id,
-      countryId: profile.country === undefined ? null : countries.find((c) => c.isoAlpha3 === profile.country)!.id,
+      countryIds: profile.country === undefined ? [] : [countries.find((c) => c.isoAlpha3 === profile.country)!.id],
       revenueBand: profile.revenueBand ?? null,
       employeeCount: profile.employeeCount ?? null,
     });
@@ -67,10 +67,10 @@ describe('CRQ Indicators — auto TEF (tef_estimates)', () => {
         catalogVintage: null,
         catalogId: currentTefCatalogueRef().id,
         catalogVersion: currentTefCatalogueRef().version,
-        countryIsoAlpha3: 'USA',
+        countryIsoAlpha3s: ['USA'],
         sectorName: 'Finance',
         sizeSource: 'employee_count',
-        readCountry: 'US',
+        readCountries: ['US'],
         readSector: 'Finance',
         readSizeClasses: ['5000+'],
         readSizeWeights: [1],
@@ -105,7 +105,7 @@ describe('CRQ Indicators — auto TEF (tef_estimates)', () => {
 
       const estimate = await services.withOrigin(adminOrigin).crqIndicators.resolveAutoTef(riskScenarioId, tenantId);
 
-      expect(estimate.readCountry).toBe('*');
+      expect(estimate.readCountries).toEqual(['*']);
       expect(estimate.notMeasured).toContain('country');
     });
 
@@ -116,10 +116,10 @@ describe('CRQ Indicators — auto TEF (tef_estimates)', () => {
 
       expect(estimate.read).toMatchObject({
         catalogue: currentTefCatalogueRef(),
-        countryIsoAlpha3: 'FRA',
+        countryIsoAlpha3s: ['FRA'],
         sectorName: 'Finance',
         sizeSource: 'revenue_band',
-        country: 'FR',
+        countries: ['FR'],
         sector: 'Finance',
         low: estimate.min,
         likely: estimate.likely,
@@ -162,7 +162,7 @@ describe('CRQ Indicators — auto TEF (tef_estimates)', () => {
     it('should record a profile with no country, sector or size as not positioned, read across every size class', async () => {
       const estimate = await services.withOrigin(adminOrigin).crqIndicators.resolveAutoTef(riskScenarioId, tenantId);
 
-      expect(estimate).toMatchObject({ positioned: false, fallbackReason: 'incomplete_firmography', sizeSource: 'none', readCountry: '*', readSector: null, readSizeClasses: ['0-9', '10-49', '50-249', '250-999', '1000-4999', '5000+'] });
+      expect(estimate).toMatchObject({ positioned: false, fallbackReason: 'incomplete_firmography', sizeSource: 'none', readCountries: ['*'], readSector: null, readSizeClasses: ['0-9', '10-49', '50-249', '250-999', '1000-4999', '5000+'] });
       expect(estimate.min).toBeLessThanOrEqual(estimate.likely);
       expect(estimate.likely).toBeLessThanOrEqual(estimate.max);
     });

@@ -7,13 +7,13 @@ import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ScopeIdentity, SizeChoice, TefCatalog } from '../threat-event-frequency-utils';
-import { SectionCard, SingleSelectField } from '../../../components/shared';
+import { MultiSelectField, SectionCard, SingleSelectField } from '../../../components/shared';
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { RevenueBandSelect } from '../../organizations';
 import { threatEventFrequencyListSearchSchema } from '../threat-event-frequency-list-search';
-import { choicesFor, sameProfile, simulatedProfile, sizeChoiceOf, startingProfile } from '../threat-event-frequency-utils';
+import { choicesFor, sameCountryIds, sameProfile, simulatedProfile, sizeChoiceOf, startingProfile } from '../threat-event-frequency-utils';
 import { profileLabels, sizeClassRange } from './frequency-labels';
 import { ProfileFrequency } from './profile-frequency';
 
@@ -81,19 +81,18 @@ export const ProfileSimulator: FunctionComponent<ProfileSimulatorProps> = ({ cat
               value={from?.id ?? null}
               onChange={(scopeId) => setFilters(scopeId === null
                 // Leaving the scope keeps the parts it sets. One it leaves unset takes the default's, since
-                // the simulator's own fields cannot hold an unset country or sector.
+                // the simulator's own field cannot hold an unset sector.
                 ? { from: undefined, ...choicesFor(profile, startingProfile(catalog, undefined)) }
-                : { from: scopeId, countryId: undefined, sectorId: undefined, size: undefined, revenueBand: undefined })}
+                : { from: scopeId, countryIds: undefined, sectorId: undefined, size: undefined, revenueBand: undefined })}
               placeholder={t`None`}
               emptyMessage={t`No risk scope found`}
             />
-            <SingleSelectField
-              label={t`Country`}
+            <MultiSelectField
+              label={t`Countries`}
               options={catalog.countries.map((country) => ({ value: country.id, label: country.name })).toSorted((a, b) => compareText(a.label, b.label))}
-              value={profile.countryId}
-              onChange={(countryId) => countryId !== null && setFilters({ countryId: countryId === start.countryId ? undefined : countryId })}
-              clearable={false}
-              placeholder={t`Select a country`}
+              value={profile.countryIds}
+              onChange={(countryIds) => setFilters({ countryIds: sameCountryIds(countryIds, start.countryIds) ? undefined : countryIds })}
+              placeholder={t`Select countries`}
               emptyMessage={t`No country found`}
             />
             <SingleSelectField
@@ -122,7 +121,7 @@ export const ProfileSimulator: FunctionComponent<ProfileSimulatorProps> = ({ cat
           <Button
             priority="secondary"
             disabled={sameProfile(profile, start)}
-            onClick={() => setFilters({ countryId: undefined, sectorId: undefined, size: undefined, revenueBand: undefined })}
+            onClick={() => setFilters({ countryIds: undefined, sectorId: undefined, size: undefined, revenueBand: undefined })}
           >
             {backLabel}
           </Button>
@@ -131,7 +130,7 @@ export const ProfileSimulator: FunctionComponent<ProfileSimulatorProps> = ({ cat
       {isError && <Text variant="content-compact" className="text-default-secondary"><Trans>The frequencies could not be loaded.</Trans></Text>}
       {!isError && (reading === undefined
         ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>
-        : <ProfileFrequency reading={reading} labels={profileLabels(catalog, profile, filters.size !== undefined)} hasEmployeeCount={size !== 'unknown'} />)}
+        : <ProfileFrequency reading={reading} labels={profileLabels(catalog, profile, filters.size !== undefined)} hasEmployeeCount={size !== 'unknown'} countries={catalog.countries} />)}
     </>
   );
 };

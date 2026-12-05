@@ -81,7 +81,7 @@ const requireOrganizationOfTenant = (
 };
 
 /**
- * Organizations sharing a country and a sector share a targeting profile, so they share every
+ * Organizations sharing their countries and a sector share a targeting profile, so they share every
  * mixture read off it.
  */
 const dedupeTargetingProfiles = (
@@ -90,8 +90,8 @@ const dedupeTargetingProfiles = (
   const profiles: Array<TargetingProfile> = [];
   const profileIndexByKey = new Map<string, number>();
   const profileIndexByOrganizationId = new Map<string, number>();
-  for (const { organizationId, countryId, sectorId } of pairs) {
-    const profile = { countryIds: countryId ? [countryId] : [], sectorIds: sectorId ? [sectorId] : [] };
+  for (const { organizationId, countryIds, sectorId } of pairs) {
+    const profile = { countryIds: countryIds.toSorted(), sectorIds: sectorId ? [sectorId] : [] };
     const key = JSON.stringify(profile);
     const profileIndex = profileIndexByKey.get(key) ?? profiles.push(profile) - 1;
     profileIndexByKey.set(key, profileIndex);

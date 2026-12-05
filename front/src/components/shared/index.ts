@@ -23,6 +23,7 @@ export * from './saved-meanwhile';
 export * from './section-card';
 export * from './settings-card';
 export * from './copyable-value';
+export * from './country-flag';
 export * from './select-field';
 export * from './toaster';
 export * from './selectable-card';

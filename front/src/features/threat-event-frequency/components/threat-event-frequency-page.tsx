@@ -76,7 +76,7 @@ export const ThreatEventFrequencyPage: FunctionComponent<ThreatEventFrequencyPag
   const { data: reading, isError: isReadingError } = useQuery(trpc.crqIndicators.getTefCatalogReading.queryOptions(
     scope === undefined || scope === null
       ? skipToken
-      : { countryId: scope.countryId, sectorId: scope.sectorId, employeeCount: scope.employeeCount, revenueBand: scope.revenueBand },
+      : { countryIds: scope.countryIds, sectorId: scope.sectorId, employeeCount: scope.employeeCount, revenueBand: scope.revenueBand },
   ));
   const { filters } = useUrlListFilters(threatEventFrequencyListSearchSchema);
   const title = t`Threat Event Frequency`;
@@ -105,13 +105,14 @@ export const ThreatEventFrequencyPage: FunctionComponent<ThreatEventFrequencyPag
             reading={reading}
             labels={profileLabels(catalog, scope)}
             hasEmployeeCount={hasEmployeeCount(scope)}
+            countries={catalog.countries}
             scope={{ id: scope.id, scenarios: scenarios ?? [], highlightedOutcomeId: filters.outcome }}
           />
         )
         : (
           <>
             <p className="-mt-3 max-w-[56rem] text-default-secondary">
-              <Trans>How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value.</Trans>
+              <Trans>How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its countries, sector and size. A risk scenario in auto mode starts from its attack outcome's value.</Trans>
               <span className="ml-1.5 inline-flex align-middle">
                 <InfoTooltip label={t`What an attempt is`}>
                   <Trans>An attempt is an attack carried out, whether it succeeds or not.</Trans>

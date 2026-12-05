@@ -8,7 +8,7 @@ export const threatEventFrequencyListSearchSchema = z.object({
   outcome: z.uuid().optional().catch(undefined),
   /** The risk scope the simulator starts from. */
   from: z.uuid().optional().catch(undefined),
-  countryId: z.uuid().optional().catch(undefined),
+  countryIds: z.array(z.uuid()).optional().catch(undefined),
   sectorId: z.uuid().optional().catch(undefined),
   /** A size class, or `unknown` for no headcount, the revenue band then sizing the profile. */
   size: z.enum([...TEF_SIZE_CLASSES, 'unknown']).optional().catch(undefined),

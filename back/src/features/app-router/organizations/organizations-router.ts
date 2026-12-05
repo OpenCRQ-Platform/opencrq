@@ -29,11 +29,12 @@ const OrganizationsSchema = createSelectSchema(organizations, {
   estateMode: z.enum(ESTATE_MODE_VALUES),
 });
 const SectorsSchema = createSelectSchema(sectors);
-const CountriesSchema = createSelectSchema(countries);
+const ScopeCountrySchema = createSelectSchema(countries).pick({ id: true, name: true, isoAlpha2: true, isoAlpha3: true });
 
 const OrganizationWithRelationsSchema = OrganizationsSchema.extend({
   sector: SectorsSchema.nullable(),
-  country: CountriesSchema.nullable(),
+  countryIds: z.array(z.uuid()),
+  countries: z.array(ScopeCountrySchema),
   mappedAssetCount: z.number().int(),
   noMappedAsset: z.boolean(),
 });
@@ -44,13 +45,13 @@ const OrganizationListRowSchema = OrganizationsSchema.pick({
   name: true,
   description: true,
   sectorId: true,
-  countryId: true,
   revenueBand: true,
   employeeCount: true,
   estateMode: true,
 }).extend({
   sector: SectorsSchema.nullable(),
-  country: CountriesSchema.nullable(),
+  countryIds: z.array(z.uuid()),
+  countries: z.array(ScopeCountrySchema),
   mappedAssetCount: z.number().int(),
   noMappedAsset: z.boolean(),
 });
@@ -59,7 +60,8 @@ const OrganizationValuesSchema = z.object({
   description: z.string().nullable().optional(),
   legalEntityName: z.string().nullable().optional(),
   sectorId: z.uuid().nullable().optional(),
-  countryId: z.uuid().nullable().optional(),
+  countryIds: z.array(z.uuid()).transform((ids) => [...new Set(ids)]).optional(),
+  countryId: z.uuid().nullable().optional().meta({ deprecated: true, description: 'The one country of the scope, replacing its whole set; superseded by countryIds, which wins when both are sent.' }),
   revenueBand: z.enum(REVENUE_BAND_VALUES).nullable().optional(),
   employeeCount: z.number().int().nonnegative().nullable().optional(),
   domain: z.string().nullable().optional(),
@@ -121,6 +123,12 @@ const hasCoherentReactionTime = (data: {
   return min <= likely && likely <= max;
 };
 
+/** A caller written for a scope of one country sends `countryId`, which stands for the whole set. */
+const withCountryIds = <T extends { countryId?: string | null, countryIds?: Array<string> }>({ countryId, countryIds, ...values }: T) => {
+  const resolved = countryIds ?? (countryId === undefined ? undefined : (countryId === null ? [] : [countryId]));
+  return { ...values, ...(resolved === undefined ? {} : { countryIds: resolved }) };
+};
+
 const REACTION_TIME_MESSAGE = 'Reaction time must be either fully null or fully set, and satisfy: min <= likely <= max';
 
 const UpdateOrganizationInputSchema = OrganizationValuesSchema
@@ -171,7 +179,7 @@ export const organizationsRouter = (procedure: TenantProcedure) => router({
   createOrganizationsTransaction: procedure
     .input(z.array(CreateOrganizationInputSchema))
     .mutation(async ({ input, ctx: { services, origin } }) => withMappingErrors(() => services.withOrigin(origin)
-      .organizations.createOrganizations(input))),
+      .organizations.createOrganizations(input.map(withCountryIds)))),
   deleteOrganizations: procedure
     .input(z.array(z.uuid()))
     .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)
@@ -179,7 +187,7 @@ export const organizationsRouter = (procedure: TenantProcedure) => router({
   updateOrganization: procedure
     .input(UpdateOrganizationInputSchema)
     .mutation(async ({ input, ctx: { services, origin } }) => {
-      const { id, mapping, ...columns } = input;
+      const { id, mapping, ...columns } = withCountryIds(input);
       const values = {
         ...columns,
         ...(mapping === undefined ? {} : { mapping: { added: mapping.added ?? [], removed: mapping.removed ?? [] } }),
@@ -201,7 +209,7 @@ export const organizationsRouter = (procedure: TenantProcedure) => router({
     .output(OrganizationWithRelationsSchema.nullable())
     .query(async ({ input, ctx: { services, origin } }) => await services.withOrigin(origin)
       .organizations.getOrganization(input.id) ?? null),
-  // eslint-disable-next-line app/no-unbounded-list-query, app/no-full-row-list-output -- grows with the tenant's risk scopes; nests whole sector and country rows, not trimmed yet
+  // eslint-disable-next-line app/no-unbounded-list-query, app/no-full-row-list-output -- grows with the tenant's risk scopes; nests whole sector rows, not trimmed yet
   getOrganizations: procedure
     .output(z.array(OrganizationListRowSchema))
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin)
