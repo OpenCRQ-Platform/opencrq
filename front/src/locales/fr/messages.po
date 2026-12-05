@@ -1518,6 +1518,9 @@ msgstr "{value}, qui correspond au secteur de votre périmètre de risque"
 msgid "{withinCount} within tolerance"
 msgstr "{withinCount} dans la tolérance"
 
+msgid "{years, plural, one {# year} other {# years}}"
+msgstr "{years, plural, one {# an} other {# ans}}"
+
 msgid "{years, plural, one {amortized over # year} other {amortized over # years}}"
 msgstr "{years, plural, one {amorti sur # an} other {amorti sur # ans}}"
 
@@ -2012,6 +2015,10 @@ msgstr "Un plan de traitement est l'ensemble des contrôles que vous envisagez d
 
 msgid "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
 msgstr "Une valeur en dehors du vocabulaire STIX intégré. Elle est conservée et affichée exactement telle que déclarée par le producteur."
+
+#. js-lingui-explicit-id
+msgid "A whole number of years from {min} to {max}"
+msgstr "Un nombre entier d'années de {min} à {max}"
 
 msgid "A worst finding at 85 on 1,000 assets gives 91, in the critical band."
 msgstr "Un pire finding à 85 sur 1 000 actifs donne 91, dans la tranche critique."
@@ -6318,6 +6325,9 @@ msgstr "Combien d'actifs de chaque type ce périmètre de risque compte-t-il ?"
 
 msgid "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
 msgstr "Combien de tentatives d'attaque une organisation subit par an, par issue d'attaque, lues dans le catalogue pour son pays, son secteur et sa taille. Un scénario de risque en mode automatique part de la valeur de son issue d'attaque."
+
+msgid "How many years the data stays worth protecting."
+msgstr "Pendant combien d'années les données méritent d'être protégées."
 
 msgid "How much money the business makes, and how much of it is margin."
 msgstr "Combien d'argent l'entreprise génère, et quelle part est de la marge."
@@ -11562,6 +11572,12 @@ msgstr "Envoyez-lui plutôt ce lien d'invitation : il lui permet de créer son c
 
 msgid "Sensitive records"
 msgstr "Enregistrements sensibles"
+
+msgid "Sensitivity lifetime"
+msgstr "Durée de sensibilité"
+
+msgid "Sensitivity lifetime (years)"
+msgstr "Durée de sensibilité (années)"
 
 msgid "Separate multiple addresses with commas."
 msgstr "Séparez les adresses par des virgules."

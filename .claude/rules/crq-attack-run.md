@@ -65,14 +65,23 @@ is linked to a primary asset of the scenario.
 
 **A world draws only what holds for a whole year, nothing about the attack.** It fixes the TEF, the
 loss magnitudes, which CVE exploits circulate, which asset families hold an unknown flaw, how many
-assets each kind declared as a range counts (section 3), and the uniforms that decide sabotage
-knockouts. A control reads its declared strength and coverage
+assets each kind declared as a range counts (section 3), the uniforms that decide sabotage
+knockouts, and the year a quantum computer able to decrypt today's key exchange arrives. A control reads its declared strength and coverage
 in every world, audited by OpenAEV's results on a technique they tested (section 4), and the reaction time is read as a probability (section 4): an
 incident's own variability drawn per world would leave the mean where it is and widen the spread,
 since a world prices the expected loss of its year, linear in the campaigns. Every attacker is
 evaluated inside every world, so a cross-attacker comparison and every what-if are paired
 differences with no simulation noise. The number of worlds is capped by `MAX_CRQ_ITERATIONS` and
 the run seed is the risk scenario id.
+
+**The decryption arrival is drawn, and read by no outcome yet.** `decryptionArrivalYear`, keyed
+`decryption-arrival`, inverts the default distribution of `decryption-horizon.ts`: the Global Risk
+Institute's Quantum Threat Timeline Report 2025, whose experts' raw answers at 5, 10, 15, 20 and 30
+years are averaged at the top and at the bottom of each likelihood bin, each timeframe reading the
+middle of the two, linear between timeframes from the survey year (2025). The share past 30 years
+(about 13 %), "more than 30 years, if ever" in the survey, names no year and reads `Infinity`. A
+primary asset's `sensitivity_lifetime_years` (1 to 100 whole years) is the figure an outcome will
+compare it with; until one does, no figure moves.
 
 **Every draw is keyed by id, never by position.** Each quantity owns a shuffled permutation of the
 `N` cell centres of the unit interval, seeded by `deriveSeed(seed, key)`; world `i` reads cell `i`.
@@ -1096,6 +1105,7 @@ the door saturates under "at least one" (section 2).
 | the mixture of the paths | `crq-indicators/engine/attack-paths-mix.ts` (`mixAttackPaths`) |
 | the path around the door, as data | `attack-outcomes/data/attack-paths-data.ts` (`PATHS_WITHOUT_INITIAL_ACCESS`) |
 | worlds, keyed draws | `crq-indicators/engine/attack-run-worlds.ts` |
+| the decryption arrival's default distribution | `crq-indicators/engine/decryption-horizon.ts` |
 | the run, what-ifs | `crq-indicators/engine/engine-run.ts` |
 | walk, obstacles | `crq-indicators/engine/attack-walk.ts`, `attack-run-obstacles.ts` |
 | constants | `crq-indicators/engine/attack-run-constants.ts`, `engine-constants.ts`, `controls/capability/constants.ts` |

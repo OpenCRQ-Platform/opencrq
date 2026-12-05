@@ -8440,6 +8440,18 @@
                 "type": "null"
               }
             ]
+          },
+          "sensitivityLifetimeYears": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8660,6 +8672,18 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 5256000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sensitivityLifetimeYears": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
               },
               {
                 "type": "null"

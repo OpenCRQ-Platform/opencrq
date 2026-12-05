@@ -1518,6 +1518,9 @@ msgstr "{value}, which matches your risk scope's sector"
 msgid "{withinCount} within tolerance"
 msgstr "{withinCount} within tolerance"
 
+msgid "{years, plural, one {# year} other {# years}}"
+msgstr "{years, plural, one {# year} other {# years}}"
+
 msgid "{years, plural, one {amortized over # year} other {amortized over # years}}"
 msgstr "{years, plural, one {amortized over # year} other {amortized over # years}}"
 
@@ -2012,6 +2015,10 @@ msgstr "A treatment plan is the set of controls you would fund, each aimed at a 
 
 msgid "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
 msgstr "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
+
+#. js-lingui-explicit-id
+msgid "A whole number of years from {min} to {max}"
+msgstr "A whole number of years from {min} to {max}"
 
 msgid "A worst finding at 85 on 1,000 assets gives 91, in the critical band."
 msgstr "A worst finding at 85 on 1,000 assets gives 91, in the critical band."
@@ -6318,6 +6325,9 @@ msgstr "How many assets of each kind does this risk scope hold?"
 
 msgid "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
 msgstr "How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value."
+
+msgid "How many years the data stays worth protecting."
+msgstr "How many years the data stays worth protecting."
 
 msgid "How much money the business makes, and how much of it is margin."
 msgstr "How much money the business makes, and how much of it is margin."
@@ -11562,6 +11572,12 @@ msgstr "Send them this invitation link instead: it lets them create their XTM On
 
 msgid "Sensitive records"
 msgstr "Sensitive records"
+
+msgid "Sensitivity lifetime"
+msgstr "Sensitivity lifetime"
+
+msgid "Sensitivity lifetime (years)"
+msgstr "Sensitivity lifetime (years)"
 
 msgid "Separate multiple addresses with commas."
 msgstr "Separate multiple addresses with commas."

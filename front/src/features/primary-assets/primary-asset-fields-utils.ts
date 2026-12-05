@@ -1,5 +1,10 @@
 import type { SecurityNeedCriterion, SecurityNeedLevel } from '@app/module/client';
-import { SECURITY_NEED_CRITERIA, SECURITY_NEED_LEVELS } from '@app/module/client';
+import {
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS,
+  SECURITY_NEED_CRITERIA,
+  SECURITY_NEED_LEVELS,
+} from '@app/module/client';
 import { compareText, foldText } from '@app/utils/text-fold';
 
 export const DURATION_UNITS = ['minutes', 'hours', 'days'] as const;
@@ -36,6 +41,11 @@ export const splitDuration = (minutes: number | null): DurationParts => {
 
 export const durationMinutes = ({ amount, unit }: DurationParts): number | null =>
   (amount === null ? null : Math.round(amount * UNIT_MINUTES[unit]));
+
+export const isSensitivityLifetime = (years: number): boolean =>
+  Number.isInteger(years)
+  && years >= PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS
+  && years <= PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS;
 
 /** ISO/TS 22317 keeps the RTO within the MTPD; a breach is worth a warning, never a refusal. */
 export const isRtoAboveMtpd = (rtoMinutes: number | null, mtpdMinutes: number | null): boolean =>

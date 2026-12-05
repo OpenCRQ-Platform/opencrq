@@ -216,6 +216,13 @@
       "when": 1796395652885,
       "tag": "0030_risk_scenario_data_sensitivity",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796435755419,
+      "tag": "0031_primary_asset_sensitivity_lifetime",
+      "breakpoints": true
     }
   ],
   "version": "7",
