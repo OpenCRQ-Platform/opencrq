@@ -3,6 +3,7 @@ import type { AssetCategory, DeclaredCriticality } from '../supporting-assets/co
 import type { DecryptLaterLoss, EngineRunActor, EngineRunBasket, EngineRunBasketDifference, EngineRunControl, EngineRunInputs, EngineRunPlan } from './engine/engine-run';
 import type { AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { MeasuredAssetCounts } from '../controls/capability/measured-coverage';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
 import type { DoorCountRow, EntryOpeningRow, PrimaryUserRow } from './attack-run-door-estate';
@@ -13,6 +14,7 @@ import { compareCodePoints } from '@app/utils';
 import { ACTOR_CLASS_VALUES } from '../threat-analyses/actor-classes';
 import { mitreTacticsData, mitreTechniquesData } from '../mitre-attack/data';
 import { CONTROL_FAMILY_PROTECTION } from '../controls/capability/data/control-family-protection';
+import { measuredCoverage } from '../controls/capability/measured-coverage';
 import { readEdgeFunction } from '../controls/capability/edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from '../controls/capability/data/capabilities.generated';
 import { ATTACK_WALK_TABLES_RELEASE } from './engine/attack-walk';
@@ -155,6 +157,8 @@ export interface AttackRunInputsSource {
     readonly detectTechniqueExternalIds: ReadonlyArray<string>,
     /** What OpenAEV observed of the control on the scenario's risk scope. */
     readonly tested?: ReadonlyArray<AttackRunTestedCell>,
+    /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
+    readonly measured?: MeasuredAssetCounts,
   }>,
   readonly estate: {
     readonly counts: ReadonlyArray<EstateCountRow>,
@@ -346,12 +350,14 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
       preventTechniqueExternalIds: control.preventTechniqueExternalIds,
       detectTechniqueExternalIds: control.detectTechniqueExternalIds,
       ...(tested.length === 0 ? {} : { tested }),
+      ...(control.measured === undefined ? {} : { measured: control.measured }),
     };
   });
 
   const declaredFamiliesByTechnique = new Map<string, Set<AssetCategory>>();
   for (const control of source.controls) {
-    if (control.strengthRung === 'L0' || control.coverageBucket === 'L0') {
+    const absent = control.measured === undefined ? control.coverageBucket === 'L0' : measuredCoverage(control.measured, control.coverageBucket) === 0;
+    if (control.strengthRung === 'L0' || absent) {
       continue;
     }
     const families = protectedFamilies(control.capabilityExternalId);

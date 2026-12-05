@@ -31,7 +31,9 @@ import type { PertRange } from './engine/attack-run-worlds';
 import type { TefRange } from './tef-total';
 import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../budget-reviews/review-baskets';
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
-import type { AssessmentAxis } from '../controls/capability/constants';
+import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { OpenaevCheckName } from '../openaev-connector/schema';
+import type { CheckedAssetRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
@@ -73,6 +75,8 @@ import { resultFingerprintOf } from './result-fingerprint';
 import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
+import { withMeasuredCoverage } from './measured-controls';
+import { countMeasuredAssets, MEASURED_CONTROLS, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 
 type CrqRepo = InferRepository<typeof crqIndicatorsRepository>;
 
@@ -942,6 +946,28 @@ const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerpr
   await repo.insertTechniqueWhatIfResults([...rows.techniqueWhatIfs]);
 };
 
+/** How many internet-facing assets nothing links to a scenario lists; the rest are counted. */
+export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
+
+export interface ScenarioMeasuredControl {
+  capabilityId: string,
+  capabilityExternalId: string,
+  name: string,
+  checkName: OpenaevCheckName,
+  declaredStrengthRung: StrengthRung,
+  declaredCoverageBucket: CoverageBucket,
+  /** The declared rung, lifted to the first one above absent when one of the scenario's assets passes. */
+  strengthRung: StrengthRung,
+  /** In [0, 1]; 0 when the scenario links no asset carrying its data, which reads the control as absent. */
+  coverage: number,
+  assets: number,
+  passed: number,
+  failed: number,
+  untested: number,
+  unlinkedCheckedAssets: Array<CheckedAssetRow>,
+  unlinkedCheckedAssetCount: number,
+}
+
 interface EngineDeps {
   riskScenarios: ExtractPublicFromDef<typeof riskScenariosService>,
   organizations: ExtractPublicFromDef<typeof organizationsService>,
@@ -1183,10 +1209,14 @@ const runAttackRunEngine = async (
   }
   const categoryIds = [...new Set(applicablePairs.map((pair) => pair.categoryId))];
   const noReview: ReviewPricing = { baskets: [], differences: [], figures: [], exceedances: [] };
-  const [controls, reviewPricing] = await Promise.all([
+  const [declaredControls, reviewPricing] = await Promise.all([
     repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId, { rendersUnusableBlocks: harvestTechniqueExternalIds === null }),
     priceBudgetReviews ? deps.budgetReviews.getBudgetReviewPricing(scenario.organizationId) : Promise.resolve(noReview),
   ]);
+
+  const controls = harvestTechniqueExternalIds === null
+    ? declaredControls
+    : await withMeasuredCoverage(declaredControls, (checkName) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName));
 
   const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
   const cvesByAnalysisId = new Map<string, Set<string>>();
@@ -1370,6 +1400,54 @@ export const crqIndicatorsService = defineService(
   declaredEstateService,
   suppliersService,
 ]).implement({
+  /**
+   * The controls whose coverage a harvest now, decrypt later scenario measures on the assets carrying
+   * its data, each with the counts behind it and the internet-facing assets its check reached that no
+   * primary asset is linked to. Empty for a scenario of another outcome, null for one the caller cannot read.
+   */
+  getScenarioMeasuredControls: async (
+    { repo, deps, eventOrigin }, riskScenarioId: string,
+  ): Promise<Array<ScenarioMeasuredControl> | null> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
+    if (!scenario) {
+      return null;
+    }
+    const outcome = await deps.attackOutcomes.getAttackOutcome(scenario.attackOutcomeId);
+    if (outcome?.terminalTactic !== HARVEST_STEP) {
+      return [];
+    }
+    const postures = await repo.findCapabilityPosturesByExternalIds(
+      MEASURED_CONTROLS.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId,
+    );
+    return Promise.all(MEASURED_CONTROLS.flatMap(({ capabilityExternalId, checkName }) => {
+      const posture = postures.find((row) => row.externalId === capabilityExternalId);
+      return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
+        const [carriers, unlinked] = await Promise.all([
+          repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName),
+          repo.findUnlinkedCheckedAssets(checkName, UNLINKED_CHECKED_ASSETS_LIMIT),
+        ]);
+        const counts = countMeasuredAssets(carriers.map((row) => row.verdict));
+        return {
+          capabilityId: posture.id,
+          capabilityExternalId,
+          name: posture.name,
+          checkName,
+          declaredStrengthRung: posture.strengthRung,
+          declaredCoverageBucket: posture.coverageBucket,
+          strengthRung: measuredStrengthRung(counts, posture.strengthRung),
+          coverage: measuredCoverage(counts, posture.coverageBucket),
+          assets: counts.assets,
+          passed: counts.passed,
+          failed: counts.failed,
+          untested: untestedAssets(counts),
+          unlinkedCheckedAssets: unlinked.rows,
+          unlinkedCheckedAssetCount: unlinked.total,
+        };
+      })()];
+    }));
+  },
+
   getScenariosPricedAgainstCapabilities: async (
     { repo, deps },
     capabilityIds: Array<string>,

@@ -249,6 +249,31 @@ describe('the efficacy of a control', () => {
   });
 });
 
+describe('the coverage of a control measured on the scenario', () => {
+  const measured = { assets: 10, passed: 3, failed: 3 };
+
+  it('reads the tested assets at their verdict and the untested ones at the declared bucket', () => {
+    const spec = controlWorldSpec(declaration('PQC', { coverageBucket: 'L2', measured }));
+    expect(spec.coverage).toBeCloseTo(0.58, 12);
+    expect(spec.upgradedCoverage).toBeCloseTo(0.7, 12);
+  });
+
+  it('moves only the untested assets when a plan targets another bucket', () => {
+    const [control] = worldsOf([declaration('PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L0' }).preventEfficacy)
+      .toBeCloseTo(declaredStrength('L3') * 0.3, 12);
+  });
+
+  it('is absent when the scenario links no asset carrying its data', () => {
+    const [control] = worldsOf([declaration('PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0 } })]).controls;
+    expect(controlStateAt(control, DECLARED_LEVER).deployed).toBe(false);
+  });
+
+  it('leaves a control with no measurement at its declared coverage', () => {
+    expect(controlWorldSpec(declaration('TLS', { coverageBucket: 'L2' })).coverage).toBe(coverageCoefficient('L2'));
+  });
+});
+
 describe('the arrival of a decrypting quantum computer', () => {
   it('draws one arrival year per world', () => {
     const { decryptionArrivalYear } = worldsOf([]);

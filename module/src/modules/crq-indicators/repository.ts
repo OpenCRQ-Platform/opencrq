@@ -1,5 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, not, notExists, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from 'drizzle-orm';
 import type { AssetCategory } from '../supporting-assets/schema';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
@@ -7,6 +7,8 @@ import type { PrimaryUserRow } from './attack-run-door-estate';
 import type { CrqRunFamily } from './run-profile';
 import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
+import type { OpenaevCheckName } from '../openaev-connector/schema';
+import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -19,6 +21,7 @@ import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../control
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
+import { inUuids } from '../../db/uuid-array';
 import { familyRunsQuery } from './family-runs';
 import { latestRunFirst, latestRunOf } from './latest-run';
 import { PHISHING_STAGE_TECHNIQUES } from './engine/attack-run-constants';
@@ -55,6 +58,18 @@ const targetAssetsOf = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, 
     .from(views.supportToPrimaryLinks)
     .where(primaryAssetIds.length === 0 ? sql`false` : inArray(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds))
     .as('target_assets');
+
+/** The roles by which a supporting asset carries a primary asset's data: a link naming no role counts as neither. */
+const DATA_CARRIER_LINK_ROLES = ['transmits', 'stores'] as const satisfies ReadonlyArray<SupportToPrimaryLinkRole>;
+
+/** A supporting asset a check speaks for, with its latest verdict, null while no check reached it. */
+export interface CheckedAssetRow {
+  supportingAssetId: string,
+  name: string | null,
+  derivedName: string | null,
+  verdict: MeasuredAssetVerdict,
+  checkedAt: Date | null,
+}
 
 const latestEstimateFirst = (views: RepositoryContext['views']) => [desc(views.tefEstimates.createdAt), desc(views.tefEstimates.id)];
 
@@ -942,6 +957,148 @@ export const crqIndicatorsRepository = defineRepository({
       })
       .from(views.controlCapabilityScopeOverrides)
       .where(inArray(views.controlCapabilityScopeOverrides.capabilityId, capabilityIds));
+  },
+
+  /**
+   * The supporting assets carrying the scenario's data, those linked to one of its primary assets as
+   * transmitting or storing it, supplier endpoints included, one row each with its latest verdict of
+   * the check. A skipped verdict did not reach the asset and is not one.
+   */
+  findScenarioDataCarrierVerdicts: async (
+    { db, views }, riskScenarioId: string, checkName: OpenaevCheckName,
+  ): Promise<Array<CheckedAssetRow>> => {
+    const links = views.supportToPrimaryLinks;
+    const carriers = await db
+      .selectDistinct({
+        supportingAssetId: views.supportingAssets.id,
+        name: views.supportingAssets.name,
+        derivedName: views.supportingAssets.derivedName,
+      })
+      .from(views.riskScenarioPrimaryAssets)
+      .innerJoin(links, eq(links.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, links.supportingAssetId))
+      .where(and(
+        eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId),
+        arrayOverlaps(links.roles, [...DATA_CARRIER_LINK_ROLES]),
+      ));
+    if (carriers.length === 0) {
+      return [];
+    }
+    const verdicts = views.openaevCheckVerdicts;
+    const latest = await db
+      .selectDistinctOn([verdicts.supportingAssetId], {
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        checkedAt: verdicts.checkedAt,
+      })
+      .from(verdicts)
+      .where(and(
+        inUuids(verdicts.supportingAssetId, carriers.map((row) => row.supportingAssetId)),
+        eq(verdicts.checkName, checkName),
+        ne(verdicts.verdict, 'skipped'),
+      ))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id));
+    const latestByAsset = new Map(latest.map((row) => [row.supportingAssetId, row]));
+    return carriers.map((carrier) => {
+      const reading = latestByAsset.get(carrier.supportingAssetId);
+      return {
+        ...carrier,
+        verdict: reading === undefined || reading.verdict === 'skipped' ? null : reading.verdict,
+        checkedAt: reading?.checkedAt ?? null,
+      };
+    });
+  },
+
+  /**
+   * The internet-facing assets a check reached that no primary asset is linked to, failing ones first,
+   * with their latest verdict, and how many there are in all.
+   */
+  findUnlinkedCheckedAssets: async (
+    { db, views }, checkName: OpenaevCheckName, limit: number,
+  ): Promise<{ rows: Array<CheckedAssetRow>, total: number }> => {
+    const verdicts = views.openaevCheckVerdicts;
+    const assets = views.supportingAssets;
+    // bounded-by: the tenant view, one row per internet-facing asset the check reached
+    const latest = db
+      .selectDistinctOn([verdicts.supportingAssetId], {
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        checkedAt: verdicts.checkedAt,
+      })
+      .from(verdicts)
+      .innerJoin(assets, eq(assets.id, verdicts.supportingAssetId))
+      .where(and(
+        eq(verdicts.checkName, checkName),
+        ne(verdicts.verdict, 'skipped'),
+        eq(assets.exposure, 'internet_facing'),
+        notExists(db.select({ one: sql`1` }).from(views.supportToPrimaryLinks)
+          .where(eq(views.supportToPrimaryLinks.supportingAssetId, verdicts.supportingAssetId))),
+      ))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
+      .as('latest_unlinked_verdict');
+    const [rows, [counted]] = await Promise.all([
+      db
+        .select({
+          supportingAssetId: latest.supportingAssetId,
+          name: assets.name,
+          derivedName: assets.derivedName,
+          verdict: latest.verdict,
+          checkedAt: latest.checkedAt,
+        })
+        .from(latest)
+        .innerJoin(assets, eq(assets.id, latest.supportingAssetId))
+        .orderBy(sql`${latest.verdict} = 'failed' desc`, ...orderByFolded(assets.displayNameFolded, assets.displayName, false), asc(latest.supportingAssetId))
+        .limit(limit),
+      db.select({ total: count() }).from(latest),
+    ]);
+    return {
+      rows: rows.map((row) => ({ ...row, verdict: row.verdict === 'skipped' ? null : row.verdict })),
+      total: counted?.total ?? 0,
+    };
+  },
+
+  /** The scope's resolved posture of the capabilities given by catalogue id, with their name. */
+  findCapabilityPosturesByExternalIds: async (
+    { db, views }, externalIds: ReadonlyArray<string>, tenantId: string, organizationId: string,
+  ) => {
+    if (externalIds.length === 0) {
+      return [];
+    }
+    const capabilities = await db
+      .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+      .from(views.controlCapabilities)
+      .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
+    if (capabilities.length === 0) {
+      return [];
+    }
+    const capabilityIds = capabilities.map((row) => row.id);
+    const [assessments, overrides] = await Promise.all([
+      db
+        .select({
+          capabilityId: views.controlCapabilityAssessments.capabilityId,
+          strengthRung: views.controlCapabilityAssessments.strengthRung,
+          coverageBucket: views.controlCapabilityAssessments.coverageBucket,
+        })
+        .from(views.controlCapabilityAssessments)
+        .where(and(inArray(views.controlCapabilityAssessments.capabilityId, capabilityIds), eq(views.controlCapabilityAssessments.tenantId, tenantId))),
+      db
+        .select({
+          capabilityId: views.controlCapabilityScopeOverrides.capabilityId,
+          strengthRung: views.controlCapabilityScopeOverrides.strengthRung,
+          coverageBucket: views.controlCapabilityScopeOverrides.coverageBucket,
+        })
+        .from(views.controlCapabilityScopeOverrides)
+        .where(and(
+          inArray(views.controlCapabilityScopeOverrides.capabilityId, capabilityIds),
+          eq(views.controlCapabilityScopeOverrides.organizationId, organizationId),
+        )),
+    ]);
+    const assessmentOf = new Map(assessments.map((row) => [row.capabilityId, row]));
+    const overrideOf = new Map(overrides.map((row) => [row.capabilityId, row]));
+    return capabilities.map((capability) => ({
+      ...capability,
+      ...resolveScopePosture(assessmentOf.get(capability.id), overrideOf.get(capability.id)),
+    }));
   },
 
   /** The sensitivity lifetime of each primary asset of the scenario, null where none is set. */
