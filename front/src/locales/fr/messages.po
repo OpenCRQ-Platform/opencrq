@@ -7052,9 +7052,6 @@ msgstr "Technique d'accès initial"
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
 
-msgid "Inject"
-msgstr "Inject"
-
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
 
@@ -9644,6 +9641,12 @@ msgstr "Les exécutions plus anciennes ne sont pas conservées."
 msgid "Older than the ALE"
 msgstr "Antérieur à l'ALE"
 
+msgid "Older than the ALE, computed on {computedOn}"
+msgstr "Antérieur à l’ALE, calculé le {computedOn}"
+
+msgid "Older than the ALE: priced before the scenario's latest simulation."
+msgstr "Antérieur à l’ALE : chiffré avant la dernière simulation du scénario."
+
 msgid "Ollama"
 msgstr "Ollama"
 
@@ -9874,6 +9877,9 @@ msgstr "OpenAEV a vu le contrôle {control} tenir dans {heldTests} des {tests} t
 
 msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
 msgstr "OpenAEV a vu le contrôle {control} tenir dans {heldTests} des {tests} tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}."
+
+msgid "OpenAEV test id: {testId}"
+msgstr "Identifiant du test OpenAEV : {testId}"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV teste {control} sur cette technique, que {control} ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
@@ -13379,6 +13385,9 @@ msgstr "Termine les tunnels chiffrés d’accès distant"
 msgid "Test"
 msgstr "Test"
 
+msgid "Test in OpenAEV, link unavailable"
+msgstr "Test dans OpenAEV, lien indisponible"
+
 msgid "Test of {testedOn}"
 msgstr "Test du {testedOn}"
 
@@ -15717,6 +15726,9 @@ msgstr "ce qu'ils retiennent"
 
 msgid "what they hold back, so {figure} out of 100 get through"
 msgstr "ce qu'ils retiennent, soit {figure} sur 100 qui passent"
+
+msgid "What this framing answers"
+msgstr "Ce à quoi répond ce cadrage"
 
 msgid "What this plan sets out to obtain, and why now."
 msgstr "Ce que ce plan cherche à obtenir, et pourquoi maintenant."

@@ -7052,9 +7052,6 @@ msgstr "Initial access technique"
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Initial import from the OpenCTI Live Stream"
 
-msgid "Inject"
-msgstr "Inject"
-
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 
@@ -9644,6 +9641,12 @@ msgstr "Older runs are not kept."
 msgid "Older than the ALE"
 msgstr "Older than the ALE"
 
+msgid "Older than the ALE, computed on {computedOn}"
+msgstr "Older than the ALE, computed on {computedOn}"
+
+msgid "Older than the ALE: priced before the scenario's latest simulation."
+msgstr "Older than the ALE: priced before the scenario's latest simulation."
+
 msgid "Ollama"
 msgstr "Ollama"
 
@@ -9874,6 +9877,9 @@ msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, at least
 
 msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
 msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
+
+msgid "OpenAEV test id: {testId}"
+msgstr "OpenAEV test id: {testId}"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
@@ -13379,6 +13385,9 @@ msgstr "Terminates encrypted remote access tunnels"
 msgid "Test"
 msgstr "Test"
 
+msgid "Test in OpenAEV, link unavailable"
+msgstr "Test in OpenAEV, link unavailable"
+
 msgid "Test of {testedOn}"
 msgstr "Test of {testedOn}"
 
@@ -15717,6 +15726,9 @@ msgstr "what they hold back"
 
 msgid "what they hold back, so {figure} out of 100 get through"
 msgstr "what they hold back, so {figure} out of 100 get through"
+
+msgid "What this framing answers"
+msgstr "What this framing answers"
 
 msgid "What this plan sets out to obtain, and why now."
 msgstr "What this plan sets out to obtain, and why now."
