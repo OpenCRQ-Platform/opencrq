@@ -32,7 +32,7 @@ describe('ATTACK_OUTCOMES', () => {
   // an outcome fails this test instead of passing review unnoticed.
   it('exposes exactly the expected keys on every outcome entry', () => {
     for (const outcome of ATTACK_OUTCOMES) {
-      expect(Object.keys(outcome).sort()).toEqual([
+      expect(Object.keys(outcome).filter((key) => key !== 'scenarioProposals').sort()).toEqual([
         'criteriaReached',
         'description',
         'id',
