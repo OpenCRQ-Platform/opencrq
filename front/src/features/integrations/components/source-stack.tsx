@@ -1,10 +1,11 @@
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { ProductMark, productName } from '../../xtm/xtm-counterparts';
 import { getConnectorIconBySource, getConnectorNameBySource } from './connectors-list';
 
 interface SourceStackProps {
-  /** The reporting connectors' own slugs; empty for an asset or finding set by a person. */
+  /** The reporting connectors' own slugs, or `xtmone`; empty for an asset or finding set by a person. */
   sources: ReadonlyArray<string>,
   className?: string,
 }
@@ -28,8 +29,9 @@ export const SourceStack: FunctionComponent<SourceStackProps> = ({ sources: repo
   return (
     <div className={`flex items-center ${className ?? ''}`}>
       {sources.map((source, index) => {
-        const name = getConnectorNameBySource(source) ?? source;
-        const icon = getConnectorIconBySource(source);
+        const xtmOne = source === 'xtmone';
+        const name = xtmOne ? productName('xtmone') : getConnectorNameBySource(source) ?? source;
+        const icon = xtmOne ? null : getConnectorIconBySource(source);
         return (
           <span
             key={source}
@@ -37,13 +39,18 @@ export const SourceStack: FunctionComponent<SourceStackProps> = ({ sources: repo
             className="relative -ml-1.5 flex first:ml-0"
             style={{ zIndex: sources.length - index }}
           >
-            {icon === null
+            {xtmOne && (
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-elevation-default ring-2 ring-[var(--bg-elevation-default)]">
+                <ProductMark product="xtmone" size={12} />
+              </span>
+            )}
+            {!xtmOne && (icon === null
               ? (
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-elevation-highlight text-[10px] ring-2 ring-[var(--bg-elevation-default)]">
                   {name.slice(0, 1).toUpperCase()}
                 </span>
               )
-              : <img src={icon} alt={name} className="h-5 w-5 rounded-full bg-elevation-default object-contain ring-2 ring-[var(--bg-elevation-default)]" />}
+              : <img src={icon} alt={name} className="h-5 w-5 rounded-full bg-elevation-default object-contain ring-2 ring-[var(--bg-elevation-default)]" />)}
           </span>
         );
       })}

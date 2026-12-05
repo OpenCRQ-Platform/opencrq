@@ -208,4 +208,12 @@ export const suppliersRepository = defineRepository({
       .where(inArray(views.threatAnalyses.stixId, [...new Set(stixIds)]));
     return new Map(rows.map((row) => [row.stixId, row.id]));
   },
+  findMemberNamesByXtmSubjects: async ({ db, views }, xtmSubjects: ReadonlyArray<string>) => {
+    if (xtmSubjects.length === 0) {
+      return new Map<string, string>();
+    }
+    const rows = await db.select({ xtmSubject: views.users.xtmSubject, name: views.users.name, email: views.users.email }).from(views.users)
+      .where(inArray(views.users.xtmSubject, [...new Set(xtmSubjects)]));
+    return new Map(rows.flatMap((row) => (row.xtmSubject === null ? [] : [[row.xtmSubject, row.name ?? row.email] as const])));
+  },
 });

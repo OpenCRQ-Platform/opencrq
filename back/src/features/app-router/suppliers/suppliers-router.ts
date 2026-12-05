@@ -14,8 +14,10 @@ import type { TenantProcedure } from '../app-router-router';
 import { config } from '../../../config';
 import { router } from '../../../trpc';
 import { withBadRequestOn } from '../structured-error-conflict';
-import { readerAuthorization } from '../xtm/xtm-router';
+import { getXtmOneSettings } from '../../xtm-one/xtm-one-config';
+import { readerAuthorization, xtmOneReaderHeaders } from '../xtm/xtm-router';
 import { readSupplierReports } from './opencti-reports';
+import { readSupplierCtemCases } from './xtm-one-cases';
 
 const STIX_ID_MAX_LENGTH = 256;
 
@@ -137,5 +139,48 @@ export const suppliersRouter = (procedure: TenantProcedure, db: DrizzleDB) => ro
       }
       // As the reader, whatever the tenant's threat visibility: a report is read for them alone.
       return readSupplierReports(config().connectors?.opencti?.[tenantId], readerAuthorization(db, user), organizationStixId);
+    }),
+  // bounded-by: the supplier's endpoints, one XTM One read per distinct name
+  getSupplierCtemCases: procedure
+    // XTM One's answer, which no table write here moves.
+    .meta({ reads: [] })
+    .input(z.object({ supplierId: z.uuid() }))
+    .output(z.discriminatedUnion('available', [
+      z.object({
+        available: z.literal(true),
+        cases: z.array(z.object({
+          id: z.string(),
+          title: z.string(),
+          state: z.string(),
+          priority: z.string().nullable(),
+          ownerName: z.string().nullable(),
+          openedAt: z.string().nullable(),
+          url: z.string(),
+          endpointIds: z.array(z.uuid()),
+        })),
+        truncated: z.boolean(),
+      }),
+      z.object({ available: z.literal(false) }),
+    ]))
+    .query(async ({ input, ctx: { services, origin, user } }) => {
+      requireTenantId(origin);
+      const scoped = services.withOrigin(origin).suppliers;
+      const endpoints = (await scoped.getSupplierEndpoints(input.supplierId)).map((endpoint) => ({
+        id: endpoint.id,
+        names: [...new Set([endpoint.name, endpoint.derivedName].flatMap((name) => (name === null || name.trim() === '' ? [] : [name])))],
+      }));
+      if (endpoints.every((endpoint) => endpoint.names.length === 0)) {
+        return { available: true as const, cases: [], truncated: false };
+      }
+      // As the reader: XTM One shows each person their own cases.
+      const read = await readSupplierCtemCases(getXtmOneSettings()?.url ?? null, xtmOneReaderHeaders(db, user), endpoints);
+      if (!read.available) {
+        return read;
+      }
+      const owners = await scoped.getMemberNamesByXtmSubjects(read.cases.flatMap((found) => (found.ownerUserId === null ? [] : [found.ownerUserId])));
+      return {
+        ...read,
+        cases: read.cases.map(({ ownerUserId, ...found }) => ({ ...found, ownerName: ownerUserId === null ? null : owners[ownerUserId] ?? null })),
+      };
     }),
 });

@@ -259,6 +259,10 @@ msgstr "{0, plural, one {dernier bilan de # périmètre} other {derniers bilans 
 msgid "{0, plural, one {Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.} other {Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.}}"
 msgstr "{0, plural, one {Mesuré : le seul actif testé ne négocie pas d’échange de clés hybride post-quantique.} other {Mesuré : aucun des # actifs testés ne négocie d’échange de clés hybride post-quantique.}}"
 
+#. placeholder {0}: openCtemCaseCount ?? 0
+msgid "{0, plural, one {Open CTEM case in XTM One} other {Open CTEM cases in XTM One}}"
+msgstr "{0, plural, one {Cas CTEM ouvert dans XTM One} other {Cas CTEM ouverts dans XTM One}}"
+
 #. placeholder {0}: kpis.activeCount
 msgid "{0, plural, one {out of # active plan} other {out of # active plans}}"
 msgstr "{0, plural, one {sur # plan actif} other {sur # plans actifs}}"
@@ -2678,6 +2682,10 @@ msgstr "Analytique et données"
 msgid "Analyze new bundle"
 msgstr "Analyser un nouveau bundle"
 
+msgctxt "XTM One CTEM case state"
+msgid "Analyzing"
+msgstr "En analyse"
+
 msgid "Analyzing…"
 msgstr "Analyse en cours…"
 
@@ -3704,6 +3712,13 @@ msgstr "Porte les données, exposition inconnue"
 msgid "Carries the data, not internet-facing"
 msgstr "Porte les données, non exposé sur Internet"
 
+msgid "Case"
+msgstr "Cas"
+
+msgctxt "XTM One source link"
+msgid "Case"
+msgstr "Cas"
+
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Insensible à la casse. Un motif avec jokers doit correspondre au nom entier."
 
@@ -4584,6 +4599,10 @@ msgctxt "severity of findings, in a sentence"
 msgid "critical"
 msgstr "critiques"
 
+msgid "Critical"
+msgstr "Critique"
+
+msgctxt "XTM One CTEM case priority"
 msgid "Critical"
 msgstr "Critique"
 
@@ -6635,6 +6654,10 @@ msgstr "élevés"
 msgid "High"
 msgstr "Élevé"
 
+msgctxt "XTM One CTEM case priority"
+msgid "High"
+msgstr "Haute"
+
 msgid "High assets"
 msgstr "Actifs élevés"
 
@@ -7701,6 +7724,10 @@ msgstr "faibles"
 msgid "Low"
 msgstr "Faible"
 
+msgctxt "XTM One CTEM case priority"
+msgid "Low"
+msgstr "Basse"
+
 msgid "Low confidence"
 msgstr "Confiance faible"
 
@@ -8040,6 +8067,10 @@ msgstr "moyens"
 msgid "Medium"
 msgstr "Moyen"
 
+msgctxt "XTM One CTEM case priority"
+msgid "Medium"
+msgstr "Moyenne"
+
 msgid "Medium confidence"
 msgstr "Confiance moyenne"
 
@@ -8111,6 +8142,10 @@ msgstr "Mauvaise configuration"
 
 msgid "Misconfigurations to fix first"
 msgstr "Mauvaises configurations à corriger en priorité"
+
+msgctxt "XTM One CTEM case state"
+msgid "Mitigated, watched"
+msgstr "Atténué, sous surveillance"
 
 msgid "Mitigation unavailable"
 msgstr "Mesure d'atténuation indisponible"
@@ -8379,6 +8414,10 @@ msgstr "Nouvelle"
 msgctxt "findings that arrived"
 msgid "New"
 msgstr "Nouveaux"
+
+msgctxt "XTM One CTEM case state"
+msgid "New"
+msgstr "Nouveau"
 
 msgid "New / month"
 msgstr "Nouveaux / mois"
@@ -9915,6 +9954,9 @@ msgstr "ouvertes par une vulnérabilité, ni bloquées ni détectées"
 msgid "opened by a vulnerability, never tested here"
 msgstr "ouvertes par une vulnérabilité, jamais testées ici"
 
+msgid "Opened on"
+msgstr "Ouvert le"
+
 msgid "Opens the evidence behind this threat's score"
 msgstr "Ouvre les preuves derrière le score de cette menace"
 
@@ -11111,6 +11153,10 @@ msgstr "Recharger"
 msgid "Reload the page"
 msgstr "Recharger la page"
 
+msgctxt "XTM One CTEM case state"
+msgid "Remediating"
+msgstr "En remédiation"
+
 msgid "Remediation"
 msgstr "Remédiation"
 
@@ -11274,6 +11320,10 @@ msgstr "Résistance, ce qui reste"
 msgid "Resolved"
 msgstr "Résolu"
 
+msgctxt "XTM One CTEM case state"
+msgid "Resolved"
+msgstr "Résolu"
+
 msgid "Resolves domain names to addresses"
 msgstr "Résout les noms de domaine en adresses"
 
@@ -11395,6 +11445,10 @@ msgstr "Révoqué"
 msgid "Risk (Sankey)"
 msgstr "Risque (Sankey)"
 
+msgid "Risk accepted"
+msgstr "Risque accepté"
+
+msgctxt "XTM One CTEM case state"
 msgid "Risk accepted"
 msgstr "Risque accepté"
 
@@ -14213,9 +14267,6 @@ msgstr "Le pire finding, <0>{worstScore}</0>, relevé par sa largeur sur <1>{aff
 msgid "The worst finding's score, raised when the vulnerability reaches other assets at a close level. Capped at 100."
 msgstr "Le score du pire finding, relevé quand la vulnérabilité touche d'autres actifs à un niveau proche. Plafonné à 100."
 
-msgid "The XTM One CTEM cases opened on this supplier's endpoints will show here."
-msgstr "Les cas CTEM XTM One ouverts sur les endpoints de ce fournisseur apparaîtront ici."
-
 msgid "The yearly cost this outcome is expected to carry, summed across every risk scenario naming it."
 msgstr "Le coût annuel que cette issue d'attaque devrait porter, additionné sur chaque scénario de risque qui la désigne."
 
@@ -14563,6 +14614,9 @@ msgstr "L'état de ce flux n'a pas pu être lu."
 
 msgid "This supplier has been deleted or is no longer accessible."
 msgstr "Ce fournisseur a été supprimé ou n'est plus accessible."
+
+msgid "This supplier has no endpoint yet: XTM One's cases are found by the endpoints they name."
+msgstr "Ce fournisseur n'a pas encore d'endpoint : les cas XTM One se retrouvent par les endpoints qu'ils nomment."
 
 msgid "This supplier is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
 msgstr "Ce fournisseur n'est associé à aucune organisation du renseignement sur la menace. Modifiez-le et choisissez son organisation dans Organisation du renseignement sur la menace pour voir les menaces qui le ciblent et les rapports qui le citent."
@@ -15299,6 +15353,10 @@ msgstr "V {value}"
 msgid "V(scenario)"
 msgstr "V(scénario)"
 
+msgctxt "XTM One CTEM case state"
+msgid "Validating"
+msgstr "En validation"
+
 msgid "Validation"
 msgstr "Validation"
 
@@ -15421,6 +15479,10 @@ msgstr "Attendu"
 
 msgid "Waiting"
 msgstr "Attente"
+
+msgctxt "XTM One CTEM case state"
+msgid "Waiting for a decision"
+msgstr "En attente de décision"
 
 msgid "Waiting for its scheduled time."
 msgstr "En attente de son heure planifiée."
@@ -15936,6 +15998,9 @@ msgstr "XTM One ne peut pas accorder l'Enterprise Edition à cette plateforme."
 msgid "XTM One could not be reached. Try again in a few minutes."
 msgstr "XTM One est injoignable. Réessayez dans quelques minutes."
 
+msgid "XTM One could not be read, so the CTEM cases on this supplier's endpoints are unknown. Try again later."
+msgstr "XTM One n'a pas pu être lu : les cas CTEM sur les endpoints de ce fournisseur sont inconnus. Réessayez plus tard."
+
 #. js-lingui-explicit-id
 msgid "XTM One could not email the invitation to {email}"
 msgstr "XTM One n'a pas pu envoyer l'invitation par e-mail à {email}"
@@ -15949,6 +16014,9 @@ msgstr "XTM One ne répond pas."
 msgid "XTM One does not pass on the Filigran license"
 msgstr "XTM One ne transmet pas la licence Filigran"
 
+msgid "XTM One holds more cases on these endpoints than this list shows. Open XTM One to see them all."
+msgstr "XTM One détient sur ces endpoints plus de cas que cette liste n'en montre. Ouvrez XTM One pour les voir tous."
+
 msgid "XTM One is unavailable"
 msgstr "XTM One est indisponible"
 
@@ -15957,6 +16025,9 @@ msgstr "Serveur MCP XTM One"
 
 msgid "XTM One reports Enterprise Edition without returning the Filigran license that proves it. The backend log gives the reason."
 msgstr "XTM One annonce l'Enterprise Edition sans transmettre la licence Filigran qui la prouve. Le journal du backend en donne la raison."
+
+msgid "XTM One shows you no CTEM case on this supplier's endpoints."
+msgstr "XTM One ne vous montre aucun cas CTEM sur les endpoints de ce fournisseur."
 
 msgid "Year"
 msgstr "Année"

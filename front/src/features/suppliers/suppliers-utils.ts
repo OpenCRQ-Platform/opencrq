@@ -91,8 +91,26 @@ export const longestSensitivityLifetime = (received: ReadonlyArray<{ sensitivity
 /** The levers list one row per scenario and measured control: a scenario counts once. */
 export const distinctScenarioCount = (scenarios: ReadonlyArray<{ id: string }>): number => new Set(scenarios.map(({ id }) => id)).size;
 
-/** The products a supplier's page reads: OpenAEV for its endpoints and their verdicts, OpenCTI once it is matched to an organization. */
-export const supplierSources = (endpointCount: number, openctiOrganizationStixId: string | null): Array<'openaev' | 'opencti'> => [
+/**
+ * The products a supplier's page reads: OpenAEV for its endpoints and their verdicts, OpenCTI once it
+ * is matched to an organization, XTM One once it holds a case on its endpoints.
+ */
+export const supplierSources = (
+  endpointCount: number,
+  openctiOrganizationStixId: string | null,
+  xtmOneCaseCount: number,
+): Array<'openaev' | 'opencti' | 'xtmone'> => [
   ...(endpointCount > 0 ? ['openaev' as const] : []),
   ...(openctiOrganizationStixId === null ? [] : ['opencti' as const]),
+  ...(xtmOneCaseCount > 0 ? ['xtmone' as const] : []),
 ];
+
+/** Each read asks XTM One once per endpoint name: the header and the tab share it rather than ask again on every mount or focus. */
+export const CTEM_CASES_STALE_TIME_MS = 60_000;
+
+/** XTM One's case states a case is still worked in. */
+const OPEN_CASE_STATES: ReadonlySet<string> = new Set(['new', 'analyzing', 'waiting_decision', 'remediating', 'validating']);
+
+export const isOpenCase = (state: string): boolean => OPEN_CASE_STATES.has(state);
+
+export const openCaseCount = (cases: ReadonlyArray<{ state: string }>): number => cases.filter((found) => isOpenCase(found.state)).length;

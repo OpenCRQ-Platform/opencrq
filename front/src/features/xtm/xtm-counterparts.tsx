@@ -108,7 +108,7 @@ const foundInk = (product: CounterpartProduct) => (product === 'xtmone' ? 'text-
  */
 export const EMBLEM_OUTLINE = 'var(--color-filigran-ia-primary)';
 
-const ProductMark: FunctionComponent<{ product: CounterpartProduct, size?: number, muted?: boolean }> = ({ product, size, muted }) => {
+export const ProductMark: FunctionComponent<{ product: CounterpartProduct, size?: number, muted?: boolean }> = ({ product, size, muted }) => {
   const px = size ?? 16;
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS mask value, not copy
   const mask = `url("${PRODUCT_MARKS[product]}") center / contain no-repeat`;
