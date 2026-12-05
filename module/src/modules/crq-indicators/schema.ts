@@ -460,6 +460,30 @@ export const crqCveWhatIfResults = pgTable('crq_cve_what_if_results', {
 defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
+ * A measured control's "fix every failing asset" lever on one run: the euros the run's own `ale_mean`
+ * drops by when every asset of the scenario its check failed passes, the untested ones held. Written
+ * by a run computing the control's levers, and only when the run counted a failing asset.
+ *
+ * `failing_assets` is the count the lever fixed, so a share of it per asset divides by the run's
+ * count and never by one read later.
+ */
+export const crqFailingFixWhatIfResults = pgTable('crq_failing_fix_what_if_results', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  controlId: uuid('control_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  failingAssets: integer('failing_assets').notNull(),
+  aleReductionMean: doublePrecision('ale_reduction_mean'),
+  aleReductionP10: doublePrecision('ale_reduction_p10'),
+  aleReductionP90: doublePrecision('ale_reduction_p90'),
+}, (table) => [
+  unique('crq_failing_fix_what_if_results_run_control_uniq').on(table.runId, table.controlId),
+  index('crq_failing_fix_what_if_results_control_idx').on(table.controlId),
+  check('crq_failing_fix_what_if_results_failing_ck', sql`${table.failingAssets} > 0`),
+]);
+
+defineSecurityPolicies(crqFailingFixWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
  * The distribution of one run's annual loss, one row per run, its `id` reusing the run's. The
  * losses are the quantiles at `probabilities`, paired by position, and the levels are stored with
  * them so a row reads alike whatever grid the engine samples on later.

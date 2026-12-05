@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countMeasuredAssets, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from './measured-coverage';
+import { countMeasuredAssets, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets, withFailingFixed } from './measured-coverage';
 import { testedEfficacy } from './tested-efficacy';
 
 describe('measuredCoverage', () => {
@@ -41,6 +41,14 @@ describe('measuredStrengthRung', () => {
   it('keeps the declared rung otherwise', () => {
     expect(measuredStrengthRung(countMeasuredAssets(['failed']), 'L0')).toBe('L0');
     expect(measuredStrengthRung(countMeasuredAssets(['passed']), 'L3')).toBe('L3');
+  });
+});
+
+describe('withFailingFixed', () => {
+  it('passes every failing asset and leaves the untested ones untested', () => {
+    const fixed = withFailingFixed(countMeasuredAssets(['passed', 'failed', 'failed', null]));
+    expect(fixed).toEqual({ assets: 4, passed: 3, failed: 0 });
+    expect(untestedAssets(fixed)).toBe(1);
   });
 });
 

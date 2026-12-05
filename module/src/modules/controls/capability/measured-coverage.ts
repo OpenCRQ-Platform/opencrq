@@ -32,6 +32,10 @@ export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict
 
 export const untestedAssets = (counts: MeasuredAssetCounts): number => counts.assets - counts.passed - counts.failed;
 
+/** The same assets with every failing one passing, which the control's "fix every failing asset" lever prices. */
+export const withFailingFixed = (counts: MeasuredAssetCounts): MeasuredAssetCounts =>
+  ({ assets: counts.assets, passed: counts.passed + counts.failed, failed: 0 });
+
 /**
  * A passing asset counts as protected and a failing one as not, whatever is declared, and an untested one
  * counts at the declared bucket's coefficient. With no asset to protect the control is absent.

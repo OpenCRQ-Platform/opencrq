@@ -261,6 +261,8 @@ export const declaredPreventEfficacy = (spec: AttackRunControlWorldSpec): number
 export interface ControlTarget {
   readonly strengthRung: StrengthRung,
   readonly coverageBucket: CoverageBucket,
+  /** Other verdicts for a measured control's assets than the run read, the bucket still reaching the untested ones. */
+  readonly measured?: MeasuredAssetCounts,
 }
 
 /**
@@ -269,7 +271,7 @@ export interface ControlTarget {
  * upgraded arm in silence.
  */
 export const targetStateAt = (columns: ControlWorldColumns, target: ControlTarget): AttackRunControlState => stateOf(
-  coverageAt(target.coverageBucket, columns.measured),
+  coverageAt(target.coverageBucket, target.measured ?? columns.measured),
   declaredStrength(target.strengthRung),
   declaredStrength(target.strengthRung),
   columns.phishingStage === undefined

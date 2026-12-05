@@ -23,6 +23,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, getExpectationTypeLabel } from '../../../utils';
 import { FindingStateActions } from './finding-state-actions';
+import { FixAssetGainsCard } from './fix-asset-gains-card';
 
 interface ObservedFindingPageProps {
   evidenceId: string,
@@ -262,6 +263,10 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
               </div>
             </CardField>
           </SectionCard>
+
+          {misconfigurationCheck !== null && (
+            <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} />
+          )}
 
           <SectionCard title={t`State evolution`}>
             <Text variant="content-compact" className="text-default-secondary">{t`Finding state over the last year`}</Text>

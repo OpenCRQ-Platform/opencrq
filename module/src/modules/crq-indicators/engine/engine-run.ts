@@ -20,6 +20,7 @@ import type { AttackPathShares } from './attack-paths-mix';
 import type { DoorEstate } from './attack-run-door';
 import type { DecryptLaterLoss } from './decrypt-later';
 import { newError } from '@app/utils';
+import { measuredStrengthRung, withFailingFixed } from '../../controls/capability/measured-coverage';
 import { buildObstacles } from './attack-run-obstacles';
 import { compileAttackRunLaw, phishingStageNameOf } from './attack-run-law';
 import { evaluateAttackRun, evaluateBaseline, evaluateWhatIf, forgoneExploitLeavesDoor, inTimeOf, prepareWorld, refreshWorld, setControlState } from './attack-run-evaluation';
@@ -252,6 +253,17 @@ export interface AttackRunControlValue {
   readonly levers: ReadonlyArray<AttackRunControlLever>,
 }
 
+/**
+ * A measured control's "fix every failing asset" lever: the run's own worlds with every asset its
+ * check failed passing, the untested ones held at the declared bucket.
+ */
+export interface AttackRunFailingFixValue {
+  readonly controlId: string,
+  /** The failing assets the lever fixes, which a share of it per asset divides by. */
+  readonly failingAssets: number,
+  readonly aleReduction: AttackRunSpread,
+}
+
 export interface AttackRunPlanValue {
   readonly planId: string,
   /** `ALE(declared) - ALE(the whole plan in place)`, world by world, on the run's own worlds. */
@@ -341,6 +353,8 @@ export interface EngineRunResult {
   readonly annualLoss: AnnualLossDistribution,
   readonly actors: ReadonlyArray<AttackRunActorResult>,
   readonly controlValues: ReadonlyArray<AttackRunControlValue>,
+  /** One per measured control of `controlValues` with a failing asset. */
+  readonly failingFixValues: ReadonlyArray<AttackRunFailingFixValue>,
   readonly planValues: ReadonlyArray<AttackRunPlanValue>,
   readonly basketDifferenceValues: ReadonlyArray<AttackRunBasketDifferenceValue>,
   /** One per basket `annualLossBaskets` names, in its order. */
@@ -672,6 +686,13 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
 
   const controlLevers = inputs.controls.map(offeredLevers);
   const leverPriced = inputs.controls.map((control) => whatIfs.leverControlIds === 'all' || whatIfs.leverControlIds.has(control.controlId));
+  const failingFixTargets = inputs.controls.map((control): ControlTarget | null => {
+    if (control.measured === undefined || control.measured.failed === 0) {
+      return null;
+    }
+    const fixed = withFailingFixed(control.measured);
+    return { strengthRung: measuredStrengthRung(fixed, control.strengthRung), coverageBucket: control.coverageBucket, measured: fixed };
+  });
 
   const lefSeries = new Float64Array(worldCount);
   const eventRates = eventRatesOf(worldCount);
@@ -683,6 +704,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
     coverage: new Float64Array(worldCount),
     deploy: new Float64Array(worldCount),
   }));
+  const failingFixSeries = failingFixTargets.map((target) => (target === null ? null : new Float64Array(worldCount)));
   /** The whole posture of one plan or basket, priced per world and summed over the mixture like `aleSeries`. */
   const planSeries = postures.map(() => new Float64Array(worldCount));
   const basketIndexById = new Map(baskets.map((basket, index) => [basket.basketId, plans.length + index]));
@@ -750,14 +772,19 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
         const columnsOf = columns.controls[controlIndex];
         /* Rebuilt with the control moved rather than moved in place: `setControlState` divides the
          * family products, and the saving is read against `baselineAle`, which the undivided ones gave. */
-        const savingAt = (lever: ControlLever): number => {
-          refreshWorld(actor.world, draw, { controlIndex, state: controlStateAt(columnsOf, lever) });
+        const savingAt = (state: AttackRunControlState): number => {
+          refreshWorld(actor.world, draw, { controlIndex, state });
           return baselineAle - scale * pricedFraction(evaluateWhatIf(actor.world).outcomes);
         };
         for (const dimension of controlLevers[controlIndex]) {
           if (!atCeiling(columnsOf, dimension)) {
-            leverSeries[controlIndex][dimension][world] += savingAt(LEVER_MOVE[dimension]);
+            leverSeries[controlIndex][dimension][world] += savingAt(controlStateAt(columnsOf, LEVER_MOVE[dimension]));
           }
+        }
+        const failingFix = failingFixTargets[controlIndex];
+        const failingFixSaving = failingFixSeries[controlIndex];
+        if (failingFix !== null && failingFixSaving !== null) {
+          failingFixSaving[world] += savingAt(targetStateAt(columnsOf, failingFix));
         }
         yield;
       }
@@ -967,6 +994,12 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
           levers: leversOf(controlIndex),
         }]
         : [])),
+      failingFixValues: inputs.controls.flatMap((control, controlIndex) => {
+        const series = failingFixSeries[controlIndex];
+        return leverPriced[controlIndex] && series !== null && control.measured !== undefined
+          ? [{ controlId: control.controlId, failingAssets: control.measured.failed, aleReduction: spreadOf(series) }]
+          : [];
+      }),
       planValues: plans.map((plan, planIndex) => ({
         planId: plan.planId,
         aleReduction: spreadOf(planSavingsOf(planIndex)),

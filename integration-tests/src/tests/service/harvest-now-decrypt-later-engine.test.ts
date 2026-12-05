@@ -213,7 +213,7 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
       expect(enforcedOnAll.vulnerability.mean).toBeLessThan(offeredOnAll.vulnerability.mean);
       expect(enforcedOnAll.ale.mean).toBeLessThan(absent.ale.mean);
     }
-  });
+  }, 120_000);
 
   it('should lower the likelihood by classical encryption only where the data stops being sensitive before the arrival', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });

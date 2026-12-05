@@ -384,6 +384,30 @@ describe('the decrypt-later step', () => {
     expect(levers.every((lever) => lever.aleReduction.mean > 0 && lever.zeroReason === null)).toBe(true);
   });
 
+  it('prices fixing every failing asset of a measured control as a run with those assets passing', () => {
+    const failing = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 1, failed: 2 } }]);
+    const fixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 3, failed: 0 } }]);
+
+    expect(failing.failingFixValues).toHaveLength(1);
+    const [lever] = failing.failingFixValues;
+    expect(lever.failingAssets).toBe(2);
+    expect(lever.aleReduction.mean).toBeGreaterThan(0);
+    expect(lever.aleReduction.mean).toBeCloseTo(failing.ale.mean - fixed.ale.mean, 6);
+    expect(fixed.failingFixValues).toEqual([]);
+  });
+
+  it('lifts a control declared absent to its first rung when the fix gives it its first passing asset', () => {
+    const failing = run([{ ...declared(postQuantum, 'L0', 'L0'), measured: { assets: 2, passed: 0, failed: 2 } }]);
+    const fixed = run([{ ...declared(postQuantum, 'L1', 'L0'), measured: { assets: 2, passed: 2, failed: 0 } }]);
+
+    expect(failing.failingFixValues[0].aleReduction.mean).toBeGreaterThan(0);
+    expect(failing.failingFixValues[0].aleReduction.mean).toBeCloseTo(failing.ale.mean - fixed.ale.mean, 6);
+  });
+
+  it('leaves a control with no measurement without the lever', () => {
+    expect(run([declared(postQuantum, 'L1', 'L1')]).failingFixValues).toEqual([]);
+  });
+
   it('lowers the likelihood by a classical link and never the loss, which those worlds no longer carry', () => {
     const none = run([], { harvestYear: 2026, sensitivityLifetimeYears: 5 });
     const encrypted = run([declared(classical, 'L3', 'L3')], { harvestYear: 2026, sensitivityLifetimeYears: 5 });
