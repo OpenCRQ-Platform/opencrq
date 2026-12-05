@@ -51,6 +51,13 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/contro
         linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'detection' }),
         label: t`Detection`,
       },
+      ...(capability.rendersUnusable.length > 0
+        ? [{
+          key: 'renders-unusable',
+          linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'renders-unusable' }),
+          label: t`Renders unusable`,
+        }]
+        : []),
       ...(isValidationVisible
         ? [{
           key: 'validation',

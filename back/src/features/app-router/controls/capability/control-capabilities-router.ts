@@ -15,6 +15,7 @@ import {
   IncompleteFirstDeclarationError,
   NoDerivedAssessmentError,
   STRENGTH_RUNGS,
+  UNUSABLE_DURATIONS,
 } from '@app/module';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -73,6 +74,13 @@ const EdgeSchema = z.object({
   state: z.enum(EFFECTIVE_EDGE_STATES),
   tactics: z.array(EdgeTacticSchema),
 });
+// A catalogue link that lets the attack take the data but leaves it unreadable for `unusableDuration`.
+const RendersUnusableSchema = z.object({
+  techniqueId: z.uuid(),
+  techniqueExternalId: z.string(),
+  techniqueName: z.string(),
+  unusableDuration: z.enum(UNUSABLE_DURATIONS),
+});
 const CrosswalkSchema = z.object({ framework: z.string(), externalId: z.string() });
 const SecurityPlatformFamilySchema = z.object({
   id: z.uuid(),
@@ -104,6 +112,7 @@ const CapabilityDetailSchema = CapabilitySchema.extend({
   crosswalk: z.array(CrosswalkSchema),
   securityPlatformFamilies: z.array(SecurityPlatformFamilySchema),
   protectedFamilies: z.array(z.enum(ASSET_CATEGORY_VALUES)),
+  rendersUnusable: z.array(RendersUnusableSchema),
 });
 
 // One control naming the technique, read from the technique's side. `inheritedFrom` is the parent

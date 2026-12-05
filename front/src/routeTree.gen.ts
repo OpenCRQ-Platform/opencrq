@@ -122,6 +122,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdDetec
 import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdEventsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/events'
 import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/overview'
 import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/prevention'
+import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable'
 import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios'
 import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/validation'
 import { Route as AuthTenantIdChar123OrganizationIdChar125DetailsDeclaredEstateIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/details/declared-estate/index'
@@ -1087,6 +1088,15 @@ const AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute =
     {
       id: '/prevention',
       path: '/prevention',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute =
+  AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRouteImport.update(
+    {
+      id: '/renders-unusable',
+      path: '/renders-unusable',
       getParentRoute: () =>
         AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRouteRoute,
     } as any,
@@ -2370,6 +2380,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/controls/$controlId/events': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdEventsRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/overview': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/prevention': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute
+  '/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/validation': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/activity': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdActivityRoute
@@ -2554,6 +2565,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/controls/$controlId/events': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdEventsRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/overview': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/prevention': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute
+  '/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/validation': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/activity': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdActivityRoute
@@ -2789,6 +2801,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/events': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdEventsRoute
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/overview': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRoute
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/prevention': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute
+  '/_auth/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/validation': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/activity': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdActivityRoute
@@ -3034,6 +3047,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/controls/$controlId/events'
     | '/$tenantId/{-$organizationId}/controls/$controlId/overview'
     | '/$tenantId/{-$organizationId}/controls/$controlId/prevention'
+    | '/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable'
     | '/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios'
     | '/$tenantId/{-$organizationId}/controls/$controlId/validation'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/activity'
@@ -3218,6 +3232,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/controls/$controlId/events'
     | '/$tenantId/{-$organizationId}/controls/$controlId/overview'
     | '/$tenantId/{-$organizationId}/controls/$controlId/prevention'
+    | '/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable'
     | '/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios'
     | '/$tenantId/{-$organizationId}/controls/$controlId/validation'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/activity'
@@ -3452,6 +3467,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/events'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/overview'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/prevention'
+    | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/validation'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/activity'
@@ -4368,6 +4384,13 @@ declare module '@tanstack/react-router' {
       path: '/prevention'
       fullPath: '/$tenantId/{-$organizationId}/controls/$controlId/prevention'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable': {
+      id: '/_auth/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable'
+      path: '/renders-unusable'
+      fullPath: '/$tenantId/{-$organizationId}/controls/$controlId/renders-unusable'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRouteRoute
     }
     '/_auth/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios': {
@@ -5428,6 +5451,7 @@ interface AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRouteRouteChi
   AuthTenantIdChar123OrganizationIdChar125ControlsControlIdEventsRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdEventsRoute
   AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRoute
   AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute
+  AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute
   AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute
   AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRoute
   AuthTenantIdChar123OrganizationIdChar125ControlsControlIdIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdIndexRoute
@@ -5443,6 +5467,8 @@ const AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRouteRouteChildre
       AuthTenantIdChar123OrganizationIdChar125ControlsControlIdOverviewRoute,
     AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute:
       AuthTenantIdChar123OrganizationIdChar125ControlsControlIdPreventionRoute,
+    AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute:
+      AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRendersUnusableRoute,
     AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute:
       AuthTenantIdChar123OrganizationIdChar125ControlsControlIdRiskScenariosRoute,
     AuthTenantIdChar123OrganizationIdChar125ControlsControlIdValidationRoute:

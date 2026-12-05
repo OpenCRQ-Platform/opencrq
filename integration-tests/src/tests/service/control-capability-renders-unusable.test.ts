@@ -74,6 +74,22 @@ describe('the renders-unusable edges of the catalogue', () => {
     expect(pqc!.edges).toEqual([]);
   });
 
+  it('should list a control\'s renders-unusable edges with their duration, classical and post-quantum alike', async () => {
+    const tls = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('TLS'));
+    const pqc = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('PQC'));
+    const ngfw = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('NGFW'));
+
+    expect(tls!.rendersUnusable).toContainEqual({
+      techniqueId: await techniqueIdOf('T1040'),
+      techniqueExternalId: 'T1040',
+      techniqueName: expect.any(String),
+      unusableDuration: 'classical',
+    });
+    expect(pqc!.rendersUnusable.length).toBeGreaterThan(0);
+    expect(new Set(pqc!.rendersUnusable.map((link) => link.unusableDuration))).toEqual(new Set(['beyond_quantum_horizon']));
+    expect(ngfw!.rendersUnusable).toEqual([]);
+  });
+
   it('should give the engine TLS and WIFI on sniffing, and the post-quantum control on nothing, however strong', async () => {
     const { organizationId } = await seedAttackRunScenario(services, adminOrigin, tenantId);
     await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(await capabilityIdOf('PQC'), 'L3', 'L3', null);
