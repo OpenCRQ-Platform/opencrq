@@ -8800,6 +8800,28 @@
                 "type": "null"
               }
             ]
+          },
+          "entryPath": {
+            "type": "string",
+            "enum": [
+              "any_initial_access",
+              "chosen_initial_access",
+              "already_inside",
+              "outside_perimeter"
+            ]
+          },
+          "initialAccessTechniqueExternalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "full_chain",
+              "access_assumed"
+            ]
           }
         },
         "required": [
@@ -8907,6 +8929,11 @@
           "riskScenarioId"
         ]
       }
+    },
+    {
+      "path": "riskScenarios.getEntryInitialAccessTechniques",
+      "type": "query",
+      "input": null
     },
     {
       "path": "riskScenarios.getEvidenceHealth",
@@ -9277,6 +9304,28 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "entryPath": {
+            "type": "string",
+            "enum": [
+              "any_initial_access",
+              "chosen_initial_access",
+              "already_inside",
+              "outside_perimeter"
+            ]
+          },
+          "initialAccessTechniqueExternalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "full_chain",
+              "access_assumed"
             ]
           }
         },

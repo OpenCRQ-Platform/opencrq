@@ -1,4 +1,4 @@
-import { attackOutcomes, CRITERION_INHERITANCES, THREAT_ENTITY_TYPES } from '@app/module';
+import { attackOutcomes, CRITERION_INHERITANCES, SCENARIO_PROPOSALS, scenarioProposalsOf, THREAT_ENTITY_TYPES } from '@app/module';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -72,9 +72,12 @@ export const attackOutcomesRouter = (procedure: TenantProcedure) => router({
       .attackOutcomes.getAttackOutcome(input.id) ?? null),
   // bounded-by: the attack-outcome catalogue, 7 outcomes seeded into every tenant
   getAttackOutcomes: procedure
-    .output(z.array(AttackOutcomesSchema.pick({ id: true, name: true, description: true })))
-    .query(({ ctx: { services, origin } }) => services.withOrigin(origin)
-      .attackOutcomes.getAttackOutcomes()),
+    .output(z.array(AttackOutcomesSchema.pick({ id: true, name: true, description: true }).extend({
+      /** What a scenario of this outcome is offered to choose beyond the defaults when it is created. */
+      scenarioProposals: z.array(z.enum(SCENARIO_PROPOSALS)),
+    })))
+    .query(async ({ ctx: { services, origin } }) => (await services.withOrigin(origin).attackOutcomes.getAttackOutcomes())
+      .map((outcome) => ({ ...outcome, scenarioProposals: [...scenarioProposalsOf(origin.tenantId, outcome.id)] }))),
   // `organizationId` is part of the key, not an ambient concern: the weight is a share of the
   // attacker mixture admitted against THAT organization's country and sector.
   getMitreTechniquesForOutcome: procedure
