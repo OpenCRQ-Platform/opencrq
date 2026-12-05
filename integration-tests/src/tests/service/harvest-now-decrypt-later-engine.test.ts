@@ -23,8 +23,8 @@ import { createTestServices, repositoryContextOf, truncateAllTables } from '../.
 const services = createTestServices(db);
 
 /**
- * Harvest now, decrypt later on a real tenant: the four crown jewels hold the customer records under
- * an unqualified link, and both admitted actors carry the outcome's harvest techniques.
+ * Harvest now, decrypt later on a real tenant: the four crown jewels transmit the customer records,
+ * and both admitted actors carry the outcome's harvest techniques.
  */
 describe('the harvest now, decrypt later outcome on a real tenant', () => {
   let adminOrigin: EventOrigin;
@@ -48,6 +48,7 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     adminOrigin = setup.origin;
     tenantId = setup.tenantId;
     scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, { attackOutcome: AttackOutcome_HarvestNowDecryptLater });
+    await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
     // The outcome counter scores no harvest yet, so the actors are admitted by a judged probability.
     const analyses = await db.select({ id: threatAnalyses.id }).from(threatAnalyses).where(eq(threatAnalyses.tenantId, tenantId));
     await db.insert(threatAnalysisOutcomeProbabilities).values(analyses.map(({ id }) => ({
@@ -71,6 +72,9 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
   });
 
   it('should harvest only the assets that transmit or store the scenario data', async () => {
+    await db.update(supportToPrimaryLinks).set({ roles: ['unknown'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    expect((await run()).vulnerability.mean).toBe(0);
+
     await db.update(supportToPrimaryLinks).set({ roles: ['processes'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
     const processing = await run();
     expect(processing.vulnerability.mean).toBe(0);

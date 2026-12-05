@@ -565,7 +565,7 @@ gathered data; the direct chain equals the long one. The step:
   around the door (`stepTechniques`, `pathFamilies`); its noise is the loudest of each technique's own
   tactics;
 - plays only on the groups the scenario matches, and for this outcome a matched asset is one linked to
-  a primary asset of the scenario as `transmits`, `stores` or `unknown` (`HARVEST_TARGET_LINK_ROLES`,
+  a primary asset of the scenario as `transmits` or `stores`, never `unknown` alone (`HARVEST_TARGET_LINK_ROLES`,
   read by the scenario group counts and the CVE claims alike): an intruder reading data in clear is
   Espionage, so only what transmits or stores the data is a harvest target. A scenario with none names
   `harvest` among its unplayable obstacles;

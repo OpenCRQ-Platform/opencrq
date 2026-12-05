@@ -55,10 +55,10 @@ export const harvestEntryOf = (
 };
 
 /**
- * The supporting assets a harvest records the scenario's data on: those transmitting or storing it,
- * and those whose link names no role, which could do either.
+ * The supporting assets a harvest records the scenario's data on: those transmitting it, then those
+ * storing it. A link naming no role is no target, so an unqualified dependency is never harvested.
  */
-export const HARVEST_TARGET_LINK_ROLES: ReadonlyArray<SupportToPrimaryLinkRole> = ['transmits', 'stores', 'unknown'];
+export const HARVEST_TARGET_LINK_ROLES: ReadonlyArray<SupportToPrimaryLinkRole> = ['transmits', 'stores'];
 
 /**
  * How long the scenario's data stays sensitive: the longest lifetime of its primary assets, and forever
