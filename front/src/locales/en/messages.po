@@ -239,9 +239,9 @@ msgstr "{0, plural, one {carries} other {carry}}"
 msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
 msgstr "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
 
-#. placeholder {0}: fixedCount(levers.lever, ownFailed)
-msgid "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
-msgstr "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+#. placeholder {0}: lever.failingAssets
+msgid "{0, plural, one {Fixing the failing asset: {total}. Every row is a misconfiguration of that one asset, which one fix covers.} other {Fixing all # failing assets: {total}. Each fix is about 1/# of that, and the shares do not add up exactly.}}"
+msgstr "{0, plural, one {Fixing the failing asset: {total}. Every row is a misconfiguration of that one asset, which one fix covers.} other {Fixing all # failing assets: {total}. Each fix is about 1/# of that, and the shares do not add up exactly.}}"
 
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
@@ -254,6 +254,10 @@ msgstr "{0, plural, one {In # harvest scenario} other {In # harvest scenarios}}"
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
+
+#. placeholder {0}: tests.tested
+msgid "{0, plural, one {Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.} other {Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.}}"
+msgstr "{0, plural, one {Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.} other {Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.}}"
 
 #. placeholder {0}: kpis.activeCount
 msgid "{0, plural, one {out of # active plan} other {out of # active plans}}"
@@ -308,8 +312,8 @@ msgid "{0, plural, one {The other one counts for less than one asset.} other {Th
 msgstr "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 
 #. placeholder {0}: gain.failingAssets
-msgid "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
-msgstr "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
+msgid "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {≈1/# of {total}}}"
+msgstr "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {≈1/# of {total}}}"
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
@@ -710,6 +714,9 @@ msgstr "{daysLeft, plural, one {{until} (# day left)} other {{until} (# days lef
 msgid "{declared} of {total} kinds declared"
 msgstr "{declared} of {total} kinds declared"
 
+msgid "{declared}% protected, the declared coverage"
+msgstr "{declared}% protected, the declared coverage"
+
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 
@@ -770,11 +777,11 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
-msgid "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: 1 of its # endpoints failing {controlName}.}}"
-msgstr "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: 1 of its # endpoints failing {controlName}.}}"
+msgid "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
+msgstr "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 
-msgid "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
-msgstr "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
+msgid "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
+msgstr "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
 
 msgid "{familyCount} independent families"
 msgstr "{familyCount} independent families"
@@ -796,6 +803,9 @@ msgstr "{findings, plural, one {finding} other {findings}}"
 
 msgid "{firstValue} and {secondValue}"
 msgstr "{firstValue} and {secondValue}"
+
+msgid "{fixed, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+msgstr "{fixed, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 
 msgid "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
 msgstr "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
@@ -1176,6 +1186,9 @@ msgstr "{outcome} on {resource}"
 msgid "{outcomeName} on {joinedAssets}"
 msgstr "{outcomeName} on {joinedAssets}"
 
+msgid "{outcomeName} on {joinedAssets}, {framingName}"
+msgstr "{outcomeName} on {joinedAssets}, {framingName}"
+
 #. js-lingui-explicit-id
 msgid "{outsideCount} outside tolerance"
 msgstr "{outsideCount} outside tolerance"
@@ -1191,6 +1204,9 @@ msgstr "{overrideCount, plural, one {# technique you linked or unlinked on detec
 
 msgid "{overrideCount, plural, one {# technique you linked or unlinked on prevention is discarded and the catalogue recommendations apply again. Detection is left untouched. This cannot be undone.} other {# techniques you linked or unlinked on prevention are discarded and the catalogue recommendations apply again. Detection is left untouched. This cannot be undone.}}"
 msgstr "{overrideCount, plural, one {# technique you linked or unlinked on prevention is discarded and the catalogue recommendations apply again. Detection is left untouched. This cannot be undone.} other {# techniques you linked or unlinked on prevention are discarded and the catalogue recommendations apply again. Detection is left untouched. This cannot be undone.}}"
+
+msgid "{own} of your own, {endpoints}"
+msgstr "{own} of your own, {endpoints}"
 
 msgid "{ownThreats, plural, one {Disabling removes its # threat from this tenant.} other {Disabling removes its # threats from this tenant.}}"
 msgstr "{ownThreats, plural, one {Disabling removes its # threat from this tenant.} other {Disabling removes its # threats from this tenant.}}"
@@ -1415,6 +1431,9 @@ msgstr "{summary} {sentence} {source}."
 
 msgid "{summary} {sentence} {source}. Inherited from the tenant."
 msgstr "{summary} {sentence} {source}. Inherited from the tenant."
+
+msgid "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
+msgstr "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
 
 msgid "{supporting} supports {supported}"
 msgstr "{supporting} supports {supported}"
@@ -2062,6 +2081,9 @@ msgstr "A technique out of category stays visible but never counts in the tiles.
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
 
+msgid "A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached."
+msgstr "A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached."
+
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 
@@ -2142,11 +2164,18 @@ msgstr "About this schedule"
 msgid "About this source"
 msgstr "About this source"
 
+msgctxt "post-quantum cryptography rung"
+msgid "Absent"
+msgstr "Absent"
+
 msgid "Absorbed an ask"
 msgstr "Absorbed an ask"
 
 msgid "Absorbed ask"
 msgstr "Absorbed ask"
+
+msgid "access assumed"
+msgstr "access assumed"
 
 msgid "Access control, HVAC or other building system"
 msgstr "Access control, HVAC or other building system"
@@ -2710,6 +2739,12 @@ msgstr "Answering no closes the band below."
 msgid "Answers"
 msgstr "Answers"
 
+msgid "Answers “how likely is an adversary to capture our traffic, then decrypt it?”. The capture of the traffic is attacked like any step, then the data is decrypted later."
+msgstr "Answers “how likely is an adversary to capture our traffic, then decrypt it?”. The capture of the traffic is attacked like any step, then the data is decrypted later."
+
+msgid "Answers “if our traffic is recorded, what is exposed?”. The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency starts from the suggested one and is yours to set."
+msgstr "Answers “if our traffic is recorded, what is exposed?”. The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency starts from the suggested one and is yours to set."
+
 msgid "Answers an ask absorbed by this run."
 msgstr "Answers an ask absorbed by this run."
 
@@ -2971,6 +3006,9 @@ msgstr "Assets added"
 
 msgid "Assets are mapped on the risk scope"
 msgstr "Assets are mapped on the risk scope"
+
+msgid "Assets carrying the data"
+msgstr "Assets carrying the data"
 
 msgid "Assets created"
 msgstr "Assets created"
@@ -4784,6 +4822,9 @@ msgstr "declared Very High"
 msgid "declared zero"
 msgstr "declared zero"
 
+msgid "Declared: {declaredStrength}, {declared}% coverage."
+msgstr "Declared: {declaredStrength}, {declared}% coverage."
+
 msgid "Decrypted while still sensitive"
 msgstr "Decrypted while still sensitive"
 
@@ -5185,6 +5226,9 @@ msgstr "Each control is worth an efficacy: a catalogue base, times its declared 
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 
+msgid "Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly."
+msgstr "Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly."
+
 msgid "Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each."
 msgstr "Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each."
 
@@ -5407,6 +5451,9 @@ msgstr "Endpoint"
 msgid "Endpoint detection and response: agent on hosts"
 msgstr "Endpoint detection and response: agent on hosts"
 
+msgid "Endpoint of {supplierNames}"
+msgstr "Endpoint of {supplierNames}"
+
 msgid "Endpoint URL"
 msgstr "Endpoint URL"
 
@@ -5493,6 +5540,9 @@ msgstr "Entity type"
 
 msgid "Entry path"
 msgstr "Entry path"
+
+msgid "Entry path: {entryPath}"
+msgstr "Entry path: {entryPath}"
 
 msgid "EPSS"
 msgstr "EPSS"
@@ -6225,6 +6275,9 @@ msgstr "Frameworks to sync"
 msgid "Framing"
 msgstr "Framing"
 
+msgid "Framing: {framing}"
+msgstr "Framing: {framing}"
+
 msgid "French"
 msgstr "French"
 
@@ -6266,6 +6319,9 @@ msgstr "From your detection until containment: the attacker can no longer progre
 
 msgid "Full"
 msgstr "Full"
+
+msgid "full chain"
+msgstr "full chain"
 
 msgid "Full name"
 msgstr "Full name"
@@ -6691,6 +6747,15 @@ msgstr "Human identity"
 
 msgid "Human-machine interface that operators use to run a process"
 msgstr "Human-machine interface that operators use to run a process"
+
+msgid "Hybrid enforced"
+msgstr "Hybrid enforced"
+
+msgid "Hybrid offered"
+msgstr "Hybrid offered"
+
+msgid "Hybrid offered, and exported backups protected"
+msgstr "Hybrid offered, and exported backups protected"
 
 msgid "hypervisor"
 msgstr "hypervisor"
@@ -7858,6 +7923,15 @@ msgstr "Measured over every asset of the tenant. The choice of a whole company, 
 msgid "Measured over the assets mapped below. The choice of a subsidiary or of a unit running its own estate."
 msgstr "Measured over the assets mapped below. The choice of a subsidiary or of a unit running its own estate."
 
+msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
+msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
+
+msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count only for the untested assets ({untested})."
+msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count only for the untested assets ({untested})."
+
+msgid "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
+msgstr "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
+
 msgid "Media device"
 msgstr "Media device"
 
@@ -8313,6 +8387,9 @@ msgstr "No assessment yet."
 msgid "No asset carries an applicable finding of this vulnerability in this scope."
 msgstr "No asset carries an applicable finding of this vulnerability in this scope."
 
+msgid "No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them."
+msgstr "No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them."
+
 msgid "No asset in this scope"
 msgstr "No asset in this scope"
 
@@ -8687,6 +8764,9 @@ msgstr "No new notifications"
 
 msgid "No one found"
 msgstr "No one found"
+
+msgid "No OpenAEV test has reached one of your assets yet."
+msgstr "No OpenAEV test has reached one of your assets yet."
 
 msgid "No OpenCRQ Posture recorded over this period."
 msgstr "No OpenCRQ Posture recorded over this period."
@@ -9237,6 +9317,9 @@ msgstr "Not priced: no mapped asset"
 msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
 msgstr "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
 
+msgid "Not protected, by its OpenAEV test"
+msgstr "Not protected, by its OpenAEV test"
+
 msgid "not reachable from the Internet"
 msgstr "not reachable from the Internet"
 
@@ -9309,6 +9392,12 @@ msgstr "Not the sum of the build lines: controls that cover the same techniques 
 
 msgid "Not the sum of the run lines: removing controls together costs more than removing them one by one."
 msgstr "Not the sum of the run lines: removing controls together costs more than removing them one by one."
+
+msgid "Not used with the access to the traffic assumed: the capture is given whatever the entry path. It applies again if you choose the full chain."
+msgstr "Not used with the access to the traffic assumed: the capture is given whatever the entry path. It applies again if you choose the full chain."
+
+msgid "Not used, the capture is given"
+msgstr "Not used, the capture is given"
 
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Nothing has been imported yet. Press Sync now."
@@ -9821,8 +9910,8 @@ msgstr "Our post-quantum TLS checks found that these endpoints you operate for u
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 
-msgid "Out of {assets} supporting assets transmitting or storing the data."
-msgstr "Out of {assets} supporting assets transmitting or storing the data."
+msgid "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%."
+msgstr "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%."
 
 msgid "out of 100"
 msgstr "out of 100"
@@ -10263,6 +10352,9 @@ msgstr "Potential impact"
 msgid "Preferences"
 msgstr "Preferences"
 
+msgid "Prefilled from this risk scope's {outcomeName} frequency, the suggestion: the frequency is yours to set. {reason}"
+msgstr "Prefilled from this risk scope's {outcomeName} frequency, the suggestion: the frequency is yours to set. {reason}"
+
 msgid "present"
 msgstr "present"
 
@@ -10476,6 +10568,9 @@ msgstr "Protected asset families"
 
 msgid "Protected by"
 msgstr "Protected by"
+
+msgid "Protected, by its OpenAEV test"
+msgstr "Protected, by its OpenAEV test"
 
 msgid "Provider"
 msgstr "Provider"
@@ -13225,12 +13320,6 @@ msgstr "The calibration pass the engine's constants come from."
 msgid "The campaign cannot be measured after today (UTC)."
 msgstr "The campaign cannot be measured after today (UTC)."
 
-msgid "The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency is then set by hand."
-msgstr "The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency is then set by hand."
-
-msgid "The capture of the traffic is attacked like any step, then the data is decrypted later."
-msgstr "The capture of the traffic is attacked like any step, then the data is decrypted later."
-
 #. js-lingui-explicit-id
 msgid "The catalog gives {catalog} per year."
 msgstr "The catalog gives {catalog} per year."
@@ -14240,6 +14329,12 @@ msgstr "This risk treatment plan has been deleted or is no longer accessible."
 
 msgid "This run has been deleted or is no longer accessible."
 msgstr "This run has been deleted or is no longer accessible."
+
+msgid "This scenario answers “how likely is an adversary to capture our traffic, then decrypt it?”: the capture is priced as an attack step, so its figures are the expected loss of the whole attack."
+msgstr "This scenario answers “how likely is an adversary to capture our traffic, then decrypt it?”: the capture is priced as an attack step, so its figures are the expected loss of the whole attack."
+
+msgid "This scenario answers “if our traffic is recorded, what is exposed?”: the capture is taken as given, so its figures are the exposure of recorded traffic, not the likelihood of an attack."
+msgstr "This scenario answers “if our traffic is recorded, what is exposed?”: the capture is taken as given, so its figures are the exposure of recorded traffic, not the likelihood of an attack."
 
 msgid "This scenario has never been simulated."
 msgstr "This scenario has never been simulated."

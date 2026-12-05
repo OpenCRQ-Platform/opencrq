@@ -1241,6 +1241,23 @@ export const crqIndicatorsRepository = defineRepository({
       .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
   },
 
+  /** How many of the tenant's assets a check reached, by their latest verdict, a skipped one reaching none. */
+  countLatestCheckVerdicts: async (
+    { db, views }, checkName: OpenaevCheckName,
+  ): Promise<{ passed: number, failed: number }> => {
+    const verdicts = views.openaevCheckVerdicts;
+    // bounded-by: the tenant view, one row per asset the check reached
+    const latest = db
+      .selectDistinctOn([verdicts.supportingAssetId], { supportingAssetId: verdicts.supportingAssetId, verdict: verdicts.verdict })
+      .from(verdicts)
+      .where(and(eq(verdicts.checkName, checkName), ne(verdicts.verdict, 'skipped')))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
+      .as('latest_check_verdict');
+    const rows = await db.select({ verdict: latest.verdict, total: count() }).from(latest).groupBy(latest.verdict);
+    const totalOf = (verdict: 'passed' | 'failed') => rows.find((row) => row.verdict === verdict)?.total ?? 0;
+    return { passed: totalOf('passed'), failed: totalOf('failed') };
+  },
+
   /**
    * The internet-facing assets a check reached that no primary asset is linked to, failing ones first,
    * with their latest verdict, and how many there are in all.

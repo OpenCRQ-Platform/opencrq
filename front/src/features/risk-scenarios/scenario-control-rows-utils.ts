@@ -31,9 +31,13 @@ export interface TopControlToImprove extends LeverStep {
   measured?: MeasuredMove,
 }
 
-/** The priced levers of one measured control, each null when it is not worth anything. */
+/** The priced levers of one measured control, with its posture on the scenario's scope, each null when it is not worth anything. */
 export interface MeasuredLeverGains {
   controlId: string,
+  externalId: string,
+  name: string,
+  strengthRung: StrengthRung,
+  coverageBucket: CoverageBucket,
   fixFailing: { failingAssets: number, mean: number } | null,
   topRung: { currentStrength: StrengthRung, upgradedStrength: StrengthRung, mean: number } | null,
 }
@@ -113,43 +117,39 @@ export const isMaximalStep = (step: LeverStep): boolean => {
 
 /**
  * The measured levers that reduce the loss, as top controls. The top rung reads as a strength step,
- * fixing every failing asset as the control held at its posture, the move naming what changes.
+ * fixing every failing asset as the control held at its posture, the move naming what changes. The
+ * control is read from the lever, never from the scenario's control list, which leaves out a control
+ * acting on no technique the way the post-quantum one does.
  */
-export const measuredTopControls = (
-  levers: ReadonlyArray<MeasuredLeverGains>,
-  controlById: ReadonlyMap<string, { externalId: string, name: string, coverageBucket: CoverageBucket, strengthRung: StrengthRung }>,
-): Array<TopControlToImprove> => levers.flatMap(({ controlId, fixFailing, topRung }) => {
-  const control = controlById.get(controlId);
-  if (control === undefined) {
-    return [];
-  }
-  const held = {
-    controlId,
-    externalId: control.externalId,
-    name: control.name,
-    controlKind: 'capability' as const,
-    currentCoverage: control.coverageBucket,
-    upgradedCoverage: control.coverageBucket,
-  };
-  return [
-    ...(fixFailing === null || fixFailing.mean <= 0 ? [] : [{
-      ...held,
-      dimension: 'coverage' as const,
-      currentStrength: control.strengthRung,
-      upgradedStrength: control.strengthRung,
-      aleReduction: fixFailing.mean,
-      measured: { kind: 'fix-failing' as const, failingAssets: fixFailing.failingAssets },
-    }]),
-    ...(topRung === null || topRung.mean <= 0 ? [] : [{
-      ...held,
-      dimension: 'strength' as const,
-      currentStrength: topRung.currentStrength,
-      upgradedStrength: topRung.upgradedStrength,
-      aleReduction: topRung.mean,
-      measured: { kind: 'top-rung' as const },
-    }]),
-  ];
-});
+export const measuredTopControls = (levers: ReadonlyArray<MeasuredLeverGains>): Array<TopControlToImprove> =>
+  levers.flatMap(({ controlId, externalId, name, strengthRung, coverageBucket, fixFailing, topRung }) => {
+    const held = {
+      controlId,
+      externalId,
+      name,
+      controlKind: 'capability' as const,
+      currentCoverage: coverageBucket,
+      upgradedCoverage: coverageBucket,
+    };
+    return [
+      ...(fixFailing === null || fixFailing.mean <= 0 ? [] : [{
+        ...held,
+        dimension: 'coverage' as const,
+        currentStrength: strengthRung,
+        upgradedStrength: strengthRung,
+        aleReduction: fixFailing.mean,
+        measured: { kind: 'fix-failing' as const, failingAssets: fixFailing.failingAssets },
+      }]),
+      ...(topRung === null || topRung.mean <= 0 ? [] : [{
+        ...held,
+        dimension: 'strength' as const,
+        currentStrength: topRung.currentStrength,
+        upgradedStrength: topRung.upgradedStrength,
+        aleReduction: topRung.mean,
+        measured: { kind: 'top-rung' as const },
+      }]),
+    ];
+  });
 
 const sameStrengthStep = (one: TopControlToImprove, other: TopControlToImprove): boolean =>
   one.controlId === other.controlId

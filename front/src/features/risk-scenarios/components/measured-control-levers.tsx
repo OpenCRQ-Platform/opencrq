@@ -10,9 +10,10 @@ import { InfoTooltip } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDollar } from '../../../utils';
+import { formatNumber } from '../../../utils/format-number';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
-import { riskLeft, rungTitle } from '../measured-controls-utils';
+import { riskLeft } from '../measured-controls-utils';
 import { AleReductionFigure } from './ale-reduction-figure';
 
 export type MeasuredLevers = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredLevers'][number];
@@ -21,6 +22,8 @@ type FailingFixLever = MeasuredLevers['lever'];
 interface LeverRow {
   id: string,
   label: string,
+  /** What the label's count leaves out, under it. */
+  caption?: string,
   gain: { mean: number, p10: number | null, p90: number | null } | null,
   reason: ReactElement | null,
 }
@@ -44,10 +47,22 @@ const fixLeverRow = (id: string, label: string, lever: FailingFixLever): LeverRo
 const fixedCount = (lever: FailingFixLever, fallback: number): number =>
   (lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : fallback);
 
-const fixFailingRow = (levers: MeasuredLevers, ownFailed: number): LeverRow => fixLeverRow('fix-failing', plural(fixedCount(levers.lever, ownFailed), {
-  one: 'Fix the failing asset',
-  other: 'Fix every failing asset (#)',
-}), levers.lever);
+const fixFailingRow = (levers: MeasuredLevers, ownFailed: number, supplierFailed: number): LeverRow => {
+  const fixed = fixedCount(levers.lever, ownFailed);
+  const row = fixLeverRow('fix-failing', plural(fixed, {
+    one: 'Fix the failing asset',
+    other: 'Fix every failing asset (#)',
+  }), levers.lever);
+  if (supplierFailed === 0) {
+    return row;
+  }
+  const own = formatNumber(fixed);
+  const endpoints = plural(supplierFailed, {
+    one: '# supplier endpoint under Ask the supplier',
+    other: '# supplier endpoints under Ask the supplier',
+  });
+  return { ...row, caption: t`${own} of your own, ${endpoints}` };
+};
 
 const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['supplierLevers'][number]): LeverRow =>
   fixLeverRow(`ask-supplier-${supplierId}`, plural(fixedCount(lever, 0), {
@@ -57,10 +72,7 @@ const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['sup
 
 const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRow => {
   const { topRung } = levers;
-  const titleOf = (rung: StrengthRung): string => {
-    const label = levers.rungLabels.find((row) => row.rung === rung)?.label;
-    return label === undefined ? strengthLabel(rung) : rungTitle(label);
-  };
+  const titleOf = (rung: StrengthRung): string => strengthLabel(rung, levers.capabilityExternalId);
   const current = topRung.state === 'amount' || topRung.state === 'zero' ? topRung.currentStrength : strengthRung;
   const from = titleOf(current);
   const to = titleOf(TOP_STRENGTH_RUNG);
@@ -78,6 +90,8 @@ interface MeasuredControlLeversProps {
   levers: MeasuredLevers,
   /** The tenant's own failing assets the control counts today, its suppliers' endpoints left out, named while no run priced the fix. */
   ownFailed: number,
+  /** The failing assets that are a supplier's endpoint, priced under asking that supplier. */
+  supplierFailed: number,
   strengthRung: StrengthRung,
 }
 
@@ -86,9 +100,9 @@ interface MeasuredControlLeversProps {
  * fixing the tenant's own failing assets, asking each supplier to fix its failing endpoints, and the
  * top strength rung.
  */
-export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, strengthRung }) => {
+export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, supplierFailed, strengthRung }) => {
   const rows = [
-    ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed)] : []),
+    ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed, supplierFailed)] : []),
     ...levers.supplierLevers.map(askSupplierRow),
     topRungRow(levers, strengthRung),
   ];
@@ -98,7 +112,14 @@ export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps
       id: 'lever',
       header: t({ message: 'Move', context: 'a lever of a measured control' }),
       size: 280,
-      cell: ({ row }): ReactElement => <span className="font-medium">{row.original.label}</span>,
+      cell: ({ row }): ReactElement => (
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="font-medium">{row.original.label}</span>
+          {row.original.caption !== undefined && (
+            <Text variant="content-caption" className="text-default-secondary">{row.original.caption}</Text>
+          )}
+        </div>
+      ),
     },
     {
       id: 'reduction',

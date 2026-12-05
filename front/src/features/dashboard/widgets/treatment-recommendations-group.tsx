@@ -86,6 +86,7 @@ const TopControlsTable: FunctionComponent<{ organizationId?: string }> = ({ orga
           upgradedStrength={row.original.upgradedStrength}
           currentCoverage={row.original.currentCoverage}
           upgradedCoverage={row.original.upgradedCoverage}
+          controlExternalId={row.original.externalId}
         />
       ),
     },

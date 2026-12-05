@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { coveragePercent, retentionReading, riskLeft, rungTitle } from './measured-controls-utils';
+import { commonLeverOf, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
 
-describe('rungTitle', () => {
-  it('keeps the name of the rung before its description', () => {
-    expect(rungTitle('Hybrid offered: servers propose a hybrid exchange')).toBe('Hybrid offered');
-    expect(rungTitle('Absent')).toBe('Absent');
+describe('leverOfShare', () => {
+  it('should multiply a share back into the lever it divides', () => {
+    expect(leverOfShare({ failingAssets: 3, mean: 1_300_000 })).toEqual({ failingAssets: 3, mean: 3_900_000 });
+  });
+});
+
+describe('commonLeverOf', () => {
+  it('should name the lever every share of the list divides', () => {
+    const share = { controlName: 'Post-Quantum Cryptography', failingAssets: 3, mean: 3_800_000 / 3 };
+
+    expect(commonLeverOf([share, share, { ...share }])).toEqual({ failingAssets: 3, mean: 3_800_000 });
+  });
+
+  it('should name none when two shares divide different levers, or the list is empty', () => {
+    const share = { controlName: 'Post-Quantum Cryptography', failingAssets: 3, mean: 1_000 };
+
+    expect(commonLeverOf([share, { ...share, failingAssets: 2 }])).toBeNull();
+    expect(commonLeverOf([share, { ...share, controlName: 'Other' }])).toBeNull();
+    expect(commonLeverOf([share, { ...share, mean: 2_000 }])).toBeNull();
+    expect(commonLeverOf([])).toBeNull();
   });
 });
 

@@ -12,8 +12,9 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { InfoTooltip, SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
-import { formatDateTime, formatDollar } from '../../../utils';
+import { formatDateTime, formatDollar, formatDollarChange } from '../../../utils';
 import { AleReductionFigure } from '../../risk-scenarios/components/ale-reduction-figure';
+import { leverOfShare } from '../../risk-scenarios/measured-controls-utils';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 
 type FixAssetScenarioRow = inferRouterOutputs<TRPCRouter>['crqIndicators']['getFixAssetGains'][number];
@@ -27,17 +28,19 @@ const NotComputed: FunctionComponent<{ label: string, reason: ReactElement }> = 
   </div>
 );
 
-const shareCaption = (failingAssets: number, controlName: string, supplier: FixAssetScenarioRow['supplier']): string => {
+const shareCaption = (gain: { failingAssets: number, mean: number }, controlName: string, supplier: FixAssetScenarioRow['supplier']): string => {
+  const { failingAssets } = gain;
+  const total = formatDollarChange(-leverOfShare(gain).mean);
   if (supplier === null) {
     return plural(failingAssets, {
       one: `The whole lever of ${controlName}: this is its only failing asset.`,
-      other: `1 of # failing assets: a share of the ${controlName} lever.`,
+      other: `≈1/# of ${total}, fixing all # failing assets`,
     });
   }
   const supplierName = supplier.name;
   return plural(failingAssets, {
     one: `Ask ${supplierName}: this is its only endpoint failing ${controlName}.`,
-    other: `Ask ${supplierName}: 1 of its # endpoints failing ${controlName}.`,
+    other: `Ask ${supplierName}: ≈1/# of ${total}, the gain if it fixes all # failing endpoints`,
   });
 };
 
@@ -45,7 +48,7 @@ const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row
   const { gain, controlName, supplier, aleMean: baselineAle } = row;
   switch (gain.state) {
     case 'amount': {
-      const share = shareCaption(gain.failingAssets, controlName, supplier);
+      const share = shareCaption(gain, controlName, supplier);
       return (
         <div className="flex flex-col items-start">
           <AleReductionFigure mean={gain.mean} p10={gain.p10} p90={gain.p90} baselineAle={baselineAle} />
@@ -164,13 +167,18 @@ export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ s
           <Trans>This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores.</Trans>
         </Text>
       ) : (
-        <DataPageLayout
-          data={data}
-          columns={scenarioColumns()}
-          storageKey="fix-asset-gains"
-          enableSorting={false}
-          hideToolbar
-        />
+        <div className="flex flex-col gap-2">
+          <Text variant="content-compact">
+            <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>
+          </Text>
+          <DataPageLayout
+            data={data}
+            columns={scenarioColumns()}
+            storageKey="fix-asset-gains"
+            enableSorting={false}
+            hideToolbar
+          />
+        </div>
       )}
     </SectionCard>
   );

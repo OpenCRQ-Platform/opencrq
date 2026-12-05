@@ -44,6 +44,7 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
       tableData: [] as Array<ControlRow>,
       whatIfByControl: new Map<string, Array<WhatIfEntry>>(),
       hasWhatIfData: false,
+      hasTopControls: false,
       isWhatIfStale: false,
       maxedControlIds: new Set<string>(),
       scenarioTtpIds: [] as Array<string>,
@@ -95,12 +96,25 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
   const controlById = new Map(rows.map((row) => [row.id, { externalId: row.externalId, name: row.name }]));
   const measuredGains = (measuredLevers ?? []).map((entry): MeasuredLeverGains => ({
     controlId: entry.controlId,
+    externalId: entry.capabilityExternalId,
+    name: entry.controlName,
+    strengthRung: entry.strengthRung,
+    coverageBucket: entry.coverageBucket,
     fixFailing: entry.lever.state === 'amount' ? { failingAssets: entry.lever.failingAssets, mean: entry.lever.mean } : null,
     topRung: entry.topRung.state === 'amount'
       ? { currentStrength: entry.topRung.currentStrength, upgradedStrength: entry.topRung.upgradedStrength, mean: entry.topRung.mean }
       : null,
   }));
-  const measured = measuredTopControls(measuredGains, new Map(capabilities.map((c) => [c.id, c])));
+  // A measured control may act on no technique of the scenario's list, so its own levers and the
+  // ones every control gets are read off the measured levers rather than off that list.
+  const { whatIfByControl: measuredWhatIf } = groupWhatIfByControl(whatIfResults ?? [], new Set(measuredGains.map((entry) => entry.controlId)));
+  const topControlsToImprove = selectTopControls(
+    new Map([...measuredWhatIf, ...whatIfByControl]),
+    new Map([...measuredGains.map((entry) => [entry.controlId, entry] as const), ...controlById]),
+    TOP_CONTROLS_LIMIT,
+    measuredTopControls(measuredGains),
+  );
+  const hasTopControls = hasWhatIfData || topControlsToImprove.length > 0;
 
   return {
     tableData,
@@ -109,7 +123,8 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
     isWhatIfStale: hasWhatIfData && isWhatIfStale(capabilities, whatIfByControl),
     maxedControlIds,
     scenarioTtpIds,
-    topControlsToImprove: hasWhatIfData ? selectTopControls(whatIfByControl, controlById, TOP_CONTROLS_LIMIT, measured) : [],
+    hasTopControls,
+    topControlsToImprove,
     latestRun,
     isMixturePending: outcomeTechniquesData.evidenceMode === 'mixture-pending',
     isLoading: isLoadingCapabilities,

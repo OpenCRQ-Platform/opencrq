@@ -62,6 +62,7 @@ import { suppliersService } from '../suppliers/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
+import { coverageCoefficient } from '../controls/capability/constants';
 import { countMeasuredCarriers, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
@@ -1157,6 +1158,33 @@ export interface FixAssetScenarioGain {
 /** How many internet-facing assets nothing links to a scenario lists, the rest being counted. */
 export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
 
+export interface MeasuredCarrier extends CheckedAssetRow {
+  suppliers: Array<{ id: string, name: string }>,
+}
+
+/** Failing first, then passing, then untested, each by name, the order a reader acts on them. */
+const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
+
+const measuredCarriersOf = async (
+  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { supplierIds: ReadonlyArray<string> }>,
+): Promise<Array<MeasuredCarrier>> => {
+  const endpoints = await repo.findSuppliersOfEndpoints(carriers.filter((carrier) => carrier.supplierIds.length > 0).map((carrier) => carrier.supportingAssetId));
+  const suppliersOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+  const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
+  return carriers
+    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt }) => ({
+      supportingAssetId,
+      name,
+      derivedName,
+      verdict,
+      checkedAt,
+      suppliers: (suppliersOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.supplierId, name: row.supplierName })),
+    }))
+    .sort((one, other) => VERDICT_ORDER[one.verdict ?? 'untested'] - VERDICT_ORDER[other.verdict ?? 'untested']
+      || nameOf(one).localeCompare(nameOf(other))
+      || one.supportingAssetId.localeCompare(other.supportingAssetId));
+};
+
 export interface ScenarioMeasuredControl {
   capabilityId: string,
   capabilityExternalId: string,
@@ -1176,6 +1204,10 @@ export interface ScenarioMeasuredControl {
   /** Of `failed`, the suppliers' endpoints: theirs to fix, not the tenant's. */
   failingEndpoints: number,
   untested: number,
+  /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient. */
+  declaredCoverage: number,
+  /** Every asset `assets` counts, with its latest verdict and the suppliers whose endpoint it is. */
+  carriers: Array<MeasuredCarrier>,
   unlinkedCheckedAssets: Array<CheckedAssetRow>,
   unlinkedCheckedAssetCount: number,
   /** The scenario's links nobody gave a role, which carry its data or not: the reader qualifies them. */
@@ -1192,8 +1224,24 @@ export interface ScenarioOutsideHarvestReach {
   unknownExposureCarriers: number,
 }
 
+/** What a measured control's check found across the tenant's assets, whatever scenario carries them. */
+export interface MeasuredControlTests {
+  checkName: OpenaevCheckName,
+  /** The assets whose latest verdict is a pass or a fail. */
+  tested: number,
+  passed: number,
+  /** The rung the passing assets prove at least, absent while none passes. */
+  provenStrengthRung: StrengthRung,
+}
+
 export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
   rungLabels: Array<{ rung: StrengthRung, label: string }>,
+  /**
+   * The control's posture on the scenario's scope, read here because a control acting on no outcome
+   * but its own, as the post-quantum one does, is absent from the scenario's control list.
+   */
+  strengthRung: StrengthRung,
+  coverageBucket: CoverageBucket,
 }
 
 export interface ScenarioRetentionWhatIf {
@@ -1771,6 +1819,8 @@ export const crqIndicatorsService = defineService(
           failed: counts.failed,
           failingEndpoints: counts.failedEndpoints ?? 0,
           untested: untestedAssets(counts),
+          declaredCoverage: coverageCoefficient(posture.coverageBucket),
+          carriers: await measuredCarriersOf(repo, carriers),
           unlinkedCheckedAssets: unlinked.rows,
           unlinkedCheckedAssetCount: unlinked.total,
           unqualifiedLinks: unqualified.rows,
@@ -1781,6 +1831,21 @@ export const crqIndicatorsService = defineService(
         };
       })()];
     }));
+  },
+
+  /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
+  getMeasuredControlTests: async ({ repo }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
+    const checkName = measuredCheckOf(capabilityExternalId);
+    if (checkName === null) {
+      return null;
+    }
+    const { passed, failed } = await repo.countLatestCheckVerdicts(checkName);
+    return {
+      checkName,
+      tested: passed + failed,
+      passed,
+      provenStrengthRung: measuredStrengthRung({ assets: passed + failed, passed, failed }, 'L0'),
+    };
   },
 
   /**
@@ -1921,10 +1986,15 @@ export const crqIndicatorsService = defineService(
         MEASURED_CONTROLS.map((control) => control.capabilityExternalId), requireTenantId(eventOrigin), scenario.organizationId,
       ),
     ]);
-    return levers.map((entry) => ({
-      ...entry,
-      rungLabels: postures.find((posture) => posture.id === entry.controlId)?.rungLabels ?? [],
-    }));
+    return levers.flatMap((entry) => {
+      const posture = postures.find((row) => row.id === entry.controlId);
+      return posture === undefined ? [] : [{
+        ...entry,
+        rungLabels: posture.rungLabels,
+        strengthRung: posture.strengthRung,
+        coverageBucket: posture.coverageBucket,
+      }];
+    });
   },
 
   /**

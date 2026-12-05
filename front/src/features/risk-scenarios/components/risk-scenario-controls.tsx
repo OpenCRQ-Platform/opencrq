@@ -113,12 +113,24 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
     currentLabel: 'controls' as const,
   });
 
-  if (isMixturePending) {
-    return <ScenarioMixturePendingNotice />;
-  }
+  // Read on their own: a harvest scenario's measured control and retention what-if depend neither on
+  // the control list nor on the attacker mixture, so they never wait for them.
+  const measuredCards = (
+    <>
+      <MeasuredControlsCard riskScenarioId={riskScenarioId} />
+      <RetentionWhatIfCard riskScenarioId={riskScenarioId} />
+    </>
+  );
 
-  if (scenarioTtpIds.length === 0) {
-    return <Text variant="content-compact" className="text-default-secondary"><Trans>No TTPs associated with this scenario.</Trans></Text>;
+  if (isMixturePending || (!isLoading && scenarioTtpIds.length === 0)) {
+    return (
+      <div className="flex flex-col gap-4">
+        {measuredCards}
+        {isMixturePending
+          ? <ScenarioMixturePendingNotice />
+          : <Text variant="content-compact" className="text-default-secondary"><Trans>No TTPs associated with this scenario.</Trans></Text>}
+      </div>
+    );
   }
 
   const baselineAle = latestRun?.aleMean ?? null;
@@ -178,7 +190,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       id: 'strength',
       header: t`Strength`,
       size: 130,
-      cell: ({ row }): ReactElement => <StrengthCell reading={readingOf(row.original.control)} />,
+      cell: ({ row }): ReactElement => <StrengthCell reading={readingOf(row.original.control)} controlExternalId={row.original.control.externalId} />,
     },
     {
       id: 'coverage',
@@ -241,6 +253,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
               upgradedStrength={suggestion.upgradedStrength}
               currentCoverage={suggestion.currentCoverage}
               upgradedCoverage={suggestion.upgradedCoverage}
+              controlExternalId={control.externalId}
             />
           );
         },
@@ -264,9 +277,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
     <div className="flex flex-col gap-4">
       <ScenarioConfigurationAccordion items={configItems} />
 
-      <MeasuredControlsCard riskScenarioId={riskScenarioId} />
-
-      <RetentionWhatIfCard riskScenarioId={riskScenarioId} />
+      {measuredCards}
 
       <div className="flex items-center gap-2">
         <Text as="h2" variant="title-sm"><Trans>How to strengthen your defence</Trans></Text>

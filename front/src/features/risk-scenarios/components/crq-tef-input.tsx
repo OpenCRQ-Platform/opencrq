@@ -92,7 +92,7 @@ const ReadOnlyTefField: FunctionComponent<ReadOnlyTefFieldProps> = ({ label, val
   </div>
 );
 
-const TefSuggestionNote: FunctionComponent<{ suggestion: TefSuggestion }> = ({ suggestion }) => {
+const TefSuggestionNote: FunctionComponent<{ suggestion: TefSuggestion, isAuto: boolean }> = ({ suggestion, isAuto }) => {
   const outcomeName = suggestion.attackOutcomeName;
   const reasons: Record<TefSuggestion['reason'], string> = {
     undetected_harvest: t`A harvest that succeeds is never detected, so no incident base rate exists for it.`,
@@ -100,9 +100,11 @@ const TefSuggestionNote: FunctionComponent<{ suggestion: TefSuggestion }> = ({ s
   const reason = reasons[suggestion.reason];
   return (
     <Text as="p" variant="content-compact" className="mt-3 text-default-secondary">
-      {suggestion.available
-        ? <Trans>Suggested from this risk scope's {outcomeName} frequency. {reason}</Trans>
-        : <Trans>This risk scope has no {outcomeName} frequency to suggest: enter the frequency by hand. {reason}</Trans>}
+      {!suggestion.available
+        ? <Trans>This risk scope has no {outcomeName} frequency to suggest: enter the frequency by hand. {reason}</Trans>
+        : isAuto
+          ? <Trans>Suggested from this risk scope's {outcomeName} frequency. {reason}</Trans>
+          : <Trans>Prefilled from this risk scope's {outcomeName} frequency, the suggestion: the frequency is yours to set. {reason}</Trans>}
     </Text>
   );
 };
@@ -223,7 +225,7 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
           </form>
         </FormProvider>
       )}
-      {suggestion && <TefSuggestionNote suggestion={suggestion} />}
+      {suggestion && <TefSuggestionNote suggestion={suggestion} isAuto={isAuto} />}
       {tefMode !== undefined && (
         <ScenarioCatalogLine
           organizationId={organizationId}

@@ -110,6 +110,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         expect(lever.state === 'amount' && lever.mean).toBeLessThanOrEqual(levers.aleMean!);
       }
       expect(levers.rungLabels.map((row) => row.rung)).toEqual(['L0', 'L1', 'L2', 'L3']);
+      expect(levers).toMatchObject({ capabilityExternalId: 'PQC', strengthRung: 'L1', coverageBucket: 'L1' });
     });
 
     it('should offer no top rung once the exchange is enforced', async () => {

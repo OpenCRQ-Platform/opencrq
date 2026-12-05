@@ -88,7 +88,8 @@ describe('FixAssetGainsCard', () => {
     expect((await screen.findByText('Customer records harvested')).closest('a')?.dataset.to)
       .toBe('/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId');
     expect(screen.getByText('-$100K (10.0%)')).toBeTruthy();
-    expect(screen.getByText('1 of 4 failing assets: a share of the Post-quantum cryptography lever.')).toBeTruthy();
+    expect(screen.getByText(/^≈1\/4 of .\$400K, fixing all 4 failing assets$/)).toBeTruthy();
+    expect(screen.getByText('Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.')).toBeTruthy();
   });
 
   it('should give the whole lever to the only failing asset', async () => {
@@ -106,7 +107,7 @@ describe('FixAssetGainsCard', () => {
       gain: { ...lever, mean: 200_000 },
     })]);
 
-    expect(await screen.findByText('Ask Payroll Cloud: 1 of its 2 endpoints failing Post-quantum cryptography.')).toBeTruthy();
+    expect(await screen.findByText(/^Ask Payroll Cloud: ≈1\/2 of .\$400K, the gain if it fixes all 2 failing endpoints$/)).toBeTruthy();
   });
 
   it('should label the gain as a share of the control lever, not an exact evaluation', async () => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ScenarioControlPosture, WhatIfEntry } from './scenario-control-rows-utils';
 import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
+const PQC = { controlId: 'pqc', externalId: 'PQC', name: 'Post-quantum cryptography', strengthRung: 'L1', coverageBucket: 'L2' } as const;
+
 const entry = (overrides: Partial<WhatIfEntry & { controlId: string }> = {}): WhatIfEntry & { controlId: string } => ({
   controlId: 'c1',
   controlKind: 'capability',
@@ -109,10 +111,11 @@ describe('selectTopControls', () => {
       ['c2', { externalId: 'EDR', name: 'Endpoint Detection and Response', strengthRung: 'L0' as const, coverageBucket: 'L0' as const }],
     ]);
     const measured = measuredTopControls([{
-      controlId: 'pqc',
+      ...PQC,
+      strengthRung: 'L2',
       fixFailing: { failingAssets: 3, mean: 700 },
       topRung: { currentStrength: 'L2', upgradedStrength: 'L3', mean: 500 },
-    }], controlById);
+    }]);
 
     const top = selectTopControls(whatIfByControl, controlById, 4, measured);
 
@@ -133,12 +136,20 @@ describe('selectTopControls', () => {
 });
 
 describe('measuredTopControls', () => {
-  it('should keep only the levers worth something, of a control the scenario lists', () => {
-    const controlById = new Map([['pqc', { externalId: 'PQC', name: 'Post-quantum cryptography', strengthRung: 'L1' as const, coverageBucket: 'L1' as const }]]);
+  it('should keep only the levers worth something', () => {
+    expect(measuredTopControls([{ ...PQC, fixFailing: { failingAssets: 2, mean: 0 }, topRung: null }])).toEqual([]);
+  });
 
-    expect(measuredTopControls([
-      { controlId: 'pqc', fixFailing: { failingAssets: 2, mean: 0 }, topRung: null },
-      { controlId: 'unknown', fixFailing: { failingAssets: 2, mean: 100 }, topRung: null },
-    ], controlById)).toEqual([]);
+  it('should read the control from its lever, a control acting on none of the scenario techniques included', () => {
+    const [fix] = measuredTopControls([{ ...PQC, fixFailing: { failingAssets: 2, mean: 100 }, topRung: null }]);
+
+    expect(fix).toMatchObject({
+      controlId: 'pqc',
+      externalId: 'PQC',
+      name: 'Post-quantum cryptography',
+      currentStrength: 'L1',
+      currentCoverage: 'L2',
+      measured: { kind: 'fix-failing', failingAssets: 2 },
+    });
   });
 });

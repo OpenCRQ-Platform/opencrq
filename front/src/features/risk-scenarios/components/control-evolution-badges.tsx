@@ -11,6 +11,8 @@ interface ControlEvolutionBadgesProps {
   upgradedStrength: StrengthRung,
   currentCoverage: CoverageBucket,
   upgradedCoverage: CoverageBucket,
+  /** Names the strength rungs by the control's own rung names when it has them. */
+  controlExternalId?: string,
 }
 
 /**
@@ -25,13 +27,14 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
   upgradedStrength,
   currentCoverage,
   upgradedCoverage,
+  controlExternalId,
 }) => {
   if (dimension === 'deploy') {
     return (
       <div className="flex items-center gap-x-2">
         <Chip label={t`Not deployed`} />
         <Icon name="arrow-right" size={16} className="text-default-secondary" />
-        <StrengthBadge value={upgradedStrength} />
+        <StrengthBadge value={upgradedStrength} controlExternalId={controlExternalId} />
         <CoverageBadge value={upgradedCoverage} />
       </div>
     );
@@ -49,9 +52,9 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
 
   return (
     <div className="flex items-center gap-x-2">
-      <StrengthBadge value={currentStrength} />
+      <StrengthBadge value={currentStrength} controlExternalId={controlExternalId} />
       <Icon name="arrow-right" size={16} className="text-default-secondary" />
-      <StrengthBadge value={upgradedStrength} />
+      <StrengthBadge value={upgradedStrength} controlExternalId={controlExternalId} />
     </div>
   );
 };
