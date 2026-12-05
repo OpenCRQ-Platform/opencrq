@@ -171,22 +171,6 @@ const selectThreats = async (
 };
 
 /**
- * Evidence the attacker-mixture weighting consumes, per attack outcome, in the exact input shape
- * of `computeAttackerMixture` and `computeScenarioTechniqueWeights`, one map per targeting profile
- * in input order. Only the targeting flags depend on the profile: every other read serves all of
- * them, so the scenarios of several organizations cost one pass, not one per organization.
- *
- * The groups are `selectThreats`, so the actors backing a weight are exactly the actors the
- * Relevant Threats tab lists. What differs is the payload: graded anchors, aliases and the group's
- * WHOLE ingested repertoire.
- *
- * Binding universe contract: `links` and `MixtureGroupInput.techniqueExternalIds` are both the
- * unfiltered repertoire, served by the same query. The published weight is therefore the share of
- * the selected mixture whose repertoire contains the technique, whether or not that technique is
- * curated on the outcome, which is exactly what makes the inferred set commensurable with the
- * curated one.
- */
-/**
  * Why each selected actor counts toward the harvest now, decrypt later outcome, by analysis; null for
  * another outcome, whose admission is the counter's alone.
  */
@@ -206,6 +190,22 @@ const harvestReasonsOf = async (
   return new Map(selected.map((threat) => [threat.id, harvestAdmissionReason(threat, espionage.get(threat.id))]));
 };
 
+/**
+ * Evidence the attacker-mixture weighting consumes, per attack outcome, in the exact input shape
+ * of `computeAttackerMixture` and `computeScenarioTechniqueWeights`, one map per targeting profile
+ * in input order. Only the targeting flags depend on the profile: every other read serves all of
+ * them, so the scenarios of several organizations cost one pass, not one per organization.
+ *
+ * The groups are `selectThreats`, so the actors backing a weight are exactly the actors the
+ * Relevant Threats tab lists. What differs is the payload: graded anchors, aliases and the group's
+ * WHOLE ingested repertoire.
+ *
+ * Binding universe contract: `links` and `MixtureGroupInput.techniqueExternalIds` are both the
+ * unfiltered repertoire, served by the same query. The published weight is therefore the share of
+ * the selected mixture whose repertoire contains the technique, whether or not that technique is
+ * curated on the outcome, which is exactly what makes the inferred set commensurable with the
+ * curated one.
+ */
 const readMixtureEvidence = async (
   repo: InferRepository<typeof threatAnalysesRepository>,
   gate: number,
