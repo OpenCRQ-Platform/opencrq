@@ -11,6 +11,16 @@ export type ScanResult = (typeof SCAN_RESULTS)[number];
 export const OPENAEV_STREAMS = ['attack', 'vulnerability'] as const;
 export type OpenaevStream = (typeof OPENAEV_STREAMS)[number];
 
+/**
+ * The finished `tls-pqc` checks, read through the inject routes rather than a snapshot stream: its
+ * row's cursor is the instant the last completed reading started, which a fallback off the snapshot
+ * routes keeps.
+ */
+export const TLS_PQC_STREAM = 'tls-pqc';
+export type OpenaevSyncStreamName = OpenaevStream | typeof TLS_PQC_STREAM;
+
+export const isOpenaevSnapshotStream = (stream: OpenaevSyncStreamName): stream is OpenaevStream => stream !== TLS_PQC_STREAM;
+
 // One row per (connector, OpenAEV tenant, snapshot stream): where the differential read resumes and
 // where the weekly full walk stands. The three walk timestamps are the full walk's only memory, so it
 // survives a crashed or aborted run.
@@ -19,7 +29,7 @@ export const openaevSyncStreams = pgTable('openaev_sync_streams', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
   openaevTenantId: text('openaev_tenant_id').notNull(),
-  stream: text('stream').notNull().$type<OpenaevStream>(),
+  stream: text('stream').notNull().$type<OpenaevSyncStreamName>(),
   cursor: text('cursor'),
   // Non-null for as long as a full walk is in progress.
   fullWalkStartedAt: timestamp('full_walk_started_at', { withTimezone: true, mode: 'date' }),

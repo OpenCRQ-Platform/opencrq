@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import type { OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcInjectRun } from './openaev-tls-pqc';
+import { assetsCheckedBy, buildTlsPqcEvidenceRows, latestTlsPqcRunPerAsset, parseTlsPqcFindingValue, toTlsPqcInjectRun } from './openaev-tls-pqc';
+
+const finding = (value: string, assetIds: Array<string>, id = 'finding-1'): OpenaevInjectFinding => ({
+  finding_id: id,
+  finding_type: 'vulnerability',
+  finding_value: value,
+  finding_assets: assetIds.map((assetId) => ({ asset_id: assetId })),
+});
+
+const inject = (overrides: Partial<OpenaevInjectDetail> = {}): OpenaevInjectDetail => ({
+  inject_id: 'inject-1',
+  inject_exercise: 'simulation-1',
+  inject_injector_contract: { injector_contract_injector_type: 'openaev_tls_pqc' },
+  inject_status: { status_name: 'SUCCESS', tracking_end_date: '2026-12-01T10:00:00Z' },
+  inject_assets: ['asset-a'],
+  inject_asset_groups: [],
+  ...overrides,
+});
+
+const run = (overrides: Partial<TlsPqcInjectRun> = {}): TlsPqcInjectRun => ({
+  injectId: 'inject-1',
+  simulationId: null,
+  finishedAt: new Date('2026-12-01T10:00:00Z'),
+  failed: false,
+  targetAssetIds: [],
+  targetAssetGroupIds: [],
+  findings: [],
+  ...overrides,
+});
+
+describe('parseTlsPqcFindingValue', () => {
+  it.each([
+    ['example.com:443: TLS handshake failed (no answer) [handshake failed]', 'handshake_failed', 443],
+    ['example.com:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group x25519): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]', 'no_hybrid_key_exchange', 443],
+    ['example.com:8443: legacy protocol TLSv1 accepted [legacy protocol]', 'legacy_protocol', 8443],
+    ['example.com:443: TLS 1.3 not supported [no TLS 1.3]', 'no_tls13', 443],
+    ['example.com:443: CA certificate \'Root [R1]\' uses an ECDSA P-256 key, distrusted by Chrome from 2026-04-15 [CA on P-256]', 'ca_on_p256', 443],
+    ['example.com:443: certificate \'leaf\' key RSA 2048 bits is below the RSA 3072 transition floor [key below transition floor]', 'key_below_transition_floor', 443],
+    ['[2001:db8::1]:993: not checked (scan time limit reached) [not checked]', 'not_checked', 993],
+  ])('reads the kind and the port of %s', (value, kind, port) => {
+    expect(parseTlsPqcFindingValue(value)).toMatchObject({ kind, port });
+  });
+
+  it('keeps the injector sentence without its bracketed kind', () => {
+    expect(parseTlsPqcFindingValue('example.com:443: TLS 1.3 not supported [no TLS 1.3]')?.line).toBe('example.com:443: TLS 1.3 not supported');
+  });
+
+  it('reads no port from a line that does not open on an endpoint', () => {
+    expect(parseTlsPqcFindingValue('TLS 1.3 not supported [no TLS 1.3]')).toMatchObject({ kind: 'no_tls13', port: null });
+  });
+
+  it.each([
+    ['CVE-2024-1234 [open]'],
+    ['example.com:443: post-quantum ready [post-quantum ready]'],
+    ['no bracket at all'],
+    [''],
+  ])('reads no defect of the check in %j', (value) => {
+    expect(parseTlsPqcFindingValue(value)).toBeNull();
+  });
+});
+
+describe('toTlsPqcInjectRun', () => {
+  it('reads a finished tls-pqc inject with its finish date, its simulation and its targets', () => {
+    expect(toTlsPqcInjectRun(inject({ inject_asset_groups: ['group-1'] }), [])).toEqual({
+      injectId: 'inject-1',
+      simulationId: 'simulation-1',
+      finishedAt: new Date('2026-12-01T10:00:00Z'),
+      failed: false,
+      targetAssetIds: ['asset-a'],
+      targetAssetGroupIds: ['group-1'],
+      findings: [],
+    });
+  });
+
+  it('recognises the check by its contract, never by anything else', () => {
+    expect(toTlsPqcInjectRun(inject({ inject_injector_contract: { injector_contract_injector_type: 'openaev_nmap' } }), [])).toBeNull();
+    expect(toTlsPqcInjectRun(inject({ inject_injector_contract: null }), [])).toBeNull();
+  });
+
+  it.each(['PENDING', 'EXECUTING', 'QUEUING', 'DRAFT'])('reads no run from an inject still %s', (statusName) => {
+    expect(toTlsPqcInjectRun(inject({ inject_status: { status_name: statusName, tracking_end_date: '2026-12-01T10:00:00Z' } }), [])).toBeNull();
+  });
+
+  it('reads no run from an inject with no end date', () => {
+    expect(toTlsPqcInjectRun(inject({ inject_status: { status_name: 'SUCCESS', tracking_end_date: null } }), [])).toBeNull();
+  });
+
+  it('marks an inject in error as failed', () => {
+    expect(toTlsPqcInjectRun(inject({ inject_status: { status_name: 'ERROR', tracking_end_date: '2026-12-01T10:00:00Z' } }), [])?.failed).toBe(true);
+  });
+});
+
+describe('assetsCheckedBy', () => {
+  const groups = new Map([['group-1', ['asset-b', 'asset-c']]]);
+
+  it('counts the assets targeted directly, through a group, and any asset reported on', () => {
+    const checked = assetsCheckedBy(run({
+      targetAssetIds: ['asset-a'],
+      targetAssetGroupIds: ['group-1'],
+      findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-d'])],
+    }), groups);
+
+    expect([...checked].sort()).toEqual(['asset-a', 'asset-b', 'asset-c', 'asset-d']);
+  });
+
+  it('counts only the assets an inject in error reported on, since it may have checked nothing', () => {
+    const checked = assetsCheckedBy(run({
+      failed: true,
+      targetAssetIds: ['asset-a', 'asset-b'],
+      findings: [finding('x:443: TLS handshake failed (no answer) [handshake failed]', ['asset-b'])],
+    }), groups);
+
+    expect([...checked]).toEqual(['asset-b']);
+  });
+
+  it('counts no asset for a manual target, whose finding has none', () => {
+    expect(assetsCheckedBy(run({ findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', [])] }), groups).size).toBe(0);
+  });
+});
+
+describe('latestTlsPqcRunPerAsset', () => {
+  it('keeps, per asset, the run that finished last', () => {
+    const older = run({ injectId: 'inject-old', finishedAt: new Date('2026-11-01T00:00:00Z'), targetAssetIds: ['asset-a', 'asset-b'] });
+    const newer = run({ injectId: 'inject-new', finishedAt: new Date('2026-12-01T00:00:00Z'), targetAssetIds: ['asset-a'] });
+
+    const latest = latestTlsPqcRunPerAsset([newer, older], new Map());
+
+    expect(latest.get('asset-a')?.injectId).toBe('inject-new');
+    expect(latest.get('asset-b')?.injectId).toBe('inject-old');
+  });
+
+  it('settles two runs finished at the same instant by their inject id, whatever their order', () => {
+    const a = run({ injectId: 'inject-a', targetAssetIds: ['asset-a'] });
+    const b = run({ injectId: 'inject-b', targetAssetIds: ['asset-a'] });
+
+    expect(latestTlsPqcRunPerAsset([a, b], new Map()).get('asset-a')?.injectId).toBe('inject-b');
+    expect(latestTlsPqcRunPerAsset([b, a], new Map()).get('asset-a')?.injectId).toBe('inject-b');
+  });
+
+  it('reaches an asset through the group the run targeted', () => {
+    const latest = latestTlsPqcRunPerAsset([run({ targetAssetGroupIds: ['group-1'] })], new Map([['group-1', ['asset-g']]]));
+
+    expect([...latest.keys()]).toEqual(['asset-g']);
+  });
+});
+
+describe('buildTlsPqcEvidenceRows', () => {
+  const build = (findings: Array<OpenaevInjectFinding>) => buildTlsPqcEvidenceRows({
+    run: run({ injectId: 'inject-9', simulationId: 'simulation-9', findings }),
+    openaevAssetId: 'asset-a',
+    supportingAssetId: 'sa-a',
+    connectorId: 'connector-1',
+  });
+
+  it('writes a misconfiguration on the asset, with its kind, its port, the check, the inject and when it ran', () => {
+    expect(build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')])).toEqual([expect.objectContaining({
+      supportingAssetId: 'sa-a',
+      cveId: null,
+      mitreTechniqueId: null,
+      expectationType: null,
+      misconfigurationCheck: 'tls-pqc',
+      misconfigurationKind: 'no_tls13',
+      misconfigurationPort: 443,
+      isExposed: true,
+      evaluatedAt: new Date('2026-12-01T10:00:00Z'),
+      sourceSimulationId: 'simulation-9',
+      sourceInjectId: 'inject-9',
+      connectorId: 'connector-1',
+      sourceFindingId: 'asset-a:tls-pqc:no_tls13:443',
+      externalReference: 'finding-7',
+      scope: 'tls-pqc:asset-a',
+      reason: 'example.com:443: TLS 1.3 not supported',
+    })]);
+  });
+
+  it('keys a finding on what stays the same from one run to the next, never on its OpenAEV id', () => {
+    const [first] = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-1')]);
+    const [second] = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-2')]);
+
+    expect(second.sourceFindingId).toBe(first.sourceFindingId);
+  });
+
+  it('writes one row per kind and port', () => {
+    const rows = build([
+      finding('example.com:443: legacy protocol TLSv1 accepted [legacy protocol]', ['asset-a'], 'f-1'),
+      finding('example.com:443: legacy protocol TLSv1.1 accepted [legacy protocol]', ['asset-a'], 'f-2'),
+      finding('example.com:8443: legacy protocol TLSv1 accepted [legacy protocol]', ['asset-a'], 'f-3'),
+    ]);
+
+    expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort])).toEqual([['legacy_protocol', 443], ['legacy_protocol', 8443]]);
+  });
+
+  it('leaves out the findings of another asset and those naming no defect of the check', () => {
+    expect(build([
+      finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-b']),
+      finding('CVE-2024-1234 [open]', ['asset-a']),
+    ])).toEqual([]);
+  });
+});

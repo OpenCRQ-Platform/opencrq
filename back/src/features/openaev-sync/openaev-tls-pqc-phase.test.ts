@@ -1,0 +1,244 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OpenaevInjectDetail, OpenaevInjectFinding } from './openaev-tls-pqc';
+import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
+import type { TlsPqcPhaseServices } from './openaev-tls-pqc-phase';
+import { OpenaevNotFoundError } from './openaev-api-client';
+import { syncTlsPqcMisconfigurations } from './openaev-tls-pqc-phase';
+
+vi.mock('../../utils/logger', () => ({
+  createLogger: () => ({ logTrace: vi.fn(), logWarn: vi.fn() }),
+}));
+
+const NOW = new Date('2026-12-05T12:00:00Z');
+const page = <T>(content: Array<T>) => ({ content, last: true });
+
+const tlsPqcInject = (injectId: string, finishedAt: string, assetIds: Array<string>, overrides: Partial<OpenaevInjectDetail> = {}): OpenaevInjectDetail => ({
+  inject_id: injectId,
+  inject_exercise: null,
+  inject_injector_contract: { injector_contract_injector_type: 'openaev_tls_pqc' },
+  inject_status: { status_name: 'SUCCESS', tracking_end_date: finishedAt },
+  inject_assets: assetIds,
+  inject_asset_groups: [],
+  ...overrides,
+});
+
+const finding = (value: string, assetIds: Array<string>): OpenaevInjectFinding => ({
+  finding_id: `finding-${value.length}`,
+  finding_type: 'vulnerability',
+  finding_value: value,
+  finding_assets: assetIds.map((assetId) => ({ asset_id: assetId })),
+});
+
+const mocks = {
+  searchAtomicTestings: vi.fn(),
+  searchFinishedSimulations: vi.fn(),
+  searchSimulationInjects: vi.fn(),
+  getInject: vi.fn(),
+  searchInjectFindings: vi.fn(),
+  listAssetGroups: vi.fn(),
+  getTlsPqcCursor: vi.fn(),
+  saveTlsPqcCursor: vi.fn(),
+  bulkUpsertEvidence: vi.fn(),
+  markScopesEnumerated: vi.fn(),
+  recomputeEvidenceStateForAssets: vi.fn(),
+  findMisconfigurationObservedAtByScope: vi.fn(),
+};
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the phase makes are provided
+const client = {
+  searchAtomicTestings: mocks.searchAtomicTestings,
+  searchFinishedSimulations: mocks.searchFinishedSimulations,
+  searchSimulationInjects: mocks.searchSimulationInjects,
+  getInject: mocks.getInject,
+  searchInjectFindings: mocks.searchInjectFindings,
+  listAssetGroups: mocks.listAssetGroups,
+} as unknown as OpenaevTlsPqcClient;
+
+const svc: TlsPqcPhaseServices = {
+  openaevConnector: { getTlsPqcCursor: mocks.getTlsPqcCursor, saveTlsPqcCursor: mocks.saveTlsPqcCursor },
+  supportingAssets: {
+    bulkUpsertEvidence: mocks.bulkUpsertEvidence,
+    markScopesEnumerated: mocks.markScopesEnumerated,
+    recomputeEvidenceStateForAssets: mocks.recomputeEvidenceStateForAssets,
+    findMisconfigurationObservedAtByScope: mocks.findMisconfigurationObservedAtByScope,
+  },
+};
+
+const sync = (overrides: { signal?: AbortSignal, assetIdMap?: Map<string, string> } = {}) => syncTlsPqcMisconfigurations({
+  client,
+  svc,
+  connectorId: 'connector-1',
+  openaevTenantId: 'oa-tenant-1',
+  assetIdMap: overrides.assetIdMap ?? new Map([['asset-a', 'sa-a'], ['asset-b', 'sa-b']]),
+  signal: overrides.signal ?? new AbortController().signal,
+  now: () => NOW,
+});
+
+const givenInjects = (injects: Array<OpenaevInjectDetail>, findings: Record<string, Array<OpenaevInjectFinding>>) => {
+  mocks.searchAtomicTestings.mockResolvedValue(page(injects.map((inject) => ({ inject_id: inject.inject_id, inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-12-04T00:00:00Z' }))));
+  mocks.getInject.mockImplementation((_tenantId: string, injectId: string) => Promise.resolve(injects.find((inject) => inject.inject_id === injectId)));
+  mocks.searchInjectFindings.mockImplementation((_tenantId: string, injectId: string) => Promise.resolve(page(findings[injectId] ?? [])));
+};
+
+const writtenRows = (): Array<unknown> => mocks.bulkUpsertEvidence.mock.calls.flatMap((call: Array<Array<unknown>>) => call[0]);
+
+describe('syncTlsPqcMisconfigurations', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.searchAtomicTestings.mockResolvedValue(page([]));
+    mocks.searchFinishedSimulations.mockResolvedValue(page([]));
+    mocks.searchSimulationInjects.mockResolvedValue(page([]));
+    mocks.searchInjectFindings.mockResolvedValue(page([]));
+    mocks.listAssetGroups.mockResolvedValue([]);
+    mocks.getTlsPqcCursor.mockResolvedValue(null);
+    mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
+  });
+
+  it('imports the findings of a finished check on a known asset as misconfigurations', async () => {
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
+      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+
+    await sync();
+
+    expect(writtenRows()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', misconfigurationKind: 'no_tls13', misconfigurationPort: 443, sourceInjectId: 'inject-1' })]);
+  });
+
+  it('skips a finding on an asset OpenCRQ does not know, and one on a target with no asset', async () => {
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-unknown'])], {
+      'inject-1': [
+        finding('u.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-unknown']),
+        finding('manual.example:443: TLS 1.3 not supported [no TLS 1.3]', []),
+      ],
+    });
+
+    await sync();
+
+    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+  });
+
+  it('marks each asset its latest check targeted as walked before writing, then closes what that check no longer reports', async () => {
+    const order: Array<string> = [];
+    mocks.markScopesEnumerated.mockImplementation(() => {
+      order.push('enumerate');
+      return Promise.resolve();
+    });
+    mocks.bulkUpsertEvidence.mockImplementation(() => {
+      order.push('write');
+      return Promise.resolve();
+    });
+    mocks.recomputeEvidenceStateForAssets.mockImplementation(() => {
+      order.push('recompute');
+      return Promise.resolve();
+    });
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a', 'asset-b'])], {
+      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+
+    await sync();
+
+    expect(order).toEqual(['enumerate', 'write', 'recompute']);
+    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
+      connectorId: 'connector-1',
+      pairs: expect.arrayContaining([{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-b', scope: 'tls-pqc:asset-b' }]),
+    }));
+    expect(mocks.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({ supportingAssetIds: ['sa-a', 'sa-b'], reason: expect.any(String) });
+  });
+
+  it('reads each asset from its latest check only', async () => {
+    givenInjects([
+      tlsPqcInject('inject-old', '2026-12-01T10:00:00Z', ['asset-a']),
+      tlsPqcInject('inject-new', '2026-12-04T10:00:00Z', ['asset-a']),
+    ], {
+      'inject-old': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+
+    await sync();
+
+    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({ pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }] }));
+  });
+
+  it('reaches an asset through the group the check targeted', async () => {
+    mocks.listAssetGroups.mockResolvedValue([{ asset_group_id: 'group-1', asset_group_name: 'Edge', asset_group_assets: ['asset-b'], asset_group_dynamic_assets: [] }]);
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', [], { inject_asset_groups: ['group-1'] })], {});
+
+    await sync();
+
+    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({ pairs: [{ supportingAssetId: 'sa-b', scope: 'tls-pqc:asset-b' }] }));
+  });
+
+  it('does not read a check as the latest of an asset that already holds a newer one', async () => {
+    mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map([['tls-pqc:asset-a', new Date('2026-12-05T00:00:00Z')]]));
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
+      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+
+    await sync();
+
+    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+  });
+
+  it('finds the checks of the simulations that finished, and ignores the injects of any other injector', async () => {
+    mocks.searchFinishedSimulations.mockResolvedValue(page([{ exercise_id: 'simulation-1', exercise_updated_at: '2026-12-04T00:00:00Z' }]));
+    mocks.searchSimulationInjects.mockResolvedValue(page([
+      { inject_id: 'inject-1', inject_type: 'openaev_tls_pqc' },
+      { inject_id: 'inject-nmap', inject_type: 'openaev_nmap' },
+    ]));
+    mocks.getInject.mockResolvedValue(tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a']));
+
+    await sync();
+
+    expect(mocks.getInject.mock.calls).toEqual([['oa-tenant-1', 'inject-1']]);
+  });
+
+  it('leaves out an inject deleted between its listing and its read', async () => {
+    mocks.searchAtomicTestings.mockResolvedValue(page([{ inject_id: 'inject-gone', inject_type: 'openaev_tls_pqc' }]));
+    mocks.getInject.mockRejectedValue(new OpenaevNotFoundError('gone'));
+
+    await sync();
+
+    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.saveTlsPqcCursor).toHaveBeenCalledOnce();
+  });
+
+  it('resumes where the last completed reading started, and records where this one started', async () => {
+    mocks.getTlsPqcCursor.mockResolvedValue('2026-12-04T00:00:00.000Z');
+    mocks.searchAtomicTestings.mockResolvedValue(page([
+      { inject_id: 'inject-new', inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-12-04T06:00:00Z' },
+      { inject_id: 'inject-old', inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-12-03T06:00:00Z' },
+    ]));
+    mocks.getInject.mockResolvedValue(tlsPqcInject('inject-new', '2026-12-04T06:00:00Z', ['asset-a']));
+
+    await sync();
+
+    expect(mocks.getInject.mock.calls).toEqual([['oa-tenant-1', 'inject-new']]);
+    expect(mocks.saveTlsPqcCursor).toHaveBeenCalledWith({ connectorId: 'connector-1', openaevTenantId: 'oa-tenant-1', cursor: NOW.toISOString() });
+  });
+
+  it('looks thirty days back at most', async () => {
+    mocks.searchAtomicTestings.mockResolvedValue(page([
+      { inject_id: 'inject-recent', inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-11-20T00:00:00Z' },
+      { inject_id: 'inject-ancient', inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-10-01T00:00:00Z' },
+    ]));
+    mocks.getInject.mockResolvedValue(tlsPqcInject('inject-recent', '2026-11-20T00:00:00Z', ['asset-a']));
+
+    await sync();
+
+    expect(mocks.getInject.mock.calls).toEqual([['oa-tenant-1', 'inject-recent']]);
+  });
+
+  it('keeps the cursor where it was when the reading is cut short', async () => {
+    const controller = new AbortController();
+    mocks.searchAtomicTestings.mockImplementation(() => {
+      controller.abort();
+      return Promise.resolve(page([]));
+    });
+
+    await sync({ signal: controller.signal });
+
+    expect(mocks.saveTlsPqcCursor).not.toHaveBeenCalled();
+  });
+});

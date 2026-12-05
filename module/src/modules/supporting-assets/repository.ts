@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
@@ -1643,6 +1643,9 @@ export const supportingAssetsRepository = defineRepository({
         mitreTechniqueExternalId: views.mitreTechniques.externalId,
         mitreTechniqueName: views.mitreTechniques.name,
         expectationType: views.assetEvidence.expectationType,
+        misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
+        misconfigurationKind: views.assetEvidence.misconfigurationKind,
+        misconfigurationPort: views.assetEvidence.misconfigurationPort,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         evaluatedAt: views.assetEvidence.evaluatedAt,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
@@ -1678,6 +1681,7 @@ export const supportingAssetsRepository = defineRepository({
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
         externalReference: views.assetEvidenceSources.externalReference,
         reportedSeverity: views.assetEvidenceSources.reportedSeverity,
+        reason: views.assetEvidenceSources.reason,
         firstSeenAt: views.assetEvidenceSources.firstSeenAt,
         lastSeenAt: views.assetEvidenceSources.lastSeenAt,
         evaluatedAt: views.assetEvidenceSources.evaluatedAt,
@@ -1828,6 +1832,18 @@ export const supportingAssetsRepository = defineRepository({
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
+  /** The latest observation of this connector's misconfiguration sources under each of the scopes, a scope with none left out. */
+  findMisconfigurationObservedAtByScope: ({ db, views }, connectorId: string, scopes: ReadonlyArray<string>) =>
+    db
+      .select({ scope: views.assetEvidenceSources.scope, observedAt: max(views.assetEvidenceSources.evaluatedAt) })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .where(and(
+        eq(views.assetEvidenceSources.connectorId, connectorId),
+        isNotNull(views.assetEvidence.misconfigurationKind),
+        sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
+      ))
+      .groupBy(views.assetEvidenceSources.scope),
   /**
    * The sources of this connector under each key's scope whose finding is the key's (asset,
    * technique, expectation type) and carries one of the key's security platform types.
@@ -2080,6 +2096,9 @@ export const supportingAssetsRepository = defineRepository({
       expectationType: row.expectationType,
       securityPlatformType: row.securityPlatformType,
       sourceScenarioId: row.sourceScenarioId,
+      misconfigurationCheck: row.misconfigurationCheck,
+      misconfigurationKind: row.misconfigurationKind,
+      misconfigurationPort: row.misconfigurationPort,
     }));
   },
   upsertAssetEvidenceSourceBatch: async ({ db }, rows: Array<typeof assetEvidenceSources.$inferInsert>) => {

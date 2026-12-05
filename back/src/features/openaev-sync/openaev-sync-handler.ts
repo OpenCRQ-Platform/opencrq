@@ -8,6 +8,8 @@ import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import { createOpenaevClient, paginateAll } from './openaev-api-client';
 import { createOpenaevLegacyClient } from './legacy/openaev-legacy-client';
+import { createOpenaevTlsPqcClient } from './openaev-tls-pqc-client';
+import { syncTlsPqcMisconfigurations } from './openaev-tls-pqc-phase';
 import { runLegacySync } from './legacy/openaev-legacy-sync';
 import {
   assetToConnectorInput,
@@ -25,7 +27,7 @@ import { syncObservationStreams } from './openaev-observation-phase';
 import { onCompleteMirrors } from './openaev-reconciliation-scope';
 import { retireAttackEvidence, retireCveEvidence } from './openaev-retirement';
 
-const { logTrace, logTraceFromError, logWarn } = createLogger({ feature: 'openaev-sync' });
+const { logFromError, logTrace, logTraceFromError, logWarn } = createLogger({ feature: 'openaev-sync' });
 
 /** Bounds the OpenAEV calls in flight: the description phase's `GET /assets/{id}`, and the batches of ids the inventory looks up. */
 const FETCH_CONCURRENCY = 8;
@@ -72,6 +74,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
   const client = createOpenaevClient(openaevConfig.url, openaevConfig.token, ctx.signal);
   const legacyClient = createOpenaevLegacyClient(openaevConfig.url, openaevConfig.token, ctx.signal);
+  const tlsPqcClient = createOpenaevTlsPqcClient(openaevConfig.url, openaevConfig.token, ctx.signal);
 
   // Tag links are keyed on the connector, and one connector spans every OpenAEV tenant of an
   // instance, so `setAssetTags` replacing this author's links would let the second sub-tenant's
@@ -393,6 +396,17 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     }),
   });
 
+  // A tenant whose checks cannot be read keeps its misconfigurations as they are and its cursor
+  // where it was, without taking the rest of the run down: the next run reads the same window again.
+  const syncTenantMisconfigurations = async (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>): Promise<void> => {
+    try {
+      const { written } = await syncTlsPqcMisconfigurations({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, signal: ctx.signal, now: () => new Date() });
+      findingCounts.written += written;
+    } catch (err) {
+      logFromError(err, 'OpenAEV tls-pqc checks could not be read, leaving the misconfigurations of this tenant untouched', { openaevTenantId });
+    }
+  };
+
   try {
     const openaevTenants = await client.listTenants();
     logTrace(`OpenAEV tenants: ${openaevTenants.length}`);
@@ -404,7 +418,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       const probedTenantId = openaevTenants[0].tenant_id;
       if (await legacyClient.probeSnapshotExport(probedTenantId) === 'unavailable') {
         logWarn('OpenAEV answers 404 on the snapshot routes, its BULK_SNAPSHOT_EXPORT preview feature is off: reading exercises and findings instead', { openaevTenantId: probedTenantId });
-        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, buildTenantInventory, syncTenantDescriptions });
+        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantMisconfigurations });
         return;
       }
     }
@@ -576,7 +590,14 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         return;
       }
 
-      // 4. Descriptions come last: they are the least urgent of the run's work, and the budget is
+      // 4. The `tls-pqc` checks, which no snapshot stream carries.
+      await ctx.updateProgress({ message: `Reading OpenAEV tls-pqc checks of tenant ${openaevTenantId}` });
+      await syncTenantMisconfigurations(openaevTenantId, assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>());
+      if (ctx.signal.aborted) {
+        return;
+      }
+
+      // 5. Descriptions come last: they are the least urgent of the run's work, and the budget is
       // the run's, not the tenant's.
       const descriptions = await syncTenantDescriptions(openaevTenantId, descriptionBudgetShare(descriptionBudgetLeft, openaevTenants.length - index));
       descriptionBudgetLeft -= descriptions.calls;
