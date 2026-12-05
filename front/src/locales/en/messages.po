@@ -2519,6 +2519,9 @@ msgstr "An unscanned asset reads exactly like a fully patched one on the exploit
 msgid "An XTM One invitation is already pending for this email. Add them here once they have created their XTM One account."
 msgstr "An XTM One invitation is already pending for this email. Add them here once they have created their XTM One account."
 
+msgid "Analyst label"
+msgstr "Analyst label"
+
 msgid "Analytics & data"
 msgstr "Analytics & data"
 
@@ -6897,6 +6900,9 @@ msgstr "Job unavailable"
 
 msgid "Jobs"
 msgstr "Jobs"
+
+msgid "Judged by an analyst through the OpenCTI label {judgedByLabel}"
+msgstr "Judged by an analyst through the OpenCTI label {judgedByLabel}"
 
 msgid "Judged by OpenCRQ on {judgedOnLabel}"
 msgstr "Judged by OpenCRQ on {judgedOnLabel}"
