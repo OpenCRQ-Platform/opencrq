@@ -9,7 +9,7 @@ import { markingDefinitionsService } from './marking-definitions';
 import { membersService } from './members';
 // A seed registers when its module is first evaluated, and evaluation follows the whole import
 // graph, not the order of these lines: seedLossDrivers registers before seedBusinessValueCategories
-// however the two are placed here. A seed that needs another's rows cannot get that from this file.
+// however the two are placed here. A seed that needs another's rows names it in registerSeed's `after`.
 import { businessValueCategoriesService } from './business-value-categories';
 import { lossDriversService } from './loss-drivers';
 import { mitreAttackService } from './mitre-attack';

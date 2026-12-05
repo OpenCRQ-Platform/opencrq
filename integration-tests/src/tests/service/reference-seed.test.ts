@@ -1,7 +1,12 @@
 import {
   APPLICABLE_TECHNIQUES,
+  AttackOutcome_HarvestNowDecryptLater,
+  attackOutcomes,
   attackSurfaceMitreTechniques,
   attackSurfaces,
+  deriveSeedId,
+  LOSS_ACTIVATION_MATRIX,
+  lossDriverActivations,
   mitreTechniques,
   mitreTechniquesData,
   seed,
@@ -94,5 +99,23 @@ describe('Reference seed', () => {
       .where(and(eq(attackSurfaces.tenantId, tenantId), eq(attackSurfaceMitreTechniques.mitreTechniqueId, TECHNIQUE_T1698)));
     expect(linked.map((row) => row.categoryId).toSorted())
       .toEqual(categoriesCiting('T1698'));
+  });
+
+  // An outcome a release adds must reach an existing tenant before the loss activations citing it.
+  it('should add an outcome the same run adds to an existing tenant, with its loss activation rows', async () => {
+    const { tenantId } = await createTenantWithAdmin(createTestServices(db));
+    const outcomeId = deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater);
+    await db.delete(attackOutcomes).where(eq(attackOutcomes.id, outcomeId));
+
+    await seed(db);
+
+    expect(await db.select({ id: attackOutcomes.id }).from(attackOutcomes).where(eq(attackOutcomes.id, outcomeId)))
+      .toEqual([{ id: outcomeId }]);
+    const activations = await db.select().from(lossDriverActivations).where(eq(lossDriverActivations.attackOutcomeId, outcomeId));
+    const expected = LOSS_ACTIVATION_MATRIX
+      .filter((cell) => cell.attackOutcomeId === AttackOutcome_HarvestNowDecryptLater)
+      .reduce((count, cell) => count + cell.lossDriverIds.length, 0);
+    expect(expected).toBeGreaterThan(0);
+    expect(activations).toHaveLength(expected);
   });
 });
