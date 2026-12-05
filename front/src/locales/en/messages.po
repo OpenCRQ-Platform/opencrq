@@ -1042,6 +1042,9 @@ msgstr "{mirroredObjectCount} objects imported so far"
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} on {assetName}"
 
+msgid "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
+msgstr "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
+
 msgid "{missed, plural, one {# not detected} other {# not detected}}"
 msgstr "{missed, plural, one {# not detected} other {# not detected}}"
 
@@ -1434,6 +1437,9 @@ msgstr "{summary} {sentence} {source}. Inherited from the tenant."
 
 msgid "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
 msgstr "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
+
+msgid "{suppliers, plural, one {# supplier has endpoints carrying it that fail the check.} other {# suppliers have endpoints carrying it that fail the check.}}"
+msgstr "{suppliers, plural, one {# supplier has endpoints carrying it that fail the check.} other {# suppliers have endpoints carrying it that fail the check.}}"
 
 msgid "{supporting} supports {supported}"
 msgstr "{supporting} supports {supported}"
@@ -2880,6 +2886,9 @@ msgstr "ARM64"
 msgid "Artificial intelligence"
 msgstr "Artificial intelligence"
 
+msgid "As offered, with the keys of exported backups protected too: sessions that fall back to classical still stay recordable."
+msgstr "As offered, with the keys of exported backups protected too: sessions that fall back to classical still stay recordable."
+
 msgid "As reported by Drata"
 msgstr "As reported by Drata"
 
@@ -3813,6 +3822,12 @@ msgstr "Claims {from} to {to} of {total}"
 
 msgid "Claims per page"
 msgstr "Claims per page"
+
+msgid "Classical key exchange is refused, so every session uses the hybrid exchange."
+msgstr "Classical key exchange is refused, so every session uses the hybrid exchange."
+
+msgid "Classical key exchange only: every session recorded today becomes readable once a quantum computer breaks it."
+msgstr "Classical key exchange only: every session recorded today becomes readable once a quantum computer breaks it."
 
 msgid "Clear all"
 msgstr "Clear all"
@@ -9089,6 +9104,12 @@ msgstr "No vector"
 msgid "No version range has been published for this CVE."
 msgstr "No version range has been published for this CVE."
 
+msgid "No vulnerability finding affects the assets in this scenario's blast radius."
+msgstr "No vulnerability finding affects the assets in this scenario's blast radius."
+
+msgid "No vulnerability finding on this scenario"
+msgstr "No vulnerability finding on this scenario"
+
 msgid "No worker is answering. Queued runs will not advance."
 msgstr "No worker is answering. Queued runs will not advance."
 
@@ -12744,6 +12765,9 @@ msgstr "Strength detached from its sources ({move})."
 msgid "Strength detached from its sources."
 msgstr "Strength detached from its sources."
 
+msgid "Strength levels"
+msgstr "Strength levels"
+
 msgid "Strength mode: {strengthMode}"
 msgstr "Strength mode: {strengthMode}"
 
@@ -13519,6 +13543,9 @@ msgstr "The highest probability of a year's loss exceeding an amount the organis
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 
+msgid "The hybrid exchange is accepted but classical is still allowed, so the sessions that fall back to it stay recordable."
+msgstr "The hybrid exchange is accepted but classical is still allowed, so the sessions that fall back to it stay recordable."
+
 msgid "The integration runs as an account the tenant already has."
 msgstr "The integration runs as an account the tenant already has."
 
@@ -14083,6 +14110,9 @@ msgstr "These tests add up those run on {techniqueExternalId} and on each of its
 
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
+
+msgid "They are listed above."
+msgstr "They are listed above."
 
 msgid "Thin client"
 msgstr "Thin client"
@@ -15198,6 +15228,9 @@ msgstr "View findings"
 
 msgid "View profile"
 msgstr "View profile"
+
+msgid "View the misconfigurations to fix first"
+msgstr "View the misconfigurations to fix first"
 
 msgid "Virtual machine"
 msgstr "Virtual machine"

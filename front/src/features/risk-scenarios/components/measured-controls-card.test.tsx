@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MeasuredControlCard } from './measured-controls-card';
@@ -49,7 +49,7 @@ describe('MeasuredControlCard', () => {
     renderCard(PQC);
 
     expect(screen.getByText('58%')).toBeTruthy();
-    expect(screen.getByText('Hybrid offered')).toBeTruthy();
+    expect(screen.getAllByText('Hybrid offered')).toHaveLength(2);
     expect(screen.getByText(/^Out of 10 supporting assets transmitting or storing the data\./)).toBeTruthy();
     expect(screen.getAllByText('3')).toHaveLength(2);
     expect(screen.getByText('4')).toBeTruthy();
@@ -61,6 +61,15 @@ describe('MeasuredControlCard', () => {
     expect(screen.getByText(/3 passed \+ 70% declared on 4 untested, over 10, is 58%\./)).toBeTruthy();
     expect(screen.getByText(/^Declared: Absent, 70% coverage\. Measured: 3 of 6 tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least Hybrid offered on those\./)).toBeTruthy();
     expect(screen.getByText(/count only for the untested assets \(4\)/)).toBeTruthy();
+  });
+
+  it('shows the control\'s levels as one scale, the declared one marked', () => {
+    renderCard({ ...PQC, declaredStrengthRung: 'L1' });
+
+    const levels = within(screen.getByRole('list', { name: 'Strength levels' })).getAllByRole('listitem');
+    expect(levels.map((level) => level.getAttribute('aria-current'))).toEqual([null, 'step', null, null]);
+    expect(within(levels[1]).getByText('Declared')).toBeTruthy();
+    expect(within(levels[3]).getByText('Hybrid enforced')).toBeTruthy();
   });
 
   it('lists every asset carrying the data, a passed one and a supplier endpoint included', () => {

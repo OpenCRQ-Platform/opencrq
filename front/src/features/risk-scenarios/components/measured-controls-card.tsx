@@ -17,6 +17,7 @@ import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
+import { NamedRungScale } from '../../controls/capability/ui/named-rung-scale';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { SupportingAssetUpdateSheet } from '../../supporting-assets/components/supporting-asset-update-sheet';
 import { coveragePercent } from '../measured-controls-utils';
@@ -212,6 +213,9 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
               <Trans>Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%.</Trans>
             </Text>
             <Text variant="content-compact" className="col-span-5">{declaredVersusMeasured}</Text>
+            <div className="col-span-5">
+              <NamedRungScale controlExternalId={control.capabilityExternalId} declared={control.declaredStrengthRung} />
+            </div>
           </div>
         )}
       {!absent && <MeasuredCarriersTable carriers={control.carriers} declaredCoverage={control.declaredCoverage} />}

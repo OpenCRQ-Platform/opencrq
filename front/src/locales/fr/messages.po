@@ -1042,6 +1042,9 @@ msgstr "{mirroredObjectCount} objets importés pour le moment"
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} sur {assetName}"
 
+msgid "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
+msgstr "{misconfigurations, plural, one {# mauvaise configuration sur vos actifs portant ses données est à corriger en priorité.} other {# mauvaises configurations sur vos actifs portant ses données sont à corriger en priorité.}}"
+
 msgid "{missed, plural, one {# not detected} other {# not detected}}"
 msgstr "{missed, plural, one {# non détectée} other {# non détectées}}"
 
@@ -1434,6 +1437,9 @@ msgstr "{summary} {sentence} {source}. Hérité du tenant."
 
 msgid "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
 msgstr "{supplierFailed, plural, one {# point d’accès fournisseur sous Demander au fournisseur} other {# points d’accès fournisseurs sous Demander au fournisseur}}"
+
+msgid "{suppliers, plural, one {# supplier has endpoints carrying it that fail the check.} other {# suppliers have endpoints carrying it that fail the check.}}"
+msgstr "{suppliers, plural, one {# fournisseur a des points d'accès qui les portent et échouent au contrôle.} other {# fournisseurs ont des points d'accès qui les portent et échouent au contrôle.}}"
 
 msgid "{supporting} supports {supported}"
 msgstr "{supporting} supporte {supported}"
@@ -2880,6 +2886,9 @@ msgstr "ARM64"
 msgid "Artificial intelligence"
 msgstr "Intelligence artificielle"
 
+msgid "As offered, with the keys of exported backups protected too: sessions that fall back to classical still stay recordable."
+msgstr "Comme proposé, avec en plus les clés des sauvegardes exportées protégées : les sessions qui se replient sur l'échange classique restent enregistrables."
+
 msgid "As reported by Drata"
 msgstr "Tel que rapporté par Drata"
 
@@ -3813,6 +3822,12 @@ msgstr "Allégations {from} à {to} sur {total}"
 
 msgid "Claims per page"
 msgstr "Allégations par page"
+
+msgid "Classical key exchange is refused, so every session uses the hybrid exchange."
+msgstr "L'échange de clés classique est refusé, donc chaque session utilise l'échange hybride."
+
+msgid "Classical key exchange only: every session recorded today becomes readable once a quantum computer breaks it."
+msgstr "Échange de clés classique seul : chaque session enregistrée aujourd'hui devient lisible dès qu'un ordinateur quantique le casse."
 
 msgid "Clear all"
 msgstr "Tout effacer"
@@ -9089,6 +9104,12 @@ msgstr "Sans vecteur"
 msgid "No version range has been published for this CVE."
 msgstr "Aucune plage de version n'a été publiée pour cette CVE."
 
+msgid "No vulnerability finding affects the assets in this scenario's blast radius."
+msgstr "Aucun finding de vulnérabilité n'affecte les actifs dans le rayon d'impact de ce scénario."
+
+msgid "No vulnerability finding on this scenario"
+msgstr "Aucun finding de vulnérabilité sur ce scénario"
+
 msgid "No worker is answering. Queued runs will not advance."
 msgstr "Aucun worker ne répond. Les exécutions en file d'attente n'avanceront pas."
 
@@ -12744,6 +12765,9 @@ msgstr "Robustesse détachée de ses sources ({move})."
 msgid "Strength detached from its sources."
 msgstr "Robustesse détachée de ses sources."
 
+msgid "Strength levels"
+msgstr "Niveaux de robustesse"
+
 msgid "Strength mode: {strengthMode}"
 msgstr "Mode de la robustesse : {strengthMode}"
 
@@ -13519,6 +13543,9 @@ msgstr "La probabilité maximale, acceptée par l'organisation, que la perte d'u
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "La probabilité maximale que l'organisation accepte qu'une perte annuelle dépasse un montant. Appliquée à chaque scénario du périmètre séparément, jamais à leur somme."
 
+msgid "The hybrid exchange is accepted but classical is still allowed, so the sessions that fall back to it stay recordable."
+msgstr "L'échange hybride est accepté mais le classique reste autorisé, donc les sessions qui s'y replient restent enregistrables."
+
 msgid "The integration runs as an account the tenant already has."
 msgstr "L'intégration s'exécute avec un compte que le tenant possède déjà."
 
@@ -14083,6 +14110,9 @@ msgstr "Ces tests additionnent ceux menés sur {techniqueExternalId} et sur chac
 
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "C'est un super administrateur XTM One, qui accède déjà à chaque tenant et à l'administration de la plateforme."
+
+msgid "They are listed above."
+msgstr "Elles sont listées ci-dessus."
 
 msgid "Thin client"
 msgstr "Client léger"
@@ -15198,6 +15228,9 @@ msgstr "Voir les findings"
 
 msgid "View profile"
 msgstr "Voir le profil"
+
+msgid "View the misconfigurations to fix first"
+msgstr "Voir les mauvaises configurations à corriger en priorité"
 
 msgid "Virtual machine"
 msgstr "Machine virtuelle"
