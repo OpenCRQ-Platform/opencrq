@@ -1809,6 +1809,9 @@ msgstr "Travaux d'une ligne"
 msgid "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 msgstr "Un plafond, pas une promesse : le calcul suppose un contrôle qui fonctionne à chaque fois, ce qu'aucun ne fait, donc il classe ce qui mérite d'être traité sans annoncer de gain. Les techniques se recouvrent, donc les montants ne s'additionnent pas d'une technique à l'autre."
 
+msgid "A chosen initial access"
+msgstr "Un accès initial choisi"
+
 msgid "A claim from a producer is read only when the source confidence it carries reaches this level. Claims below it are stored, not read: nothing is discarded, and lowering the gate brings them back without re-importing anything. The attack outcome probabilities OpenCRQ's internal model gives each threat do not depend on this gate. A new level applies the next time a list is read."
 msgstr "Une allégation d'un producteur n'est lue que lorsque la confiance de la source qu'elle porte atteint ce niveau. Les allégations en dessous sont stockées, non lues : rien n'est perdu, et abaisser le seuil les fait réapparaître sans avoir à tout réimporter. Les probabilités d'issue d'attaque que le modèle interne d'OpenCRQ attribue à chaque menace ne dépendent pas de ce seuil. Un nouveau niveau s'applique à la prochaine lecture d'une liste."
 
@@ -2640,6 +2643,9 @@ msgstr "Tout connecteur"
 msgid "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 msgstr "Toute donnée identifiant des personnes : clients, employés, patients, utilisateurs, y compris les catégories particulières comme la santé ou la biométrie et les identifiants financiers hors carte."
 
+msgid "Any initial access"
+msgstr "N'importe quel accès initial"
+
 msgid "Any of"
 msgstr "Au moins une condition"
 
@@ -3019,6 +3025,9 @@ msgstr "Complexité d'attaque"
 
 msgid "Attack complexity can only damp the result, never lift it, and never below the base floor: a flaw that is hard to weaponise is still being weaponised once somebody has."
 msgstr "La complexité d'attaque ne peut qu'amortir le résultat, jamais le rehausser, et jamais sous le plancher de base : une faille difficile à armer reste armée une fois que quelqu'un l'a fait."
+
+msgid "Attack entry"
+msgstr "Entrée de l'attaque"
 
 msgid "Attack frequency"
 msgstr "Fréquence des attaques"
@@ -3603,6 +3612,9 @@ msgstr "Choisissez un plan, ou créez-en un nouveau."
 
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
+
+msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
+msgstr "Choisissez quelle part de l'attaque le scénario chiffre et où elle commence. Les deux peuvent être modifiés plus tard sur le scénario."
 
 msgid "Choose the controls"
 msgstr "Choisir les contrôles"
@@ -5346,6 +5358,9 @@ msgstr "Détail de l'entité"
 msgid "Entity type"
 msgstr "Type d'entité"
 
+msgid "Entry path"
+msgstr "Chemin d'entrée"
+
 msgid "EPSS"
 msgstr "EPSS"
 
@@ -6049,6 +6064,9 @@ msgstr "Référentiels traités"
 msgid "Frameworks to sync"
 msgstr "Référentiels à synchroniser"
 
+msgid "Framing"
+msgstr "Cadrage"
+
 msgid "French"
 msgstr "Français"
 
@@ -6405,6 +6423,9 @@ msgstr "L'accessibilité de l'actif."
 msgid "How strongly this control signals the technique when an attacker uses it. The engine combines that signal with how noisy the technique is, how stealthy the attacker is and what it already noticed earlier in the attack, to decide whether the attack is caught in time: the lower it is, the more often the attack goes unnoticed, and the higher the annualized loss expectancy (ALE)."
 msgstr "L'intensité avec laquelle ce contrôle signale la technique quand un attaquant l'utilise. Le moteur combine ce signal avec le bruit que fait la technique, la discrétion de l'attaquant et ce qu'il a déjà repéré plus tôt dans l'attaque, pour décider si l'attaque est détectée à temps : plus elle est basse, plus l'attaque passe souvent inaperçue, et plus la perte annuelle attendue (ALE) monte."
 
+msgid "How the attack starts"
+msgstr "Comment l'attaque commence"
+
 msgid "How the average maturity is computed"
 msgstr "Comment la maturité moyenne est calculée"
 
@@ -6687,6 +6708,9 @@ msgstr "Hérité du tenant"
 
 msgid "Initial"
 msgstr "Initial"
+
+msgid "Initial access technique"
+msgstr "Technique d'accès initial"
 
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
@@ -11658,6 +11682,9 @@ msgstr "Sélectionner toutes les notifications"
 msgid "Select an Attack Outcome"
 msgstr "Sélectionner une issue d'attaque"
 
+msgid "Select an initial access technique"
+msgstr "Sélectionnez une technique d'accès initial"
+
 msgid "Select business resources"
 msgstr "Sélectionner des ressources métier"
 
@@ -12858,8 +12885,17 @@ msgstr "La version ATT&CK et la forme du catalogue de contrôles contre lesquels
 msgid "The ATT&CK techniques your open technique findings show your defenses did not detect or did not prevent."
 msgstr "Les techniques ATT&CK que vos findings de technique ouverts montrent non détectées ou non bloquées par vos défenses."
 
+msgid "The attack starts through the one initial access technique you choose."
+msgstr "L'attaque commence par la seule technique d'accès initial que vous choisissez."
+
+msgid "The attack starts through whichever initial access the threat actors use."
+msgstr "L'attaque commence par l'accès initial qu'utilisent les acteurs de la menace, quel qu'il soit."
+
 msgid "The attacker groups that target your sector and your country, and their techniques, drive the simulated attacks. Without a threat source, no scenario can be computed."
 msgstr "Les groupes d'attaquants qui visent votre secteur et votre pays, et leurs techniques, déterminent les attaques simulées. Sans source de menaces, aucun scénario ne peut être calculé."
+
+msgid "The attacker starts from a foothold in the estate."
+msgstr "L'attaquant part d'une position déjà acquise dans le parc."
 
 msgid "The bands"
 msgstr "Les tranches"
@@ -12896,6 +12932,12 @@ msgstr "La passe de calibration dont proviennent les constantes du moteur."
 
 msgid "The campaign cannot be measured after today (UTC)."
 msgstr "L'exercice ne peut pas être mesuré après aujourd'hui (UTC)."
+
+msgid "The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency is then set by hand."
+msgstr "La capture est supposée acquise, quel que soit le chemin d'entrée, et seule l'étape de déchiffrement ultérieur est jouée. La fréquence des événements de menace est alors saisie à la main."
+
+msgid "The capture of the traffic is attacked like any step, then the data is decrypted later."
+msgstr "La capture du trafic est attaquée comme toute autre étape, puis les données sont déchiffrées plus tard."
 
 #. js-lingui-explicit-id
 msgid "The catalog gives {catalog} per year."
@@ -13053,6 +13095,9 @@ msgstr "La première prise par un worker, pas la mise en file."
 
 msgid "The frequencies could not be loaded."
 msgstr "Les fréquences n'ont pas pu être chargées."
+
+msgid "The full chain"
+msgstr "La chaîne complète"
 
 msgid "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
 msgstr "L'écart est la perte dépassée avec la probabilité maximale tolérée, moins le montant du seuil, lue sur la courbe de dépassement des pertes de la dernière simulation de chaque scénario. Son ratio est cette perte divisée par le montant du seuil. Le groupe montre les {TOLERANCE_GAP_ROW_LIMIT} plus grands écarts."
@@ -13534,6 +13579,9 @@ msgstr "La tolérance nécessite les deux valeurs. Quitter sans l'enregistrer ?"
 
 msgid "The total carries no band. Adding each scenario's p10 and p90 would treat the scenarios as if they moved together, which overstates the spread of the total. Each scenario's own band is on its page."
 msgstr "Le total n'a pas de bande. Additionner le p10 et le p90 de chaque scénario reviendrait à traiter les scénarios comme s'ils évoluaient ensemble, ce qui surestime l'étalement du total. La bande de chaque scénario figure sur sa page."
+
+msgid "The traffic is recorded on its way, outside the estate, where none of its controls applies."
+msgstr "Le trafic est enregistré en chemin, hors du parc, là où aucun de ses contrôles ne s'applique."
 
 msgid "The two factors multiply, they never add, so neither can make up for the other. The result is rounded to the nearest whole number."
 msgstr "Les deux facteurs se multiplient, ils ne s'additionnent jamais : aucun ne peut racheter la faiblesse de l'autre. Le résultat est arrondi à l'entier le plus proche."

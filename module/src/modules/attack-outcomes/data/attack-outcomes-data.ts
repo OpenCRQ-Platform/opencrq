@@ -1,4 +1,5 @@
 import type { CriterionInheritance, SecurityCriterion } from '../../asset-dependencies/link-roles';
+import type { ScenarioProposal } from './attack-paths-data';
 import { HARVEST_STEP } from '../../crq-indicators/engine/attack-walk';
 import {
   AttackOutcome_DataBreachResale,
@@ -63,6 +64,8 @@ export interface AttackOutcomeReference {
   terminalStep: TerminalStep,
   signatureTechniqueExternalIds: ReadonlyArray<string>,
   relatedTechniqueExternalIds: ReadonlyArray<string>,
+  /** What a scenario of this outcome may choose beyond the defaults; none when absent. */
+  scenarioProposals?: ReadonlyArray<ScenarioProposal>,
 }
 
 /**
@@ -138,6 +141,7 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
     criteriaReached: { availability: 'none', integrity: 'none', confidentiality: 'full', traceability: 'none' },
     signatureTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039'],
     relatedTechniqueExternalIds: ['T1602', 'T1599', 'T1600', 'T1689'],
+    scenarioProposals: ['entry_path', 'framing'],
   },
   {
     id: AttackOutcome_ServiceDisruption,

@@ -1,6 +1,7 @@
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { SeedFunction } from '../../../seed-registry';
 import type { AttackOutcomeReference } from './attack-outcomes-data';
+import type { ScenarioProposal } from './attack-paths-data';
 import { deriveSeedId } from '../../../seed-ids';
 import { registerSeed } from '../../../seed-registry';
 // Evaluated first so the ATT&CK seed registers, and runs, before this one: a deployment seeds once
@@ -39,6 +40,10 @@ export const buildAttackOutcomeRows = (tenantId: string): Array<typeof attackOut
  */
 export const outcomeCatalogId = (tenantId: string, rowId: string): string | undefined =>
   ATTACK_OUTCOMES.find((outcome) => deriveSeedId(tenantId, outcome.id) === rowId)?.id;
+
+/** What a scenario of the tenant's outcome row may choose beyond the defaults, none for a row outside the catalog. */
+export const scenarioProposalsOf = (tenantId: string, rowId: string): ReadonlyArray<ScenarioProposal> =>
+  ATTACK_OUTCOMES.find((outcome) => deriveSeedId(tenantId, outcome.id) === rowId)?.scenarioProposals ?? [];
 
 const TECHNIQUE_ID_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique.id]));
 

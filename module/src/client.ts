@@ -34,7 +34,14 @@ export { SCENARIO_FINDING_SEVERITY_FILTERS, SCENARIO_FINDING_SORT_KEYS, SCENARIO
 export type { ScenarioFindingSortKey, ScenarioSupportingAssetSortKey } from './modules/risk-scenarios/scenario-lists';
 export { CLIENT_ERROR_REPORT_LIMITS } from './client-error-reports';
 export type { ClientErrorKind, ClientErrorReport } from './client-error-reports';
-export { ATTACK_PATH_KEYS } from './modules/attack-outcomes/data/attack-paths-data';
+export {
+  ATTACK_PATH_KEYS,
+  DEFAULT_SCENARIO_ENTRY_PATH,
+  DEFAULT_SCENARIO_FRAMING,
+  SCENARIO_ENTRY_PATHS,
+  SCENARIO_FRAMINGS,
+} from './modules/attack-outcomes/data/attack-paths-data';
+export type { ScenarioEntryPath, ScenarioFraming, ScenarioProposal } from './modules/attack-outcomes/data/attack-paths-data';
 export {
   AttackOutcome_DataBreachResale,
   AttackOutcome_DataTheftExtortion,

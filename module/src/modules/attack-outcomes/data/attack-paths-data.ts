@@ -38,3 +38,10 @@ export const DEFAULT_SCENARIO_ENTRY_PATH: ScenarioEntryPath = 'any_initial_acces
 export const SCENARIO_FRAMINGS = ['full_chain', 'access_assumed'] as const;
 export type ScenarioFraming = (typeof SCENARIO_FRAMINGS)[number];
 export const DEFAULT_SCENARIO_FRAMING: ScenarioFraming = 'full_chain';
+
+/**
+ * A choice a scenario is offered when it is created, beyond the defaults every scenario takes, for an
+ * outcome that declares it (`AttackOutcomeReference.scenarioProposals`).
+ */
+export const SCENARIO_PROPOSALS = ['entry_path', 'framing'] as const;
+export type ScenarioProposal = (typeof SCENARIO_PROPOSALS)[number];

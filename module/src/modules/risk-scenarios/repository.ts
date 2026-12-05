@@ -9,6 +9,7 @@ import type { ScenarioFindingSeverities, ScenarioFindingsSummary } from './scena
 import type { ScenarioFindingsQuery } from './scenario-lists';
 import type { ScenarioLifelinePoint } from './lifeline';
 import type { TefMode } from './schema';
+import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
@@ -41,6 +42,9 @@ export const riskScenariosRepository = defineRepository({
     description: string | null,
     ownerId?: string | null,
     attackOutcomeId: string,
+    entryPath?: ScenarioEntryPath,
+    initialAccessTechniqueExternalId?: string | null,
+    framing?: ScenarioFraming,
   }) => db.insert(riskScenarios).values([values]),
 
   // The outcome and the tenant are fixed at creation, so they stay outside the updatable set.
@@ -866,6 +870,17 @@ export const riskScenariosRepository = defineRepository({
     .limit(1)).at(0)?.pending ?? false,
 
   /** Just the owning organization, for a caller that needs no more than that — never the whole activation context's two statements. */
+  findScenarioEntry: async ({ db, views }, riskScenarioId: string) => (await db
+    .select({
+      attackOutcomeId: views.riskScenarios.attackOutcomeId,
+      entryPath: views.riskScenarios.entryPath,
+      initialAccessTechniqueExternalId: views.riskScenarios.initialAccessTechniqueExternalId,
+      framing: views.riskScenarios.framing,
+    })
+    .from(views.riskScenarios)
+    .where(eq(views.riskScenarios.id, riskScenarioId))
+    .limit(1)).at(0),
+
   findScenarioOrganizationId: async ({ db, views }, riskScenarioId: string): Promise<string | undefined> => {
     const scenario = (await db
       .select({ organizationId: views.riskScenarios.organizationId })
