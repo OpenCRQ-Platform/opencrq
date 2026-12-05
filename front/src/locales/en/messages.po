@@ -280,6 +280,10 @@ msgstr "{0, plural, one {The other one counts for {otherEquivalent}.} other {The
 msgid "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 msgstr "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 
+#. placeholder {0}: control.name
+msgid "{0}, measured on this scenario's data"
+msgstr "{0}, measured on this scenario's data"
+
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 
@@ -1171,6 +1175,9 @@ msgstr "{pending, plural, one {# threat being processed} other {# threats being 
 msgid "{pendingCount, plural, one {Show pending changes · #} other {Show pending changes · #}}"
 msgstr "{pendingCount, plural, one {Show pending changes · #} other {Show pending changes · #}}"
 
+msgid "{percent}%"
+msgstr "{percent}%"
+
 msgid "{percent}% ready"
 msgstr "{percent}% ready"
 
@@ -1310,6 +1317,9 @@ msgstr "{share}% of the tenant · {scenarioCount, plural, one {# risk scenario} 
 
 msgid "{sharedTtpCount} TTP"
 msgstr "{sharedTtpCount} TTP"
+
+msgid "{shown} of {total} assets, failing ones first. They count in no scenario until they are linked to the data they carry."
+msgstr "{shown} of {total} assets, failing ones first. They count in no scenario until they are linked to the data they carry."
 
 msgid "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
 msgstr "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
@@ -1905,6 +1915,9 @@ msgstr "A new version is available. This tab still runs the previous version. Re
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 
+msgid "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
+msgstr "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
+
 msgid "A passion to express a set of ideas, beliefs and values that may shape and drive harmful and illegal acts."
 msgstr "A passion to express a set of ideas, beliefs and values that may shape and drive harmful and illegal acts."
 
@@ -2495,6 +2508,9 @@ msgstr "An assessment rates your organization against a framework, requirement b
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 
+msgid "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
+msgstr "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
+
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "An attempt is an attack carried out, whether it succeeds or not."
 
@@ -2862,6 +2878,9 @@ msgstr "Asset"
 
 msgid "Asset detail"
 msgstr "Asset detail"
+
+msgid "Asset linked to the scenario's data."
+msgstr "Asset linked to the scenario's data."
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Asset resynced with its connectors successfully."
@@ -5690,6 +5709,10 @@ msgstr "F · Funds and IP"
 msgid "Failed"
 msgstr "Failed"
 
+msgctxt "assets whose post-quantum TLS check failed"
+msgid "Failed"
+msgstr "Failed"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Failed"
@@ -6495,6 +6518,9 @@ msgstr "How these reductions are computed"
 msgid "How this assessment is kept"
 msgstr "How this assessment is kept"
 
+msgid "How this asset carries the data: on the wire, or at rest."
+msgstr "How this asset carries the data: on the wire, or at rest."
+
 msgid "How this number is built"
 msgstr "How this number is built"
 
@@ -7187,6 +7213,12 @@ msgstr "Link assets"
 msgid "Link every asset on this page"
 msgstr "Link every asset on this page"
 
+msgid "Link to the scenario's data"
+msgstr "Link to the scenario's data"
+
+msgid "Link to this scenario's data"
+msgstr "Link to this scenario's data"
+
 msgid "Linked"
 msgstr "Linked"
 
@@ -7657,6 +7689,9 @@ msgstr "Measurable from {date}."
 
 msgid "Measured"
 msgstr "Measured"
+
+msgid "Measured coverage"
+msgstr "Measured coverage"
 
 msgid "Measured on"
 msgstr "Measured on"
@@ -8526,6 +8561,9 @@ msgstr "No price: the scenario declares no frequency or no loss estimate."
 msgid "No primary asset"
 msgstr "No primary asset"
 
+msgid "No primary asset found"
+msgstr "No primary asset found"
+
 msgid "No primary asset matches."
 msgstr "No primary asset matches."
 
@@ -8591,6 +8629,9 @@ msgstr "No risk tolerance is set on any scope."
 
 msgid "No risk tolerance is set on this scope."
 msgstr "No risk tolerance is set on this scope."
+
+msgid "No role found"
+msgstr "No role found"
 
 msgid "No roles found"
 msgstr "No roles found"
@@ -8693,6 +8734,9 @@ msgstr "No supporting asset in scope."
 
 msgid "No supporting asset matches."
 msgstr "No supporting asset matches."
+
+msgid "No supporting asset transmits or stores this scenario's data, so the control reads as absent. Link the assets carrying it to its primary assets to measure the control."
+msgstr "No supporting asset transmits or stores this scenario's data, so the control reads as absent. Link the assets carrying it to its primary assets to measure the control."
 
 msgid "No tags found"
 msgstr "No tags found"
@@ -9593,6 +9637,9 @@ msgstr "Other sectoral supervision"
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 
+msgid "Out of {assets} supporting assets transmitting or storing the data."
+msgstr "Out of {assets} supporting assets transmitting or storing the data."
+
 msgid "out of 100"
 msgstr "out of 100"
 
@@ -9773,6 +9820,10 @@ msgstr "Partly deferred"
 msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "partly reached"
+
+msgctxt "assets whose post-quantum TLS check passed"
+msgid "Passed"
+msgstr "Passed"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
@@ -12788,6 +12839,9 @@ msgstr "tested here"
 msgid "Tested in the fleet"
 msgstr "Tested in the fleet"
 
+msgid "Tested internet-facing assets linked to no data"
+msgstr "Tested internet-facing assets linked to no data"
+
 msgid "Tested on this asset"
 msgstr "Tested on this asset"
 
@@ -13481,6 +13535,9 @@ msgstr "The share of the scenario's loss that would pass through this asset if i
 msgid "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
 msgstr "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
 
+msgid "The share of the supporting assets transmitting or storing this scenario's data that the control protects."
+msgstr "The share of the supporting assets transmitting or storing this scenario's data that the control protects."
+
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 
@@ -13660,6 +13717,9 @@ msgstr "These tests add up those run on {techniqueExternalId} and on each of its
 
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
+
+msgid "They count in no scenario until they are linked to the data they carry."
+msgstr "They count in no scenario until they are linked to the data they carry."
 
 msgid "Thin client"
 msgstr "Thin client"
@@ -14543,6 +14603,9 @@ msgstr "Unscored"
 
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
+
+msgid "Untested"
+msgstr "Untested"
 
 msgid "Update"
 msgstr "Update"
