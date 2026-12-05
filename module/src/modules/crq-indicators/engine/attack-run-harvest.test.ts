@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { AttackRunActorClass, AttackRunConstants, AttackRunControl, AttackRunGroup, AttackRunLawInputs, AttackRunTechnique } from './attack-run-law';
 import type { DoorEstate } from './attack-run-door';
 import type { AttackRunEvaluation } from './attack-run-evaluation';
-import type { EngineRunInputs, EngineRunResult } from './engine-run';
+import type { EngineRunControl, EngineRunInputs, EngineRunResult } from './engine-run';
+import type { DecryptLaterLoss } from './decrypt-later';
 import { compileAttackRunLaw } from './attack-run-law';
-import { evaluateAttackRun, prepareWorld } from './attack-run-evaluation';
+import { evaluateAttackRun, evaluateBaseline, evaluateWhatIf, prepareWorld, refreshWorld } from './attack-run-evaluation';
 import { buildObstacles } from './attack-run-obstacles';
 import { HARVEST_STEP } from './attack-walk';
-import { createEngineRun, decryptedWhileSensitive } from './engine-run';
+import { createEngineRun } from './engine-run';
+import { decryptedWhileSensitive } from './decrypt-later';
 
 /**
  * An outcome ending on a harvest: a foothold, then one step playing the harvest techniques whatever
@@ -90,7 +92,7 @@ const law = (over: Partial<AttackRunLawInputs> = {}): AttackRunLawInputs => ({
   ...over,
 });
 
-const evaluate = (inputs: AttackRunLawInputs, preventEfficacy = 0): AttackRunEvaluation => {
+const evaluate = (inputs: AttackRunLawInputs, preventEfficacy = 0, decryptionArrivalYear?: number): AttackRunEvaluation => {
   const compiled = compileAttackRunLaw(inputs);
   return evaluateAttackRun(prepareWorld(compiled, {
     deployed: compiled.controls.map(() => true),
@@ -100,6 +102,7 @@ const evaluate = (inputs: AttackRunLawInputs, preventEfficacy = 0): AttackRunEva
     reactionTimeHours: { min: 8, likely: 8, max: 8 },
     cveUniform: new Float64Array(inputs.door.cves.length).fill(0),
     familyUniform: new Float64Array(inputs.door.families.length).fill(1),
+    ...(decryptionArrivalYear === undefined ? {} : { decryptionArrivalYear }),
   }));
 };
 
@@ -260,5 +263,138 @@ describe('the loss of a decrypt-later outcome', () => {
     const expired = runAll(inputsOf({ decryptLater: { harvestYear: 1900, sensitivityLifetimeYears: 1 } }));
     expect(expired.ale.mean).toBe(0);
     expect(expired.lef.mean).toBeGreaterThan(0);
+  });
+});
+
+describe('the decrypt-later step', () => {
+  const postQuantum: AttackRunControl = {
+    capabilityExternalId: 'PQC',
+    preventTechniqueExternalIds: [],
+    detectTechniqueExternalIds: [],
+    rendersUnusable: [{ techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' }, { techniqueExternalId: 'T1020', duration: 'beyond_quantum_horizon' }],
+  };
+  const classical: AttackRunControl = {
+    capabilityExternalId: 'TLS',
+    preventTechniqueExternalIds: [],
+    detectTechniqueExternalIds: [],
+    rendersUnusable: [{ techniqueExternalId: 'T1040', duration: 'classical' }, { techniqueExternalId: 'T1020', duration: 'classical' }],
+  };
+  const tenYears = { harvestYear: 2026, sensitivityLifetimeYears: 10 };
+
+  it('follows a successful capture, leaving readable what the links let through', () => {
+    const captured = impact(evaluate(law()));
+    const decrypted = evaluate(law({ controls: [postQuantum] }), 0.6);
+    expect(impact(decrypted)).toBeCloseTo(captured * 0.4, 12);
+    expect(decrypted.outcomes.blocked + decrypted.outcomes.evicted + impact(decrypted)).toBeCloseTo(1, 12);
+  });
+
+  it('is the only step played with the access to the traffic assumed', () => {
+    const assumed = law({
+      door: CLOSED_DOOR,
+      groups: [OTHERS],
+      controls: [postQuantum],
+      withoutInitialAccess: { key: 'access_assumed', share: 1, techniqueExternalIds: HARVEST, mode: 'given' },
+    });
+    expect(evaluate(assumed, 0.6).outcomes).toEqual({ blocked: 0.6, evicted: 0, impactDetected: 0, impactUndetected: 1 - 0.6 });
+  });
+
+  it('reads a capture the links leave alone whole', () => {
+    const elsewhere: AttackRunControl = { ...postQuantum, rendersUnusable: [{ techniqueExternalId: 'T1530', duration: 'beyond_quantum_horizon' }] };
+    expect(evaluate(law({ controls: [elsewhere] }), 0.6).outcomes).toEqual(evaluate(law()).outcomes);
+  });
+
+  it('counts a classical link only in the worlds where the data stops being sensitive before the arrival', () => {
+    const withClassical = law({ controls: [classical], decryptLater: tenYears });
+    const captured = impact(evaluate(law({ decryptLater: tenYears })));
+    expect(impact(evaluate(withClassical, 0.6, 2030))).toBe(captured);
+    expect(impact(evaluate(withClassical, 0.6, Number.POSITIVE_INFINITY))).toBeCloseTo(captured * 0.4, 12);
+    expect(impact(evaluate(withClassical, 0.6, 2036))).toBeCloseTo(captured * 0.4, 12);
+    expect(impact(evaluate(law({ controls: [classical] }), 0.6, Number.POSITIVE_INFINITY))).toBe(captured);
+  });
+
+  it('counts a post-quantum link in every world', () => {
+    const withPostQuantum = law({ controls: [postQuantum], decryptLater: tenYears });
+    expect(impact(evaluate(withPostQuantum, 0.6, 2030))).toBe(impact(evaluate(withPostQuantum, 0.6, 2090)));
+  });
+
+  it('answers a what-if moving a control it alone reads as a whole evaluation does', () => {
+    const compiled = compileAttackRunLaw(law({ controls: [postQuantum, classical], decryptLater: tenYears }));
+    const draw = {
+      deployed: [true, true],
+      preventEfficacy: [0.3, 0.5],
+      detectEfficacy: [0, 0],
+      knockoutUniform: compiled.controls.map(() => compiled.obstacles.map(() => 1)),
+      reactionTimeHours: { min: 8, likely: 8, max: 8 },
+      cveUniform: new Float64Array(OPEN_DOOR.cves.length).fill(0),
+      familyUniform: new Float64Array(OPEN_DOOR.families.length).fill(1),
+      decryptionArrivalYear: 2040,
+    };
+    const world = prepareWorld(compiled, draw);
+    const baseline = evaluateBaseline(world);
+    refreshWorld(world, draw, { controlIndex: 0, state: { deployed: true, preventEfficacy: 0.8, detectEfficacy: 0 } });
+    const resumed = evaluateWhatIf(world);
+    expect(resumed.outcomes).toEqual(evaluateAttackRun(world).outcomes);
+    expect(impact(resumed)).toBeLessThan(impact(baseline));
+  });
+
+  it('is read by no other outcome', () => {
+    const exfiltration = law({ terminalTacticExternalId: 'TA0010', terminalTechniqueExternalIds: undefined });
+    expect(compileAttackRunLaw({ ...exfiltration, controls: [postQuantum] }).decryptLater).toBeNull();
+    expect(evaluate({ ...exfiltration, controls: [postQuantum] }, 0.6).outcomes).toEqual(evaluate(exfiltration).outcomes);
+  });
+
+  const run = (controls: ReadonlyArray<EngineRunControl>, decryptLater: DecryptLaterLoss = tenYears): EngineRunResult => {
+    const engine = createEngineRun({
+      terminalTacticExternalId: HARVEST_STEP,
+      terminalTechniqueExternalIds: HARVEST,
+      decryptLater,
+      controls,
+      actors: [{ key: 'state', name: null, actorClass: 'state_sponsored', knobs: STATE_SPONSORED, share: 1, repertoire: REPERTOIRE, groups: [DATA_HOLDERS, OTHERS] }],
+      tef: { min: 0.5, likely: 1, max: 3 },
+      lossDrivers: [{ min: 100000, likely: 400000, max: 2000000 }],
+      reactionTimeHours: { min: 0.5, likely: 8, max: 96 },
+      constants: CONSTANTS,
+      door: OPEN_DOOR,
+      phishing: { declaredSusceptibility: null },
+      unknownExposureCountsAs: 'internal',
+      unknownCriticalityCountsAs: 'low',
+      worlds: 200,
+      seed: 'decrypt-later',
+    });
+    while (!engine.done()) {
+      engine.advance(8);
+    }
+    return engine.result();
+  };
+  const declared = (control: AttackRunControl, strengthRung: EngineRunControl['strengthRung'], coverageBucket: EngineRunControl['coverageBucket']): EngineRunControl =>
+    ({ ...control, controlId: control.capabilityExternalId, strengthRung, coverageBucket });
+
+  it('lowers the likelihood as the post-quantum control widens its coverage or enforces the exchange', () => {
+    const none = run([]);
+    const offeredPartly = run([declared(postQuantum, 'L1', 'L1')]);
+    const offeredWidely = run([declared(postQuantum, 'L1', 'L3')]);
+    const enforcedWidely = run([declared(postQuantum, 'L3', 'L3')]);
+
+    expect(offeredPartly.vulnerability.mean).toBeLessThan(none.vulnerability.mean);
+    expect(offeredWidely.vulnerability.mean).toBeLessThan(offeredPartly.vulnerability.mean);
+    expect(enforcedWidely.vulnerability.mean).toBeLessThan(offeredWidely.vulnerability.mean);
+    expect(enforcedWidely.ale.mean).toBeLessThan(none.ale.mean);
+    const levers = offeredPartly.controlValues[0].levers;
+    expect(levers.map((lever) => lever.dimension)).toEqual(['strength', 'coverage']);
+    expect(levers.every((lever) => lever.aleReduction.mean > 0 && lever.zeroReason === null)).toBe(true);
+  });
+
+  it('lowers the likelihood by a classical link and never the loss, which those worlds no longer carry', () => {
+    const none = run([], { harvestYear: 2026, sensitivityLifetimeYears: 5 });
+    const encrypted = run([declared(classical, 'L3', 'L3')], { harvestYear: 2026, sensitivityLifetimeYears: 5 });
+    const forever = run([declared(classical, 'L3', 'L3')], { harvestYear: 2026, sensitivityLifetimeYears: null });
+
+    expect(encrypted.vulnerability.mean).toBeLessThan(none.vulnerability.mean);
+    expect(encrypted.ale.mean).toBeCloseTo(none.ale.mean, 6);
+    // Data sensitive forever outlasts classical encryption except where the arrival never comes.
+    const foreverNone = run([], { harvestYear: 2026, sensitivityLifetimeYears: null });
+    expect(forever.vulnerability.mean).toBeLessThan(foreverNone.vulnerability.mean);
+    expect(forever.vulnerability.p50).toBe(foreverNone.vulnerability.p50);
+    expect(forever.ale.mean).toBeCloseTo(foreverNone.ale.mean, 6);
   });
 });

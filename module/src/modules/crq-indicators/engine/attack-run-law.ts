@@ -6,8 +6,9 @@ import type { AttackRunObstacle } from './attack-run-obstacles';
 import type { DoorEstate } from './attack-run-door';
 import type { SupportingAssetExposure } from '../../supporting-assets/schema';
 import type { PhishingStageName } from './attack-run-constants';
-import type { CapabilityFunction } from '../../controls/capability/constants';
+import type { CapabilityFunction, UnusableDuration } from '../../controls/capability/constants';
 import type { TestedResult } from '../../controls/capability/tested-efficacy';
+import type { DecryptLaterLoss } from './decrypt-later';
 import { CONTROL_FAMILY_PROTECTION } from '../../controls/capability/data/control-family-protection';
 import { countedExposure, isEffectivelyExposed, isPlayedAtInitialAccess, needsExposureOutsidePerimeter } from '../../attack-surfaces/entry-applicability';
 import { countedCriticality } from '../../supporting-assets/constants';
@@ -124,11 +125,19 @@ export interface AttackRunTestedCell extends TestedResult {
   readonly techniqueExternalId: string,
 }
 
+/** A catalogue link letting the attack take the data and keeping it unreadable for its duration. */
+export interface AttackRunRendersUnusableLink {
+  readonly techniqueExternalId: string,
+  readonly duration: UnusableDuration,
+}
+
 export interface AttackRunControl {
   /** Stable identity: every draw of every world is keyed by it, never by position. */
   readonly capabilityExternalId: string,
   readonly preventTechniqueExternalIds: ReadonlyArray<string>,
   readonly detectTechniqueExternalIds: ReadonlyArray<string>,
+  /** Read by the decrypt-later step of a harvest alone, on the techniques its captures play. */
+  readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
   /**
    * The techniques OpenAEV tested on the scope. Each one {@link testedCellReader} reads audits the
    * declaration on every family the control protects, and every other technique reads the
@@ -179,6 +188,12 @@ export interface AttackRunLawInputs {
    * techniques. Absent means the class's.
    */
   readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
+  /**
+   * What the decrypt-later step of a {@link HARVEST_STEP} weighs a classical link against. Absent, the
+   * data counts as decrypted while sensitive in every world, so only a link outlasting the quantum
+   * horizon contests the step.
+   */
+  readonly decryptLater?: DecryptLaterLoss,
   readonly actorClass: AttackRunActorClass,
   readonly repertoire: ReadonlyArray<AttackRunTechnique>,
   readonly groups: ReadonlyArray<AttackRunGroup>,
@@ -322,6 +337,23 @@ interface CompiledControl {
   readonly testedStage: ReadonlyArray<TestedResult>,
 }
 
+/** One technique a capture plays: its share of the captures, and the links that could keep what it takes unreadable. */
+export interface CompiledDecryptShare {
+  readonly share: number,
+  readonly links: ReadonlyArray<{ readonly control: number, readonly duration: UnusableDuration }>,
+}
+
+/** The decrypt-later step that follows the capture of a harvest. */
+export interface CompiledDecryptLater {
+  readonly loss: DecryptLaterLoss | null,
+  /** The captures of the chains through the door. */
+  readonly throughDoor: ReadonlyArray<CompiledDecryptShare>,
+  /** The captures of the path around the door, null without one. */
+  readonly aroundDoor: ReadonlyArray<CompiledDecryptShare> | null,
+  /** Per control, whether the step reads one of its links. */
+  readonly contested: ReadonlyArray<boolean>,
+}
+
 export interface CompiledAttackRunLaw {
   readonly inputs: AttackRunLawInputs,
   readonly obstacles: ReadonlyArray<CompiledObstacle>,
@@ -382,6 +414,8 @@ export interface CompiledAttackRunLaw {
       readonly unplayable: boolean,
     } | null,
   },
+  /** Null for an outcome that does not end on a harvest. */
+  readonly decryptLater: CompiledDecryptLater | null,
 }
 
 const DOOR_TACTIC_EXTERNAL_ID = 'TA0001';
@@ -635,6 +669,40 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
     };
   })();
 
+  /*
+   * The step reads a capture by the technique that took it, at the share its obstacle chooses it, and
+   * a link whatever the families its control protects: the coverage of a measured control is already
+   * counted on the scenario's own data carriers, and a capture with no group of the estate to play on,
+   * given or taken on a supplier's endpoint, still has a technique.
+   */
+  const decryptLater = ((): CompiledDecryptLater | null => {
+    if (!harvest) {
+      return null;
+    }
+    const linksOf = (technique: number): CompiledDecryptShare['links'] => inputs.controls.flatMap((control, controlIndex) => (control.rendersUnusable ?? [])
+      .filter((link) => link.techniqueExternalId === inputs.repertoire[technique].externalId)
+      .map((link) => ({ control: controlIndex, duration: link.duration })));
+    const sharesOf = (played: ReadonlyArray<number>, admitted: ReadonlyArray<number>): Array<CompiledDecryptShare> => {
+      const held = admitted.filter((index) => (inputs.repertoire[index].prevalence ?? 1) > 0);
+      const captured = played.length > 0 ? played : (held.length > 0 ? held : admitted);
+      const choice = choiceOf(inputs.repertoire, captured);
+      return captured.map((technique, position) => ({ share: choice[position], links: linksOf(technique) }));
+    };
+    const onStep = positionsOf(inputs.repertoire, (technique) => onTerminalStep.has(technique.externalId));
+    const onPath = new Set(inputs.withoutInitialAccess?.techniqueExternalIds ?? []);
+    const throughDoor = sharesOf(obstacles[terminalIndex].techniques, onStep);
+    const aroundDoor = withoutInitialAccess === null
+      ? null
+      : sharesOf(withoutInitialAccess.obstacle.techniques, onStep.filter((index) => onPath.has(inputs.repertoire[index].externalId)));
+    const read = [...throughDoor, ...aroundDoor ?? []];
+    return {
+      loss: inputs.decryptLater ?? null,
+      throughDoor,
+      aroundDoor,
+      contested: inputs.controls.map((_, controlIndex) => read.some((share) => share.links.some((link) => link.control === controlIndex))),
+    };
+  })();
+
   const resourceTouching = positionsOf(walk, (obstacle, index) => index !== DOOR_OBSTACLE && obstacle.resourceTouching);
   const direct = resourceTouching.length + 1 === obstacles.length ? null : [DOOR_OBSTACLE, ...resourceTouching];
 
@@ -789,5 +857,6 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       ...(withoutInitialAccess?.unplayable ? [withoutInitialAccess.key] : []),
     ],
     chains: { direct, withoutInitialAccess },
+    decryptLater,
   };
 };

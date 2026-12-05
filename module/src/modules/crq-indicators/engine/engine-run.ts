@@ -1,13 +1,24 @@
 import type { ActorClass } from '../../threat-analyses/actor-classes';
 import type { UnknownExposureCountsAs } from '../../attack-surfaces/entry-applicability';
 import type { DeclaredCriticality } from '../../supporting-assets/constants';
-import type { AttackRunActorClass, AttackRunConstants, AttackRunDeclaredKind, AttackRunGroup, AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess, CompiledAttackRunLaw } from './attack-run-law';
+import type {
+  AttackRunActorClass,
+  AttackRunConstants,
+  AttackRunDeclaredKind,
+  AttackRunGroup,
+  AttackRunRendersUnusableLink,
+  AttackRunTechnique,
+  AttackRunTestedCell,
+  AttackRunWithoutInitialAccess,
+  CompiledAttackRunLaw,
+} from './attack-run-law';
 import type { AttackRunControlDeclaration, AttackRunWorlds, ControlLever, ControlTarget, ControlWorldColumns, PertRange } from './attack-run-worlds';
 import type { CoverageBucket, StrengthRung } from '../../controls/capability/constants';
 import type { AttackRunControlState, AttackRunOutcomes, PreparedWorld } from './attack-run-evaluation';
 import type { AnnualLossDistribution } from './annual-loss';
 import type { AttackPathShares } from './attack-paths-mix';
 import type { DoorEstate } from './attack-run-door';
+import type { DecryptLaterLoss } from './decrypt-later';
 import { newError } from '@app/utils';
 import { buildObstacles } from './attack-run-obstacles';
 import { compileAttackRunLaw, phishingStageNameOf } from './attack-run-law';
@@ -27,6 +38,7 @@ import { ANNUAL_LOSS_YEARS_PER_WORLD, sampleAnnualLosses } from './annual-loss';
 import { pertQuantile } from './distributions';
 import { pricedFraction } from './priced-fraction';
 import { createPrng, deriveSeed } from './prng';
+import { decryptedWhileSensitive } from './decrypt-later';
 
 /**
  * Relative band around zero where a flaw's what-if counts for exactly 0. The flaw's own law sums
@@ -91,6 +103,8 @@ export interface EngineRunControl extends AttackRunControlDeclaration {
   readonly detectTechniqueExternalIds: ReadonlyArray<string>,
   /** What OpenAEV observed of the control on the run's scope; a lever or a plan moves the declaration and keeps it. */
   readonly tested?: ReadonlyArray<AttackRunTestedCell>,
+  /** Read by the decrypt-later step of a harvest alone. */
+  readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
 }
 
 export interface EngineRunInputs {
@@ -104,6 +118,7 @@ export interface EngineRunInputs {
    * When the data an attack lands is read only once a quantum computer can decrypt it. A world then
    * prices its loss in full when its drawn arrival comes before the end of the data's sensitivity,
    * counted from the year of the harvest, and nothing otherwise. Absent, every world prices its loss.
+   * The decrypt-later step weighs each renders-unusable link against the same lifetime.
    */
   readonly decryptLater?: DecryptLaterLoss,
   readonly controls: ReadonlyArray<EngineRunControl>,
@@ -152,17 +167,6 @@ export interface EngineRunInputs {
   /** The what-if passes beyond the baseline and its memoryless replay; every one of them when absent. */
   readonly whatIfs?: EngineRunWhatIfs,
 }
-
-export interface DecryptLaterLoss {
-  /** The calendar year the data is harvested in. */
-  readonly harvestYear: number,
-  /** Whole years the data stays sensitive after its harvest; null when it stays sensitive forever. */
-  readonly sensitivityLifetimeYears: number | null,
-}
-
-/** Whether a world whose decrypting quantum computer arrives in `arrivalYear` reads the harvested data while it is still sensitive. */
-export const decryptedWhileSensitive = (decryptLater: DecryptLaterLoss, arrivalYear: number): boolean =>
-  arrivalYear < decryptLater.harvestYear + (decryptLater.sensitivityLifetimeYears ?? Number.POSITIVE_INFINITY);
 
 /**
  * The baseline does not depend on these: every draw comes from its own seeded stream and the
@@ -511,6 +515,10 @@ const sameControlState = (one: AttackRunControlState, other: AttackRunControlSta
     && one.detectEfficacy === other.detectEfficacy
     && one.phishingStageEfficacy === other.phishingStageEfficacy);
 
+/** The decrypt-later step reads a link whatever the families the control protects. */
+const contestsDecryptLater = (law: CompiledAttackRunLaw, controlIndex: number): boolean =>
+  law.decryptLater?.contested[controlIndex] ?? false;
+
 /** Whether some layer of the actor's door plays T1566, where the controls acting at a stage of a campaign have an effect. */
 const playsPhishing = (law: CompiledAttackRunLaw): boolean =>
   law.phishing !== null && law.door.layers.some((layer) => layer.repertoire[law.phishing!.technique] >= 0);
@@ -602,6 +610,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       terminalTacticExternalId: inputs.terminalTacticExternalId,
       terminalTechniqueExternalIds: inputs.terminalTechniqueExternalIds,
       doorTechniqueExternalIds: inputs.doorTechniqueExternalIds,
+      decryptLater: inputs.decryptLater,
       actorClass: actor.knobs,
       repertoire: actor.repertoire,
       groups: actor.groups,
@@ -629,9 +638,10 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       law,
       world,
       memorylessWorld: prepareWorld(memoryless, worldDrawAt(columns, 0)),
-      reaches: law.controls.map((control) => control.familyIndexes.length > 0
+      reaches: law.controls.map((control, index) => (control.familyIndexes.length > 0
         && (control.preventTechniques.length > 0 || control.detectTechniques.length > 0
-          || (control.phishingStage >= 0 && playsPhishing(law)))),
+          || (control.phishingStage >= 0 && playsPhishing(law))))
+        || contestsDecryptLater(law, index)),
       doorCveOpensPlayed: doorCvesOpeningPlayed(law, inputs.door),
       cveWorlds,
       outcomeTotals: { blocked: 0, evicted: 0, impactDetected: 0, impactUndetected: 0 },
@@ -831,7 +841,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
 
   const zeroReasonOf = (controlIndex: number, lever: AttackRunLeverDimension): ZeroLeverReason | null => {
     const columnsOf = columns.controls[controlIndex];
-    if (actors.every((actor) => actor.law.controls[controlIndex].familyIndexes.length === 0)) {
+    if (actors.every((actor) => actor.law.controls[controlIndex].familyIndexes.length === 0 && !contestsDecryptLater(actor.law, controlIndex))) {
       return 'estate-families';
     }
     if (actors.every((actor) => !actor.reaches[controlIndex])) {

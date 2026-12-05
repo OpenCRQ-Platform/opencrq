@@ -289,4 +289,5 @@ export const worldDrawAt = (worlds: AttackRunWorlds, world: number): AttackRunWo
   ...(worlds.declaredKinds.length === 0 ? {} : {
     declaredCount: Float64Array.from(worlds.declaredKinds, (declared, index) => declaredVirtualCount(declared, worlds.declaredUniform[index][world])),
   }),
+  decryptionArrivalYear: worlds.decryptionArrivalYear[world],
 });
