@@ -142,7 +142,6 @@ const scenarioColumns = (withGain: boolean): Array<ColumnDefWithOptionsHeader<Fi
   ...(withGain ? [gainColumn()] : []),
 ];
 
-
 const FixAssetGainsInfoTooltip: FunctionComponent = () => (
   <InfoTooltip label={t`How these gains are computed`} side="bottom">
     <span><Trans>This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset.</Trans></span>
