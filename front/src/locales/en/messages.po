@@ -1809,6 +1809,9 @@ msgstr "A build line's work"
 msgid "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 msgstr "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 
+msgid "A chosen initial access"
+msgstr "A chosen initial access"
+
 msgid "A claim from a producer is read only when the source confidence it carries reaches this level. Claims below it are stored, not read: nothing is discarded, and lowering the gate brings them back without re-importing anything. The attack outcome probabilities OpenCRQ's internal model gives each threat do not depend on this gate. A new level applies the next time a list is read."
 msgstr "A claim from a producer is read only when the source confidence it carries reaches this level. Claims below it are stored, not read: nothing is discarded, and lowering the gate brings them back without re-importing anything. The attack outcome probabilities OpenCRQ's internal model gives each threat do not depend on this gate. A new level applies the next time a list is read."
 
@@ -2640,6 +2643,9 @@ msgstr "Any connector"
 msgid "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 msgstr "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 
+msgid "Any initial access"
+msgstr "Any initial access"
+
 msgid "Any of"
 msgstr "Any of"
 
@@ -3019,6 +3025,9 @@ msgstr "Attack complexity"
 
 msgid "Attack complexity can only damp the result, never lift it, and never below the base floor: a flaw that is hard to weaponise is still being weaponised once somebody has."
 msgstr "Attack complexity can only damp the result, never lift it, and never below the base floor: a flaw that is hard to weaponise is still being weaponised once somebody has."
+
+msgid "Attack entry"
+msgstr "Attack entry"
 
 msgid "Attack frequency"
 msgstr "Attack frequency"
@@ -3603,6 +3612,9 @@ msgstr "Choose a plan, or create a new one."
 
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choose a primary asset to see the assets this rule links."
+
+msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
+msgstr "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 
 msgid "Choose the controls"
 msgstr "Choose the controls"
@@ -5346,6 +5358,9 @@ msgstr "Entity detail"
 msgid "Entity type"
 msgstr "Entity type"
 
+msgid "Entry path"
+msgstr "Entry path"
+
 msgid "EPSS"
 msgstr "EPSS"
 
@@ -6049,6 +6064,9 @@ msgstr "Frameworks processed"
 msgid "Frameworks to sync"
 msgstr "Frameworks to sync"
 
+msgid "Framing"
+msgstr "Framing"
+
 msgid "French"
 msgstr "French"
 
@@ -6405,6 +6423,9 @@ msgstr "How reachable the asset is."
 msgid "How strongly this control signals the technique when an attacker uses it. The engine combines that signal with how noisy the technique is, how stealthy the attacker is and what it already noticed earlier in the attack, to decide whether the attack is caught in time: the lower it is, the more often the attack goes unnoticed, and the higher the annualized loss expectancy (ALE)."
 msgstr "How strongly this control signals the technique when an attacker uses it. The engine combines that signal with how noisy the technique is, how stealthy the attacker is and what it already noticed earlier in the attack, to decide whether the attack is caught in time: the lower it is, the more often the attack goes unnoticed, and the higher the annualized loss expectancy (ALE)."
 
+msgid "How the attack starts"
+msgstr "How the attack starts"
+
 msgid "How the average maturity is computed"
 msgstr "How the average maturity is computed"
 
@@ -6687,6 +6708,9 @@ msgstr "Inherited from the tenant"
 
 msgid "Initial"
 msgstr "Initial"
+
+msgid "Initial access technique"
+msgstr "Initial access technique"
 
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Initial import from the OpenCTI Live Stream"
@@ -11658,6 +11682,9 @@ msgstr "Select all notifications"
 msgid "Select an Attack Outcome"
 msgstr "Select an Attack Outcome"
 
+msgid "Select an initial access technique"
+msgstr "Select an initial access technique"
+
 msgid "Select business resources"
 msgstr "Select business resources"
 
@@ -12858,8 +12885,17 @@ msgstr "The ATT&CK release and the shape of the control catalogue the reach was 
 msgid "The ATT&CK techniques your open technique findings show your defenses did not detect or did not prevent."
 msgstr "The ATT&CK techniques your open technique findings show your defenses did not detect or did not prevent."
 
+msgid "The attack starts through the one initial access technique you choose."
+msgstr "The attack starts through the one initial access technique you choose."
+
+msgid "The attack starts through whichever initial access the threat actors use."
+msgstr "The attack starts through whichever initial access the threat actors use."
+
 msgid "The attacker groups that target your sector and your country, and their techniques, drive the simulated attacks. Without a threat source, no scenario can be computed."
 msgstr "The attacker groups that target your sector and your country, and their techniques, drive the simulated attacks. Without a threat source, no scenario can be computed."
+
+msgid "The attacker starts from a foothold in the estate."
+msgstr "The attacker starts from a foothold in the estate."
 
 msgid "The bands"
 msgstr "The bands"
@@ -12896,6 +12932,12 @@ msgstr "The calibration pass the engine's constants come from."
 
 msgid "The campaign cannot be measured after today (UTC)."
 msgstr "The campaign cannot be measured after today (UTC)."
+
+msgid "The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency is then set by hand."
+msgstr "The capture is taken as given, whatever the entry path, and only the decrypt-later step plays. The threat event frequency is then set by hand."
+
+msgid "The capture of the traffic is attacked like any step, then the data is decrypted later."
+msgstr "The capture of the traffic is attacked like any step, then the data is decrypted later."
 
 #. js-lingui-explicit-id
 msgid "The catalog gives {catalog} per year."
@@ -13053,6 +13095,9 @@ msgstr "The first time a worker claimed this run, not when it was put in the que
 
 msgid "The frequencies could not be loaded."
 msgstr "The frequencies could not be loaded."
+
+msgid "The full chain"
+msgstr "The full chain"
 
 msgid "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
 msgstr "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
@@ -13534,6 +13579,9 @@ msgstr "The tolerance needs both values. Leave without saving it?"
 
 msgid "The total carries no band. Adding each scenario's p10 and p90 would treat the scenarios as if they moved together, which overstates the spread of the total. Each scenario's own band is on its page."
 msgstr "The total carries no band. Adding each scenario's p10 and p90 would treat the scenarios as if they moved together, which overstates the spread of the total. Each scenario's own band is on its page."
+
+msgid "The traffic is recorded on its way, outside the estate, where none of its controls applies."
+msgstr "The traffic is recorded on its way, outside the estate, where none of its controls applies."
 
 msgid "The two factors multiply, they never add, so neither can make up for the other. The result is rounded to the nearest whole number."
 msgstr "The two factors multiply, they never add, so neither can make up for the other. The result is rounded to the nearest whole number."

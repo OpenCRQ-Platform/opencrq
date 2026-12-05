@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { ScenarioEntryPath, ScenarioFraming, ScenarioProposal } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../../components/shared';
@@ -8,6 +9,7 @@ import { formatDateTime } from '../../../../utils';
 import { useScenarioControlRows } from '../../use-scenario-control-rows';
 import { ScenarioConfigurationAccordion } from '../scenario-configuration-accordion';
 import { useMissingDataItems } from '../use-missing-data-items';
+import { entryPathLabel, scenarioFramingNames } from '../scenario-entry-names';
 import { AleDecompositionCard } from './ale-decomposition-card';
 import { DescriptionCard } from './description-card';
 import { FindingsSummaryCard } from './findings-summary-card';
@@ -24,6 +26,10 @@ interface RiskScenarioOverviewProps {
     primaryAssets: Array<{ id: string, name: string }>,
     attackOutcome: { id: string, name: string } | null,
     owner: { id: string, name: string | null } | null,
+    entryPath: ScenarioEntryPath,
+    framing: ScenarioFraming,
+    initialAccessTechniqueExternalId: string | null,
+    scenarioProposals: ReadonlyArray<ScenarioProposal>,
   },
 }
 
@@ -52,6 +58,11 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
     { placeholderData: keepPreviousData },
   ));
 
+  const { data: entryTechniques } = useQuery(trpc.riskScenarios.getEntryInitialAccessTechniques.queryOptions(
+    undefined,
+    { enabled: riskScenario.scenarioProposals.includes('entry_path') && riskScenario.entryPath === 'chosen_initial_access' },
+  ));
+
   const currentRun = noMappedAsset ? null : latestRun;
   const techniqueCount = currentRun?.techniqueCount ?? null;
   const coveredTechniqueCount = currentRun?.coveredTechniqueCount ?? null;
@@ -72,6 +83,8 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
         primaryAssets={riskScenario.primaryAssets}
         attackOutcome={riskScenario.attackOutcome}
         owner={riskScenario.owner}
+        framing={riskScenario.scenarioProposals.includes('framing') ? scenarioFramingNames()[riskScenario.framing] : undefined}
+        entryPath={riskScenario.scenarioProposals.includes('entry_path') ? entryPathLabel(riskScenario, entryTechniques) : undefined}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">

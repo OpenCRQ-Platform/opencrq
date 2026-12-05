@@ -10,9 +10,12 @@ type DescriptionCardProps = {
   primaryAssets: Array<{ id: string, name: string }>,
   attackOutcome: { name: string } | null,
   owner: { name: string | null } | null,
+  /** Shown only for an outcome proposing the choice. */
+  framing?: string,
+  entryPath?: string,
 };
 
-export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ description, primaryAssets, attackOutcome, owner }) => (
+export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ description, primaryAssets, attackOutcome, owner, framing, entryPath }) => (
   <SectionCard title={t`Description`} cardClassName="p-4">
     {description && <p>{description}</p>}
     <div className="flex flex-wrap items-center gap-4">
@@ -34,6 +37,22 @@ export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ descr
             <Trans>Attack Outcome</Trans>:
           </Text>
           <Chip label={attackOutcome.name} />
+        </div>
+      )}
+      {framing !== undefined && (
+        <div className="flex items-center gap-2">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
+            <Trans>Framing</Trans>:
+          </Text>
+          <Chip label={framing} />
+        </div>
+      )}
+      {entryPath !== undefined && (
+        <div className="flex items-center gap-2">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
+            <Trans>Entry path</Trans>:
+          </Text>
+          <Chip label={entryPath} />
         </div>
       )}
       <div className="flex items-center gap-2">
