@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcInjectRun } from './openaev-tls-pqc';
-import { assetsCheckedBy, buildTlsPqcEvidenceRows, latestTlsPqcRunPerAsset, parseTlsPqcFindingValue, toTlsPqcInjectRun } from './openaev-tls-pqc';
+import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcInjectRun } from './openaev-tls-pqc';
+import { assetsCheckedBy, buildTlsPqcEvidenceRows, latestTlsPqcRunPerAsset, parseTlsPqcFindingValue, tlsPqcVerdictOf, toTlsPqcInjectRun } from './openaev-tls-pqc';
 
 const finding = (value: string, assetIds: Array<string>, id = 'finding-1'): OpenaevInjectFinding => ({
   finding_id: id,
@@ -197,5 +197,45 @@ describe('buildTlsPqcEvidenceRows', () => {
       finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-b']),
       finding('CVE-2024-1234 [open]', ['asset-a']),
     ])).toEqual([]);
+  });
+});
+
+describe('tlsPqcVerdictOf', () => {
+  const trace = (status: string, message: string): OpenaevExecutionTrace => ({ execution_status: status, execution_message: message, execution_action: 'EXECUTION' });
+  const skippedTrace = trace('WARNING', 'web-02: not scanned, seen IP 127.0.0.1 is loopback (target property seen_ip)');
+  const defect = finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a']);
+
+  it('reads an executed trace on the asset as passed and a warning as failed, from the trace', () => {
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('EXECUTED', 'a.example (asset a): post-quantum ready (a.example:443)')]))
+      .toEqual({ verdict: 'passed', source: 'trace' });
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('WARNING', 'a.example (asset a): not post-quantum ready (a.example:443)')]))
+      .toEqual({ verdict: 'failed', source: 'trace' });
+  });
+
+  it('reads the executed status of an OpenAEV that still calls it a success', () => {
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('SUCCESS', 'a.example (asset a): post-quantum ready')]))
+      .toEqual({ verdict: 'passed', source: 'trace' });
+  });
+
+  it('keeps the trace over what the findings would deduce', () => {
+    expect(tlsPqcVerdictOf(run({ findings: [defect] }), 'asset-a', [trace('EXECUTED', 'a.example (asset a): post-quantum ready')]))
+      .toEqual({ verdict: 'passed', source: 'trace' });
+  });
+
+  it('deduces failed from a finding of the run on the asset', () => {
+    expect(tlsPqcVerdictOf(run({ findings: [defect] }), 'asset-a', [])).toEqual({ verdict: 'failed', source: 'deduction' });
+  });
+
+  it('deduces skipped from the trace of an asset with no target value, which is no verdict of its own', () => {
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [skippedTrace])).toEqual({ verdict: 'skipped', source: 'deduction' });
+  });
+
+  it('deduces passed for a checked asset with no finding and no trace, a finding of another asset aside', () => {
+    expect(tlsPqcVerdictOf(run({ findings: [defect] }), 'asset-b', [])).toEqual({ verdict: 'passed', source: 'deduction' });
+  });
+
+  it('never reads a pass on an asset a trace says the check could not test', () => {
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('ERROR', 'a.example: connection refused')])).toEqual({ verdict: 'skipped', source: 'deduction' });
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('INFO', 'a.example: 1 target(s) in one run')])).toEqual({ verdict: 'passed', source: 'deduction' });
   });
 });

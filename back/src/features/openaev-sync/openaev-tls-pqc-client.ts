@@ -1,8 +1,14 @@
 import type { OpenaevAssetGroup } from './openaev-types';
-import type { OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult } from './openaev-tls-pqc';
+import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult } from './openaev-tls-pqc';
 import { createOpenaevTransport } from './openaev-api-client';
 import { openaevAssetGroupSchema, openaevPageSchema } from './openaev-types';
-import { openaevInjectDetailSchema, openaevInjectFindingSchema, openaevInjectResultSchema, openaevSimulationSchema } from './openaev-tls-pqc';
+import {
+  openaevExecutionTraceSchema,
+  openaevInjectDetailSchema,
+  openaevInjectFindingSchema,
+  openaevInjectResultSchema,
+  openaevSimulationSchema,
+} from './openaev-tls-pqc';
 
 const PAGE_SIZE = 100;
 
@@ -52,6 +58,13 @@ export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal
     searchInjectFindings: async (tenantId: string, injectId: string, page: number): Promise<Page<OpenaevInjectFinding>> => {
       const raw = await post(tenantPath(tenantId, `/findings/injects/${injectId}/search`), { page, size: PAGE_SIZE });
       return openaevPageSchema(openaevInjectFindingSchema).parse(raw);
+    },
+
+    /** The traces one inject left on one asset: those scoped to it, and those of the agents it runs. */
+    getAssetExecutionTraces: async (tenantId: string, injectId: string, assetId: string): Promise<Array<OpenaevExecutionTrace>> => {
+      const query = new URLSearchParams({ injectId, targetId: assetId, targetType: 'ASSETS' });
+      const raw = await get(tenantPath(tenantId, `/injects/execution-traces?${query.toString()}`));
+      return openaevExecutionTraceSchema.array().parse(raw);
     },
 
     listAssetGroups: async (tenantId: string): Promise<Array<OpenaevAssetGroup>> => {

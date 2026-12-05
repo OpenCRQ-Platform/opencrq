@@ -20,6 +20,7 @@ import {
   hasPropertyCard,
   manualValuesInEffect,
   SetByUserMarker,
+  TlsPqcVerdictCard,
 } from '../../../../../../features/supporting-assets';
 import { useTRPC } from '../../../../../../lib';
 import { EMPTY_VALUE, formatDate, getAssetCategoryLabel, getAssetSubcategoryLabel } from '../../../../../../utils';
@@ -42,6 +43,9 @@ const SupportingAssetOverviewPage = () => {
     { initialData },
   ));
   const { data: postureHistory, isError: postureHistoryFailed } = useQuery(trpc.findingScore.getAssetPostureHistory.queryOptions(
+    { supportingAssetId: initialData.id },
+  ));
+  const { data: tlsPqcVerdict } = useQuery(trpc.supportingAssets.getTlsPqcVerdict.queryOptions(
     { supportingAssetId: initialData.id },
   ));
 
@@ -122,6 +126,7 @@ const SupportingAssetOverviewPage = () => {
           lines={postureHistory}
           isError={postureHistoryFailed}
         />
+        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} />}
         <AssetPropertyCards properties={properties} manualProperties={supportingAsset.manualProperties} />
         {supportingAsset.relations.length > 0 && (
           <SectionCard title={t`Relations`}>

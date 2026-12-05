@@ -2,7 +2,7 @@ import type { EventOrigin } from '@app/module';
 import { assetEvidence, findingScores } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
-import { syncTlsPqcMisconfigurations } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
+import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +21,7 @@ const fakeOpenaev = (checks: Array<{ inject: OpenaevInjectDetail, findings: Arra
   searchSimulationInjects: () => Promise.resolve(page([])),
   getInject: (_tenantId: string, injectId: string) => Promise.resolve(checks.find(({ inject }) => inject.inject_id === injectId)!.inject),
   searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(checks.find(({ inject }) => inject.inject_id === injectId)!.findings)),
+  getAssetExecutionTraces: () => Promise.resolve([]),
   listAssetGroups: () => Promise.resolve([]),
 });
 
@@ -53,7 +54,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
   let assetId: string;
 
   const sync = async (client: OpenaevTlsPqcClient, assetIdMap: Map<string, string> = new Map([['oaev-portal', assetId]])) =>
-    syncTlsPqcMisconfigurations({
+    syncTlsPqcChecks({
       client,
       svc: services.withOrigin(connectorOrigin),
       connectorId,

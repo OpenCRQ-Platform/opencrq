@@ -2,15 +2,17 @@ import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type {
   AttackObservationMirror,
+  CheckVerdictInput,
   EvidenceWrittenEntry,
   LastScan,
+  LatestCheckVerdict,
   ObservationPair,
   OpenaevAssetInput,
   ScanCoverageCounts,
   ScanMeasurementInput,
   StoredPostureCounts,
 } from './repository';
-import type { OpenaevStream } from './schema';
+import type { OpenaevCheckName, OpenaevStream } from './schema';
 import { defineService } from '../../registry';
 import { TLS_PQC_STREAM } from './schema';
 import { openaevConnectorRepository } from './repository';
@@ -268,6 +270,26 @@ export const openaevConnectorService = defineService(
    */
   getLastScan: async ({ repo }, supportingAssetId: string): Promise<LastScan | null> => repo.findLastScan(supportingAssetId),
 
+  /**
+   * Records the per-asset verdicts of finished check injects, one row per (OpenAEV asset, check,
+   * inject), so that an asset keeps the history of its verdicts. Throws `Access Denied` for a
+   * connector the caller's tenant does not own.
+   */
+  recordCheckVerdicts: async (
+    { repo, eventOrigin }, input: { connectorId: string, verdicts: ReadonlyArray<CheckVerdictInput> },
+  ): Promise<void> => {
+    if (input.verdicts.length === 0) {
+      return;
+    }
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.upsertCheckVerdictRows(tenantOf(eventOrigin), input.connectorId, input.verdicts);
+  },
+
+  /** The asset's latest verdict for a check, read under the caller's tenant isolation; `null` while no check inject reached it. */
+  getLatestCheckVerdict: async (
+    { repo }, supportingAssetId: string, checkName: OpenaevCheckName,
+  ): Promise<LatestCheckVerdict | null> => repo.findLatestCheckVerdict(supportingAssetId, checkName),
+
   /** The tenant's scanned assets, and those scanned since `recentSince`, for the scan coverage of the patch capability. */
   getScanCoverage: async ({ repo }, recentSince: Date): Promise<ScanCoverageCounts> => repo.countScanCoverage(recentSince),
 
@@ -292,7 +314,8 @@ export const openaevConnectorService = defineService(
 
   /**
    * Forgets everything the connector remembers about OpenAEV: the stream states, the attack
-   * observation mirror and the asset registry. The next run starts over, as on a first install.
+   * observation mirror, the asset registry, the scan measurements and the check verdicts. The next
+   * run starts over, as on a first install.
    */
   resetState: async ({ repo }, connectorId: string): Promise<void> => {
     await repo.deleteConnectorState(connectorId);

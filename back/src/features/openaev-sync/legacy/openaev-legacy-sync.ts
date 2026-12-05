@@ -57,8 +57,8 @@ export interface LegacySyncDeps {
   buildTenantInventory: (openaevTenantId: string) => Promise<Map<string, string>>,
   /** The description phase of one OpenAEV tenant, spending at most `budget` calls. */
   syncTenantDescriptions: (openaevTenantId: string, budget: number) => Promise<{ calls: number }>,
-  /** The `tls-pqc` misconfigurations of one OpenAEV tenant, against its asset map. */
-  syncTenantMisconfigurations: (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>) => Promise<void>,
+  /** The `tls-pqc` misconfigurations and verdicts of one OpenAEV tenant, against its asset map. */
+  syncTenantTlsPqcChecks: (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>) => Promise<void>,
 }
 
 /**
@@ -78,7 +78,7 @@ export interface LegacySyncDeps {
  * exercises already done, by the state it checkpointed.
  */
 export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
-  const { ctx, svc, connectorId, client, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantMisconfigurations, inCveFindingsTransaction } = deps;
+  const { ctx, svc, connectorId, client, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks, inCveFindingsTransaction } = deps;
 
   await svc.openaevConnector.forgetSnapshotState(connectorId);
 
@@ -434,7 +434,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     if (ctx.signal.aborted) {
       return;
     }
-    await syncTenantMisconfigurations(openaevTenantId, tenantAssetMap);
+    await syncTenantTlsPqcChecks(openaevTenantId, tenantAssetMap);
   }
 
   // 7. The findings phase is watermarked: advancing past a window it failed to read would lose that
