@@ -12,12 +12,13 @@ import { InfoTooltip, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
-import { formatDollar } from '../../../utils';
+import { formatDollar, formatDollarChange } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
+import { commonLeverOf, leverOfShare } from '../measured-controls-utils';
 import { AleReductionFigure } from './ale-reduction-figure';
 
 type PriorityMisconfigurations = NonNullable<inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioPriorityMisconfigurations']>;
@@ -56,9 +57,10 @@ const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: 
     return <UnpricedGain gain={gain} />;
   }
   const control = controlName ?? '';
+  const total = formatDollarChange(-leverOfShare(gain).mean);
   const share = plural(gain.failingAssets, {
     one: `The whole lever of ${control}: this is its only failing asset.`,
-    other: `1 of # failing assets: a share of the ${control} lever.`,
+    other: `≈1/# of ${total}`,
   });
   return (
     <div className="flex flex-col items-start gap-1">
@@ -66,6 +68,24 @@ const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: 
       <Text variant="content-caption" className="text-default-secondary">{share}</Text>
       {olderThanHeadline && <OlderThanAleChip />}
     </div>
+  );
+};
+
+/** The lever every row divides, named once above the list rather than read off rows that all show the same share. */
+const CommonLeverLine: FunctionComponent<{ findings: ReadonlyArray<PriorityMisconfiguration> }> = ({ findings }) => {
+  const priced = findings.flatMap(({ gain, controlName }) => (gain.state === 'amount' ? [{ ...gain, controlName }] : []));
+  const lever = priced.length > 1 ? commonLeverOf(priced) : null;
+  if (lever === null) {
+    return null;
+  }
+  const total = formatDollarChange(-lever.mean);
+  return (
+    <Text variant="content-compact">
+      {plural(lever.failingAssets, {
+        one: `Fixing the failing asset: ${total}. Every row is a misconfiguration of that one asset, which one fix covers.`,
+        other: `Fixing all # failing assets: ${total}. Each fix is about 1/# of that, and the shares do not add up exactly.`,
+      })}
+    </Text>
   );
 };
 
@@ -199,20 +219,23 @@ export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: 
               <Trans>None of your assets transmitting or storing this scenario's data has a misconfiguration.</Trans>
             </Text>
           ) : (
-            <DataPageLayout
-              data={data.findings}
-              columns={columns}
-              isLoading={false}
-              storageKey="riskScenarioPriorityMisconfigurations"
-              enableSorting={false}
-              hideToolbar
-              onClickRow={(row) => {
-                void navigate({
-                  to: '/$tenantId/{-$organizationId}/findings/$evidenceId',
-                  params: (prev) => ({ ...prev, tenantId: prev.tenantId!, evidenceId: row.original.id }),
-                });
-              }}
-            />
+            <>
+              <CommonLeverLine findings={data.findings} />
+              <DataPageLayout
+                data={data.findings}
+                columns={columns}
+                isLoading={false}
+                storageKey="riskScenarioPriorityMisconfigurations"
+                enableSorting={false}
+                hideToolbar
+                onClickRow={(row) => {
+                  void navigate({
+                    to: '/$tenantId/{-$organizationId}/findings/$evidenceId',
+                    params: (prev) => ({ ...prev, tenantId: prev.tenantId!, evidenceId: row.original.id }),
+                  });
+                }}
+              />
+            </>
           )}
           {suppliers.length > 0 && <AskTheSupplier suppliers={suppliers} aleMean={data.aleMean} />}
         </>
