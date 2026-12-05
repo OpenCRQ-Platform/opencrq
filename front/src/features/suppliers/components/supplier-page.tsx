@@ -9,7 +9,7 @@ import type { Supplier } from './supplier-types';
 import { RouteTabs } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { AskArianeAction } from '../../xtm-one/components/ask-ariane';
-import { checkTally, distinctScenarioCount, longestSensitivityLifetime, openCaseCount, POST_QUANTUM_CHECK, receivedPrimaryAssets, supplierSources } from '../suppliers-utils';
+import { checkTally, CTEM_CASES_STALE_TIME_MS, distinctScenarioCount, longestSensitivityLifetime, openCaseCount, POST_QUANTUM_CHECK, receivedPrimaryAssets, supplierSources } from '../suppliers-utils';
 import { SupplierActionsMenu } from './supplier-actions-menu';
 import { SupplierFormDrawer } from './supplier-form-drawer';
 import { SupplierHeaderPanel } from './supplier-header-panel';
@@ -28,7 +28,7 @@ export const SupplierPage: FunctionComponent<{ supplier: Supplier, children: Rea
   const { data: endpoints } = useQuery(trpc.suppliers.getSupplierEndpoints.queryOptions({ supplierId: supplier.id }));
   const { data: postQuantum } = useQuery(trpc.crqIndicators.getSupplierPostQuantum.queryOptions({ supplierId: supplier.id }));
   const { data: signal } = useQuery(trpc.suppliers.getSupplierCompromiseSignal.queryOptions({ supplierId: supplier.id }));
-  const { data: ctemCases } = useQuery(trpc.suppliers.getSupplierCtemCases.queryOptions({ supplierId: supplier.id }));
+  const { data: ctemCases } = useQuery(trpc.suppliers.getSupplierCtemCases.queryOptions({ supplierId: supplier.id }, { staleTime: CTEM_CASES_STALE_TIME_MS }));
   const received = receivedPrimaryAssets(endpoints ?? []);
   const xtmOneCases = ctemCases?.available === true ? ctemCases.cases : null;
 

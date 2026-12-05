@@ -6,7 +6,7 @@ vi.mock('../../../utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logWarn }),
 }));
 
-const { CTEM_CASES_PAGE_SIZE, readSupplierCtemCases } = await import('./xtm-one-cases');
+const { CTEM_CASES_PAGE_SIZE, MAX_ASKED_NAMES, readSupplierCtemCases } = await import('./xtm-one-cases');
 
 const XTM_ONE = 'http://xtm-one:8100/';
 const READER: XtmOneReaderHeaders = () => Promise.resolve({ Authorization: 'Bearer reader-jwt', 'X-Platform-Id': 'opencrq' });
@@ -63,6 +63,34 @@ describe('readSupplierCtemCases', () => {
 
     expect(result).toMatchObject({ available: true, truncated: true });
     expect(result.available && result.cases).toHaveLength(5 * CTEM_CASES_PAGE_SIZE);
+  });
+
+  it('should ask no more than the cap of names, in the supplier\'s order, and say the list is cut', async () => {
+    const endpoints = Array.from({ length: MAX_ASKED_NAMES + 5 }, (_, index) => ({ id: `endpoint-${index}`, names: [`host-${index}`] }));
+    const fetchImpl = xtmOne({});
+
+    const result = await readSupplierCtemCases(XTM_ONE, READER, endpoints, fetchImpl);
+
+    expect(result).toEqual({ available: true, cases: [], truncated: true });
+    expect(fetchImpl.mock.calls.map(([url]) => new URL(url).searchParams.get('asset'))).toEqual(endpoints.slice(0, MAX_ASKED_NAMES).map((endpoint) => endpoint.names[0]));
+  });
+
+  it('should stop asking, and abort the calls under way, once one name fails', async () => {
+    const endpoints = Array.from({ length: 12 }, (_, index) => ({ id: `endpoint-${index}`, names: [`host-${index}`] }));
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const fetchImpl = vi.fn((url: string, init: RequestInit) => {
+      signals.push(init.signal);
+      if (new URL(url).searchParams.get('asset') === 'host-0') {
+        return Promise.resolve(new Response('{}', { status: 500 }));
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+    });
+
+    expect(await readSupplierCtemCases(XTM_ONE, READER, endpoints, fetchImpl)).toEqual({ available: false });
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(signals.every((signal) => signal?.aborted === true)).toBe(true);
   });
 
   it.each([

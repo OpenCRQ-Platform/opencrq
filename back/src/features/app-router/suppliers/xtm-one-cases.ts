@@ -12,6 +12,8 @@ export const CTEM_CASES_PAGE_SIZE = 200;
 /** A name holding more cases than these pages is a cut list, said as such. */
 const MAX_PAGES = 5;
 const CONCURRENCY = 4;
+/** Endpoint names asked at most per read, in the supplier's endpoint order: a list past it is cut, said as such. */
+export const MAX_ASKED_NAMES = 20;
 const READ_TIMEOUT_MS = 5_000;
 
 export interface SupplierEndpointNames { id: string, names: Array<string> }
@@ -28,7 +30,7 @@ export interface SupplierCtemCase {
   endpointIds: Array<string>,
 }
 
-/** `truncated`: some name holds more cases than the pages read. */
+/** `truncated`: some name went unasked, or holds more cases than the pages read. */
 export type SupplierCtemCases = { available: true, cases: Array<SupplierCtemCase>, truncated: boolean } | { available: false };
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -62,17 +64,30 @@ const toCase = (row: unknown): CaseRow | null => {
   };
 };
 
-/** `work` on every item, at most `limit` at once; the first failure fails the whole. */
-const boundedAll = async <T, R>(items: ReadonlyArray<T>, limit: number, work: (item: T) => Promise<R>): Promise<Array<R>> => {
+/**
+ * `work` on every item, at most `limit` at once. The first failure fails the whole and aborts the
+ * `signal` every call was given, so no lane keeps asking after the answer is lost.
+ */
+const boundedAll = async <T, R>(
+  items: ReadonlyArray<T>,
+  limit: number,
+  work: (item: T, signal: AbortSignal) => Promise<R>,
+): Promise<Array<R>> => {
+  const controller = new AbortController();
   const results: Array<R> = [];
   let next = 0;
   const lane = async () => {
-    while (next < items.length) {
+    while (next < items.length && !controller.signal.aborted) {
       const index = next++;
-      results[index] = await work(items[index]);
+      results[index] = await work(items[index], controller.signal);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  try {
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  } catch (err) {
+    controller.abort();
+    throw err;
+  }
   return results;
 };
 
@@ -97,13 +112,13 @@ export const readSupplierCtemCases = async (
     if (!readerHeaders) {
       return { available: false };
     }
-    const readName = async (name: string): Promise<{ name: string, rows: Array<CaseRow>, truncated: boolean }> => {
+    const readName = async (name: string, aborted: AbortSignal): Promise<{ name: string, rows: Array<CaseRow>, truncated: boolean }> => {
       const rows: Array<CaseRow> = [];
       for (let page = 0; page < MAX_PAGES; page++) {
         const query = new URLSearchParams({ asset: name, limit: String(CTEM_CASES_PAGE_SIZE), offset: String(page * CTEM_CASES_PAGE_SIZE) });
         const res = await fetchImpl(`${base}${CTEM_CASES_PATH}?${query}`, {
           headers: { ...readerHeaders, Accept: 'application/json' },
-          signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+          signal: AbortSignal.any([aborted, AbortSignal.timeout(READ_TIMEOUT_MS)]),
         });
         if (!res.ok) {
           throw newError('XTM One CTEM cases read failed', { status: res.status });
@@ -119,7 +134,8 @@ export const readSupplierCtemCases = async (
       }
       return { name, rows, truncated: true };
     };
-    const answers = await boundedAll([...new Set(endpoints.flatMap((endpoint) => endpoint.names))], CONCURRENCY, readName);
+    const allNames = [...new Set(endpoints.flatMap((endpoint) => endpoint.names))];
+    const answers = await boundedAll(allNames.slice(0, MAX_ASKED_NAMES), CONCURRENCY, readName);
     const cases = new Map<string, SupplierCtemCase>();
     const naming = new Map<string, Set<string>>();
     for (const { name, rows } of answers) {
@@ -134,7 +150,7 @@ export const readSupplierCtemCases = async (
       const names = naming.get(id) ?? new Set<string>();
       found.endpointIds = endpoints.filter((endpoint) => endpoint.names.some((name) => names.has(name))).map((endpoint) => endpoint.id);
     }
-    return { available: true, cases: [...cases.values()], truncated: answers.some((answer) => answer.truncated) };
+    return { available: true, cases: [...cases.values()], truncated: allNames.length > MAX_ASKED_NAMES || answers.some((answer) => answer.truncated) };
   } catch (err) {
     // Never the error's message: it can carry XTM One's output.
     logWarn('XTM One CTEM cases of a supplier unreadable', { reason: errorCategory(err) });

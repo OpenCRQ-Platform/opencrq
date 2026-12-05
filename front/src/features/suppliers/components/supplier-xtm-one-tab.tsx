@@ -13,6 +13,7 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
 import { SourceLink } from '../../integrations/components/source-link';
+import { CTEM_CASES_STALE_TIME_MS } from '../suppliers-utils';
 
 const caseStateLabel = (state: string): string => {
   switch (state) {
@@ -61,7 +62,7 @@ const Notice: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
 export const SupplierXtmOneTab: FunctionComponent<{ supplierId: string }> = ({ supplierId }) => {
   const trpc = useTRPC();
   const { data: endpoints } = useQuery(trpc.suppliers.getSupplierEndpoints.queryOptions({ supplierId }));
-  const { data, isLoading, isError } = useQuery(trpc.suppliers.getSupplierCtemCases.queryOptions({ supplierId }));
+  const { data, isLoading, isError } = useQuery(trpc.suppliers.getSupplierCtemCases.queryOptions({ supplierId }, { staleTime: CTEM_CASES_STALE_TIME_MS }));
   const byId = new Map((endpoints ?? []).map((endpoint) => [endpoint.id, endpoint]));
 
   const columns: Array<ColumnDefWithOptionsHeader<CaseRow, unknown>> = [

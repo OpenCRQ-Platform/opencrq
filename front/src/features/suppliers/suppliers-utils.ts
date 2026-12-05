@@ -105,6 +105,9 @@ export const supplierSources = (
   ...(xtmOneCaseCount > 0 ? ['xtmone' as const] : []),
 ];
 
+/** Each read asks XTM One once per endpoint name: the header and the tab share it rather than ask again on every mount or focus. */
+export const CTEM_CASES_STALE_TIME_MS = 60_000;
+
 /** XTM One's case states a case is still worked in. */
 const OPEN_CASE_STATES: ReadonlySet<string> = new Set(['new', 'analyzing', 'waiting_decision', 'remediating', 'validating']);
 
