@@ -1,0 +1,140 @@
+import type { CheckVerdictInput, EventOrigin, MisconfigurationKind } from '@app/module';
+import {
+  assetEvidence,
+  AttackOutcome_HarvestNowDecryptLater,
+  controlCapabilities,
+  crqFailingFixWhatIfResults,
+  supplierEndpoints,
+  supportToPrimaryLinks,
+  threatAnalysisOutcomeProbabilities,
+} from '@app/module';
+import { and, eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
+import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
+import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+/**
+ * A supplier's endpoints with their post-quantum verdicts and misconfigurations, and the supplier's
+ * "ask the supplier" lever in the harvest now, decrypt later scenario whose data they carry.
+ */
+// CI runs the engine about twice as slowly as a workstation.
+describe('a supplier\'s post-quantum readout', { timeout: 120_000 }, () => {
+  let adminOrigin: EventOrigin;
+  let connectorOrigin: EventOrigin;
+  let tenantId: string;
+  let connectorId: string;
+  let scenario: AttackRunScenario;
+  let supplierId: string;
+
+  const scoped = () => services.withOrigin(adminOrigin);
+  const crownJewel = (index: number) => scenario.assetIdByName.get(`Crown jewel ${index}`)!;
+
+  const recordVerdict = async (supportingAssetId: string, verdict: CheckVerdictInput['verdict'], checkedAt: Date) => {
+    await services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({
+      connectorId,
+      verdicts: [{
+        supportingAssetId,
+        openaevAssetId: `oaev-${supportingAssetId}`,
+        checkName: 'tls-pqc',
+        injectId: uuidv7(),
+        simulationId: null,
+        verdict,
+        source: 'trace',
+        checkedAt,
+      }],
+    });
+  };
+
+  const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind, port: number | null = 443) => {
+    const id = uuidv7();
+    await db.insert(assetEvidence).values({
+      id, tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
+    });
+    return id;
+  };
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    tenantId = setup.tenantId;
+    scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, { attackOutcome: AttackOutcome_HarvestNowDecryptLater });
+    await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    // The seeded actors meet neither the harvest rule nor carry its label, so they are admitted by a judged probability.
+    await db.update(threatAnalysisOutcomeProbabilities).set({ probability: 0.95, judged: true }).where(and(
+      eq(threatAnalysisOutcomeProbabilities.tenantId, tenantId),
+      eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
+    ));
+    await recomputeAttackOutcomeMixtures(services, tenantId);
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PQC'));
+    await scoped().controlCapabilities.upsertAssessment(pqc.id, 'L1', 'L1', null);
+    const serviceAccountId = uuidv7();
+    await scoped().serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await scoped().integrationSettings.configureIntegration('openaev', serviceAccountId);
+    connectorId = (await scoped().integrationSettings.getConnectorId('openaev'))!;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
+    supplierId = uuidv7();
+    await scoped().suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
+    await db.insert(supplierEndpoints).values([1, 2, 3].map((index) => ({ tenantId, supplierId, supportingAssetId: crownJewel(index) })));
+  });
+
+  it('should read each endpoint\'s latest verdict, a later skip keeping the failure it counts, and its open misconfigurations', async () => {
+    await recordVerdict(crownJewel(1), 'failed', new Date('2026-11-01T00:00:00Z'));
+    await recordVerdict(crownJewel(1), 'skipped', new Date('2026-11-05T00:00:00Z'));
+    await recordVerdict(crownJewel(2), 'passed', new Date('2026-11-02T00:00:00Z'));
+    const open = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+    const dismissed = await misconfiguration(crownJewel(1), 'legacy_protocol');
+    await db.update(assetEvidence).set({ currentState: 'dismissed' }).where(eq(assetEvidence.id, dismissed));
+
+    const readout = (await scoped().crqIndicators.getSupplierPostQuantum(supplierId))!;
+    const endpointOf = (index: number) => readout.endpoints.find((endpoint) => endpoint.id === crownJewel(index))!;
+
+    expect(endpointOf(1).checks).toEqual([{
+      checkName: 'tls-pqc',
+      verdict: 'skipped',
+      source: 'trace',
+      checkedAt: new Date('2026-11-05T00:00:00Z'),
+      counted: { verdict: 'failed', checkedAt: new Date('2026-11-01T00:00:00Z') },
+    }]);
+    expect(endpointOf(1).misconfigurations).toEqual([{ id: open, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 }]);
+    expect(endpointOf(2).checks).toMatchObject([{ verdict: 'passed', counted: { verdict: 'passed' } }]);
+    expect(endpointOf(3).checks).toEqual([]);
+  });
+
+  it('should give each harvest scenario the supplier\'s own lever, with its failing endpoints carrying the data', async () => {
+    await recordVerdict(crownJewel(1), 'failed', new Date());
+    await recordVerdict(crownJewel(2), 'failed', new Date());
+    await recordVerdict(crownJewel(3), 'passed', new Date());
+
+    const before = (await scoped().crqIndicators.getSupplierPostQuantum(supplierId))!;
+    expect(before.scenarios).toMatchObject([{ id: scenario.riskScenarioId, lever: { state: 'not-computed' } }]);
+
+    await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+    const [stored] = await db.select().from(crqFailingFixWhatIfResults).where(eq(crqFailingFixWhatIfResults.supplierId, supplierId));
+    const [lever] = (await scoped().crqIndicators.getSupplierPostQuantum(supplierId))!.scenarios;
+
+    expect(lever).toMatchObject({
+      id: scenario.riskScenarioId,
+      organizationId: scenario.organizationId,
+      controlName: expect.any(String),
+      lever: { state: 'amount', failingAssets: 2, mean: stored.aleReductionMean },
+      olderThanHeadline: false,
+    });
+    expect(lever.failingEndpointIds.toSorted()).toEqual([crownJewel(1), crownJewel(2)].toSorted());
+    expect(lever.aleMean).toBeGreaterThan(0);
+  });
+
+  it('should answer nothing for a supplier the caller cannot read', async () => {
+    const other = await createTenantWithAdmin(services);
+
+    expect(await services.withOrigin(other.origin).crqIndicators.getSupplierPostQuantum(supplierId)).toBeNull();
+  });
+});

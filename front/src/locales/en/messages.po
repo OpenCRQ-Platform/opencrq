@@ -19,6 +19,9 @@ msgstr " · last observed {lastObservedLabel}"
 msgid " of the estate tested"
 msgstr " of the estate tested"
 
+msgid "- {name} (checked on {checkedOn}): {defects}"
+msgstr "- {name} (checked on {checkedOn}): {defects}"
+
 msgid ", the declaration"
 msgstr ", the declaration"
 
@@ -235,6 +238,10 @@ msgstr "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
 #. placeholder {0}: fixedCount(levers.lever, ownFailed)
 msgid "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 msgstr "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+
+#. placeholder {0}: lever.failingAssets
+msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
+msgstr "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 
 #. placeholder {0}: dataValue.scenarioCount
 msgid "{0, plural, one {In # harvest scenario} other {In # harvest scenarios}}"
@@ -4202,6 +4209,9 @@ msgstr "Copy the invitation link"
 msgid "Copy the payload"
 msgstr "Copy the payload"
 
+msgid "Copy the request"
+msgstr "Copy the request"
+
 msgid "Copy the tenant identifier"
 msgstr "Copy the tenant identifier"
 
@@ -5826,6 +5836,12 @@ msgstr "Failing"
 msgid "Failing endpoints"
 msgstr "Failing endpoints"
 
+msgid "Failing endpoints carrying its data"
+msgstr "Failing endpoints carrying its data"
+
+msgid "fails the post-quantum TLS check"
+msgstr "fails the post-quantum TLS check"
+
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
 
@@ -6142,6 +6158,9 @@ msgstr "Fixing every failing asset of this control does not lower the simulated 
 msgid "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
 msgstr "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
 
+msgid "Fixing this supplier's failing endpoints does not lower the simulated annual loss of this scenario."
+msgstr "Fixing this supplier's failing endpoints does not lower the simulated annual loss of this scenario."
+
 msgid "Fleet"
 msgstr "Fleet"
 
@@ -6451,6 +6470,9 @@ msgstr "Held on every asset"
 
 msgid "Held through an equal split"
 msgstr "Held through an equal split"
+
+msgid "Hello,"
+msgstr "Hello,"
 
 msgid "Help me draft a new risk scenario"
 msgstr "Help me draft a new risk scenario"
@@ -9014,6 +9036,9 @@ msgstr "None of the techniques used by this threat matched the MITRE ATT&CK cata
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 
+msgid "None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario."
+msgstr "None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario."
+
 msgid "None of your assets transmitting or storing this scenario's data has a misconfiguration."
 msgstr "None of your assets transmitting or storing this scenario's data has a misconfiguration."
 
@@ -9371,6 +9396,9 @@ msgstr "Older than the ALE"
 msgid "Ollama"
 msgstr "Ollama"
 
+msgid "On {checkedOn}"
+msgstr "On {checkedOn}"
+
 msgid "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 msgstr "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 
@@ -9500,6 +9528,9 @@ msgstr "Open in OpenCTI"
 
 msgid "Open its page"
 msgstr "Open its page"
+
+msgid "Open misconfigurations"
+msgstr "Open misconfigurations"
 
 msgid "Open Parameters"
 msgstr "Open Parameters"
@@ -9767,6 +9798,9 @@ msgstr "Other requests are waiting on this run, so you can no longer cancel it."
 
 msgid "Other sectoral supervision"
 msgstr "Other sectoral supervision"
+
+msgid "Our post-quantum TLS checks found that these endpoints you operate for us do not protect their traffic with a hybrid post-quantum key exchange:"
+msgstr "Our post-quantum TLS checks found that these endpoints you operate for us do not protect their traffic with a hybrid post-quantum key exchange:"
 
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
@@ -10941,6 +10975,9 @@ msgstr "Reported: {reported}"
 
 msgid "Reports"
 msgstr "Reports"
+
+msgid "Request copied"
+msgstr "Request copied"
 
 msgid "required"
 msgstr "required"
@@ -12496,6 +12533,9 @@ msgstr "Status"
 msgid "Step"
 msgstr "Step"
 
+msgid "Still counted as {countedLabel} ({countedOn})"
+msgstr "Still counted as {countedLabel} ({countedOn})"
+
 msgid "Still seen"
 msgstr "Still seen"
 
@@ -12631,6 +12671,9 @@ msgstr "Subcategory"
 
 msgid "Subcategory not specified"
 msgstr "Subcategory not specified"
+
+msgid "Subject: Post-quantum key exchange on the endpoints you operate for us"
+msgstr "Subject: Post-quantum key exchange on the endpoints you operate for us"
 
 msgid "Submit"
 msgstr "Submit"
@@ -13040,6 +13083,9 @@ msgstr "Tested, not declared"
 msgid "Text"
 msgstr "Text"
 
+msgid "Thank you."
+msgstr "Thank you."
+
 msgid "The {categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading."
 msgstr "The {categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading."
 
@@ -13397,6 +13443,9 @@ msgstr "The latest simulation of this scenario counted no failing asset for this
 
 msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 msgstr "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
+
+msgid "The latest simulation of this scenario counted none of this supplier's endpoints failing. Recompute the scenario's control levers to price this request."
+msgstr "The latest simulation of this scenario counted none of this supplier's endpoints failing. Recompute the scenario's control levers to price this request."
 
 msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
 msgstr "The latest simulation priced no move to the top rung: the control was absent or already there."
@@ -13779,6 +13828,9 @@ msgstr "The sum of the most likely values of the attack outcomes below."
 
 msgid "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 msgstr "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
+
+msgid "The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
+msgstr "The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 
 msgid "The technique readings could not be loaded."
 msgstr "The technique readings could not be loaded."
@@ -14593,6 +14645,9 @@ msgstr "Traceability"
 msgid "Track your estimated annual losses"
 msgstr "Track your estimated annual losses"
 
+msgid "Traffic recorded on them today could be decrypted once a quantum computer can break classical key exchange. Could you enable a hybrid post-quantum key exchange (ML-KEM) over TLS 1.3 on them, and tell us when it will be in place?"
+msgstr "Traffic recorded on them today could be decrypted once a quantum computer can break classical key exchange. Could you enable a hybrid post-quantum key exchange (ML-KEM) over TLS 1.3 on them, and tell us when it will be in place?"
+
 msgid "Transitive ({depth})"
 msgstr "Transitive ({depth})"
 
@@ -14816,6 +14871,10 @@ msgstr "Unscored"
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
 
+msgid "Untested"
+msgstr "Untested"
+
+msgctxt "post-quantum TLS check verdict"
 msgid "Untested"
 msgstr "Untested"
 
@@ -15361,6 +15420,9 @@ msgstr "Where the vector impact comes from"
 
 msgid "Where the weakest path's figure comes from"
 msgstr "Where the weakest path's figure comes from"
+
+msgid "Where this verdict comes from"
+msgstr "Where this verdict comes from"
 
 msgid "Whether an attempt on this flaw is likely to land on this asset. Reachability and threat both answer that question, so they are averaged rather than stacked. What the controls let through on the exploitation techniques then narrows it: that share is a real fraction, so it multiplies."
 msgstr "Whether an attempt on this flaw is likely to land on this asset. Reachability and threat both answer that question, so they are averaged rather than stacked. What the controls let through on the exploitation techniques then narrows it: that share is a real fraction, so it multiplies."

@@ -112,6 +112,7 @@ export const suppliersRepository = defineRepository({
       supportingAssetId: views.supportToPrimaryLinks.supportingAssetId,
       primaryAssetId: views.primaryAssets.id,
       primaryAssetName: views.primaryAssets.name,
+      sensitivityLifetimeYears: views.primaryAssets.sensitivityLifetimeYears,
       organizationId: views.primaryAssets.organizationId,
       organizationName: views.organizations.name,
       roles: views.supportToPrimaryLinks.roles,

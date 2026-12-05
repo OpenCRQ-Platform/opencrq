@@ -1,9 +1,10 @@
-import type { SupportToPrimaryLinkRole } from '@app/module/client';
+import type { MisconfigurationCheck, SupportToPrimaryLinkRole } from '@app/module/client';
 import { SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 
 interface EndpointDataLink {
   primaryAssetId: string,
   primaryAssetName: string,
+  sensitivityLifetimeYears: number | null,
   organizationId: string,
   organizationName: string,
   roles: Array<SupportToPrimaryLinkRole>,
@@ -19,6 +20,7 @@ interface EndpointWithDataLinks {
 export interface ReceivedPrimaryAsset {
   id: string,
   name: string,
+  sensitivityLifetimeYears: number | null,
   organizationId: string,
   organizationName: string,
   roles: Array<SupportToPrimaryLinkRole>,
@@ -36,6 +38,7 @@ export const receivedPrimaryAssets = (endpoints: ReadonlyArray<EndpointWithDataL
       const received = byId.get(link.primaryAssetId) ?? {
         id: link.primaryAssetId,
         name: link.primaryAssetName,
+        sensitivityLifetimeYears: link.sensitivityLifetimeYears,
         organizationId: link.organizationId,
         organizationName: link.organizationName,
         roles: [],
@@ -50,3 +53,20 @@ export const receivedPrimaryAssets = (endpoints: ReadonlyArray<EndpointWithDataL
   }
   return [...byId.values()];
 };
+
+interface CheckedEndpoint {
+  checks: Array<{ checkName: string, counted: { verdict: 'passed' | 'failed', checkedAt: Date | string } | null }>,
+}
+
+export const POST_QUANTUM_CHECK: MisconfigurationCheck = 'tls-pqc';
+
+/**
+ * The endpoints the check counts as failed, with the date of that failure: the verdict the "ask the
+ * supplier" lever is priced on, a later skip leaving it standing.
+ */
+export const failingEndpoints = <Endpoint extends CheckedEndpoint>(
+  endpoints: ReadonlyArray<Endpoint>, checkName: string,
+): Array<{ endpoint: Endpoint, failedAt: Date | string }> => endpoints.flatMap((endpoint) => {
+  const counted = endpoint.checks.find((check) => check.checkName === checkName)?.counted;
+  return counted?.verdict === 'failed' ? [{ endpoint, failedAt: counted.checkedAt }] : [];
+});
