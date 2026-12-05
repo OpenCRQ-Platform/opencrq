@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimeTick, nearestIndex, niceTicks, timeTicks } from './time-series-chart-utils';
+import { formatTimeTick, nearestIndex, niceTicks, rightGutter, timeTicks } from './time-series-chart-utils';
 
 const DAY_MS = 86_400_000;
 
@@ -58,5 +58,17 @@ describe('nearestIndex', () => {
     expect(nearestIndex([0, 10, 20], 14)).toBe(1);
     expect(nearestIndex([0, 10, 20], 16)).toBe(2);
     expect(nearestIndex([], 3)).toBe(-1);
+  });
+});
+
+describe('rightGutter', () => {
+  it('should keep the default margin when no rule carries a label', () => {
+    expect(rightGutter([], 12, 7, 6)).toBe(12);
+    expect(rightGutter([undefined], 12, 7, 6)).toBe(12);
+  });
+
+  it('should widen with the longest label so a longer locale or capacity still fits', () => {
+    expect(rightGutter(['Capacity 3'], 12, 7, 6)).toBe(82);
+    expect(rightGutter(['Capacity 3', 'Capacité 12'], 12, 7, 6)).toBe(89);
   });
 });
