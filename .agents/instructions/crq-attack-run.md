@@ -583,6 +583,14 @@ one the door plays (`PLAYED_INITIAL_ACCESS_TECHNIQUES`). Assuming the access set
 hand, from the estimate it had, since it then counts captures rather than campaigns; any change of the
 entry reprices the scenario.
 
+A harvest that succeeds is never detected, so no incident count measures this outcome and the TEF
+catalogue has no row for it. It borrows the frequency of Espionage (`frequencyBorrowedFrom` of its
+catalogue entry, `frequencyCatalogOutcomeId`): the auto estimate reads the risk scope's Espionage row,
+and the hand-set TEF above starts from it. A catalogue that measures no Espionage leaves the scenario
+nothing to suggest (`TefSuggestionUnavailableError`): it cannot return to auto, a switch to manual
+leaves the TEF empty, and an auto scenario runs unpriced until one is entered. `getTefSuggestion` tells
+the scenario's TEF card which outcome it reads and why.
+
 | Choice | Engine |
 | --- | --- |
 | any initial access (default), full chain (default) | the door, then the step |
