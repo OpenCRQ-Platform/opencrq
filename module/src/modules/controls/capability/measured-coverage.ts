@@ -17,11 +17,26 @@ export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName 
 /** A data carrier's latest verdict a check reached it with, null while none did. */
 export type MeasuredAssetVerdict = 'passed' | 'failed' | null;
 
+/** A data carrier's latest verdict, with the suppliers whose endpoint it is, none for the tenant's own asset. */
+export interface MeasuredAsset {
+  readonly verdict: MeasuredAssetVerdict,
+  readonly supplierIds: ReadonlyArray<string>,
+}
+
+export interface SupplierFailures {
+  readonly supplierId: string,
+  readonly failed: number,
+}
+
 /** The assets a measured control should protect for one scenario, by what their latest verdict says. */
 export interface MeasuredAssetCounts {
   readonly assets: number,
   readonly passed: number,
   readonly failed: number,
+  /** Of `failed`, the assets that are a supplier's endpoint, the supplier's to fix; absent when none is. */
+  readonly failedEndpoints?: number,
+  /** The failing endpoints per supplier, by supplier id: an endpoint of two suppliers counts for each. */
+  readonly failedBySupplier?: ReadonlyArray<SupplierFailures>,
 }
 
 export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict>): MeasuredAssetCounts => ({
@@ -30,11 +45,31 @@ export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict
   failed: verdicts.filter((verdict) => verdict === 'failed').length,
 });
 
+export const countMeasuredCarriers = (carriers: ReadonlyArray<MeasuredAsset>): MeasuredAssetCounts => {
+  const counts = countMeasuredAssets(carriers.map((carrier) => carrier.verdict));
+  const failingEndpoints = carriers.filter((carrier) => carrier.verdict === 'failed' && carrier.supplierIds.length > 0);
+  if (failingEndpoints.length === 0) {
+    return counts;
+  }
+  const bySupplier = new Map<string, number>();
+  for (const supplierId of failingEndpoints.flatMap((carrier) => [...new Set(carrier.supplierIds)])) {
+    bySupplier.set(supplierId, (bySupplier.get(supplierId) ?? 0) + 1);
+  }
+  return {
+    ...counts,
+    failedEndpoints: failingEndpoints.length,
+    failedBySupplier: [...bySupplier].sort(([one], [other]) => (one < other ? -1 : Number(one > other))).map(([supplierId, failed]) => ({ supplierId, failed })),
+  };
+};
+
 export const untestedAssets = (counts: MeasuredAssetCounts): number => counts.assets - counts.passed - counts.failed;
 
-/** The same assets with every failing one passing, which the control's "fix every failing asset" lever prices. */
-export const withFailingFixed = (counts: MeasuredAssetCounts): MeasuredAssetCounts =>
-  ({ assets: counts.assets, passed: counts.passed + counts.failed, failed: 0 });
+/** The failing assets that are the tenant's own to fix, a supplier's endpoints left out. */
+export const ownFailingAssets = (counts: MeasuredAssetCounts): number => counts.failed - (counts.failedEndpoints ?? 0);
+
+/** The same assets with `fixed` of the failing ones passing, the untested ones held, which a fix lever prices. */
+export const withFailingFixed = (counts: MeasuredAssetCounts, fixed: number): MeasuredAssetCounts =>
+  ({ assets: counts.assets, passed: counts.passed + fixed, failed: counts.failed - fixed });
 
 /**
  * A passing asset counts as protected and a failing one as not, whatever is declared, and an untested one

@@ -1,7 +1,8 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { AssetCategory } from '../supporting-assets/schema';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
+import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { PrimaryUserRow } from './attack-run-door-estate';
 import type { CrqRunFamily } from './run-profile';
@@ -71,6 +72,13 @@ export interface CheckedAssetRow {
   derivedName: string | null,
   verdict: MeasuredAssetVerdict,
   checkedAt: Date | null,
+}
+
+/** A link of a scenario's primary asset whose role nobody qualified, from an asset its check may have reached. */
+export interface UnqualifiedLinkRow extends CheckedAssetRow {
+  linkId: string,
+  primaryAssetId: string,
+  primaryAssetName: string,
 }
 
 const latestEstimateFirst = (views: RepositoryContext['views']) => [desc(views.tefEstimates.createdAt), desc(views.tefEstimates.id)];
@@ -992,12 +1000,12 @@ export const crqIndicatorsRepository = defineRepository({
 
   /**
    * The supporting assets carrying the scenario's data, those linked to one of its primary assets as
-   * transmitting or storing it, supplier endpoints included, one row each with its latest verdict of
-   * the check. A skipped verdict did not reach the asset and is not one.
+   * transmitting or storing it, supplier endpoints included with their suppliers, one row each with
+   * its latest verdict of the check. A skipped verdict did not reach the asset and is not one.
    */
   findScenarioDataCarrierVerdicts: async (
     { db, views }, riskScenarioId: string, checkName: OpenaevCheckName,
-  ): Promise<Array<CheckedAssetRow>> => {
+  ): Promise<Array<CheckedAssetRow & { supplierIds: Array<string> }>> => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
       .selectDistinct({
@@ -1016,26 +1024,35 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     const verdicts = views.openaevCheckVerdicts;
-    const latest = await db
-      .selectDistinctOn([verdicts.supportingAssetId], {
-        supportingAssetId: verdicts.supportingAssetId,
-        verdict: verdicts.verdict,
-        checkedAt: verdicts.checkedAt,
-      })
-      .from(verdicts)
-      .where(and(
-        inUuids(verdicts.supportingAssetId, carriers.map((row) => row.supportingAssetId)),
-        eq(verdicts.checkName, checkName),
-        ne(verdicts.verdict, 'skipped'),
-      ))
-      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id));
+    const carrierIds = carriers.map((row) => row.supportingAssetId);
+    const [latest, endpoints] = await Promise.all([
+      db
+        .selectDistinctOn([verdicts.supportingAssetId], {
+          supportingAssetId: verdicts.supportingAssetId,
+          verdict: verdicts.verdict,
+          checkedAt: verdicts.checkedAt,
+        })
+        .from(verdicts)
+        .where(and(
+          inUuids(verdicts.supportingAssetId, carrierIds),
+          eq(verdicts.checkName, checkName),
+          ne(verdicts.verdict, 'skipped'),
+        ))
+        .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)),
+      db
+        .select({ supportingAssetId: views.supplierEndpoints.supportingAssetId, supplierId: views.supplierEndpoints.supplierId })
+        .from(views.supplierEndpoints)
+        .where(inUuids(views.supplierEndpoints.supportingAssetId, carrierIds)),
+    ]);
     const latestByAsset = new Map(latest.map((row) => [row.supportingAssetId, row]));
+    const suppliersByAsset = Map.groupBy(endpoints, (row) => row.supportingAssetId);
     return carriers.map((carrier) => {
       const reading = latestByAsset.get(carrier.supportingAssetId);
       return {
         ...carrier,
         verdict: reading === undefined || reading.verdict === 'skipped' ? null : reading.verdict,
         checkedAt: reading?.checkedAt ?? null,
+        supplierIds: (suppliersByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.supplierId),
       };
     });
   },
@@ -1073,6 +1090,16 @@ export const crqIndicatorsRepository = defineRepository({
         ne(evidence.currentState, 'dismissed'),
       ));
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+  },
+
+  findSuppliersByIds: async ({ db, views }, supplierIds: ReadonlyArray<string>) => {
+    if (supplierIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({ id: views.suppliers.id, name: views.suppliers.name })
+      .from(views.suppliers)
+      .where(inUuids(views.suppliers.id, [...supplierIds]));
   },
 
   /** The suppliers whose endpoints the assets are, by asset. */
@@ -1167,6 +1194,118 @@ export const crqIndicatorsRepository = defineRepository({
       rows: rows.map((row) => ({ ...row, verdict: row.verdict === 'skipped' ? null : row.verdict })),
       total: counted?.total ?? 0,
     };
+  },
+
+  /**
+   * The links of the scenario's primary assets whose role nobody qualified, from assets that carry
+   * none of its data as a harvest reads it, failing ones first, then tested ones, with the latest
+   * verdict of the check, and how many there are in all.
+   */
+  findScenarioUnqualifiedLinks: async (
+    { db, views }, riskScenarioId: string, checkName: OpenaevCheckName, limit: number,
+  ): Promise<{ rows: Array<UnqualifiedLinkRow>, total: number }> => {
+    const links = views.supportToPrimaryLinks;
+    const assets = views.supportingAssets;
+    const verdicts = views.openaevCheckVerdicts;
+    const scenarioPrimaryAssets = db
+      .select({ primaryAssetId: views.riskScenarioPrimaryAssets.primaryAssetId })
+      .from(views.riskScenarioPrimaryAssets)
+      .where(eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId));
+    const harvestTargets = db
+      .select({ supportingAssetId: links.supportingAssetId })
+      .from(links)
+      .where(and(inArray(links.primaryAssetId, scenarioPrimaryAssets), arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES])));
+    const unqualified = and(
+      inArray(links.primaryAssetId, scenarioPrimaryAssets),
+      arrayOverlaps(links.roles, [UNKNOWN_LINK_ROLE]),
+      notInArray(links.supportingAssetId, harvestTargets),
+    );
+    // bounded-by: the scenario's links, one row per asset linked with no role
+    const latest = db
+      .selectDistinctOn([verdicts.supportingAssetId], {
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        checkedAt: verdicts.checkedAt,
+      })
+      .from(verdicts)
+      .where(and(
+        eq(verdicts.checkName, checkName),
+        ne(verdicts.verdict, 'skipped'),
+        inArray(verdicts.supportingAssetId, db.select({ supportingAssetId: links.supportingAssetId }).from(links).where(unqualified)),
+      ))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
+      .as('latest_unqualified_verdict');
+    const [rows, [counted]] = await Promise.all([
+      db
+        .select({
+          linkId: links.id,
+          supportingAssetId: links.supportingAssetId,
+          name: assets.name,
+          derivedName: assets.derivedName,
+          primaryAssetId: links.primaryAssetId,
+          primaryAssetName: views.primaryAssets.name,
+          verdict: latest.verdict,
+          checkedAt: latest.checkedAt,
+        })
+        .from(links)
+        .innerJoin(assets, eq(assets.id, links.supportingAssetId))
+        .innerJoin(views.primaryAssets, eq(views.primaryAssets.id, links.primaryAssetId))
+        .leftJoin(latest, eq(latest.supportingAssetId, links.supportingAssetId))
+        .where(unqualified)
+        .orderBy(
+          sql`${latest.verdict} = 'failed' desc nulls last`,
+          sql`${latest.verdict} is not null desc`,
+          ...orderByFolded(assets.displayNameFolded, assets.displayName, false),
+          asc(links.id),
+        )
+        .limit(limit),
+      db.select({ total: count() }).from(links).where(unqualified),
+    ]);
+    return {
+      rows: rows.map((row) => ({ ...row, verdict: row.verdict === null || row.verdict === 'skipped' ? null : row.verdict })),
+      total: counted?.total ?? 0,
+    };
+  },
+
+  /**
+   * What the data an asset transmits or stores is worth keeping secret, read from the primary assets
+   * it is linked to that way: one row per such primary asset.
+   */
+  findCarriedPrimaryAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const links = views.supportToPrimaryLinks;
+    return db
+      .select({
+        supportingAssetId: links.supportingAssetId,
+        primaryAssetId: views.primaryAssets.id,
+        confidentiality: views.primaryAssets.confidentiality,
+        sensitivityLifetimeYears: views.primaryAssets.sensitivityLifetimeYears,
+      })
+      .from(links)
+      .innerJoin(views.primaryAssets, eq(views.primaryAssets.id, links.primaryAssetId))
+      .where(and(inUuids(links.supportingAssetId, [...supportingAssetIds]), arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES])));
+  },
+
+  /** How many harvest now, decrypt later scenarios each asset carries the data of, as `findHarvestScenariosCarriedByAsset` counts them. */
+  countHarvestScenariosCarriedByAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const links = views.supportToPrimaryLinks;
+    return db
+      .select({ supportingAssetId: links.supportingAssetId, scenarios: countDistinct(views.riskScenarios.id) })
+      .from(links)
+      .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
+      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
+      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
+      .where(and(
+        inUuids(links.supportingAssetId, [...supportingAssetIds]),
+        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
+        eq(views.attackOutcomes.terminalTactic, HARVEST_STEP),
+      ))
+      .groupBy(links.supportingAssetId);
   },
 
   /** The scope's resolved posture of the capabilities given by catalogue id, with their name and the catalogue's label of each rung. */
@@ -1405,6 +1544,7 @@ export const crqIndicatorsRepository = defineRepository({
       .select({
         runId: rows.runId,
         controlId: rows.controlId,
+        supplierId: rows.supplierId,
         failingAssets: rows.failingAssets,
         mean: rows.aleReductionMean,
         p10: rows.aleReductionP10,
@@ -1563,7 +1703,12 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     return db
-      .select({ runId: views.crqIndicatorRuns.id, createdAt: views.crqIndicatorRuns.createdAt, aleMean: views.crqIndicatorRuns.aleMean })
+      .select({
+        runId: views.crqIndicatorRuns.id,
+        createdAt: views.crqIndicatorRuns.createdAt,
+        aleMean: views.crqIndicatorRuns.aleMean,
+        decryptedWhileSensitiveShare: views.crqIndicatorRuns.decryptedWhileSensitiveShare,
+      })
       .from(views.crqIndicatorRuns)
       .where(inArray(views.crqIndicatorRuns.id, runIds));
   },

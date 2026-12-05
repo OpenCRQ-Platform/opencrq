@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { countMeasuredAssets, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets, withFailingFixed } from './measured-coverage';
+import {
+  countMeasuredAssets,
+  countMeasuredCarriers,
+  measuredCheckOf,
+  measuredCoverage,
+  measuredStrengthRung,
+  ownFailingAssets,
+  untestedAssets,
+  withFailingFixed,
+} from './measured-coverage';
 import { testedEfficacy } from './tested-efficacy';
 
 describe('measuredCoverage', () => {
@@ -45,10 +54,35 @@ describe('measuredStrengthRung', () => {
 });
 
 describe('withFailingFixed', () => {
-  it('passes every failing asset and leaves the untested ones untested', () => {
-    const fixed = withFailingFixed(countMeasuredAssets(['passed', 'failed', 'failed', null]));
+  it('passes the failing assets it fixes and leaves the untested ones untested', () => {
+    const fixed = withFailingFixed(countMeasuredAssets(['passed', 'failed', 'failed', null]), 2);
     expect(fixed).toEqual({ assets: 4, passed: 3, failed: 0 });
     expect(untestedAssets(fixed)).toBe(1);
+  });
+});
+
+describe('countMeasuredCarriers', () => {
+  it('sets a supplier\'s failing endpoints apart from the tenant\'s own failing assets', () => {
+    const counts = countMeasuredCarriers([
+      { verdict: 'failed', supplierIds: [] },
+      { verdict: 'failed', supplierIds: ['supplier-b', 'supplier-a'] },
+      { verdict: 'failed', supplierIds: ['supplier-b'] },
+      { verdict: 'passed', supplierIds: ['supplier-a'] },
+      { verdict: null, supplierIds: ['supplier-c'] },
+    ]);
+    expect(counts).toEqual({
+      assets: 5,
+      passed: 1,
+      failed: 3,
+      failedEndpoints: 2,
+      failedBySupplier: [{ supplierId: 'supplier-a', failed: 1 }, { supplierId: 'supplier-b', failed: 2 }],
+    });
+    expect(ownFailingAssets(counts)).toBe(1);
+  });
+
+  it('counts like the verdicts alone when no failing asset is a supplier\'s', () => {
+    expect(countMeasuredCarriers([{ verdict: 'failed', supplierIds: [] }, { verdict: 'passed', supplierIds: ['supplier-a'] }]))
+      .toEqual(countMeasuredAssets(['failed', 'passed']));
   });
 });
 

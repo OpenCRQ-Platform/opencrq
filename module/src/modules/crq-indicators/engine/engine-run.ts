@@ -21,7 +21,7 @@ import type { DoorEstate } from './attack-run-door';
 import type { DecryptLaterLoss } from './decrypt-later';
 import { newError } from '@app/utils';
 import { STRENGTH_RUNGS } from '../../controls/capability/constants';
-import { measuredStrengthRung, withFailingFixed } from '../../controls/capability/measured-coverage';
+import { measuredStrengthRung, ownFailingAssets, withFailingFixed } from '../../controls/capability/measured-coverage';
 import { buildObstacles } from './attack-run-obstacles';
 import { compileAttackRunLaw, phishingStageNameOf } from './attack-run-law';
 import { evaluateAttackRun, evaluateBaseline, evaluateWhatIf, forgoneExploitLeavesDoor, inTimeOf, prepareWorld, refreshWorld, setControlState } from './attack-run-evaluation';
@@ -255,11 +255,15 @@ export interface AttackRunControlValue {
 }
 
 /**
- * A measured control's "fix every failing asset" lever: the run's own worlds with every asset its
- * check failed passing, the untested ones held at the declared bucket.
+ * A measured control's fix lever: the run's own worlds with the failing assets of one owner passing,
+ * the untested ones held at the declared bucket. The tenant's own lever, "fix every failing asset",
+ * leaves the suppliers' endpoints out; each supplier with a failing endpoint has its own, "ask the
+ * supplier", which fixes that supplier's endpoints alone.
  */
 export interface AttackRunFailingFixValue {
   readonly controlId: string,
+  /** The supplier whose endpoints the lever fixes, null for the tenant's own failing assets. */
+  readonly supplierId: string | null,
   /** The failing assets the lever fixes, which a share of it per asset divides by. */
   readonly failingAssets: number,
   readonly aleReduction: AttackRunSpread,
@@ -371,8 +375,13 @@ export interface EngineRunResult {
   readonly annualLoss: AnnualLossDistribution,
   readonly actors: ReadonlyArray<AttackRunActorResult>,
   readonly controlValues: ReadonlyArray<AttackRunControlValue>,
-  /** One per measured control of `controlValues` with a failing asset. */
+  /** Per measured control of `controlValues`, one for its own failing assets and one per supplier with a failing endpoint. */
   readonly failingFixValues: ReadonlyArray<AttackRunFailingFixValue>,
+  /**
+   * For a harvest, the share of the worlds whose decrypting computer arrives while the data is still
+   * sensitive, the only worlds pricing its loss; null for any other outcome.
+   */
+  readonly decryptedWhileSensitiveShare: number | null,
   /** One per measured control of `controlValues` above `L0` and below the top rung. */
   readonly topRungValues: ReadonlyArray<AttackRunTopRungValue>,
   /** One per lifetime `shorterLifetimesOf` gives, for a priced harvest; none otherwise. */
@@ -700,9 +709,12 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
     }
   });
   const { decryptLater } = inputs;
+  let decryptedWhileSensitiveWorlds = 0;
   if (decryptLater !== undefined) {
     for (let world = 0; world < worldCount; world += 1) {
-      if (!decryptedWhileSensitive(decryptLater, columns.decryptionArrivalYear[world])) {
+      if (decryptedWhileSensitive(decryptLater, columns.decryptionArrivalYear[world])) {
+        decryptedWhileSensitiveWorlds += 1;
+      } else {
         magnitudeColumn[world] = 0;
       }
     }
@@ -710,12 +722,19 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
 
   const controlLevers = inputs.controls.map(offeredLevers);
   const leverPriced = inputs.controls.map((control) => whatIfs.leverControlIds === 'all' || whatIfs.leverControlIds.has(control.controlId));
-  const failingFixTargets = inputs.controls.map((control): ControlTarget | null => {
-    if (control.measured === undefined || control.measured.failed === 0) {
-      return null;
+  const failingFixTargets = inputs.controls.map((control): Array<{ supplierId: string | null, failingAssets: number, target: ControlTarget }> => {
+    const { measured } = control;
+    if (measured === undefined) {
+      return [];
     }
-    const fixed = withFailingFixed(control.measured);
-    return { strengthRung: measuredStrengthRung(fixed, control.strengthRung), coverageBucket: control.coverageBucket, measured: fixed };
+    const owners = [
+      { supplierId: null, failingAssets: ownFailingAssets(measured) },
+      ...(measured.failedBySupplier ?? []).map((supplier) => ({ supplierId: supplier.supplierId, failingAssets: supplier.failed })),
+    ];
+    return owners.filter((owner) => owner.failingAssets > 0).map((owner) => {
+      const fixed = withFailingFixed(measured, owner.failingAssets);
+      return { ...owner, target: { strengthRung: measuredStrengthRung(fixed, control.strengthRung), coverageBucket: control.coverageBucket, measured: fixed } };
+    });
   });
   const topRungTargets = inputs.controls.map((control): ControlTarget | null =>
     (control.measured === undefined || control.strengthRung === 'L0' || control.strengthRung === TOP_STRENGTH_RUNG
@@ -732,7 +751,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
     coverage: new Float64Array(worldCount),
     deploy: new Float64Array(worldCount),
   }));
-  const failingFixSeries = failingFixTargets.map((target) => (target === null ? null : new Float64Array(worldCount)));
+  const failingFixSeries = failingFixTargets.map((targets) => targets.map(() => new Float64Array(worldCount)));
   const topRungSeries = topRungTargets.map((target) => (target === null ? null : new Float64Array(worldCount)));
   /** The whole posture of one plan or basket, priced per world and summed over the mixture like `aleSeries`. */
   const planSeries = postures.map(() => new Float64Array(worldCount));
@@ -810,11 +829,9 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
             leverSeries[controlIndex][dimension][world] += savingAt(controlStateAt(columnsOf, LEVER_MOVE[dimension]));
           }
         }
-        const failingFix = failingFixTargets[controlIndex];
-        const failingFixSaving = failingFixSeries[controlIndex];
-        if (failingFix !== null && failingFixSaving !== null) {
-          failingFixSaving[world] += savingAt(targetStateAt(columnsOf, failingFix));
-        }
+        failingFixTargets[controlIndex].forEach((failingFix, fixIndex) => {
+          failingFixSeries[controlIndex][fixIndex][world] += savingAt(targetStateAt(columnsOf, failingFix.target));
+        });
         const topRung = topRungTargets[controlIndex];
         const topRungSaving = topRungSeries[controlIndex];
         if (topRung !== null && topRungSaving !== null) {
@@ -1028,12 +1045,15 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
           levers: leversOf(controlIndex),
         }]
         : [])),
-      failingFixValues: inputs.controls.flatMap((control, controlIndex) => {
-        const series = failingFixSeries[controlIndex];
-        return leverPriced[controlIndex] && series !== null && control.measured !== undefined
-          ? [{ controlId: control.controlId, failingAssets: control.measured.failed, aleReduction: spreadOf(series) }]
-          : [];
-      }),
+      failingFixValues: inputs.controls.flatMap((control, controlIndex) => (leverPriced[controlIndex]
+        ? failingFixTargets[controlIndex].map((failingFix, fixIndex) => ({
+          controlId: control.controlId,
+          supplierId: failingFix.supplierId,
+          failingAssets: failingFix.failingAssets,
+          aleReduction: spreadOf(failingFixSeries[controlIndex][fixIndex]),
+        }))
+        : [])),
+      decryptedWhileSensitiveShare: decryptLater === undefined ? null : decryptedWhileSensitiveWorlds / worldCount,
       topRungValues: inputs.controls.flatMap((control, controlIndex) => {
         const series = topRungSeries[controlIndex];
         return leverPriced[controlIndex] && series !== null

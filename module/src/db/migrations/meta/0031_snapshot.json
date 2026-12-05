@@ -1,5 +1,5 @@
 {
-  "id": "9cf5ade4-022c-4149-9389-2187598b52b2",
+  "id": "47b59ba6-27e3-4ac4-a25d-c0ffb6661b1f",
   "prevId": "000e4c11-f9e4-48a2-85ca-7946e67c74f7",
   "version": "7",
   "dialect": "postgresql",
@@ -11176,6 +11176,12 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -11225,12 +11231,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "crq_failing_fix_what_if_results_run_control_uniq": {
-          "name": "crq_failing_fix_what_if_results_run_control_uniq",
-          "nullsNotDistinct": false,
+        "crq_failing_fix_what_if_results_run_control_supplier_uniq": {
+          "name": "crq_failing_fix_what_if_results_run_control_supplier_uniq",
+          "nullsNotDistinct": true,
           "columns": [
             "run_id",
-            "control_id"
+            "control_id",
+            "supplier_id"
           ]
         }
       },
@@ -11907,6 +11914,12 @@
         },
         "ale_at_memoryless_detection": {
           "name": "ale_at_memoryless_detection",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decrypted_while_sensitive_share": {
+          "name": "decrypted_while_sensitive_share",
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
