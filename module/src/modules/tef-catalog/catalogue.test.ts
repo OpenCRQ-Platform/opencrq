@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { TefCataloguePackageFiles } from './catalogue-package';
-import { AttackOutcome_Ransomware } from '../attack-outcomes/data/attack-outcomes-ids';
+import { AttackOutcome_Espionage, AttackOutcome_Ransomware } from '../attack-outcomes/data/attack-outcomes-ids';
 import { sectorsData } from '../sectors/data/sectors-data';
 import { sizeClassOfEmployees, TEF_CATALOGUE_SCHEMA, TEF_OUTCOME_BY_KEY, TEF_SIZE_CLASSES } from './catalogue-constants';
-import { lookupTefCatalogue, readTefCatalogueRow, revenueBandSizeClasses } from './catalogue-lookup';
+import { catalogueMeasuresOutcome, lookupTefCatalogue, readTefCatalogueRow, revenueBandSizeClasses } from './catalogue-lookup';
 import { loadTefCataloguePackage, parseCsvLine, TEF_CATALOGUE_COLUMNS, TefCataloguePackageError, tefRowsDigest } from './catalogue-package';
 import { currentTefCatalogue } from './catalogue-registry';
 import shipped from './data/opencrq-open-data.json';
@@ -81,6 +81,11 @@ describe('the fallback rule', () => {
     expect(lookup).toMatchObject({ countries: ['*'], sector: '*', sizeSource: 'none', notMeasured: ['country'], sourceIds: ['s'] });
     expect(lookup.likely).toBeCloseTo(5, 12);
     expect(lookup.sizeClasses).toEqual(TEF_SIZE_CLASSES.map((sizeClass) => ({ sizeClass, weight: 1 / 6 })));
+  });
+
+  it('measures an outcome holding rows, and no outcome the package leaves out', () => {
+    expect(catalogueMeasuresOutcome(catalogue, R)).toBe(true);
+    expect(catalogueMeasuresOutcome(catalogue, AttackOutcome_Espionage)).toBe(false);
   });
 });
 

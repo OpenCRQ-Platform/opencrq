@@ -171,20 +171,31 @@ interface OutcomeAssessmentBlockProps {
   probability: number | null,
   evidenceSufficient: boolean,
   judgedOn: string | null,
+  judgedByLabel: string | null,
 }
 
+const AssessmentSource: FunctionComponent<{ judgedOn: string | null, judgedByLabel: string | null }> = ({ judgedOn, judgedByLabel }) => {
+  if (judgedByLabel !== null) {
+    return <Trans>Judged by an analyst through the OpenCTI label {judgedByLabel}</Trans>;
+  }
+  if (judgedOn !== null) {
+    const judgedOnLabel = formatDate(judgedOn);
+    return <Trans>Judged by OpenCRQ on {judgedOnLabel}</Trans>;
+  }
+  return <Trans>Assessed by OpenCRQ's internal model</Trans>;
+};
+
 /**
- * The verdict on the outcome, and nothing of how it was reached: who gave it (the model, or a
- * judgment set and its date), the percentage stored, and whether the threat's record had enough data
- * for that percentage to count.
+ * The verdict on the outcome, and nothing of how it was reached: who gave it (the model, a judgment
+ * set and its date, or an analyst's label), the percentage stored, and whether the threat's record
+ * had enough data for that percentage to count.
  */
-const OutcomeAssessmentBlock: FunctionComponent<OutcomeAssessmentBlockProps> = ({ probability, evidenceSufficient, judgedOn }) => {
+const OutcomeAssessmentBlock: FunctionComponent<OutcomeAssessmentBlockProps> = ({ probability, evidenceSufficient, judgedOn, judgedByLabel }) => {
   const thresholdLabel = formatFractionAsPercent(OUTCOME_WEIGHT_THRESHOLD, 0);
-  const judgedOnLabel = judgedOn === null ? null : formatDate(judgedOn);
   return (
     <div className="flex flex-col gap-4">
       <Text variant="content-base">
-        {judgedOnLabel === null ? <Trans>Assessed by OpenCRQ's internal model</Trans> : <Trans>Judged by OpenCRQ on {judgedOnLabel}</Trans>}
+        <AssessmentSource judgedOn={judgedOn} judgedByLabel={judgedByLabel} />
       </Text>
       <div className="flex flex-col gap-2">
         <FieldLabel><Trans>Probability</Trans></FieldLabel>
@@ -251,6 +262,7 @@ const RelevanceProofBody: FunctionComponent<{
       probability={proof.outcome.probability}
       evidenceSufficient={proof.outcome.evidenceSufficient}
       judgedOn={proof.outcome.judgedOn}
+      judgedByLabel={proof.outcome.judgedByLabel}
     />
   );
 
