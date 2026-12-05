@@ -157,6 +157,8 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/settings/taxonomies/supporting-asset-categories',
   '/$tenantId/{-$organizationId}/settings/taxonomies/supporting-asset-categories/$categoryId',
   '/$tenantId/{-$organizationId}/settings/taxonomies/tags',
+  '/$tenantId/{-$organizationId}/suppliers',
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId',
   '/$tenantId/{-$organizationId}/threat-center',
   '/$tenantId/{-$organizationId}/threat-center/threats/$threatId',
   '/$tenantId/{-$organizationId}/threat-center/threats/$threatId/cve',

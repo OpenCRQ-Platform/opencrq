@@ -141,6 +141,7 @@ export { CHANGE_GROUP_KINDS, CHANGE_GROUP_SORT_KEYS, CHANGE_TABS, RUN_CHANGE_GRO
 export type { ChangeTab, ChangeCategoryKey, ChangeDirection, ChangeEvent, ChangeGroup, ChangeGroupKind, ChangeGroupRow, ChangeGroupSortKey, ChangeItemKind, ChangeLink, ChangeMoment, ChangeValueFormat, ScenarioTab } from './modules/ale-change-explain/types';
 export { BUDGET_LINE_MAX_AMORTIZATION_YEARS, CSF_FUNCTIONS } from './modules/budget-reviews/constants';
 export type { CsfFunction } from './modules/budget-reviews/constants';
+export { SUPPLIER_DESCRIPTION_MAX_LENGTH, SUPPLIER_NAME_MAX_LENGTH } from './modules/suppliers/constants';
 export { TREATMENT_PLAN_STATUSES } from './modules/treatment-plans/constants';
 export type { TreatmentPlanStatus } from './modules/treatment-plans/constants';
 export type { PlanScenarioState } from './modules/treatment-plans/plan-projection';
