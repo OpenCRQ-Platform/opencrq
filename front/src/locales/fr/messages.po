@@ -9896,6 +9896,9 @@ msgstr "OpenCTI ne vous a pas reconnu, probablement faute de compte pour votre e
 msgid "OpenCTI does not let you read this threat."
 msgstr "OpenCTI ne vous autorise pas à lire cette menace."
 
+msgid "OpenCTI holds more reports that name this organization: these are the {count} latest published. Open the organization in OpenCTI to see them all."
+msgstr "OpenCTI détient d'autres rapports qui citent cette organisation : voici les {count} plus récents. Ouvrez l'organisation dans OpenCTI pour les voir tous."
+
 msgid "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell what you are allowed to see there. It shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an administrator to link OpenCTI to XTM One, or to show every member what the connector reads."
 msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut donc pas savoir ce que vous avez le droit d'y voir. Il n'affiche les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur de lier OpenCTI à XTM One, ou de montrer à tous les membres ce que lit le connecteur."
 

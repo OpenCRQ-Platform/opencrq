@@ -1,15 +1,19 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type * as TanstackRouter from '@tanstack/react-router';
 import type { Supplier } from './supplier-types';
 import { FAILED, renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { SupplierThreatIntelligenceTab } from './supplier-threat-intelligence-tab';
 
+const { navigate } = vi.hoisted(() => ({
+  navigate: vi.fn<(options: { to: string, params: (prev: Record<string, string>) => Record<string, string> }) => void>(),
+}));
+
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<typeof TanstackRouter>(),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
 }));
 
 vi.mock('./supplier-form-drawer', () => ({
@@ -27,6 +31,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  navigate.mockClear();
 });
 
 const ORGANIZATION_STIX_ID = 'identity--4f1c2a7e-9b3d-5e61-a0c4-7d2f8e9b1a30';
@@ -38,6 +43,19 @@ const SUPPLIER: Supplier = {
   description: null,
   openctiOrganizationStixId: ORGANIZATION_STIX_ID,
   organizationName: 'Ledgerline Analytics',
+};
+
+const RELATIONSHIP_STIX_ID = 'relationship--1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const OTHER_RELATIONSHIP_STIX_ID = 'relationship--6f5e4d3c-2b1a-4c9d-8e7f-a0b1c2d3e4f5';
+
+const THREAT = {
+  relationshipStixId: RELATIONSHIP_STIX_ID,
+  threatStixId: 'intrusion-set--4f8a2c6e-1b9d-4e3a-8c7f-0a5b2d9e6c15',
+  threatId: '01a24744-1b96-79d4-a2e1-6b9a1025afb6',
+  threatName: 'Glass Lantern',
+  threatType: 'intrusion-set',
+  startAt: '2026-11-20T00:00:00.000Z',
+  authorName: 'Northbridge Threat Research',
 };
 
 const ANSWERS = {
@@ -55,7 +73,7 @@ describe('SupplierThreatIntelligenceTab', () => {
   });
 
   it('should name the organization and link it to OpenCTI', async () => {
-    renderWithTrpc(<SupplierThreatIntelligenceTab supplier={SUPPLIER} />, { answers: { ...ANSWERS, 'suppliers.getSupplierReports': { available: true, reports: [] } } });
+    renderWithTrpc(<SupplierThreatIntelligenceTab supplier={SUPPLIER} />, { answers: { ...ANSWERS, 'suppliers.getSupplierReports': { available: true, reports: [], truncated: false } } });
 
     expect(screen.getByText('Ledgerline Analytics')).toBeTruthy();
     expect(screen.getByText(ORGANIZATION_STIX_ID)).toBeTruthy();
@@ -73,12 +91,50 @@ describe('SupplierThreatIntelligenceTab', () => {
     expect(screen.queryByText(/No report you may read/)).toBeNull();
   });
 
+  it('should open the OpenCRQ page of a threat OpenCRQ admitted, and link each targeting relationship to OpenCTI', async () => {
+    renderWithTrpc(<SupplierThreatIntelligenceTab supplier={SUPPLIER} />, {
+      answers: {
+        ...ANSWERS,
+        'suppliers.getSupplierReports': { available: true, reports: [], truncated: false },
+        'suppliers.getSupplierTargetingThreats': [
+          { ...THREAT, relationshipStixId: RELATIONSHIP_STIX_ID },
+          { ...THREAT, relationshipStixId: OTHER_RELATIONSHIP_STIX_ID, threatId: null, threatName: 'Cobalt Meridian', threatType: 'campaign' },
+        ],
+      },
+    });
+
+    fireEvent.click(await screen.findByText('Glass Lantern'));
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$tenantId/{-$organizationId}/threat-center/threats/$threatId' }));
+    expect(navigate.mock.calls[0]?.[0].params({ tenantId: 'tenant' })).toMatchObject({ tenantId: 'tenant', threatId: THREAT.threatId });
+
+    navigate.mockClear();
+    fireEvent.click(screen.getByText('Cobalt Meridian'));
+    expect(navigate).not.toHaveBeenCalled();
+
+    expect(screen.getAllByRole('link', { name: /Relationship/ }).map((link) => link.getAttribute('href'))).toEqual([
+      `https://opencti.example/dashboard/id/${RELATIONSHIP_STIX_ID}`,
+      `https://opencti.example/dashboard/id/${OTHER_RELATIONSHIP_STIX_ID}`,
+    ]);
+  });
+
+  it('should say only the latest reports are listed when OpenCTI holds more', async () => {
+    renderWithTrpc(<SupplierThreatIntelligenceTab supplier={SUPPLIER} />, {
+      answers: {
+        ...ANSWERS,
+        'suppliers.getSupplierReports': { available: true, truncated: true, reports: [{ stixId: REPORT_STIX_ID, title: 'Latest report', publishedAt: null, authorName: null, citedThreats: [] }] },
+      },
+    });
+
+    expect(await screen.findByText(/these are the 1 latest published/)).toBeTruthy();
+  });
+
   it('should list a report with its cited threats and a Source link to it in OpenCTI', async () => {
     renderWithTrpc(<SupplierThreatIntelligenceTab supplier={SUPPLIER} />, {
       answers: {
         ...ANSWERS,
         'suppliers.getSupplierReports': {
           available: true,
+          truncated: false,
           reports: [{
             stixId: REPORT_STIX_ID,
             title: 'Glass Lantern targets payroll processors',

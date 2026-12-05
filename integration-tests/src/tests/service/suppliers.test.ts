@@ -209,7 +209,7 @@ describe('Suppliers service', () => {
     const AUTHOR_STIX_ID = 'identity--0b8c1f2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
     const CAMPAIGN_STIX_ID = 'campaign--5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
 
-    it('should list every targeting relationship, newest first, with its threat, author and OpenCRQ threat', async () => {
+    it('should list every targeting relationship, newest first, with its threat, author and OpenCRQ threat, naming no threat the reader cannot read', async () => {
       await mirrorOrganization(tenantId, adminOrigin);
       const mirror = scoped().openctiConnector;
       await mirror.upsertStreamObject(tenantId, AUTHOR_STIX_ID, 'identity', { id: AUTHOR_STIX_ID, type: 'identity', identity_class: 'organization', name: 'CERT-EU' });
@@ -220,6 +220,7 @@ describe('Suppliers service', () => {
       });
       await targets('0d2a5a6c-1f0e-4b1a-9b7e-0c4a2f1e6d11', THREAT_STIX_ID, { start_time: '2026-11-20T00:00:00.000Z', created_by_ref: AUTHOR_STIX_ID });
       await targets('0d2a5a6c-1f0e-4b1a-9b7e-0c4a2f1e6d12', CAMPAIGN_STIX_ID, { created: '2026-11-17T00:00:00.000Z' });
+      await targets('0d2a5a6c-1f0e-4b1a-9b7e-0c4a2f1e6d13', 'intrusion-set--6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a9b', { created: '2026-11-01T00:00:00.000Z' });
       const threatId = uuidv7();
       await db.insert(threatAnalyses).values([{ id: threatId, tenantId, stixId: THREAT_STIX_ID, entityType: 'intrusion-set', kind: 'connector', name: 'Harvest Panda', markingRefs: [] }]);
       const id = await createSupplier({ openctiOrganizationStixId: ORGANIZATION_STIX_ID });
@@ -241,6 +242,15 @@ describe('Suppliers service', () => {
           threatName: 'Cobalt Meridian',
           threatType: 'campaign',
           startAt: '2026-11-17T00:00:00.000Z',
+          authorName: null,
+        },
+        {
+          relationshipStixId: 'relationship--0d2a5a6c-1f0e-4b1a-9b7e-0c4a2f1e6d13',
+          threatStixId: null,
+          threatId: null,
+          threatName: null,
+          threatType: null,
+          startAt: '2026-11-01T00:00:00.000Z',
           authorName: null,
         },
       ]);

@@ -11,25 +11,21 @@ const CITED_THREATS_LIMIT = 50;
 const READ_TIMEOUT_MS = 5_000;
 const THREAT_TYPES = ['Intrusion-Set', 'Threat-Actor', 'Malware', 'Campaign'];
 
-/**
- * `stixCoreObject` resolves a STIX id to the object, and its `reports` are the ones whose objects
- * contain it, both read with the reader's own OpenCTI rights: an organization the reader may not
- * see answers `null`, which names no report.
- */
+/** OpenCTI's `objects` filter matches an internal id only, so the STIX id is resolved first. */
+const ORGANIZATION_QUERY = 'query SupplierOrganization($id: String!) { stixCoreObject(id: $id) { id } }';
+
 const REPORTS_QUERY = `
-  query SupplierReports($id: String!, $first: Int, $threatTypes: [String], $threatsFirst: Int) {
-    stixCoreObject(id: $id) {
-      reports(first: $first) {
-        edges { node {
-          standard_id
-          name
-          published
-          createdBy { name }
-          objects(types: $threatTypes, first: $threatsFirst) {
-            edges { node { ... on StixCoreObject { standard_id representative { main } } } }
-          }
-        } }
-      }
+  query SupplierReports($filters: FilterGroup, $first: Int, $threatTypes: [String], $threatsFirst: Int) {
+    reports(filters: $filters, first: $first, orderBy: published, orderMode: desc) {
+      edges { node {
+        standard_id
+        name
+        published
+        createdBy { name }
+        objects(types: $threatTypes, first: $threatsFirst) {
+          edges { node { ... on StixCoreObject { standard_id representative { main } } } }
+        }
+      } }
     }
   }
 `;
@@ -42,7 +38,8 @@ export interface SupplierReport {
   citedThreats: Array<{ stixId: string, name: string }>,
 }
 
-export type SupplierReports = { available: true, reports: Array<SupplierReport> } | { available: false };
+/** `truncated`: OpenCTI holds more than the `SUPPLIER_REPORTS_LIMIT` latest published, which are the ones listed. */
+export type SupplierReports = { available: true, reports: Array<SupplierReport>, truncated: boolean } | { available: false };
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -82,27 +79,21 @@ const toReport = (node: Record<string, unknown>): SupplierReport | null => {
   };
 };
 
+const malformed = () => newError('OpenCTI reports read failed', { answer: 'malformed' });
+
 /** GraphQL refuses with a 200 whose `errors` say so: an unreadable source, never an empty one. */
-const reportsOf = (answer: unknown): Array<SupplierReport> => {
+const dataOf = (answer: unknown): Record<string, unknown> => {
   const refused = isRecord(answer) && Array.isArray(answer.errors) && answer.errors.length > 0;
   if (refused || !isRecord(answer) || !isRecord(answer.data)) {
-    throw newError('OpenCTI reports read failed', { answer: 'malformed' });
+    throw malformed();
   }
-  const organization = answer.data.stixCoreObject;
-  if (organization === null) {
-    return [];
-  }
-  if (!isRecord(organization)) {
-    throw newError('OpenCTI reports read failed', { answer: 'malformed' });
-  }
-  return edgeNodes(organization.reports)
-    .flatMap((node) => toReport(node) ?? [])
-    .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || a.stixId.localeCompare(b.stixId));
+  return answer.data;
 };
 
 /**
- * Read live, as the reader: the mirror keeps a report only while it cites a threat, and trims its
- * refs to threats. Any failure, from the reader's token to the answer, is `available: false`.
+ * Read live, as the reader, newest published first: the mirror keeps a report only while it cites a
+ * threat, and trims its refs to threats. An organization the reader may not see names no report. Any
+ * failure, from the reader's token to the answer, is `available: false`.
  */
 export const readSupplierReports = async (
   connection: ProductConnection | undefined,
@@ -113,25 +104,48 @@ export const readSupplierReports = async (
   if (!connection?.url) {
     return { available: false };
   }
+  const graphqlUrl = `${connection.url.replace(/\/+$/, '')}/graphql`;
   try {
     const bearer = await authorization('opencti', connection);
     if (!bearer) {
       return { available: false };
     }
-    const res = await fetchImpl(`${connection.url.replace(/\/+$/, '')}/graphql`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: REPORTS_QUERY,
-        variables: { id: organizationStixId, first: SUPPLIER_REPORTS_LIMIT, threatTypes: THREAT_TYPES, threatsFirst: CITED_THREATS_LIMIT },
-      }),
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      logWarn('OpenCTI reports of a supplier unreadable', { status: res.status });
+    const ask = async (query: string, variables: Record<string, unknown>): Promise<Record<string, unknown> | number> => {
+      const res = await fetchImpl(graphqlUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+      });
+      return res.ok ? dataOf(await res.json()) : res.status;
+    };
+    const organization = await ask(ORGANIZATION_QUERY, { id: organizationStixId });
+    if (typeof organization === 'number') {
+      logWarn('OpenCTI reports of a supplier unreadable', { status: organization });
       return { available: false };
     }
-    return { available: true, reports: reportsOf(await res.json()) };
+    if (organization.stixCoreObject === null) {
+      return { available: true, reports: [], truncated: false };
+    }
+    const internalId = isRecord(organization.stixCoreObject) ? text(organization.stixCoreObject.id) : null;
+    if (internalId === null) {
+      throw malformed();
+    }
+    const answer = await ask(REPORTS_QUERY, {
+      filters: { mode: 'and', filterGroups: [], filters: [{ key: ['objects'], values: [internalId], operator: 'eq', mode: 'or' }] },
+      first: SUPPLIER_REPORTS_LIMIT + 1,
+      threatTypes: THREAT_TYPES,
+      threatsFirst: CITED_THREATS_LIMIT,
+    });
+    if (typeof answer === 'number') {
+      logWarn('OpenCTI reports of a supplier unreadable', { status: answer });
+      return { available: false };
+    }
+    if (!isRecord(answer.reports)) {
+      throw malformed();
+    }
+    const reports = edgeNodes(answer.reports).flatMap((node) => toReport(node) ?? []);
+    return { available: true, reports: reports.slice(0, SUPPLIER_REPORTS_LIMIT), truncated: reports.length > SUPPLIER_REPORTS_LIMIT };
   } catch (err) {
     // Never the error's message: it can carry OpenCTI's output.
     logWarn('OpenCTI reports of a supplier unreadable', { reason: errorCategory(err) });

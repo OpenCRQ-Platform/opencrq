@@ -159,6 +159,12 @@ const ReportsUnavailable: FunctionComponent = () => (
   </div>
 );
 
+const TruncatedReportsNotice: FunctionComponent<{ count: number }> = ({ count }) => (
+  <Text variant="content-compact" className="text-default-secondary">
+    <Trans>OpenCTI holds more reports that name this organization: these are the {count} latest published. Open the organization in OpenCTI to see them all.</Trans>
+  </Text>
+);
+
 const ReportsCard: FunctionComponent<{ supplierId: string, openctiUrl: string | null }> = ({ supplierId, openctiUrl }) => {
   const trpc = useTRPC();
   const { data, isLoading, isError } = useQuery(trpc.suppliers.getSupplierReports.queryOptions({ supplierId }));
@@ -203,19 +209,22 @@ const ReportsCard: FunctionComponent<{ supplierId: string, openctiUrl: string | 
       {isError || data?.available === false
         ? <ReportsUnavailable />
         : (
-          <DataPageLayout
-            data={(data?.reports ?? []).map((report) => ({ ...report, id: report.stixId }))}
-            columns={columns}
-            isLoading={isLoading}
-            storageKey="supplierReports"
-            initialSorting={[{ id: 'publishedAt', desc: true }]}
-            hidePagination
-            emptyState={(
-              <Text variant="content-base" className="text-default-secondary">
-                <Trans>No report you may read in OpenCTI names this organization.</Trans>
-              </Text>
-            )}
-          />
+          <>
+            {data?.truncated === true && <TruncatedReportsNotice count={data.reports.length} />}
+            <DataPageLayout
+              data={(data?.reports ?? []).map((report) => ({ ...report, id: report.stixId }))}
+              columns={columns}
+              isLoading={isLoading}
+              storageKey="supplierReports"
+              initialSorting={[{ id: 'publishedAt', desc: true }]}
+              hidePagination
+              emptyState={(
+                <Text variant="content-base" className="text-default-secondary">
+                  <Trans>No report you may read in OpenCTI names this organization.</Trans>
+                </Text>
+              )}
+            />
+          </>
         )}
     </SectionCard>
   );

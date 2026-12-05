@@ -1,5 +1,6 @@
 import {
   ASSET_CATEGORY_VALUES,
+  requireTenantId,
   SUPPLIER_DESCRIPTION_MAX_LENGTH,
   SUPPLIER_NAME_MAX_LENGTH,
   SUPPLIER_SEARCH_MAX_LENGTH,
@@ -123,16 +124,18 @@ export const suppliersRouter = (procedure: TenantProcedure, db: DrizzleDB) => ro
           authorName: z.string().nullable(),
           citedThreats: z.array(z.object({ stixId: z.string(), name: z.string() })),
         })),
+        truncated: z.boolean(),
       }),
       z.object({ available: z.literal(false) }),
     ]))
     .query(async ({ input, ctx: { services, origin, user } }) => {
+      const tenantId = requireTenantId(origin);
       const supplier = await services.withOrigin(origin).suppliers.getSupplier(input.supplierId);
       const organizationStixId = supplier?.openctiOrganizationStixId ?? null;
-      if (organizationStixId === null || !origin.tenantId) {
-        return { available: true as const, reports: [] };
+      if (organizationStixId === null) {
+        return { available: true as const, reports: [], truncated: false };
       }
       // As the reader, whatever the tenant's threat visibility: a report is read for them alone.
-      return readSupplierReports(config().connectors?.opencti?.[origin.tenantId], readerAuthorization(db, user), organizationStixId);
+      return readSupplierReports(config().connectors?.opencti?.[tenantId], readerAuthorization(db, user), organizationStixId);
     }),
 });

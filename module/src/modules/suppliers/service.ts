@@ -166,7 +166,7 @@ export const suppliersService = defineService(
     };
   },
 
-  /** `threatId` is null for a threat OpenCRQ never admitted, a name null when the reader may not read it. */
+  /** `threatId` is null for a threat OpenCRQ never admitted; a threat the reader may not read is named by nothing. */
   getSupplierTargetingThreats: async ({ repo, eventOrigin }, supplierId: string) => {
     const tenantId = requireTenantId(eventOrigin);
     const organizationStixId = (await repo.findSupplierById(supplierId))?.openctiOrganizationStixId ?? null;
@@ -184,10 +184,11 @@ export const suppliersService = defineService(
       .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0) || a.claim.stixId.localeCompare(b.claim.stixId))
       .map(({ claim, at }) => {
         const threat = claim.threatStixId === null ? undefined : objects.get(claim.threatStixId);
+        const threatStixId = threat === undefined ? null : threat.stixId;
         return {
           relationshipStixId: claim.stixId,
-          threatStixId: claim.threatStixId,
-          threatId: claim.threatStixId === null ? null : threatIds.get(claim.threatStixId) ?? null,
+          threatStixId,
+          threatId: threatStixId === null ? null : threatIds.get(threatStixId) ?? null,
           threatName: threat?.name ?? null,
           threatType: threat?.stixType ?? null,
           startAt: at?.toISOString() ?? null,
