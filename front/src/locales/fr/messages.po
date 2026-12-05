@@ -1974,6 +1974,9 @@ msgstr "Une borne basse, en connaissance de cause : le taux de découverte est a
 msgid "A medium worst finding, or a breadth lifting a low one into this band."
 msgstr "Un pire finding moyen, ou une largeur qui y porte un pire finding faible."
 
+msgid "A misconfiguration of an asset that already negotiates hybrid post-quantum key exchange comes last, with no gain: the check's verdict is what the risk reads, and fixing it does not change it."
+msgstr "Une mauvaise configuration d'un actif qui négocie déjà un échange de clés hybride post-quantique vient en dernier, sans gain : le risque lit le verdict du contrôle, et la corriger ne le change pas."
+
 msgid "A modelling gap, not yours: it says nothing about your posture. These attacks are absent from every figure above."
 msgstr "Une lacune du modèle, pas la vôtre : elle ne dit rien de votre posture. Ces attaques sont absentes de tous les chiffres ci-dessus."
 
@@ -2393,6 +2396,9 @@ msgstr "N'admet rien : ses conditions sur le type d'entité ne peuvent pas être
 msgid "Admitted actors"
 msgstr "Acteurs admis"
 
+msgid "Admitted by"
+msgstr "Admis par"
+
 msgid "Adopted {when} by {author}"
 msgstr "Adoptée {when} par {author}"
 
@@ -2586,6 +2592,9 @@ msgstr "amorti {percent}"
 msgid "Amortized over (years)"
 msgstr "Amorti sur (années)"
 
+msgid "An actor counts toward harvest now, decrypt later through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
+msgstr "Un acteur compte pour Harvest Now, Decrypt Later par le premier critère qui s'applique : un jugement, le label d'analyste {HARVEST_LABEL} (sur l'acteur ou sur une campagne qui lui est attribuée), la règle (un acteur étatique susceptible de mener à l'Espionnage qui utilise une technique de collecte en masse comme l'écoute réseau ou l'adversary-in-the-middle, à sa probabilité d'Espionnage), ou le compteur d'issues quand il donne davantage."
+
 msgid "An administrator configures this connector."
 msgstr "Un administrateur configure ce connecteur."
 
@@ -2640,6 +2649,10 @@ msgstr "Un actif non scanné se lit exactement comme un actif entièrement corri
 msgid "An XTM One invitation is already pending for this email. Add them here once they have created their XTM One account."
 msgstr "Une invitation XTM One est déjà en attente pour cette adresse e-mail. Ajoutez la personne ici une fois son compte XTM One créé."
 
+msgid "Analyst label"
+msgstr "Label d'analyste"
+
+msgctxt "why an actor counts toward harvest now, decrypt later"
 msgid "Analyst label"
 msgstr "Label d'analyste"
 
@@ -4382,6 +4395,9 @@ msgstr "Couverture"
 msgid "Coverage {coverageBucket}"
 msgstr "Couverture {coverageBucket}"
 
+msgid "Coverage {from} to {to}"
+msgstr "Couverture {from} à {to}"
+
 msgid "Coverage changed from {from} to {to}."
 msgstr "Couverture modifiée de {from} à {to}."
 
@@ -4982,6 +4998,9 @@ msgstr "Dépend de · {count}"
 
 msgid "Deploy"
 msgstr "Déployer"
+
+msgid "Deploy at {strength}, coverage {coverage}"
+msgstr "Déployer à {strength}, couverture {coverage}"
 
 msgid "Deployed"
 msgstr "Déployés"
@@ -6975,6 +6994,9 @@ msgstr "Technique d'accès initial"
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
 
+msgid "Inject"
+msgstr "Inject"
+
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
 
@@ -7190,6 +7212,10 @@ msgstr "Jugé par un analyste via le label OpenCTI {judgedByLabel}"
 
 msgid "Judged by OpenCRQ on {judgedOnLabel}"
 msgstr "Jugé par OpenCRQ le {judgedOnLabel}"
+
+msgctxt "why an actor counts toward harvest now, decrypt later"
+msgid "Judgment"
+msgstr "Jugement"
 
 msgid "Just now"
 msgstr "À l'instant"
@@ -9987,6 +10013,10 @@ msgstr "Issue d'attaque"
 msgid "Outcome and targets"
 msgstr "Issue d'attaque et cibles"
 
+msgctxt "why an actor counts toward harvest now, decrypt later"
+msgid "Outcome counter"
+msgstr "Compteur d'issues"
+
 msgid "Outside the perimeter"
 msgstr "Hors du périmètre"
 
@@ -11451,6 +11481,10 @@ msgstr "RTO"
 msgid "RTU"
 msgstr "RTU"
 
+msgctxt "why an actor counts toward harvest now, decrypt later"
+msgid "Rule"
+msgstr "Règle"
+
 msgid "Rule created. Its links are written in the background."
 msgstr "Règle créée. Ses liens sont écrits en arrière-plan."
 
@@ -12479,6 +12513,10 @@ msgstr "Taille non renseignée"
 msgctxt "post-quantum TLS check verdict"
 msgid "Skipped"
 msgstr "Ignoré"
+
+msgctxt "post-quantum TLS check verdict"
+msgid "Skipped (counts as untested)"
+msgstr "Ignoré (compte comme non testé)"
 
 msgid "Slug"
 msgstr "Slug"
@@ -14150,6 +14188,9 @@ msgstr "Cette évaluation est publiée : ses réponses ne peuvent plus changer t
 
 msgid "this asset"
 msgstr "cet actif"
+
+msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk."
+msgstr "Cet actif négocie déjà un échange de clés hybride post-quantique ; corriger ceci ne change pas le risque Harvest Now, Decrypt Later."
 
 msgid "This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
 msgstr "Cet actif ne porte les données d'aucun de vos scénarios Harvest Now, Decrypt Later : le corriger ne réduit le risque d'aucun d'eux. Liez-le aux actifs primaires dont il transmet ou stocke les données."

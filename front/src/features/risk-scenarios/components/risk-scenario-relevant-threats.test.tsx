@@ -154,7 +154,7 @@ describe('RiskScenarioRelevantThreats harvest admission and source', () => {
     expect(screen.getByText('Analyst label')).toBeTruthy();
     expect(screen.getByText('STIX import')).toBeTruthy();
     expect(screen.getByText('OpenCTI')).toBeTruthy();
-    expect(screen.getByText(/the analyst label harvest-now-decrypt-later on the actor/)).toBeTruthy();
+    expect(screen.getByText(/the analyst label harvest-now-decrypt-later \(on the actor/)).toBeTruthy();
   });
 
   it('should show no admission for another outcome', async () => {

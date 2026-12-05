@@ -238,7 +238,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       <HiddenThreatsAlert />
       {isHarvest && (
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>An actor counts toward harvest now, decrypt later by, in this order: a judgment stating it; the analyst label {HARVEST_LABEL} on the actor or on a campaign attributed to it; the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle), which carries its Espionage probability over; or the outcome counter when it gives more.</Trans>
+          <Trans>An actor counts toward harvest now, decrypt later through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more.</Trans>
         </Text>
       )}
       <div ref={tableContainerRef} tabIndex={-1}>
