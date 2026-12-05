@@ -8,6 +8,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { DataCarrierCandidate } from './link-data-carrier-drawer';
+import type { MeasuredLevers } from './measured-control-levers';
 import { CardField, InfoField, MetricInfo, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -18,6 +19,7 @@ import { formatNumber } from '../../../utils/format-number';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { coveragePercent, rungTitle } from '../measured-controls-utils';
 import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
+import { MeasuredControlLevers } from './measured-control-levers';
 
 type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
 type UncheckedRow = MeasuredControl['unlinkedCheckedAssets'][number] & { id: string };
@@ -87,7 +89,13 @@ const UnlinkedCheckedAssets: FunctionComponent<{ riskScenarioId: string, control
   );
 };
 
-export const MeasuredControlCard: FunctionComponent<{ riskScenarioId: string, control: MeasuredControl }> = ({ riskScenarioId, control }) => {
+interface MeasuredControlCardProps {
+  riskScenarioId: string,
+  control: MeasuredControl,
+  levers?: MeasuredLevers,
+}
+
+export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ riskScenarioId, control, levers }) => {
   const absent = control.assets === 0;
   const percent = coveragePercent(control.coverage);
   const strength = control.strengthRungLabel === null ? strengthLabel(control.strengthRung) : rungTitle(control.strengthRungLabel);
@@ -128,6 +136,7 @@ export const MeasuredControlCard: FunctionComponent<{ riskScenarioId: string, co
             </Text>
           </div>
         )}
+      {!absent && levers !== undefined && <MeasuredControlLevers levers={levers} failed={control.failed} strengthRung={control.strengthRung} />}
       {control.unlinkedCheckedAssets.length > 0 && <UnlinkedCheckedAssets riskScenarioId={riskScenarioId} control={control} />}
     </SectionCard>
   );
@@ -137,5 +146,13 @@ export const MeasuredControlCard: FunctionComponent<{ riskScenarioId: string, co
 export const MeasuredControlsCard: FunctionComponent<{ riskScenarioId: string }> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));
-  return (data ?? []).map((control) => <MeasuredControlCard key={control.capabilityId} riskScenarioId={riskScenarioId} control={control} />);
+  const { data: levers } = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
+  return (data ?? []).map((control) => (
+    <MeasuredControlCard
+      key={control.capabilityId}
+      riskScenarioId={riskScenarioId}
+      control={control}
+      levers={levers?.find((entry) => entry.controlId === control.capabilityId)}
+    />
+  ));
 };

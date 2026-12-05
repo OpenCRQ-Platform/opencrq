@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { CoverageBucket, PostureSource, StrengthRung } from '@app/module/client';
 import type { MitreTechniqueSummary } from './risk-scenario-utils';
-import type { TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
+import type { MeasuredLeverGains, TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
 import { useTRPC } from '../../lib';
 import { isControlDeployed } from './risk-scenario-utils';
-import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, selectTopControls } from './scenario-control-rows-utils';
+import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
 export type { TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
 
@@ -37,6 +37,7 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
   const { data: outcomeTechniquesData, isLoading: isLoadingTechniques } = useQuery(trpc.attackOutcomes.getMitreTechniquesForOutcome.queryOptions({ attackOutcomeId, organizationId }));
   const { data: latestRun } = useQuery(trpc.crqIndicators.getLatestRun.queryOptions({ riskScenarioId }));
   const { data: whatIfResults } = useQuery(trpc.crqIndicators.getWhatIfResults.queryOptions({ riskScenarioId }));
+  const { data: measuredLevers } = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
 
   if (!capabilities || !outcomeTechniquesData) {
     return {
@@ -92,6 +93,14 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
     : rows;
 
   const controlById = new Map(rows.map((row) => [row.id, { externalId: row.externalId, name: row.name }]));
+  const measuredGains = (measuredLevers ?? []).map((entry): MeasuredLeverGains => ({
+    controlId: entry.controlId,
+    fixFailing: entry.lever.state === 'amount' ? { failingAssets: entry.lever.failingAssets, mean: entry.lever.mean } : null,
+    topRung: entry.topRung.state === 'amount'
+      ? { currentStrength: entry.topRung.currentStrength, upgradedStrength: entry.topRung.upgradedStrength, mean: entry.topRung.mean }
+      : null,
+  }));
+  const measured = measuredTopControls(measuredGains, new Map(capabilities.map((c) => [c.id, c])));
 
   return {
     tableData,
@@ -100,7 +109,7 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
     isWhatIfStale: hasWhatIfData && isWhatIfStale(capabilities, whatIfByControl),
     maxedControlIds,
     scenarioTtpIds,
-    topControlsToImprove: hasWhatIfData ? selectTopControls(whatIfByControl, controlById, TOP_CONTROLS_LIMIT) : [],
+    topControlsToImprove: hasWhatIfData ? selectTopControls(whatIfByControl, controlById, TOP_CONTROLS_LIMIT, measured) : [],
     latestRun,
     isMixturePending: outcomeTechniquesData.evidenceMode === 'mixture-pending',
     isLoading: isLoadingCapabilities,

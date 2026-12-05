@@ -26,6 +26,41 @@ export const decryptedWhileSensitive = (decryptLater: DecryptLaterLoss, arrivalY
 export const outlastsSensitivity = (duration: UnusableDuration, loss: DecryptLaterLoss | null, arrivalYear: number): boolean =>
   duration === 'beyond_quantum_horizon' || (loss !== null && !decryptedWhileSensitive(loss, arrivalYear));
 
+/** The shortest lifetime a retention what-if offers, in whole years after the harvest. */
+export const SHORTEST_RETENTION_YEARS = 1;
+
+/**
+ * The whole-year lifetimes shorter than the run's own that a retention what-if prices, up to the first
+ * one ending after every finite arrival the worlds drew: from there on a lifetime prices as forever
+ * does, so a shorter one than that saves nothing over it.
+ */
+export const shorterLifetimesOf = (decryptLater: DecryptLaterLoss, arrivalYears: Float64Array): Array<number> => {
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const year of arrivalYears) {
+    if (Number.isFinite(year) && year > latest) {
+      latest = year;
+    }
+  }
+  const pastEveryArrival = Number.isFinite(latest) ? Math.floor(latest - decryptLater.harvestYear) + 1 : 0;
+  const ceiling = Math.min(pastEveryArrival, decryptLater.sensitivityLifetimeYears ?? Number.POSITIVE_INFINITY);
+  return Array.from({ length: Math.max(0, ceiling - SHORTEST_RETENTION_YEARS) }, (_, index) => SHORTEST_RETENTION_YEARS + index);
+};
+
+/**
+ * What a shorter lifetime saves in each world. A world the shorter lifetime still prices reads
+ * decrypted while sensitive under the run's lifetime too, and the step weighs its links alike under
+ * both, so its loss is the run's own: the saving is the run's loss in the worlds it no longer prices.
+ */
+export const retentionSavingsOf = (
+  decryptLater: DecryptLaterLoss,
+  lifetimeYears: number,
+  aleByWorld: Float64Array,
+  arrivalYears: Float64Array,
+): Float64Array => {
+  const shorter = { ...decryptLater, sensitivityLifetimeYears: lifetimeYears };
+  return aleByWorld.map((ale, world) => (decryptedWhileSensitive(shorter, arrivalYears[world]) ? 0 : ale));
+};
+
 /**
  * A capture the step leaves unreadable is an attack that failed, not a cheaper impact: it moves to
  * `blocked`, and an eviction, which happened before the capture, stays one.

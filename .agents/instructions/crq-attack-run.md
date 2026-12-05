@@ -778,9 +778,28 @@ the declared bucket, a strength declared `L0` lifted as a pass lifts it), throug
 with the counts on the target. It is priced with the control's levers and stored in
 `crq_failing_fix_what_if_results` with the failing count it fixed. A misconfiguration finding of
 the check shows its asset's share of it, the lever divided by that count, per harvest scenario whose
-data the asset carries (`crqIndicators.getFixAssetGains`; `failingFixLeversOf` in its service reads the
-levers alone). The share is blind to which asset carries the most sensitive data: it ranks fixes, it
+data the asset carries (`crqIndicators.getFixAssetGains`). The share is blind to which asset carries the most sensitive data: it ranks fixes, it
 is not an evaluation of one asset.
+
+**A measured control above `L0` and below its top rung has a fifth lever, the top rung**: the control
+at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-quantum control, from
+`Hybrid offered` to `Hybrid enforced`. It is priced with the control's levers and stored in
+`crq_top_rung_what_if_results`. `measuredLeversOf` reads both measured levers from the newest run
+owning the control's levers; `crqIndicators.getScenarioMeasuredLevers` serves them to the scenario's
+Controls tab and to its top controls, where a strength lever making the same step gives way to it.
+`crqIndicators.getScenarioPriorityMisconfigurations` lists the misconfiguration findings not dismissed
+on the scenario's data carriers, a supplier's endpoints included with their supplier, ordered by the
+asset's share of the lever (`comparePriorityMisconfigurations`).
+
+**A shorter retention is read off the baseline, with no evaluation.** A world that a shorter lifetime
+still prices reads decrypted while sensitive under the run's lifetime too, and the decrypt-later step
+weighs its links alike under both, so its loss is the run's own: the saving of a lifetime `L` is the
+run's ALE in the worlds whose arrival comes at or after the harvest year plus `L`
+(`retentionSavingsOf`). Every priced harvest run stores one row per whole year from 1 up to the first
+lifetime past every finite arrival its worlds drew, below its own (`shorterLifetimesOf`), in
+`crq_retention_what_if_results`; a shorter lifetime past the last row saves nothing. The rows are part
+of the result fingerprint whatever the profile. `crqIndicators.getScenarioRetentionWhatIf` reads them
+from the latest run; the primary assets are never changed.
 
 The capability derivation job counts the rows (`controlValidation.measureTechniqueTestResults`),
 daily and after each sync, outside its write transaction. The counting happens in Postgres
@@ -932,6 +951,8 @@ Every what-if is an extra evaluation of the same worlds, so each is exact agains
 | technique | per attacker and repertoire technique: prevent interdiction (its let-through is 0 everywhere, the door included, and so is the phishing stage it names: T1566 delivery, T1078 credential, T1204 or T1203 payload, so a technique's row is never worth less than a perfect control on it) and detect interdiction (its detection fully covered, still through the hazard) | `crq_technique_what_if_results` |
 | control levers | `strength`, `coverage`, `deploy` (the anchor step for a control declared at coverage 0 and no rung). Each is a direct evaluation of the control moved on the run's own worlds, every other control held: `coverage` at the upgraded coverage, `strength` at the declared coverage, `deploy` at the upgraded rung and coverage. The upgraded arm is the next rung's or bucket's value, as plain as the declaration. A tested technique keeps its rate and counts, so the move lands there in full up to `T`, then for `1 - α` of its size (section 4) | `crq_control_what_if_results` |
 | fix every failing asset | a measured control with a failing asset: the control at every failure passing (section 4), the untested assets held | `crq_failing_fix_what_if_results` |
+| top rung | a measured control above `L0` and below `L3`: the control at `L3`, its coverage and verdicts held (section 4) | `crq_top_rung_what_if_results` |
+| shorter retention | a priced harvest: the run's ALE in the worlds a shorter lifetime no longer prices, read off the baseline with no evaluation (section 4) | `crq_retention_what_if_results` |
 | treatment plan | the whole plan at once on the same world (not the sum of its moves), each move's target rung and coverage read at their values (`targetStateAt`) | `crq_plan_what_if_results` |
 | CVE | `ALE(as declared) - ALE(this flaw forgone)`: the exploit at the door in the worlds where it is drawn, and the floor each group keeps for the CVE, in every world. A flaw never drawn and floored by no group is worth exactly 0. A CVE the door lists no opening of has the floor alone | `crq_cve_what_if_results` |
 
@@ -998,7 +1019,7 @@ Every what-if is an extra evaluation of the same worlds, so each is exact agains
   pass the door weighs and no floor, so the evaluation would equal the baseline and add exactly 0; the
   skip is precomputed per actor and changes no result.
 - **Cost.** One baseline and one memoryless evaluation per attacker and world, two per repertoire
-  technique, one per lever of a reaching control (up to three, four for a measured control with a failing asset, each differenced against the
+  technique, one per lever of a reaching control (up to three, five for a measured control with a failing asset below its top rung, each differenced against the
   baseline), one per plan, one per priced CVE and world where the exploit is drawn and the actor's door can play it,
   and, for each CVE with a law of its own, one per world. The door is
   computed once per attacker and world and reused by every evaluation that leaves its let-through

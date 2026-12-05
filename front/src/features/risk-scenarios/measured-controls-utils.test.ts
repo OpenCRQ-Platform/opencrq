@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coveragePercent, rungTitle } from './measured-controls-utils';
+import { coveragePercent, retentionReading, riskLeft, rungTitle } from './measured-controls-utils';
 
 describe('rungTitle', () => {
   it('keeps the name of the rung before its description', () => {
@@ -13,5 +13,48 @@ describe('coveragePercent', () => {
     expect(coveragePercent(0.58)).toBe(58);
     expect(coveragePercent(1 / 3)).toBe(33);
     expect(coveragePercent(0)).toBe(0);
+  });
+});
+
+describe('riskLeft', () => {
+  it('reads the ALE a move leaves, never below zero, and nothing without an ALE', () => {
+    expect(riskLeft(1000, 300)).toBe(700);
+    expect(riskLeft(1000, 1200)).toBe(0);
+    expect(riskLeft(null, 300)).toBeNull();
+  });
+});
+
+describe('retentionReading', () => {
+  const whatIf = {
+    lifetimeYears: 10,
+    aleMean: 1000,
+    levels: [
+      { lifetimeYears: 1, mean: 900, p10: 800, p90: 950 },
+      { lifetimeYears: 5, mean: 400, p10: 300, p90: 500 },
+    ],
+  };
+
+  it('reads the level of the lifetime typed and the risk it leaves', () => {
+    expect(retentionReading(whatIf, 5)).toEqual({ state: 'amount', mean: 400, p10: 300, p90: 500, riskLeft: 600 });
+  });
+
+  it('reads a shorter lifetime with no level as saving nothing', () => {
+    expect(retentionReading(whatIf, 8)).toEqual({ state: 'amount', mean: 0, p10: 0, p90: 0, riskLeft: 1000 });
+  });
+
+  it('refuses a lifetime that is not shorter, or not a whole number of years from one', () => {
+    expect(retentionReading(whatIf, 10)).toEqual({ state: 'not-shorter' });
+    expect(retentionReading(whatIf, 0)).toEqual({ state: 'invalid' });
+    expect(retentionReading(whatIf, 2.5)).toEqual({ state: 'invalid' });
+  });
+
+  it('accepts any lifetime of data sensitive forever', () => {
+    expect(retentionReading({ ...whatIf, lifetimeYears: null }, 40)).toMatchObject({ state: 'amount', riskLeft: 1000 });
+  });
+
+  it('reads nothing computed without an ALE or a level, and nothing typed as empty', () => {
+    expect(retentionReading({ ...whatIf, aleMean: null }, 5)).toEqual({ state: 'not-computed' });
+    expect(retentionReading({ ...whatIf, levels: [] }, 5)).toEqual({ state: 'not-computed' });
+    expect(retentionReading(whatIf, null)).toEqual({ state: 'empty' });
   });
 });

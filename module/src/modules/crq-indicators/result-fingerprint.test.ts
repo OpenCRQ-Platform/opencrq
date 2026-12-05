@@ -41,6 +41,8 @@ const runRows = ({ runId = 'run-1', keys = ['key-a', 'key-b'], priced = true } =
   budgetReviewAnnualLosses: [],
   controlWhatIfs: [],
   failingFixWhatIfs: [],
+  topRungWhatIfs: [],
+  retentionWhatIfs: [],
   cveWhatIfs: [],
   techniqueWhatIfs: runId === 'run-1' ? [{ id: `${runId}-technique`, runId, mitreTechniqueId: 'technique', preventValueMean: null, detectValueMean: null }] : [],
 });

@@ -10,7 +10,9 @@ import type {
   crqIndicatorRuns,
   crqIndicatorRunUnplayableObstacles,
   crqPlanWhatIfResults,
+  crqRetentionWhatIfResults,
   crqTechniqueWhatIfResults,
+  crqTopRungWhatIfResults,
 } from './schema';
 import { fingerprintOf } from './run-fingerprint';
 
@@ -29,6 +31,8 @@ export interface EngineRunRows {
   readonly controlWhatIfs: ReadonlyArray<typeof crqControlWhatIfResults.$inferInsert>,
   readonly cveWhatIfs: ReadonlyArray<typeof crqCveWhatIfResults.$inferInsert>,
   readonly failingFixWhatIfs: ReadonlyArray<typeof crqFailingFixWhatIfResults.$inferInsert>,
+  readonly topRungWhatIfs: ReadonlyArray<typeof crqTopRungWhatIfResults.$inferInsert>,
+  readonly retentionWhatIfs: ReadonlyArray<typeof crqRetentionWhatIfResults.$inferInsert>,
   readonly techniqueWhatIfs: ReadonlyArray<typeof crqTechniqueWhatIfResults.$inferInsert>,
 }
 
@@ -48,7 +52,8 @@ const without = (row: object, keys: ReadonlyArray<string>) => {
  * ids, the job, the read moment and the inputs fingerprint. An attacker's key is a fresh id per run,
  * so its rows enter by the attacker's position. A priced run's what-ifs depend on what it was booked
  * for and are read from the newest run that computed them, so they stay out; a run with no price
- * computes every family whatever it was booked for, and they are part of its answer. The budget
+ * computes every family whatever it was booked for, and they are part of its answer. The retention
+ * what-ifs read the baseline's own worlds, so every profile writes them. The budget
  * review rows stay out: each is read under the review version it priced.
  *
  * The app version enters too: a release may price the what-ifs and the budget review figures read
@@ -64,11 +69,13 @@ export const resultFingerprintOf = (rows: EngineRunRows, appVersion: string | nu
     groupScores: rows.groupScores.map((row) => without(row, [...ROW_IDENTITY, 'groupKey'])),
     unplayableObstacles: rows.unplayableObstacles.map((row) => ({ ...without(row, [...ROW_IDENTITY, 'groupKey']), attacker: attackerOf.get(row.groupKey) })),
     reachGaps: rows.reachGaps.map(plain),
+    retentionWhatIfs: rows.retentionWhatIfs.map(plain),
     ...(rows.priced ? {} : {
       planWhatIfs: rows.planWhatIfs.map(plain),
       controlWhatIfs: rows.controlWhatIfs.map(plain),
       cveWhatIfs: rows.cveWhatIfs.map(plain),
       failingFixWhatIfs: rows.failingFixWhatIfs.map(plain),
+      topRungWhatIfs: rows.topRungWhatIfs.map(plain),
       techniqueWhatIfs: rows.techniqueWhatIfs.map(plain),
     }),
   });
