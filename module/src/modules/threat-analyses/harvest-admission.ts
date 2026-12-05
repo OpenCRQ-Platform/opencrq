@@ -35,6 +35,25 @@ export const usesHarvestCollectionTechnique = (techniqueExternalIds: ReadonlyArr
       id === technique || (!technique.includes('.') && id.startsWith(`${technique}.`)));
   });
 
+/** Which of `harvestProbabilityOf`'s steps gave an actor its harvest probability. */
+export const HARVEST_ADMISSION_REASONS = ['judgment', 'label', 'rule', 'counter'] as const;
+export type HarvestAdmissionReason = (typeof HARVEST_ADMISSION_REASONS)[number];
+
+/**
+ * Reads back which step wrote a stored harvest probability. The rule carries the Espionage
+ * probability over unchanged, so an unjudged probability equal to the stored Espionage one is the
+ * rule's; a larger counter probability won otherwise.
+ */
+export const harvestAdmissionReason = (
+  row: { probability: number, judged: boolean, judgedByLabel: boolean },
+  espionageProbability: number | undefined,
+): HarvestAdmissionReason => {
+  if (row.judged) {
+    return row.judgedByLabel ? 'label' : 'judgment';
+  }
+  return row.probability === espionageProbability ? 'rule' : 'counter';
+};
+
 export interface HarvestProbability {
   probability: number,
   judged: boolean,
