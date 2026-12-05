@@ -129,7 +129,7 @@ describe('the harvest step', () => {
     expect(impact(evaluate(law({ repertoire: unheld })))).toBeGreaterThan(0);
   });
 
-  it('records only the assets that transmit or store the scenario data', () => {
+  it('records only the groups the scenario matches as its harvest targets', () => {
     const compiled = compileAttackRunLaw(law());
     expect(compiled.obstacles[1].groups.map((entry) => entry.groupIndex)).toEqual([0]);
 
