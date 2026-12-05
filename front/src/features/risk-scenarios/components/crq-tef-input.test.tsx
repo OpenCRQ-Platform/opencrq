@@ -82,7 +82,7 @@ describe('CrqTefInput', () => {
     const { calls } = renderInput({ available: false });
 
     expect(await screen.findByText(/^This risk scope has no Espionage frequency to suggest: enter the frequency by hand\./)).toBeTruthy();
-    expect((screen.getByRole('radio', { name: 'Auto' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'Auto' }).disabled).toBe(true);
     expect(calls.some((call) => call.path === 'crqIndicators.getAutoTefEstimate')).toBe(false);
   });
 
