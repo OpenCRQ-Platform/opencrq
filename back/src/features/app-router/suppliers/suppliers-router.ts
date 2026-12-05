@@ -65,6 +65,7 @@ export const suppliersRouter = (procedure: TenantProcedure) => router({
       dataLinks: z.array(z.object({
         primaryAssetId: z.uuid(),
         primaryAssetName: z.string(),
+        sensitivityLifetimeYears: z.number().int().nullable(),
         organizationId: z.uuid(),
         organizationName: z.string(),
         roles: z.array(z.enum(SUPPORT_TO_PRIMARY_LINK_ROLES)),

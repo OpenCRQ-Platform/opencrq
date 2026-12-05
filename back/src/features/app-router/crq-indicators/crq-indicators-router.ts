@@ -1,5 +1,8 @@
 import {
+  ASSET_CATEGORY_VALUES,
   BORROWED_FREQUENCY_REASONS,
+  CHECK_VERDICT_SOURCES,
+  CHECK_VERDICTS,
   COVERAGE_BUCKETS,
   crqControlWhatIfResults,
   crqIndicatorGroupScores,
@@ -313,6 +316,39 @@ const FixAssetScenarioGainSchema = z.object({
   olderThanHeadline: z.boolean(),
 });
 
+const SupplierPostQuantumSchema = z.object({
+  endpoints: z.array(z.object({
+    id: z.uuid(),
+    name: z.string().nullable(),
+    derivedName: z.string().nullable(),
+    categoryId: z.enum(ASSET_CATEGORY_VALUES),
+    checks: z.array(z.object({
+      checkName: z.enum(OPENAEV_CHECK_NAMES),
+      verdict: z.enum(CHECK_VERDICTS),
+      source: z.enum(CHECK_VERDICT_SOURCES),
+      checkedAt: z.date(),
+      counted: z.object({ verdict: z.enum(['passed', 'failed']), checkedAt: z.date() }).nullable(),
+    })),
+    misconfigurations: z.array(z.object({
+      id: z.uuid(),
+      check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+      port: z.number().int().nullable(),
+    })),
+  })),
+  scenarios: z.array(z.object({
+    id: z.uuid(),
+    name: z.string(),
+    organizationId: z.uuid(),
+    controlName: z.string(),
+    aleMean: z.number().nullable(),
+    lever: FailingFixLeverSchema,
+    failingEndpointIds: z.array(z.uuid()),
+    computedAt: z.date().nullable(),
+    olderThanHeadline: z.boolean(),
+  })),
+});
+
 const TopRungLeverSchema = z.discriminatedUnion('state', [
   z.object({
     state: z.literal('amount'),
@@ -575,6 +611,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.array(FixAssetScenarioGainSchema))
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),
+  // bounded-by: the endpoints users pick for one supplier, and the harvest scenarios whose data they carry
+  getSupplierPostQuantum: procedure
+    .input(z.object({ supplierId: z.uuid() }))
+    .output(SupplierPostQuantumSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getSupplierPostQuantum(input.supplierId)),
   getFigureFamilyDates: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(FigureFamilyDatesSchema.nullable())

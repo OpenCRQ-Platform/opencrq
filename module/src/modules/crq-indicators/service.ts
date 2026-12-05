@@ -34,7 +34,7 @@ import type { TefRange } from './tef-total';
 import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../budget-reviews/review-baskets';
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { OpenaevCheckName } from '../openaev-connector/schema';
+import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName } from '../openaev-connector/schema';
 import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
@@ -1230,6 +1230,45 @@ export interface ScenarioPriorityMisconfiguration {
 }
 
 /** A supplier with endpoints failing a measured control's check: its "ask the supplier" lever and the endpoints it fixes. */
+export interface SupplierEndpointCheck {
+  checkName: OpenaevCheckName,
+  /** The latest verdict, a skip included. */
+  verdict: CheckVerdict,
+  source: CheckVerdictSource,
+  checkedAt: Date,
+  /** The latest passed or failed verdict, the one the scenarios' pricing counts; null while there is none. */
+  counted: { verdict: 'passed' | 'failed', checkedAt: Date } | null,
+}
+
+export interface SupplierPostQuantumEndpoint {
+  id: string,
+  name: string | null,
+  derivedName: string | null,
+  categoryId: AssetCategory,
+  /** One per measured control's check that reached the endpoint; none for an untested endpoint. */
+  checks: Array<SupplierEndpointCheck>,
+  misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind, port: number | null }>,
+}
+
+export interface SupplierScenarioLever {
+  id: string,
+  name: string,
+  organizationId: string,
+  controlName: string,
+  aleMean: number | null,
+  /** The supplier's "ask the supplier" lever of the control in the scenario. */
+  lever: FailingFixLever,
+  /** The supplier's endpoints carrying the scenario's data that the control's check counts as failed. */
+  failingEndpointIds: Array<string>,
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
+
+export interface SupplierPostQuantum {
+  endpoints: Array<SupplierPostQuantumEndpoint>,
+  scenarios: Array<SupplierScenarioLever>,
+}
+
 export interface ScenarioSupplierFix {
   supplierId: string,
   supplierName: string,
@@ -1773,7 +1812,7 @@ export const crqIndicatorsService = defineService(
   getFixAssetGains: async (
     { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName },
   ): Promise<Array<FixAssetScenarioGain>> => {
-    const scenarios = await repo.findHarvestScenariosCarriedByAsset(params.supportingAssetId);
+    const scenarios = await repo.findHarvestScenariosCarriedByAssets([params.supportingAssetId]);
     const measured = MEASURED_CONTROLS.filter((control) => control.checkName === params.checkName).map((control) => control.capabilityExternalId);
     if (scenarios.length === 0 || measured.length === 0) {
       return [];
@@ -1803,6 +1842,62 @@ export const crqIndicatorsService = defineService(
         olderThanHeadline: entry.olderThanHeadline,
       }];
     }).sort((one, other) => failingFixAmount(other.gain) - failingFixAmount(one.gain) || one.name.localeCompare(other.name));
+  },
+
+  /**
+   * What a supplier's endpoints stand on for the measured controls: each endpoint's latest verdict of
+   * each control's check and its misconfiguration findings not dismissed, then, per harvest now,
+   * decrypt later scenario whose data the endpoints carry, the supplier's "ask the supplier" lever,
+   * largest first. Null for a supplier the caller cannot read.
+   */
+  getSupplierPostQuantum: async ({ repo, deps }, supplierId: string): Promise<SupplierPostQuantum | null> => {
+    if (!(await deps.suppliers.getSupplier(supplierId))) {
+      return null;
+    }
+    const endpoints = await deps.suppliers.getSupplierEndpoints(supplierId);
+    const endpointIds = endpoints.map((endpoint) => endpoint.id);
+    const [checks, misconfigurations, carried] = await Promise.all([
+      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
+        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, checkName) }))),
+      repo.findOpenMisconfigurationsOfAssets(endpointIds),
+      repo.findHarvestScenariosCarriedByAssets(endpointIds),
+    ]);
+    const levers = await measuredLeversOf(repo, [...new Set(carried.map((row) => row.id))]);
+    const scenarioById = new Map(carried.map((row) => [row.id, row]));
+    const carriersByScenarioId = Map.groupBy(carried, (row) => row.id);
+    const misconfigurationsByAssetId = Map.groupBy(misconfigurations, (row) => row.supportingAssetId);
+    const failingByCapability = new Map(checks.map(({ capabilityExternalId, rows }) =>
+      [capabilityExternalId, new Set(rows.filter((row) => row.counted?.verdict === 'failed').map((row) => row.supportingAssetId))]));
+    return {
+      endpoints: endpoints.map((endpoint): SupplierPostQuantumEndpoint => ({
+        id: endpoint.id,
+        name: endpoint.name,
+        derivedName: endpoint.derivedName,
+        categoryId: endpoint.categoryId,
+        checks: checks.flatMap(({ checkName, rows }) => rows
+          .filter((row) => row.supportingAssetId === endpoint.id)
+          .map(({ supportingAssetId: _supportingAssetId, ...row }) => ({ checkName, ...row }))),
+        misconfigurations: (misconfigurationsByAssetId.get(endpoint.id) ?? [])
+          .map(({ supportingAssetId: _supportingAssetId, ...row }) => row),
+      })),
+      scenarios: levers.flatMap((entry): Array<SupplierScenarioLever> => {
+        const scenario = scenarioById.get(entry.riskScenarioId);
+        const failing = failingByCapability.get(entry.capabilityExternalId) ?? new Set<string>();
+        return scenario === undefined ? [] : [{
+          id: scenario.id,
+          name: scenario.name,
+          organizationId: scenario.organizationId,
+          controlName: entry.controlName,
+          aleMean: entry.aleMean,
+          lever: supplierLeverOf(entry, supplierId),
+          failingEndpointIds: (carriersByScenarioId.get(scenario.id) ?? [])
+            .map((row) => row.supportingAssetId)
+            .filter((id) => failing.has(id)),
+          computedAt: entry.computedAt,
+          olderThanHeadline: entry.olderThanHeadline,
+        }];
+      }).sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.name.localeCompare(other.name)),
+    };
   },
 
   /**

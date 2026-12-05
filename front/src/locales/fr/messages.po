@@ -19,6 +19,9 @@ msgstr " · dernière observation {lastObservedLabel}"
 msgid " of the estate tested"
 msgstr " du parc testé"
 
+msgid "- {name} (checked on {checkedOn}): {defects}"
+msgstr "- {name} (contrôlé le {checkedOn}) : {defects}"
+
 msgid ", the declaration"
 msgstr ", le déclaré"
 
@@ -239,6 +242,10 @@ msgstr "{0, plural, one {Corriger # actif en échec} other {Corriger # actifs en
 #. placeholder {0}: fixedCount(levers.lever, ownFailed)
 msgid "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 msgstr "{0, plural, one {Corriger l'actif en échec} other {Corriger tous les actifs en échec (#)}}"
+
+#. placeholder {0}: lever.failingAssets
+msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
+msgstr "{0, plural, one {S'il corrige son point d'accès en échec} other {S'il corrige ses # points d'accès en échec}}"
 
 #. placeholder {0}: dataValue.scenarioCount
 msgid "{0, plural, one {In # harvest scenario} other {In # harvest scenarios}}"
@@ -4215,6 +4222,9 @@ msgstr "Copier le lien d'invitation"
 msgid "Copy the payload"
 msgstr "Copier la charge utile"
 
+msgid "Copy the request"
+msgstr "Copier la demande"
+
 msgid "Copy the tenant identifier"
 msgstr "Copier l'identifiant du tenant"
 
@@ -5839,6 +5849,12 @@ msgstr "En échec"
 msgid "Failing endpoints"
 msgstr "Points d'accès en échec"
 
+msgid "Failing endpoints carrying its data"
+msgstr "Points d'accès en échec portant ses données"
+
+msgid "fails the post-quantum TLS check"
+msgstr "échoue au contrôle TLS post-quantique"
+
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Retard de {perWeekLabel} / semaine"
 
@@ -6155,6 +6171,9 @@ msgstr "Corriger tous les actifs en échec de ce contrôle ne réduit pas la per
 msgid "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
 msgstr "Corriger cette CVE ne réduit pas la perte annuelle simulée : dans les mondes de la simulation, aucun attaquant de ce scénario ne passe par elle."
 
+msgid "Fixing this supplier's failing endpoints does not lower the simulated annual loss of this scenario."
+msgstr "Corriger les points d'accès en échec de ce fournisseur ne réduit pas la perte annuelle simulée de ce scénario."
+
 msgid "Fleet"
 msgstr "Parc"
 
@@ -6464,6 +6483,9 @@ msgstr "A tenu sur tous les actifs"
 
 msgid "Held through an equal split"
 msgstr "Dont partagée à parts égales"
+
+msgid "Hello,"
+msgstr "Bonjour,"
 
 msgid "Help me draft a new risk scenario"
 msgstr "Aide-moi à rédiger un nouveau scénario de risque"
@@ -9030,6 +9052,9 @@ msgstr "Aucune des techniques utilisées par cette menace ne correspond au catal
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "Aucun de ces contrôles Drata n'atteste le niveau de base de ce contrôle, L1 : Drata ne lui donne donc aucun niveau."
 
+msgid "None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario."
+msgstr "Aucun point d'accès de ce fournisseur ne porte les données d'un scénario « récolter maintenant, déchiffrer plus tard »."
+
 msgid "None of your assets transmitting or storing this scenario's data has a misconfiguration."
 msgstr "Aucun de vos actifs qui transmettent ou stockent les données de ce scénario n'a de mauvaise configuration."
 
@@ -9387,6 +9412,9 @@ msgstr "Antérieur à l'ALE"
 msgid "Ollama"
 msgstr "Ollama"
 
+msgid "On {checkedOn}"
+msgstr "Le {checkedOn}"
+
 msgid "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 msgstr "Chacun de ces jours, la dernière simulation chiffre le périmètre dans sa posture de ce jour, avec et sans les travaux faits jusque-là, et l'écart est lu en part de l'ALE de ce jour. À partir du dernier de ces jours, la part est celle du chiffre des travaux."
 
@@ -9516,6 +9544,9 @@ msgstr "Ouvrir dans OpenCTI"
 
 msgid "Open its page"
 msgstr "Ouvrir la fiche"
+
+msgid "Open misconfigurations"
+msgstr "Mauvaises configurations ouvertes"
 
 msgid "Open Parameters"
 msgstr "Ouvrir Paramètres"
@@ -9783,6 +9814,9 @@ msgstr "D'autres demandes attendent cette exécution, vous ne pouvez plus l'annu
 
 msgid "Other sectoral supervision"
 msgstr "Autre supervision sectorielle"
+
+msgid "Our post-quantum TLS checks found that these endpoints you operate for us do not protect their traffic with a hybrid post-quantum key exchange:"
+msgstr "Nos contrôles TLS post-quantiques ont constaté que ces points d'accès que vous exploitez pour nous ne protègent pas leur trafic par un échange de clés hybride post-quantique :"
 
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "{assessed, plural, one {scénario sur #} other {scénarios sur #}}, dans {outsideScopes, plural, one {# périmètre} other {# périmètres}}"
@@ -10960,6 +10994,9 @@ msgstr "Rapporté : {reported}"
 
 msgid "Reports"
 msgstr "Rapports"
+
+msgid "Request copied"
+msgstr "Demande copiée"
 
 msgid "required"
 msgstr "requise"
@@ -12521,6 +12558,9 @@ msgstr "Statut"
 msgid "Step"
 msgstr "Pas"
 
+msgid "Still counted as {countedLabel} ({countedOn})"
+msgstr "Toujours compté comme {countedLabel} ({countedOn})"
+
 msgid "Still seen"
 msgstr "Encore vu"
 
@@ -12656,6 +12696,9 @@ msgstr "Sous-catégorie"
 
 msgid "Subcategory not specified"
 msgstr "Sous-catégorie non précisée"
+
+msgid "Subject: Post-quantum key exchange on the endpoints you operate for us"
+msgstr "Objet : échange de clés post-quantique sur les points d'accès que vous exploitez pour nous"
 
 msgid "Submit"
 msgstr "Envoyer"
@@ -13065,6 +13108,9 @@ msgstr "Testée, non déclarée"
 msgid "Text"
 msgstr "Texte"
 
+msgid "Thank you."
+msgstr "Merci."
+
 msgid "The {categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading."
 msgstr "La catégorie {categoryLabel} ne porte pas cette technique : ses résultats OpenAEV ne comptent pas dans la lecture de cet actif."
 
@@ -13422,6 +13468,9 @@ msgstr "La dernière simulation de ce scénario n'a compté aucun actif en éche
 
 msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 msgstr "La dernière simulation de ce scénario n'a compté aucun actif en échec pour ce contrôle. Recalculez les leviers des contrôles du scénario pour évaluer cette correction."
+
+msgid "The latest simulation of this scenario counted none of this supplier's endpoints failing. Recompute the scenario's control levers to price this request."
+msgstr "La dernière simulation de ce scénario n'a compté aucun point d'accès de ce fournisseur en échec. Recalculez les leviers des contrôles du scénario pour évaluer cette demande."
 
 msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
 msgstr "La dernière simulation n'a évalué aucun passage au plus haut niveau : le contrôle était absent ou y était déjà."
@@ -13804,6 +13853,9 @@ msgstr "La somme des valeurs les plus probables des issues d'attaque ci-dessous.
 
 msgid "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 msgstr "La somme, sur les périmètres de risque, de la perte annuelle évitée par leur dernier bilan, chacun chiffré comme un seul panier. Aucune bande p10 à p90 n'est donnée : les bandes de plusieurs périmètres ne s'additionnent pas."
+
+msgid "The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
+msgstr "Les points d'accès du fournisseur sont à lui de corriger, pas à vous. Chaque gain est la perte annuelle que le scénario perdrait si le fournisseur corrigeait chacun de ses points d'accès en échec au contrôle TLS post-quantique. La demande liste ces points d'accès et leurs défauts, sans aucun de vos chiffres, à coller dans un e-mail."
 
 msgid "The technique readings could not be loaded."
 msgstr "Les lectures des techniques n'ont pas pu être chargées."
@@ -14618,6 +14670,9 @@ msgstr "Traçabilité"
 msgid "Track your estimated annual losses"
 msgstr "Suivez vos pertes annuelles estimées"
 
+msgid "Traffic recorded on them today could be decrypted once a quantum computer can break classical key exchange. Could you enable a hybrid post-quantum key exchange (ML-KEM) over TLS 1.3 on them, and tell us when it will be in place?"
+msgstr "Le trafic enregistré sur eux aujourd'hui pourrait être déchiffré dès qu'un ordinateur quantique saura casser l'échange de clés classique. Pourriez-vous y activer un échange de clés hybride post-quantique (ML-KEM) en TLS 1.3, et nous dire quand il sera en place ?"
+
 msgid "Transitive ({depth})"
 msgstr "Transitif ({depth})"
 
@@ -14843,6 +14898,10 @@ msgstr "Non scorées : {unscored}"
 
 msgid "Untested"
 msgstr "Non testés"
+
+msgctxt "post-quantum TLS check verdict"
+msgid "Untested"
+msgstr "Non testé"
 
 msgid "Update"
 msgstr "Modifier"
@@ -15386,6 +15445,9 @@ msgstr "D'où vient l'impact du vecteur"
 
 msgid "Where the weakest path's figure comes from"
 msgstr "D'où vient le chiffre du chemin le plus faible"
+
+msgid "Where this verdict comes from"
+msgstr "D'où vient ce verdict"
 
 msgid "Whether an attempt on this flaw is likely to land on this asset. Reachability and threat both answer that question, so they are averaged rather than stacked. What the controls let through on the exploitation techniques then narrows it: that share is a real fraction, so it multiplies."
 msgstr "Si une tentative sur cette faille a des chances d'aboutir sur cet actif. L'atteignabilité et la menace répondent toutes deux à cette question, donc elles sont moyennées plutôt qu'empilées. Ce que les contrôles laissent passer sur les techniques d'exploitation la réduit ensuite : cette part est une vraie fraction, donc elle multiplie."

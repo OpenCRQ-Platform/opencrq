@@ -1143,13 +1143,18 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
-   * The harvest now, decrypt later scenarios whose data an asset carries: those naming a primary asset
-   * the asset is linked to as transmitting or storing it, as `findScenarioDataCarrierVerdicts` counts it.
+   * The harvest now, decrypt later scenarios whose data the assets carry, one row per asset and
+   * scenario: those naming a primary asset the asset is linked to as transmitting or storing it, as
+   * `findScenarioDataCarrierVerdicts` counts it.
    */
-  findHarvestScenariosCarriedByAsset: async ({ db, views }, supportingAssetId: string) => {
+  findHarvestScenariosCarriedByAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
     const links = views.supportToPrimaryLinks;
     return db
       .selectDistinct({
+        supportingAssetId: links.supportingAssetId,
         id: views.riskScenarios.id,
         name: views.riskScenarios.name,
         organizationId: views.riskScenarios.organizationId,
@@ -1159,10 +1164,71 @@ export const crqIndicatorsRepository = defineRepository({
       .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
       .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
       .where(and(
-        eq(links.supportingAssetId, supportingAssetId),
+        inUuids(links.supportingAssetId, [...supportingAssetIds]),
         arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
         eq(views.attackOutcomes.terminalTactic, HARVEST_STEP),
       ));
+  },
+
+  /**
+   * Each asset's latest verdict of a check, a skip included, beside the latest passed or failed one,
+   * which is the verdict `findScenarioDataCarrierVerdicts` counts. An asset the check never reached
+   * has no row.
+   */
+  findLatestCheckVerdictsOfAssets: async (
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName,
+  ) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const verdicts = views.openaevCheckVerdicts;
+    const latestOf = (countedOnly: boolean) => db
+      .selectDistinctOn([verdicts.supportingAssetId], {
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        source: verdicts.source,
+        checkedAt: verdicts.checkedAt,
+      })
+      .from(verdicts)
+      .where(and(
+        inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
+        eq(verdicts.checkName, checkName),
+        countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
+      ))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id));
+    const [latest, counted] = await Promise.all([latestOf(false), latestOf(true)]);
+    const countedByAsset = new Map(counted.map((row) => [row.supportingAssetId, row]));
+    return latest.map((row) => {
+      const standing = countedByAsset.get(row.supportingAssetId);
+      return {
+        ...row,
+        counted: standing === undefined || standing.verdict === 'skipped' ? null : { verdict: standing.verdict, checkedAt: standing.checkedAt },
+      };
+    });
+  },
+
+  /** The misconfiguration findings not dismissed on the assets, as `findScenarioCarrierMisconfigurations` reads them. */
+  findOpenMisconfigurationsOfAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const evidence = views.assetEvidence;
+    const rows = await db
+      .select({
+        id: evidence.id,
+        supportingAssetId: evidence.supportingAssetId,
+        check: evidence.misconfigurationCheck,
+        kind: evidence.misconfigurationKind,
+        port: evidence.misconfigurationPort,
+      })
+      .from(evidence)
+      .where(and(
+        inUuids(evidence.supportingAssetId, [...supportingAssetIds]),
+        isNotNull(evidence.misconfigurationKind),
+        ne(evidence.currentState, 'dismissed'),
+      ))
+      .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.misconfigurationPort, evidence.id);
+    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
 
   findCapabilitiesByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>) => {
@@ -1315,7 +1381,7 @@ export const crqIndicatorsRepository = defineRepository({
       .where(and(inUuids(links.supportingAssetId, [...supportingAssetIds]), arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES])));
   },
 
-  /** How many harvest now, decrypt later scenarios each asset carries the data of, as `findHarvestScenariosCarriedByAsset` counts them. */
+  /** How many harvest now, decrypt later scenarios each asset carries the data of, as `findHarvestScenariosCarriedByAssets` counts them. */
   countHarvestScenariosCarriedByAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
       return [];

@@ -14,13 +14,13 @@ export interface TlsPqcVerdictReading {
   checkedAt: string,
 }
 
-const VERDICT_SEVERITY: Record<TlsPqcVerdict, ChipSeverity> = {
+export const TLS_PQC_VERDICT_SEVERITY: Record<TlsPqcVerdict, ChipSeverity> = {
   passed: 'low',
   failed: 'high',
   skipped: 'neutral',
 };
 
-const verdictLabel = (verdict: TlsPqcVerdict): string => {
+export const tlsPqcVerdictLabel = (verdict: TlsPqcVerdict): string => {
   switch (verdict) {
     case 'passed': return t({ message: 'Passed', context: 'post-quantum TLS check verdict' });
     case 'failed': return t({ message: 'Failed', context: 'post-quantum TLS check verdict' });
@@ -28,7 +28,7 @@ const verdictLabel = (verdict: TlsPqcVerdict): string => {
   }
 };
 
-const sourceLabel = (source: TlsPqcVerdictSource): string => {
+export const tlsPqcSourceLabel = (source: TlsPqcVerdictSource): string => {
   switch (source) {
     case 'trace': return t`Reported by the check for this asset`;
     case 'deduction': return t`Deduced from the check's targets and findings`;
@@ -51,9 +51,9 @@ export const TlsPqcVerdictCard: FunctionComponent<{ reading: TlsPqcVerdictReadin
     contentClassName="grid grid-cols-2"
   >
     <CardField title={t`Verdict`}>
-      <Chip severity={VERDICT_SEVERITY[reading.verdict]} label={verdictLabel(reading.verdict)} />
+      <Chip severity={TLS_PQC_VERDICT_SEVERITY[reading.verdict]} label={tlsPqcVerdictLabel(reading.verdict)} />
     </CardField>
     <InfoField title={t`Checked on`} value={formatDate(reading.checkedAt)} />
-    <InfoField className="col-span-2" title={t`Source`} value={sourceLabel(reading.source)} />
+    <InfoField className="col-span-2" title={t`Source`} value={tlsPqcSourceLabel(reading.source)} />
   </SectionCard>
 );
