@@ -7,10 +7,9 @@ import {
   riskScenarios,
   supportingAssets,
   supportToPrimaryLinks,
-  threatAnalyses,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
-import { eq, like } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
@@ -49,15 +48,11 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     tenantId = setup.tenantId;
     scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, { attackOutcome: AttackOutcome_HarvestNowDecryptLater });
     await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
-    // The outcome counter scores no harvest yet, so the actors are admitted by a judged probability.
-    const analyses = await db.select({ id: threatAnalyses.id }).from(threatAnalyses).where(eq(threatAnalyses.tenantId, tenantId));
-    await db.insert(threatAnalysisOutcomeProbabilities).values(analyses.map(({ id }) => ({
-      analysisId: id,
-      attackOutcomeId: scenario.attackOutcomeId,
-      tenantId,
-      probability: 0.95,
-      judged: true,
-    })));
+    // The seeded actors meet neither the harvest rule nor carry its label, so they are admitted by a judged probability.
+    await db.update(threatAnalysisOutcomeProbabilities).set({ probability: 0.95, judged: true }).where(and(
+      eq(threatAnalysisOutcomeProbabilities.tenantId, tenantId),
+      eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
+    ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
   });
 

@@ -321,7 +321,7 @@ describe('Intrusion Set Analyses Service', () => {
       const proof = await readProof(await analysisIdOf(entry.threat.stixId));
 
       expect(proof.gate).toBe(THREAT_RELEVANCE_DEFAULTS.confidenceGate);
-      expect(proof.outcome).toEqual({ probability: stored, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null });
+      expect(proof.outcome).toEqual({ probability: stored, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null, judgedByLabel: null });
     });
 
     it('should carry a judged percentage and the calendar date of its judgment set on the outcome', async () => {
@@ -333,7 +333,7 @@ describe('Intrusion Set Analyses Service', () => {
 
       const proof = await readProof(await analysisIdOf(entry.threat.stixId));
 
-      expect(proof.outcome).toEqual({ probability: 0.42, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: '2026-11-02' });
+      expect(proof.outcome).toEqual({ probability: 0.42, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: '2026-11-02', judgedByLabel: null });
     });
 
     it('should carry the judgment date once a judgment states the very percentage the counter had stored', async () => {
@@ -347,7 +347,7 @@ describe('Intrusion Set Analyses Service', () => {
       }], tenantId, 'default-threats');
 
       const proof = await readProof(await analysisIdOf(entry.threat.stixId));
-      expect(proof.outcome).toMatchObject({ probability: counted, judgedOn: '2026-11-02' });
+      expect(proof.outcome).toMatchObject({ probability: counted, judgedOn: '2026-11-02', judgedByLabel: null });
     });
 
     it('should carry no judgment date on an outcome the judgment leaves to the counter', async () => {
@@ -360,7 +360,7 @@ describe('Intrusion Set Analyses Service', () => {
 
       const proof = await readProof(await analysisIdOf(entry.threat.stixId), { attackOutcomeId: getOutcomeId(AttackOutcome_ServiceDisruption) });
 
-      expect(proof.outcome).toEqual({ probability: counted, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null });
+      expect(proof.outcome).toEqual({ probability: counted, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null, judgedByLabel: null });
     });
 
     it('should carry a null percentage for an outcome the counter stored nothing for', async () => {
