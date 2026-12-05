@@ -18,6 +18,7 @@ import { LATERAL_ON } from '../../../db/lateral';
 import { defineRepository } from '../../../registry';
 import { orderByFolded } from '../../../db/fold-text';
 import { isScoredEdge, preferDirectEdges, resolveEffectiveEdges } from './effective-coverage';
+import { isReadEdge, readEdgeFunctionSql } from './edge-reading';
 import {
   controlCapabilityAssessmentEvents,
   controlCapabilityAssessmentEventSources,
@@ -139,10 +140,10 @@ export const controlCapabilityRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
-          function: views.controlCapabilityEdges.function,
+          function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
-        .where(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds)),
+        .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds), isReadEdge(views.controlCapabilityEdges))),
       db
         .select({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
@@ -387,11 +388,11 @@ export const controlCapabilityRepository = defineRepository({
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
           techniqueExternalId: views.controlCapabilityEdges.techniqueExternalId,
           techniqueName: views.mitreTechniques.name,
-          function: views.controlCapabilityEdges.function,
+          function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
         .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityEdges.mitreTechniqueId))
-        .where(eq(views.controlCapabilityEdges.capabilityId, id))
+        .where(and(eq(views.controlCapabilityEdges.capabilityId, id), isReadEdge(views.controlCapabilityEdges)))
         .orderBy(asc(views.controlCapabilityEdges.techniqueExternalId)),
       tenantId
         ? db
@@ -522,10 +523,10 @@ export const controlCapabilityRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
-          function: views.controlCapabilityEdges.function,
+          function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
-        .where(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds)),
+        .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds), isReadEdge(views.controlCapabilityEdges))),
       tenantId
         ? db
           .select({
@@ -923,7 +924,8 @@ export const controlCapabilityRepository = defineRepository({
       .where(and(
         eq(views.controlCapabilityEdges.capabilityId, capabilityId),
         eq(views.controlCapabilityEdges.mitreTechniqueId, techniqueId),
-        eq(views.controlCapabilityEdges.function, fn),
+        eq(readEdgeFunctionSql(views.controlCapabilityEdges), fn),
+        isReadEdge(views.controlCapabilityEdges),
       ))
       .limit(1)
       .then((rows) => rows.length > 0),

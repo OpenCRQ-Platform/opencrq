@@ -223,6 +223,13 @@
       "when": 1796435755419,
       "tag": "0031_primary_asset_sensitivity_lifetime",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796437465427,
+      "tag": "0032_catalogue_renders_unusable_effect",
+      "breakpoints": true
     }
   ],
   "version": "7",

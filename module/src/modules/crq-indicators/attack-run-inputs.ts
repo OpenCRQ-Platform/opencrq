@@ -13,6 +13,7 @@ import { compareCodePoints } from '@app/utils';
 import { ACTOR_CLASS_VALUES } from '../threat-analyses/actor-classes';
 import { mitreTacticsData, mitreTechniquesData } from '../mitre-attack/data';
 import { CONTROL_FAMILY_PROTECTION } from '../controls/capability/data/control-family-protection';
+import { readEdgeFunction } from '../controls/capability/edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from '../controls/capability/data/capabilities.generated';
 import { ATTACK_WALK_TABLES_RELEASE } from './engine/attack-walk';
 import { POPULATION_SCOPED_TECHNIQUE_EXTERNAL_IDS } from './engine/population-scoped-techniques';
@@ -112,7 +113,7 @@ const CATALOGUE_CONTESTED_FAMILIES: ReadonlyMap<string, ReadonlySet<AssetCategor
   const byTechnique = new Map<string, Set<AssetCategory>>();
   for (const edge of controlCapabilityEdgesData) {
     const capabilityExternalId = CAPABILITY_EXTERNAL_ID_BY_ID.get(edge.capabilityId);
-    if (capabilityExternalId === undefined) {
+    if (capabilityExternalId === undefined || readEdgeFunction(edge.function, edge.unusableDuration) === null) {
       continue;
     }
     const held = byTechnique.get(edge.techniqueExternalId) ?? new Set<AssetCategory>();

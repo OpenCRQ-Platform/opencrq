@@ -15,6 +15,7 @@ import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
+import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
 
@@ -836,10 +837,10 @@ export const controlValidationRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
-          function: views.controlCapabilityEdges.function,
+          function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
-        .where(inArray(views.controlCapabilityEdges.mitreTechniqueId, techniqueIds)),
+        .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, techniqueIds), isReadEdge(views.controlCapabilityEdges))),
       db
         .select({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
@@ -868,10 +869,10 @@ export const controlValidationRepository = defineRepository({
       .select({
         capabilityId: views.controlCapabilityEdges.capabilityId,
         techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
-        function: views.controlCapabilityEdges.function,
+        function: readEdgeFunctionSql(views.controlCapabilityEdges),
       })
       .from(views.controlCapabilityEdges)
-      .where(inArray(views.controlCapabilityEdges.capabilityId, capabilityIds));
+      .where(and(inArray(views.controlCapabilityEdges.capabilityId, capabilityIds), isReadEdge(views.controlCapabilityEdges)));
     const overrides = await db
       .select({
         capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
