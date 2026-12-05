@@ -22,8 +22,8 @@ const NotAssessed = (): ReactElement => (
   <span className="text-default-secondary">{t`Not assessed`}</span>
 );
 
-export const StrengthCell: FunctionComponent<DimensionCellProps> = ({ reading }) =>
-  (reading === null ? <NotAssessed /> : <span>{strengthLabel(reading.strengthRung)}</span>);
+export const StrengthCell: FunctionComponent<DimensionCellProps & { controlExternalId?: string }> = ({ reading, controlExternalId }) =>
+  (reading === null ? <NotAssessed /> : <span>{strengthLabel(reading.strengthRung, controlExternalId)}</span>);
 
 export const CoverageCell: FunctionComponent<DimensionCellProps> = ({ reading }) =>
   (reading === null ? <NotAssessed /> : <span>{coverageLabel(reading.coverageBucket)}</span>);

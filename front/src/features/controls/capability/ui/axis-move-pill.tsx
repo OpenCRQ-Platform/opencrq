@@ -15,10 +15,10 @@ const axisName = (axis: AssessmentAxis): string => {
   }
 };
 
-const levelLabel = (axis: AssessmentAxis, level: AxisLevel): string => {
+const levelLabel = (axis: AssessmentAxis, level: AxisLevel, controlExternalId: string | undefined): string => {
   switch (axis) {
     case 'strength':
-      return strengthLabel(level);
+      return strengthLabel(level, controlExternalId);
     case 'coverage':
       return coverageLabel(level);
   }
@@ -34,18 +34,19 @@ interface AxisMovePillProps {
   move: AxisMove,
   /** A scope line, whose null side is the tenant's value. */
   inScope: boolean,
+  controlExternalId?: string,
 }
 
 /**
  * One axis's move. Before the move a null reads as not assessed; after it, as derived when the move
  * switched the axis to auto, the derivation leaving it blank.
  */
-export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inScope }) => {
+export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inScope, controlExternalId }) => {
   const { axis, hasBefore, from, to, toMode } = move;
   const inherited = t`Inherited from the tenant`;
-  const fromText = from === null ? (inScope ? inherited : t`Not assessed`) : levelLabel(axis, from);
+  const fromText = from === null ? (inScope ? inherited : t`Not assessed`) : levelLabel(axis, from, controlExternalId);
   const derived = t({ context: 'assessment value', message: 'derived' });
-  const toText = to === null ? (inScope ? inherited : (toMode === 'auto' ? derived : t`Not assessed`)) : levelLabel(axis, to);
+  const toText = to === null ? (inScope ? inherited : (toMode === 'auto' ? derived : t`Not assessed`)) : levelLabel(axis, to, controlExternalId);
   const fromMode: AssessmentMode | null = toMode === null || !hasBefore ? null : (toMode === 'auto' ? 'manual' : 'auto');
   const toModeName = toMode === null ? '' : modeName(toMode);
   const fromModeName = fromMode === null ? '' : modeName(fromMode);

@@ -5,7 +5,7 @@ import { Route as ControlRoute } from './route';
 
 const CapabilityEventsPage = () => {
   const { capability } = ControlRoute.useLoaderData();
-  return <CapabilityEvents capabilityId={capability.id} />;
+  return <CapabilityEvents capabilityId={capability.id} controlExternalId={capability.externalId} />;
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/controls/$controlId/events')({

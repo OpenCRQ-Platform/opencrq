@@ -18,7 +18,7 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { SupportingAssetUpdateSheet } from '../../supporting-assets/components/supporting-asset-update-sheet';
-import { coveragePercent, rungTitle } from '../measured-controls-utils';
+import { coveragePercent } from '../measured-controls-utils';
 import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
 import { MeasuredControlLevers } from './measured-control-levers';
 
@@ -157,7 +157,7 @@ interface MeasuredControlCardProps {
 export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ riskScenarioId, control, levers }) => {
   const absent = control.assets === 0;
   const percent = coveragePercent(control.coverage);
-  const strength = control.strengthRungLabel === null ? strengthLabel(control.strengthRung) : rungTitle(control.strengthRungLabel);
+  const strength = strengthLabel(control.strengthRung, control.capabilityExternalId);
   const assets = formatNumber(control.assets);
   const { name } = control;
   return (

@@ -12,7 +12,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDollar } from '../../../utils';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
-import { riskLeft, rungTitle } from '../measured-controls-utils';
+import { riskLeft } from '../measured-controls-utils';
 import { AleReductionFigure } from './ale-reduction-figure';
 
 export type MeasuredLevers = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredLevers'][number];
@@ -57,10 +57,7 @@ const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['sup
 
 const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRow => {
   const { topRung } = levers;
-  const titleOf = (rung: StrengthRung): string => {
-    const label = levers.rungLabels.find((row) => row.rung === rung)?.label;
-    return label === undefined ? strengthLabel(rung) : rungTitle(label);
-  };
+  const titleOf = (rung: StrengthRung): string => strengthLabel(rung, levers.capabilityExternalId);
   const current = topRung.state === 'amount' || topRung.state === 'zero' ? topRung.currentStrength : strengthRung;
   const from = titleOf(current);
   const to = titleOf(TOP_STRENGTH_RUNG);
