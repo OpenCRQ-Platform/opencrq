@@ -224,6 +224,14 @@ msgstr "{0, plural, one {# sans propriétaire} other {# sans propriétaire}}"
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
+#. placeholder {0}: control.measured.failingAssets
+msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
+msgstr "{0, plural, one {Corriger # actif en échec} other {Corriger # actifs en échec}}"
+
+#. placeholder {0}: lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : failed
+msgid "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+msgstr "{0, plural, one {Corriger l'actif en échec} other {Corriger tous les actifs en échec (#)}}"
+
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {dernier bilan de # périmètre} other {derniers bilans de # périmètres}}"
@@ -279,6 +287,10 @@ msgstr "{0, plural, one {L'autre compte pour {otherEquivalent}.} other {Les # au
 #. placeholder {0}: split.otherAssetCount
 msgid "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 msgstr "{0, plural, one {L'autre compte pour moins d'un actif.} other {Les # autres comptent ensemble pour moins d'un actif.}}"
+
+#. placeholder {0}: gain.failingAssets
+msgid "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
+msgstr "{0, plural, one {Tout le levier de {control} : c'est son seul actif en échec.} other {1 actif en échec sur # : une part du levier de {control}.}}"
 
 #. placeholder {0}: gain.failingAssets
 msgid "{0, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
@@ -2047,6 +2059,9 @@ msgstr "Un plan de traitement est l'ensemble des contrôles que vous envisagez d
 msgid "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
 msgstr "Une valeur en dehors du vocabulaire STIX intégré. Elle est conservée et affichée exactement telle que déclarée par le producteur."
 
+msgid "A what-if only: the lifetime of the primary assets does not change."
+msgstr "Une simulation seulement : la durée de vie des actifs primaires ne change pas."
+
 #. js-lingui-explicit-id
 msgid "A whole number of years from {min} to {max}"
 msgstr "Un nombre entier d'années de {min} à {max}"
@@ -2824,6 +2839,9 @@ msgstr "Ask Ariane est indisponible et l'Enterprise Edition n'est plus prolongé
 
 msgid "Ask Ariane is unavailable."
 msgstr "Ask Ariane est indisponible."
+
+msgid "Ask the supplier"
+msgstr "Demander au fournisseur"
 
 msgid "Ask your administrator for access."
 msgstr "Demandez un accès à votre administrateur."
@@ -5101,14 +5119,23 @@ msgstr "Chaque contrôle vaut une efficacité : une base de catalogue, multipli�
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Chaque jour d'activité compte {baseWeight}, divisé par deux tous les {halfLife} jours d'ancienneté. Les jours se combinent de sorte que le total tende vers 1 sans jamais l'atteindre."
 
+msgid "Each gain is the asset's share of the lever of fixing every asset failing the check: the lever divided by the number of failing assets, whatever data each one carries."
+msgstr "Chaque gain est la part de l'actif dans le levier qui corrige tous les actifs en échec au contrôle : le levier divisé par le nombre d'actifs en échec, quelles que soient les données de chacun."
+
 msgid "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 msgstr "Chaque gain est la perte annuelle moyenne que corriger la CVE sur tous les actifs qui la portent supprime, évaluée exactement sur les mondes de la simulation, avec sa dispersion en dessous. Il compte l'accès initial et les étapes suivantes où un acteur qui cite la CVE l'exploite."
 
 msgid "Each level includes the ones below it."
 msgstr "Chaque échelon inclut ceux qui le précèdent."
 
+msgid "Each lifetime is priced on the latest run's own worlds: a world whose quantum computer arrives after the shorter lifetime ends no longer prices a loss."
+msgstr "Chaque durée de vie est évaluée sur les mondes de la dernière exécution : un monde où l'ordinateur quantique arrive après la fin de la durée plus courte ne compte plus de perte."
+
 msgid "Each member sees the threats they can read in OpenCTI."
 msgstr "Chaque membre voit les menaces qu'il peut lire dans OpenCTI."
+
+msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made."
+msgstr "Chaque mesure est évaluée seule sur les mondes de l'exécution. Le risque restant est l'exposition annuelle aux pertes du scénario une fois la mesure prise."
 
 msgid "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
 msgstr "Chaque scénario de risque nommé est simulé isolément, et sa perte annuelle attendue (ALE) moyenne est ajoutée au total."
@@ -5338,6 +5365,9 @@ msgstr "Anglais"
 msgid "Enter a CVE ID in the CVE-YYYY-NNNN format"
 msgstr "Saisissez un identifiant de CVE au format CVE-AAAA-NNNN"
 
+msgid "Enter a lifetime shorter than the one the data has today."
+msgstr "Saisissez une durée de vie plus courte que celle des données aujourd'hui."
+
 msgid "Enter a maximum probability."
 msgstr "Saisissez une probabilité maximale."
 
@@ -5356,11 +5386,17 @@ msgstr "Saisissez un nombre de jours."
 msgid "Enter a number."
 msgstr "Saisissez un nombre."
 
+msgid "Enter a shorter lifetime to see the risk it would leave."
+msgstr "Saisissez une durée de vie plus courte pour voir le risque qu'elle laisserait."
+
 msgid "Enter a time as HH:MM."
 msgstr "Saisissez une heure au format HH:MM."
 
 msgid "Enter a whole number from 0 to {max}."
 msgstr "Saisissez un nombre entier de 0 à {max}."
+
+msgid "Enter a whole number of years, one or more."
+msgstr "Saisissez un nombre entier d'années, au moins un."
 
 msgid "Enter an annual loss."
 msgstr "Saisissez une perte annuelle."
@@ -6524,6 +6560,9 @@ msgstr "Comment le score du finding unique est calculé"
 msgid "How the value is read"
 msgstr "Comment se lit la valeur"
 
+msgid "How these findings are ordered"
+msgstr "Comment ces findings sont classés"
+
 msgid "How these gains are computed"
 msgstr "Comment ces gains sont calculés"
 
@@ -7185,6 +7224,9 @@ msgstr "Moins"
 msgid "Levels"
 msgstr "Niveaux"
 
+msgid "Levers of this control"
+msgstr "Leviers de ce contrôle"
+
 msgid "Library or artifact your organisation publishes"
 msgstr "Bibliothèque ou artefact que votre organisation publie"
 
@@ -7814,6 +7856,9 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Mauvaise configuration"
 
+msgid "Misconfigurations to fix first"
+msgstr "Mauvaises configurations à corriger en priorité"
+
 msgid "Mitigation unavailable"
 msgstr "Mesure d'atténuation indisponible"
 
@@ -7924,6 +7969,10 @@ msgstr "Majoritairement différé"
 
 msgid "Mostly lost"
 msgstr "Majoritairement perdu"
+
+msgctxt "a lever of a measured control"
+msgid "Move"
+msgstr "Mesure"
 
 msgid "Move to"
 msgstr "Passer en"
@@ -8185,6 +8234,9 @@ msgstr "Aucun actif ne correspond."
 
 msgid "No asset synchronised from OpenAEV matches"
 msgstr "Aucun actif synchronisé depuis OpenAEV ne correspond"
+
+msgid "No asset transmitting or storing this scenario's data has a misconfiguration."
+msgstr "Aucun actif qui transmet ou stocke les données de ce scénario n'a de mauvaise configuration."
 
 msgid "No asset with active findings."
 msgstr "Aucun actif avec des findings actifs."
@@ -11004,6 +11056,9 @@ msgstr "Risque (Sankey)"
 msgid "Risk accepted"
 msgstr "Risque accepté"
 
+msgid "Risk left"
+msgstr "Risque restant"
+
 msgid "Risk over the period"
 msgstr "Risque sur la période"
 
@@ -11169,6 +11224,9 @@ msgstr "Simulation"
 
 msgid "Run a CRQ simulation to see the impact of improving each control's strength or coverage."
 msgstr "Lancez une simulation CRQ pour voir l'impact de l'amélioration de la robustesse ou de la couverture de chaque contrôle."
+
+msgid "Run a CRQ simulation with a threat event frequency and a loss magnitude to price a shorter retention."
+msgstr "Lancez une simulation CRQ avec une fréquence d'événements de menace et une ampleur de perte pour évaluer une conservation plus courte."
 
 msgid "Run after"
 msgstr "Exécutable après le"
@@ -12017,6 +12075,12 @@ msgstr "Boîte aux lettres partagée"
 
 msgid "Shared TTP"
 msgstr "TTP partagée"
+
+msgid "Shorter lifetime (years)"
+msgstr "Durée de vie plus courte (années)"
+
+msgid "Shorter retention"
+msgstr "Conservation plus courte"
 
 msgid "Show"
 msgstr "Afficher"
@@ -12915,6 +12979,9 @@ msgstr "Le retour amorti étale la dépense de chaque ligne de travaux sur les a
 msgid "The annual loss everything this review funds removed at once."
 msgstr "La perte annuelle que tout ce que finance ce bilan a retirée en une fois."
 
+msgid "The annual loss exposure this scenario would have if its data stayed sensitive for fewer years after a harvest."
+msgstr "L'exposition annuelle aux pertes qu'aurait ce scénario si ses données restaient sensibles moins d'années après une collecte."
+
 msgid "The annual loss must be above zero."
 msgstr "La perte annuelle doit être supérieure à zéro."
 
@@ -13048,6 +13115,9 @@ msgstr "Les capacités de contrôle, combien ne sont pas évaluées, et combien 
 msgid "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "Les leviers des contrôles ont été calculés alors que ce scénario n'avait pas d'exposition annuelle aux pertes : aucune correction n'a pu être chiffrée. Donnez au scénario une fréquence d'événements de menace et une ampleur de perte, puis recalculez-les."
 
+msgid "The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
+msgstr "Les leviers des contrôles ont été calculés alors que ce scénario n'avait pas d'exposition annuelle aux pertes. Donnez au scénario une fréquence d'événements de menace et une ampleur de perte, puis recalculez-les."
+
 msgid "The control moves that would buy the most annual loss reduction, one per control."
 msgstr "Les changements de contrôle qui achèteraient la plus forte réduction de perte annuelle, un par contrôle."
 
@@ -13080,6 +13150,12 @@ msgstr "La valeur des CVE a été calculée alors que ce scénario n'avait pas d
 
 msgid "The CVEs where a single fix closes findings on the most assets."
 msgstr "Les CVE pour lesquelles un seul correctif ferme des findings sur le plus grand nombre d'actifs."
+
+msgid "The data of this scenario stays sensitive for {current} years, the longest lifetime of its primary assets."
+msgstr "Les données de ce scénario restent sensibles {current} ans, la plus longue durée de vie de ses actifs primaires."
+
+msgid "The data of this scenario stays sensitive forever, since one of its primary assets sets no lifetime."
+msgstr "Les données de ce scénario restent sensibles pour toujours, car l'un de ses actifs primaires ne fixe aucune durée de vie."
 
 msgid "The declaration, {declared}, drops because OpenAEV saw {control} fail {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
 msgstr "Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} échouer à {failed} des {tests} tests, menés sur des hôtes qui représentent {share} du parc."
@@ -13243,6 +13319,12 @@ msgstr "La dernière simulation n'a conservé aucune distribution des pertes ann
 msgid "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
 msgstr "La dernière simulation de ce scénario n'a compté aucun actif en échec pour ce contrôle : le test a échoué après elle. Recalculez les leviers des contrôles du scénario pour chiffrer cette correction."
 
+msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
+msgstr "La dernière simulation de ce scénario n'a compté aucun actif en échec pour ce contrôle. Recalculez les leviers des contrôles du scénario pour évaluer cette correction."
+
+msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
+msgstr "La dernière simulation n'a évalué aucun passage au plus haut niveau : le contrôle était absent ou y était déjà."
+
 msgid "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 msgstr "Le levier est la perte annuelle que le scénario perdrait si tous les actifs en échec au test le réussissaient, chiffrée sur les mondes de la simulation. La part le divise par le nombre d'actifs en échec, quelles que soient les données que porte chacun."
 
@@ -13287,6 +13369,9 @@ msgstr "La moyenne de l'atteignabilité et de la menace, réduite par ce que lai
 
 msgid "The minimum is above the maximum."
 msgstr "Le minimum dépasse le maximum."
+
+msgid "The misconfigurations on the assets transmitting or storing this scenario's data, a supplier's endpoints included. A supplier's endpoint is theirs to fix."
+msgstr "Les mauvaises configurations des actifs qui transmettent ou stockent les données de ce scénario, points d'accès des fournisseurs compris. Le point d'accès d'un fournisseur est à corriger par lui."
 
 msgid "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
 msgstr "Le modèle prélève ce montant à chaque événement d'extorsion simulé. Il s'agit d'une simplification prudente connue. Un plafond limite ce montant au lieu de le remplacer, et un plafond vierge le laisse inchangé."
@@ -13918,6 +14003,9 @@ msgstr "Cette mesure ne traite aucune technique."
 
 msgid "This mitigation has been deleted or is no longer accessible."
 msgstr "Cette mesure d'atténuation a été supprimée ou n'est plus accessible."
+
+msgid "This move does not lower the simulated annual loss of this scenario."
+msgstr "Cette mesure ne réduit pas la perte annuelle simulée de ce scénario."
 
 msgid "This name is already taken"
 msgstr "Ce nom est déjà pris"
@@ -15261,11 +15349,17 @@ msgstr "Pourquoi la pertinence est"
 msgid "Why this CVE is not priced"
 msgstr "Pourquoi cette CVE n'est pas chiffrée"
 
+msgid "Why this gain has no figure"
+msgstr "Pourquoi ce gain n'a pas de montant"
+
 msgid "Why this gain is not computed"
 msgstr "Pourquoi ce gain n'est pas calculé"
 
 msgid "Why this lever is worth nothing"
 msgstr "Pourquoi ce levier ne vaut rien"
+
+msgid "Why this move has no figure"
+msgstr "Pourquoi cette mesure n'a pas de montant"
 
 msgid "Why this step?"
 msgstr "Pourquoi cette étape ?"

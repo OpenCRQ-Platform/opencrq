@@ -224,6 +224,14 @@ msgstr "{0, plural, one {# unowned} other {# unowned}}"
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
 
+#. placeholder {0}: control.measured.failingAssets
+msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
+msgstr "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
+
+#. placeholder {0}: lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : failed
+msgid "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+msgstr "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -279,6 +287,10 @@ msgstr "{0, plural, one {The other one counts for {otherEquivalent}.} other {The
 #. placeholder {0}: split.otherAssetCount
 msgid "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 msgstr "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
+
+#. placeholder {0}: gain.failingAssets
+msgid "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
+msgstr "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
 
 #. placeholder {0}: gain.failingAssets
 msgid "{0, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
@@ -2047,6 +2059,9 @@ msgstr "A treatment plan is the set of controls you would fund, each aimed at a 
 msgid "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
 msgstr "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
 
+msgid "A what-if only: the lifetime of the primary assets does not change."
+msgstr "A what-if only: the lifetime of the primary assets does not change."
+
 #. js-lingui-explicit-id
 msgid "A whole number of years from {min} to {max}"
 msgstr "A whole number of years from {min} to {max}"
@@ -2824,6 +2839,9 @@ msgstr "Ask Ariane is unavailable and Enterprise Edition is no longer extended: 
 
 msgid "Ask Ariane is unavailable."
 msgstr "Ask Ariane is unavailable."
+
+msgid "Ask the supplier"
+msgstr "Ask the supplier"
 
 msgid "Ask your administrator for access."
 msgstr "Ask your administrator for access."
@@ -5101,14 +5119,23 @@ msgstr "Each control is worth an efficacy: a catalogue base, times its declared 
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 
+msgid "Each gain is the asset's share of the lever of fixing every asset failing the check: the lever divided by the number of failing assets, whatever data each one carries."
+msgstr "Each gain is the asset's share of the lever of fixing every asset failing the check: the lever divided by the number of failing assets, whatever data each one carries."
+
 msgid "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 msgstr "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 
 msgid "Each level includes the ones below it."
 msgstr "Each level includes the ones below it."
 
+msgid "Each lifetime is priced on the latest run's own worlds: a world whose quantum computer arrives after the shorter lifetime ends no longer prices a loss."
+msgstr "Each lifetime is priced on the latest run's own worlds: a world whose quantum computer arrives after the shorter lifetime ends no longer prices a loss."
+
 msgid "Each member sees the threats they can read in OpenCTI."
 msgstr "Each member sees the threats they can read in OpenCTI."
+
+msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made."
+msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made."
 
 msgid "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
 msgstr "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
@@ -5338,6 +5365,9 @@ msgstr "English"
 msgid "Enter a CVE ID in the CVE-YYYY-NNNN format"
 msgstr "Enter a CVE ID in the CVE-YYYY-NNNN format"
 
+msgid "Enter a lifetime shorter than the one the data has today."
+msgstr "Enter a lifetime shorter than the one the data has today."
+
 msgid "Enter a maximum probability."
 msgstr "Enter a maximum probability."
 
@@ -5356,11 +5386,17 @@ msgstr "Enter a number of days."
 msgid "Enter a number."
 msgstr "Enter a number."
 
+msgid "Enter a shorter lifetime to see the risk it would leave."
+msgstr "Enter a shorter lifetime to see the risk it would leave."
+
 msgid "Enter a time as HH:MM."
 msgstr "Enter a time as HH:MM."
 
 msgid "Enter a whole number from 0 to {max}."
 msgstr "Enter a whole number from 0 to {max}."
+
+msgid "Enter a whole number of years, one or more."
+msgstr "Enter a whole number of years, one or more."
 
 msgid "Enter an annual loss."
 msgstr "Enter an annual loss."
@@ -6524,6 +6560,9 @@ msgstr "How the unique finding score is computed"
 msgid "How the value is read"
 msgstr "How the value is read"
 
+msgid "How these findings are ordered"
+msgstr "How these findings are ordered"
+
 msgid "How these gains are computed"
 msgstr "How these gains are computed"
 
@@ -7185,6 +7224,9 @@ msgstr "Less"
 msgid "Levels"
 msgstr "Levels"
 
+msgid "Levers of this control"
+msgstr "Levers of this control"
+
 msgid "Library or artifact your organisation publishes"
 msgstr "Library or artifact your organisation publishes"
 
@@ -7814,6 +7856,9 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Misconfiguration"
 
+msgid "Misconfigurations to fix first"
+msgstr "Misconfigurations to fix first"
+
 msgid "Mitigation unavailable"
 msgstr "Mitigation unavailable"
 
@@ -7924,6 +7969,10 @@ msgstr "Mostly deferred"
 
 msgid "Mostly lost"
 msgstr "Mostly lost"
+
+msgctxt "a lever of a measured control"
+msgid "Move"
+msgstr "Move"
 
 msgid "Move to"
 msgstr "Move to"
@@ -8185,6 +8234,9 @@ msgstr "No asset matches."
 
 msgid "No asset synchronised from OpenAEV matches"
 msgstr "No asset synchronised from OpenAEV matches"
+
+msgid "No asset transmitting or storing this scenario's data has a misconfiguration."
+msgstr "No asset transmitting or storing this scenario's data has a misconfiguration."
 
 msgid "No asset with active findings."
 msgstr "No asset with active findings."
@@ -11004,6 +11056,9 @@ msgstr "Risk (Sankey)"
 msgid "Risk accepted"
 msgstr "Risk accepted"
 
+msgid "Risk left"
+msgstr "Risk left"
+
 msgid "Risk over the period"
 msgstr "Risk over the period"
 
@@ -11169,6 +11224,9 @@ msgstr "Run"
 
 msgid "Run a CRQ simulation to see the impact of improving each control's strength or coverage."
 msgstr "Run a CRQ simulation to see the impact of improving each control's strength or coverage."
+
+msgid "Run a CRQ simulation with a threat event frequency and a loss magnitude to price a shorter retention."
+msgstr "Run a CRQ simulation with a threat event frequency and a loss magnitude to price a shorter retention."
 
 msgid "Run after"
 msgstr "Run after"
@@ -12017,6 +12075,12 @@ msgstr "Shared mailbox"
 
 msgid "Shared TTP"
 msgstr "Shared TTP"
+
+msgid "Shorter lifetime (years)"
+msgstr "Shorter lifetime (years)"
+
+msgid "Shorter retention"
+msgstr "Shorter retention"
 
 msgid "Show"
 msgstr "Show"
@@ -12915,6 +12979,9 @@ msgstr "The amortized return spreads each build line's spend over the years set 
 msgid "The annual loss everything this review funds removed at once."
 msgstr "The annual loss everything this review funds removed at once."
 
+msgid "The annual loss exposure this scenario would have if its data stayed sensitive for fewer years after a harvest."
+msgstr "The annual loss exposure this scenario would have if its data stayed sensitive for fewer years after a harvest."
+
 msgid "The annual loss must be above zero."
 msgstr "The annual loss must be above zero."
 
@@ -13048,6 +13115,9 @@ msgstr "The control capabilities, how many are not assessed, and how many sit at
 msgid "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 
+msgid "The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
+msgstr "The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
+
 msgid "The control moves that would buy the most annual loss reduction, one per control."
 msgstr "The control moves that would buy the most annual loss reduction, one per control."
 
@@ -13080,6 +13150,12 @@ msgstr "The CVE values were computed while this scenario had no annual loss expo
 
 msgid "The CVEs where a single fix closes findings on the most assets."
 msgstr "The CVEs where a single fix closes findings on the most assets."
+
+msgid "The data of this scenario stays sensitive for {current} years, the longest lifetime of its primary assets."
+msgstr "The data of this scenario stays sensitive for {current} years, the longest lifetime of its primary assets."
+
+msgid "The data of this scenario stays sensitive forever, since one of its primary assets sets no lifetime."
+msgstr "The data of this scenario stays sensitive forever, since one of its primary assets sets no lifetime."
 
 msgid "The declaration, {declared}, drops because OpenAEV saw {control} fail {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
 msgstr "The declaration, {declared}, drops because OpenAEV saw {control} fail {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
@@ -13243,6 +13319,12 @@ msgstr "The latest simulation kept no annual loss distribution, so there is no c
 msgid "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
 msgstr "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
 
+msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
+msgstr "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
+
+msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
+msgstr "The latest simulation priced no move to the top rung: the control was absent or already there."
+
 msgid "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 msgstr "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 
@@ -13287,6 +13369,9 @@ msgstr "The mean of reachability and threat, narrowed by what the controls measu
 
 msgid "The minimum is above the maximum."
 msgstr "The minimum is above the maximum."
+
+msgid "The misconfigurations on the assets transmitting or storing this scenario's data, a supplier's endpoints included. A supplier's endpoint is theirs to fix."
+msgstr "The misconfigurations on the assets transmitting or storing this scenario's data, a supplier's endpoints included. A supplier's endpoint is theirs to fix."
 
 msgid "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
 msgstr "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
@@ -13918,6 +14003,9 @@ msgstr "This mitigation addresses no technique."
 
 msgid "This mitigation has been deleted or is no longer accessible."
 msgstr "This mitigation has been deleted or is no longer accessible."
+
+msgid "This move does not lower the simulated annual loss of this scenario."
+msgstr "This move does not lower the simulated annual loss of this scenario."
 
 msgid "This name is already taken"
 msgstr "This name is already taken"
@@ -15261,11 +15349,17 @@ msgstr "Why the relevance is"
 msgid "Why this CVE is not priced"
 msgstr "Why this CVE is not priced"
 
+msgid "Why this gain has no figure"
+msgstr "Why this gain has no figure"
+
 msgid "Why this gain is not computed"
 msgstr "Why this gain is not computed"
 
 msgid "Why this lever is worth nothing"
 msgstr "Why this lever is worth nothing"
+
+msgid "Why this move has no figure"
+msgstr "Why this move has no figure"
 
 msgid "Why this step?"
 msgstr "Why this step?"
