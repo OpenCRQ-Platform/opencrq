@@ -7,6 +7,7 @@ import {
   CVE_ID_PATTERN,
   cvesRunProfile,
   JOB_CATALOGUE,
+  OPENAEV_CHECK_NAMES,
   leversRunProfile,
   REVENUE_BAND_VALUES,
   STRENGTH_RUNGS,
@@ -286,6 +287,31 @@ const CveScenarioGainsSchema = z.object({
   })),
 });
 
+const CheckedAssetSchema = z.object({
+  supportingAssetId: z.uuid(),
+  name: z.string().nullable(),
+  derivedName: z.string().nullable(),
+  verdict: z.enum(['passed', 'failed']).nullable(),
+  checkedAt: z.date().nullable(),
+});
+
+const ScenarioMeasuredControlSchema = z.object({
+  capabilityId: z.uuid(),
+  capabilityExternalId: z.string(),
+  name: z.string(),
+  checkName: z.enum(OPENAEV_CHECK_NAMES),
+  declaredStrengthRung: z.enum(STRENGTH_RUNGS),
+  declaredCoverageBucket: z.enum(COVERAGE_BUCKETS),
+  strengthRung: z.enum(STRENGTH_RUNGS),
+  coverage: z.number(),
+  assets: z.number().int(),
+  passed: z.number().int(),
+  failed: z.number().int(),
+  untested: z.number().int(),
+  unlinkedCheckedAssets: z.array(CheckedAssetSchema),
+  unlinkedCheckedAssetCount: z.number().int(),
+});
+
 export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   enqueueSimulation: procedure
     .input(z.object({
@@ -320,6 +346,16 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
         // Telemetry must never break the business flow.
       }
       return { jobId };
+    }),
+  getScenarioMeasuredControls: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.array(ScenarioMeasuredControlSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const measured = await services.withOrigin(origin).crqIndicators.getScenarioMeasuredControls(input.riskScenarioId);
+      if (measured === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return measured;
     }),
   // The run in flight, if any. Read from the server so every Run control of the scenario agrees on
   // it — a second window, a reload and the page's two buttons included.
