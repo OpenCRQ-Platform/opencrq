@@ -22,6 +22,7 @@ import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
+import { HARVEST_TARGET_LINK_ROLES } from './harvest-entry';
 import { familyRunsQuery } from './family-runs';
 import { latestRunFirst, latestRunOf } from './latest-run';
 import { PHISHING_STAGE_TECHNIQUES } from './engine/attack-run-constants';
@@ -58,9 +59,6 @@ const targetAssetsOf = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, 
     .from(views.supportToPrimaryLinks)
     .where(primaryAssetIds.length === 0 ? sql`false` : inArray(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds))
     .as('target_assets');
-
-/** The roles by which a supporting asset carries a primary asset's data: a link naming no role counts as neither. */
-const DATA_CARRIER_LINK_ROLES = ['transmits', 'stores'] as const satisfies ReadonlyArray<SupportToPrimaryLinkRole>;
 
 /** A supporting asset a check speaks for, with its latest verdict, null while no check reached it. */
 export interface CheckedAssetRow {
@@ -979,7 +977,7 @@ export const crqIndicatorsRepository = defineRepository({
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, links.supportingAssetId))
       .where(and(
         eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId),
-        arrayOverlaps(links.roles, [...DATA_CARRIER_LINK_ROLES]),
+        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
       ));
     if (carriers.length === 0) {
       return [];

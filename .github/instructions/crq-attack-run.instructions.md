@@ -693,8 +693,8 @@ comes back at the declared posture.
 
 **A measured control reads its coverage on the scenario's own assets.** For the post-quantum control
 (`PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
-now, decrypt later scenario counts the supporting assets linked to its primary assets as `transmits`
-or `stores` (supplier endpoints included, an `unknown` link excluded), each at its latest
+now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
+assets with a role of `HARVEST_TARGET_LINK_ROLES` (supplier endpoints included), each at its latest
 non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
 is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient.
 
