@@ -258,6 +258,13 @@
       "when": 1796442212540,
       "tag": "0036_risk_scenario_entry_path_and_framing",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796444061526,
+      "tag": "0037_threat_harvest_label",
+      "breakpoints": true
     }
   ],
   "version": "7",
