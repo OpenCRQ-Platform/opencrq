@@ -11,7 +11,7 @@ import { actorClassLabel } from '../../threats';
 const RESIDUAL_VAR = 'var(--text-default-secondary)';
 
 /**
- * Column hue reuses the two chart series colours the dashboard already gives ApexCharts,
+ * Column hue reuses the two chart series colours of the dashboard's time-series charts,
  * with `muted-foreground` for residual buckets.
  */
 const nodeColor = (node: PositionedNode, index: number, count: number, series: Array<string>): string => {
