@@ -30,6 +30,8 @@ export interface TlsPqcPhaseServices {
     getTlsPqcCursor: (connectorId: string, openaevTenantId: string) => Promise<string | null>,
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
     recordCheckVerdicts: (input: { connectorId: string, verdicts: ReadonlyArray<CheckVerdictInput> }) => Promise<void>,
+    listLiveCheckInjects: (input: { connectorId: string, openaevTenantId: string }) => Promise<Array<string>>,
+    markCheckInjectsGone: (input: { connectorId: string, injectIds: ReadonlyArray<string> }) => Promise<void>,
   },
   supportingAssets: {
     bulkUpsertEvidence: (evidences: Array<MisconfigurationEvidenceRow>) => Promise<unknown>,
@@ -206,10 +208,38 @@ const tlsPqcVerdictsOf = (params: {
 };
 
 /**
+ * Marks gone the verdicts' injects OpenAEV no longer has, a relaunched atomic testing deleting its
+ * inject, so that a verdict's link opens its asset instead. An inject this reading just read exists.
+ */
+const markGoneInjects = async (params: {
+  client: Pick<OpenaevTlsPqcClient, 'injectExists'>,
+  svc: TlsPqcPhaseServices,
+  connectorId: string,
+  openaevTenantId: string,
+  read: ReadonlySet<string>,
+  signal: AbortSignal,
+}): Promise<number> => {
+  const { client, svc, connectorId, openaevTenantId, read, signal } = params;
+  const candidates = (await svc.openaevConnector.listLiveCheckInjects({ connectorId, openaevTenantId })).filter((injectId) => !read.has(injectId));
+  const gone: Array<string> = [];
+  await mapWithConcurrency(candidates, FETCH_CONCURRENCY, async (injectId) => {
+    if (!await client.injectExists(openaevTenantId, injectId)) {
+      gone.push(injectId);
+    }
+  }, signal);
+  if (signal.aborted) {
+    return 0;
+  }
+  await svc.openaevConnector.markCheckInjectsGone({ connectorId, injectIds: gone });
+  return gone.length;
+};
+
+/**
  * Reads the finished `tls-pqc` checks of one OpenAEV tenant. Imports their defects as
  * misconfiguration findings, and closes on each asset those its latest check no longer reports:
  * OpenAEV keeps a finding once the server is fixed, so only the latest check of an asset tells what
- * is still wrong. Records the verdict of every check on every asset it reached.
+ * is still wrong. Records the verdict of every check on every asset it reached, and marks the
+ * injects of earlier verdicts that OpenAEV has since deleted.
  *
  * An asset OpenCRQ does not know, or a target with no asset, is skipped. A check older than what an
  * asset already holds is not read as its latest. The reading resumes where the last completed one
@@ -223,7 +253,7 @@ export const syncTlsPqcChecks = async (params: {
   assetIdMap: ReadonlyMap<string, string>,
   signal: AbortSignal,
   now: () => Date,
-}): Promise<{ written: number, assets: number, verdicts: number }> => {
+}): Promise<{ written: number, assets: number, verdicts: number, goneInjects: number }> => {
   const { client, svc, connectorId, openaevTenantId, assetIdMap, signal, now } = params;
   const startedAt = now();
   const cursor = await svc.openaevConnector.getTlsPqcCursor(connectorId, openaevTenantId);
@@ -232,13 +262,13 @@ export const syncTlsPqcChecks = async (params: {
 
   const runs = await readFinishedTlsPqcRuns({ client, openaevTenantId, since, signal });
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0 };
+    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
   }
   const groupMembers = runs.some((run) => run.targetAssetGroupIds.length > 0) ? await readAssetGroupMembers(client, openaevTenantId) : new Map<string, Array<string>>();
   const tracesByInject = await readTlsPqcTraces({ client, openaevTenantId, runs, groupMembers, assetIdMap, signal });
   // A trace read cut short would credit a run with too few assets, or its targets by deduction.
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0 };
+    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
   }
   const checkedByInject = checkedAssetsByInject(runs, groupMembers, tracesByInject);
   const latestByAsset = [...latestTlsPqcRunPerAsset(runs, checkedByInject)].flatMap(([openaevAssetId, run]) => {
@@ -277,6 +307,7 @@ export const syncTlsPqcChecks = async (params: {
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
   }
-  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: written, verdicts: verdicts.length });
-  return { written, assets: current.length, verdicts: verdicts.length };
+  const goneInjects = await markGoneInjects({ client, svc, connectorId, openaevTenantId, read: new Set(runs.map((run) => run.injectId)), signal });
+  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: written, verdicts: verdicts.length, goneInjects });
+  return { written, assets: current.length, verdicts: verdicts.length, goneInjects };
 };

@@ -1,6 +1,6 @@
 import type { OpenaevAssetGroup } from './openaev-types';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult } from './openaev-tls-pqc';
-import { createOpenaevTransport } from './openaev-api-client';
+import { createOpenaevTransport, OpenaevNotFoundError } from './openaev-api-client';
 import { openaevAssetGroupSchema, openaevPageSchema } from './openaev-types';
 import {
   openaevExecutionTraceSchema,
@@ -53,6 +53,19 @@ export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal
     getInject: async (tenantId: string, injectId: string): Promise<OpenaevInjectDetail> => {
       const raw = await get(tenantPath(tenantId, `/injects/${injectId}`));
       return openaevInjectDetailSchema.parse(raw);
+    },
+
+    /** `false` on a 404 only, whatever shape the body has. */
+    injectExists: async (tenantId: string, injectId: string): Promise<boolean> => {
+      try {
+        await get(tenantPath(tenantId, `/injects/${injectId}`));
+        return true;
+      } catch (err) {
+        if (err instanceof OpenaevNotFoundError) {
+          return false;
+        }
+        throw err;
+      }
     },
 
     searchInjectFindings: async (tenantId: string, injectId: string, page: number): Promise<Page<OpenaevInjectFinding>> => {

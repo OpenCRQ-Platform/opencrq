@@ -268,8 +268,9 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).openaevConnector.getLastScan(input.supportingAssetId)),
   /**
    * The asset's latest verdict of OpenAEV's post-quantum TLS check (`tls-pqc`) as the sync stored
-   * it: passed, failed or skipped, the inject it comes from and its finish date, and whether the
-   * check's own trace said it or it was deduced. `null` while no such check reached the asset.
+   * it: passed, failed or skipped, the inject it comes from and its finish date, whether the check's
+   * own trace said it or it was deduced, and the OpenAEV asset and tenant it was read on, with
+   * whether a later sync found the inject deleted. `null` while no such check reached the asset.
    */
   getTlsPqcVerdict: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))
@@ -279,6 +280,10 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
       checkedAt: z.date(),
       injectId: z.string(),
       simulationId: z.string().nullable(),
+      openaevAssetId: z.string(),
+      openaevTenantId: z.string().nullable(),
+      openaevAssetIsEndpoint: z.boolean(),
+      injectGone: z.boolean(),
     }).nullable())
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .openaevConnector.getLatestCheckVerdict(input.supportingAssetId, 'tls-pqc')),
@@ -291,6 +296,10 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
       checkedAt: z.date(),
       injectId: z.string(),
       simulationId: z.string().nullable(),
+      openaevAssetId: z.string(),
+      openaevTenantId: z.string().nullable(),
+      openaevAssetIsEndpoint: z.boolean(),
+      injectGone: z.boolean(),
     })).max(TLS_PQC_VERDICT_HISTORY_LIMIT))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .openaevConnector.getCheckVerdictHistory(input.supportingAssetId, 'tls-pqc', TLS_PQC_VERDICT_HISTORY_LIMIT)),

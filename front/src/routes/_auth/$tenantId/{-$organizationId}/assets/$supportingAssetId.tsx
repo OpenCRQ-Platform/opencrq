@@ -72,7 +72,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets
     for (const product of XTM_PRODUCTS) {
       const row = supportingAsset.sources.find((s) => s.source === product);
       const connectorUrl = connectors?.find((c) => c.source === product)?.url ?? null;
-      const objectUrl = row ? sourceExternalUrl(row.source, row.sourceAssetId, connectorUrl, row.reportedCategoryId) : null;
+      const objectUrl = row ? sourceExternalUrl(row.source, row.sourceAssetId, connectorUrl, row.reportedCategoryId, row) : null;
       if (row && objectUrl !== null) {
         sourced[product] = {
           key: hostname ?? row.sourceAssetId,

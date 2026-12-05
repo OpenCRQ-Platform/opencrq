@@ -295,6 +295,25 @@ export const openaevConnectorService = defineService(
     { repo }, supportingAssetId: string, checkName: OpenaevCheckName, limit: number,
   ): Promise<Array<LatestCheckVerdict>> => repo.findCheckVerdictHistory(supportingAssetId, checkName, limit),
 
+  /** The injects of one OpenAEV tenant's verdicts that no sync has found deleted yet. */
+  listLiveCheckInjects: async (
+    { repo }, input: { connectorId: string, openaevTenantId: string },
+  ): Promise<Array<string>> => repo.findLiveCheckInjectIds(input.connectorId, input.openaevTenantId),
+
+  /**
+   * Marks the verdicts of injects OpenAEV no longer has as gone, so that their link opens the asset
+   * instead. Throws `Access Denied` for a connector the caller's tenant does not own.
+   */
+  markCheckInjectsGone: async (
+    { repo }, input: { connectorId: string, injectIds: ReadonlyArray<string> },
+  ): Promise<void> => {
+    if (input.injectIds.length === 0) {
+      return;
+    }
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.markCheckInjectsGone(input.connectorId, input.injectIds);
+  },
+
   /** The tenant's scanned assets, and those scanned since `recentSince`, for the scan coverage of the patch capability. */
   getScanCoverage: async ({ repo }, recentSince: Date): Promise<ScanCoverageCounts> => repo.countScanCoverage(recentSince),
 

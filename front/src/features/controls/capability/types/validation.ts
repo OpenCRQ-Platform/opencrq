@@ -28,6 +28,8 @@ export type ValidationEvidenceLine = {
   scenarioId: string | null,
   scenarioName: string | null,
   simulationId: string | null,
+  /** The OpenAEV tenant the line's scenario and simulations belong to. */
+  openaevTenantId: string | null,
   /** The raw integration key of the family, not a label: the readable name is resolved by the caller. */
   securityPlatformType: string,
   verdict: Exclude<ValidationState, 'never_tested'>,

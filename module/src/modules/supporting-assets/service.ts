@@ -688,6 +688,9 @@ interface SourceRow {
   reportedCriticalityRule: AssetCriticalityRule | null,
   reportedUrl: string | null,
   reportedLinkedPerson: string | null,
+  /** The OpenAEV tenant and kind of the asset an OpenAEV connector registered; `null` for any other source. */
+  openaevTenantId: string | null,
+  openaevAssetIsEndpoint: boolean | null,
 }
 
 /**

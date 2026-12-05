@@ -9,7 +9,7 @@ import { controlCapabilitiesData } from '../../modules/controls/capability/data/
 import { controlCapabilityAssessmentEvents, controlCapabilityAssessments } from '../../modules/controls/capability/schema';
 import { crqIndicatorTefInputs } from '../../modules/crq-indicators/schema';
 import { financialProfiles } from '../../modules/financial-profiles/schema';
-import { openaevCheckVerdicts } from '../../modules/openaev-connector/schema';
+import { openaevAssets, openaevCheckVerdicts } from '../../modules/openaev-connector/schema';
 import { openctiStreamObjects } from '../../modules/opencti-connector/schema';
 import { organizations } from '../../modules/organizations/schema';
 import { primaryAssets } from '../../modules/primary-assets/schema';
@@ -30,6 +30,7 @@ import {
   HNDL_ACCESS_ASSUMED_TEF,
   HNDL_ASSET_SPECS,
   HNDL_CHECK_WAVES,
+  HNDL_OPENAEV_TENANT_ID,
   HNDL_PQC_ASSESSMENT,
   HNDL_PRIMARY_ASSET_LIFETIME_YEARS,
   hndlOpenaevAssetId,
@@ -215,6 +216,14 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     updatedAt: waveAt(check.wave),
   })));
   await db.insert(openaevCheckVerdicts).values(verdicts.map((verdict, index) => ({ id: hndlDemoVerdictId(index), ...verdict })));
+  await db.insert(openaevAssets).values(HNDL_ASSET_SPECS.map((_spec, index) => ({
+    tenantId: Tenant_Acme,
+    connectorId: IntegrationSetting_AcmeOpenaev,
+    sourceAssetId: hndlOpenaevAssetId(index),
+    openaevTenantId: HNDL_OPENAEV_TENANT_ID,
+    needsDescriptionFetch: false,
+    isEndpoint: true,
+  })));
 
   const evidenceRows: Array<typeof assetEvidence.$inferInsert> = [];
   const sourceRows: Array<typeof assetEvidenceSources.$inferInsert> = [];
