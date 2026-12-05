@@ -179,8 +179,11 @@ export {
   EVIDENCE_HISTORY_ORIGINS,
   EVIDENCE_STATES,
   EXPECTATION_TYPE_VALUES,
+  FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
   isLossBearingAssetCategory,
+  MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_KIND_VALUES,
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
@@ -204,6 +207,9 @@ export type {
   DismissalType,
   EndpointArch,
   ExpectationType,
+  FindingType,
+  MisconfigurationCheck,
+  MisconfigurationKind,
 } from './modules/supporting-assets/constants';
 // Type-only: the discriminated per-family properties block a supporting asset's source can carry.
 export type { AssetObservationProperties } from './modules/supporting-assets/types';

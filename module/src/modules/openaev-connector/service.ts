@@ -12,6 +12,7 @@ import type {
 } from './repository';
 import type { OpenaevStream } from './schema';
 import { defineService } from '../../registry';
+import { TLS_PQC_STREAM } from './schema';
 import { openaevConnectorRepository } from './repository';
 
 export interface StreamStateInput {
@@ -50,6 +51,16 @@ export const openaevConnectorService = defineService(
   ): Promise<void> => {
     await repo.assertConnectorVisible(input.connectorId);
     await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), input, input.cursor);
+  },
+
+  /** Where the reading of the finished `tls-pqc` checks of one OpenAEV tenant resumes, an ISO instant; null before its first completed reading. */
+  getTlsPqcCursor: async ({ repo }, connectorId: string, openaevTenantId: string): Promise<string | null> =>
+    repo.findTlsPqcCursor(connectorId, openaevTenantId),
+
+  /** Records where the next reading of the finished `tls-pqc` checks resumes. Throws `Access Denied` for a connector the caller's tenant does not own. */
+  saveTlsPqcCursor: async ({ repo, eventOrigin }, input: { connectorId: string, openaevTenantId: string, cursor: string }): Promise<void> => {
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), { ...input, stream: TLS_PQC_STREAM }, input.cursor);
   },
 
   /**
@@ -271,8 +282,8 @@ export const openaevConnectorService = defineService(
   },
 
   /**
-   * Forgets what the snapshot streams left behind: the stream states and the attack observation
-   * mirror. The asset registry stays, since the inventory that feeds it runs on either path. The
+   * Forgets what the snapshot streams left behind: their stream states and the attack observation
+   * mirror. The asset registry and the `tls-pqc` cursor stay, since what feeds them runs on either path. The
    * next snapshot run restarts every stream from a full walk.
    */
   forgetSnapshotState: async ({ repo }, connectorId: string): Promise<void> => {

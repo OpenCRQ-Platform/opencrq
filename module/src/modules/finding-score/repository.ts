@@ -2,7 +2,7 @@ import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
-import type { AssetCategory, ExpectationType } from '../supporting-assets/constants';
+import type { AssetCategory, ExpectationType, FindingType } from '../supporting-assets/constants';
 import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
@@ -130,6 +130,26 @@ const isListedFinding = (views: RepositoryContext['views']) => or(
   isNotNull(views.assetEvidence.mitreTechniqueId),
 );
 
+const isMisconfiguration = (views: RepositoryContext['views']) => isNotNull(views.assetEvidence.misconfigurationKind);
+
+/**
+ * What the findings list shows: the listed findings and the misconfigurations. A misconfiguration
+ * stays out of the unique findings, the estate figures and the dashboards, which weigh risk: it
+ * carries none of its own, the control its check measures does.
+ */
+const isOnFindingsList = (views: RepositoryContext['views']) => or(isListedFinding(views), isMisconfiguration(views));
+
+const findingsOfType = (views: RepositoryContext['views'], type: FindingType | null | undefined) => {
+  switch (type) {
+    case 'vulnerability': return isNotNull(views.assetEvidence.cveId);
+    case 'technique': return isNotNull(views.assetEvidence.mitreTechniqueId);
+    case 'misconfiguration': return isMisconfiguration(views);
+    case null:
+    case undefined: return undefined;
+    default: return type satisfies never;
+  }
+};
+
 /**
  * What narrows the findings list. `asset` reads one asset's findings: there, a CVE finding not scored
  * yet is listed too, with no score, since an asset page shows a finding it just had attached.
@@ -139,6 +159,7 @@ export interface ListedFindingsFilter {
   source: string | null,
   mappedToOrganizationId: string | null,
   vulnerability?: VulnerabilityFilter | null,
+  type?: FindingType | null,
   /** The assets a way in holds on, by their exposure and their family. No exposure matches nothing. */
   wayIn?: { exposures: Array<SupportingAssetExposure>, setAsideOn: Array<AssetCategory> } | null,
   /** Matches the flaw's id or name, and the asset's name outside one asset's list. */
@@ -174,9 +195,15 @@ const findingsMatchingSearch = (
     return undefined;
   }
   const { cves, techniques } = flawsMatchingSearch({ db, views }, search);
+  const needle = `%${escapeLikePattern(search)}%`;
   return or(
     inArray(views.assetEvidence.cveId, cves),
     inArray(views.assetEvidence.mitreTechniqueId, techniques),
+    // The kind is stored as a code whose words the label reads in English.
+    and(isMisconfiguration(views), or(
+      ilike(sql`replace(${views.assetEvidence.misconfigurationKind}, '_', ' ')`, needle),
+      ilike(views.assetEvidence.misconfigurationCheck, needle),
+    )),
     matchesAssetName
       ? inArray(
         views.assetEvidence.supportingAssetId,
@@ -192,7 +219,8 @@ const listedFindingsWhere = (
 ) => {
   const { asset } = filter;
   return and(
-    asset ? eq(views.assetEvidence.supportingAssetId, asset.supportingAssetId) : isListedFinding(views),
+    asset ? eq(views.assetEvidence.supportingAssetId, asset.supportingAssetId) : isOnFindingsList(views),
+    findingsOfType(views, filter.type),
     findingsInFilteredState(views, filter),
     findingsReportedBySource({ db, views }, filter.source),
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
@@ -1349,8 +1377,8 @@ export const findingScoreRepository = defineRepository({
     // `name` sorts on whichever column carries it, either being null for half the rows.
     const sortColumns = {
       score: views.findingScores.score,
-      name: sql`coalesce(${views.cve.cveId}, ${views.mitreTechniques.externalId})`,
-      kind: views.assetEvidence.expectationType,
+      name: sql`coalesce(${views.cve.cveId}, ${views.mitreTechniques.externalId}, ${views.assetEvidence.misconfigurationKind})`,
+      kind: sql`coalesce(${views.assetEvidence.expectationType}, ${views.assetEvidence.misconfigurationKind})`,
       currentState: state,
       assetName: views.supportingAssets.displayName,
       assetCategoryId: views.supportingAssets.categoryId,
@@ -1406,6 +1434,9 @@ export const findingScoreRepository = defineRepository({
         mitreTechniqueExternalId: views.mitreTechniques.externalId,
         mitreTechniqueName: views.mitreTechniques.name,
         expectationType: views.assetEvidence.expectationType,
+        misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
+        misconfigurationKind: views.assetEvidence.misconfigurationKind,
+        misconfigurationPort: views.assetEvidence.misconfigurationPort,
         assetName: views.supportingAssets.name,
         assetDerivedName: views.supportingAssets.derivedName,
         assetCategoryId: views.supportingAssets.categoryId,
@@ -1505,7 +1536,7 @@ export const findingScoreRepository = defineRepository({
       .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .where(and(isListedFinding(views), onEstate))
+      .where(and(isOnFindingsList(views), onEstate))
       .groupBy(views.integrationSettings.source);
 
     const userRows = await db
@@ -1513,7 +1544,7 @@ export const findingScoreRepository = defineRepository({
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .where(and(
-        isListedFinding(views),
+        isOnFindingsList(views),
         findingReportedByNobody({ db, views }),
         onEstate,
       ));

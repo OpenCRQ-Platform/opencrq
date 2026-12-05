@@ -1,0 +1,64 @@
+import type { OpenaevAssetGroup } from './openaev-types';
+import type { OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult } from './openaev-tls-pqc';
+import { createOpenaevTransport } from './openaev-api-client';
+import { openaevAssetGroupSchema, openaevPageSchema } from './openaev-types';
+import { openaevInjectDetailSchema, openaevInjectFindingSchema, openaevInjectResultSchema, openaevSimulationSchema } from './openaev-tls-pqc';
+
+const PAGE_SIZE = 100;
+
+interface Page<T> {
+  content: Array<T>,
+  last: boolean,
+}
+
+/** The OpenAEV calls a `tls-pqc` reading makes, on both sync paths: none of them is a snapshot route. */
+export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal: AbortSignal) => {
+  const { get, post, tenantPath } = createOpenaevTransport(baseUrl, token, signal);
+
+  return {
+    searchAtomicTestings: async (tenantId: string, page: number): Promise<Page<OpenaevInjectResult>> => {
+      const raw = await post(tenantPath(tenantId, '/atomic-testings/search'), {
+        page,
+        size: PAGE_SIZE,
+        sorts: [{ property: 'inject_updated_at', direction: 'desc' }],
+      });
+      return openaevPageSchema(openaevInjectResultSchema).parse(raw);
+    },
+
+    // The filter engine requires each filter object to carry a unique string `id`.
+    searchFinishedSimulations: async (tenantId: string, page: number): Promise<Page<{ exercise_id: string, exercise_updated_at?: string | null }>> => {
+      const raw = await post(tenantPath(tenantId, '/exercises/search'), {
+        page,
+        size: PAGE_SIZE,
+        filterGroup: {
+          mode: 'and',
+          filters: [{ id: '1', key: 'exercise_status', operator: 'eq', mode: 'and', values: ['FINISHED'] }],
+        },
+        sorts: [{ property: 'exercise_updated_at', direction: 'desc' }],
+      });
+      return openaevPageSchema(openaevSimulationSchema).parse(raw);
+    },
+
+    searchSimulationInjects: async (tenantId: string, simulationId: string, page: number): Promise<Page<OpenaevInjectResult>> => {
+      const raw = await post(tenantPath(tenantId, `/exercises/${simulationId}/injects/search`), { page, size: PAGE_SIZE });
+      return openaevPageSchema(openaevInjectResultSchema).parse(raw);
+    },
+
+    getInject: async (tenantId: string, injectId: string): Promise<OpenaevInjectDetail> => {
+      const raw = await get(tenantPath(tenantId, `/injects/${injectId}`));
+      return openaevInjectDetailSchema.parse(raw);
+    },
+
+    searchInjectFindings: async (tenantId: string, injectId: string, page: number): Promise<Page<OpenaevInjectFinding>> => {
+      const raw = await post(tenantPath(tenantId, `/findings/injects/${injectId}/search`), { page, size: PAGE_SIZE });
+      return openaevPageSchema(openaevInjectFindingSchema).parse(raw);
+    },
+
+    listAssetGroups: async (tenantId: string): Promise<Array<OpenaevAssetGroup>> => {
+      const raw = await get(tenantPath(tenantId, '/asset_groups'));
+      return openaevAssetGroupSchema.array().parse(raw);
+    },
+  };
+};
+
+export type OpenaevTlsPqcClient = ReturnType<typeof createOpenaevTlsPqcClient>;

@@ -1,13 +1,13 @@
 import { newError } from '@app/utils';
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
-import type { OpenaevStream, ScanResult } from './schema';
+import type { OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import { defineRepository } from '../../registry';
-import { openaevAssets, openaevAttackObservations, openaevScanMeasurements, openaevSyncStreams } from './schema';
+import { isOpenaevSnapshotStream, OPENAEV_STREAMS, openaevAssets, openaevAttackObservations, openaevScanMeasurements, openaevSyncStreams, TLS_PQC_STREAM } from './schema';
 
 export interface StreamKey {
   connectorId: string,
   openaevTenantId: string,
-  stream: OpenaevStream,
+  stream: OpenaevSyncStreamName,
 }
 
 /** The columns of an attack observation that OpenAEV serves; the rest of the mirror row is bookkeeping. */
@@ -101,8 +101,20 @@ const STREAM_CONFLICT_TARGET = [openaevSyncStreams.connectorId, openaevSyncStrea
 
 export const openaevConnectorRepository = defineRepository({
   findStreamStates: async ({ db, views }, connectorId: string) =>
-    db.select().from(views.openaevSyncStreams)
-      .where(eq(views.openaevSyncStreams.connectorId, connectorId)),
+    (await db.select().from(views.openaevSyncStreams)
+      .where(eq(views.openaevSyncStreams.connectorId, connectorId)))
+      .filter((row): row is typeof row & { stream: OpenaevStream } => isOpenaevSnapshotStream(row.stream)),
+
+  findTlsPqcCursor: async ({ db, views }, connectorId: string, openaevTenantId: string): Promise<string | null> => {
+    const [row] = await db.select({ cursor: views.openaevSyncStreams.cursor }).from(views.openaevSyncStreams)
+      .where(and(
+        eq(views.openaevSyncStreams.connectorId, connectorId),
+        eq(views.openaevSyncStreams.openaevTenantId, openaevTenantId),
+        eq(views.openaevSyncStreams.stream, TLS_PQC_STREAM),
+      ))
+      .limit(1);
+    return row?.cursor ?? null;
+  },
 
   /**
    * The insert path of the stream upserts carries the caller's tenant, but the foreign key only sees
@@ -522,7 +534,7 @@ export const openaevConnectorRepository = defineRepository({
   },
 
   deleteSnapshotState: async ({ db }, connectorId: string): Promise<void> => {
-    await db.delete(openaevSyncStreams).where(eq(openaevSyncStreams.connectorId, connectorId));
+    await db.delete(openaevSyncStreams).where(and(eq(openaevSyncStreams.connectorId, connectorId), inArray(openaevSyncStreams.stream, [...OPENAEV_STREAMS])));
     await db.delete(openaevAttackObservations).where(eq(openaevAttackObservations.connectorId, connectorId));
   },
 
