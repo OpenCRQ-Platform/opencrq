@@ -157,7 +157,10 @@ counter's. The head has no parent feature: a parent's percentages are read on th
 the selection, and the label leaves the threat's evidence flag, and so its other outcomes, to the
 counter, which never reads the label. A campaign that gains or loses the label, or is retracted holding
 it, has the threats it is attributed to ingested again by the mirror. The quantum-vulnerable
-certificate labels of OpenCTI are not read: a certificate shows a signature, not the key exchange.
+certificate labels of OpenCTI are not read: a certificate shows a signature, not the key exchange. The
+Relevant Threats tab of a harvest scenario names the step behind each actor (`harvestAdmissionReason`,
+read back from the stored row: an unjudged probability equal to the stored Espionage one is the rule's)
+and every row its source kind, since an import and the OpenCTI mirror can each hold an actor of one name.
 
 **A renders-unusable edge is a block for every outcome but the harvest, which weighs its duration.** The catalogue's edges carry a third
 function, `renders_unusable`: the attack takes the data, which stays unreadable for the edge's
@@ -807,7 +810,9 @@ levers and stored in `crq_failing_fix_what_if_results` with the failing count th
 supplier's id on a supplier's row and null on the tenant's. A misconfiguration finding of the check
 shows its asset's share of the lever its owner holds, the lever divided by that count, per harvest
 scenario whose data the asset carries (`crqIndicators.getFixAssetGains`). The share is blind to which
-asset carries the most sensitive data: it ranks fixes, it is not an evaluation of one asset.
+asset carries the most sensitive data: it ranks fixes, it is not an evaluation of one asset. An asset
+whose latest counted verdict passed has no share (`asset-passes`, `fixAssetShare`): the verdict is the
+key-exchange fact the lever moves, so its other misconfigurations change nothing of it.
 
 **A measured control above `L0` and below its top rung has a fifth lever, the top rung**: the control
 at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-quantum control, from
@@ -815,12 +820,15 @@ at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-q
 `crq_top_rung_what_if_results`. `measuredLeversOf` reads both measured levers from the newest run
 owning the control's levers; `crqIndicators.getScenarioMeasuredLevers` serves them to the scenario's
 Controls tab and to its top controls, where a strength lever making the same step gives way to it.
+The Controls tab's levers table also lists the control's one-notch moves from `getWhatIfResults`, a
+strength step to the top rung left to the top rung row, so every lever the top controls rank is there.
 Each row carries the control's scope posture: a control acting through renders-unusable edges alone
 reaches no technique of the scenario, so it is missing from `getControlCapabilitiesForRiskScenario`,
 and the top controls read it, and its ordinary levers, from the measured levers instead.
 `crqIndicators.getScenarioPriorityMisconfigurations` lists the misconfiguration findings not dismissed
 on the tenant's own data carriers, ordered by the asset's share of the lever
-(`comparePriorityMisconfigurations`). Every failing asset has the same share, so the value of the
+(`comparePriorityMisconfigurations`), those of an asset passing the check last and without a share.
+Every failing asset has the same share, so the value of the
 data the asset carries breaks the tie, for the order only (`carriedDataValueOf`): the highest
 confidentiality need of the primary assets it transmits or stores, then their longest sensitivity
 lifetime (none reading as forever), then the harvest scenarios it counts in. Beside them it lists the
