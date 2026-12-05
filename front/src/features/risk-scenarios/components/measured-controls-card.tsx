@@ -8,6 +8,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { DataCarrierCandidate } from './link-data-carrier-drawer';
+import type { MeasuredLevers } from './measured-control-levers';
 import { CardField, InfoField, MetricInfo, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -17,7 +18,6 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { coveragePercent, rungTitle } from '../measured-controls-utils';
-import type { MeasuredLevers } from './measured-control-levers';
 import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
 import { MeasuredControlLevers } from './measured-control-levers';
 

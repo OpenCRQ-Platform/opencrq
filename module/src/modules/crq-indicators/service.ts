@@ -1776,7 +1776,7 @@ export const crqIndicatorsService = defineService(
     const suppliersByAssetId = Map.groupBy(suppliers, (supplier) => supplier.supportingAssetId);
     const leverByCheck = new Map(levers.flatMap((entry) => {
       const checkName = measuredCheckOf(entry.capabilityExternalId);
-      return checkName === null ? [] : [[checkName as string, entry] as const];
+      return checkName === null ? [] : [[checkName, entry] as const];
     }));
     return {
       aleMean: levers.at(0)?.aleMean ?? null,

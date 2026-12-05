@@ -28,7 +28,7 @@ const services = createTestServices(db);
  * shorter retention of its data, and the misconfigurations to fix first on the assets carrying it.
  * Its four crown jewels transmit the customer records, two of them failing the post-quantum check.
  */
-// Each test runs the engine at least once, which CI runs about twice as slowly as a workstation.
+// CI runs the engine about twice as slowly as a workstation.
 describe('recommendations of a harvest now, decrypt later scenario', { timeout: 120_000 }, () => {
   let adminOrigin: EventOrigin;
   let connectorOrigin: EventOrigin;

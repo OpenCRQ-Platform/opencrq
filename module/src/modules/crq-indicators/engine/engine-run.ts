@@ -14,13 +14,13 @@ import type {
 } from './attack-run-law';
 import type { AttackRunControlDeclaration, AttackRunWorlds, ControlLever, ControlTarget, ControlWorldColumns, PertRange } from './attack-run-worlds';
 import type { CoverageBucket, StrengthRung } from '../../controls/capability/constants';
-import { STRENGTH_RUNGS } from '../../controls/capability/constants';
 import type { AttackRunControlState, AttackRunOutcomes, PreparedWorld } from './attack-run-evaluation';
 import type { AnnualLossDistribution } from './annual-loss';
 import type { AttackPathShares } from './attack-paths-mix';
 import type { DoorEstate } from './attack-run-door';
 import type { DecryptLaterLoss } from './decrypt-later';
 import { newError } from '@app/utils';
+import { STRENGTH_RUNGS } from '../../controls/capability/constants';
 import { measuredStrengthRung, withFailingFixed } from '../../controls/capability/measured-coverage';
 import { buildObstacles } from './attack-run-obstacles';
 import { compileAttackRunLaw, phishingStageNameOf } from './attack-run-law';
