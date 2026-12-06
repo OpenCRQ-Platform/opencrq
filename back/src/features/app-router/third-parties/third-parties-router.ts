@@ -1,9 +1,13 @@
 import {
   ASSET_CATEGORY_VALUES,
+  InvalidThirdPartyDomainError,
   requireTenantId,
   SUPPORT_TO_PRIMARY_LINK_ROLES,
   THIRD_PARTY_DESCRIPTION_MAX_LENGTH,
+  THIRD_PARTY_DOMAIN_INPUT_MAX_LENGTH,
+  THIRD_PARTY_DOMAINS_MAX_COUNT,
   THIRD_PARTY_NAME_MAX_LENGTH,
+  THIRD_PARTY_RELATIONSHIPS,
   THIRD_PARTY_SEARCH_MAX_LENGTH,
   ThirdPartyEndpointNotFromOpenaevError,
   UnknownThreatIntelOrganizationError,
@@ -25,6 +29,8 @@ const ThirdPartySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   description: z.string().nullable(),
+  relationship: z.enum(THIRD_PARTY_RELATIONSHIPS),
+  domains: z.array(z.string()),
   openctiOrganizationStixId: z.string().nullable(),
   organizationName: z.string().nullable(),
 });
@@ -39,6 +45,8 @@ const EndpointSchema = z.object({
 const thirdPartyFields = {
   name: z.string().trim().min(1).max(THIRD_PARTY_NAME_MAX_LENGTH),
   description: z.string().max(THIRD_PARTY_DESCRIPTION_MAX_LENGTH).nullable(),
+  relationship: z.enum(THIRD_PARTY_RELATIONSHIPS),
+  domains: z.array(z.string().max(THIRD_PARTY_DOMAIN_INPUT_MAX_LENGTH)).max(THIRD_PARTY_DOMAINS_MAX_COUNT),
   openctiOrganizationStixId: z.string().trim().min(1).max(STIX_ID_MAX_LENGTH).nullable(),
 };
 
@@ -47,13 +55,13 @@ export const thirdPartiesRouter = (procedure: TenantProcedure, db: DrizzleDB) =>
     .input(z.object({ id: z.uuid(), ...thirdPartyFields }))
     .mutation(async ({ input, ctx: { services, origin } }) => withBadRequestOn(
       UnknownThreatIntelOrganizationError,
-      async () => services.withOrigin(origin).thirdParties.createThirdParty(input),
+      async () => withBadRequestOn(InvalidThirdPartyDomainError, async () => services.withOrigin(origin).thirdParties.createThirdParty(input)),
     )),
   updateThirdParty: procedure
     .input(z.object({ id: z.uuid() }).extend(z.object(thirdPartyFields).partial().shape))
     .mutation(async ({ input: { id, ...values }, ctx: { services, origin } }) => withBadRequestOn(
       UnknownThreatIntelOrganizationError,
-      async () => services.withOrigin(origin).thirdParties.updateThirdParty(id, values),
+      async () => withBadRequestOn(InvalidThirdPartyDomainError, async () => services.withOrigin(origin).thirdParties.updateThirdParty(id, values)),
     )),
   deleteThirdParties: procedure
     .input(z.array(z.uuid()))

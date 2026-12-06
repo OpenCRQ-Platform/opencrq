@@ -41,6 +41,8 @@ const thirdParty: ThirdParty = {
   id: '00000000-0000-0000-0000-0000000000c1',
   name: 'Ledgerline Analytics',
   description: null,
+  relationship: 'provider',
+  domains: [],
   openctiOrganizationStixId: null,
   organizationName: null,
 };

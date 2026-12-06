@@ -12435,6 +12435,23 @@
               }
             ]
           },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "customer",
+              "partner",
+              "subsidiary"
+            ]
+          },
+          "domains": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
           "openctiOrganizationStixId": {
             "anyOf": [
               {
@@ -12452,6 +12469,8 @@
           "id",
           "name",
           "description",
+          "relationship",
+          "domains",
           "openctiOrganizationStixId"
         ]
       }
@@ -12666,6 +12685,23 @@
                 "type": "null"
               }
             ]
+          },
+          "relationship": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "customer",
+              "partner",
+              "subsidiary"
+            ]
+          },
+          "domains": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048
+            }
           },
           "openctiOrganizationStixId": {
             "anyOf": [
