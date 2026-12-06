@@ -426,8 +426,10 @@ const ScenarioRetentionWhatIfSchema = z.object({
     surveyYear: z.number().int(),
     curve: z.array(DecryptionArrivalReadingsSchema.extend({ years: z.number().int() })),
     harvestYear: z.number().int().nullable(),
+    sensitivityLifetimeYears: z.number().int().nullable(),
     sensitivityEndYear: z.number().int().nullable(),
     atSensitivityEnd: DecryptionArrivalReadingsSchema.nullable(),
+    lifetimeChangedSinceRun: z.boolean(),
   }),
 });
 

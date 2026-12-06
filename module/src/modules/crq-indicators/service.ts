@@ -42,6 +42,7 @@ import type { XtmExposure } from './xtm-exposure';
 import type { CarriedDataValue } from './priority-misconfigurations';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import type { DecryptionArrivalHorizon, DecryptionArrivalReadings } from './engine/decryption-horizon';
+import type { DecryptLaterLoss } from './engine/decrypt-later';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
@@ -71,7 +72,7 @@ import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
 import { HARVEST_STEP } from './engine/attack-walk';
-import { readingsAtSensitivityEnd } from './engine/decrypt-later';
+import { readingsAtSensitivityEnd, sharePricedUnderAnotherLifetime } from './engine/decrypt-later';
 import {
   DECRYPTION_HORIZON_RESPONDENTS,
   DECRYPTION_HORIZON_SOURCE,
@@ -788,6 +789,7 @@ const engineRunRows = (params: {
   threatEvidence: { evidenceMode: OutcomeEvidenceMode },
   provenance: { estateMode: EstateMode, boostApplied: number },
   noTarget: boolean,
+  decryptLater: DecryptLaterLoss | null,
 }): EngineRunRows => {
   const { result, reach } = params;
   /*
@@ -852,6 +854,8 @@ const engineRunRows = (params: {
     lossYearP10: result.lossYear?.p10 ?? null,
     lossYearP50: result.lossYear?.p50 ?? null,
     lossYearP90: result.lossYear?.p90 ?? null,
+    sensitivityLifetimeYears: params.decryptLater?.sensitivityLifetimeYears ?? null,
+    sensitiveForever: params.decryptLater === null ? null : params.decryptLater.sensitivityLifetimeYears === null,
     cornerConstants: [...result.calibration.cornerConstants],
     tefMin: params.tef?.min ?? null,
     tefLikely: params.tef?.likely ?? null,
@@ -1319,22 +1323,49 @@ export interface DecryptionArrival {
   curve: Array<DecryptionArrivalHorizon>,
   /** The year the latest run harvests the data in, null with no run. */
   harvestYear: number | null,
-  /** The harvest year plus the lifetime given today, null with no run or for data sensitive forever. */
+  /**
+   * The lifetime the curve is read at, null for forever: the latest run's when it recorded it, the
+   * one the primary assets give today otherwise.
+   */
+  sensitivityLifetimeYears: number | null,
+  /** The harvest year plus that lifetime, null with no run or for data sensitive forever. */
   sensitivityEndYear: number | null,
   /** The curve read at that end, or at its own end for data sensitive forever; null with no run. */
   atSensitivityEnd: DecryptionArrivalReadings | null,
+  /** Whether the lifetime the primary assets give today is not the one the latest run priced. */
+  lifetimeChangedSinceRun: boolean,
 }
 
-const decryptionArrivalOf = (harvestYear: number | null, sensitivityLifetimeYears: number | null): DecryptionArrival => {
-  const end = harvestYear === null ? null : readingsAtSensitivityEnd({ harvestYear, sensitivityLifetimeYears });
-  return {
+interface ArrivalRunSource {
+  readAt: Date | null,
+  createdAt: Date,
+  iterations: number,
+  decryptedWhileSensitiveShare: number | null,
+  sensitivityLifetimeYears: number | null,
+  sensitiveForever: boolean | null,
+}
+
+const decryptionArrivalOf = (run: ArrivalRunSource | undefined, lifetimeToday: number | null): DecryptionArrival => {
+  const base = {
     source: { ...DECRYPTION_HORIZON_SOURCE, respondents: DECRYPTION_HORIZON_RESPONDENTS },
     surveyYear: DECRYPTION_HORIZON_SURVEY_YEAR,
     curve: [...decryptionArrivalCurve()],
-    harvestYear,
-    sensitivityEndYear: end?.endYear ?? null,
-    atSensitivityEnd: end?.readings ?? null,
   };
+  if (run === undefined) {
+    return { ...base, harvestYear: null, sensitivityLifetimeYears: lifetimeToday, sensitivityEndYear: null, atSensitivityEnd: null, lifetimeChangedSinceRun: false };
+  }
+  // The engine dates the harvest by the run's read time; a run older than that column has its creation.
+  const harvestYear = (run.readAt ?? run.createdAt).getUTCFullYear();
+  let sensitivityLifetimeYears = lifetimeToday;
+  let lifetimeChangedSinceRun = false;
+  if (run.sensitiveForever !== null) {
+    sensitivityLifetimeYears = run.sensitiveForever ? null : run.sensitivityLifetimeYears;
+    lifetimeChangedSinceRun = sensitivityLifetimeYears !== lifetimeToday;
+  } else if (run.decryptedWhileSensitiveShare !== null) {
+    lifetimeChangedSinceRun = sharePricedUnderAnotherLifetime({ harvestYear, sensitivityLifetimeYears: lifetimeToday }, run.decryptedWhileSensitiveShare, run.iterations);
+  }
+  const end = readingsAtSensitivityEnd({ harvestYear, sensitivityLifetimeYears });
+  return { ...base, harvestYear, sensitivityLifetimeYears, sensitivityEndYear: end.endYear, atSensitivityEnd: end.readings, lifetimeChangedSinceRun };
 };
 
 export interface ScenarioPriorityMisconfiguration {
@@ -1722,13 +1753,14 @@ const runAttackRunEngine = async (
     : [];
 
   const lossDrivers = lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! }));
+  const decryptLater: DecryptLaterLoss | null = sensitivityLifetimes === null
+    ? null
+    : { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) };
   const { inputs, reach } = await resolveAttackRunInputs({
     terminalTacticExternalId,
     ...(harvestTechniqueExternalIds === null ? {} : { terminalTechniqueExternalIds: harvestTechniqueExternalIds }),
     ...(harvestEntry?.doorTechniqueExternalIds === undefined ? {} : { doorTechniqueExternalIds: harvestEntry.doorTechniqueExternalIds }),
-    ...(sensitivityLifetimes === null ? {} : {
-      decryptLater: { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) },
-    }),
+    ...(decryptLater === null ? {} : { decryptLater }),
     applicableFamiliesByTechnique,
     mixture: outcomeTechniques.mixtureGroups.map((group) => ({
       groupKey: group.groupKey,
@@ -1836,6 +1868,7 @@ const runAttackRunEngine = async (
     threatEvidence: { evidenceMode: outcomeTechniques.evidenceMode },
     provenance,
     noTarget,
+    decryptLater,
   });
   const resultFingerprint = resultFingerprintOf(rows, appVersion ?? null);
   const stored = await atomic(async ({ repo: atomicRepo }) => {
@@ -2158,8 +2191,6 @@ export const crqIndicatorsService = defineService(
       : await Promise.all([repo.findRetentionWhatIfResultsByRunId(latest.runId), repo.findRunSourcesByIds([latest.runId])]);
     const lifetimeYears = sensitivityLifetimeOfScenario(lifetimes);
     const source = sources.at(0);
-    // The engine dates the harvest by the run's read time; a run older than that column has its creation.
-    const harvestedAt = source === undefined ? null : source.readAt ?? source.createdAt;
     return {
       lifetimeYears,
       aleMean: latest?.aleMean ?? null,
@@ -2167,7 +2198,7 @@ export const crqIndicatorsService = defineService(
       lossYear: lossYearOfRun(source),
       computedAt: source?.createdAt ?? null,
       levels,
-      arrival: decryptionArrivalOf(harvestedAt === null ? null : harvestedAt.getUTCFullYear(), lifetimeYears),
+      arrival: decryptionArrivalOf(source, lifetimeYears),
     };
   },
 

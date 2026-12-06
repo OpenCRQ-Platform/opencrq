@@ -69,7 +69,8 @@ export const HarvestLossOddsCard: FunctionComponent<{ riskScenarioId: string }> 
   }
   const { arrival } = data;
   const share = data.decryptedWhileSensitiveShare;
-  const years = data.lifetimeYears === null ? null : formatNumber(data.lifetimeYears);
+  const years = arrival.sensitivityLifetimeYears === null ? null : formatNumber(arrival.sensitivityLifetimeYears);
+  const yearsToday = data.lifetimeYears === null ? null : formatNumber(data.lifetimeYears);
   const firstYear = arrival.surveyYear;
   const lastYear = curveEndYear(arrival.surveyYear, arrival.curve);
   const atYear = markerYear(arrival.surveyYear, arrival.curve, arrival.sensitivityEndYear);
@@ -96,6 +97,12 @@ export const HarvestLossOddsCard: FunctionComponent<{ riskScenarioId: string }> 
     fontWeight: 600,
   });
   const endYear = arrival.sensitivityEndYear;
+  const endLabel = (): string => {
+    if (endYear === null) {
+      return t`Sensitive forever`;
+    }
+    return endYear > lastYear ? t`End of sensitivity: ${endYear}, past the survey` : t`End of sensitivity: ${endYear}`;
+  };
   const point = atEnd === null ? '' : percent(atEnd.middle);
   const pessimistic = atEnd === null ? '' : percent(atEnd.pessimistic);
   const optimistic = atEnd === null ? '' : percent(atEnd.optimistic);
@@ -113,7 +120,7 @@ export const HarvestLossOddsCard: FunctionComponent<{ riskScenarioId: string }> 
         y: 0,
         color: PRIMARY_TEXT,
         marker: 0,
-        label: sideLabel(endYear === null ? t`Sensitive forever` : t`End of sensitivity: ${endYear}`, -2),
+        label: sideLabel(endLabel(), -2),
       },
       { x: markerX, y: atEnd.middle, color: seriesColor, marker: MARKER_RADIUS },
       {
@@ -158,6 +165,13 @@ export const HarvestLossOddsCard: FunctionComponent<{ riskScenarioId: string }> 
             </Text>
           </div>
         )}
+      {arrival.lifetimeChangedSinceRun && (
+        <Text variant="content-compact" className="text-default-secondary">
+          {yearsToday === null
+            ? t`The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability.`
+            : t`The sensitivity lifetime changed since the last run (now ${yearsToday} years): run a CRQ simulation to update this probability.`}
+        </Text>
+      )}
       <div className="flex flex-col gap-1.5">
         <Text variant="content-compact" className="text-default-secondary">
           {t`Probability that a quantum computer breaks RSA-2048 in under 24 hours, year after year`}
@@ -237,7 +251,7 @@ export const HarvestLossOddsCard: FunctionComponent<{ riskScenarioId: string }> 
         </CardField>
         <CardField title={t`End of sensitivity`}>
           <Text as="span" variant="content-compact" className="tabular-nums">
-            {data.lifetimeYears === null ? <Trans>Never</Trans> : arrival.sensitivityEndYear === null ? t`Not computed yet` : String(arrival.sensitivityEndYear)}
+            {arrival.sensitivityLifetimeYears === null ? <Trans>Never</Trans> : arrival.sensitivityEndYear === null ? t`Not computed yet` : String(arrival.sensitivityEndYear)}
           </Text>
         </CardField>
       </div>

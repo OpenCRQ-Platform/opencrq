@@ -157,6 +157,20 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       expect(pessimistic).toBeLessThan(middle);
       expect(middle).toBeLessThan(optimistic);
       expect(Math.abs(middle - decryptedWhileSensitiveShare!)).toBeLessThan(0.01);
+      expect(arrival.sensitivityLifetimeYears).toBe(10);
+      expect(arrival.lifetimeChangedSinceRun).toBe(false);
+    });
+
+    it('should keep reading the lifetime the run priced once the primary asset\'s changes, and say so', async () => {
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+      const before = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      await db.update(primaryAssets).set({ sensitivityLifetimeYears: 5 }).where(eq(primaryAssets.id, scenario.primaryAssetId));
+
+      const after = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      expect(after.lifetimeYears).toBe(5);
+      expect(after.arrival.sensitivityLifetimeYears).toBe(10);
+      expect(after.arrival.atSensitivityEnd).toEqual(before.arrival.atSensitivityEnd);
+      expect(after.arrival.lifetimeChangedSinceRun).toBe(true);
     });
 
     it('should leave the primary asset as it is', async () => {

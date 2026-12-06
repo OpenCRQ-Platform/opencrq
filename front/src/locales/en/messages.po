@@ -5624,6 +5624,9 @@ msgstr "End of sensitivity"
 msgid "End of sensitivity: {endYear}"
 msgstr "End of sensitivity: {endYear}"
 
+msgid "End of sensitivity: {endYear}, past the survey"
+msgstr "End of sensitivity: {endYear}, past the survey"
+
 msgid "End of the date window"
 msgstr "End of the date window"
 
@@ -14255,6 +14258,12 @@ msgstr "The security criteria of the primary asset the supporting asset takes on
 
 msgid "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
 msgstr "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
+
+msgid "The sensitivity lifetime changed since the last run (now {yearsToday} years): run a CRQ simulation to update this probability."
+msgstr "The sensitivity lifetime changed since the last run (now {yearsToday} years): run a CRQ simulation to update this probability."
+
+msgid "The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability."
+msgstr "The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability."
 
 msgid "The server has internal issues."
 msgstr "The server has internal issues."

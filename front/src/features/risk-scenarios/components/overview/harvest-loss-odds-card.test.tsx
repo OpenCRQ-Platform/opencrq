@@ -31,8 +31,12 @@ const CURVE = [
   { years: 30, middle: 0.8688, pessimistic: 0.8108, optimistic: 0.9269 },
 ];
 
-const answerWith = (lifetimeYears: number | null, atSensitivityEnd: { middle: number, pessimistic: number, optimistic: number }) => ({
-  lifetimeYears,
+const answerWith = (
+  lifetimeYears: number | null,
+  atSensitivityEnd: { middle: number, pessimistic: number, optimistic: number },
+  lifetimeToday: number | null = lifetimeYears,
+) => ({
+  lifetimeYears: lifetimeToday,
   aleMean: 100_000,
   decryptedWhileSensitiveShare: atSensitivityEnd.middle,
   lossYear: null,
@@ -43,8 +47,10 @@ const answerWith = (lifetimeYears: number | null, atSensitivityEnd: { middle: nu
     surveyYear: 2025,
     curve: CURVE,
     harvestYear: 2026,
+    sensitivityLifetimeYears: lifetimeYears,
     sensitivityEndYear: lifetimeYears === null ? null : 2026 + lifetimeYears,
     atSensitivityEnd,
+    lifetimeChangedSinceRun: lifetimeToday !== lifetimeYears,
   },
 });
 
@@ -62,6 +68,21 @@ describe('HarvestLossOddsCard', () => {
     expect(screen.getByText('8 years')).toBeTruthy();
     expect(screen.getByText('2034')).toBeTruthy();
     expect(screen.getByText('Source: The survey cited, 26 experts surveyed, published in March 2026.')).toBeTruthy();
+  });
+
+  it('should keep reading the lifetime of the run and say that the one of today changed since it', async () => {
+    renderCard(answerWith(8, { middle: 0.326, pessimistic: 0.231, optimistic: 0.421 }, 5));
+
+    expect(await screen.findByText('The sensitivity lifetime changed since the last run (now 5 years): run a CRQ simulation to update this probability.')).toBeTruthy();
+    expect(screen.getByText('8 years')).toBeTruthy();
+    expect(screen.getByText('2034')).toBeTruthy();
+  });
+
+  it('should say nothing of the lifetime while the run priced the one of today', async () => {
+    renderCard(answerWith(8, { middle: 0.326, pessimistic: 0.231, optimistic: 0.421 }));
+
+    await screen.findByText('33%');
+    expect(screen.queryByText(/changed since the last run/)).toBeNull();
   });
 
   it('should read data sensitive forever at the end of the survey', async () => {

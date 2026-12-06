@@ -5624,6 +5624,9 @@ msgstr "Fin de sensibilité"
 msgid "End of sensitivity: {endYear}"
 msgstr "Fin de sensibilité : {endYear}"
 
+msgid "End of sensitivity: {endYear}, past the survey"
+msgstr "Fin de sensibilité : {endYear}, au-delà de l'enquête"
+
 msgid "End of the date window"
 msgstr "Fin de la période"
 
@@ -14255,6 +14258,12 @@ msgstr "Les critères de sécurité de l'actif primaire que l'actif support repr
 
 msgid "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
 msgstr "Les critères de sécurité de l'actif primaire visé dont dépend la perte de cette issue : disponibilité, intégrité, confidentialité et traçabilité."
+
+msgid "The sensitivity lifetime changed since the last run (now {yearsToday} years): run a CRQ simulation to update this probability."
+msgstr "La durée de sensibilité a changé depuis la dernière simulation (désormais {yearsToday} ans) : lancez une simulation CRQ pour mettre à jour cette probabilité."
+
+msgid "The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability."
+msgstr "La durée de sensibilité a changé depuis la dernière simulation (désormais pour toujours) : lancez une simulation CRQ pour mettre à jour cette probabilité."
 
 msgid "The server has internal issues."
 msgstr "Le serveur rencontre des problèmes internes."

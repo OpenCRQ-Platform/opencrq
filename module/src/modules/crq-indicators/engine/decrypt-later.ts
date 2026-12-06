@@ -29,6 +29,14 @@ export const readingsAtSensitivityEnd = (decryptLater: DecryptLaterLoss): { endY
   };
 };
 
+/**
+ * Whether a run's decrypted-while-sensitive share was priced under another lifetime than the one in
+ * `decryptLater`, for a run that did not record its own. The arrivals are drawn stratified, so a share
+ * sits within one world of the curve's reading at the lifetime it priced; two worlds leave a margin.
+ */
+export const sharePricedUnderAnotherLifetime = (decryptLater: DecryptLaterLoss, share: number, worlds: number): boolean =>
+  Math.abs(share - readingsAtSensitivityEnd(decryptLater).readings.middle) > 2 / worlds;
+
 /** Whether a world whose decrypting quantum computer arrives in `arrivalYear` reads the harvested data while it is still sensitive. */
 export const decryptedWhileSensitive = (decryptLater: DecryptLaterLoss, arrivalYear: number): boolean =>
   arrivalYear < decryptLater.harvestYear + (decryptLater.sensitivityLifetimeYears ?? Number.POSITIVE_INFINITY);
