@@ -5,7 +5,7 @@ import { registerSeed } from '../../seed-registry';
 import { controlCapabilitiesData } from '../controls/capability/data/capabilities.generated';
 import { seedControlCapabilities } from '../controls/capability/data/control-capabilities-seed';
 import { tenants } from '../tenants/schema';
-import { DEFAULT_MEASUREMENT_RULE, DEFAULT_MEASUREMENT_RULE_KEY } from './constants';
+import { DEFAULT_MEASUREMENT_RULE, DEFAULT_MEASUREMENT_RULE_CATALOG_ID } from './constants';
 import { measurementRules } from './schema';
 
 const defaultRuleCapabilityId = (): string => {
@@ -16,7 +16,7 @@ const defaultRuleCapabilityId = (): string => {
   return capability.id;
 };
 
-export const defaultMeasurementRuleId = (tenantId: string): string => deriveSeedId(tenantId, DEFAULT_MEASUREMENT_RULE_KEY);
+export const defaultMeasurementRuleId = (tenantId: string): string => deriveSeedId(tenantId, DEFAULT_MEASUREMENT_RULE_CATALOG_ID);
 
 /** The tenant's built-in rule: a scenario running the `tls-pqc` check measures post-quantum key exchange. */
 export const buildDefaultMeasurementRuleRow = (tenantId: string): typeof measurementRules.$inferInsert => ({
