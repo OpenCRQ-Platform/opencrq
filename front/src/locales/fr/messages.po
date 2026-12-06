@@ -3734,6 +3734,9 @@ msgstr "portées par la catégorie, sans finding ni test ici"
 msgid "Carried over from the control the catalogue split into layers."
 msgstr "Reprise du contrôle que le catalogue a scindé en couches."
 
+msgid "Carried over when the catalogue moved this layer under another control."
+msgstr "Reprise quand le catalogue a rattaché cette couche à un autre contrôle."
+
 msgid "Carries the data, exposure unknown"
 msgstr "Porte les données, exposition inconnue"
 

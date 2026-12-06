@@ -88,7 +88,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
       eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
     ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
     await scoped().controlCapabilities.upsertAssessment(pqc.id, 'L1', 'L1', null);
     const serviceAccountId = uuidv7();
     await scoped().serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });

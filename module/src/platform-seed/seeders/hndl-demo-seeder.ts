@@ -32,10 +32,10 @@ import {
   HNDL_ACCESS_ASSUMED_TEF,
   HNDL_ASSET_SPECS,
   HNDL_CHECK_WAVES,
+  HNDL_DIT_ASSESSMENTS,
   HNDL_OPENAEV_SCENARIO,
   HNDL_OPENAEV_TENANT_ID,
   HNDL_PRIMARY_ASSET_LIFETIME_YEARS,
-  HNDL_TLS_ASSESSMENTS,
   hndlOpenaevAssetId,
   LEDGERLINE_ORGANIZATION_STIX_ID,
 } from '../data/hndl-demo';
@@ -354,7 +354,7 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     }];
   }));
 
-  const assessed = HNDL_TLS_ASSESSMENTS.map((assessment) => ({ assessment, capabilityId: capabilityIdOf(assessment.externalId) }));
+  const assessed = HNDL_DIT_ASSESSMENTS.map((assessment) => ({ assessment, capabilityId: capabilityIdOf(assessment.externalId) }));
   await db.insert(controlCapabilityAssessments).values(assessed.map(({ assessment, capabilityId }, index) => ({
     id: hndlDemoAssessmentId(index),
     capabilityId,

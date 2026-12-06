@@ -68,7 +68,7 @@ const ACME_ASSESSMENT_SPECS: Array<AssessmentSpec> = [
   },
   { externalId: 'IPS', strength: 'L1', coverage: 'L1', deployedLastYear: true },
   { externalId: 'DLP', strength: 'L1', coverage: 'L1', deployedLastYear: true },
-  { externalId: 'KMS', strength: 'L2', coverage: 'L3' },
+  { externalId: 'DAR', strength: 'L2', coverage: 'L3' },
   { externalId: 'NDR', strength: 'L1', coverage: 'L1' },
   { externalId: 'SEG', strength: 'L2', coverage: 'L2' },
   { externalId: 'SWG', strength: 'L1', coverage: 'L1' },

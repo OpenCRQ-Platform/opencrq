@@ -291,7 +291,7 @@ describe('CapabilityTechniquesMatrix', () => {
   it('should list the post-quantum links of a layer in prevention with a badge, and offer no unlink on them', async () => {
     const layerLink = (techniqueId: string): LayerLink => ({
       layerId: 'tls-pqc',
-      layerExternalId: 'TLS-PQC',
+      layerExternalId: 'DIT-PQC',
       techniqueId,
       techniqueExternalId: techniqueId.toUpperCase(),
       techniqueName: techniqueId,
@@ -307,7 +307,7 @@ describe('CapabilityTechniquesMatrix', () => {
     for (const row of rows) {
       cellOf('techniqueExternalId', row);
     }
-    expect(screen.getAllByText('Post-quantum · TLS-PQC')).toHaveLength(2);
+    expect(screen.getAllByText('Post-quantum · DIT-PQC')).toHaveLength(2);
     cleanup();
     cellOf('actions', rows[0]);
     cellOf('actions', rows[1]);

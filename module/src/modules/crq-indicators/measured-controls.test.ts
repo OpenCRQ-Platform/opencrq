@@ -16,17 +16,17 @@ describe('withMeasuredCoverage', () => {
       { verdict: 'failed', thirdPartyIds: ['third-party-a'] },
       { verdict: null, thirdPartyIds: [] },
     ];
-    const [pqc, tls] = await withMeasuredCoverage([control('TLS-PQC'), control('TLS', 'L2')], () => Promise.resolve(verdicts));
+    const [pqc, tls] = await withMeasuredCoverage([control('DIT-PQC'), control('DIT', 'L2')], () => Promise.resolve(verdicts));
     expect(pqc).toEqual({
-      capabilityExternalId: 'TLS-PQC',
+      capabilityExternalId: 'DIT-PQC',
       strengthRung: 'L1',
       measured: { assets: 4, passed: 1, failed: 2, failedEndpoints: 1, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 1 }] },
     });
-    expect(tls).toEqual(control('TLS', 'L2'));
+    expect(tls).toEqual(control('DIT', 'L2'));
   });
 
   it('reads no verdict when no measured control is in the run', async () => {
     const read = (): Promise<Array<MeasuredAsset>> => Promise.reject(new Error('read'));
-    await expect(withMeasuredCoverage([control('TLS', 'L2')], read)).resolves.toEqual([control('TLS', 'L2')]);
+    await expect(withMeasuredCoverage([control('DIT', 'L2')], read)).resolves.toEqual([control('DIT', 'L2')]);
   });
 });

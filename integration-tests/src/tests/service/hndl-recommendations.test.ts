@@ -80,7 +80,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
     ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
     pqcId = pqc.id;
     await scoped().controlCapabilities.upsertAssessment(pqcId, 'L1', 'L1', null);
     const serviceAccountId = uuidv7();
@@ -111,7 +111,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         expect(lever.state === 'amount' && lever.mean).toBeLessThanOrEqual(levers.aleMean!);
       }
       expect(levers.rungLabels.map((row) => row.rung)).toEqual(['L0', 'L1', 'L2', 'L3']);
-      expect(levers).toMatchObject({ capabilityExternalId: 'TLS-PQC', strengthRung: 'L1', coverageBucket: 'L1' });
+      expect(levers).toMatchObject({ capabilityExternalId: 'DIT-PQC', strengthRung: 'L1', coverageBucket: 'L1' });
     });
 
     it('should offer no top rung once the exchange is enforced', async () => {
@@ -184,7 +184,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
       expect(priority.findings.map((finding) => finding.id)).toEqual([onFailing, onPassing, uncounted]);
       expect(priority.findings[0].gain).toMatchObject({ state: 'amount', failingAssets: 2 });
-      expect(priority.findings[1]).toMatchObject({ gain: { state: 'not-measured' }, controlName: 'Internal Traffic Encryption' });
+      expect(priority.findings[1]).toMatchObject({ gain: { state: 'not-measured' }, controlName: 'Data in Transit Encryption' });
       expect(priority.findings[2]).toMatchObject({ gain: { state: 'no-rule' }, controlName: null });
     });
 

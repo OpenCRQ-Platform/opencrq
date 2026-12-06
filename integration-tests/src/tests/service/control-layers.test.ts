@@ -26,6 +26,7 @@ import { createTestServices, repositoryContextOf, truncateAllTables } from '../.
 const services = createTestServices(db);
 
 const FORMER_POST_QUANTUM_ROW = '0b855a55-00f4-5cd3-a34d-301763adaf28';
+const BACKUP_LAYER_ROW = 'e5105f09-9e74-540a-a6c5-a63e8de1c438';
 
 const capabilityIdOf = async (externalId: string) => (await db.select({ id: controlCapabilities.id })
   .from(controlCapabilities)
@@ -47,7 +48,7 @@ const splitStep = (): string => {
 
 /** Puts the catalogue back as it stood before the split: one `PQC` row, no backup layer. */
 const rewindToFormerControl = async () => {
-  await db.delete(controlCapabilities).where(eq(controlCapabilities.externalId, 'BKP-PQC'));
+  await db.delete(controlCapabilities).where(eq(controlCapabilities.id, BACKUP_LAYER_ROW));
   await db.update(controlCapabilities).set({ externalId: 'PQC', parentId: null }).where(eq(controlCapabilities.id, FORMER_POST_QUANTUM_ROW));
 };
 
@@ -89,7 +90,7 @@ describe('control layers', () => {
       await db.execute(sql.raw(splitStep()));
       await seedControlCapabilities(db);
 
-      const backupLayer = await capabilityIdOf('BKP-PQC');
+      const backupLayer = BACKUP_LAYER_ROW;
       expect(await assessmentOf(tenantId, FORMER_POST_QUANTUM_ROW)).toEqual({ strength: 'L1', coverage: 'L3' });
       expect(await assessmentOf(tenantId, backupLayer)).toEqual({ strength: 'L2', coverage: 'L3' });
       const events = await db
@@ -103,7 +104,7 @@ describe('control layers', () => {
       expect(events).toHaveLength(2);
       expect(await db.select({ externalId: controlCapabilities.externalId, parentId: controlCapabilities.parentId })
         .from(controlCapabilities).where(eq(controlCapabilities.id, FORMER_POST_QUANTUM_ROW)))
-        .toEqual([{ externalId: 'TLS-PQC', parentId: await capabilityIdOf('TLS') }]);
+        .toEqual([{ externalId: 'DIT-PQC', parentId: await capabilityIdOf('DIT') }]);
     });
 
     it('should keep L0, L1 and L3 on TLS-PQC, give BKP-PQC L2 from L3 only, and run once', async () => {
@@ -117,7 +118,7 @@ describe('control layers', () => {
       await seedControlCapabilities(db);
       await db.execute(sql.raw(splitStep()));
 
-      const backupLayer = await capabilityIdOf('BKP-PQC');
+      const backupLayer = BACKUP_LAYER_ROW;
       expect(await assessmentOf(tenantId, FORMER_POST_QUANTUM_ROW)).toEqual({ strength: 'L1', coverage: 'L2' });
       expect(await assessmentOf(tenantId, backupLayer)).toBeNull();
       expect(await assessmentOf(others[0], FORMER_POST_QUANTUM_ROW)).toEqual({ strength: 'L3', coverage: 'L1' });
@@ -144,7 +145,7 @@ describe('control layers', () => {
         .from(treatmentPlanMoves).where(eq(treatmentPlanMoves.planId, planId))).toEqual([{ strength: 'L1', coverage: 'L3' }]);
       expect(await db.select({ strength: controlCapabilityScopeOverrides.strengthRung, coverage: controlCapabilityScopeOverrides.coverageBucket })
         .from(controlCapabilityScopeOverrides)
-        .where(eq(controlCapabilityScopeOverrides.capabilityId, await capabilityIdOf('BKP-PQC'))))
+        .where(eq(controlCapabilityScopeOverrides.capabilityId, BACKUP_LAYER_ROW)))
         .toEqual([{ strength: 'L2', coverage: 'L2' }]);
     });
 
@@ -159,22 +160,22 @@ describe('control layers', () => {
   });
 
   it('should refuse a layer of a layer', async () => {
-    await expect(db.update(controlCapabilities).set({ parentId: FORMER_POST_QUANTUM_ROW }).where(eq(controlCapabilities.externalId, 'BKP-PQC')))
+    await expect(db.update(controlCapabilities).set({ parentId: FORMER_POST_QUANTUM_ROW }).where(eq(controlCapabilities.externalId, 'DAR-PQC')))
       .rejects.toThrow();
-    await expect(db.update(controlCapabilities).set({ parentId: await capabilityIdOf('BKP') }).where(eq(controlCapabilities.externalId, 'TLS')))
+    await expect(db.update(controlCapabilities).set({ parentId: await capabilityIdOf('BKP') }).where(eq(controlCapabilities.externalId, 'DIT')))
       .rejects.toThrow();
   });
 
   it('should list a control with its layers and their links only the harvest reads, and a layer with its parent', async () => {
-    const tlsId = await capabilityIdOf('TLS');
+    const tlsId = await capabilityIdOf('DIT');
     const tls = await services.withOrigin(origin).controlCapabilities.getControlCapability(tlsId);
     const layer = await services.withOrigin(origin).controlCapabilities.getControlCapability(FORMER_POST_QUANTUM_ROW);
 
     expect(tls!.parentId).toBeNull();
-    expect(tls!.layers).toEqual([{ id: FORMER_POST_QUANTUM_ROW, externalId: 'TLS-PQC', name: 'Post-Quantum Key Exchange' }]);
+    expect(tls!.layers).toEqual([{ id: FORMER_POST_QUANTUM_ROW, externalId: 'DIT-PQC', name: 'Post-Quantum Key Exchange' }]);
     expect(tls!.layerLinks.map((link) => link.techniqueExternalId)).toEqual(expect.arrayContaining(['T1040', 'T1557', 'T1020.001']));
-    expect(new Set(tls!.layerLinks.map((link) => link.layerExternalId))).toEqual(new Set(['TLS-PQC']));
-    expect(layer!.parent).toEqual({ id: tlsId, externalId: 'TLS', name: tls!.name });
+    expect(new Set(tls!.layerLinks.map((link) => link.layerExternalId))).toEqual(new Set(['DIT-PQC']));
+    expect(layer!.parent).toEqual({ id: tlsId, externalId: 'DIT', name: tls!.name });
     expect(layer!.edges).toEqual([]);
   });
 
@@ -188,23 +189,23 @@ describe('control layers', () => {
     const counts = await onboardingWizardsRepository.countCapabilityAssessments(repositoryContextOf(db, origin), organizationId);
     const hits = await globalSearchRepository.findControlCapabilities(repositoryContextOf(db, origin), 'Post-Quantum', 10);
 
-    expect(catalogue.filter((capability) => capability.parentId !== null).map((capability) => capability.externalId).sort()).toEqual(['BKP-PQC', 'TLS-PQC']);
+    expect(catalogue.filter((capability) => capability.parentId !== null).map((capability) => capability.externalId).sort()).toEqual(['DAR-PQC', 'DIT-PQC']);
     expect(counts?.total).toBe(catalogue.length - 2);
-    expect(hits).toEqual(expect.arrayContaining([expect.objectContaining({ externalId: 'TLS-PQC', parentId: await capabilityIdOf('TLS') })]));
+    expect(hits).toEqual(expect.arrayContaining([expect.objectContaining({ externalId: 'DIT-PQC', parentId: await capabilityIdOf('DIT') })]));
   });
 
   it('should name a layer with its control where it stands beside other controls', async () => {
-    const postures = await crqIndicatorsRepository.findCapabilityPosturesByExternalIds(repositoryContextOf(db, origin), ['TLS-PQC', 'TLS'], tenantId, organizationId);
+    const postures = await crqIndicatorsRepository.findCapabilityPosturesByExternalIds(repositoryContextOf(db, origin), ['DIT-PQC', 'DIT'], tenantId, organizationId);
 
-    expect(postures.map((posture) => posture.name).sort()).toEqual(['Internal Traffic Encryption', 'TLS · Post-Quantum Key Exchange']);
-    const reviewed = await budgetReviewsRepository.findCapabilities(repositoryContextOf(db, origin), [FORMER_POST_QUANTUM_ROW, await capabilityIdOf('BKP-PQC')]);
-    expect(reviewed.map((capability) => capability.name).sort()).toEqual(['BKP · Post-Quantum Backup Key Protection', 'TLS · Post-Quantum Key Exchange']);
+    expect(postures.map((posture) => posture.name).sort()).toEqual(['Data in Transit Encryption', 'DIT · Post-Quantum Key Exchange']);
+    const reviewed = await budgetReviewsRepository.findCapabilities(repositoryContextOf(db, origin), [FORMER_POST_QUANTUM_ROW, BACKUP_LAYER_ROW]);
+    expect(reviewed.map((capability) => capability.name).sort()).toEqual(['DAR · Post-Quantum Key Protection', 'DIT · Post-Quantum Key Exchange']);
   });
 
   it('should leave layers out of the resolved posture counts only by their parent', async () => {
     const postures = await services.withOrigin(origin).controlCapabilities.getResolvedPosture(null);
 
-    expect(postures.find((posture) => posture.capabilityId === FORMER_POST_QUANTUM_ROW)?.parentId).toBe(await capabilityIdOf('TLS'));
+    expect(postures.find((posture) => posture.capabilityId === FORMER_POST_QUANTUM_ROW)?.parentId).toBe(await capabilityIdOf('DIT'));
     expect(postures.filter((posture) => posture.parentId === null)).toHaveLength(postures.length - 2);
   });
 });

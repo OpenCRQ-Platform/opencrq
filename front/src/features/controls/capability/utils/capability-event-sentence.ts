@@ -147,6 +147,9 @@ const sentenceOf = (event: EventSentenceFields, withValues: boolean, rungName: R
   if (event.type === 'catalogue_split') {
     return t`Carried over from the control the catalogue split into layers.`;
   }
+  if (event.type === 'catalogue_move') {
+    return t`Carried over when the catalogue moved this layer under another control.`;
+  }
   if (event.type === 'assessment_cleared') {
     if (event.newStrength === null && event.newCoverage === null) {
       return t`Assessment cleared: no source feeds it any more.`;
