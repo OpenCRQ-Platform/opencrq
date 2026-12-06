@@ -24,6 +24,7 @@ import type { AttackRunReachReport } from './attack-run-inputs';
 import type { EngineRunResult } from './engine/engine-run';
 import type { CveGainSource, CveGainState } from './cve-gain-state';
 import type { FailingFixLever, FixAssetGain } from './failing-fix-lever';
+import type { ScenarioFixLever } from './scenario-fixes';
 import type { TopRungLever } from './top-rung-lever';
 import type { CrqRunProfile } from './run-profile';
 import type { EngineRunRows } from './result-fingerprint';
@@ -79,6 +80,7 @@ import { aggregateTopControls } from './control-aggregation';
 import { actorCveRoutes } from './actor-cve-routes';
 import { cveGainState } from './cve-gain-state';
 import { failingFixAmount, failingFixLever, fixAssetShare } from './failing-fix-lever';
+import { compareFixRanks, leverRank } from './scenario-fixes';
 import { topRungLever } from './top-rung-lever';
 import { carriedDataValueOf, comparePriorityMisconfigurations } from './priority-misconfigurations';
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
@@ -2211,6 +2213,48 @@ export const crqIndicatorsService = defineService(
       }).sort(comparePriorityMisconfigurations),
       thirdParties: thirdPartyFixes.sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.thirdPartyName.localeCompare(other.thirdPartyName)),
     };
+  },
+
+  /**
+   * The fixes of a harvest now, decrypt later scenario besides its CVEs, per measured control: the
+   * tenant's own failing assets carrying its data, then each third party whose endpoints carrying it
+   * fail the check, each with the lever fixing them all, ranked by that lever, largest first. A control
+   * with no failing asset has none. Null for a scenario of another outcome or one the caller cannot read.
+   */
+  getScenarioFixLevers: async ({ repo, deps }, riskScenarioId: string): Promise<Array<ScenarioFixLever> | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [levers, carriersByCheck, capabilities] = await Promise.all([
+      measuredLeversOf(repo, [riskScenarioId]),
+      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
+        ({ capabilityExternalId, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }) }))),
+      repo.findCapabilitiesByExternalIds(MEASURED_CONTROLS.map((control) => control.capabilityExternalId)),
+    ]);
+    const failingOf = new Map(carriersByCheck.map(({ capabilityExternalId, carriers }) =>
+      [capabilityExternalId, carriers.filter((carrier) => carrier.verdict === 'failed')]));
+    const thirdParties = await repo.findThirdPartiesByIds([...new Set([...failingOf.values()].flat().flatMap((carrier) => carrier.thirdPartyIds))]);
+    const thirdPartyNameById = new Map(thirdParties.map((thirdParty) => [thirdParty.id, thirdParty.name]));
+    const parentIdOf = new Map(capabilities.map((capability) => [capability.id, capability.parentId]));
+    return levers.flatMap((entry): Array<ScenarioFixLever> => {
+      const failing = failingOf.get(entry.capabilityExternalId) ?? [];
+      const own = failing.filter((carrier) => carrier.thirdPartyIds.length === 0);
+      const fix = { controlId: parentIdOf.get(entry.controlId) ?? entry.controlId, controlName: entry.controlName, olderThanHeadline: entry.olderThanHeadline };
+      const asked = [...Map.groupBy(failing.flatMap((carrier) => carrier.thirdPartyIds), (thirdPartyId) => thirdPartyId)]
+        .flatMap(([thirdPartyId, endpoints]) => {
+          const name = thirdPartyNameById.get(thirdPartyId);
+          return name === undefined
+            ? []
+            : [{ ...fix, thirdParty: { id: thirdPartyId, name }, lever: thirdPartyLeverOf(entry, thirdPartyId), affectedAssets: endpoints.length }];
+        });
+      return [
+        ...(own.length === 0 ? [] : [{ ...fix, thirdParty: null, lever: entry.lever, affectedAssets: own.length }]),
+        ...asked,
+      ];
+    }).sort((one, other) => compareFixRanks(leverRank(one.lever), leverRank(other.lever))
+      || Number(one.thirdParty !== null) - Number(other.thirdParty !== null)
+      || (one.thirdParty?.name ?? '').localeCompare(other.thirdParty?.name ?? ''));
   },
 
   getScenariosPricedAgainstCapabilities: async (

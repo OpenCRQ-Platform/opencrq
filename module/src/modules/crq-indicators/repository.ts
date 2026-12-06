@@ -1363,6 +1363,7 @@ export const crqIndicatorsRepository = defineRepository({
         id: views.controlCapabilities.id,
         externalId: views.controlCapabilities.externalId,
         name: views.controlCapabilities.name,
+        parentId: views.controlCapabilities.parentId,
         parentExternalId: parentExternalIdSql(views.controlCapabilities),
       })
       .from(views.controlCapabilities)
