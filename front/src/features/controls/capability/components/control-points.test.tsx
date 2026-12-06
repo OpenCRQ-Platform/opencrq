@@ -123,11 +123,11 @@ describe('ControlPoints', () => {
     renderTab();
 
     const [row] = await within(await screen.findByTestId('control-points')).findAllByTestId('row');
-    expect(within(row!).getByText('Measures Post-quantum key exchange')).toBeTruthy();
-    expect(within(row!).getByText('Rule: Scenarios running the tls-pqc check')).toBeTruthy();
-    expect(row!.querySelector('[data-column="assets"]')?.textContent).toBe('3');
-    expect(row!.querySelector('[data-column="result"]')?.textContent).toBe('1 passed1 failed1 skipped');
-    expect(within(row!).getByRole('link', { name: 'Open Weekly check in OpenAEV' }).getAttribute('href'))
+    expect(within(row).getByText('Measures Post-quantum key exchange')).toBeTruthy();
+    expect(within(row).getByText('Rule: Scenarios running the tls-pqc check')).toBeTruthy();
+    expect(row.querySelector('[data-column="assets"]')?.textContent).toBe('3');
+    expect(row.querySelector('[data-column="result"]')?.textContent).toBe('1 passed1 failed1 skipped');
+    expect(within(row).getByRole('link', { name: 'Open Weekly check in OpenAEV' }).getAttribute('href'))
       .toBe('https://openaev.example.com/oa-tenant/admin/scenarios/scenario-1');
   });
 
@@ -135,7 +135,7 @@ describe('ControlPoints', () => {
     const onOpenPoint = renderTab();
 
     const [row] = await within(await screen.findByTestId('control-points')).findAllByTestId('row');
-    fireEvent.click(row!);
+    fireEvent.click(row);
     expect(onOpenPoint).toHaveBeenCalledWith(`${POINT_ID}:${LAYER_ID}`);
   });
 
@@ -150,7 +150,7 @@ describe('ControlPoints', () => {
     renderTab();
 
     const [test] = await within(await screen.findByTestId('control-one-off-tests')).findAllByTestId('row');
-    expect(within(test!).getByRole('link', { name: 'Open the atomic testing in OpenAEV' }).getAttribute('href'))
+    expect(within(test).getByRole('link', { name: 'Open the atomic testing in OpenAEV' }).getAttribute('href'))
       .toBe('https://openaev.example.com/oa-tenant/admin/atomic_testings/inject-atomic/findings');
     const rules = await within(await screen.findByTestId('control-misconfiguration-rules')).findAllByTestId('row');
     expect(rules.map((rule) => rule.querySelector('[data-column="rule"]')?.textContent)).toEqual(['tls-pqc: no TLS 1.3Default']);
