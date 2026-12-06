@@ -8,7 +8,9 @@ import { MeasuredControlCard } from './measured-controls-card';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<object>(),
-  Link: ({ to, children }: { to: string, children: ReactNode }) => <a data-to={to}>{children}</a>,
+  Link: ({ to, search, children }: { to: string, search?: { verdict: string }, children: ReactNode }) => (
+    <a data-to={to} data-verdict={search?.verdict}>{children}</a>
+  ),
 }));
 
 beforeAll(() => {
@@ -126,7 +128,7 @@ describe('MeasuredControlCard', () => {
     expect(screen.queryByText('0%')).toBeNull();
   });
 
-  it('points to the Targets tab for the assets to link or qualify rather than list them', () => {
+  it("points to the assets to complete on the control's Assets tab rather than list them", () => {
     renderCard({
       ...PQC,
       unqualifiedLinks: [{
@@ -144,8 +146,9 @@ describe('MeasuredControlCard', () => {
       unlinkedCheckedAssetCount: 1,
     });
 
-    expect(screen.queryByText('Assets to link or qualify')).toBeNull();
     expect(screen.getByText(/^2 assets may carry this scenario's data without counting in its coverage\./)).toBeTruthy();
-    expect(screen.getByText('Link or qualify them on the Targets tab').closest('a')?.dataset.to).toBe('targets');
+    const link = screen.getByText("Complete them on the control's Assets tab").closest('a');
+    expect(link?.dataset.to).toBe('/$tenantId/{-$organizationId}/controls/$controlId/assets');
+    expect(link?.dataset.verdict).toBe('to_complete');
   });
 });

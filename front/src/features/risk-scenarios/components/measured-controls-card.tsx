@@ -15,10 +15,9 @@ import { formatNumber } from '../../../utils/format-number';
 import { NamedRungScale } from '../../controls/capability/ui/named-rung-scale';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { namedRungsOf } from '../../controls/capability/utils/named-rungs-utils';
-import { coveragePercent } from '../measured-controls-utils';
+import { assetsToCompleteCount, coveragePercent } from '../measured-controls-utils';
 import { MeasuredCarriersTable } from './measured-carriers-table';
 import { MeasuredControlLevers } from './measured-control-levers';
-import { proposedDataCarrierCount } from './proposed-data-carriers';
 
 type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
 
@@ -33,7 +32,7 @@ interface MeasuredControlCardProps {
 
 export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ control, levers, steps }) => {
   const absent = control.assets === 0;
-  const proposed = proposedDataCarrierCount(control);
+  const toComplete = assetsToCompleteCount(control);
   const percent = coveragePercent(control.coverage);
   const named = namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels });
   const strength = strengthLabel(control.strengthRung, named);
@@ -108,19 +107,20 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
           steps={steps ?? []}
         />
       )}
-      {proposed > 0 && (
+      {toComplete > 0 && (
         <Text variant="content-compact" className="text-default-secondary">
-          {plural(proposed, {
+          {plural(toComplete, {
             one: "# asset may carry this scenario's data without counting in its coverage.",
             other: "# assets may carry this scenario's data without counting in its coverage.",
           })}
           {' '}
           <Link
-            from="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
-            to="targets"
+            to="/$tenantId/{-$organizationId}/controls/$controlId/assets"
+            params={(prev) => ({ tenantId: prev.tenantId!, organizationId: prev.organizationId, controlId: control.capabilityId })}
+            search={{ verdict: 'to_complete' }}
             className="text-filigran-brand-primary hover:underline focus-visible:underline"
           >
-            <Trans>Link or qualify them on the Targets tab</Trans>
+            <Trans>Complete them on the control's Assets tab</Trans>
           </Link>
         </Text>
       )}

@@ -1,4 +1,4 @@
-import { Chip, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
 import type { ControlAssetVerdict } from '@app/module/client';
 import { t } from '@lingui/core/macro';
@@ -6,8 +6,10 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement, ReactNode } from 'react';
+import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { ControlAssetFilter } from '../control-assets-list-search';
+import type { AssetToComplete } from './complete-control-asset-drawer';
 import { InfoTooltip, TooltipHint, TooltipHintProvider } from '../../../../components/shared';
 import { AssetName } from '../../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
@@ -20,6 +22,7 @@ import { checkVerdictTestedByLabel, ExternalLink, MisconfigurationCount } from '
 import { controlAssetsListSearchSchema } from '../control-assets-list-search';
 import { useOpenaevConnector } from '../hooks/use-capability-validation';
 import { CONTROL_ASSET_FILTER_ORDER, controlAssetCounts, filterControlAssets, toControlAssetFilter } from '../utils/control-assets-utils';
+import { CompleteControlAssetDrawer } from './complete-control-asset-drawer';
 
 const TABLE_ID = 'control-assets';
 
@@ -39,8 +42,23 @@ const verdictLabel = (verdict: ControlAssetVerdict): string => {
   }
 };
 
-const filterLabel = (filter: ControlAssetFilter): string =>
-  (filter === 'all' ? t({ message: 'All', context: 'control asset verdict filter' }) : verdictLabel(filter));
+const filterLabel = (filter: ControlAssetFilter): string => {
+  switch (filter) {
+    case 'all': return t({ message: 'All', context: 'control asset verdict filter' });
+    case 'to_complete': return t({ message: 'To complete', context: 'control asset filter' });
+    default: return verdictLabel(filter);
+  }
+};
+
+const COMPLETE_ACTION_ICON = { link: 'link-2', role: 'tag', exposure: 'earth' } as const;
+
+const completeActionLabel = (action: AssetToComplete['toComplete']['action']): string => {
+  switch (action) {
+    case 'link': return t`Link to the data`;
+    case 'role': return t`Choose the role`;
+    case 'exposure': return t`Set the exposure`;
+  }
+};
 
 const ScenarioNames = ({ names }: { names: ReadonlyArray<string> }): ReactNode => {
   if (names.length === 0) {
@@ -64,6 +82,7 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
   const { organizationId } = useParams({ strict: false });
   const { url: openaevUrl } = useOpenaevConnector();
   const { filters, setFilters } = useUrlListFilters(controlAssetsListSearchSchema);
+  const [completing, setCompleting] = useState<AssetToComplete | null>(null);
   const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getControlAssets.queryOptions({ capabilityId, organizationId }));
 
   if (isError) {
@@ -145,6 +164,34 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
       cell: ({ row }): ReactElement => <ScenarioNames names={row.original.scenarios.map((scenario) => scenario.name)} />,
     },
     {
+      id: 'toComplete',
+      accessorFn: (row) => (row.toComplete === null ? '' : completeActionLabel(row.toComplete.action)),
+      header: t({ message: 'To complete', context: 'control asset column' }),
+      size: 220,
+      enableSorting: false,
+      cell: ({ row }): ReactElement | null => {
+        const { supportingAssetId, toComplete } = row.original;
+        if (toComplete === null) {
+          return null;
+        }
+        const name = assetNameText(row.original, t`Unnamed asset`);
+        return (
+          <Button
+            type="button"
+            priority="secondary"
+            size="sm"
+            startIcon={<Icon name={COMPLETE_ACTION_ICON[toComplete.action]} size={16} />}
+            onClick={(event) => {
+              event.stopPropagation();
+              setCompleting({ supportingAssetId, name, toComplete });
+            }}
+          >
+            {completeActionLabel(toComplete.action)}
+          </Button>
+        );
+      },
+    },
+    {
       id: 'openaev',
       header: '',
       size: 56,
@@ -189,6 +236,7 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
           </Text>
         )}
       />
+      <CompleteControlAssetDrawer asset={completing} onClose={() => setCompleting(null)} />
     </TooltipHintProvider>
   );
 };

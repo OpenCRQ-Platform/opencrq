@@ -1,3 +1,11 @@
+/**
+ * How many assets may carry a scenario's data without counting in a measured control's coverage:
+ * its carriers whose exposure is to be set, its links with no role, and the tested internet-facing assets
+ * linked to no data, those the lists leave out included.
+ */
+export const assetsToCompleteCount = (control: { carriersToExpose: ReadonlyArray<unknown>, unqualifiedLinkCount: number, unlinkedCheckedAssetCount: number }): number =>
+  control.carriersToExpose.length + control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount;
+
 /** A share in [0, 1] as a whole percent, rounded half up. */
 export const coveragePercent = (coverage: number): number => Math.round(coverage * 100);
 
