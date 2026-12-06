@@ -97,6 +97,8 @@ export interface CheckVerdictInput {
   checkName: OpenaevCheckName,
   injectId: string,
   simulationId: string | null,
+  /** The OpenAEV scenario the simulation was launched from, null for an atomic testing. */
+  openaevScenarioId: string | null,
   verdict: CheckVerdict,
   source: CheckVerdictSource,
   checkedAt: Date,
@@ -552,6 +554,7 @@ export const openaevConnectorRepository = defineRepository({
     const set = {
       supportingAssetId: sql`excluded.supporting_asset_id`,
       simulationId: sql`excluded.simulation_id`,
+      openaevScenarioId: sql`excluded.openaev_scenario_id`,
       verdict: sql`excluded.verdict`,
       source: sql`excluded.source`,
       checkedAt: sql`excluded.checked_at`,

@@ -1,0 +1,268 @@
+import type { EventOrigin } from '@app/module';
+import {
+  CapabilityNotMeasurableError,
+  controlCapabilities,
+  controlPointAttachments,
+  ControlPointNotFoundError,
+  MeasurementRuleRefusedError,
+  openaevCheckVerdicts,
+  openaevControlPoints,
+} from '@app/module';
+import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
+import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
+import type { FakeScenario } from '../../helpers/fake-openaev-scenarios';
+import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { fakeOpenaevScenarios } from '../../helpers/fake-openaev-scenarios';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+const page = <T>(content: Array<T>) => ({ content, last: true, totalElements: content.length, totalPages: 1, number: 0, size: 100 });
+
+const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
+
+const WEEKLY_CHECK: FakeScenario = { id: 'scenario-weekly', name: 'Weekly post-quantum check', tags: ['post-quantum'], injectorTypes: ['openaev_tls_pqc', 'openaev_nmap'] };
+
+const WEEKLY_CHECK_INPUT = {
+  openaevScenarioId: WEEKLY_CHECK.id,
+  name: WEEKLY_CHECK.name,
+  tags: ['post-quantum'],
+  injectorTypes: ['openaev_tls_pqc'],
+  recurrence: null,
+  recurrenceStart: null,
+  recurrenceEnd: null,
+  lastSimulationId: null,
+  lastRunAt: null,
+};
+
+interface FakeInject {
+  inject: OpenaevInjectDetail,
+  findings: Array<OpenaevInjectFinding>,
+}
+
+const inject = (injectId: string, simulationId: string | null, assets: Array<string>, findings: Array<OpenaevInjectFinding> = []): FakeInject => ({
+  inject: {
+    inject_id: injectId,
+    inject_exercise: simulationId,
+    inject_injector_contract: { injector_contract_injector_type: 'openaev_tls_pqc' },
+    inject_status: { status_name: 'SUCCESS', tracking_end_date: new Date(Date.now() - 3_600_000).toISOString() },
+    inject_assets: assets,
+    inject_asset_groups: [],
+  },
+  findings,
+});
+
+/**
+ * One OpenAEV tenant with a simulation launched from the weekly scenario, which fails the portal and
+ * passes the back office, and an atomic testing passing the mail server. `scenarios` are the ones
+ * OpenAEV still has.
+ */
+const fakeOpenaev = (scenarios: ReadonlyArray<FakeScenario>): OpenaevTlsPqcClient => {
+  const simulated = inject('inject-simulated', 'simulation-1', ['oaev-portal', 'oaev-backoffice'], [{
+    finding_id: uuidv7(), finding_type: 'vulnerability', finding_value: NO_HYBRID, finding_assets: [{ asset_id: 'oaev-portal' }],
+  }]);
+  const atomic = inject('inject-atomic', null, ['oaev-mail']);
+  const byId = (injectId: string) => [simulated, atomic].find((candidate) => candidate.inject.inject_id === injectId)!;
+  return {
+    ...fakeOpenaevScenarios({ 'simulation-1': WEEKLY_CHECK.id }, scenarios),
+    searchAtomicTestings: () => Promise.resolve(page([{ inject_id: 'inject-atomic', inject_type: 'openaev_tls_pqc', inject_updated_at: new Date().toISOString() }])),
+    searchFinishedSimulations: () => Promise.resolve(page([{ exercise_id: 'simulation-1', exercise_updated_at: new Date().toISOString() }])),
+    searchSimulationInjects: () => Promise.resolve(page([{ inject_id: 'inject-simulated', inject_type: 'openaev_tls_pqc' }])),
+    getInject: (_tenantId: string, injectId: string) => Promise.resolve(byId(injectId).inject),
+    injectExists: () => Promise.resolve(true),
+    searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(byId(injectId).findings)),
+    getAssetExecutionTraces: () => Promise.resolve([]),
+    listAssetGroups: () => Promise.resolve([]),
+  };
+};
+
+describe('OpenAEV control points', () => {
+  let adminOrigin: EventOrigin;
+  let connectorOrigin: EventOrigin;
+  let connectorId: string;
+  let layerId: string;
+
+  const admin = () => services.withOrigin(adminOrigin);
+
+  const sync = async (scenarios: ReadonlyArray<FakeScenario> = [WEEKLY_CHECK]) => {
+    await services.withOrigin(connectorOrigin).openaevConnector.upsertAssets({
+      connectorId,
+      assets: ['oaev-portal', 'oaev-backoffice', 'oaev-mail'].map((sourceAssetId) => ({
+        sourceAssetId, openaevTenantId: 'oaev-tenant', needsDescriptionFetch: false, isEndpoint: true,
+      })),
+    });
+    // A full reading each time: the cursor of the previous one would leave the checks out.
+    await db.delete(openaevCheckVerdicts);
+    return syncTlsPqcChecks({
+      client: fakeOpenaev(scenarios),
+      svc: services.withOrigin(connectorOrigin),
+      connectorId,
+      openaevTenantId: 'oaev-tenant',
+      assetIdMap: assetIds,
+      signal: new AbortController().signal,
+      now: () => new Date(),
+    });
+  };
+
+  let assetIds: Map<string, string>;
+
+  /** What the layer's check counts across the tenant's assets: the figure the engine prices on. */
+  const counted = async () => {
+    const tests = await admin().crqIndicators.getMeasuredControlTests('TLS-PQC');
+    return { passed: tests?.passed, failed: tests?.failed, inScope: tests?.inScope };
+  };
+
+  const controlPoint = async () => {
+    const [point] = await admin().controlPoints.getControlPointsOfCapability(layerId);
+    return point;
+  };
+
+  const weeklyCheckId = async () => (await db.select({ id: openaevControlPoints.id }).from(openaevControlPoints))[0].id;
+
+  const defaultRule = async () => (await admin().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault)!;
+
+  const ruleInput = (overrides: Partial<Parameters<ReturnType<typeof admin>['controlPoints']['createMeasurementRule']>[0]> = {}) => ({
+    name: 'Tagged post-quantum', capabilityId: layerId, enabled: true, namePattern: null, namePatternKind: null, tag: null, injectorType: null, ...overrides,
+  });
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    const serviceAccountId = uuidv7();
+    await admin().serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await admin().integrationSettings.configureIntegration('openaev', serviceAccountId);
+    connectorId = (await admin().integrationSettings.getConnectorId('openaev'))!;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
+    assetIds = new Map();
+    for (const name of ['portal', 'backoffice', 'mail']) {
+      const id = uuidv7();
+      await admin().supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host' });
+      assetIds.set(`oaev-${name}`, id);
+    }
+    [{ id: layerId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
+  });
+
+  it('gives a new tenant the enabled default rule: a scenario running the tls-pqc check measures post-quantum key exchange', async () => {
+    expect(await admin().controlPoints.listMeasurementRules()).toEqual([expect.objectContaining({
+      isDefault: true, enabled: true, type: 'openaev_scenario', capabilityExternalId: 'TLS-PQC', injectorType: 'openaev_tls_pqc', namePattern: null, tag: null,
+    })]);
+  });
+
+  it('keeps the scenario a simulation was launched from, attaches it by the default rule, and gives an atomic testing no scenario', async () => {
+    await sync();
+
+    expect(await controlPoint()).toMatchObject({
+      openaevScenarioId: WEEKLY_CHECK.id,
+      name: WEEKLY_CHECK.name,
+      tags: ['post-quantum'],
+      injectorTypes: ['openaev_nmap', 'openaev_tls_pqc'],
+      lastSimulationId: 'simulation-1',
+      goneAt: null,
+      origin: 'rule',
+      rule: { name: (await defaultRule()).name },
+    });
+    const verdicts = await db.select({ injectId: openaevCheckVerdicts.injectId, scenarioId: openaevCheckVerdicts.openaevScenarioId }).from(openaevCheckVerdicts);
+    expect(verdicts).toEqual(expect.arrayContaining([
+      { injectId: 'inject-simulated', scenarioId: WEEKLY_CHECK.id },
+      { injectId: 'inject-atomic', scenarioId: null },
+    ]));
+    expect(verdicts).toHaveLength(3);
+  });
+
+  it('moves no figure with the default rule on: the counts equal those of the reading that took every verdict', async () => {
+    await sync();
+    const throughControlPoints = await counted();
+
+    await db.update(openaevCheckVerdicts).set({ openaevScenarioId: null });
+
+    expect(throughControlPoints).toEqual({ passed: 2, failed: 1, inScope: 3 });
+    expect(await counted()).toEqual(throughControlPoints);
+  });
+
+  it('counts a verdict only through an attached control point or as a one-off test', async () => {
+    await sync();
+    const rule = await defaultRule();
+
+    await admin().controlPoints.updateMeasurementRule(rule.id, { ...ruleInput(), enabled: false });
+    expect(await controlPoint()).toBeUndefined();
+    expect(await counted()).toEqual({ passed: 1, failed: 0, inScope: 1 });
+
+    await admin().controlPoints.attachControlPoint({ controlPointId: await weeklyCheckId(), capabilityId: layerId });
+    expect(await controlPoint()).toMatchObject({ origin: 'manual', rule: null });
+    expect(await counted()).toEqual({ passed: 2, failed: 1, inScope: 3 });
+  });
+
+  it('lets a detachment made by hand win over the rules, until a person attaches the scenario again', async () => {
+    await sync();
+    const controlPointId = await weeklyCheckId();
+
+    await admin().controlPoints.detachControlPoint({ controlPointId, capabilityId: layerId });
+    await sync();
+    expect(await controlPoint()).toBeUndefined();
+    expect(await counted()).toEqual({ passed: 1, failed: 0, inScope: 1 });
+
+    await admin().controlPoints.attachControlPoint({ controlPointId, capabilityId: layerId });
+    await sync();
+    expect(await controlPoint()).toMatchObject({ origin: 'manual' });
+  });
+
+  it('attaches a scenario matching every condition of a rule, the first rule by name holding the pair', async () => {
+    await sync();
+
+    await admin().controlPoints.createMeasurementRule(ruleInput({ name: 'A weekly tagged check', namePattern: 'weekly*', namePatternKind: 'glob', tag: 'POST-QUANTUM' }));
+    expect((await controlPoint())?.rule?.name).toBe('A weekly tagged check');
+
+    await admin().controlPoints.createMeasurementRule(ruleInput({ name: 'Aa monthly check', namePattern: '^monthly', namePatternKind: 'regex' }));
+    expect((await controlPoint())?.rule?.name).toBe('A weekly tagged check');
+  });
+
+  it('refuses a rule or an attachment targeting a control no injector reads, and the default rule cannot be removed', async () => {
+    const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS'));
+    await sync();
+
+    await expect(admin().controlPoints.createMeasurementRule(ruleInput({ capabilityId: traffic, tag: 'post-quantum' }))).rejects.toThrow(CapabilityNotMeasurableError);
+    await expect(admin().controlPoints.attachControlPoint({ controlPointId: await weeklyCheckId(), capabilityId: traffic })).rejects.toThrow(CapabilityNotMeasurableError);
+    await expect(admin().controlPoints.createMeasurementRule(ruleInput())).rejects.toThrow(MeasurementRuleRefusedError);
+    await expect(admin().controlPoints.createMeasurementRule(ruleInput({ namePattern: '(', namePatternKind: 'regex' }))).rejects.toThrow(MeasurementRuleRefusedError);
+
+    await admin().controlPoints.deleteMeasurementRules([(await defaultRule()).id]);
+    expect(await defaultRule()).toBeDefined();
+  });
+
+  it('keeps a tenant\'s control points out of another tenant\'s reach, its connector included', async () => {
+    await sync();
+    const controlPointId = await weeklyCheckId();
+    const other = services.withOrigin((await createTenantWithAdmin(services)).origin).controlPoints;
+
+    expect(await other.getControlPointsOfCapability(layerId)).toEqual([]);
+    expect(await other.listMeasurementRules()).toEqual([expect.objectContaining({ isDefault: true })]);
+    expect(await other.listLiveControlPointScenarios({ connectorId, openaevTenantId: 'oaev-tenant' })).toEqual([]);
+    await expect(other.attachControlPoint({ controlPointId, capabilityId: layerId })).rejects.toThrow(ControlPointNotFoundError);
+    await expect(other.detachControlPoint({ controlPointId, capabilityId: layerId })).rejects.toThrow(ControlPointNotFoundError);
+    await expect(other.recordControlPoints({
+      connectorId,
+      openaevTenantId: 'oaev-tenant',
+      controlPoints: [{ ...WEEKLY_CHECK_INPUT, openaevScenarioId: 'scenario-of-the-other-tenant' }],
+      goneScenarioIds: [WEEKLY_CHECK.id],
+    })).rejects.toThrow('Access Denied');
+
+    expect(await controlPoint()).toMatchObject({ openaevScenarioId: WEEKLY_CHECK.id, goneAt: null, origin: 'rule' });
+    expect(await db.select({ openaevScenarioId: openaevControlPoints.openaevScenarioId }).from(openaevControlPoints)).toEqual([{ openaevScenarioId: WEEKLY_CHECK.id }]);
+  });
+
+  it('marks gone a scenario deleted in OpenAEV at the next sync, its verdicts still counting', async () => {
+    await sync();
+
+    await sync([]);
+
+    expect((await controlPoint())?.goneAt).toBeInstanceOf(Date);
+    expect(await db.select({ origin: controlPointAttachments.origin }).from(controlPointAttachments)).toEqual([{ origin: 'rule' }]);
+    expect(await counted()).toEqual({ passed: 2, failed: 1, inScope: 3 });
+  });
+});

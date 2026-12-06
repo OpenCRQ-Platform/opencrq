@@ -2,17 +2,27 @@ import type { OpenaevCheckName } from '../../openaev-connector/schema';
 import type { CoverageBucket, StrengthRung } from './constants';
 import { coverageCoefficient } from './constants';
 
+/** What the injector contract of a `tls-pqc` inject names as its injector. */
+export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
+
 /**
- * The controls whose coverage a scenario measures on its own assets, by catalogue id, with the OpenAEV
- * check that decides whether one asset is protected. Every other control keeps a declared coverage,
- * which a test can lower and never raise (`tested-efficacy.ts`).
+ * The controls and layers an OpenAEV injector can read, by catalogue id, with the injector and the
+ * check that decides whether one asset is protected: the only targets a control point can measure.
+ * Which OpenAEV scenario measures one is its attachments' to say. Every other control keeps a
+ * declared coverage, which a test can lower and never raise (`tested-efficacy.ts`).
  */
-export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName }> = [
-  { capabilityExternalId: 'TLS-PQC', checkName: 'tls-pqc' },
+export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName, readonly injectorType: string }> = [
+  { capabilityExternalId: 'TLS-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE },
 ];
 
 export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName | null =>
   MEASURED_CONTROLS.find((control) => control.capabilityExternalId === capabilityExternalId)?.checkName ?? null;
+
+/** What a reading of verdicts counts for: the control or layer, and the check its injector runs. */
+export interface MeasuredReading {
+  readonly capabilityExternalId: string,
+  readonly checkName: OpenaevCheckName,
+}
 
 /** A data carrier's latest verdict a check reached it with, null while none did. */
 export type MeasuredAssetVerdict = 'passed' | 'failed' | null;

@@ -1,5 +1,5 @@
 import type { IntegrationSource } from './constants';
-import { pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { serviceAccounts } from '../service-accounts/schema';
 import { tenants } from '../tenants';
@@ -22,6 +22,7 @@ export const integrationSettings = pgTable('integration_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('integration_settings_tenantid_source_idx').on(table.tenantId, table.source),
+  unique('integration_settings_id_tenant_id_uq').on(table.id, table.tenantId),
 ]);
 
 defineSecurityPolicies(integrationSettings, tenantIsolationPolicy);

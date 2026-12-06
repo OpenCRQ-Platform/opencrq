@@ -1,5 +1,5 @@
 {
-  "id": "629293f9-a41f-4c34-a2d2-9356777a1cbe",
+  "id": "948e0637-ea34-46e5-ad26-a5949b52bf61",
   "prevId": "492ee095-5381-4123-9f0c-602c5e5785c4",
   "version": "7",
   "dialect": "postgresql",
@@ -11296,8 +11296,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "third_party_id": {
-          "name": "third_party_id",
+        "supplier_id": {
+          "name": "supplier_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -11350,13 +11350,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "crq_failing_fix_what_if_results_run_control_third_party_uniq": {
-          "name": "crq_failing_fix_what_if_results_run_control_third_party_uniq",
+        "crq_failing_fix_what_if_results_run_control_supplier_uniq": {
+          "name": "crq_failing_fix_what_if_results_run_control_supplier_uniq",
           "nullsNotDistinct": true,
           "columns": [
             "run_id",
             "control_id",
-            "third_party_id"
+            "supplier_id"
           ]
         }
       },
@@ -14792,7 +14792,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "integration_settings_id_tenant_id_uq": {
+          "name": "integration_settings_id_tenant_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "tenant_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -18173,6 +18182,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "openaev_scenario_id": {
+          "name": "openaev_scenario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "verdict": {
           "name": "verdict",
           "type": "text",
@@ -18646,6 +18661,648 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.control_point_attachments": {
+      "name": "control_point_attachments",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "control_point_id": {
+          "name": "control_point_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capability_id": {
+          "name": "capability_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_id": {
+          "name": "rule_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "control_point_attachments_capability_idx": {
+          "name": "control_point_attachments_capability_idx",
+          "columns": [
+            {
+              "expression": "capability_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "control_point_attachments_rule_idx": {
+          "name": "control_point_attachments_rule_idx",
+          "columns": [
+            {
+              "expression": "rule_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "control_point_attachments_tenant_id_tenants_id_fk": {
+          "name": "control_point_attachments_tenant_id_tenants_id_fk",
+          "tableFrom": "control_point_attachments",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "control_point_attachments_capability_id_control_capabilities_id_fk": {
+          "name": "control_point_attachments_capability_id_control_capabilities_id_fk",
+          "tableFrom": "control_point_attachments",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "capability_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "control_point_attachments_control_point_fk": {
+          "name": "control_point_attachments_control_point_fk",
+          "tableFrom": "control_point_attachments",
+          "tableTo": "openaev_control_points",
+          "columnsFrom": [
+            "control_point_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "control_point_attachments_rule_fk": {
+          "name": "control_point_attachments_rule_fk",
+          "tableFrom": "control_point_attachments",
+          "tableTo": "measurement_rules",
+          "columnsFrom": [
+            "rule_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "control_point_attachments_pk": {
+          "name": "control_point_attachments_pk",
+          "columns": [
+            "control_point_id",
+            "capability_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "control_point_attachments_origin_ck": {
+          "name": "control_point_attachments_origin_ck",
+          "value": "\"control_point_attachments\".\"origin\" IN ('manual', 'rule')"
+        },
+        "control_point_attachments_rule_ck": {
+          "name": "control_point_attachments_rule_ck",
+          "value": "(\"control_point_attachments\".\"origin\" = 'rule') = (\"control_point_attachments\".\"rule_id\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.control_point_suppressions": {
+      "name": "control_point_suppressions",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "control_point_id": {
+          "name": "control_point_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capability_id": {
+          "name": "capability_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "control_point_suppressions_capability_idx": {
+          "name": "control_point_suppressions_capability_idx",
+          "columns": [
+            {
+              "expression": "capability_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "control_point_suppressions_tenant_id_tenants_id_fk": {
+          "name": "control_point_suppressions_tenant_id_tenants_id_fk",
+          "tableFrom": "control_point_suppressions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "control_point_suppressions_capability_id_control_capabilities_id_fk": {
+          "name": "control_point_suppressions_capability_id_control_capabilities_id_fk",
+          "tableFrom": "control_point_suppressions",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "capability_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "control_point_suppressions_control_point_fk": {
+          "name": "control_point_suppressions_control_point_fk",
+          "tableFrom": "control_point_suppressions",
+          "tableTo": "openaev_control_points",
+          "columnsFrom": [
+            "control_point_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "control_point_suppressions_pk": {
+          "name": "control_point_suppressions_pk",
+          "columns": [
+            "control_point_id",
+            "capability_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.measurement_rules": {
+      "name": "measurement_rules",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capability_id": {
+          "name": "capability_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "name_pattern": {
+          "name": "name_pattern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_pattern_kind": {
+          "name": "name_pattern_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "injector_type": {
+          "name": "injector_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "measurement_rules_tenant_default_idx": {
+          "name": "measurement_rules_tenant_default_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"measurement_rules\".\"is_default\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "measurement_rules_capability_idx": {
+          "name": "measurement_rules_capability_idx",
+          "columns": [
+            {
+              "expression": "capability_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "measurement_rules_tenant_id_tenants_id_fk": {
+          "name": "measurement_rules_tenant_id_tenants_id_fk",
+          "tableFrom": "measurement_rules",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "measurement_rules_capability_id_control_capabilities_id_fk": {
+          "name": "measurement_rules_capability_id_control_capabilities_id_fk",
+          "tableFrom": "measurement_rules",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "capability_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "measurement_rules_id_tenant_id_uq": {
+          "name": "measurement_rules_id_tenant_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "tenant_id"
+          ]
+        },
+        "measurement_rules_tenant_name_uq": {
+          "name": "measurement_rules_tenant_name_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "measurement_rules_type_ck": {
+          "name": "measurement_rules_type_ck",
+          "value": "\"measurement_rules\".\"type\" IN ('openaev_scenario')"
+        },
+        "measurement_rules_pattern_pair_ck": {
+          "name": "measurement_rules_pattern_pair_ck",
+          "value": "(\"measurement_rules\".\"name_pattern\" IS NULL) = (\"measurement_rules\".\"name_pattern_kind\" IS NULL)"
+        },
+        "measurement_rules_pattern_kind_ck": {
+          "name": "measurement_rules_pattern_kind_ck",
+          "value": "\"measurement_rules\".\"name_pattern_kind\" IN ('glob', 'regex')"
+        },
+        "measurement_rules_condition_ck": {
+          "name": "measurement_rules_condition_ck",
+          "value": "num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.openaev_control_points": {
+      "name": "openaev_control_points",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "openaev_tenant_id": {
+          "name": "openaev_tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "openaev_scenario_id": {
+          "name": "openaev_scenario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_folded": {
+          "name": "name_folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "fold_text(name)",
+            "type": "stored"
+          }
+        },
+        "tags": {
+          "name": "tags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "injector_types": {
+          "name": "injector_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "recurrence": {
+          "name": "recurrence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurrence_start": {
+          "name": "recurrence_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurrence_end": {
+          "name": "recurrence_end",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_simulation_id": {
+          "name": "last_simulation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_run_at": {
+          "name": "last_run_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gone_at": {
+          "name": "gone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "openaev_control_points_scenario_idx": {
+          "name": "openaev_control_points_scenario_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connector_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "openaev_scenario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "openaev_control_points_tenant_id_tenants_id_fk": {
+          "name": "openaev_control_points_tenant_id_tenants_id_fk",
+          "tableFrom": "openaev_control_points",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "openaev_control_points_connector_tenant_fk": {
+          "name": "openaev_control_points_connector_tenant_fk",
+          "tableFrom": "openaev_control_points",
+          "tableTo": "integration_settings",
+          "columnsFrom": [
+            "connector_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "openaev_control_points_id_tenant_id_uq": {
+          "name": "openaev_control_points_id_tenant_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "tenant_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -22555,8 +23212,114 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.third_parties": {
-      "name": "third_parties",
+    "public.supplier_endpoints": {
+      "name": "supplier_endpoints",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supporting_asset_id": {
+          "name": "supporting_asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "supplier_endpoints_supporting_asset_idx": {
+          "name": "supplier_endpoints_supporting_asset_idx",
+          "columns": [
+            {
+              "expression": "supporting_asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "supplier_endpoints_tenant_id_tenants_id_fk": {
+          "name": "supplier_endpoints_tenant_id_tenants_id_fk",
+          "tableFrom": "supplier_endpoints",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "supplier_endpoints_supplier_fk": {
+          "name": "supplier_endpoints_supplier_fk",
+          "tableFrom": "supplier_endpoints",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "supplier_endpoints_supporting_asset_fk": {
+          "name": "supplier_endpoints_supporting_asset_fk",
+          "tableFrom": "supplier_endpoints",
+          "tableTo": "supporting_assets",
+          "columnsFrom": [
+            "supporting_asset_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "supplier_endpoints_pk": {
+          "name": "supplier_endpoints_pk",
+          "columns": [
+            "tenant_id",
+            "supplier_id",
+            "supporting_asset_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.suppliers": {
+      "name": "suppliers",
       "schema": "",
       "columns": {
         "id": {
@@ -22615,8 +23378,8 @@
         }
       },
       "indexes": {
-        "third_parties_tenant_name_idx": {
-          "name": "third_parties_tenant_name_idx",
+        "suppliers_tenant_name_idx": {
+          "name": "suppliers_tenant_name_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -22650,9 +23413,9 @@
         }
       },
       "foreignKeys": {
-        "third_parties_tenant_id_tenants_id_fk": {
-          "name": "third_parties_tenant_id_tenants_id_fk",
-          "tableFrom": "third_parties",
+        "suppliers_tenant_id_tenants_id_fk": {
+          "name": "suppliers_tenant_id_tenants_id_fk",
+          "tableFrom": "suppliers",
           "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
@@ -22666,8 +23429,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "third_parties_id_tenant_id_uq": {
-          "name": "third_parties_id_tenant_id_uq",
+        "suppliers_id_tenant_id_uq": {
+          "name": "suppliers_id_tenant_id_uq",
           "nullsNotDistinct": false,
           "columns": [
             "id",
@@ -22675,112 +23438,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.third_party_assets": {
-      "name": "third_party_assets",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "third_party_id": {
-          "name": "third_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supporting_asset_id": {
-          "name": "supporting_asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "third_party_assets_supporting_asset_idx": {
-          "name": "third_party_assets_supporting_asset_idx",
-          "columns": [
-            {
-              "expression": "supporting_asset_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "third_party_assets_tenant_id_tenants_id_fk": {
-          "name": "third_party_assets_tenant_id_tenants_id_fk",
-          "tableFrom": "third_party_assets",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "third_party_assets_third_party_fk": {
-          "name": "third_party_assets_third_party_fk",
-          "tableFrom": "third_party_assets",
-          "tableTo": "third_parties",
-          "columnsFrom": [
-            "third_party_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "third_party_assets_supporting_asset_fk": {
-          "name": "third_party_assets_supporting_asset_fk",
-          "tableFrom": "third_party_assets",
-          "tableTo": "supporting_assets",
-          "columnsFrom": [
-            "supporting_asset_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "third_party_assets_pk": {
-          "name": "third_party_assets_pk",
-          "columns": [
-            "tenant_id",
-            "third_party_id",
-            "supporting_asset_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
