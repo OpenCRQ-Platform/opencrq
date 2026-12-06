@@ -77,27 +77,34 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
     new Set(capabilities.map((c) => c.id)),
   );
 
+  const measuredOf = new Map((measuredControls ?? []).map((control) => [control.capabilityId, control]));
+  const namedOf = (control: { parentId: string | null, rungLabels: Array<{ rung: string, label: string }> }) =>
+    namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels });
+
   // The engine prices a control on the actors' whole repertoires, which is wider than the outcome's
   // curated techniques, so a control the run priced is listed even when it covers none of them.
   const rows: Array<ControlRow> = capabilities
     .filter((c) => whatIfByControl.has(c.id) || c.mitreTechniqueIds.some((id) => scenarioTtpSet.has(id)))
-    .map((c) => ({
-      id: c.id,
-      name: c.name,
-      externalId: c.externalId,
-      ttps: c.mitreTechniqueIds
-        .filter((id) => scenarioTtpSet.has(id))
-        .map((id) => ttpMap.get(id))
-        .filter((tech): tech is MitreTechniqueSummary => tech !== undefined),
-      strengthRung: c.strengthRung,
-      coverageBucket: c.coverageBucket,
-      strengthSource: c.strengthSource,
-      coverageSource: c.coverageSource,
-      isDeployed: isControlDeployed(c.strengthRung, c.coverageBucket),
-      isAssessed: c.isAssessed,
-      named: null,
-      isMeasured: false,
-    }));
+    .map((c) => {
+      const measured = measuredOf.get(c.id);
+      return {
+        id: c.id,
+        name: c.name,
+        externalId: c.externalId,
+        ttps: c.mitreTechniqueIds
+          .filter((id) => scenarioTtpSet.has(id))
+          .map((id) => ttpMap.get(id))
+          .filter((tech): tech is MitreTechniqueSummary => tech !== undefined),
+        strengthRung: c.strengthRung,
+        coverageBucket: c.coverageBucket,
+        strengthSource: c.strengthSource,
+        coverageSource: c.coverageSource,
+        isDeployed: isControlDeployed(c.strengthRung, c.coverageBucket),
+        isAssessed: c.isAssessed,
+        named: measured === undefined ? null : namedOf(measured),
+        isMeasured: measured !== undefined,
+      };
+    });
 
   const maxedControlIds = new Set(capabilities.filter(isControlAtMaximum).map((c) => c.id));
 
@@ -129,9 +136,9 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
   );
   const hasTopControls = hasWhatIfData || topControlsToImprove.length > 0;
 
-  // A measured layer acts on no technique the scenario's control list reads, so its row and its
-  // posture moves come from its measure and its levers.
-  const { whatIfByControl: measuredSteps } = groupWhatIfByControl(whatIfResults ?? [], new Set((measuredControls ?? []).map((control) => control.capabilityId)));
+  // A measured layer usually acts on no technique the scenario's control list reads, so its row and
+  // its posture moves come from its measure and its levers.
+  const { whatIfByControl: measuredSteps } = groupWhatIfByControl(whatIfResults ?? [], new Set(measuredOf.keys()));
   const measuredRows = (measuredControls ?? [])
     .filter((control) => !rows.some((row) => row.id === control.capabilityId))
     .map((control): ControlRow => ({
@@ -147,10 +154,10 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
       coverageSource: 'tenant',
       isDeployed: isControlDeployed(control.strengthRung, control.declaredCoverageBucket),
       isAssessed: true,
-      named: namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels }),
+      named: namedOf(control),
       isMeasured: true,
     }));
-  for (const row of measuredRows) {
+  for (const row of [...rows, ...measuredRows].filter((candidate) => candidate.isMeasured)) {
     const levers = measuredLevers?.find((entry) => entry.controlId === row.id);
     whatIfByControl.set(row.id, measuredPostureSteps(measuredSteps.get(row.id) ?? [], levers?.topRung, row.coverageBucket));
   }
