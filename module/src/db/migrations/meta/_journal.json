@@ -272,6 +272,13 @@
       "when": 1796571661062,
       "tag": "0038_third_party_relationship_and_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796573064413,
+      "tag": "0039_encryption_controls",
+      "breakpoints": true
     }
   ],
   "version": "7",

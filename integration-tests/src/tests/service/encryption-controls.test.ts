@@ -26,7 +26,7 @@ const REST_LAYER = 'e5105f09-9e74-540a-a6c5-a63e8de1c438';
 
 /** The data step of the migration renaming the encryption controls, as a database at its previous migration runs it. */
 const renameStep = (): string => {
-  const migration = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0038_encryption_controls.sql'), 'utf8');
+  const migration = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0039_encryption_controls.sql'), 'utf8');
   const step = migration.split('--> statement-breakpoint').find((statement) => statement.includes('DO $$'));
   if (step === undefined) {
     throw new Error('the rename step is missing from the migration');
