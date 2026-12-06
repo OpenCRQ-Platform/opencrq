@@ -19,22 +19,6 @@ export interface SharedLever {
 
 export const leverOfShare = (share: FixShare): SharedLever => ({ failingAssets: share.failingAssets, mean: share.mean * share.failingAssets });
 
-/**
- * The lever every share of a list divides, so a list can name it once; null when two shares divide
- * different levers, or none is priced. Two shares of one lever differ only by rounding.
- */
-export const commonLeverOf = (shares: ReadonlyArray<FixShare & { controlName: string | null }>): SharedLever | null => {
-  const [first, ...rest] = shares;
-  if (first === undefined) {
-    return null;
-  }
-  const lever = leverOfShare(first);
-  const sameLever = rest.every((share) => share.controlName === first.controlName
-    && share.failingAssets === first.failingAssets
-    && Math.abs(leverOfShare(share).mean - lever.mean) <= Math.max(1, Math.abs(lever.mean) * 1e-9));
-  return sameLever ? lever : null;
-};
-
 export interface RetentionWhatIfInput {
   lifetimeYears: number | null,
   aleMean: number | null,

@@ -1876,7 +1876,7 @@ export const findingScoreService = defineService(
 
   listUniqueFindings: async (
     { repo, eventOrigin },
-    params: { page: number, limit: number, sortBy: UniqueFindingSortKey, sortDesc: boolean } & UniqueFindingScope & UniqueFindingListOptions,
+    params: { page: number, limit: number, offset?: number, sortBy: UniqueFindingSortKey, sortDesc: boolean } & UniqueFindingScope & UniqueFindingListOptions,
   ): Promise<UniqueFindingPage> => {
     requireTenantId(eventOrigin);
     const gainRunId = params.gainRunId ?? null;
@@ -1889,7 +1889,7 @@ export const findingScoreService = defineService(
         ...scope,
         gainRunId,
         limit: params.limit,
-        offset: (params.page - 1) * params.limit,
+        offset: params.offset ?? (params.page - 1) * params.limit,
         sortBy: params.sortBy,
         sortDesc: params.sortDesc,
       }),
