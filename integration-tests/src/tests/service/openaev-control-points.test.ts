@@ -235,13 +235,58 @@ describe('OpenAEV control points', () => {
     expect(await defaultRule()).toBeDefined();
   });
 
+  it('gives a new tenant the enabled default misconfiguration rules, a failed handshake counting against nothing', async () => {
+    const rules = (await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'misconfiguration');
+    expect(rules.map(({ misconfigurationKind, capabilityExternalId, enabled, isDefault }) => ({ misconfigurationKind, capabilityExternalId, enabled, isDefault }))
+      .sort((one, other) => one.misconfigurationKind!.localeCompare(other.misconfigurationKind!))).toEqual([
+      { misconfigurationKind: 'ca_on_p256', capabilityExternalId: 'PKI', enabled: true, isDefault: true },
+      { misconfigurationKind: 'key_below_transition_floor', capabilityExternalId: 'PKI', enabled: true, isDefault: true },
+      { misconfigurationKind: 'legacy_protocol', capabilityExternalId: 'TLS', enabled: true, isDefault: true },
+      { misconfigurationKind: 'no_hybrid_key_exchange', capabilityExternalId: 'TLS-PQC', enabled: true, isDefault: true },
+      { misconfigurationKind: 'no_tls13', capabilityExternalId: 'TLS', enabled: true, isDefault: true },
+    ]);
+    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toHaveLength(5);
+  });
+
+  it('passes an asset with no hybrid key exchange from the next sync once its rule is disabled, and fails it again once enabled', async () => {
+    await sync();
+    const rule = (await admin().controlPoints.listMeasurementRules()).find((candidate) => candidate.misconfigurationKind === 'no_hybrid_key_exchange')!;
+    const input = { name: rule.name, capabilityId: rule.capabilityId, check: 'tls-pqc' as const, kind: 'no_hybrid_key_exchange' as const };
+
+    await admin().controlPoints.updateMisconfigurationRule(rule.id, { ...input, enabled: false });
+    await sync();
+    expect(await counted()).toEqual({ passed: 3, failed: 0, inScope: 3 });
+
+    await admin().controlPoints.updateMisconfigurationRule(rule.id, { ...input, enabled: true });
+    await sync();
+    expect(await counted()).toEqual({ passed: 2, failed: 1, inScope: 3 });
+  });
+
+  it('counts a kind against any control once, keeps the default rules and refuses a rule of another type', async () => {
+    const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS'));
+    const input = { name: 'Weak certificates', capabilityId: traffic, enabled: true, check: 'tls-pqc' as const, kind: 'weak_certificate' as const };
+
+    const { id } = await admin().controlPoints.createMisconfigurationRule(input);
+    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toContainEqual(expect.objectContaining({ kind: 'weak_certificate', capabilityExternalId: 'TLS' }));
+    await expect(admin().controlPoints.createMisconfigurationRule({ ...input, name: 'Again' })).rejects.toThrow(MeasurementRuleRefusedError);
+    await expect(admin().controlPoints.updateMeasurementRule(id, ruleInput({ tag: 'post-quantum' }))).rejects.toThrow(MeasurementRuleRefusedError);
+
+    const defaults = (await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.isDefault).map((rule) => rule.id);
+    await admin().controlPoints.deleteMeasurementRules([id, ...defaults]);
+    const left = await admin().controlPoints.listMeasurementRules();
+    expect(left.map((rule) => rule.id).sort()).toEqual([...defaults].sort());
+  });
+
   it('keeps a tenant\'s control points out of another tenant\'s reach, its connector included', async () => {
     await sync();
     const controlPointId = await weeklyCheckId();
     const other = services.withOrigin((await createTenantWithAdmin(services)).origin).controlPoints;
 
     expect(await other.getControlPointsOfCapability(layerId)).toEqual([]);
-    expect(await other.listMeasurementRules()).toEqual([expect.objectContaining({ isDefault: true })]);
+    const otherRules = await other.listMeasurementRules();
+    expect(otherRules).toHaveLength(6);
+    expect(otherRules.every((rule) => rule.isDefault)).toBe(true);
+    expect(otherRules.map((rule) => rule.id)).not.toContain((await defaultRule()).id);
     expect(await other.listLiveControlPointScenarios({ connectorId, openaevTenantId: 'oaev-tenant' })).toEqual([]);
     await expect(other.attachControlPoint({ controlPointId, capabilityId: layerId })).rejects.toThrow(ControlPointNotFoundError);
     await expect(other.detachControlPoint({ controlPointId, capabilityId: layerId })).rejects.toThrow(ControlPointNotFoundError);
