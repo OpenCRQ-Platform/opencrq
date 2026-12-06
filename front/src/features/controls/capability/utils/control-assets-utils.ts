@@ -25,11 +25,13 @@ export const controlAssetCounts = (assets: ReadonlyArray<FilteredAsset>): Record
 };
 
 export const filterControlAssets = <Asset extends FilteredAsset>(assets: ReadonlyArray<Asset>, filter: ControlAssetFilter): Array<Asset> => {
-  switch (filter) {
-    case 'all': return [...assets];
-    case 'to_complete': return assets.filter((asset) => asset.toComplete !== null);
-    default: return assets.filter((asset) => asset.verdict === filter);
+  if (filter === 'all') {
+    return [...assets];
   }
+  if (filter === 'to_complete') {
+    return assets.filter((asset) => asset.toComplete !== null);
+  }
+  return assets.filter((asset) => asset.verdict === filter);
 };
 
 /** The filters in the order they read, the assets to act on first among the verdicts. */

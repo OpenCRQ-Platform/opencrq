@@ -43,11 +43,10 @@ const verdictLabel = (verdict: ControlAssetVerdict): string => {
 };
 
 const filterLabel = (filter: ControlAssetFilter): string => {
-  switch (filter) {
-    case 'all': return t({ message: 'All', context: 'control asset verdict filter' });
-    case 'to_complete': return t({ message: 'To complete', context: 'control asset filter' });
-    default: return verdictLabel(filter);
+  if (filter === 'all') {
+    return t({ message: 'All', context: 'control asset verdict filter' });
   }
+  return filter === 'to_complete' ? t({ message: 'To complete', context: 'control asset filter' }) : verdictLabel(filter);
 };
 
 const COMPLETE_ACTION_ICON = { link: 'link-2', role: 'tag', exposure: 'earth' } as const;
