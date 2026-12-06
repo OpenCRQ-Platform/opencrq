@@ -197,7 +197,7 @@ describe('control layers', () => {
   it('should name a layer with its control where it stands beside other controls', async () => {
     const postures = await crqIndicatorsRepository.findCapabilityPosturesByExternalIds(repositoryContextOf(db, origin), ['DIT-PQC', 'DIT'], tenantId, organizationId);
 
-    expect(postures.map((posture) => posture.name).sort()).toEqual(['Data in Transit Encryption', 'DIT · Post-Quantum Key Exchange']);
+    expect(postures.map((posture) => posture.name).sort()).toEqual(['DIT · Post-Quantum Key Exchange', 'Data in Transit Encryption']);
     const reviewed = await budgetReviewsRepository.findCapabilities(repositoryContextOf(db, origin), [FORMER_POST_QUANTUM_ROW, BACKUP_LAYER_ROW]);
     expect(reviewed.map((capability) => capability.name).sort()).toEqual(['DAR · Post-Quantum Key Protection', 'DIT · Post-Quantum Key Exchange']);
   });

@@ -1,9 +1,6 @@
--- Encryption becomes two controls, each with its post-quantum layer, on the rows they had: TLS becomes
--- DIT, TLS-PQC DIT-PQC, KMS DAR, and BKP-PQC, a layer of BKP, becomes DAR-PQC, a layer of DAR. Every
--- declaration, scope override, plan move and measurement rule follows its row. Each tenant that declared
--- the backup layer gets one event on DAR-PQC saying its level was carried over under its new control.
--- The rename of BKP-PQC comes last and marks the step done. A database the catalogue never seeded has
--- none of these rows, and its seed writes the new ones directly.
+-- The encryption controls are renamed on the rows they had, so every declaration, scope override, plan
+-- move and measurement rule follows without being moved. The rename of BKP-PQC comes last and marks the
+-- step done. A database the catalogue never seeded has none of these rows.
 DO $$
 DECLARE
   transit CONSTANT uuid := 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a';
