@@ -13,7 +13,6 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useConfirmationDialog } from '../../../hooks';
-import { useHasManageSecurity } from '../../../hooks/utils/use-has-manage-security';
 import { useTRPC } from '../../../lib';
 import { OneLineChips } from '../../asset-dependencies/components/one-line-chips';
 import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
@@ -34,7 +33,8 @@ type Editor = { rule: MeasurementRule | null } | null;
 /** Read by every member, while only a holder of the right to manage security creates, edits, enables or deletes a rule. */
 export const MeasurementRulesDataTable: FunctionComponent = () => {
   const trpc = useTRPC();
-  const canEdit = useHasManageSecurity();
+  const { data: hasManageSecurity } = useQuery(trpc.capabilities.hasManageSecurity.queryOptions());
+  const canEdit = hasManageSecurity === true;
   const { data: rules, isLoading } = useQuery(trpc.measurementRules.listMeasurementRules.queryOptions());
   const { data: options } = useQuery(trpc.measurementRules.getMeasurementRuleOptions.queryOptions());
   const [editor, setEditor] = useState<Editor>(null);
@@ -138,7 +138,8 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       enableHiding: false,
       enableResizing: false,
       cell: ({ row }: { row: { original: MeasurementRule } }): ReactElement => (
-        <div className="flex items-center justify-end">
+        // The menu renders in a portal, whose clicks still bubble to the row and would open the editor.
+        <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
           <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => setEditor({ rule: row.original })}>
               {t`Edit`}
@@ -164,7 +165,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   return (
     <DetailPageLayout title={t`Measurement Rules`}>
       <Text variant="content-compact" className="text-default-secondary">{intro}</Text>
-      {!canEdit && (
+      {hasManageSecurity === false && (
         <Text variant="content-compact" className="text-default-secondary">
           <Trans>You can read these rules. Changing them takes the right to manage security.</Trans>
         </Text>

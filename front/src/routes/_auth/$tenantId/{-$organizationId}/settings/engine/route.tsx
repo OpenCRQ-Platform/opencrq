@@ -3,13 +3,12 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, Outlet, redirect } from '@tanstack/react-router';
 import { NavToolbarMenu } from '../../../../../../components/layout';
 import { GapIcon } from '../../../../../../components/ui/gap-icon';
-import { useHasManageSecurity } from '../../../../../../hooks/utils/use-has-manage-security';
 import { trpcClient } from '../../../../../../lib';
 
 const MEASUREMENT_RULES_PATH = /\/settings\/engine\/measurement-rules\/?$/;
 
 const EngineSettingsLayout = () => {
-  const hasManageSecurity = useHasManageSecurity();
+  const { hasManageSecurity } = Route.useRouteContext();
   const measurementRules = {
     linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/settings/engine', to: 'measurement-rules' }),
     label: t`Measurement Rules`,
@@ -34,9 +33,11 @@ const EngineSettingsLayout = () => {
 /** A member without MANAGE_SECURITY reads the measurement rules only, the rest of the engine settings being refused to them. */
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/engine')({
   beforeLoad: async ({ params, location }) => {
-    if (!MEASUREMENT_RULES_PATH.test(location.pathname) && !await trpcClient.capabilities.hasManageSecurity.query()) {
+    const hasManageSecurity = await trpcClient.capabilities.hasManageSecurity.query();
+    if (!hasManageSecurity && !MEASUREMENT_RULES_PATH.test(location.pathname)) {
       throw redirect({ to: '/$tenantId/{-$organizationId}/settings/engine/measurement-rules', params: { tenantId: params.tenantId, organizationId: params.organizationId } });
     }
+    return { hasManageSecurity };
   },
   loader: () => ({ crumb: t`Engine` }),
   component: EngineSettingsLayout,
