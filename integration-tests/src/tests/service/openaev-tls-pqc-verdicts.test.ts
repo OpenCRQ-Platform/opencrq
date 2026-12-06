@@ -158,6 +158,9 @@ describe('OpenAEV tls-pqc verdicts', () => {
       openaevTenantId: 'oaev-tenant',
       openaevAssetIsEndpoint: true,
       injectGone: false,
+      openaevScenarioId: null,
+      controlPoint: null,
+      misconfigurationKinds: [],
     });
   });
 

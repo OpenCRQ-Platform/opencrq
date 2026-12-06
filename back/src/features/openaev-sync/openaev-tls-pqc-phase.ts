@@ -13,6 +13,7 @@ import {
   candidateAssetsOf,
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
+  tlsPqcDefectKindsOf,
   tlsPqcScope,
   tlsPqcVerdictOf,
   toTlsPqcInjectRun,
@@ -211,6 +212,7 @@ const tlsPqcVerdictsOf = (params: {
       simulationId: run.simulationId,
       openaevScenarioId: run.simulationId === null ? null : scenarioOfSimulation.get(run.simulationId) ?? null,
       checkedAt: run.finishedAt,
+      misconfigurationKinds: tlsPqcDefectKindsOf(run, openaevAssetId),
       ...tlsPqcVerdictOf(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? [], countedKinds),
     }];
   }));

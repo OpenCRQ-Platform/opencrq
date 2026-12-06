@@ -292,6 +292,11 @@ const isUntestedTrace = (trace: OpenaevExecutionTrace): boolean => {
   return isSkippedTrace(trace) || !(status === WARNING_TRACE_STATUS || status === INFO_TRACE_STATUS || EXECUTED_TRACE_STATUSES.has(status));
 };
 
+/** The kind of each defect the run reported on one OpenAEV asset, a kind found on two ports twice. */
+export const tlsPqcDefectKindsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Array<MisconfigurationKind> => run.findings
+  .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
+  .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
+
 export interface TlsPqcAssetVerdict {
   verdict: CheckVerdict,
   source: CheckVerdictSource,
@@ -315,9 +320,7 @@ export const tlsPqcVerdictOf = (
   traces: ReadonlyArray<OpenaevExecutionTrace>,
   countedKinds: ReadonlySet<MisconfigurationKind>,
 ): TlsPqcAssetVerdict => {
-  const kinds = run.findings
-    .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
-    .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
+  const kinds = tlsPqcDefectKindsOf(run, openaevAssetId);
   const untested = traces.some(isUntestedTrace);
   const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
   if (kinds.some((kind) => countedKinds.has(kind))) {

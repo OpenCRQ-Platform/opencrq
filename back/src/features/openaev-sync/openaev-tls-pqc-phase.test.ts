@@ -328,10 +328,11 @@ describe('the verdicts of syncTlsPqcChecks', () => {
         simulationId: 'simulation-1',
         openaevScenarioId: 'scenario-1',
         checkedAt: new Date('2026-12-04T10:00:00Z'),
+        misconfigurationKinds: ['no_hybrid_key_exchange'],
         verdict: 'failed',
         source: 'deduction',
       },
-      expect.objectContaining({ supportingAssetId: 'sa-b', verdict: 'passed', source: 'deduction' }),
+      expect.objectContaining({ supportingAssetId: 'sa-b', verdict: 'passed', source: 'deduction', misconfigurationKinds: [] }),
     ]));
     expect(recorded()).toHaveLength(2);
   });

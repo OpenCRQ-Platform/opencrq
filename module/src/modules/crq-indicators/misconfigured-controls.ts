@@ -9,7 +9,8 @@ export interface MisconfigurableControl {
   readonly misconfigured?: TestedResult,
 }
 
-const protectedFamilies = (capabilityExternalId: string): ReadonlyArray<AssetCategory> =>
+/** The asset families a control or layer protects: a misconfiguration on any other is none of its. */
+export const protectedFamilies = (capabilityExternalId: string): ReadonlyArray<AssetCategory> =>
   (CONTROL_FAMILY_PROTECTION as Readonly<Record<string, ReadonlyArray<AssetCategory>>>)[capabilityExternalId] ?? [];
 
 /**

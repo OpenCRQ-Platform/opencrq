@@ -1,21 +1,27 @@
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
+import type { MisconfigurationKind } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { FunctionComponent, ReactElement, ReactNode } from 'react';
+import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { CheckVerdictTest } from '../../../utils';
+import type { CheckVerdictTestOrigin } from './check-verdict-source';
 import { CardField, InfoField, InfoTooltip, MetricInfo, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
-import { checkVerdictTestLink, formatDate } from '../../../utils';
+import { checkVerdictTestLink, formatDate, openaevLink } from '../../../utils';
+import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { checkVerdictTestedByLabel, ExternalLink, MisconfigurationCount } from './check-verdict-source';
 
 type TlsPqcVerdict = 'passed' | 'failed' | 'skipped';
 type TlsPqcVerdictSource = 'trace' | 'deduction';
 
-export interface TlsPqcVerdictReading extends CheckVerdictTest {
+export interface TlsPqcVerdictReading extends CheckVerdictTest, CheckVerdictTestOrigin {
   verdict: TlsPqcVerdict,
   source: TlsPqcVerdictSource,
   checkedAt: string,
+  /** Null when the run was read before its misconfigurations were kept. */
+  misconfigurationKinds: Array<MisconfigurationKind> | null,
 }
 
 export const TLS_PQC_VERDICT_SEVERITY: Record<TlsPqcVerdict, ChipSeverity> = {
@@ -38,13 +44,6 @@ export const tlsPqcSourceLabel = (source: TlsPqcVerdictSource): string => {
     case 'deduction': return t`Deduced from the check's targets and findings`;
   }
 };
-
-const ExternalLink: FunctionComponent<{ href: string, children: ReactNode }> = ({ href, children }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 hover:underline">
-    {children}
-    <Icon name="external-link" size={16} />
-  </a>
-);
 
 /**
  * A test with no link to open (OpenAEV not configured): a named state, never the raw test id, which
@@ -70,15 +69,30 @@ const TlsPqcTestLink: FunctionComponent<{ reading: TlsPqcVerdictReading, openaev
   );
 };
 
+/** The asset's own page in OpenAEV, which OpenAEV serves for an endpoint only. */
+const OpenaevEndpointField: FunctionComponent<{ reading: TlsPqcVerdictReading, openaevUrl: string | null }> = ({ reading, openaevUrl }) => {
+  const href = reading.openaevAssetIsEndpoint
+    ? openaevLink(openaevUrl, reading.openaevTenantId, { kind: 'endpoint', assetId: reading.openaevAssetId })
+    : null;
+  return href === null ? null : (
+    <CardField title={t`Asset in OpenAEV`}>
+      <ExternalLink href={href}><Trans>Open the endpoint in OpenAEV</Trans></ExternalLink>
+    </CardField>
+  );
+};
+
 type HistoryRow = TlsPqcVerdictReading & { id: string };
 
 /**
- * The column widths of the History table. It sits in the asset's half-width card (365 px at a
- * 1080 px screen), laid out fixed (`DataPageLayout` `fixedColumnWidths`), so the widths add up to
- * it and it never scrolls sideways (Design standards s.3). The source of a verdict is in the
- * question mark beside its chip, as on the third party's endpoints.
+ * The column widths of the History table, laid out fixed (`DataPageLayout` `fixedColumnWidths`) and
+ * adding up to the card's width on the narrowest screen it spans, so it never scrolls sideways
+ * (Design standards s.3). The source of a verdict is in the question mark beside its chip, as on
+ * the third party's endpoints.
  */
-const HISTORY_COLUMN_SIZES = { checkedAt: 120, verdict: 124, test: 120 } as const;
+const HISTORY_COLUMN_SIZES = { checkedAt: 120, verdict: 130, testedBy: 220, misconfigurations: 150, test: 150 } as const;
+
+const misconfigurationLabels = (kinds: ReadonlyArray<MisconfigurationKind> | null): Array<string> | null =>
+  (kinds === null ? null : kinds.map(misconfigurationKindLabel));
 
 const historyColumns = (openaevUrl: string | null): Array<ColumnDefWithOptionsHeader<HistoryRow, unknown>> => [
   {
@@ -99,6 +113,18 @@ const historyColumns = (openaevUrl: string | null): Array<ColumnDefWithOptionsHe
     ),
   },
   {
+    id: 'testedBy',
+    header: t`Tested by`,
+    size: HISTORY_COLUMN_SIZES.testedBy,
+    cell: ({ row }): ReactElement => <span className="block min-w-0 truncate">{checkVerdictTestedByLabel(row.original)}</span>,
+  },
+  {
+    id: 'misconfigurations',
+    header: t`Misconfigurations`,
+    size: HISTORY_COLUMN_SIZES.misconfigurations,
+    cell: ({ row }): ReactElement => <MisconfigurationCount labels={misconfigurationLabels(row.original.misconfigurationKinds)} />,
+  },
+  {
     id: 'test',
     header: t`Test`,
     size: HISTORY_COLUMN_SIZES.test,
@@ -112,9 +138,9 @@ const historyColumns = (openaevUrl: string | null): Array<ColumnDefWithOptionsHe
   },
 ];
 
-/** The verdicts of the check on the asset, most recent first, one row per test. */
+/** Every run of the check that reached the asset, most recent first. */
 const TlsPqcVerdictHistory: FunctionComponent<{ history: ReadonlyArray<TlsPqcVerdictReading>, openaevUrl: string | null }> = ({ history, openaevUrl }) => (
-  <div className="col-span-2 flex flex-col gap-2">
+  <div className="col-span-full flex flex-col gap-2">
     <Text as="h3" variant="title-xs"><Trans>History</Trans></Text>
     <DataPageLayout
       data={history.map((entry) => ({ ...entry, id: `${entry.injectId}:${entry.checkedAt}` }))}
@@ -129,8 +155,9 @@ const TlsPqcVerdictHistory: FunctionComponent<{ history: ReadonlyArray<TlsPqcVer
 );
 
 /**
- * The asset's latest verdict of OpenAEV's post-quantum TLS check and the test it comes from, above its
- * most recent verdicts when `history` is given. `openaevUrl` is null while OpenAEV is not configured.
+ * The asset's latest verdict of OpenAEV's post-quantum TLS check, the test it comes from and the
+ * asset in OpenAEV, above every run that reached it when `history` is given. `openaevUrl` is null
+ * while OpenAEV is not configured.
  */
 export const TlsPqcVerdictCard: FunctionComponent<{
   reading: TlsPqcVerdictReading,
@@ -149,16 +176,18 @@ export const TlsPqcVerdictCard: FunctionComponent<{
           />
         </span>
       )}
-      contentClassName="grid grid-cols-2"
+      contentClassName="grid grid-cols-2 md:grid-cols-3"
     >
       <CardField title={t`Verdict`}>
         <Chip severity={TLS_PQC_VERDICT_SEVERITY[reading.verdict]} label={tlsPqcVerdictLabel(reading.verdict)} />
       </CardField>
       <InfoField title={t`Checked on`} value={formatDate(reading.checkedAt)} />
+      <InfoField title={t`Tested by`} value={checkVerdictTestedByLabel(reading)} />
       <InfoField title={t`Source`} value={tlsPqcSourceLabel(reading.source)} />
       <CardField title={t`Test`}>
         <TlsPqcTestLink reading={reading} openaevUrl={openaevUrl} />
       </CardField>
+      <OpenaevEndpointField reading={reading} openaevUrl={openaevUrl} />
       {history !== undefined && history.length > 0 && <TlsPqcVerdictHistory history={history} openaevUrl={openaevUrl} />}
     </SectionCard>
   </TooltipHintProvider>

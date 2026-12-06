@@ -67,9 +67,12 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       supportingAssetId: openaevCheckVerdicts.supportingAssetId,
       verdict: openaevCheckVerdicts.verdict,
       source: openaevCheckVerdicts.source,
+      misconfigurationKinds: openaevCheckVerdicts.misconfigurationKinds,
     }).from(openaevCheckVerdicts).where(eq(openaevCheckVerdicts.tenantId, tenantId));
     const count = (predicate: (row: typeof verdicts[number]) => boolean) => verdicts.filter(predicate).length;
     expect(verdicts).toHaveLength(13);
+    expect(count((row) => row.misconfigurationKinds === null)).toBe(0);
+    expect(count((row) => row.verdict === 'failed' && (row.misconfigurationKinds ?? []).includes('no_hybrid_key_exchange'))).toBe(6);
     expect(new Set(verdicts.map((row) => row.supportingAssetId)).size).toBe(10);
     expect(count((row) => row.verdict === 'skipped')).toBe(1);
     expect(count((row) => row.source === 'deduction')).toBe(1);

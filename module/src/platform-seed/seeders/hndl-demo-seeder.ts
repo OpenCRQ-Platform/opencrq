@@ -228,6 +228,7 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
     verdict: check.verdict,
     source: check.source,
+    misconfigurationKinds: [...new Set(check.defects.map((defect) => defect.kind))].sort(),
     checkedAt: waveAt(check.wave),
     updatedAt: waveAt(check.wave),
   })));

@@ -335,6 +335,13 @@
       "when": 1797116067535,
       "tag": "0047_encryption_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797116340222,
+      "tag": "0048_check_verdict_misconfiguration_kinds",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -1,7 +1,7 @@
 import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Link, linkOptions } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { LifelineGuide } from '../hooks/use-lifeline-guide';
@@ -39,7 +39,8 @@ export const CapabilityAssessmentSection: FunctionComponent<CapabilityAssessment
               capability={capability}
               provenanceAction={(
                 <Link
-                  {...linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'events' })}
+                  from="/$tenantId/{-$organizationId}/controls/$controlId"
+                  to="events"
                   className="text-filigran-brand-primary hover:underline"
                 >
                   <Text as="span" variant="content-compact"><Trans>View events</Trans></Text>

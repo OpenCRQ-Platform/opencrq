@@ -3,6 +3,7 @@ import {
   BORROWED_FREQUENCY_REASONS,
   CHECK_VERDICT_SOURCES,
   CHECK_VERDICTS,
+  CONTROL_ASSET_VERDICTS,
   COVERAGE_BUCKETS,
   crqControlWhatIfResults,
   crqIndicatorGroupScores,
@@ -401,6 +402,35 @@ const MeasuredControlTestsSchema = z.object({
   reach: z.number(),
 });
 
+// An asset a control's measure covers, with the test behind its verdict, null while none reached it.
+const ControlAssetSchema = z.object({
+  supportingAssetId: z.uuid(),
+  name: z.string().nullable(),
+  derivedName: z.string().nullable(),
+  verdict: z.enum(CONTROL_ASSET_VERDICTS),
+  test: z.object({
+    verdict: z.enum(CHECK_VERDICTS),
+    source: z.enum(CHECK_VERDICT_SOURCES),
+    checkedAt: z.date(),
+    injectId: z.string(),
+    simulationId: z.string().nullable(),
+    openaevScenarioId: z.string().nullable(),
+    openaevAssetId: z.string(),
+    openaevTenantId: z.string().nullable(),
+    openaevAssetIsEndpoint: z.boolean(),
+    injectGone: z.boolean(),
+    controlPoint: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  }).nullable(),
+  misconfigurations: z.array(z.object({
+    check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+    kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+    port: z.number().int().nullable(),
+    capabilityExternalId: z.string(),
+  })),
+  scenarios: z.array(z.object({ id: z.uuid(), name: z.string(), organizationId: z.uuid() })),
+  openaevEndpoint: z.object({ assetId: z.string(), openaevTenantId: z.string() }).nullable(),
+});
+
 const DecryptionArrivalReadingsSchema = z.object({ middle: z.number(), pessimistic: z.number(), optimistic: z.number() });
 
 const ScenarioRetentionWhatIfSchema = z.object({
@@ -561,6 +591,21 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(MeasuredControlTestsSchema.nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getMeasuredControlTests(input.capabilityExternalId)),
+  // bounded-by: the assets OpenAEV's checks reached and those carrying a harvest scenario's data, a tenant's measured estate
+  getControlAssets: procedure
+    .input(z.object({ capabilityId: z.uuid(), organizationId: z.uuid().optional() }))
+    .output(z.object({
+      measured: z.boolean(),
+      measuredValidityDays: z.number().int().nullable(),
+      assets: z.array(ControlAssetSchema),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const assets = await services.withOrigin(origin).crqIndicators.getControlAssets(input.capabilityId, input.organizationId ?? null);
+      if (assets === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return assets;
+    }),
   getScenarioRetentionWhatIf: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(ScenarioRetentionWhatIfSchema.nullable())
