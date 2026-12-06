@@ -16,13 +16,18 @@ import {
   DISMISSAL_TYPE_VALUES,
   EVIDENCE_HEALTH_STATES,
   EVIDENCE_HISTORY_ORIGINS,
+  leverRank,
+  MISCONFIGURATION_KIND_VALUES,
   organizations,
+  pageOfFixes,
   PLAYED_INITIAL_ACCESS_TECHNIQUES,
   riskScenarios,
   SCENARIO_ENTRY_PATHS,
+  SCENARIO_FINDING_OPERATOR_FILTERS,
   SCENARIO_FINDING_SEVERITY_FILTERS,
   SCENARIO_FINDING_SORT_KEYS,
   SCENARIO_FINDING_STATE_FILTERS,
+  SCENARIO_FINDING_TYPE_FILTERS,
   SCENARIO_FRAMINGS,
   SCENARIO_INPUT_KINDS,
   SCENARIO_PROPOSALS,
@@ -34,7 +39,6 @@ import {
   STRENGTH_RUNGS,
   SUPPORT_TO_PRIMARY_LINK_ROLES,
   THREAT_ENTITY_TYPES,
-  UNIQUE_FINDING_SORT_KEYS,
 } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
@@ -44,8 +48,8 @@ import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { resolveMappedOrganizationId } from '../estate';
-import { pagedInput, pagedOutput } from '../pagination';
-import { UniqueFindingRowSchema } from '../unique-finding-row';
+import { FailingFixLeverSchema } from '../failing-fix-lever';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pagedInput, pagedOutput } from '../pagination';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 import { createLogger } from '../../../utils/logger';
 import { RiskToleranceSchema } from '../risk-tolerance';
@@ -308,8 +312,14 @@ const RiskScenarioFindingSchema = createSelectSchema(assetEvidence).pick({
 }).extend({
   supportingAssetName: z.string().nullable(),
   supportingAssetDerivedName: z.string().nullable(),
-  cveId: z.string(),
+  findingType: z.enum(['vulnerability', 'misconfiguration']),
+  // Null on a misconfiguration, which names its defect and port instead.
+  cveId: z.string().nullable(),
   cveTitle: z.string().nullable(),
+  misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+  misconfigurationPort: z.number().int().nullable(),
+  // Empty for an asset of the tenant's own.
+  thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
   cvss: z.number().nullable(),
   epss: z.number().nullable(),
   kev: z.boolean(),
@@ -322,8 +332,9 @@ const RiskScenarioFindingSchema = createSelectSchema(assetEvidence).pick({
   firstPath: RiskScenarioFindingPathSchema.nullable(),
   pathCount: z.number().int(),
   exploitedBy: z.array(RiskScenarioFindingExploitedBySchema),
-  // Null together until the finding's first score lands: they are read from its projection row, and
-  // an empty `sources` would read as a finding no connector reports.
+  // On a vulnerability, null together until the finding's first score lands: they are read from its
+  // projection row, and an empty `sources` would read as a finding no connector reports. A
+  // misconfiguration, never scored, carries its own.
   score: z.number().nullable(),
   band: z.enum(SEVERITY_BANDS).nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES).nullable(),
@@ -332,27 +343,35 @@ const RiskScenarioFindingSchema = createSelectSchema(assetEvidence).pick({
   firstSeenAt: z.date().nullable(),
 });
 
-const ScenarioUniqueCveSchema = UniqueFindingRowSchema.pick({
-  key: true,
-  cveId: true,
-  cveTitle: true,
-  knownExploited: true,
-  epss: true,
-  score: true,
-  band: true,
-  worstScore: true,
-  worstBand: true,
-  pendingVector: true,
-  nvdRecordMissing: true,
-  affectedAssetCount: true,
-  sources: true,
-  firstSeenAt: true,
-}).extend({ gain: CveGainSchema });
+const ScenarioFixSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('vulnerability'),
+    key: z.string(),
+    cveId: z.string(),
+    cveTitle: z.string().nullable(),
+    gain: CveGainSchema,
+    affectedAssets: z.number().int(),
+  }),
+  z.object({
+    kind: z.literal('misconfiguration'),
+    key: z.string(),
+    // The control whose page lists the measured control or layer.
+    controlId: z.uuid(),
+    controlName: z.string(),
+    // The third party to ask, null for the tenant's own assets.
+    thirdParty: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    gain: FailingFixLeverSchema,
+    affectedAssets: z.number().int(),
+    olderThanHeadline: z.boolean(),
+  }),
+]);
 
-const ScenarioUniqueCvesSchema = pagedOutput(ScenarioUniqueCveSchema).extend({
+const ScenarioFixesSchema = pagedOutput(ScenarioFixSchema).extend({
   // The latest run's mean annual loss, which a gain reads as a share of.
   baselineAle: z.number().nullable(),
   mixturePending: z.boolean(),
+  // Whether the scenario has fixes besides its CVEs, which a third party may be the one to make.
+  withLevers: z.boolean(),
 });
 
 const normalizeCveId = (cveId: string) => cveId.trim().toUpperCase();
@@ -361,7 +380,8 @@ type ScopedServices = Pick<
   ReturnType<ReturnType<typeof createServices<typeof allServiceDefinitions>>['withOrigin']>,
   'riskScenarios' | 'organizations' | 'threatAnalyses' | 'findingScore'
 >;
-type ScenarioFindingRow = Awaited<ReturnType<ScopedServices['riskScenarios']['listFindingsForRiskScenario']>>['items'][number];
+type ListedFindingRow = Awaited<ReturnType<ScopedServices['riskScenarios']['listFindingsForRiskScenario']>>['items'][number];
+type ScenarioFindingRow = Omit<ListedFindingRow, 'assetCategoryId'> & { assetCategoryId: ListedFindingRow['assetCategoryId'] | null };
 
 /**
  * A scenario taking the access to the traffic as given counts captures, not the campaigns the
@@ -403,7 +423,7 @@ const withScoreAndThreats = async (
   }
 
   const cveTargets = await scoped.threatAnalyses.getAnalysesTargetingCves(
-    [...new Set(findings.map((finding) => normalizeCveId(finding.cveId)))],
+    [...new Set(findings.flatMap((finding) => (finding.cveId === null ? [] : [normalizeCveId(finding.cveId)])))],
   );
 
   const exploitedByCve = new Map<string, Array<z.infer<typeof RiskScenarioFindingExploitedBySchema>>>();
@@ -444,17 +464,20 @@ const withScoreAndThreats = async (
   const scored = await scoped.findingScore.getScoredFindingsByEvidenceIds(findings.map((finding) => finding.id));
   const scoredById = new Map(scored.map((row) => [row.evidenceId, row]));
 
-  return findings.map((finding) => {
+  return findings.map(({ misconfigurationSources, evaluatedAt, assetCategoryId, ...finding }) => {
     const score = scoredById.get(finding.id);
+    const own = misconfigurationSources === null
+      ? null
+      : { assetCategoryId, sources: misconfigurationSources, lastEvaluatedAt: evaluatedAt, firstSeenAt: finding.createdAt };
     return {
       ...finding,
-      exploitedBy: exploitedByCve.get(normalizeCveId(finding.cveId)) ?? [],
+      exploitedBy: finding.cveId === null ? [] : exploitedByCve.get(normalizeCveId(finding.cveId)) ?? [],
       score: score?.score ?? null,
       band: score?.band ?? null,
-      assetCategoryId: score?.assetCategoryId ?? null,
-      sources: score?.sources ?? null,
-      lastEvaluatedAt: score?.lastEvaluatedAt ?? null,
-      firstSeenAt: score?.firstSeenAt ?? null,
+      assetCategoryId: score?.assetCategoryId ?? own?.assetCategoryId ?? null,
+      sources: score?.sources ?? own?.sources ?? null,
+      lastEvaluatedAt: score?.lastEvaluatedAt ?? own?.lastEvaluatedAt ?? null,
+      firstSeenAt: score?.firstSeenAt ?? own?.firstSeenAt ?? null,
     };
   });
 };
@@ -717,53 +740,105 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
       riskScenarioId: z.uuid(),
       state: z.enum(SCENARIO_FINDING_STATE_FILTERS).default('applicable'),
       severity: z.enum(SCENARIO_FINDING_SEVERITY_FILTERS).default('all'),
+      type: z.enum(SCENARIO_FINDING_TYPE_FILTERS).default('all'),
+      operatedBy: z.enum(SCENARIO_FINDING_OPERATOR_FILTERS).default('all'),
     }))
-    .output(pagedOutput(RiskScenarioFindingSchema).extend({ summary: ScenarioFindingsSummarySchema }))
+    .output(pagedOutput(RiskScenarioFindingSchema).extend({
+      summary: ScenarioFindingsSummarySchema,
+      // Whether a third party operates one of the assets the scenario reaches, whatever the filters.
+      reachesThirdPartyAsset: z.boolean(),
+    }))
     .query(async ({ input: { riskScenarioId, ...query }, ctx: { services, origin } }) => {
       const scoped = services.withOrigin(origin);
-      const { items, summary } = await scoped.riskScenarios.listFindingsForRiskScenario(riskScenarioId, query);
+      const { items, summary, reachesThirdPartyAsset } = await scoped.riskScenarios.listFindingsForRiskScenario(riskScenarioId, query);
       return {
         items: await withScoreAndThreats(scoped, riskScenarioId, items),
         total: summary.total,
         page: query.page,
         limit: query.limit,
         summary,
+        reachesThirdPartyAsset,
       };
     }),
-  listUniqueCvesForRiskScenario: procedure
-    .input(pagedInput(UNIQUE_FINDING_SORT_KEYS).extend({ riskScenarioId: z.uuid() }))
-    .output(ScenarioUniqueCvesSchema)
+  /**
+   * Every fix of the scenario ranked by what it removes from the annual loss, largest first: the CVEs of
+   * its risk scope, and for a harvest now, decrypt later scenario the failing assets of each measured
+   * control, the tenant's own and each third party's. The gains are separate what-ifs, never a sum.
+   */
+  listFixesForRiskScenario: procedure
+    .input(z.object({
+      riskScenarioId: z.uuid(),
+      page: z.number().int().min(1).default(1),
+      limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
+    }))
+    .output(ScenarioFixesSchema)
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       const scenario = await svc.riskScenarios.getRiskScenario(input.riskScenarioId);
       if (!scenario) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Risk scenario not found' });
       }
-      const mappedToOrganizationId = await resolveMappedOrganizationId(svc, scenario.organizationId);
-      const source = await svc.crqIndicators.getCveGainSource(input.riskScenarioId);
-      const requestedSort = input.sortBy ?? 'gain';
-      const page = await svc.findingScore.listUniqueFindings({
+      const [mappedToOrganizationId, source, levers] = await Promise.all([
+        resolveMappedOrganizationId(svc, scenario.organizationId),
+        svc.crqIndicators.getCveGainSource(input.riskScenarioId),
+        svc.crqIndicators.getScenarioFixLevers(input.riskScenarioId),
+      ]);
+      const { items, total } = await pageOfFixes(
+        (levers ?? []).map((lever) => ({ ...lever, rank: leverRank(lever.lever) })),
+        { offset: (input.page - 1) * input.limit, limit: input.limit },
+        async (offset, limit) => {
+          const page = await svc.findingScore.listUniqueFindings({
+            page: 1,
+            offset,
+            limit,
+            source: null,
+            mappedToOrganizationId,
+            sortBy: source.run === null ? 'score' : 'gain',
+            sortDesc: true,
+            cveOnly: true,
+            gainRunId: source.run?.id ?? null,
+          });
+          return {
+            rows: page.items.flatMap(({ cveId, cveRef, gainMean, gainP10, gainP90, ...item }) => (cveId === null ? [] : [{
+              ...item,
+              cveId,
+              rank: gainMean ?? null,
+              gain: cveGainState({
+                row: gainMean == null ? null : { mean: gainMean, p10: gainP10 ?? null, p90: gainP90 ?? null },
+                source: source.run,
+                pricedNow: cveRef != null && source.pricedNow.has(cveRef),
+              }),
+            }])),
+            total: page.total,
+          };
+        },
+      );
+      return {
+        items: items.map((fix): z.infer<typeof ScenarioFixSchema> => (fix.kind === 'cve'
+          ? {
+            kind: 'vulnerability',
+            key: fix.cve.key,
+            cveId: fix.cve.cveId,
+            cveTitle: fix.cve.cveTitle,
+            gain: fix.cve.gain,
+            affectedAssets: fix.cve.affectedAssetCount,
+          }
+          : {
+            kind: 'misconfiguration',
+            key: `control:${fix.lever.controlId}:${fix.lever.thirdParty?.id ?? 'own'}`,
+            controlId: fix.lever.controlId,
+            controlName: fix.lever.controlName,
+            thirdParty: fix.lever.thirdParty,
+            gain: fix.lever.lever,
+            affectedAssets: fix.lever.affectedAssets,
+            olderThanHeadline: fix.lever.olderThanHeadline,
+          })),
+        total,
         page: input.page,
         limit: input.limit,
-        source: null,
-        mappedToOrganizationId,
-        sortBy: requestedSort === 'gain' && source.run === null ? 'score' : requestedSort,
-        sortDesc: input.sortDesc,
-        cveOnly: true,
-        gainRunId: source.run?.id ?? null,
-      });
-      return {
-        ...page,
-        items: page.items.map(({ cveRef, gainMean, gainP10, gainP90, ...item }) => ({
-          ...item,
-          gain: cveGainState({
-            row: gainMean == null ? null : { mean: gainMean, p10: gainP10 ?? null, p90: gainP90 ?? null },
-            source: source.run,
-            pricedNow: cveRef != null && source.pricedNow.has(cveRef),
-          }),
-        })),
         baselineAle: source.baselineAle,
         mixturePending: source.mixturePending,
+        withLevers: levers !== null,
       };
     }),
   getFindingsSummaryForRiskScenario: procedure

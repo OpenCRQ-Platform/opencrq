@@ -37,8 +37,20 @@ export type { MeasurementRuleType } from './modules/control-points/constants';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';
 export type { DataSensitivityLifetime, RiskScenarioTemplate } from './modules/risk-scenarios/data-sensitivity-lifetime';
-export { SCENARIO_FINDING_SEVERITY_FILTERS, SCENARIO_FINDING_SORT_KEYS, SCENARIO_FINDING_STATE_FILTERS, SCENARIO_SUPPORTING_ASSET_SORT_KEYS } from './modules/risk-scenarios/scenario-lists';
-export type { ScenarioFindingSortKey, ScenarioSupportingAssetSortKey } from './modules/risk-scenarios/scenario-lists';
+export {
+  SCENARIO_FINDING_OPERATOR_FILTERS,
+  SCENARIO_FINDING_SEVERITY_FILTERS,
+  SCENARIO_FINDING_SORT_KEYS,
+  SCENARIO_FINDING_STATE_FILTERS,
+  SCENARIO_FINDING_TYPE_FILTERS,
+  SCENARIO_SUPPORTING_ASSET_SORT_KEYS,
+} from './modules/risk-scenarios/scenario-lists';
+export type {
+  ScenarioFindingOperatorFilter,
+  ScenarioFindingSortKey,
+  ScenarioFindingTypeFilter,
+  ScenarioSupportingAssetSortKey,
+} from './modules/risk-scenarios/scenario-lists';
 export { CLIENT_ERROR_REPORT_LIMITS } from './client-error-reports';
 export type { ClientErrorKind, ClientErrorReport } from './client-error-reports';
 export {

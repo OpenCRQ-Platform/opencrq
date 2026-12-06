@@ -915,7 +915,17 @@ Every failing asset has the same share, so the value of the
 data the asset carries breaks the tie, for the order only (`carriedDataValueOf`): the highest
 confidentiality need of the primary assets it transmits or stores, then their longest sensitivity
 lifetime (none reading as forever), then the harvest scenarios it counts in. Beside them it lists the
-third parties to ask, each with its failing endpoints and its "ask the third party" lever.
+third parties to ask, each with its failing endpoints and its "ask the third party" lever. The
+scenario's overview counts them.
+
+The Findings tab of a scenario reads them otherwise. Its findings list holds the misconfiguration
+findings on the assets the scenario reaches beside the CVE findings, unscored, each with the third
+parties operating its asset (`riskScenarios.listFindingsForRiskScenario`). Its "By fix" view ranks
+every fix by gain in one table (`riskScenarios.listFixesForRiskScenario`): the CVEs of the risk scope,
+and per measured control the tenant's failing carriers and each third party's failing endpoints, with
+the "fix every failing asset" or "ask the third party" lever (`crqIndicators.getScenarioFixLevers`).
+The levers, a handful, are placed among the CVEs a page reads without reading every CVE
+(`pageOfFixes`). The gains are separate what-ifs and never add up.
 
 **A shorter retention is read off the baseline, with no evaluation.** A world that a shorter lifetime
 still prices reads decrypted while sensitive under the run's lifetime too, and the decrypt-later step

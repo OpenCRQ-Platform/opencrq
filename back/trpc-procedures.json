@@ -9832,6 +9832,24 @@
               "low",
               "unscored"
             ]
+          },
+          "type": {
+            "default": "all",
+            "type": "string",
+            "enum": [
+              "all",
+              "vulnerability",
+              "misconfiguration"
+            ]
+          },
+          "operatedBy": {
+            "default": "all",
+            "type": "string",
+            "enum": [
+              "all",
+              "own",
+              "third-party"
+            ]
           }
         },
         "required": [
@@ -9840,11 +9858,16 @@
       }
     },
     {
-      "path": "riskScenarios.listUniqueCvesForRiskScenario",
+      "path": "riskScenarios.listFixesForRiskScenario",
       "type": "query",
       "input": {
         "type": "object",
         "properties": {
+          "riskScenarioId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
           "page": {
             "default": 1,
             "type": "integer",
@@ -9856,25 +9879,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500
-          },
-          "sortBy": {
-            "type": "string",
-            "enum": [
-              "gain",
-              "score",
-              "affectedAssets",
-              "name",
-              "age"
-            ]
-          },
-          "sortDesc": {
-            "default": true,
-            "type": "boolean"
-          },
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "required": [

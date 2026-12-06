@@ -51,7 +51,7 @@ describe('FindingsSummaryCard', () => {
 
     expect(await screen.findByText('No vulnerability finding affects the assets in this scenario\'s blast radius.')).toBeTruthy();
     expect(screen.getByText('3 misconfigurations on your assets carrying its data are to fix first. 1 third party has endpoints carrying it that fail the check.')).toBeTruthy();
-    expect(screen.getByText('View the misconfigurations to fix first')).toBeTruthy();
+    expect(screen.getByText('View them in the findings list')).toBeTruthy();
     expect(screen.queryByText('No finding affects the assets in this scenario\'s blast radius.')).toBeNull();
   });
 
