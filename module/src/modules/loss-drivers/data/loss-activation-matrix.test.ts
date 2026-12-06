@@ -16,7 +16,7 @@ const OUTCOME_CODE_BY_ID: Record<string, string> = {
   [outcomeIds.AttackOutcome_DataBreachResale]: 'DBR',
   [outcomeIds.AttackOutcome_FinancialFraudFundsTheft]: 'FFT',
   [outcomeIds.AttackOutcome_Espionage]: 'SEG',
-  [outcomeIds.AttackOutcome_HarvestNowDecryptLater]: 'HNDL',
+  [outcomeIds.AttackOutcome_HarvestNowDecryptLater]: 'EDE',
   [outcomeIds.AttackOutcome_ServiceDisruption]: 'SD',
   [outcomeIds.AttackOutcome_DestructiveAttack]: 'DA',
 };
@@ -49,8 +49,8 @@ const DRIVER_CODE_BY_ID: Record<string, string> = {
   [lossIds.LossDriver_CompetitiveAdvantageErosion]: 'D8.2',
 };
 
-const CELL_COUNT = 39;
-const ACTIVATION_COUNT = 278;
+const CELL_COUNT = 38;
+const ACTIVATION_COUNT = 263;
 
 const cellCode = (cell: { attackOutcomeId: string, businessValueCategoryId: string }) =>
   `${OUTCOME_CODE_BY_ID[cell.attackOutcomeId]} × ${CATEGORY_CODE_BY_ID[cell.businessValueCategoryId]}`;
@@ -100,28 +100,28 @@ describe('LOSS_ACTIVATION_MATRIX structure', () => {
 });
 
 describe('LOSS_ACTIVATION_MATRIX invariants', () => {
-  it('S1: holds 39 compatible cells over 278 activations', () => {
+  it('S1: holds 38 compatible cells over 263 activations', () => {
     expect(LOSS_ACTIVATION_MATRIX).toHaveLength(CELL_COUNT);
     expect(LOSS_ACTIVATION_MATRIX.reduce((total, cell) => total + cell.lossDriverIds.length, 0))
       .toBe(ACTIVATION_COUNT);
   });
 
   it('S2: activates each of the nineteen drivers on its pinned number of cells', () => {
-    expect(countOf('D1.1')).toBe(31);
-    expect(countOf('D1.2')).toBe(31);
-    expect(countOf('D1.3')).toBe(27);
-    expect(countOf('D1.4')).toBe(31);
+    expect(countOf('D1.1')).toBe(28);
+    expect(countOf('D1.2')).toBe(28);
+    expect(countOf('D1.3')).toBe(25);
+    expect(countOf('D1.4')).toBe(28);
     expect(countOf('D2.1')).toBe(14);
     expect(countOf('D2.2')).toBe(2);
     expect(countOf('D3.1')).toBe(9);
     expect(countOf('D3.2')).toBe(9);
     expect(countOf('D4.1')).toBe(10);
     expect(countOf('D5.1')).toBe(2);
-    expect(countOf('D6.1')).toBe(10);
-    expect(countOf('D6.2')).toBe(8);
+    expect(countOf('D6.1')).toBe(9);
+    expect(countOf('D6.2')).toBe(7);
     expect(countOf('D7.1')).toBe(17);
     expect(countOf('D7.2')).toBe(17);
-    expect(countOf('D7.3')).toBe(19);
+    expect(countOf('D7.3')).toBe(17);
     expect(countOf('D7.4')).toBe(3);
     expect(countOf('D7.5')).toBe(11);
     expect(countOf('D8.1')).toBe(23);
@@ -133,15 +133,15 @@ describe('LOSS_ACTIVATION_MATRIX invariants', () => {
     }
   });
 
-  it('S3: spreads the cells 7/5/5/3/4/4/5/6 by outcome and 3/3/3/7/3/4/6/1/1/8 by resource', () => {
+  it('S3: spreads the cells 7/5/5/3/4/3/5/6 by outcome and 3/3/3/7/3/4/6/1/1/7 by resource', () => {
     const cellsPerOutcome = (code: string) =>
       LOSS_ACTIVATION_MATRIX.filter((cell) => OUTCOME_CODE_BY_ID[cell.attackOutcomeId] === code).length;
     const cellsPerCategory = (code: string) =>
       LOSS_ACTIVATION_MATRIX.filter((cell) => CATEGORY_CODE_BY_ID[cell.businessValueCategoryId] === code).length;
 
-    expect(['RW', 'DTE', 'DBR', 'FFT', 'SEG', 'HNDL', 'SD', 'DA'].map(cellsPerOutcome)).toEqual([7, 5, 5, 3, 4, 4, 5, 6]);
+    expect(['RW', 'DTE', 'DBR', 'FFT', 'SEG', 'EDE', 'SD', 'DA'].map(cellsPerOutcome)).toEqual([7, 5, 5, 3, 4, 3, 5, 6]);
     expect(BUSINESS_VALUE_CATEGORIES.map((category) => cellsPerCategory(category.code)))
-      .toEqual([3, 3, 3, 7, 3, 4, 6, 1, 1, 8]);
+      .toEqual([3, 3, 3, 7, 3, 4, 6, 1, 1, 7]);
   });
 
   it('S4: places the response, extortion, theft, card, hardware and fine drivers exactly where the model allows', () => {
@@ -150,14 +150,17 @@ describe('LOSS_ACTIVATION_MATRIX invariants', () => {
     // its own, so every assertion about a priced line reads against the other cells.
     const regulatedCells = allCells.filter((code) => code.endsWith(` ${REGULATED}`));
     const pricedCells = allCells.filter((code) => !code.endsWith(` ${REGULATED}`));
+    // Read years later, off the estate, an encrypted exfiltration leaves its victim nothing to respond to.
+    const respondedCells = pricedCells.filter((code) => !code.startsWith('EDE '));
 
-    // Incident response is unconditional: no priced pairing avoids it.
-    expect(cellsOf('D1.1')).toEqual(pricedCells);
-    expect(cellsOf('D1.2')).toEqual(pricedCells);
-    expect(cellsOf('D1.4')).toEqual(pricedCells);
+    // Incident response is unconditional wherever the victim learns of the attack.
+    expect(cellsOf('D1.1')).toEqual(respondedCells);
+    expect(cellsOf('D1.2')).toEqual(respondedCells);
+    expect(cellsOf('D1.4')).toEqual(respondedCells);
 
-    // A regulator's fine is the whole of the regulated column, one cell per outcome.
-    expect(regulatedCells).toHaveLength(ATTACK_OUTCOMES.length);
+    // A regulator's fine is the whole of the regulated column, one cell per outcome the victim learns of.
+    expect(regulatedCells).toHaveLength(ATTACK_OUTCOMES.length - 1);
+    expect(regulatedCells.some((code) => code.startsWith('EDE '))).toBe(false);
     for (const cell of LOSS_ACTIVATION_MATRIX.filter((entry) => CATEGORY_CODE_BY_ID[entry.businessValueCategoryId] === REGULATED)) {
       expect(cell.lossDriverIds.map((id) => DRIVER_CODE_BY_ID[id])).toEqual(['D7.3']);
     }
@@ -192,5 +195,17 @@ describe('LOSS_ACTIVATION_MATRIX invariants', () => {
     expect(cellsOf('D7.2')).toEqual(cellsOf('D7.1'));
     // So do lost margin and the extra cost of running degraded.
     expect(cellsOf('D3.2')).toEqual(cellsOf('D3.1'));
+  });
+
+  it('S6: prices an encrypted data exfiltration on the secret used and the claims once it surfaces, never on a response', () => {
+    const encrypted = Object.fromEntries(LOSS_ACTIVATION_MATRIX
+      .filter((cell) => cell.attackOutcomeId === outcomeIds.AttackOutcome_HarvestNowDecryptLater)
+      .map((cell) => [CATEGORY_CODE_BY_ID[cell.businessValueCategoryId], cell.lossDriverIds.map((id) => DRIVER_CODE_BY_ID[id])]));
+
+    expect(encrypted).toEqual({
+      'personal-data': ['D7.1', 'D7.2', 'D8.1'],
+      'proprietary-information': ['D8.2'],
+      'data-entrusted-by-others': ['D7.1', 'D7.2', 'D7.5', 'D8.1'],
+    });
   });
 });
