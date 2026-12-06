@@ -5,10 +5,12 @@ import type { PeriodWindowId } from '../../../../components/shared';
 import type { ScenarioFramingScenario } from '../use-scenario-framing';
 import { DEFAULT_PERIOD_WINDOW, periodWindowDays } from '../../../../components/shared';
 import { useTRPC } from '../../../../lib';
+import { useRelevantThreatCounts } from '../../use-relevant-threat-counts';
 import { useScenarioControlRows } from '../../use-scenario-control-rows';
 import { ScenarioConfigurationAccordion } from '../scenario-configuration-accordion';
 import { useMissingDataItems } from '../use-missing-data-items';
 import { AleDecompositionCard } from './ale-decomposition-card';
+import { breakDownLossDrivers } from './ale-decomposition-utils';
 import { HarvestLossOddsCard } from './harvest-loss-odds-card';
 import { HarvestLossYear } from './harvest-loss-year';
 import { OutsideHarvestReachNotice } from './outside-harvest-reach-notice';
@@ -45,6 +47,14 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
     noMappedAssetScopeId: noMappedAsset ? riskScenario.organizationId : undefined,
   });
 
+  const threats = useRelevantThreatCounts(riskScenario.id);
+  const { data: lossEstimates, isError: lossEstimatesFailed } = useQuery(trpc.scenarioLossEstimates.getScenarioLossEstimates.queryOptions(
+    { riskScenarioId: riskScenario.id },
+  ));
+  const lossDrivers = lossEstimates === undefined
+    ? (lossEstimatesFailed ? null : undefined)
+    : breakDownLossDrivers(lossEstimates);
+
   const [windowId, setWindowId] = useState<PeriodWindowId>(DEFAULT_PERIOD_WINDOW);
   const { data: timeline, isPlaceholderData } = useQuery(trpc.crqIndicators.getRunTimeline.queryOptions(
     { riskScenarioId: riskScenario.id, windowDays: periodWindowDays(windowId) },
@@ -62,6 +72,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <AleDecompositionCard
               timeline={timeline}
+              compositions={{ threats, lossDrivers }}
               unavailable={noMappedAsset || timeline?.latest.length === 0}
               pending={isPlaceholderData}
               windowId={windowId}

@@ -4,10 +4,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { DecompositionRun, RunTimeline } from './ale-decomposition-utils';
 import { formatFractionAsPercent } from '../../../../utils/format-number';
 import {
+  breakDownLossDrivers,
   buildAleDecomposition,
   DEFENCES_DIGITS,
   defencesOf,
   formatDefences,
+  outcomeSharesOf,
   printedChange,
   threatOf,
 } from './ale-decomposition-utils';
@@ -36,6 +38,7 @@ const run = (overrides: Partial<DecompositionRun> = {}): DecompositionRun => {
     tefMin: 1,
     tefLikely: 2,
     tefMax: 4,
+    outcomeBlocked: 0.4,
     outcomeEvicted: 0.2,
     outcomeImpactDetected: 0.3,
     outcomeImpactUndetected: 0.1,
@@ -177,5 +180,77 @@ describe('printedChange', () => {
   it('should round each figure from its decimal form, as it prints', () => {
     // 1.004 → 1.005 prints 1.00 → 1.01, where `toFixed` would read 1.00 for both.
     expect(printedChange(1.005, 0.001, 2)).toBe(0.01);
+  });
+});
+
+describe('outcomeSharesOf', () => {
+  it('should read the four outcomes costliest first', () => {
+    expect(outcomeSharesOf(run())).toEqual([
+      { outcome: 'impactUndetected', share: 0.1 },
+      { outcome: 'impactDetected', share: 0.3 },
+      { outcome: 'evicted', share: 0.2 },
+      { outcome: 'blocked', share: 0.4 },
+    ]);
+  });
+
+  it('should read nothing when the run misses one outcome', () => {
+    expect(outcomeSharesOf(run({ outcomeBlocked: null }))).toBeNull();
+  });
+
+  it('should read nothing without a run', () => {
+    expect(outcomeSharesOf(undefined)).toBeNull();
+  });
+});
+
+describe('breakDownLossDrivers', () => {
+  const estimate = (name: string, minValue: number | null, likelyValue: number | null, maxValue: number | null) => ({
+    minValue,
+    likelyValue,
+    maxValue,
+    lossDriver: { id: `driver-${name}`, name },
+  });
+
+  it('should price a driver at the PERT mean of its estimate', () => {
+    expect(breakDownLossDrivers([estimate('Notification', 100, 400, 1_000)])?.heaviest[0]?.expectedCost).toBe(450);
+  });
+
+  it('should leave out the rows the Financial impact tab refuses to price', () => {
+    const breakdown = breakDownLossDrivers([
+      estimate('Misordered', 900, 100, 1_000),
+      estimate('Negative', -10, 5, 20),
+      estimate('Fines', 600, 600, 600),
+      estimate('Notification', 900, 900, 900),
+      estimate('Response', 60, 60, 60),
+    ]);
+    expect(breakdown?.heaviest.map((driver) => driver.name)).toEqual(['Notification', 'Fines']);
+    expect(breakdown?.others).toEqual({ count: 1, total: 60 });
+  });
+
+  it('should name the two heaviest drivers and sum the others', () => {
+    expect(breakDownLossDrivers([
+      estimate('Response', 60, 60, 60),
+      estimate('Fines', 600, 600, 600),
+      estimate('Notification', 900, 900, 900),
+      estimate('Downtime', 30, 30, 30),
+    ])).toEqual({
+      heaviest: [
+        { id: 'driver-Notification', name: 'Notification', expectedCost: 900 },
+        { id: 'driver-Fines', name: 'Fines', expectedCost: 600 },
+      ],
+      others: { count: 2, total: 90 },
+    });
+  });
+
+  it('should leave no other line when two drivers or fewer are priced', () => {
+    expect(breakDownLossDrivers([estimate('Fines', 1, 2, 3)])?.others).toBeNull();
+  });
+
+  it('should skip an incomplete estimate', () => {
+    expect(breakDownLossDrivers([estimate('Fines', 1, null, 3), estimate('Response', 1, 1, 1)])?.heaviest.map((driver) => driver.name)).toEqual(['Response']);
+  });
+
+  it('should read nothing when no estimate is complete', () => {
+    expect(breakDownLossDrivers([estimate('Fines', null, null, null)])).toBeNull();
+    expect(breakDownLossDrivers([])).toBeNull();
   });
 });
