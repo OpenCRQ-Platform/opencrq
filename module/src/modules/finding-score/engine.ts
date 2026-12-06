@@ -7,6 +7,7 @@ import type { SeverityBand } from './bands';
 import { MAPPING_CONFIDENCE_VALUES } from '../technique-mapping/constants';
 import { countedCriticality } from '../supporting-assets/constants';
 import { countedExposure } from '../attack-surfaces/entry-applicability';
+import { isWithinValidity } from '../crq-indicator-settings/test-result-validity';
 import { resolveSeverityBand, truncateScore } from './bands';
 import {
   CRITICALITY_COST_FACTORS,
@@ -352,16 +353,9 @@ export const isFreshMeasurement = (
   measured: MeasuredResult,
   policy: MeasuredValidityPolicy,
   now: Date,
-): boolean => {
-  if (policy.measuredValidityDays === null) {
-    return true;
-  }
-  if (measured.measuredAt === null) {
-    return false;
-  }
-  const ageDays = (now.getTime() - measured.measuredAt.getTime()) / 86_400_000;
-  return ageDays <= policy.measuredValidityDays;
-};
+): boolean => (measured.measuredAt === null
+  ? policy.measuredValidityDays === null
+  : isWithinValidity(measured.measuredAt, policy, now));
 
 const preventionResidual = (
   technique: TechniqueInReach,
