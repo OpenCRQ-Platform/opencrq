@@ -19,7 +19,22 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
   }
 };
 
-export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string => {
+/** What fixes a kind on every asset carrying it, with the setting to aim for when one names it. */
+export const misconfigurationFix = (kind: MisconfigurationKind): { action: string, setting: string | null } => {
+  switch (kind) {
+    case 'handshake_failed': return { action: t`Make the endpoint complete a TLS handshake`, setting: null };
+    case 'no_hybrid_key_exchange': return { action: t`Offer a hybrid key exchange group`, setting: 'X25519MLKEM768' };
+    case 'legacy_protocol': return { action: t`Disable TLS 1.0 and TLS 1.1`, setting: null };
+    case 'no_tls13': return { action: t`Enable TLS 1.3`, setting: null };
+    case 'ca_on_p256': return { action: t`Move the chain to a certificate authority on a stronger key`, setting: 'P-384' };
+    case 'key_below_transition_floor': return { action: t`Reissue the certificate on a key above the transition floor`, setting: 'RSA 3072' };
+    case 'weak_certificate': return { action: t`Replace the weak certificate`, setting: null };
+    case 'not_checked': return { action: t`Let the test reach the endpoint`, setting: null };
+    default: return kind satisfies never;
+  }
+};
+
+export const misconfigurationCheckLabel =(check: MisconfigurationCheck): string => {
   switch (check) {
     case 'tls-pqc': return t`TLS and post-quantum readiness (tls-pqc)`;
     default: return check satisfies never;

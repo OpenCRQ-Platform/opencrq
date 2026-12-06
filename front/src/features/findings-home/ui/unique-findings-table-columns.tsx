@@ -11,12 +11,24 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { ScoreGaugeMark, severityBandFigureColor, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { getExpectationTypeLabel } from '../../../utils';
 import { formatNumber } from '../../../utils/format-number';
+import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { findingTypeLabel } from './finding-type-filter';
+
+const FINDING_TYPE_OF_KIND = { cve: 'vulnerability', technique: 'technique', misconfiguration: 'misconfiguration' } as const;
 
 const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?: ReactNode }): ReactElement => {
   if (row.name === '') {
     return <EmptyValue />;
   }
-  if (row.isTechnique) {
+  if (row.misconfigurationKind !== null) {
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate font-medium">{misconfigurationKindLabel(row.misconfigurationKind)}</span>
+        {row.misconfigurationCheck !== null && <span className="shrink-0 font-mono text-default-secondary">{row.misconfigurationCheck}</span>}
+      </span>
+    );
+  }
+  if (row.kind === 'technique') {
     return (
       <span className="flex min-w-0 items-center gap-2">
         <span className="shrink-0 font-mono font-medium">{row.name}</span>
@@ -55,18 +67,29 @@ const ScoreHeader = (): ReactElement => (
 
 /**
  * `renderRowMarks` adds marks beside a CVE's identifier (the OpenCTI / OpenAEV counterparts of the
- * vulnerability); a technique row never carries any.
+ * vulnerability); a technique or misconfiguration row never carries any.
  */
 export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = UniqueFindingTableRow>(
   renderRowMarks?: (row: T) => ReactNode,
+  { withType = false }: { withType?: boolean } = {},
 ): Array<ColumnDefWithOptionsHeader<T, unknown>> => [
   {
     id: 'name',
     accessorFn: (row) => row.name,
-    header: t`Vulnerability`,
+    header: withType ? t`Finding` : t`Vulnerability`,
     size: 280,
-    cell: ({ row }): ReactElement => <VulnerabilityCell row={row.original} marks={row.original.isTechnique ? undefined : renderRowMarks?.(row.original)} />,
+    cell: ({ row }): ReactElement => <VulnerabilityCell row={row.original} marks={row.original.kind === 'cve' ? renderRowMarks?.(row.original) : undefined} />,
   },
+  ...(withType
+    ? [{
+      id: 'type',
+      accessorFn: (row: T) => row.kind,
+      enableSorting: false,
+      header: t`Type`,
+      size: 170,
+      cell: ({ row }: { row: { original: T } }): ReactElement => <Chip label={findingTypeLabel(FINDING_TYPE_OF_KIND[row.original.kind])} />,
+    }]
+    : []),
   {
     id: 'score',
     accessorFn: (row) => row.score ?? undefined,

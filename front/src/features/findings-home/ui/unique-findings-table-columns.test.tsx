@@ -21,8 +21,10 @@ const CVE_ROW: UniqueFindingTableRow = {
   id: 'k1',
   name: 'CVE-2023-4966',
   detail: 'Citrix Bleed',
-  isTechnique: false,
+  kind: 'cve',
   expectationType: null,
+  misconfigurationCheck: null,
+  misconfigurationKind: null,
   score: 91,
   band: 'critical',
   worstScore: 85,
@@ -37,7 +39,23 @@ const CVE_ROW: UniqueFindingTableRow = {
   vulnerabilityToken: 'CVE-2023-4966',
 };
 
-const TECHNIQUE_ROW: UniqueFindingTableRow = { ...CVE_ROW, id: 'k2', name: 'T1059', detail: 'Command and Scripting Interpreter', isTechnique: true, expectationType: 'detection' };
+const TECHNIQUE_ROW: UniqueFindingTableRow = { ...CVE_ROW, id: 'k2', name: 'T1059', detail: 'Command and Scripting Interpreter', kind: 'technique', expectationType: 'detection' };
+
+const MISCONFIGURATION_ROW: UniqueFindingTableRow = {
+  ...CVE_ROW,
+  id: 'k3',
+  name: 'no_hybrid_key_exchange',
+  detail: 'tls-pqc',
+  kind: 'misconfiguration',
+  misconfigurationCheck: 'tls-pqc',
+  misconfigurationKind: 'no_hybrid_key_exchange',
+  score: null,
+  band: null,
+  worstScore: null,
+  worstBand: null,
+  knownExploited: null,
+  epssPercent: null,
+};
 
 const renderNameCell = (row: UniqueFindingTableRow, renderRowMarks?: (r: UniqueFindingTableRow) => ReactElement) => {
   const [nameColumn] = uniqueFindingsTableColumns(renderRowMarks);
@@ -57,6 +75,23 @@ describe('uniqueFindingsTableColumns row marks', () => {
 
     expect(screen.getByText('T1059')).toBeTruthy();
     expect(screen.queryByText('mark T1059')).toBeNull();
+  });
+
+  it('should name a misconfiguration by its kind and its test, with no marks', () => {
+    renderNameCell(MISCONFIGURATION_ROW, (r) => <span>{`mark ${r.name}`}</span>);
+
+    expect(screen.getByText('No hybrid post-quantum key exchange')).toBeTruthy();
+    expect(screen.getByText('tls-pqc')).toBeTruthy();
+    expect(screen.queryByText('mark no_hybrid_key_exchange')).toBeNull();
+  });
+
+  it('should type each row in the type column, offered only when asked', () => {
+    const typeColumn = uniqueFindingsTableColumns(undefined, { withType: true }).find((column) => column.id === 'type');
+    render(<DataPageLayout data={[CVE_ROW, MISCONFIGURATION_ROW]} columns={typeColumn === undefined ? [] : [typeColumn]} storageKey="unique-findings-type-test" hideToolbar />);
+
+    expect(screen.getByText('Vulnerability')).toBeTruthy();
+    expect(screen.getByText('Misconfiguration')).toBeTruthy();
+    expect(uniqueFindingsTableColumns().some((column) => column.id === 'type')).toBe(false);
   });
 
   it('should render the identifier alone without a marks renderer', () => {
