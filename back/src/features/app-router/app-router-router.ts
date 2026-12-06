@@ -57,7 +57,7 @@ import { drataRouter } from './drata/drata-router';
 import { treatmentPlansRouter } from './treatment-plans';
 import { budgetReviewsRouter } from './budget-reviews';
 import { complianceAssessmentsRouter } from './compliance-assessments';
-import { suppliersRouter } from './suppliers';
+import { thirdPartiesRouter } from './third-parties';
 import { usersRouter } from './users';
 import { usageTelemetryRouter } from './usage-telemetry/usage-telemetry-router';
 
@@ -241,7 +241,7 @@ export const appRouter = (
     treatmentPlans: treatmentPlansRouter(authProcedure),
     budgetReviews: budgetReviewsRouter(authProcedure),
     complianceAssessments: complianceAssessmentsRouter(authProcedure),
-    suppliers: suppliersRouter(authProcedure, db),
+    thirdParties: thirdPartiesRouter(authProcedure, db),
     usageTelemetry: usageTelemetryRouter(protectedProcedure, telemetry, readUsageTelemetryStatus),
   });
 };

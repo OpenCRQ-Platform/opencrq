@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { carriersToExpose, outsideHarvestReachesNoCarrier } from './harvest-reach';
 
 const outside = { entryPath: 'outside_perimeter' as const, framing: 'full_chain' as const };
-const own = (exposure: 'internet_facing' | 'internal' | 'unknown') => ({ exposure, supplierIds: [] });
+const own = (exposure: 'internet_facing' | 'internal' | 'unknown') => ({ exposure, thirdPartyIds: [] });
 
 describe('outsideHarvestReachesNoCarrier', () => {
   it('reaches no carrier outside the perimeter when unknown exposure counts as internal', () => {
@@ -13,8 +13,8 @@ describe('outsideHarvestReachesNoCarrier', () => {
     expect(outsideHarvestReachesNoCarrier(outside, [own('unknown')], 'internet_facing')).toBe(false);
   });
 
-  it('reaches a supplier endpoint whatever its exposure', () => {
-    expect(outsideHarvestReachesNoCarrier(outside, [{ exposure: 'unknown', supplierIds: ['supplier-1'] }], 'internal')).toBe(false);
+  it('reaches a third-party endpoint whatever its exposure', () => {
+    expect(outsideHarvestReachesNoCarrier(outside, [{ exposure: 'unknown', thirdPartyIds: ['third-party-1'] }], 'internal')).toBe(false);
   });
 
   it.each([
@@ -26,7 +26,7 @@ describe('outsideHarvestReachesNoCarrier', () => {
 });
 
 describe('carriersToExpose', () => {
-  const carriers = [own('unknown'), own('internal'), own('internet_facing'), { exposure: 'unknown' as const, supplierIds: ['supplier-1'] }];
+  const carriers = [own('unknown'), own('internal'), own('internet_facing'), { exposure: 'unknown' as const, thirdPartyIds: ['third-party-1'] }];
 
   it('names the own carriers of unknown exposure', () => {
     expect(carriersToExpose(carriers, false)).toEqual([own('unknown')]);

@@ -78,7 +78,7 @@ export const retentionReading = (whatIf: RetentionWhatIfInput, enteredYears: num
 
 export interface CarrierMisconfigurationCounts {
   misconfigurations: number,
-  suppliers: number,
+  thirdParties: number,
 }
 
 /**
@@ -86,10 +86,10 @@ export interface CarrierMisconfigurationCounts {
  * its vulnerability findings do not count; null for a scenario of another outcome, or with nothing to fix.
  */
 export const carrierMisconfigurationCounts = (
-  priority: { findings: ReadonlyArray<unknown>, suppliers: ReadonlyArray<unknown> } | null | undefined,
+  priority: { findings: ReadonlyArray<unknown>, thirdParties: ReadonlyArray<unknown> } | null | undefined,
 ): CarrierMisconfigurationCounts | null => {
-  if (priority == null || (priority.findings.length === 0 && priority.suppliers.length === 0)) {
+  if (priority == null || (priority.findings.length === 0 && priority.thirdParties.length === 0)) {
     return null;
   }
-  return { misconfigurations: priority.findings.length, suppliers: priority.suppliers.length };
+  return { misconfigurations: priority.findings.length, thirdParties: priority.thirdParties.length };
 };

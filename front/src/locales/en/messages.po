@@ -240,8 +240,8 @@ msgid "{0, plural, one {# unowned} other {# unowned}}"
 msgstr "{0, plural, one {# unowned} other {# unowned}}"
 
 #. placeholder {0}: fixedCount(lever, 0)
-msgid "{0, plural, one {Ask {supplierName} to fix its failing endpoint} other {Ask {supplierName} to fix its failing endpoints (#)}}"
-msgstr "{0, plural, one {Ask {supplierName} to fix its failing endpoint} other {Ask {supplierName} to fix its failing endpoints (#)}}"
+msgid "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other {Ask {thirdPartyName} to fix its failing endpoints (#)}}"
+msgstr "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other {Ask {thirdPartyName} to fix its failing endpoints (#)}}"
 
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
@@ -797,8 +797,8 @@ msgstr "{failed, plural, one {# change could not be saved. It is still pending.}
 msgid "{failed} failed of {tested}"
 msgstr "{failed} failed of {tested}"
 
-msgid "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
-msgstr "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
+msgid "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
+msgstr "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 
 msgid "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
 msgstr "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
@@ -1479,12 +1479,6 @@ msgstr "{summary} {sentence} {source}."
 msgid "{summary} {sentence} {source}. Inherited from the tenant."
 msgstr "{summary} {sentence} {source}. Inherited from the tenant."
 
-msgid "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
-msgstr "{supplierFailed, plural, one {# supplier endpoint under Ask the supplier} other {# supplier endpoints under Ask the supplier}}"
-
-msgid "{suppliers, plural, one {# supplier has endpoints carrying it that fail the check.} other {# suppliers have endpoints carrying it that fail the check.}}"
-msgstr "{suppliers, plural, one {# supplier has endpoints carrying it that fail the check.} other {# suppliers have endpoints carrying it that fail the check.}}"
-
 msgid "{supporting} supports {supported}"
 msgstr "{supporting} supports {supported}"
 
@@ -1536,6 +1530,12 @@ msgstr "{tests, plural, one {The declaration, {declared}, drops because OpenAEV 
 #. js-lingui-explicit-id
 msgid "{text}, name deduced from the asset's properties"
 msgstr "{text}, name deduced from the asset's properties"
+
+msgid "{thirdParties, plural, one {# third party has endpoints carrying it that fail the check.} other {# third parties have endpoints carrying it that fail the check.}}"
+msgstr "{thirdParties, plural, one {# third party has endpoints carrying it that fail the check.} other {# third parties have endpoints carrying it that fail the check.}}"
+
+msgid "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
+msgstr "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
 
 msgid "{threatName} is attributed to it"
 msgstr "{threatName} is attributed to it"
@@ -2113,12 +2113,6 @@ msgstr "A single asset carries it, so the score is its finding's."
 msgid "A single control is declared at {ceiling} at most: strength {topStrength} ({topStrengthShare}) on {fullCoverage} coverage ({fullCoverageShare}). It cannot be declared at {whole}."
 msgstr "A single control is declared at {ceiling} at most: strength {topStrength} ({topStrengthShare}) on {fullCoverage} coverage ({fullCoverageShare}). It cannot be declared at {whole}."
 
-msgid "A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever."
-msgstr "A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever."
-
-msgid "A supplier's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that supplier fixed every one of its endpoints failing the check."
-msgstr "A supplier's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that supplier fixed every one of its endpoints failing the check."
-
 msgid "A supporting asset is what a scenario is measured over: its exposure and its criticality are what turn an attack into an amount. Add one by hand, or connect an integration and let it bring the estate in."
 msgstr "A supporting asset is what a scenario is measured over: its exposure and its criticality are what turn an attack into an amount. Add one by hand, or connect an integration and let it bring the estate in."
 
@@ -2139,6 +2133,12 @@ msgstr "A technique states what the flaw allows, never that anyone did it here."
 
 msgid "A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached."
 msgstr "A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached."
+
+msgid "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
+msgstr "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
+
+msgid "A third party's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that third party fixed every one of its endpoints failing the check."
+msgstr "A third party's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that third party fixed every one of its endpoints failing the check."
 
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
@@ -2992,8 +2992,8 @@ msgstr "Ask Ariane is unavailable and Enterprise Edition is no longer extended: 
 msgid "Ask Ariane is unavailable."
 msgstr "Ask Ariane is unavailable."
 
-msgid "Ask the supplier"
-msgstr "Ask the supplier"
+msgid "Ask the third party"
+msgstr "Ask the third party"
 
 msgid "Ask your administrator for access."
 msgstr "Ask your administrator for access."
@@ -4563,8 +4563,8 @@ msgstr "Create a risk scope"
 msgid "Create a risk treatment plan"
 msgstr "Create a risk treatment plan"
 
-msgid "Create a supplier"
-msgstr "Create a supplier"
+msgid "Create a third party"
+msgstr "Create a third party"
 
 msgid "Create and compute"
 msgstr "Create and compute"
@@ -4821,8 +4821,8 @@ msgstr "Data it receives or stores"
 msgid "Data it transmits or stores"
 msgstr "Data it transmits or stores"
 
-msgid "Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
-msgstr "Data sent to a supplier leaves your perimeter. Record the supplier, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
+msgid "Data sent to a third party leaves your perimeter. Record the third party, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
+msgstr "Data sent to a third party leaves your perimeter. Record the third party, choose its endpoints among the assets OpenAEV tests, and see which data reaches it."
 
 msgid "Data theft extortion"
 msgstr "Data theft extortion"
@@ -5018,9 +5018,6 @@ msgstr "Delete role"
 msgid "Delete selected items"
 msgstr "Delete selected items"
 
-msgid "Delete supplier"
-msgstr "Delete supplier"
-
 msgid "Delete supporting asset"
 msgstr "Delete supporting asset"
 
@@ -5038,6 +5035,9 @@ msgstr "Delete the rule “{pendingName}”"
 
 msgid "Delete the tag “{name}”"
 msgstr "Delete the tag “{name}”"
+
+msgid "Delete third party"
+msgstr "Delete third party"
 
 msgid "Delete threat"
 msgstr "Delete threat"
@@ -5371,8 +5371,8 @@ msgstr "Each lifetime is priced on the latest run's own worlds: a world whose qu
 msgid "Each member sees the threats they can read in OpenCTI."
 msgstr "Each member sees the threats they can read in OpenCTI."
 
-msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A supplier's endpoints are theirs to fix: asking the supplier is a lever of its own, out of fixing your failing assets."
-msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A supplier's endpoints are theirs to fix: asking the supplier is a lever of its own, out of fixing your failing assets."
+msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A third party's endpoints are theirs to fix: asking the third party is a lever of its own, out of fixing your failing assets."
+msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A third party's endpoints are theirs to fix: asking the third party is a lever of its own, out of fixing your failing assets."
 
 msgid "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
 msgstr "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
@@ -5486,8 +5486,8 @@ msgstr "Edit the risk tolerance"
 msgid "Edit the risk tolerance of {name}"
 msgstr "Edit the risk tolerance of {name}"
 
-msgid "Edit the supplier"
-msgstr "Edit the supplier"
+msgid "Edit the third party"
+msgstr "Edit the third party"
 
 msgctxt "a dependency whose roles changed"
 msgid "Edited"
@@ -5584,8 +5584,8 @@ msgstr "Endpoint"
 msgid "Endpoint detection and response: agent on hosts"
 msgstr "Endpoint detection and response: agent on hosts"
 
-msgid "Endpoint of {supplierNames}"
-msgstr "Endpoint of {supplierNames}"
+msgid "Endpoint of {thirdPartyNames}"
+msgstr "Endpoint of {thirdPartyNames}"
 
 msgid "Endpoint URL"
 msgstr "Endpoint URL"
@@ -6354,8 +6354,8 @@ msgstr "Fixing every failing asset of this control does not lower the simulated 
 msgid "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
 msgstr "Fixing this CVE does not lower the simulated annual loss: in the run's worlds, no attacker of this scenario goes through it."
 
-msgid "Fixing this supplier's failing endpoints does not lower the simulated annual loss of this scenario."
-msgstr "Fixing this supplier's failing endpoints does not lower the simulated annual loss of this scenario."
+msgid "Fixing this third party's failing endpoints does not lower the simulated annual loss of this scenario."
+msgstr "Fixing this third party's failing endpoints does not lower the simulated annual loss of this scenario."
 
 msgid "Fleet"
 msgstr "Fleet"
@@ -6474,8 +6474,8 @@ msgstr "G · Extortion"
 msgid "Gain"
 msgstr "Gain"
 
-msgid "Gain if the supplier fixes them"
-msgstr "Gain if the supplier fixes them"
+msgid "Gain if the third party fixes them"
+msgstr "Gain if the third party fixes them"
 
 msgid "Gain rated {filled} out of {GAIN_SCORE_MAX}"
 msgstr "Gain rated {filled} out of {GAIN_SCORE_MAX}"
@@ -7990,8 +7990,8 @@ msgstr "Match"
 msgid "Match an organization"
 msgstr "Match an organization"
 
-msgid "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
-msgstr "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
+msgid "Match the third party to an organization of the threat intelligence to see whether it is named as a victim."
+msgstr "Match the third party to an organization of the threat intelligence to see whether it is named as a victim."
 
 msgid "Matched:"
 msgstr "Matched:"
@@ -8751,8 +8751,8 @@ msgstr "No due date"
 msgid "No effectiveness recorded over this period."
 msgstr "No effectiveness recorded over this period."
 
-msgid "No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV."
-msgstr "No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV."
+msgid "No endpoint yet. Choose the third party's endpoints among the assets synchronised from OpenAEV."
+msgstr "No endpoint yet. Choose the third party's endpoints among the assets synchronised from OpenAEV."
 
 msgid "no EPSS"
 msgstr "no EPSS"
@@ -8988,8 +8988,8 @@ msgstr "No primary asset found"
 msgid "No primary asset matches."
 msgstr "No primary asset matches."
 
-msgid "No primary asset's data reaches this supplier: link its endpoints to the primary assets they transmit or store."
-msgstr "No primary asset's data reaches this supplier: link its endpoints to the primary assets they transmit or store."
+msgid "No primary asset's data reaches this third party: link its endpoints to the primary assets they transmit or store."
+msgstr "No primary asset's data reaches this third party: link its endpoints to the primary assets they transmit or store."
 
 msgid "No primary assets found"
 msgstr "No primary assets found"
@@ -9319,8 +9319,8 @@ msgstr "None of the techniques used by this threat matched the MITRE ATT&CK cata
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 
-msgid "None of this supplier's endpoints carries the data of an encrypted data exfiltration scenario."
-msgstr "None of this supplier's endpoints carries the data of an encrypted data exfiltration scenario."
+msgid "None of this third party's endpoints carries the data of an encrypted data exfiltration scenario."
+msgstr "None of this third party's endpoints carries the data of an encrypted data exfiltration scenario."
 
 msgid "None of your assets transmitting or storing this scenario's data has a misconfiguration."
 msgstr "None of your assets transmitting or storing this scenario's data has a misconfiguration."
@@ -11104,8 +11104,8 @@ msgstr "Reconnect"
 msgid "Reconnect the stream"
 msgstr "Reconnect the stream"
 
-msgid "Record your first supplier"
-msgstr "Record your first supplier"
+msgid "Record your first third party"
+msgstr "Record your first third party"
 
 msgid "Recorded by {producer} on {entered}"
 msgstr "Recorded by {producer} on {entered}"
@@ -12011,9 +12011,6 @@ msgstr "Search sectors..."
 msgid "Search service accounts..."
 msgstr "Search service accounts..."
 
-msgid "Search suppliers..."
-msgstr "Search suppliers..."
-
 msgid "Search tactics..."
 msgstr "Search tactics..."
 
@@ -12034,6 +12031,9 @@ msgstr "Search the platform..."
 
 msgid "Search these results..."
 msgstr "Search these results..."
+
+msgid "Search third parties..."
+msgstr "Search third parties..."
 
 msgid "Search threats..."
 msgstr "Search threats..."
@@ -12167,14 +12167,14 @@ msgstr "See all scenarios"
 msgid "See all service accounts"
 msgstr "See all service accounts"
 
-msgid "See all suppliers"
-msgstr "See all suppliers"
-
 msgid "See all tactics"
 msgstr "See all tactics"
 
 msgid "See all techniques"
 msgstr "See all techniques"
+
+msgid "See all third parties"
+msgstr "See all third parties"
 
 msgid "See all threats"
 msgstr "See all threats"
@@ -13125,24 +13125,6 @@ msgstr "Super Administrator"
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "Supervision raises both fine exposure and the legal effort of an incident."
 
-msgid "Supplier"
-msgstr "Supplier"
-
-msgid "Supplier created successfully."
-msgstr "Supplier created successfully."
-
-msgid "Supplier deleted successfully."
-msgstr "Supplier deleted successfully."
-
-msgid "Supplier unavailable"
-msgstr "Supplier unavailable"
-
-msgid "Supplier updated successfully."
-msgstr "Supplier updated successfully."
-
-msgid "Suppliers"
-msgstr "Suppliers"
-
 msgid "support each other"
 msgstr "support each other"
 
@@ -13852,8 +13834,8 @@ msgstr "The latest simulation of this scenario counted no failing asset for this
 msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 msgstr "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 
-msgid "The latest simulation of this scenario counted none of this supplier's endpoints failing. Recompute the scenario's control levers to price this request."
-msgstr "The latest simulation of this scenario counted none of this supplier's endpoints failing. Recompute the scenario's control levers to price this request."
+msgid "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
+msgstr "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
 
 msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
 msgstr "The latest simulation priced no move to the top rung: the control was absent or already there."
@@ -13906,8 +13888,8 @@ msgstr "The mean of reachability and threat, narrowed by what the controls measu
 msgid "The minimum is above the maximum."
 msgstr "The minimum is above the maximum."
 
-msgid "The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart."
-msgstr "The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart."
+msgid "The misconfigurations on your own assets transmitting or storing this scenario's data. A third party's endpoints are theirs to fix and are listed apart."
+msgstr "The misconfigurations on your own assets transmitting or storing this scenario's data. A third party's endpoints are theirs to fix and are listed apart."
 
 msgid "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
 msgstr "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
@@ -14237,9 +14219,6 @@ msgstr "The sum of the most likely values of the attack outcomes below."
 msgid "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 msgstr "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 
-msgid "The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
-msgstr "The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
-
 msgid "The technique readings could not be loaded."
 msgstr "The technique readings could not be loaded."
 
@@ -14263,6 +14242,9 @@ msgstr "The TEF is now read from catalog version {to}, it was {from}"
 
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
+
+msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
+msgstr "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 
 msgid "The threat intelligence names no threat that targets this organization."
 msgstr "The threat intelligence names no threat that targets this organization."
@@ -14386,6 +14368,24 @@ msgstr "They are listed above."
 
 msgid "Thin client"
 msgstr "Thin client"
+
+msgid "Third parties"
+msgstr "Third parties"
+
+msgid "Third party"
+msgstr "Third party"
+
+msgid "Third party created successfully."
+msgstr "Third party created successfully."
+
+msgid "Third party deleted successfully."
+msgstr "Third party deleted successfully."
+
+msgid "Third party unavailable"
+msgstr "Third party unavailable"
+
+msgid "Third party updated successfully."
+msgstr "Third party updated successfully."
 
 msgid "This answer changed since you opened it. It now shows the saved version with your changes on top: review it and save again."
 msgstr "This answer changed since you opened it. It now shows the saved version with your changes on top: review it and save again."
@@ -14696,15 +14696,6 @@ msgstr "This stream replays no history"
 msgid "This stream's state could not be read."
 msgstr "This stream's state could not be read."
 
-msgid "This supplier has been deleted or is no longer accessible."
-msgstr "This supplier has been deleted or is no longer accessible."
-
-msgid "This supplier has no endpoint yet: XTM One's cases are found by the endpoints they name."
-msgstr "This supplier has no endpoint yet: XTM One's cases are found by the endpoints they name."
-
-msgid "This supplier is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
-msgstr "This supplier is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
-
 msgid "This tactic has been deleted or is no longer accessible."
 msgstr "This tactic has been deleted or is no longer accessible."
 
@@ -14737,6 +14728,15 @@ msgstr "This tenant still holds threats its OpenCTI connection brought in, but w
 
 msgid "This test was relaunched since and no longer exists in OpenAEV."
 msgstr "This test was relaunched since and no longer exists in OpenAEV."
+
+msgid "This third party has been deleted or is no longer accessible."
+msgstr "This third party has been deleted or is no longer accessible."
+
+msgid "This third party has no endpoint yet: XTM One's cases are found by the endpoints they name."
+msgstr "This third party has no endpoint yet: XTM One's cases are found by the endpoints they name."
+
+msgid "This third party is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
+msgstr "This third party is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
 
 msgid "this threat"
 msgstr "this threat"
@@ -14813,14 +14813,14 @@ msgstr "This will permanently delete this risk treatment plan and the control ta
 msgid "This will permanently delete this role and remove it from all groups. This action cannot be undone."
 msgstr "This will permanently delete this role and remove it from all groups. This action cannot be undone."
 
-msgid "This will permanently delete this supplier. Its endpoints and their links to primary assets stay in place."
-msgstr "This will permanently delete this supplier. Its endpoints and their links to primary assets stay in place."
-
 msgid "This will permanently delete this supporting asset and all its dependency links. This action cannot be undone."
 msgstr "This will permanently delete this supporting asset and all its dependency links. This action cannot be undone."
 
 msgid "This will permanently delete this tenant and all associated data including users, roles, groups, and configurations. This action cannot be undone."
 msgstr "This will permanently delete this tenant and all associated data including users, roles, groups, and configurations. This action cannot be undone."
+
+msgid "This will permanently delete this third party. Its endpoints and their links to primary assets stay in place."
+msgstr "This will permanently delete this third party. Its endpoints and their links to primary assets stay in place."
 
 msgid "This will permanently revoke this token. Any integrations using it will lose access immediately."
 msgstr "This will permanently revoke this token. Any integrations using it will lose access immediately."
@@ -14873,8 +14873,8 @@ msgstr "THREAT INTELLIGENCE"
 msgid "Threat intelligence kept current by subscribing to a Live Stream, instead of uploading STIX bundles by hand."
 msgstr "Threat intelligence kept current by subscribing to a Live Stream, instead of uploading STIX bundles by hand."
 
-msgid "Threat intelligence naming this organization as a victim tells whether the supplier is at risk."
-msgstr "Threat intelligence naming this organization as a victim tells whether the supplier is at risk."
+msgid "Threat intelligence naming this organization as a victim tells whether the third party is at risk."
+msgstr "Threat intelligence naming this organization as a victim tells whether the third party is at risk."
 
 msgid "Threat intelligence organization"
 msgstr "Threat intelligence organization"
@@ -15637,8 +15637,8 @@ msgstr "What an attacker can move out, and what your research is worth."
 msgid "What an attempt is"
 msgstr "What an attempt is"
 
-msgid "What asking the supplier gains"
-msgstr "What asking the supplier gains"
+msgid "What asking the third party gains"
+msgstr "What asking the third party gains"
 
 msgid "what breaks if it works"
 msgstr "what breaks if it works"
@@ -15766,11 +15766,11 @@ msgstr "What the range covers"
 msgid "What the risk tolerance is"
 msgstr "What the risk tolerance is"
 
-msgid "What the supplier does for you, and which data it receives."
-msgstr "What the supplier does for you, and which data it receives."
-
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "What the supporting asset does with the primary asset. A link can carry several roles."
+
+msgid "What the third party does for you, and which data it receives."
+msgstr "What the third party does for you, and which data it receives."
 
 msgid "What the unknown criticality sets"
 msgstr "What the unknown criticality sets"
@@ -16085,8 +16085,8 @@ msgstr "XTM One cannot grant Enterprise Edition to this platform."
 msgid "XTM One could not be reached. Try again in a few minutes."
 msgstr "XTM One could not be reached. Try again in a few minutes."
 
-msgid "XTM One could not be read, so the CTEM cases on this supplier's endpoints are unknown. Try again later."
-msgstr "XTM One could not be read, so the CTEM cases on this supplier's endpoints are unknown. Try again later."
+msgid "XTM One could not be read, so the CTEM cases on this third party's endpoints are unknown. Try again later."
+msgstr "XTM One could not be read, so the CTEM cases on this third party's endpoints are unknown. Try again later."
 
 #. js-lingui-explicit-id
 msgid "XTM One could not email the invitation to {email}"
@@ -16113,8 +16113,8 @@ msgstr "XTM One MCP server"
 msgid "XTM One reports Enterprise Edition without returning the Filigran license that proves it. The backend log gives the reason."
 msgstr "XTM One reports Enterprise Edition without returning the Filigran license that proves it. The backend log gives the reason."
 
-msgid "XTM One shows you no CTEM case on this supplier's endpoints."
-msgstr "XTM One shows you no CTEM case on this supplier's endpoints."
+msgid "XTM One shows you no CTEM case on this third party's endpoints."
+msgstr "XTM One shows you no CTEM case on this third party's endpoints."
 
 msgid "Year"
 msgstr "Year"
