@@ -730,6 +730,7 @@ describe('statement observation of the CRQ price recompute', () => {
       'entry_openings',
       'loss_categories',
       'loss_drivers',
+      'measurement_rules',
       'mitre_technique_tactics',
       'mitre_techniques',
       'organization_assets',
