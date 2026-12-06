@@ -428,6 +428,11 @@ const ControlAssetSchema = z.object({
   })),
   scenarios: z.array(z.object({ id: z.uuid(), name: z.string(), organizationId: z.uuid() })),
   openaevEndpoint: z.object({ assetId: z.string(), openaevTenantId: z.string() }).nullable(),
+  toComplete: z.discriminatedUnion('action', [
+    z.object({ action: z.literal('link') }),
+    z.object({ action: z.literal('role'), links: z.array(z.object({ id: z.uuid(), primaryAssetName: z.string() })) }),
+    z.object({ action: z.literal('exposure') }),
+  ]).nullable(),
 });
 
 const DecryptionArrivalReadingsSchema = z.object({ middle: z.number(), pessimistic: z.number(), optimistic: z.number() });

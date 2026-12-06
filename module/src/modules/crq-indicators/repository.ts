@@ -1430,6 +1430,48 @@ export const crqIndicatorsRepository = defineRepository({
     return [...new Set(rows.map((row) => foldToParentTechnique(row.externalId)))];
   },
 
+  /**
+   * The links of the estate's assets to a primary asset of a harvest now, decrypt later scenario
+   * that nobody gave a role, one row per link and scenario naming that primary asset; those of one
+   * scope when `organizationId` is given.
+   */
+  findHarvestScenarioUnqualifiedLinks: async ({ db, views }, organizationId: string | null, estate: ResolvedEstate) => {
+    const links = views.supportToPrimaryLinks;
+    // bounded-by: the links nobody gave a role times the harvest scenarios naming their primary asset
+    return db
+      .selectDistinct({
+        id: links.id,
+        supportingAssetId: links.supportingAssetId,
+        primaryAssetName: views.primaryAssets.name,
+        riskScenarioId: views.riskScenarios.id,
+        attackOutcomeId: views.riskScenarios.attackOutcomeId,
+      })
+      .from(links)
+      .innerJoin(views.primaryAssets, eq(views.primaryAssets.id, links.primaryAssetId))
+      .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
+      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
+      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
+      .where(and(
+        arrayOverlaps(links.roles, [UNKNOWN_LINK_ROLE]),
+        eq(views.attackOutcomes.terminalTactic, HARVEST_STEP),
+        organizationId === null ? undefined : eq(views.riskScenarios.organizationId, organizationId),
+        estateFilter({ db, views }, estate, links.supportingAssetId),
+      ));
+  },
+
+  /** Of the assets, those linked to at least one primary asset, whatever the link's role. */
+  findAssetsLinkedToData: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>): Promise<Array<string>> => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const links = views.supportToPrimaryLinks;
+    const rows = await db
+      .selectDistinct({ supportingAssetId: links.supportingAssetId })
+      .from(links)
+      .where(inUuids(links.supportingAssetId, [...supportingAssetIds]));
+    return rows.map((row) => row.supportingAssetId);
+  },
+
   findAssetSummaries: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
       return [];
@@ -1440,6 +1482,7 @@ export const crqIndicatorsRepository = defineRepository({
         name: views.supportingAssets.name,
         derivedName: views.supportingAssets.derivedName,
         categoryId: views.supportingAssets.categoryId,
+        exposure: views.supportingAssets.exposure,
       })
       .from(views.supportingAssets)
       .where(inUuids(views.supportingAssets.id, [...supportingAssetIds]));
