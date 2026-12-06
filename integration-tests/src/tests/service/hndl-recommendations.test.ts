@@ -70,7 +70,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
   /** Payroll Cloud, operating crown jewel 2. */
   const payrollCloud = async () => {
     const thirdPartyId = uuidv7();
-    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
     // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
     await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
     return thirdPartyId;
