@@ -897,17 +897,16 @@ reading to the scenario's Controls tab, with every data carrier and its latest v
 stale one null and marked `stale`), the coefficient an untested one counts at (`declaredCoverage`)
 and the reach (`reach`), so the page spells out the computation; `crqIndicators.getMeasuredControlTests`
 gives the tenant-wide passed, failed and tested counts within the validity of a test result, the assets
-the check targeted and the injector's reach, which the layer's row and drawer on its control's page show. It also counts three proposals, which the scenario's
-Controls tab counts and sends to the control's Assets tab (`crqIndicators.getControlAssets`, the To complete filter) and nothing acts on by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
-`crq-indicators/harvest-reach.ts`: those of unknown exposure, and every one not internet-facing when
-the full chain outside the perimeter reaches none), then the links of the scenario's primary assets
-whose role is `unknown`, from assets that are no harvest target of the scenario
-(`findScenarioUnqualifiedLinks`), whose role the reader sets to `transmits` or `stores` on the
-existing link, then the tested internet-facing assets no primary asset is linked to, which the
-reader links. A link left `unknown` never counts as a target. The Assets tab gives each asset at most one of
-them (`controlAssetToComplete`, `crq-indicators/control-assets.ts`): the link first, then the role, then the
-exposure, the last two taken over every harvest scenario the control or its layers act on, an exposure
-only when it is unknown, and a link to any of the tenant's primary assets. An asset synced from OpenAEV usually
+the check targeted and the injector's reach, which the layer's row and drawer on its control's page show. It also gives, as
+`assetsToComplete`, how many assets the Assets tab of the measured control (a layer's own control) has
+to complete in the scenario's scope, read by `getControlAssets` itself so the card linking there shows
+the same count. Nothing acts on them by itself. Each asset gets at most one action
+(`controlAssetToComplete`, `crq-indicators/control-assets.ts`), in this order: a tested
+internet-facing asset no primary asset is linked to is linked, to any of the tenant's primary assets; a
+link with the role `unknown` to a primary asset of a harvest scenario the control or its layers act
+on, from an asset that is no harvest target of that scenario, gets `transmits` or `stores`; a tenant's
+own harvest target of such a scenario whose exposure is unknown has it set (`carriersToExpose`,
+`crq-indicators/harvest-reach.ts`). A link left `unknown` never counts as a target. An asset synced from OpenAEV usually
 arrives with an unknown exposure, which the tenant setting counts as internal by default, so a
 scenario outside the perimeter can price nothing: `getScenarioOutsideHarvestReach` tells the
 scenario's annual loss figure, which says so, and the engine's rule stays as it is.

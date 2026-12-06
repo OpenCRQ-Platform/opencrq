@@ -306,15 +306,15 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         .returning({ id: supportToPrimaryLinks.id });
 
       const [before] = (await scoped().crqIndicators.getScenarioMeasuredControls(scenario.riskScenarioId))!;
-      expect(before.unqualifiedLinkCount).toBe(1);
-      expect(before.unqualifiedLinks).toEqual([expect.objectContaining({
-        linkId: link.id, supportingAssetId: crownJewel(1), primaryAssetId: scenario.primaryAssetId, primaryAssetName: 'Customer records', verdict: 'failed',
-      })]);
+      const tab = await scoped().crqIndicators.getControlAssets(before.assetsToComplete.controlId, before.assetsToComplete.organizationId);
+      expect(tab?.assets.find((asset) => asset.supportingAssetId === crownJewel(1))?.toComplete)
+        .toEqual({ action: 'role', links: [{ id: link.id, primaryAssetName: 'Customer records' }] });
+      expect(before.assetsToComplete.count).toBe(tab?.assets.filter((asset) => asset.toComplete !== null).length);
       expect(before.failed).toBe(1);
 
       await scoped().assetDependencies.updateSupportToPrimaryLinks([{ id: link.id, roles: ['transmits'] }]);
       const [after] = (await scoped().crqIndicators.getScenarioMeasuredControls(scenario.riskScenarioId))!;
-      expect(after.unqualifiedLinks).toEqual([]);
+      expect(after.assetsToComplete.count).toBe(before.assetsToComplete.count - 1);
       expect(after.failed).toBe(2);
     });
   });

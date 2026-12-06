@@ -1533,8 +1533,8 @@ msgstr "{threatName} targets {name}."
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} targets the {name} sector."
 
-msgid "{toComplete, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
-msgstr "{toComplete, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
+msgid "{toCompleteCount, plural, one {# asset this control reaches misses a link, a role or an exposure to count in this scope's harvest scenarios.} other {# assets this control reaches miss a link, a role or an exposure to count in this scope's harvest scenarios.}}"
+msgstr "{toCompleteCount, plural, one {# asset this control reaches misses a link, a role or an exposure to count in this scope's harvest scenarios.} other {# assets this control reaches miss a link, a role or an exposure to count in this scope's harvest scenarios.}}"
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"

@@ -490,11 +490,7 @@ const ScenarioMeasuredControlSchema = z.object({
   reach: z.number(),
   cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
   carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean(), stale: z.boolean() })),
-  unlinkedCheckedAssets: z.array(CheckedAssetSchema),
-  unlinkedCheckedAssetCount: z.number().int(),
-  unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
-  unqualifiedLinkCount: z.number().int(),
-  carriersToExpose: z.array(CheckedAssetSchema.extend({ exposure: z.enum(['internet_facing', 'internal', 'unknown']) })),
+  assetsToComplete: z.object({ controlId: z.uuid(), organizationId: z.uuid(), count: z.number().int() }),
 });
 
 export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
@@ -532,7 +528,7 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return { jobId };
     }),
-  // bounded-by: the catalogue's measured controls, one entry each, their unlinked assets capped, their carriers those of one scenario
+  // bounded-by: the catalogue's measured controls, one entry each, their carriers those of one scenario
   getScenarioMeasuredControls: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(z.array(ScenarioMeasuredControlSchema))

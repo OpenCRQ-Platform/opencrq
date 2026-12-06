@@ -15,7 +15,7 @@ import { formatNumber } from '../../../utils/format-number';
 import { NamedRungScale } from '../../controls/capability/ui/named-rung-scale';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { namedRungsOf } from '../../controls/capability/utils/named-rungs-utils';
-import { assetsToCompleteCount, coveragePercent } from '../measured-controls-utils';
+import { coveragePercent } from '../measured-controls-utils';
 import { MeasuredCarriersTable } from './measured-carriers-table';
 import { MeasuredControlLevers } from './measured-control-levers';
 
@@ -32,7 +32,8 @@ interface MeasuredControlCardProps {
 
 export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ control, levers, steps }) => {
   const absent = control.assets === 0;
-  const toComplete = assetsToCompleteCount(control);
+  const toComplete = control.assetsToComplete;
+  const toCompleteCount = toComplete.count;
   const percent = coveragePercent(control.coverage);
   const named = namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels });
   const strength = strengthLabel(control.strengthRung, named);
@@ -107,17 +108,16 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
           steps={steps ?? []}
         />
       )}
-      {toComplete > 0 && (
+      {toCompleteCount > 0 && (
         <Text variant="content-compact" className="text-default-secondary">
-          {plural(toComplete, {
-            one: "# asset may carry this scenario's data without counting in its coverage.",
-            other: "# assets may carry this scenario's data without counting in its coverage.",
+          {plural(toCompleteCount, {
+            one: "# asset this control reaches misses a link, a role or an exposure to count in this scope's harvest scenarios.",
+            other: "# assets this control reaches miss a link, a role or an exposure to count in this scope's harvest scenarios.",
           })}
           {' '}
-          {/* A layer's page redirects to its control's overview, whose Assets tab lists the layer's assets. */}
           <Link
             to="/$tenantId/{-$organizationId}/controls/$controlId/assets"
-            params={(prev) => ({ tenantId: prev.tenantId!, organizationId: prev.organizationId, controlId: control.parentId ?? control.capabilityId })}
+            params={(prev) => ({ tenantId: prev.tenantId!, organizationId: toComplete.organizationId, controlId: toComplete.controlId })}
             search={{ verdict: 'to_complete' }}
             className="text-filigran-brand-primary hover:underline focus-visible:underline"
           >
