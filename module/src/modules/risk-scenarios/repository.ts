@@ -14,6 +14,8 @@ import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { isReadEdge } from '../controls/capability/edge-reading';
+import { parentExternalIdSql } from '../controls/capability/layer-reading';
+import { controlLabel } from '../controls/capability/layers';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
@@ -275,6 +277,7 @@ export const riskScenariosRepository = defineRepository({
         id: views.controlCapabilities.id,
         externalId: views.controlCapabilities.externalId,
         name: views.controlCapabilities.name,
+        parentExternalId: parentExternalIdSql(views.controlCapabilities),
         strengthRung: views.controlCapabilityAssessments.strengthRung,
         coverageBucket: views.controlCapabilityAssessments.coverageBucket,
       })
@@ -331,7 +334,7 @@ export const riskScenariosRepository = defineRepository({
       return {
         id: row.id,
         externalId: row.externalId,
-        name: row.name,
+        name: controlLabel(row),
         strengthRung,
         coverageBucket,
         strengthSource,

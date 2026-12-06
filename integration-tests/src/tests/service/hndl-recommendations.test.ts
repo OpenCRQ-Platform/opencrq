@@ -79,7 +79,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
     ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
     pqcId = pqc.id;
     await scoped().controlCapabilities.upsertAssessment(pqcId, 'L1', 'L1', null);
     const serviceAccountId = uuidv7();
@@ -110,7 +110,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         expect(lever.state === 'amount' && lever.mean).toBeLessThanOrEqual(levers.aleMean!);
       }
       expect(levers.rungLabels.map((row) => row.rung)).toEqual(['L0', 'L1', 'L2', 'L3']);
-      expect(levers).toMatchObject({ capabilityExternalId: 'PQC', strengthRung: 'L1', coverageBucket: 'L1' });
+      expect(levers).toMatchObject({ capabilityExternalId: 'TLS-PQC', strengthRung: 'L1', coverageBucket: 'L1' });
     });
 
     it('should offer no top rung once the exchange is enforced', async () => {

@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type {
   AssessmentAxis,
@@ -33,7 +34,12 @@ export const controlCapabilities = pgTable('control_capabilities', {
   domain: text('domain').notNull().$type<ControlDomain>(),
   // The catalogue's order, which the controls list keeps within a domain.
   position: integer('position').notNull(),
-});
+  // Set on a layer only: the control it is a layer of, never itself a layer (a trigger refuses it).
+  parentId: uuid('parent_id').references((): AnyPgColumn => controlCapabilities.id, { onDelete: 'cascade' }),
+}, (table) => [
+  index('control_capabilities_parent_idx').on(table.parentId),
+  check('control_capabilities_parent_not_self_ck', sql`${table.parentId} <> ${table.id}`),
+]);
 
 export const controlCapabilityStrengthRungLabels = pgTable('control_capability_strength_rung_labels', {
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),

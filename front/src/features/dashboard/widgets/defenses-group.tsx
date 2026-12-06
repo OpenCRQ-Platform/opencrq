@@ -1,6 +1,6 @@
 import { Chip, Icon, Paper, ProgressBar, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { StrengthRung } from '@app/module/client';
-import { STRENGTH_RUNGS, TECHNIQUE_POSTURE_CHANGE_DAYS } from '@app/module/client';
+import { isLayer, STRENGTH_RUNGS, TECHNIQUE_POSTURE_CHANGE_DAYS } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -252,7 +252,7 @@ const CountTile: FunctionComponent<{ label: string, count: number }> = ({ label,
 const ControlsCard: FunctionComponent<{ organizationId?: string }> = ({ organizationId }) => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.controlCapabilities.getResolvedControlPosture.queryOptions({ organizationId: organizationId ?? null }));
-  const counts = data === undefined ? null : countControlPosture(data);
+  const counts = data === undefined ? null : countControlPosture(data.filter((posture) => !isLayer(posture)));
   const assessed = counts === null ? 0 : counts.capabilityCount - counts.notAssessed;
   return (
     <DashboardWidgetCard

@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type * as TanstackRouter from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { CapabilityEdge } from '../types/capability';
+import type { CapabilityEdge, LayerLink } from '../types/capability';
 import type { ControlTechniqueTestReading, CoveredTechniqueTestReading, TechniqueTestOutcome } from '../types/validation';
 import type { HighlightedTechnique } from '../../../../components/shared/ttp-matrix-cell';
 import { renderWithTrpc } from '../../../../providers/trpc-test-harness';
@@ -101,7 +101,7 @@ const edge = (techniqueId: string, fn: CapabilityEdge['function']): CapabilityEd
 });
 
 /** Renders the matrix once the stored test readings have loaded. */
-const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = [], hasRendersUnusable = false) => {
+const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = [], layerLinks: Array<LayerLink> = []) => {
   const { calls, queryClient } = renderWithTrpc(
     <CapabilityTechniquesMatrix
       capabilityId="c1"
@@ -109,7 +109,7 @@ const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<Contro
       edges={edges}
       capabilityFunction="prevent"
       isReachable
-      hasRendersUnusable={hasRendersUnusable}
+      layerLinks={layerLinks}
     />,
     { answers: { 'controlValidation.getControlTechniqueTestReadings': readings } },
   );
@@ -288,16 +288,30 @@ describe('CapabilityTechniquesMatrix', () => {
     expect(screen.queryByRole('button', { name: 'Reset the prevention links to catalogue recommendations' })).toBeNull();
   });
 
-  it('should point an empty prevention to the renders-unusable links the control has', async () => {
-    const pointer = 'It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques.';
-    await renderMatrix([], [], true);
+  it('should list the post-quantum links of a layer in prevention with a badge, and offer no unlink on them', async () => {
+    const layerLink = (techniqueId: string): LayerLink => ({
+      layerId: 'tls-pqc',
+      layerExternalId: 'TLS-PQC',
+      techniqueId,
+      techniqueExternalId: techniqueId.toUpperCase(),
+      techniqueName: techniqueId,
+    });
+    await renderMatrix([edge('t1040', 'prevent')], [], [layerLink('t1040'), layerLink('t1020')]);
+    const rows = (pageProps.current?.data ?? [])
+      .filter((row): row is CapabilityEdge & { id: string, kind: 'edge' | 'tested' } => 'techniqueExternalId' in row);
+    const cellOf = (columnId: string, row: CapabilityEdge & { id: string, kind: 'edge' | 'tested' }) => render(
+      <I18nProvider i18n={i18n}>{pageProps.current?.columns.find((column) => column.id === columnId)?.cell?.({ row: { original: row }, table: tableShowing() })}</I18nProvider>,
+    );
 
-    expect(screen.getByText('This control does not prevent any technique.')).toBeTruthy();
-    expect(screen.getByText(pointer)).toBeTruthy();
-
+    expect(rows.map((row) => `${row.kind}:${row.techniqueExternalId}`)).toEqual(['edge:T1040', 'layer:T1020']);
+    for (const row of rows) {
+      cellOf('techniqueExternalId', row);
+    }
+    expect(screen.getAllByText('Post-quantum · TLS-PQC')).toHaveLength(2);
     cleanup();
-    await renderMatrix([]);
-    expect(screen.queryByText(pointer)).toBeNull();
+    cellOf('actions', rows[0]);
+    cellOf('actions', rows[1]);
+    expect(screen.getAllByRole('button', { name: 'Unlink' })).toHaveLength(1);
   });
 
   describe('sub-techniques', () => {

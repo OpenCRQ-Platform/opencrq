@@ -24,8 +24,15 @@ type Control = ComponentProps<typeof MeasuredControlCard>['control'];
 
 const PQC: Control = {
   capabilityId: '0193a000-0000-7000-8000-000000000001',
-  capabilityExternalId: 'PQC',
-  name: 'Post-Quantum Cryptography',
+  capabilityExternalId: 'TLS-PQC',
+  name: 'TLS · Post-Quantum Key Exchange',
+  parentId: '0193a000-0000-7000-8000-000000000002',
+  rungLabels: [
+    { rung: 'L0', label: 'Absent: classical key exchange only.' },
+    { rung: 'L1', label: 'Hybrid offered: servers propose the hybrid exchange.' },
+    { rung: 'L2', label: 'Hybrid offered, classical fallback limited to listed legacy clients: only listed clients fall back.' },
+    { rung: 'L3', label: 'Hybrid enforced: servers refuse classical key exchange.' },
+  ],
   checkName: 'tls-pqc',
   declaredStrengthRung: 'L0',
   declaredCoverageBucket: 'L2',

@@ -17,6 +17,7 @@ const capability = (overrides: Partial<Capability>): Capability => ({
   description: '',
   domain: 'identities',
   position: 19,
+  parentId: null,
   assessment: { strengthRung: 'L2', coverageBucket: 'L2', strengthMode: 'auto', coverageMode: 'auto', coverageBasis: 'measured', comment: null },
   lastAssessedAt: '2026-09-12T10:00:00.000Z',
   lastAssessedBy: null,

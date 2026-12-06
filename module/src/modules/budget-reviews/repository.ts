@@ -2,6 +2,8 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { SecuredSchema } from '../../security';
 import { defineRepository } from '../../registry';
+import { parentExternalIdSql } from '../controls/capability/layer-reading';
+import { controlLabel } from '../controls/capability/layers';
 import { LATERAL_ON } from '../../db/lateral';
 import { latestRunFirst, latestRunOf } from '../crq-indicators/latest-run';
 import {
@@ -109,10 +111,16 @@ export const budgetReviewsRepository = defineRepository({
       .then((rows) => rows.at(0)),
 
   findCapabilities:({ db, views }, capabilityIds?: Array<string>) =>
-    db.select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+    db.select({
+      id: views.controlCapabilities.id,
+      externalId: views.controlCapabilities.externalId,
+      name: views.controlCapabilities.name,
+      parentExternalId: parentExternalIdSql(views.controlCapabilities),
+    })
       .from(views.controlCapabilities)
       .where(capabilityIds === undefined ? undefined : inArray(views.controlCapabilities.id, capabilityIds))
-      .orderBy(asc(views.controlCapabilities.externalId)),
+      .orderBy(asc(views.controlCapabilities.externalId))
+      .then((rows) => rows.map(({ parentExternalId, ...row }) => ({ ...row, name: controlLabel({ name: row.name, parentExternalId }) }))),
 
   updateBudgetReview: ({ db }, id: string, values: BudgetReviewUpdate) => {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns

@@ -82,6 +82,15 @@ const RendersUnusableSchema = z.object({
   unusableDuration: z.enum(UNUSABLE_DURATIONS),
 });
 const CrosswalkSchema = z.object({ framework: z.string(), externalId: z.string() });
+const ControlRefSchema = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
+// A layer's link that only the harvest reads, which its control's Prevention lists, never removable.
+const LayerLinkSchema = z.object({
+  layerId: z.uuid(),
+  layerExternalId: z.string(),
+  techniqueId: z.uuid(),
+  techniqueExternalId: z.string(),
+  techniqueName: z.string(),
+});
 const SecurityPlatformFamilySchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -113,6 +122,9 @@ const CapabilityDetailSchema = CapabilitySchema.extend({
   securityPlatformFamilies: z.array(SecurityPlatformFamilySchema),
   protectedFamilies: z.array(z.enum(ASSET_CATEGORY_VALUES)),
   rendersUnusable: z.array(RendersUnusableSchema),
+  parent: ControlRefSchema.nullable(),
+  layers: z.array(ControlRefSchema),
+  layerLinks: z.array(LayerLinkSchema),
 });
 
 // One control naming the technique, read from the technique's side. `inheritedFrom` is the parent
@@ -174,6 +186,7 @@ const EffectivenessHistoryLineSchema = z.object({
 
 const ResolvedPostureSchema = PostureSchema.extend({
   capabilityId: z.uuid(),
+  parentId: z.uuid().nullable(),
   comment: z.string().nullable(),
   tenantStrengthRung: StrengthEnum.nullable(),
   tenantCoverageBucket: CoverageEnum.nullable(),
@@ -190,6 +203,7 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
       description: true,
       domain: true,
       position: true,
+      parentId: true,
       assessment: true,
       lastAssessedAt: true,
       lastAssessedBy: true,

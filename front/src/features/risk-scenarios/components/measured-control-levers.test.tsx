@@ -18,15 +18,21 @@ afterEach(() => {
 
 const LEVERS: MeasuredLevers = {
   controlId: '0193a000-0000-7000-8000-000000000001',
-  capabilityExternalId: 'PQC',
-  controlName: 'Post-Quantum Cryptography',
+  capabilityExternalId: 'TLS-PQC',
+  controlName: 'TLS · Post-Quantum Key Exchange',
+  parentId: '0193a000-0000-7000-8000-000000000002',
   lever: { state: 'amount', failingAssets: 2, mean: 400_000, p10: null, p90: null },
   supplierLevers: [],
   topRung: { state: 'amount', currentStrength: 'L1', upgradedStrength: 'L3', mean: 900_000, p10: null, p90: null },
   computedAt: null,
   olderThanHeadline: false,
   aleMean: 2_000_000,
-  rungLabels: [],
+  rungLabels: [
+    { rung: 'L0', label: 'Absent: classical key exchange only.' },
+    { rung: 'L1', label: 'Hybrid offered: servers propose the hybrid exchange.' },
+    { rung: 'L2', label: 'Hybrid offered, classical fallback limited to listed legacy clients: only listed clients fall back.' },
+    { rung: 'L3', label: 'Hybrid enforced: servers refuse classical key exchange.' },
+  ],
   strengthRung: 'L1',
   coverageBucket: 'L2',
 };
@@ -55,7 +61,7 @@ describe('MeasuredControlLevers', () => {
   it('lists the one-notch moves the Top Controls card ranks beside the measured levers', () => {
     renderLevers([step({}), step({ dimension: 'coverage', currentStrength: 'L1', upgradedStrength: 'L1', upgradedCoverage: 'L3', aleReductionMean: 100_000 })]);
 
-    expect(screen.getByText('Hybrid offered to Hybrid offered, and exported backups protected')).toBeTruthy();
+    expect(screen.getByText('Hybrid offered to Hybrid offered, classical fallback limited to listed legacy clients')).toBeTruthy();
     expect(screen.getByText('Coverage Broad to Full')).toBeTruthy();
     expect(screen.getByText('Fix every failing asset (2)')).toBeTruthy();
     expect(screen.getByText('Hybrid offered to Hybrid enforced')).toBeTruthy();

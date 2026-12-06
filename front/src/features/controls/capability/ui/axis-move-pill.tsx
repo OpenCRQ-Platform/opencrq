@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import type { AssessmentAxis, AssessmentMode } from '@app/module/client';
 import { Icon, Text } from '@filigran/design-system';
 import type { AxisLevel, AxisMove } from '../utils/capability-event-utils';
+import type { NamedRungs } from '../utils/named-rungs-utils';
 import { coverageLabel } from './coverage-label';
 import { strengthLabel } from './strength-label';
 
@@ -15,10 +16,10 @@ const axisName = (axis: AssessmentAxis): string => {
   }
 };
 
-const levelLabel = (axis: AssessmentAxis, level: AxisLevel, controlExternalId: string | undefined): string => {
+const levelLabel = (axis: AssessmentAxis, level: AxisLevel, named: NamedRungs | null | undefined): string => {
   switch (axis) {
     case 'strength':
-      return strengthLabel(level, controlExternalId);
+      return strengthLabel(level, named);
     case 'coverage':
       return coverageLabel(level);
   }
@@ -34,19 +35,19 @@ interface AxisMovePillProps {
   move: AxisMove,
   /** A scope line, whose null side is the tenant's value. */
   inScope: boolean,
-  controlExternalId?: string,
+  named?: NamedRungs | null,
 }
 
 /**
  * One axis's move. Before the move a null reads as not assessed; after it, as derived when the move
  * switched the axis to auto, the derivation leaving it blank.
  */
-export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inScope, controlExternalId }) => {
+export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inScope, named }) => {
   const { axis, hasBefore, from, to, toMode } = move;
   const inherited = t`Inherited from the tenant`;
-  const fromText = from === null ? (inScope ? inherited : t`Not assessed`) : levelLabel(axis, from, controlExternalId);
+  const fromText = from === null ? (inScope ? inherited : t`Not assessed`) : levelLabel(axis, from, named);
   const derived = t({ context: 'assessment value', message: 'derived' });
-  const toText = to === null ? (inScope ? inherited : (toMode === 'auto' ? derived : t`Not assessed`)) : levelLabel(axis, to, controlExternalId);
+  const toText = to === null ? (inScope ? inherited : (toMode === 'auto' ? derived : t`Not assessed`)) : levelLabel(axis, to, named);
   const fromMode: AssessmentMode | null = toMode === null || !hasBefore ? null : (toMode === 'auto' ? 'manual' : 'auto');
   const toModeName = toMode === null ? '' : modeName(toMode);
   const fromModeName = fromMode === null ? '' : modeName(fromMode);

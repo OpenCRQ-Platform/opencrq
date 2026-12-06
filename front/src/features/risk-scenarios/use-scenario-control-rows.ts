@@ -3,6 +3,7 @@ import type { CoverageBucket, PostureSource, StrengthRung } from '@app/module/cl
 import type { MitreTechniqueSummary } from './risk-scenario-utils';
 import type { MeasuredLeverGains, TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
 import { useTRPC } from '../../lib';
+import { namedRungsOf } from '../controls/capability/utils/named-rungs-utils';
 import { isControlDeployed } from './risk-scenario-utils';
 import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
@@ -98,6 +99,7 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
     controlId: entry.controlId,
     externalId: entry.capabilityExternalId,
     name: entry.controlName,
+    named: namedRungsOf({ parentId: entry.parentId, rungs: entry.rungLabels }),
     strengthRung: entry.strengthRung,
     coverageBucket: entry.coverageBucket,
     fixFailing: entry.lever.state === 'amount' ? { failingAssets: entry.lever.failingAssets, mean: entry.lever.mean } : null,

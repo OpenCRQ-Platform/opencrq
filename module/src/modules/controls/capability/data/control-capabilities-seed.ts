@@ -25,6 +25,7 @@ const capabilityUpdate = {
   description: sql`excluded.description`,
   domain: sql`excluded.domain`,
   position: sql`excluded.position`,
+  parentId: sql`excluded.parent_id`,
 };
 
 const rungUpdate = { label: sql`excluded.label` };
@@ -51,7 +52,8 @@ export const seedControlCapabilities: SeedFunction = async (db) => {
     OR ${controlCapabilities.name} IS DISTINCT FROM excluded.name
     OR ${controlCapabilities.description} IS DISTINCT FROM excluded.description
     OR ${controlCapabilities.domain} IS DISTINCT FROM excluded.domain
-    OR ${controlCapabilities.position} IS DISTINCT FROM excluded.position`;
+    OR ${controlCapabilities.position} IS DISTINCT FROM excluded.position
+    OR ${controlCapabilities.parentId} IS DISTINCT FROM excluded.parent_id`;
   const rungDiverged = sql`${controlCapabilityStrengthRungLabels.label} IS DISTINCT FROM excluded.label`;
   const edgeDiverged = sql`${controlCapabilityEdges.id} IS DISTINCT FROM excluded.id
     OR ${controlCapabilityEdges.techniqueExternalId} IS DISTINCT FROM excluded.technique_external_id

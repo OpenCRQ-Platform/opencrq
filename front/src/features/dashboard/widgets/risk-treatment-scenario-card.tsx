@@ -130,7 +130,6 @@ const ControlMovesCard: FunctionComponent<{ card: RiskTreatmentCardData }> = ({ 
           upgradedStrength={row.original.upgradedStrength}
           currentCoverage={row.original.currentCoverage}
           upgradedCoverage={row.original.upgradedCoverage}
-          controlExternalId={row.original.externalId}
         />
       ),
     },

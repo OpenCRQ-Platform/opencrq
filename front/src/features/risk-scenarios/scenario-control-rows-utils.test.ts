@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScenarioControlPosture, WhatIfEntry } from './scenario-control-rows-utils';
 import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
-const PQC = { controlId: 'pqc', externalId: 'PQC', name: 'Post-quantum cryptography', strengthRung: 'L1', coverageBucket: 'L2' } as const;
+const PQC = { controlId: 'pqc', externalId: 'TLS-PQC', name: 'TLS · Post-Quantum Key Exchange', named: null, strengthRung: 'L1', coverageBucket: 'L2' } as const;
 
 const entry = (overrides: Partial<WhatIfEntry & { controlId: string }> = {}): WhatIfEntry & { controlId: string } => ({
   controlId: 'c1',
@@ -107,7 +107,7 @@ describe('selectTopControls', () => {
       entry({ controlId: 'c2', dimension: 'deploy', aleReductionMean: 450 }),
     ], new Set(['pqc', 'c2']));
     const controlById = new Map([
-      ['pqc', { externalId: 'PQC', name: 'Post-quantum cryptography', strengthRung: 'L2' as const, coverageBucket: 'L1' as const }],
+      ['pqc', { externalId: 'TLS-PQC', name: 'TLS · Post-Quantum Key Exchange', strengthRung: 'L2' as const, coverageBucket: 'L1' as const }],
       ['c2', { externalId: 'EDR', name: 'Endpoint Detection and Response', strengthRung: 'L0' as const, coverageBucket: 'L0' as const }],
     ]);
     const measured = measuredTopControls([{
@@ -145,8 +145,9 @@ describe('measuredTopControls', () => {
 
     expect(fix).toMatchObject({
       controlId: 'pqc',
-      externalId: 'PQC',
-      name: 'Post-quantum cryptography',
+      externalId: 'TLS-PQC',
+      name: 'TLS · Post-Quantum Key Exchange',
+      named: null,
       currentStrength: 'L1',
       currentCoverage: 'L2',
       measured: { kind: 'fix-failing', failingAssets: 2 },

@@ -125,6 +125,7 @@ export type {
 } from './modules/controls/capability/constants';
 export type { DrataEvidencePair } from './modules/drata/capability-derivation';
 export { DEFAULT_COVERAGE_BUCKET, DEFAULT_STRENGTH_RUNG } from './modules/controls/capability/scope-posture';
+export { controlLabel, isLayer } from './modules/controls/capability/layers';
 export type { PostureSource } from './modules/controls/capability/scope-posture';
 export type { CrqControlWhatIfKind, CrqControlWhatIfDimension, CrqControlWhatIfZeroReason, CrqReachGapKind } from './modules/crq-indicators/schema';
 export { pricedFraction } from './modules/crq-indicators/engine/priced-fraction';

@@ -9,13 +9,13 @@ import { useTRPC } from '../../lib';
 
 type Hit = { id: string, name: string | null };
 
-type HitPage = { hits: Array<Hit>, total: number };
+type HitPage<H extends Hit = Hit> = { hits: Array<H>, total: number };
 
 /**
  * One entity type of the results: the count is the true number of matches, not the length of the
  * first page; when the page is cut, "View all" opens the type's list with the search applied.
  */
-const HitList: FunctionComponent<{ title: string, page: HitPage, render: (hit: Hit) => ReactNode, viewAll?: ReactNode }> = ({ title, page, render, viewAll }) => (
+const HitList = <H extends Hit>({ title, page, render, viewAll }: { title: string, page: HitPage<H>, render: (hit: H) => ReactNode, viewAll?: ReactNode }): ReactNode => (
   <SectionCard
     title={title}
     titleVariant="inside"
@@ -153,9 +153,19 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
           <HitList
             title={t`Controls`}
             page={data.controls}
-            render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search: hit.name ?? '' }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
-            )}
+            render={(hit) => (hit.parentId === null
+              ? <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search: hit.name ?? '' }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
+              : (
+                // A layer has no page or list row of its own: its control's overview opens on its drawer.
+                <Link
+                  to="/$tenantId/{-$organizationId}/controls/$controlId/overview"
+                  params={{ tenantId, controlId: hit.parentId }}
+                  search={{ layer: hit.id }}
+                  className="text-filigran-brand-primary hover:underline"
+                >
+                  {hit.name}
+                </Link>
+              ))}
             viewAll={(
               <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}

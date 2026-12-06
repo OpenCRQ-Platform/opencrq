@@ -1,5 +1,5 @@
 import type { DrizzleDB, OnboardingSteps, WizardFacts } from '@app/module';
-import { schema, stepStatusesOf } from '@app/module';
+import { isNotLayer, schema, stepStatusesOf } from '@app/module';
 import { computeProgress } from '@app/module/client';
 import { eq, sql } from 'drizzle-orm';
 
@@ -55,7 +55,7 @@ const readTenantFacts = async (db: DrizzleDB): Promise<Map<string, TenantFacts>>
  * It reads under no tenant, so it sees what a member cleared for every marking would see.
  */
 export const readWizardFacts = async (db: DrizzleDB): Promise<Array<WizardFacts>> => {
-  const [catalogue] = await db.select({ total: sql<number>`count(*)::int` }).from(controlCapabilities);
+  const [catalogue] = await db.select({ total: sql<number>`count(*)::int` }).from(controlCapabilities).where(isNotLayer(controlCapabilities));
   const total = catalogue?.total ?? 0;
   const tenantFacts = await readTenantFacts(db);
   const wizard = onboardingWizards;
@@ -68,7 +68,7 @@ export const readWizardFacts = async (db: DrizzleDB): Promise<Array<WizardFacts>
       declaredKinds: sql<number>`(select count(*) from ${declaredEstate} where ${declaredEstate.organizationId} = ${wizard.organizationId})::int`,
       assessed: sql<number>`(
         select count(*) from ${controlCapabilities}
-        where exists (
+        where ${isNotLayer(controlCapabilities)} and (exists (
           select 1 from ${controlCapabilityAssessments}
           where ${controlCapabilityAssessments.capabilityId} = ${controlCapabilities.id}
             and ${controlCapabilityAssessments.tenantId} = ${wizard.tenantId}
@@ -76,7 +76,7 @@ export const readWizardFacts = async (db: DrizzleDB): Promise<Array<WizardFacts>
           select 1 from ${controlCapabilityScopeOverrides}
           where ${controlCapabilityScopeOverrides.capabilityId} = ${controlCapabilities.id}
             and ${controlCapabilityScopeOverrides.organizationId} = ${wizard.organizationId}
-        )
+        ))
       )::int`,
       hasTolerance: sql<boolean>`exists (select 1 from ${organizationRiskTolerances} where ${organizationRiskTolerances.organizationId} = ${wizard.organizationId})`,
       hasPrimaryAsset: sql<boolean>`exists (select 1 from ${primaryAssets} where ${primaryAssets.organizationId} = ${wizard.organizationId})`,

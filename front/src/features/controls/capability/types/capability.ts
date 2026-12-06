@@ -35,6 +35,8 @@ export type Capability = {
   description: string,
   domain: ControlDomain,
   position: number,
+  /** Set on a layer only: the control it is a layer of. */
+  parentId: string | null,
   assessment: CapabilityAssessment | null,
   lastAssessedAt: string | Date | null,
   lastAssessedBy: CapabilityAssessedBy | null,
@@ -131,6 +133,21 @@ export type CapabilityAssessmentSource = {
   frameworkTitle: string | null,
 }
 
+export type ControlRef = {
+  id: string,
+  externalId: string,
+  name: string,
+}
+
+/** A layer's link only the harvest reads, which its control's Prevention lists with a badge and no removal. */
+export type LayerLink = {
+  layerId: string,
+  layerExternalId: string,
+  techniqueId: string,
+  techniqueExternalId: string,
+  techniqueName: string,
+}
+
 export type CapabilityDetail = Capability & {
   lastDerivedAt: string | Date | null,
   lastDerivedBy: CapabilityAssessedBy | null,
@@ -141,6 +158,9 @@ export type CapabilityDetail = Capability & {
   securityPlatformFamilies: Array<SecurityPlatformFamily>,
   protectedFamilies: Array<AssetCategory>,
   rendersUnusable: Array<RendersUnusableLink>,
+  parent: ControlRef | null,
+  layers: Array<ControlRef>,
+  layerLinks: Array<LayerLink>,
 }
 
 export type CapabilityEvent = {

@@ -38,7 +38,7 @@ export const useCapabilityColumns = (
     sortUndefined: 'last',
     header: t`Strength`,
     size: 140,
-    cell: ({ row }) => <StrengthCell reading={row.original.assessment} controlExternalId={row.original.externalId} />,
+    cell: ({ row }) => <StrengthCell reading={row.original.assessment} />,
   },
   {
     id: 'coverage',

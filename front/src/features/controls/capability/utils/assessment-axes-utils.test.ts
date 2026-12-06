@@ -35,6 +35,7 @@ const capability = (overrides: Partial<CapabilityDetail> = {}): CapabilityDetail
   description: '',
   domain: 'identities',
   position: 19,
+  parentId: null,
   assessment: assessment(),
   lastAssessedAt: '2026-10-02T10:00:00.000Z',
   lastAssessedBy: { userId: 'u1', name: 'Alice' },
@@ -52,6 +53,9 @@ const capability = (overrides: Partial<CapabilityDetail> = {}): CapabilityDetail
   securityPlatformFamilies: [],
   protectedFamilies: [],
   rendersUnusable: [],
+  parent: null,
+  layers: [],
+  layerLinks: [],
   ...overrides,
 });
 

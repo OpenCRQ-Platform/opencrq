@@ -108,6 +108,7 @@ export const ASSESSMENT_EVENT_TYPES = [
   'assessment_cleared',
   'sources_changed',
   'comment_changed',
+  'catalogue_split',
 ] as const;
 export type AssessmentEventType = typeof ASSESSMENT_EVENT_TYPES[number];
 

@@ -1,6 +1,7 @@
 import type {
   CoverageBucket, CrqControlWhatIfDimension, CrqControlWhatIfKind, CrqControlWhatIfZeroReason, StrengthRung,
 } from '@app/module/client';
+import type { NamedRungs } from '../controls/capability/utils/named-rungs-utils';
 
 export interface LeverStep {
   dimension: CrqControlWhatIfDimension,
@@ -29,6 +30,8 @@ export interface TopControlToImprove extends LeverStep {
   controlKind: CrqControlWhatIfKind,
   aleReduction: number,
   measured?: MeasuredMove,
+  /** A layer's own level names. */
+  named?: NamedRungs | null,
 }
 
 /** The priced levers of one measured control, with its posture on the scenario's scope, each null when it is not worth anything. */
@@ -36,6 +39,7 @@ export interface MeasuredLeverGains {
   controlId: string,
   externalId: string,
   name: string,
+  named: NamedRungs | null,
   strengthRung: StrengthRung,
   coverageBucket: CoverageBucket,
   fixFailing: { failingAssets: number, mean: number } | null,
@@ -122,11 +126,12 @@ export const isMaximalStep = (step: LeverStep): boolean => {
  * acting on no technique the way the post-quantum one does.
  */
 export const measuredTopControls = (levers: ReadonlyArray<MeasuredLeverGains>): Array<TopControlToImprove> =>
-  levers.flatMap(({ controlId, externalId, name, strengthRung, coverageBucket, fixFailing, topRung }) => {
+  levers.flatMap(({ controlId, externalId, name, named, strengthRung, coverageBucket, fixFailing, topRung }) => {
     const held = {
       controlId,
       externalId,
       name,
+      named,
       controlKind: 'capability' as const,
       currentCoverage: coverageBucket,
       upgradedCoverage: coverageBucket,
@@ -162,7 +167,7 @@ const sameStrengthStep = (one: TopControlToImprove, other: TopControlToImprove):
  */
 export const selectTopControls = (
   whatIfByControl: ReadonlyMap<string, ReadonlyArray<WhatIfEntry>>,
-  controlById: ReadonlyMap<string, { externalId: string, name: string }>,
+  controlById: ReadonlyMap<string, { externalId: string, name: string, named?: NamedRungs | null }>,
   limit: number,
   measured: ReadonlyArray<TopControlToImprove> = [],
 ): Array<TopControlToImprove> => [...whatIfByControl.entries()]
@@ -172,6 +177,7 @@ export const selectTopControls = (
       controlId,
       externalId: controlById.get(controlId)!.externalId,
       name: controlById.get(controlId)!.name,
+      named: controlById.get(controlId)!.named ?? null,
       controlKind: entry.controlKind,
       dimension: entry.dimension,
       currentStrength: entry.currentStrength,

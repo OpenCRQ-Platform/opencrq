@@ -6,6 +6,7 @@ import { t } from '@lingui/core/macro';
 import { useParams } from '@tanstack/react-router';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityEvent } from '../types/capability';
+import type { NamedRungs } from '../utils/named-rungs-utils';
 import { COVERAGE_BUCKETS, DERIVATION_WRITER, STRENGTH_RUNGS } from '@app/module/client';
 import { useQuery } from '@tanstack/react-query';
 import { AuditLogTable, DisplayDrawer } from '../../../../components/shared';
@@ -23,7 +24,8 @@ import { StrengthChangeBadges } from '../ui/strength-change-badges';
 
 interface CapabilityEventsProps {
   capabilityId: string,
-  controlExternalId: string,
+  /** The control's own level names, a layer's only. */
+  named: NamedRungs | null,
 }
 
 // A scope line stores null for an axis the scope does not declare, so its type says less than its
@@ -68,7 +70,7 @@ const EventSources = ({ sources }: { sources: CapabilityEvent['sources'] }) => {
   );
 };
 
-const EventContent = ({ event, controlExternalId }: { event: CapabilityEvent, controlExternalId: string }) => (
+const EventContent = ({ event, named }: { event: CapabilityEvent, named: NamedRungs | null }) => (
   <div className="space-y-4">
     {showsStrength(event) && (
       <div className="space-y-2">
@@ -76,11 +78,11 @@ const EventContent = ({ event, controlExternalId }: { event: CapabilityEvent, co
         {isScopeEvent(event)
           ? (
             <ScopeAxisChange
-              from={event.oldStrength === null ? <Inherited /> : <StrengthBadge value={event.oldStrength} controlExternalId={controlExternalId} />}
-              to={event.newStrength === null ? <Inherited /> : <StrengthBadge value={event.newStrength} controlExternalId={controlExternalId} />}
+              from={event.oldStrength === null ? <Inherited /> : <StrengthBadge value={event.oldStrength} named={named} />}
+              to={event.newStrength === null ? <Inherited /> : <StrengthBadge value={event.newStrength} named={named} />}
             />
           )
-          : <StrengthChangeBadges oldValue={event.oldStrength} newValue={event.newStrength} controlExternalId={controlExternalId} />}
+          : <StrengthChangeBadges oldValue={event.oldStrength} newValue={event.newStrength} named={named} />}
       </div>
     )}
     {showsCoverage(event) && (
@@ -150,7 +152,7 @@ const EventAuthor = ({ event }: { event: CapabilityEvent }) => (
   </>
 );
 
-export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ capabilityId, controlExternalId }) => {
+export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ capabilityId, named }) => {
   const trpc = useTRPC();
   const [selectedEvent, setSelectedEvent] = useState<CapabilityEvent | null>(null);
   const { organizationId } = useParams({ strict: false });
@@ -167,12 +169,12 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
             <div className="flex min-w-0 grow flex-col gap-2">
               <div className="flex min-h-7 flex-wrap items-center gap-2">
                 {inScope && <EventAuthor event={event} />}
-                <p>{moves.length === 0 ? capabilityEventSentence(event, controlExternalId) : capabilityEventHeadline(event, controlExternalId)}</p>
+                <p>{moves.length === 0 ? capabilityEventSentence(event, named) : capabilityEventHeadline(event, named)}</p>
                 {inScope && <EventLevelTag event={event} />}
               </div>
               {moves.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {moves.map((move) => <AxisMovePill key={move.axis} move={move} inScope={isScopeEvent(event)} controlExternalId={controlExternalId} />)}
+                  {moves.map((move) => <AxisMovePill key={move.axis} move={move} inScope={isScopeEvent(event)} named={named} />)}
                 </div>
               )}
               {event.comment && <Text variant="content-compact" className="italic text-default-secondary">"{event.comment}"</Text>}
@@ -224,7 +226,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
           open
           onClose={() => setSelectedEvent(null)}
           overline={t`Event`}
-          title={capabilityEventSentence(selectedEvent, controlExternalId)}
+          title={capabilityEventSentence(selectedEvent, named)}
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -236,7 +238,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
                 {formatDateTime(selectedEvent.createdAt)}
               </Text>
             </div>
-            <EventContent event={selectedEvent} controlExternalId={controlExternalId} />
+            <EventContent event={selectedEvent} named={named} />
           </div>
         </DisplayDrawer>
       )}

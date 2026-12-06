@@ -2,6 +2,7 @@ import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import { Text } from '@filigran/design-system';
 import type { CapabilityDetail } from '../types/capability';
+import type { NamedRungs } from '../utils/named-rungs-utils';
 import { splitFirstSentence } from '../utils/first-sentence';
 import { strengthLabel } from './strength-label';
 
@@ -16,10 +17,10 @@ const withoutRungName = (label: string, rungName: string): string => {
 };
 
 /** What each strength rung demands of one control, for the tooltip beside the strength question. */
-export const strengthInfo = (rungs: CapabilityDetail['rungs'], controlExternalId: string): ReactNode => [
+export const strengthInfo = (rungs: CapabilityDetail['rungs'], named: NamedRungs | null): ReactNode => [
   <span key="cumulative"><Trans>Each level includes the ones below it.</Trans></span>,
   ...rungs.map((rung) => {
-    const rungName = strengthLabel(rung.rung, controlExternalId);
+    const rungName = strengthLabel(rung.rung, named);
     const { first, rest } = splitFirstSentence(withoutRungName(rung.label, rungName));
     return (
       <span key={rung.rung} className="flex flex-col gap-0.5">

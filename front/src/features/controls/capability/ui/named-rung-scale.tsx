@@ -3,21 +3,23 @@ import type { StrengthRung } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import type { NamedRungs } from '../utils/named-rungs-utils';
 import { cn } from '../../../../utils';
 import { namedRungScale } from './strength-label';
 
 interface NamedRungScaleProps {
-  controlExternalId: string,
+  /** The layer's level names; null draws nothing. */
+  named: NamedRungs | null,
   /** The rung declared for the control, marked on the scale; null marks none. */
   declared: StrengthRung | null,
 }
 
 /**
- * The rungs of a control naming its own, lowest first, each with what it means, filled up to the
- * declared one since each level includes the ones below it. Nothing for a control naming none.
+ * A layer's levels, lowest first, each with what it means, filled up to the declared one since each
+ * level includes the ones below it. Nothing for a control, which names none of its own.
  */
-export const NamedRungScale: FunctionComponent<NamedRungScaleProps> = ({ controlExternalId, declared }) => {
-  const scale = namedRungScale(controlExternalId);
+export const NamedRungScale: FunctionComponent<NamedRungScaleProps> = ({ named, declared }) => {
+  const scale = namedRungScale(named);
   if (scale === null) {
     return null;
   }

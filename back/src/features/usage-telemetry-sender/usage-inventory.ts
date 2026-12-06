@@ -1,5 +1,5 @@
 import type { DrizzleDB } from '@app/module';
-import { INTEGRATION_SOURCES, schema } from '@app/module';
+import { INTEGRATION_SOURCES, isNotLayer, schema } from '@app/module';
 import type { SQL } from 'drizzle-orm';
 import { and, count, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
@@ -63,7 +63,7 @@ export const COUNT_GAUGES: Array<CountGaugeDefinition> = [
   { name: 'roles_count', description: 'Total number of tenant roles', table: schema.roles },
   { name: 'platform_roles_count', description: 'Total number of platform roles', table: schema.platformRoles },
   // Controls and findings
-  { name: 'control_capabilities_count', description: 'Total number of control capabilities', table: schema.controlCapabilities },
+  { name: 'control_capabilities_count', description: 'Total number of control capabilities, their layers left out', table: schema.controlCapabilities, filter: isNotLayer(schema.controlCapabilities) },
   { name: 'control_capability_assessments_count', description: 'Total number of capability assessments', table: schema.controlCapabilityAssessments },
   { name: 'findings_count', description: 'Total number of findings', table: schema.assetEvidence },
   // Risk / CRQ

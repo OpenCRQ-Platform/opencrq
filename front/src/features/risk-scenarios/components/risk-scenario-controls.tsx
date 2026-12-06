@@ -190,7 +190,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       id: 'strength',
       header: t`Strength`,
       size: 130,
-      cell: ({ row }): ReactElement => <StrengthCell reading={readingOf(row.original.control)} controlExternalId={row.original.control.externalId} />,
+      cell: ({ row }): ReactElement => <StrengthCell reading={readingOf(row.original.control)} />,
     },
     {
       id: 'coverage',
@@ -253,7 +253,6 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
               upgradedStrength={suggestion.upgradedStrength}
               currentCoverage={suggestion.currentCoverage}
               upgradedCoverage={suggestion.upgradedCoverage}
-              controlExternalId={control.externalId}
             />
           );
         },

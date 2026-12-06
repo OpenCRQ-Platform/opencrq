@@ -16,7 +16,7 @@ type MappingFile = typeof nistCsf20ControlMapping;
  * Controls the catalogue gained after the mapping's axes were last typed: their crosswalk pairs feed
  * no assessment answer until a regeneration types them and this list empties.
  */
-const NOT_YET_TYPED = ['PQC'];
+const NOT_YET_TYPED = ['TLS-PQC', 'BKP-PQC'];
 
 const withFirstMap = (edit: (map: MappingFile['mapping-collection']['mappings'][number]['maps'][number]) => void): MappingFile => {
   const copy = structuredClone(nistCsf20ControlMapping);

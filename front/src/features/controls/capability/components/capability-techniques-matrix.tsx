@@ -7,7 +7,7 @@ import type { CapabilityFunction } from '@app/module/client';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { CapabilityEdge } from '../types/capability';
+import type { CapabilityEdge, LayerLink } from '../types/capability';
 import type { ControlTechniqueTestReading } from '../types/validation';
 import type { HighlightedTechnique } from '../../../../components/shared/ttp-matrix-cell';
 import type { SegmentedCount } from '../../../../components/ui/segmented-counts';
@@ -21,6 +21,7 @@ import { useCapabilityValidation, validationCellKey } from '../hooks/use-capabil
 import { useTechniqueLink } from '../hooks/use-technique-link';
 import { cn } from '../../../../utils';
 import { EdgeStateBadge, edgeStateLabel } from '../ui/edge-state-badge';
+import { LayerLinkBadges } from '../ui/layer-link-badge';
 import { coveredHighlight, MatrixLegend, uncoveredHighlight } from '../ui/technique-cell-highlights';
 import { evidenceLinkOf } from '../utils/engine-efficacy-utils';
 import { coveredTechniquesForFunction, FUNCTION_COLOR } from '../utils/technique-matrix-utils';
@@ -47,13 +48,14 @@ interface CapabilityTechniquesMatrixProps {
   capabilityFunction: CapabilityFunction,
   /** `isSimulationReachable` of the control; false keeps every validation addition off the matrix. */
   isReachable: boolean,
-  hasRendersUnusable: boolean,
+  /** The control's layers' links only harvest now, decrypt later reads, listed in its Prevention, never unlinked. */
+  layerLinks: Array<LayerLink>,
 }
 
-/** A line of the table: an edge of the control, or a technique only OpenAEV tested it on. */
+/** A line of the table: an edge of the control, a technique only OpenAEV tested it on, or one only a layer links. */
 type TechniqueRow = { id: string } & (
   | CapabilityEdge & { kind: 'edge' }
-  | Pick<CapabilityEdge, 'techniqueId' | 'techniqueExternalId' | 'techniqueName' | 'function'> & { kind: 'tested' }
+  | Pick<CapabilityEdge, 'techniqueId' | 'techniqueExternalId' | 'techniqueName' | 'function'> & { kind: 'tested' | 'layer' }
 )
 
 export const CapabilityTechniquesMatrix = ({
@@ -62,7 +64,7 @@ export const CapabilityTechniquesMatrix = ({
   edges,
   capabilityFunction,
   isReachable,
-  hasRendersUnusable,
+  layerLinks,
 }: CapabilityTechniquesMatrixProps): ReactNode => {
   const trpc = useTRPC();
   const navigate = useNavigate();
@@ -89,6 +91,12 @@ export const CapabilityTechniquesMatrix = ({
 
   const isPrevention = capabilityFunction === 'prevent';
   const functionEdges = edges.filter((edge) => edge.function === capabilityFunction);
+  const functionLayerLinks = isPrevention ? layerLinks : [];
+  const layersOf = (techniqueId: string): Array<string> =>
+    [...new Set(functionLayerLinks.filter((link) => link.techniqueId === techniqueId).map((link) => link.layerExternalId))];
+  const layerOnlyLinks = [...new Map(functionLayerLinks
+    .filter((link) => !functionEdges.some((edge) => edge.techniqueId === link.techniqueId))
+    .map((link) => [link.techniqueId, link])).values()];
   const overrideCount = functionEdges.filter((edge) => edge.state !== 'recommended').length;
 
   const refresh = async () => {
@@ -165,7 +173,7 @@ export const CapabilityTechniquesMatrix = ({
 
   const withoutEdge = readingsWithoutEdge(readings, functionEdges.map((edge) => edge.techniqueId));
 
-  if (functionEdges.length === 0 && withoutEdge.length === 0) {
+  if (functionEdges.length === 0 && withoutEdge.length === 0 && layerOnlyLinks.length === 0) {
     const emptyState = (
       <div className="flex flex-col items-center gap-4 py-12">
         <div className="text-center">
@@ -179,11 +187,6 @@ export const CapabilityTechniquesMatrix = ({
               ? <Trans>The catalogue credits it with no prevention. If your deployment prevents something the catalogue does not credit, link it.</Trans>
               : <Trans>The catalogue credits it with no detection. If your deployment detects something the catalogue does not credit, link it.</Trans>}
           </Text>
-          {hasRendersUnusable && (
-            <Text variant="content-compact" className="mt-2 text-default-secondary">
-              <Trans>It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques.</Trans>
-            </Text>
-          )}
         </div>
         {addButton}
         {dialogs}
@@ -196,7 +199,7 @@ export const CapabilityTechniquesMatrix = ({
   const uncovered = testedUncoveredReadings(readings);
   const bySegment = techniquesBySegment(covered.map((technique) => technique.techniqueId), readings);
   const segments: Array<SegmentedCount> = [
-    { key: 'all', label: t`All`, count: functionEdges.length + withoutEdge.length },
+    { key: 'all', label: t`All`, count: functionEdges.length + withoutEdge.length + layerOnlyLinks.length },
     { key: 'confirmed', label: t({ message: 'Confirmed by the tests', context: 'technique filter' }), count: bySegment.confirmed.size },
     { key: 'lowered', label: t({ message: 'Lowered by the tests', context: 'technique filter' }), count: bySegment.lowered.size },
     { key: 'untested', label: t`Not tested`, count: bySegment.untested.size },
@@ -213,6 +216,14 @@ export const CapabilityTechniquesMatrix = ({
       kind: 'tested',
       id: mitreTechniqueId,
       techniqueId: mitreTechniqueId,
+      techniqueExternalId,
+      techniqueName,
+      function: capabilityFunction,
+    })),
+    ...layerOnlyLinks.map(({ techniqueId, techniqueExternalId, techniqueName }): TechniqueRow => ({
+      kind: 'layer',
+      id: `layer:${techniqueId}`,
+      techniqueId,
       techniqueExternalId,
       techniqueName,
       function: capabilityFunction,
@@ -259,9 +270,12 @@ export const CapabilityTechniquesMatrix = ({
       header: t`Technique`,
       size: 280,
       cell: ({ row }) => (
-        <span className={cn(isRemoved(row.original) && 'line-through text-default-secondary')}>
-          <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{row.original.techniqueExternalId}</Text>
-          {' '}{row.original.techniqueName}
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={cn(isRemoved(row.original) && 'line-through text-default-secondary')}>
+            <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{row.original.techniqueExternalId}</Text>
+            {' '}{row.original.techniqueName}
+          </span>
+          <LayerLinkBadges layerExternalIds={layersOf(row.original.techniqueId)} />
         </span>
       ),
     },
@@ -270,7 +284,13 @@ export const CapabilityTechniquesMatrix = ({
       accessorKey: 'state',
       header: t`Origin`,
       size: 140,
-      cell: ({ row }) => (row.original.kind === 'edge' ? <EdgeStateBadge value={row.original.state} /> : <EmptyValue />),
+      cell: ({ row }) => {
+        switch (row.original.kind) {
+          case 'edge': return <EdgeStateBadge value={row.original.state} />;
+          case 'layer': return <EdgeStateBadge value="recommended" />;
+          case 'tested': return <EmptyValue />;
+        }
+      },
     },
     ...(showsResults
       ? [{
@@ -323,7 +343,7 @@ export const CapabilityTechniquesMatrix = ({
       accessorKey: 'techniqueId',
       header: '',
       ...FILLS_SPARE_WIDTH,
-      cell: ({ row }) => (
+      cell: ({ row }) => (row.original.kind === 'layer' ? null : (
         <Button
           priority="tertiary"
           size="sm"
@@ -340,7 +360,7 @@ export const CapabilityTechniquesMatrix = ({
         >
           {row.original.kind === 'tested' || isRemoved(row.original) ? <Trans>Link</Trans> : <Trans>Unlink</Trans>}
         </Button>
-      ),
+      )),
     },
   ];
 
@@ -357,6 +377,7 @@ export const CapabilityTechniquesMatrix = ({
     // table keeps its line so the departure from the catalogue stays visible and restorable.
     ...(showsResults ? uncovered.filter((reading) => !covered.some((technique) => technique.techniqueId === reading.mitreTechniqueId)).map((reading) => uncoveredHighlight(reading, cellContext)) : []),
     ...(showsResults ? withoutEdge.filter((reading) => reading.covered).map((reading) => coveredHighlight(reading.mitreTechniqueId, [], reading, cellContext)) : []),
+    ...layerOnlyLinks.map((link) => coveredHighlight(link.techniqueId, [{ label: t`Layer`, value: layersOf(link.techniqueId).join(', ') }], undefined, cellContext)),
   ].filter((highlight) => isInSegment(highlight.id));
 
   const explained = explainedTechniqueId === null ? undefined : [...functionEdges, ...withoutEdge.map((reading) => ({

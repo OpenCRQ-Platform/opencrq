@@ -41,6 +41,10 @@ const CAPABILITY: CapabilityDetail = {
   securityPlatformFamilies: [],
   protectedFamilies: [],
   rendersUnusable: [],
+  parentId: null,
+  parent: null,
+  layers: [],
+  layerLinks: [],
 };
 
 describe('CapabilityFunctionTab', () => {

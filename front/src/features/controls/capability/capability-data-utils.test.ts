@@ -10,6 +10,7 @@ const make = (overrides: Partial<ListedCapability>): ListedCapability => ({
   description: '',
   domain: 'identities',
   position: 19,
+  parentId: null,
   assessment: { strengthRung: 'L0', coverageBucket: 'L0', strengthMode: 'manual', coverageMode: 'manual', coverageBasis: 'declared', comment: null },
   lastAssessedAt: new Date('2026-01-01T00:00:00.000Z'),
   lastAssessedBy: { userId: 'user-1', name: 'Alice' },
@@ -38,6 +39,11 @@ const ALL: Array<ListedCapability> = [IDN_001, IDN_002, NET_001];
 const NO_FILTER: CapabilitiesDataFilters = { search: '', assessment: 'all' };
 
 describe('buildCapabilitiesView', () => {
+  it('leaves a layer out of the list, its control page showing it', () => {
+    const layer = make({ id: 'tls-pqc', externalId: 'TLS-PQC', name: 'Post-Quantum Key Exchange', parentId: 'tls' });
+    expect(buildCapabilitiesView([...ALL, layer], NO_FILTER).processedData).toEqual(ALL);
+  });
+
   it('should return empty array when data is undefined', () => {
     const result = buildCapabilitiesView(undefined, NO_FILTER);
     expect(result.processedData).toEqual([]);
