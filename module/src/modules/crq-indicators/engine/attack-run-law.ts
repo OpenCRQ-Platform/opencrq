@@ -145,9 +145,10 @@ export interface AttackRunControl {
    */
   readonly tested?: ReadonlyArray<AttackRunTestedCell>,
   /**
-   * The scope's hosts carrying a misconfiguration a rule counts against the control, read as that
-   * many failed tests. It audits the declaration as a tested technique does, on every technique,
-   * function and decrypt-later link of the control, the weaker of the two where both speak.
+   * The scope's assets of the families the control protects carrying a misconfiguration a rule
+   * counts against it, read as that many failed tests. It audits the declaration as a tested
+   * technique does, on every technique, function and decrypt-later link of the control, the weaker
+   * of the two where both speak.
    */
   readonly misconfigured?: TestedResult,
   /**

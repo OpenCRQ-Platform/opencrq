@@ -161,7 +161,7 @@ export interface AttackRunInputsSource {
     readonly detectTechniqueExternalIds: ReadonlyArray<string>,
     /** What OpenAEV observed of the control on the scenario's risk scope. */
     readonly tested?: ReadonlyArray<AttackRunTestedCell>,
-    /** The scope's hosts carrying a misconfiguration a rule counts against the control. */
+    /** The scope's assets carrying a misconfiguration a rule counts against the control, as failed tests. */
     readonly misconfigured?: TestedResult,
     /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
     readonly measured?: MeasuredAssetCounts,
