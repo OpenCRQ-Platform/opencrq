@@ -8,6 +8,7 @@ import {
   openaevCheckVerdicts,
   openctiStreamObjects,
   organizations,
+  PRICE_RUN_PROFILE,
   primaryAssets,
   RiskScenario_HndlCustomerData,
   RiskScenario_HndlCustomerTrafficAssumed,
@@ -169,5 +170,29 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc' });
     expect(gains.length).toBe(2);
     expect(gains.every((gain) => gain.gain.state === 'amount')).toBe(true);
+  });
+
+  it('should move no figure of a harvest scenario by reading its verdicts through the control point the default rule attached', async () => {
+    const [attachment] = await scoped().controlPoints.getControlPointsOfCapability(
+      (await scoped().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault)!.capabilityId,
+    );
+    expect(attachment).toMatchObject({ name: 'Weekly post-quantum TLS check', origin: 'rule' });
+    const engine = services.withOrigin({ type: 'system' }).crqIndicators;
+    const figures = async () => Promise.all(HNDL_SCENARIO_IDS.map(async (riskScenarioId) => {
+      const run = await engine.runAttackRunEngine(riskScenarioId, tenantId, undefined, PRICE_RUN_PROFILE);
+      const measured = (await scoped().crqIndicators.getScenarioMeasuredControls(riskScenarioId))!
+        .map(({ coverage, strengthRung, passed, failed, untested }) => ({ coverage, strengthRung, passed, failed, untested }));
+      return { riskScenarioId, aleMean: run !== null && 'aleAfter' in run ? run.aleAfter : null, measured };
+    }));
+
+    const throughControlPoints = await figures();
+    const scenarioIds = await db.select({ id: openaevCheckVerdicts.id, openaevScenarioId: openaevCheckVerdicts.openaevScenarioId }).from(openaevCheckVerdicts);
+    expect(scenarioIds.every((row) => row.openaevScenarioId !== null)).toBe(true);
+    await db.update(openaevCheckVerdicts).set({ openaevScenarioId: null });
+    const everyVerdict = await figures();
+    await db.update(openaevCheckVerdicts).set({ openaevScenarioId: scenarioIds[0].openaevScenarioId });
+
+    expect(throughControlPoints.every((scenario) => scenario.aleMean !== null && scenario.measured.length === 1)).toBe(true);
+    expect(throughControlPoints).toEqual(everyVerdict);
   });
 });

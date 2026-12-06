@@ -46,6 +46,7 @@ export * from './threat-analyses/schema';
 export * from './opencti-connector/schema';
 export * from './default-threats/schema';
 export * from './openaev-connector/schema';
+export * from './control-points/schema';
 export * from './drata/schema';
 export * from './workers/schema';
 export * from './job-logs/schema';

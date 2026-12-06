@@ -34,6 +34,7 @@ import type { TefRange } from './tef-total';
 import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../budget-reviews/review-baskets';
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { MeasuredReading } from '../controls/capability/measured-coverage';
 import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName } from '../openaev-connector/schema';
 import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
@@ -1176,11 +1177,11 @@ export interface MeasuredCarrier extends CheckedAssetRow {
 const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
 
 const measuredCarriersOf = async (
-  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { supplierIds: ReadonlyArray<string> }>, checkName: OpenaevCheckName,
+  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { supplierIds: ReadonlyArray<string> }>, reading: MeasuredReading,
 ): Promise<Array<MeasuredCarrier>> => {
   const [endpoints, untestedReadings] = await Promise.all([
     repo.findSuppliersOfEndpoints(carriers.filter((carrier) => carrier.supplierIds.length > 0).map((carrier) => carrier.supportingAssetId)),
-    repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null).map((carrier) => carrier.supportingAssetId), checkName),
+    repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null).map((carrier) => carrier.supportingAssetId), reading),
   ]);
   const suppliersOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
   const skipped = new Set(untestedReadings.filter((row) => row.verdict === 'skipped').map((row) => row.supportingAssetId));
@@ -1646,7 +1647,7 @@ const runAttackRunEngine = async (
 
   const controls = harvestTechniqueExternalIds === null
     ? declaredControls
-    : await withMeasuredCoverage(declaredControls, (checkName) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName));
+    : await withMeasuredCoverage(declaredControls, (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading));
 
   const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
   const cvesByAnalysisId = new Map<string, Set<string>>();
@@ -1861,9 +1862,9 @@ export const crqIndicatorsService = defineService(
       const cap = parent === undefined ? undefined : layerCoverageCap(parent);
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
         const [carriers, unlinked, unqualified] = await Promise.all([
-          repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName),
-          repo.findUnlinkedCheckedAssets(checkName, UNLINKED_CHECKED_ASSETS_LIMIT),
-          repo.findScenarioUnqualifiedLinks(riskScenarioId, checkName, UNLINKED_CHECKED_ASSETS_LIMIT),
+          repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }),
+          repo.findUnlinkedCheckedAssets({ capabilityExternalId, checkName }, UNLINKED_CHECKED_ASSETS_LIMIT),
+          repo.findScenarioUnqualifiedLinks(riskScenarioId, { capabilityExternalId, checkName }, UNLINKED_CHECKED_ASSETS_LIMIT),
         ]);
         const counts = countMeasuredCarriers(carriers);
         const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
@@ -1889,7 +1890,7 @@ export const crqIndicatorsService = defineService(
           cappedByControl: parent === undefined || cap === undefined || cap >= coverageCoefficient(posture.coverageBucket)
             ? null
             : { capabilityExternalId: parent.externalId, controlCoverage: cap, layerCoverage: coverageCoefficient(posture.coverageBucket) },
-          carriers: await measuredCarriersOf(repo, carriers, checkName),
+          carriers: await measuredCarriersOf(repo, carriers, { capabilityExternalId, checkName }),
           unlinkedCheckedAssets: unlinked.rows,
           unlinkedCheckedAssetCount: unlinked.total,
           unqualifiedLinks: unqualified.rows,
@@ -1908,7 +1909,7 @@ export const crqIndicatorsService = defineService(
     if (checkName === null) {
       return null;
     }
-    const { passed, failed, targeted } = await repo.countLatestCheckVerdicts(checkName);
+    const { passed, failed, targeted } = await repo.countLatestCheckVerdicts({ capabilityExternalId, checkName });
     return {
       checkName,
       tested: passed + failed,
@@ -1949,18 +1950,19 @@ export const crqIndicatorsService = defineService(
     { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName },
   ): Promise<Array<FixAssetScenarioGain>> => {
     const scenarios = await repo.findHarvestScenariosCarriedByAssets([params.supportingAssetId]);
-    const measured = MEASURED_CONTROLS.filter((control) => control.checkName === params.checkName).map((control) => control.capabilityExternalId);
+    const measured = MEASURED_CONTROLS.filter((control) => control.checkName === params.checkName);
     if (scenarios.length === 0 || measured.length === 0) {
       return [];
     }
     const scenarioIds = scenarios.map((scenario) => scenario.id);
-    const [levers, latestRuns, endpointOf, verdicts] = await Promise.all([
-      measuredLeversOf(repo, scenarioIds, measured),
+    const [levers, latestRuns, endpointOf, passingByControl] = await Promise.all([
+      measuredLeversOf(repo, scenarioIds, measured.map((control) => control.capabilityExternalId)),
       repo.findLatestRunsByScenarioIds(scenarioIds),
       repo.findSuppliersOfEndpoints([params.supportingAssetId]),
-      repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], params.checkName),
+      Promise.all(measured.map(async (control) =>
+        [control.capabilityExternalId, (await repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], control)).at(0)?.counted?.verdict === 'passed'] as const)),
     ]);
-    const assetPasses = verdicts.at(0)?.counted?.verdict === 'passed';
+    const assetPassesFor = new Map(passingByControl);
     const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
     const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
     const supplier = endpointOf.at(0);
@@ -1975,7 +1977,7 @@ export const crqIndicatorsService = defineService(
         controlName: entry.controlName,
         supplier: supplier === undefined ? null : { id: supplier.supplierId, name: supplier.supplierName },
         lever,
-        gain: fixAssetShare(lever, assetPasses),
+        gain: fixAssetShare(lever, assetPassesFor.get(entry.capabilityExternalId) ?? false),
         computedAt: entry.computedAt,
         olderThanHeadline: entry.olderThanHeadline,
       }];
@@ -1996,7 +1998,7 @@ export const crqIndicatorsService = defineService(
     const endpointIds = endpoints.map((endpoint) => endpoint.id);
     const [checks, misconfigurations, carried, openaevAssets] = await Promise.all([
       Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, checkName) }))),
+        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, { capabilityExternalId, checkName }) }))),
       repo.findOpenMisconfigurationsOfAssets(endpointIds),
       repo.findHarvestScenariosCarriedByAssets(endpointIds),
       repo.findOpenaevAssetsOfAssets(endpointIds),
@@ -2121,7 +2123,7 @@ export const crqIndicatorsService = defineService(
       repo.findScenarioCarrierMisconfigurations(riskScenarioId),
       measuredLeversOf(repo, [riskScenarioId]),
       Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, checkName, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName) }))),
+        ({ capabilityExternalId, checkName, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }) }))),
     ]);
     const passingByCheck = new Map<string, Set<string>>(carriersByCheck.map(({ checkName, carriers }) =>
       [checkName, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
