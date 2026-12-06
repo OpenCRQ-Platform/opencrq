@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
 import {
+  budgetReviewsRepository,
   controlCapabilities,
   controlCapabilityAssessmentEvents,
   controlCapabilityAssessments,
@@ -196,6 +197,8 @@ describe('control layers', () => {
     const postures = await crqIndicatorsRepository.findCapabilityPosturesByExternalIds(repositoryContextOf(db, origin), ['TLS-PQC', 'TLS'], tenantId, organizationId);
 
     expect(postures.map((posture) => posture.name).sort()).toEqual(['Internal Traffic Encryption', 'TLS · Post-Quantum Key Exchange']);
+    const reviewed = await budgetReviewsRepository.findCapabilities(repositoryContextOf(db, origin), [FORMER_POST_QUANTUM_ROW, await capabilityIdOf('BKP-PQC')]);
+    expect(reviewed.map((capability) => capability.name).sort()).toEqual(['BKP · Post-Quantum Backup Key Protection', 'TLS · Post-Quantum Key Exchange']);
   });
 
   it('should leave layers out of the resolved posture counts only by their parent', async () => {

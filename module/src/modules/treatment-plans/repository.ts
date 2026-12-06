@@ -2,6 +2,8 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { SecuredSchema } from '../../security';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
+import { parentExternalIdSql } from '../controls/capability/layer-reading';
+import { controlLabel } from '../controls/capability/layers';
 import { familyRunsQuery } from '../crq-indicators/family-runs';
 import { latestRunOf } from '../crq-indicators/latest-run';
 import { familyRunOwnership } from '../crq-indicators/run-profile';
@@ -216,6 +218,7 @@ export const treatmentPlansRepository = defineRepository({
         riskScenarioId: views.crqIndicatorRuns.riskScenarioId,
         controlId: views.crqControlWhatIfResults.controlId,
         controlName: views.controlCapabilities.name,
+        controlParentExternalId: parentExternalIdSql(views.controlCapabilities),
         controlExternalId: views.controlCapabilities.externalId,
         dimension: views.crqControlWhatIfResults.dimension,
         aleReduction: views.crqControlWhatIfResults.aleReductionMean,
@@ -224,6 +227,11 @@ export const treatmentPlansRepository = defineRepository({
       .innerJoin(views.crqIndicatorRuns, eq(views.crqControlWhatIfResults.runId, views.crqIndicatorRuns.id))
       .innerJoin(views.controlCapabilities, eq(views.crqControlWhatIfResults.controlId, views.controlCapabilities.id))
       .where(inArray(views.crqControlWhatIfResults.runId, [...runIds]));
-    return rows.filter((row) => owns(row.runId, row.controlId)).map(({ runId: _runId, ...row }) => row);
+    return rows
+      .filter((row) => owns(row.runId, row.controlId))
+      .map(({ runId: _runId, controlParentExternalId, ...row }) => ({
+        ...row,
+        controlName: controlLabel({ name: row.controlName, parentExternalId: controlParentExternalId }),
+      }));
   },
 });
