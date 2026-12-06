@@ -1344,7 +1344,7 @@ export const crqIndicatorsRepository = defineRepository({
     const tested = db
       .selectDistinct({
         supportingAssetId: sources.supportingAssetId,
-        techniqueExternalId: sql<string>`unnest(array[${observations.attackPatternExternalId}, split_part(${observations.attackPatternExternalId}, '.', 1)])`.as('technique_external_id'),
+        techniqueExternalId: sql<string>`unnest(array[${observations.attackPatternExternalId}, split_part(${observations.attackPatternExternalId}, '.', 1)])`.as('tested_technique_external_id'),
       })
       .from(observations)
       .innerJoin(sources, and(eq(sources.connectorId, observations.connectorId), eq(sources.sourceAssetId, observations.sourceAssetId)))
