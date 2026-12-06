@@ -1,5 +1,5 @@
 import { date, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import type { ExpectationType } from '../supporting-assets/constants';
+import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { FindingMetricKey } from './metrics';
 import type { SeverityBand } from './bands';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
@@ -145,10 +145,11 @@ export const assetTechniqueScores = pgTable('asset_technique_scores', {
 defineSecurityPolicies(assetTechniqueScores, tenantIsolationPolicy);
 
 /**
- * One row per unique finding (a CVE, or a technique with its expectation) and per estate: the
- * whole tenant under a null `organization_id`, and each organization over the assets mapped to it.
- * A group's score depends on which assets it spans, so a scope cannot be read off the tenant's row.
- * Written in the transaction that writes the scores it reads; a technique group has no score.
+ * One row per unique finding (a CVE, a technique with its expectation, or a misconfiguration by its
+ * check and kind whatever its port) and per estate: the whole tenant under a null `organization_id`,
+ * and each organization over the assets mapped to it. A group's score depends on which assets it
+ * spans, so a scope cannot be read off the tenant's row. Written in the transaction that writes the
+ * scores it reads; a technique or misconfiguration group has no score.
  */
 export const uniqueFindingScores = pgTable('unique_finding_scores', {
   id: uuid('id').primaryKey(),
@@ -157,6 +158,8 @@ export const uniqueFindingScores = pgTable('unique_finding_scores', {
   cveId: uuid('cve_id').references(() => cve.id, { onDelete: 'cascade' }),
   mitreTechniqueId: uuid('mitre_technique_id').references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   expectationType: text('expectation_type').$type<ExpectationType>(),
+  misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
+  misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
   score: doublePrecision('score'),
   band: text('band').$type<SeverityBand>(),
   worstScore: doublePrecision('worst_score'),
@@ -164,7 +167,7 @@ export const uniqueFindingScores = pgTable('unique_finding_scores', {
   firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull(),
 }, (table) => [
   unique('unique_finding_scores_group_uq')
-    .on(table.tenantId, table.organizationId, table.cveId, table.mitreTechniqueId, table.expectationType)
+    .on(table.tenantId, table.organizationId, table.cveId, table.mitreTechniqueId, table.expectationType, table.misconfigurationCheck, table.misconfigurationKind)
     .nullsNotDistinct(),
   // NULLS LAST matches the list's default sort, `score desc nulls last`: a group with no score goes last.
   index('unique_finding_scores_scope_score_idx').on(table.tenantId, table.organizationId, table.score.desc().nullsLast()),

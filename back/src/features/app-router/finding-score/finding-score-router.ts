@@ -5,6 +5,7 @@ import {
   COVERAGE_BUCKETS,
   CVE_ID_PATTERN,
   DECLARED_CRITICALITY_VALUES,
+  DISMISSAL_REASON_CODE_VALUES,
   DISMISSAL_TYPE_VALUES,
   EVIDENCE_HISTORY_ORIGINS,
   EXPECTATION_TYPE_VALUES,
@@ -15,6 +16,7 @@ import {
   MAPPING_CONFIDENCE_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_KIND_VALUES,
+  MISCONFIGURATION_OPERATORS,
   SEVERITY_BANDS,
   STRENGTH_REFERENCE_RUNGS,
   STRENGTH_RUNGS,
@@ -454,6 +456,60 @@ const UniqueTechniqueFindingSchema = z.object({
   lastSeenAt: z.date().nullable(),
 });
 
+const UniqueMisconfigurationFindingSchema = z.object({
+  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  affectedAssetCount: z.number().int(),
+  thirdPartyAssetCount: z.number().int(),
+  ports: z.array(z.number().int()),
+  sources: z.array(z.string()),
+  firstSeenAt: z.date().nullable(),
+  lastSeenAt: z.date().nullable(),
+  latestEvidenceId: z.uuid().nullable(),
+});
+
+const UniqueMisconfigurationAssetSchema = z.object({
+  evidenceId: z.uuid(),
+  supportingAssetId: z.uuid(),
+  assetName: z.string().nullable(),
+  assetDerivedName: z.string().nullable(),
+  assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),
+  port: z.number().int().nullable(),
+  currentState: z.enum(EVIDENCE_STATE_VALUES),
+  stateChangedAt: z.date().nullable(),
+  createdAt: z.date(),
+  evaluatedAt: z.date().nullable(),
+  thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
+});
+
+const UniqueMisconfigurationEventSchema = z.object({
+  id: z.uuid(),
+  evidenceId: z.uuid(),
+  supportingAssetId: z.uuid(),
+  assetName: z.string().nullable(),
+  assetDerivedName: z.string().nullable(),
+  port: z.number().int().nullable(),
+  stateChangedAt: z.date(),
+  observedAt: z.date().nullable(),
+  state: z.enum(EVIDENCE_STATE_VALUES),
+  reason: z.string().nullable(),
+  dismissalType: z.enum(DISMISSAL_TYPE_VALUES).nullable(),
+  dismissalReasonCode: z.enum(DISMISSAL_REASON_CODE_VALUES).nullable(),
+  changedByUserId: z.uuid().nullable(),
+  changedByUserName: z.string().nullable(),
+  origin: z.enum(EVIDENCE_HISTORY_ORIGINS),
+  previous: z.object({
+    state: z.enum(EVIDENCE_STATE_VALUES),
+    origin: z.enum(EVIDENCE_HISTORY_ORIGINS),
+    stateChangedAt: z.date(),
+  }).nullable(),
+});
+
+const uniqueMisconfigurationInput = estateInput.extend({
+  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+});
+
 const UniqueCveFindingSchema = z.object({
   cveId: z.string(),
   cveTitle: z.string().nullable(),
@@ -553,6 +609,7 @@ const UniqueFindingsPanelCountsSchema = z.object({
   windowStart: z.date(),
   uniqueFindings: z.number().int(),
   techniqueGroups: z.number().int(),
+  misconfigurationGroups: z.number().int(),
   newInWindow: z.number().int(),
   bands: z.array(z.object({
     band: z.enum(SEVERITY_BANDS),
@@ -626,6 +683,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(pagedInput(UNIQUE_FINDING_PAGE_SORT_KEYS).extend(estateInput.shape).extend({
       source: FindingSourceFilterSchema,
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
+      type: z.enum(FINDING_TYPE_VALUES).nullable().default(null),
     }))
     .output(pagedOutput(UniqueFindingRowSchema))
     .query(async ({ input, ctx: { services, origin } }) => {
@@ -635,6 +693,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         limit: input.limit,
         source: input.source,
         search: input.search,
+        type: input.type,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         sortBy: input.sortBy ?? 'score',
         sortDesc: input.sortDesc,
@@ -654,6 +713,56 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         expectationType: input.expectationType,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       }) ?? null;
+    }),
+
+  getUniqueMisconfigurationFinding: procedure
+    .input(uniqueMisconfigurationInput)
+    .output(UniqueMisconfigurationFindingSchema)
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.getUniqueMisconfigurationFinding({
+        check: input.check,
+        kind: input.kind,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+      });
+    }),
+
+  listUniqueMisconfigurationAssets: procedure
+    .input(uniqueMisconfigurationInput.extend({
+      page: z.number().int().min(1).default(1),
+      limit: z.number().int().min(1).max(100).default(50),
+      state: z.enum(EVIDENCE_STATE_VALUES).nullable().default('applicable'),
+      operatedBy: z.enum(MISCONFIGURATION_OPERATORS).default('all'),
+    }))
+    .output(pagedOutput(UniqueMisconfigurationAssetSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.listUniqueMisconfigurationAssets({
+        check: input.check,
+        kind: input.kind,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+        state: input.state,
+        operatedBy: input.operatedBy,
+        page: input.page,
+        limit: input.limit,
+      });
+    }),
+
+  listUniqueMisconfigurationEvents: procedure
+    .input(uniqueMisconfigurationInput.extend({
+      page: z.number().int().min(1).default(1),
+      limit: z.number().int().min(1).max(100).default(100),
+    }))
+    .output(pagedOutput(UniqueMisconfigurationEventSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.listUniqueMisconfigurationEvents({
+        check: input.check,
+        kind: input.kind,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+        page: input.page,
+        limit: input.limit,
+      });
     }),
 
   /** Its figures never depend on a source: the source filter picks rows of the tab and leaves their figures whole. */
