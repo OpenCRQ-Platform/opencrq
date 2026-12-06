@@ -9,8 +9,10 @@ import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-err
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { firstRuleByNamePerPair } from '../asset-dependencies/rule-matching';
-import { TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
+import { measuredCheckOf, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
 import { isMeasurableCapability } from './constants';
+import { assetVerdictInRun, controlPointRunsOf } from './control-point-runs';
+import { nextRunOf } from './next-run';
 import { CapabilityNotFoundError, CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
 import { controlPointsRepository } from './repository';
 
@@ -39,6 +41,16 @@ const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
 const MISCONFIGURATION_RULE_UNIQUE = 'measurement_rules_misconfiguration_idx';
 
 const pairOf = (controlPointId: string, capabilityId: string) => `${controlPointId}:${capabilityId}`;
+
+const RUN_VERDICT_ORDER = { failed: 0, skipped: 1, passed: 2 } as const;
+
+/** The failing assets of a run first, then the skipped and passing ones, each by name. */
+const compareRunAssets = (
+  one: { verdict: keyof typeof RUN_VERDICT_ORDER, name: string | null, derivedName: string | null, supportingAssetId: string },
+  other: { verdict: keyof typeof RUN_VERDICT_ORDER, name: string | null, derivedName: string | null, supportingAssetId: string },
+): number => RUN_VERDICT_ORDER[one.verdict] - RUN_VERDICT_ORDER[other.verdict]
+  || (one.name ?? one.derivedName ?? '').localeCompare(other.name ?? other.derivedName ?? '')
+  || one.supportingAssetId.localeCompare(other.supportingAssetId);
 
 const blankToNull = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
 
@@ -194,12 +206,107 @@ export const controlPointsService = defineService(
   listLiveControlPointScenarios: async ({ repo }, input: { connectorId: string, openaevTenantId: string }): Promise<Array<string>> =>
     repo.findLiveControlPointScenarioIds(input.connectorId, input.openaevTenantId),
 
-  /** The control points measuring a control or a layer, by name, each with how it came to. */
-  getControlPointsOfCapability: async ({ repo }, capabilityId: string) =>
-    (await repo.findControlPointsOfCapability(capabilityId)).map(({ ruleId, ruleName, ...point }) => ({
-      ...point,
-      rule: ruleId === null ? null : { id: ruleId, name: ruleName ?? '' },
-    })),
+  /**
+   * The control points measuring a control and its layers, or a layer alone given its id, by name:
+   * one row per control point and control or layer it measures, each with how it came to, the result
+   * of its last run and when OpenAEV runs it next.
+   */
+  getControlPointsOfCapability: async ({ repo }, capabilityId: string) => {
+    const members = await repo.findControlAndLayers(capabilityId);
+    const points = await repo.findControlPointsOfCapabilities(members.map((member) => member.id));
+    const lastRuns = points.flatMap((point) => (point.lastSimulationId === null ? [] : [{ connectorId: point.connectorId, simulationId: point.lastSimulationId }]));
+    const verdicts = await repo.findVerdictsOfSimulations(lastRuns);
+    const now = new Date();
+    return points.map(({ ruleId, ruleName, capabilityId: pointCapabilityId, capabilityExternalId, capabilityName, ...point }) => {
+      const [lastRun] = controlPointRunsOf(verdicts.filter((verdict) =>
+        verdict.connectorId === point.connectorId && verdict.simulationId === point.lastSimulationId));
+      return {
+        ...point,
+        capability: { id: pointCapabilityId, externalId: capabilityExternalId, name: capabilityName },
+        rule: ruleId === null ? null : { id: ruleId, name: ruleName ?? '' },
+        lastRun: lastRun ?? null,
+        nextRunAt: point.goneAt === null
+          ? nextRunOf(point.recurrence, { start: point.recurrenceStart, end: point.recurrenceEnd }, now)
+          : null,
+      };
+    });
+  },
+
+  /**
+   * The runs of one control point, newest first, at most `limit`, and its latest run asset by asset
+   * with what OpenAEV found on each. Null for a control point out of the caller's reach.
+   */
+  getControlPointRuns: async ({ repo }, controlPointId: string, limit: number) => {
+    if (!(await repo.isControlPointVisible(controlPointId))) {
+      return null;
+    }
+    const verdicts = await repo.findVerdictsOfControlPoint(controlPointId);
+    const runs = controlPointRunsOf(verdicts);
+    const latest = runs.at(0);
+    const latestVerdicts = latest === undefined ? [] : verdicts.filter((verdict) => verdict.simulationId === latest.simulationId);
+    const assets = [...Map.groupBy(latestVerdicts, (verdict) => verdict.supportingAssetId).values()].flatMap((rows) => {
+      const [first] = rows;
+      if (first === undefined) {
+        return [];
+      }
+      const verdict = assetVerdictInRun(rows.map((row) => row.verdict));
+      const test = rows.find((row) => row.verdict === verdict) ?? first;
+      const kinds = rows.flatMap((row) => row.misconfigurationKinds ?? []);
+      return [{
+        supportingAssetId: first.supportingAssetId,
+        name: first.name,
+        derivedName: first.derivedName,
+        verdict,
+        checkedAt: test.checkedAt,
+        misconfigurationKinds: rows.every((row) => row.misconfigurationKinds === null) ? null : [...new Set(kinds)].sort(),
+        injectId: test.injectId,
+        simulationId: test.simulationId,
+        openaevAssetId: test.openaevAssetId,
+        openaevTenantId: test.openaevTenantId,
+        openaevAssetIsEndpoint: test.openaevAssetIsEndpoint,
+        injectGone: test.injectGone,
+      }];
+    });
+    return { runs: runs.slice(0, limit), lastRunAssets: assets.sort(compareRunAssets) };
+  },
+
+  /**
+   * The latest one-off tests of the checks reading a control and its layers, newest first, at most
+   * `limit`: the atomic testings, which no OpenAEV scenario holds, each with what it found.
+   */
+  getOneOffTestsOfCapability: async ({ repo }, capabilityId: string, limit: number) => {
+    const members = await repo.findControlAndLayers(capabilityId);
+    const checkNames = [...new Set(members.flatMap((member) => measuredCheckOf(member.externalId) ?? []))];
+    const rows = await repo.findOneOffTests(checkNames, limit);
+    return [...Map.groupBy(rows, (row) => `${row.connectorId}:${row.injectId}`).values()].flatMap((verdicts) => {
+      const [first] = verdicts;
+      if (first === undefined) {
+        return [];
+      }
+      const byAsset = Map.groupBy(verdicts, (row) => row.supportingAssetId);
+      const counts = { passed: 0, failed: 0, skipped: 0 };
+      for (const assetRows of byAsset.values()) {
+        counts[assetVerdictInRun(assetRows.map((row) => row.verdict))] += 1;
+      }
+      const openaevAssets = [...new Map(verdicts.map((row) => [row.openaevAssetId, row])).values()];
+      const [single] = openaevAssets;
+      return [{
+        injectId: first.injectId,
+        openaevTenantId: first.openaevTenantId,
+        checkedAt: new Date(Math.max(...verdicts.map((row) => row.checkedAt.getTime()))),
+        injectGone: verdicts.some((row) => row.injectGone),
+        assets: byAsset.size,
+        ...counts,
+        onlyAsset: openaevAssets.length === 1 && single !== undefined
+          ? { openaevAssetId: single.openaevAssetId, openaevAssetIsEndpoint: single.openaevAssetIsEndpoint }
+          : null,
+      }];
+    }).sort((one, other) => other.checkedAt.getTime() - one.checkedAt.getTime() || one.injectId.localeCompare(other.injectId));
+  },
+
+  /** The OpenAEV scenarios a person may attach to a control or layer, by name, at most `limit`. */
+  listAttachableControlPoints: async ({ repo }, input: { capabilityId: string, search: string }, limit: number) =>
+    repo.findAttachableControlPoints(input.capabilityId, input.search, limit),
 
   /** A person attaching a scenario to a control or layer; it wins over the rules from then on. */
   attachControlPoint: async ({ atomic, eventOrigin }, input: { controlPointId: string, capabilityId: string }): Promise<void> => {

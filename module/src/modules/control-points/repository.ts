@@ -1,10 +1,12 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, asc, count, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, max, notExists, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { MeasurementRuleType } from './constants';
+import type { RunVerdict } from './control-point-runs';
+import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
-import { orderByFolded } from '../../db/fold-text';
+import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { defineRepository } from '../../registry';
@@ -163,8 +165,11 @@ export const controlPointsRepository = defineRepository({
       ));
   },
 
-  /** The control points attached to a capability, by name, with how each came to be. */
-  findControlPointsOfCapability: async ({ db, views }, capabilityId: string) => {
+  /** The control points attached to the capabilities, by name, each with the capability and how it came to be. */
+  findControlPointsOfCapabilities: async ({ db, views }, capabilityIds: ReadonlyArray<string>) => {
+    if (capabilityIds.length === 0) {
+      return [];
+    }
     const points = views.openaevControlPoints;
     const attachments = views.controlPointAttachments;
     return db
@@ -182,15 +187,149 @@ export const controlPointsRepository = defineRepository({
         lastSimulationId: points.lastSimulationId,
         lastRunAt: points.lastRunAt,
         goneAt: points.goneAt,
+        capabilityId: attachments.capabilityId,
+        capabilityExternalId: views.controlCapabilities.externalId,
+        capabilityName: views.controlCapabilities.name,
         origin: attachments.origin,
         ruleId: attachments.ruleId,
         ruleName: views.measurementRules.name,
       })
       .from(attachments)
       .innerJoin(points, eq(points.id, attachments.controlPointId))
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, attachments.capabilityId))
       .leftJoin(views.measurementRules, eq(views.measurementRules.id, attachments.ruleId))
-      .where(eq(attachments.capabilityId, capabilityId))
-      .orderBy(...orderByFolded(points.nameFolded, points.name, false), asc(points.id));
+      .where(inUuids(attachments.capabilityId, [...capabilityIds]))
+      .orderBy(...orderByFolded(points.nameFolded, points.name, false), asc(points.id), asc(views.controlCapabilities.externalId));
+  },
+
+  /** The control and its layers, the control first; a layer's id gives the layer alone. */
+  findControlAndLayers: async ({ db, views }, capabilityId: string) => db
+    .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId })
+    .from(views.controlCapabilities)
+    .where(or(eq(views.controlCapabilities.id, capabilityId), eq(views.controlCapabilities.parentId, capabilityId)))
+    .orderBy(sql`${views.controlCapabilities.parentId} is not null`, asc(views.controlCapabilities.externalId)),
+
+  findVerdictsOfSimulations: async ({ db, views }, runs: ReadonlyArray<{ connectorId: string, simulationId: string }>): Promise<Array<RunVerdict & { connectorId: string }>> => {
+    if (runs.length === 0) {
+      return [];
+    }
+    const verdicts = views.openaevCheckVerdicts;
+    // bounded-by: the assets one simulation per control point reached
+    const rows = await db
+      .select({
+        connectorId: verdicts.connectorId,
+        simulationId: verdicts.simulationId,
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        checkedAt: verdicts.checkedAt,
+      })
+      .from(verdicts)
+      .where(or(...runs.map((run) => and(eq(verdicts.connectorId, run.connectorId), eq(verdicts.simulationId, run.simulationId)))));
+    return rows.flatMap(({ simulationId, ...row }) => (simulationId === null ? [] : [{ ...row, simulationId }]));
+  },
+
+  /**
+   * Every verdict the simulations of one control point gave, with the asset and what OpenAEV knows
+   * of it; none for a control point out of the caller's reach.
+   */
+  findVerdictsOfControlPoint: async ({ db, views }, controlPointId: string) => {
+    const verdicts = views.openaevCheckVerdicts;
+    const points = views.openaevControlPoints;
+    const assets = views.openaevAssets;
+    // bounded-by: one control point's simulations times the assets each reached
+    const rows = await db
+      .select({
+        simulationId: verdicts.simulationId,
+        supportingAssetId: verdicts.supportingAssetId,
+        name: views.supportingAssets.name,
+        derivedName: views.supportingAssets.derivedName,
+        verdict: verdicts.verdict,
+        checkedAt: verdicts.checkedAt,
+        misconfigurationKinds: verdicts.misconfigurationKinds,
+        injectId: verdicts.injectId,
+        openaevAssetId: verdicts.openaevAssetId,
+        openaevTenantId: assets.openaevTenantId,
+        openaevAssetIsEndpoint: assets.isEndpoint,
+        injectGoneAt: verdicts.injectGoneAt,
+      })
+      .from(verdicts)
+      .innerJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, verdicts.supportingAssetId))
+      .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
+      .where(and(eq(points.id, controlPointId), isNotNull(verdicts.simulationId)))
+      .orderBy(desc(verdicts.checkedAt), asc(verdicts.id));
+    return rows.flatMap(({ simulationId, openaevAssetIsEndpoint, injectGoneAt, ...row }) => (simulationId === null ? [] : [{
+      ...row,
+      simulationId,
+      openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
+      injectGone: injectGoneAt !== null,
+    }]));
+  },
+
+  /**
+   * The latest one-off tests of the checks, atomic testings with no OpenAEV scenario, at most
+   * `limit`, each with every verdict it gave and what OpenAEV knows of the asset.
+   */
+  findOneOffTests: async ({ db, views }, checkNames: ReadonlyArray<OpenaevCheckName>, limit: number) => {
+    if (checkNames.length === 0) {
+      return [];
+    }
+    const verdicts = views.openaevCheckVerdicts;
+    const oneOff = and(isNull(verdicts.openaevScenarioId), inArray(verdicts.checkName, [...checkNames]));
+    const latest = await db
+      .select({ connectorId: verdicts.connectorId, injectId: verdicts.injectId })
+      .from(verdicts)
+      .where(oneOff)
+      .groupBy(verdicts.connectorId, verdicts.injectId)
+      .orderBy(desc(max(verdicts.checkedAt)), asc(verdicts.injectId))
+      .limit(limit);
+    if (latest.length === 0) {
+      return [];
+    }
+    const assets = views.openaevAssets;
+    const rows = await db
+      .select({
+        connectorId: verdicts.connectorId,
+        injectId: verdicts.injectId,
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        checkedAt: verdicts.checkedAt,
+        injectGoneAt: verdicts.injectGoneAt,
+        openaevAssetId: verdicts.openaevAssetId,
+        openaevTenantId: assets.openaevTenantId,
+        openaevAssetIsEndpoint: assets.isEndpoint,
+      })
+      .from(verdicts)
+      .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
+      .where(and(oneOff, or(...latest.map((test) => and(eq(verdicts.connectorId, test.connectorId), eq(verdicts.injectId, test.injectId))))))
+      .orderBy(desc(verdicts.checkedAt), asc(verdicts.id));
+    return rows.map(({ openaevAssetIsEndpoint, injectGoneAt, ...row }) => ({
+      ...row,
+      openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
+      injectGone: injectGoneAt !== null,
+    }));
+  },
+
+  /**
+   * The OpenAEV scenarios still in OpenAEV a person may attach to the capability: those not already
+   * measuring it, whose name holds `search`, by name, at most `limit`.
+   */
+  findAttachableControlPoints: async ({ db, views }, capabilityId: string, search: string, limit: number) => {
+    const points = views.openaevControlPoints;
+    const attached = db.select({ one: sql`1` }).from(views.controlPointAttachments).where(and(
+      eq(views.controlPointAttachments.controlPointId, points.id),
+      eq(views.controlPointAttachments.capabilityId, capabilityId),
+    ));
+    return db
+      .select({ id: points.id, name: points.name, injectorTypes: points.injectorTypes, lastRunAt: points.lastRunAt })
+      .from(points)
+      .where(and(
+        isNull(points.goneAt),
+        notExists(attached),
+        search.trim() === '' ? undefined : foldedLike(points.nameFolded, search, 'contains'),
+      ))
+      .orderBy(...orderByFolded(points.nameFolded, points.name, false), asc(points.id))
+      .limit(limit);
   },
 
   /** A person's attachment; it takes over the pair from a rule and lifts a detachment. */
