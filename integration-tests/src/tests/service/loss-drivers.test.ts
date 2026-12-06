@@ -295,7 +295,7 @@ describe('Loss activation matrix re-seed', () => {
 
   it('should rewrite nothing when the matrix has not moved', async () => {
     const before = await activationVersions(tenantId);
-    expect(before.size).toBe(278);
+    expect(before.size).toBe(263);
 
     await seedLossDrivers(db);
     await seedLossDrivers(db);

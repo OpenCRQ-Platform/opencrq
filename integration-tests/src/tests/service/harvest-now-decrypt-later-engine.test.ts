@@ -284,6 +284,11 @@ describe('the decrypt-later loss on every other outcome', () => {
     await truncateAllTables(db);
     const { origin, tenantId } = await createTenantWithAdmin(services);
     const seeded = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: outcomeId });
+    await db.update(threatAnalysisOutcomeProbabilities).set({ probability: 0.95, judged: true }).where(and(
+      eq(threatAnalysisOutcomeProbabilities.tenantId, tenantId),
+      eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, seeded.attackOutcomeId),
+    ));
+    await recomputeAttackOutcomeMixtures(services, tenantId);
     const run = async () => (await runAttackRun(services, origin, seeded.riskScenarioId, tenantId)).result;
     const setLifetime = (sensitivityLifetimeYears: number | null) =>
       db.update(primaryAssets).set({ sensitivityLifetimeYears }).where(eq(primaryAssets.id, seeded.primaryAssetId));
