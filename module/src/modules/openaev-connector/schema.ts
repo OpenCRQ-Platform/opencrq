@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
+import type { MisconfigurationKind } from '../supporting-assets/constants';
 import { integrationSettings } from '../integration-settings/schema';
+import { MISCONFIGURATION_KIND_VALUES } from '../supporting-assets/constants';
 import { supportingAssets } from '../supporting-assets/schema';
 import { tenants } from '../tenants';
 
@@ -157,6 +159,9 @@ export const openaevCheckVerdicts = pgTable('openaev_check_verdicts', {
   openaevScenarioId: text('openaev_scenario_id'),
   verdict: text('verdict').notNull().$type<CheckVerdict>(),
   source: text('source').notNull().$type<CheckVerdictSource>(),
+  // The defects the run reported on the asset, each kind once; null when the reading that wrote the
+  // row did not keep them.
+  misconfigurationKinds: text('misconfiguration_kinds').array().$type<Array<MisconfigurationKind>>(),
   // The inject's finish date.
   checkedAt: timestamp('checked_at', { withTimezone: true, mode: 'date' }).notNull(),
   // When a sync found the inject deleted in OpenAEV, which a relaunch of an atomic testing does.
@@ -179,6 +184,7 @@ export const openaevCheckVerdicts = pgTable('openaev_check_verdicts', {
   check('openaev_check_verdicts_check_name_ck', sql`${table.checkName} IN (${literals(OPENAEV_CHECK_NAMES)})`),
   check('openaev_check_verdicts_verdict_ck', sql`${table.verdict} IN (${literals(CHECK_VERDICTS)})`),
   check('openaev_check_verdicts_source_ck', sql`${table.source} IN (${literals(CHECK_VERDICT_SOURCES)})`),
+  check('openaev_check_verdicts_misconfiguration_kinds_ck', sql`${table.misconfigurationKinds} <@ ARRAY[${literals(MISCONFIGURATION_KIND_VALUES)}]::text[]`),
 ]);
 
 defineSecurityPolicies(openaevCheckVerdicts, tenantIsolationPolicy);

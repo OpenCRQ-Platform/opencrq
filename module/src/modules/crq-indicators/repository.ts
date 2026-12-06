@@ -1354,6 +1354,99 @@ export const crqIndicatorsRepository = defineRepository({
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
 
+  /** The control and its layers, the control first; a layer's id gives the layer alone. */
+  findControlAndLayers: async ({ db, views }, capabilityId: string) => db
+    .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, parentId: views.controlCapabilities.parentId })
+    .from(views.controlCapabilities)
+    .where(or(eq(views.controlCapabilities.id, capabilityId), eq(views.controlCapabilities.parentId, capabilityId)))
+    .orderBy(sql`${views.controlCapabilities.parentId} is not null`, asc(views.controlCapabilities.externalId)),
+
+  /**
+   * Every asset a check reached with a verdict counting for `measure`, by its latest verdict, a skip
+   * included, and by its latest passed or failed one, each with the test it comes from: the control
+   * point its OpenAEV scenario is, none for a one-off test.
+   */
+  findCheckedAssetTests: async ({ db, views }, measure: MeasuredReading) => {
+    const verdicts = views.openaevCheckVerdicts;
+    const assets = views.openaevAssets;
+    const points = views.openaevControlPoints;
+    // bounded-by: the tenant view, one row per asset the check reached
+    const latestOf = (countedOnly: boolean) => db
+      .selectDistinctOn([verdicts.supportingAssetId], {
+        supportingAssetId: verdicts.supportingAssetId,
+        verdict: verdicts.verdict,
+        source: verdicts.source,
+        checkedAt: verdicts.checkedAt,
+        injectId: verdicts.injectId,
+        simulationId: verdicts.simulationId,
+        openaevScenarioId: verdicts.openaevScenarioId,
+        openaevAssetId: verdicts.openaevAssetId,
+        openaevTenantId: assets.openaevTenantId,
+        openaevAssetIsEndpoint: assets.isEndpoint,
+        injectGoneAt: verdicts.injectGoneAt,
+        controlPointId: points.id,
+        controlPointName: points.name,
+      })
+      .from(verdicts)
+      .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
+      .leftJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
+      .where(and(
+        eq(verdicts.checkName, measure.checkName),
+        verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
+        countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
+      ))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
+      .then((rows) => rows.map(({ openaevAssetIsEndpoint, injectGoneAt, controlPointId, controlPointName, ...row }) => ({
+        ...row,
+        openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
+        injectGone: injectGoneAt !== null,
+        controlPoint: controlPointId === null || controlPointName === null ? null : { id: controlPointId, name: controlPointName },
+      })));
+    const [latest, counted] = await Promise.all([latestOf(false), latestOf(true)]);
+    return { latest, counted };
+  },
+
+  /**
+   * The harvest now, decrypt later scenarios and the assets carrying their data, one row per asset and
+   * scenario, as `findScenarioDataCarrierVerdicts` reads a scenario's carriers; those of one scope
+   * when `organizationId` is given.
+   */
+  findHarvestScenarioCarriers: async ({ db, views }, organizationId: string | null) => {
+    const links = views.supportToPrimaryLinks;
+    // bounded-by: the tenant's harvest scenarios times the assets carrying their data
+    return db
+      .selectDistinct({
+        supportingAssetId: links.supportingAssetId,
+        id: views.riskScenarios.id,
+        name: views.riskScenarios.name,
+        organizationId: views.riskScenarios.organizationId,
+      })
+      .from(links)
+      .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
+      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
+      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
+      .where(and(
+        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
+        eq(views.attackOutcomes.terminalTactic, HARVEST_STEP),
+        organizationId === null ? undefined : eq(views.riskScenarios.organizationId, organizationId),
+      ));
+  },
+
+  findAssetSummaries: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({
+        id: views.supportingAssets.id,
+        name: views.supportingAssets.name,
+        derivedName: views.supportingAssets.derivedName,
+        categoryId: views.supportingAssets.categoryId,
+      })
+      .from(views.supportingAssets)
+      .where(inUuids(views.supportingAssets.id, [...supportingAssetIds]));
+  },
+
   findCapabilitiesByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>) => {
     if (externalIds.length === 0) {
       return [];

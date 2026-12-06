@@ -141,6 +141,9 @@ export { controlLabel, isLayer } from './modules/controls/capability/layers';
 export type { PostureSource } from './modules/controls/capability/scope-posture';
 export type { CrqControlWhatIfKind, CrqControlWhatIfDimension, CrqControlWhatIfZeroReason, CrqReachGapKind } from './modules/crq-indicators/schema';
 export { pricedFraction } from './modules/crq-indicators/engine/priced-fraction';
+export { CONTROL_ASSET_VERDICTS } from './modules/crq-indicators/control-asset-verdicts';
+export type { ControlAssetVerdict } from './modules/crq-indicators/control-asset-verdicts';
+export { measuredCheckOf } from './modules/controls/capability/measured-coverage';
 export { DEFAULT_REACTION_TIME_HOURS } from './modules/crq-indicators/engine/attack-run-constants';
 export type { PhishingStageName } from './modules/crq-indicators/engine/attack-run-constants';
 export type {
