@@ -277,6 +277,10 @@ export interface AutomaticEstimate {
 
 const toCell = (value: number | null | undefined): string => (value == null ? '' : String(value));
 
+/** A stored estimate's PERT expected value, priced and validated as the Financial impact tab prices its row. */
+export const getStoredEstimatePert = ({ minValue, likelyValue, maxValue }: { minValue: number | null, likelyValue: number | null, maxValue: number | null }): number | null =>
+  getRowPert({ minValue: toCell(minValue), likelyValue: toCell(likelyValue), maxValue: toCell(maxValue) });
+
 export const initialEstimateSource = (provenance: Provenance | null): EstimateSource =>
   provenance === 'questionnaire' ? 'auto' : 'manual';
 

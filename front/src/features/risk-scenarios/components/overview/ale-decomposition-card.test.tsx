@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PeriodWindowId } from '../../../../components/shared';
+import type { FactorCompositions } from './ale-decomposition-card';
 import type { DecompositionRun } from './ale-decomposition-utils';
 import { formatDate } from '../../../../utils';
 import { EMPTY_VALUE } from '../../../../utils/empty-value';
@@ -35,6 +36,7 @@ const run = (overrides: Partial<DecompositionRun> = {}): DecompositionRun => {
     tefMin: 1,
     tefLikely: 2,
     tefMax: 4,
+    outcomeBlocked: 0.4,
     outcomeEvicted: 0.2,
     outcomeImpactDetected: 0.3,
     outcomeImpactUndetected: 0.1,
@@ -43,8 +45,25 @@ const run = (overrides: Partial<DecompositionRun> = {}): DecompositionRun => {
   };
 };
 
+const COMPOSITIONS: FactorCompositions = {
+  threats: { retained: 6, strong: 2 },
+  lossDrivers: {
+    heaviest: [
+      { id: 'driver-1', name: 'Customer notification', expectedCost: 9_200_000 },
+      { id: 'driver-2', name: 'Regulatory fines', expectedCost: 6_100_000 },
+    ],
+    others: { count: 2, total: 3_200_000 },
+  },
+};
+
 /** `runs` newest first, every one of them sampled. */
-const renderCard = async (runs: ReadonlyArray<DecompositionRun>, unavailable = false, onWindowChange: (windowId: PeriodWindowId) => void = () => {}, pending = false) => {
+const renderCard = async (
+  runs: ReadonlyArray<DecompositionRun>,
+  unavailable = false,
+  onWindowChange: (windowId: PeriodWindowId) => void = () => {},
+  pending = false,
+  compositions: FactorCompositions = COMPOSITIONS,
+) => {
   const timeline = { latest: runs.slice(0, 2), points: runs.toReversed(), until: new Date().toISOString() };
   const rootRoute = createRootRoute({ component: Outlet });
   const scenarioRoute = createRoute({
@@ -54,7 +73,7 @@ const renderCard = async (runs: ReadonlyArray<DecompositionRun>, unavailable = f
       <I18nProvider i18n={i18n}>
         {/* Radix only mounts the hidden native select, and with it the echo, for a Select inside a form. */}
         <form>
-          <AleDecompositionCard timeline={timeline} unavailable={unavailable} pending={pending} windowId="90d" onWindowChange={onWindowChange} />
+          <AleDecompositionCard timeline={timeline} compositions={compositions} unavailable={unavailable} pending={pending} windowId="90d" onWindowChange={onWindowChange} />
         </form>
       </I18nProvider>
     ),
@@ -84,6 +103,24 @@ const factorPaper = (title: string): HTMLElement => {
     throw new Error(`the ${title} paper is missing`);
   }
   return paper;
+};
+
+/** The header, the body and the footer of one factor. */
+const factorCard = (title: string): HTMLElement => {
+  const card = factorPaper(title).parentElement;
+  if (card === null) {
+    throw new Error(`the ${title} card is missing`);
+  }
+  return card;
+};
+
+const bodyLines = (card: HTMLElement): Array<string> =>
+  [...card.querySelectorAll('dl > div')].map((line) => [...line.children].map((cell) => cell.textContent).join(': '));
+
+const TAB_HREFS = {
+  threat: '/tenant-1/risk-scenarios/scenario-1/threat',
+  controls: '/tenant-1/risk-scenarios/scenario-1/controls',
+  financialImpact: '/tenant-1/risk-scenarios/scenario-1/financial-impact',
 };
 
 const CURVES = [
@@ -166,20 +203,70 @@ describe('AleDecompositionCard', () => {
     expect(within(factorPaper('Effective susceptibility')).getByText(/pts$/).textContent).toBe('+0.7 pts');
   });
 
-  it('should open what changed from the loss, a button and each factor once there are two runs', async () => {
+  it('should open what changed from the loss, a button and each factor header once there are two runs', async () => {
     await renderCard([run(), run({ createdAt: new Date(Date.now() - DAY_MS).toISOString() })]);
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
       '/tenant-1/risk-scenarios/scenario-1/changes?tab=ale',
       '/tenant-1/risk-scenarios/scenario-1/changes?tab=ale',
       '/tenant-1/risk-scenarios/scenario-1/changes?tab=tef',
+      TAB_HREFS.threat,
       '/tenant-1/risk-scenarios/scenario-1/changes?tab=susceptibility',
+      TAB_HREFS.controls,
       '/tenant-1/risk-scenarios/scenario-1/changes?tab=magnitude',
+      TAB_HREFS.financialImpact,
     ]);
   });
 
   it('should offer no comparison for a single run', async () => {
     await renderCard([run()]);
-    expect(screen.queryAllByRole('link')).toEqual([]);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([TAB_HREFS.threat, TAB_HREFS.controls, TAB_HREFS.financialImpact]);
+  });
+
+  it('should list the retained threats and those of strong relevance, and open the Threat tab', async () => {
+    await renderCard([run()]);
+    const card = factorCard('Threat event frequency (TEF)');
+    expect(bodyLines(card)).toEqual(['Retained threats: 6', 'Of strong relevance: 2']);
+    expect(within(card).getByRole('link', { name: 'See the Threat tab' }).getAttribute('href')).toBe(TAB_HREFS.threat);
+  });
+
+  it('should list the latest run\'s four outcomes costliest first, and open the Controls tab', async () => {
+    await renderCard([run(), run({ createdAt: new Date(Date.now() - DAY_MS).toISOString(), outcomeBlocked: 0.9 })]);
+    const card = factorCard('Effective susceptibility');
+    expect(bodyLines(card)).toEqual([
+      'Impact, unnoticed: 10.0%',
+      'Impact, noticed: 30.0%',
+      'Evicted in time: 20.0%',
+      'Blocked before the objective: 40.0%',
+    ]);
+    expect(within(card).getByRole('link', { name: 'See the Controls tab' }).getAttribute('href')).toBe(TAB_HREFS.controls);
+  });
+
+  it('should list the two heaviest loss drivers then the others in one line, and open the Financial impact tab', async () => {
+    await renderCard([run()]);
+    const card = factorCard('Loss magnitude (LM)');
+    expect(bodyLines(card)).toEqual(['Customer notification: $9.2M', 'Regulatory fines: $6.1M', '2 other drivers: $3.2M']);
+    expect(within(card).getByRole('link', { name: 'See the Financial Impact tab' }).getAttribute('href')).toBe(TAB_HREFS.financialImpact);
+  });
+
+  it('should print the empty value for a composition with no data and keep its link', async () => {
+    await renderCard([run({ outcomeBlocked: null })], false, () => {}, false, { threats: null, lossDrivers: null });
+    for (const [title, link] of [
+      ['Threat event frequency (TEF)', 'See the Threat tab'],
+      ['Effective susceptibility', 'See the Controls tab'],
+      ['Loss magnitude (LM)', 'See the Financial Impact tab'],
+    ] as const) {
+      const card = factorCard(title);
+      expect(bodyLines(card)).toEqual([]);
+      expect(within(card).getAllByText(EMPTY_VALUE).length).toBeGreaterThan(0);
+      expect(within(card).getByRole('link', { name: link })).toBeDefined();
+    }
+  });
+
+  it('should hold the place of a composition still loading', async () => {
+    await renderCard([run()], false, () => {}, false, { threats: undefined, lossDrivers: undefined });
+    expect(bodyLines(factorCard('Threat event frequency (TEF)'))).toEqual([]);
+    expect(within(factorCard('Threat event frequency (TEF)')).queryByText(EMPTY_VALUE)).toBeNull();
+    expect(within(factorCard('Threat event frequency (TEF)')).getByRole('link', { name: 'See the Threat tab' })).toBeDefined();
   });
 });

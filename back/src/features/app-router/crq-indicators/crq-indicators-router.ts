@@ -56,6 +56,7 @@ const CrqTimelineRunSchema = CrqRunSchema.pick({
   tefMin: true,
   tefLikely: true,
   tefMax: true,
+  outcomeBlocked: true,
   outcomeEvicted: true,
   outcomeImpactDetected: true,
   outcomeImpactUndetected: true,
