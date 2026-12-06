@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { EventOrigin } from '@app/module';
 import {
   assetEvidence,
@@ -12,13 +15,13 @@ import {
   primaryAssets,
   RiskScenario_HndlCustomerData,
   RiskScenario_HndlCustomerTrafficAssumed,
-  RiskScenario_HndlQuantResearchSupplier,
+  RiskScenario_HndlQuantResearchThirdParty,
   riskScenarios,
   runPlatformSeed,
-  Supplier_LedgerlineAnalytics,
   supportingAssets,
   supportToPrimaryLinks,
   tenants,
+  ThirdParty_LedgerlineAnalytics,
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
   users,
@@ -31,7 +34,7 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const TEST_ADMIN_EMAIL = 'admin@test.com';
 const TEST_ADMIN_PASSWORD = 'TestPass123!';
 
-const HNDL_SCENARIO_IDS = [RiskScenario_HndlCustomerData, RiskScenario_HndlCustomerTrafficAssumed, RiskScenario_HndlQuantResearchSupplier];
+const HNDL_SCENARIO_IDS = [RiskScenario_HndlCustomerData, RiskScenario_HndlCustomerTrafficAssumed, RiskScenario_HndlQuantResearchThirdParty];
 
 const services = createTestServices(db);
 
@@ -94,11 +97,11 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(await db.select().from(supportToPrimaryLinks).where(inArray(supportToPrimaryLinks.supportingAssetId, unlinked.map((row) => row.id)))).toEqual([]);
   });
 
-  it('should match the supplier to the mirrored organization, with its two victim claims and two endpoints', async () => {
-    const supplier = (await scoped().suppliers.getSupplier(Supplier_LedgerlineAnalytics))!;
-    expect(supplier.organizationName).toBe('Ledgerline Analytics');
-    expect((await scoped().suppliers.getSupplierCompromiseSignal(Supplier_LedgerlineAnalytics)).count).toBe(2);
-    const endpoints = await scoped().suppliers.getSupplierEndpoints(Supplier_LedgerlineAnalytics);
+  it('should match the third party to the mirrored organization, with its two victim claims and two endpoints', async () => {
+    const thirdParty = (await scoped().thirdParties.getThirdParty(ThirdParty_LedgerlineAnalytics))!;
+    expect(thirdParty.organizationName).toBe('Ledgerline Analytics');
+    expect((await scoped().thirdParties.getThirdPartyCompromiseSignal(ThirdParty_LedgerlineAnalytics)).count).toBe(2);
+    const endpoints = await scoped().thirdParties.getThirdPartyEndpoints(ThirdParty_LedgerlineAnalytics);
     expect(endpoints.map((endpoint) => endpoint.name).sort()).toEqual(['Ledgerline Ingestion API', 'Ledgerline Secure File Drop']);
   });
 
@@ -141,7 +144,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(Object.fromEntries(rows.map(({ id, ...row }) => [id, row]))).toEqual({
       [RiskScenario_HndlCustomerData]: { entryPath: 'any_initial_access', framing: 'full_chain', tefMode: 'auto' },
       [RiskScenario_HndlCustomerTrafficAssumed]: { entryPath: 'any_initial_access', framing: 'access_assumed', tefMode: 'manual' },
-      [RiskScenario_HndlQuantResearchSupplier]: { entryPath: 'outside_perimeter', framing: 'full_chain', tefMode: 'auto' },
+      [RiskScenario_HndlQuantResearchThirdParty]: { entryPath: 'outside_perimeter', framing: 'full_chain', tefMode: 'auto' },
     });
   });
 
@@ -155,8 +158,8 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
   it('should fill the levers, the retention what-if, the priority findings and the fix-this-asset gains', async () => {
     for (const riskScenarioId of HNDL_SCENARIO_IDS) {
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(riskScenarioId))!;
-      // A scenario whose failing carriers are all a supplier's endpoints prices only the supplier's lever.
-      expect([levers.lever, ...levers.supplierLevers.map((entry) => entry.lever)].some((lever) => lever.state === 'amount')).toBe(true);
+      // A scenario whose failing carriers are all a third party's endpoints prices only the third party's lever.
+      expect([levers.lever, ...levers.thirdPartyLevers.map((entry) => entry.lever)].some((lever) => lever.state === 'amount')).toBe(true);
       expect(levers.topRung.state).toBe('amount');
       const retention = (await scoped().crqIndicators.getScenarioRetentionWhatIf(riskScenarioId))!;
       expect(retention.levels.length).toBeGreaterThan(0);
@@ -165,12 +168,55 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(priority.findings.length).toBeGreaterThanOrEqual(3);
     expect(priority.findings.filter((finding) => finding.kind === 'no_hybrid_key_exchange').every((finding) => finding.gain.state === 'amount')).toBe(true);
     expect(priority.findings.filter((finding) => finding.kind !== 'no_hybrid_key_exchange').every((finding) => finding.gain.state === 'not-measured')).toBe(true);
-    expect(priority.suppliers).toEqual([expect.objectContaining({ supplierId: Supplier_LedgerlineAnalytics, lever: expect.objectContaining({ state: 'amount' }) })]);
+    expect(priority.thirdParties).toEqual([expect.objectContaining({ thirdPartyId: ThirdParty_LedgerlineAnalytics, lever: expect.objectContaining({ state: 'amount' }) })]);
 
     const [gateway] = await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.name, 'Customer API Gateway'));
     const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' });
     expect(gains.length).toBe(2);
     expect(gains.every((gain) => gain.gain.state === 'amount')).toBe(true);
+  });
+
+  it('should keep every third party, operated asset, lever and notify trigger through the migration that renamed suppliers', async () => {
+    const migrationsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../module/src/db/migrations');
+    const [file] = readdirSync(migrationsDir).filter((name) => name.endsWith('_third_parties.sql'));
+    const statements = readFileSync(resolve(migrationsDir, file), 'utf8').split('--> statement-breakpoint').map((statement) => statement.trim().replace(/;$/, '')).filter(Boolean);
+    const undo = statements.map(undoRename).reverse();
+
+    const snapshot = async (tx: Pick<typeof db, 'execute'>) => ({
+      thirdParties: (await tx.execute(sql`select id, tenant_id, name, description, opencti_organization_stix_id, created_at, updated_at from third_parties order by id`)).rows,
+      assets: (await tx.execute(sql`select tenant_id, third_party_id, supporting_asset_id from third_party_assets order by 1, 2, 3`)).rows,
+      levers: (await tx.execute(sql`select id, run_id, control_id, third_party_id, failing_assets, ale_reduction_mean from crq_failing_fix_what_if_results order by id`)).rows,
+      triggers: (await tx.execute(sql`select tgname, tgrelid::regclass::text as tbl from pg_trigger where tgname in ('third_parties_notify_data_changed', 'third_party_assets_notify_data_changed') order by 1`)).rows,
+    });
+    const before = await snapshot(db);
+    expect(before.thirdParties.map((row) => row.id)).toContain(ThirdParty_LedgerlineAnalytics);
+    expect(before.assets).toHaveLength(2);
+    expect(before.levers.filter((row) => row.third_party_id === ThirdParty_LedgerlineAnalytics).length).toBeGreaterThan(0);
+    expect(before.triggers).toHaveLength(2);
+
+    const rollback = new Error('rollback');
+    await expect(db.transaction(async (tx) => {
+      for (const statement of undo) {
+        await tx.execute(sql.raw(statement));
+      }
+      const [{ suppliers, endpoints, levers }] = (await tx.execute<{ suppliers: number, endpoints: number, levers: number }>(sql`select
+        (select count(*)::int from suppliers) as suppliers,
+        (select count(*)::int from supplier_endpoints) as endpoints,
+        (select count(supplier_id)::int from crq_failing_fix_what_if_results) as levers`)).rows;
+      expect({ suppliers, endpoints, levers }).toEqual({
+        suppliers: before.thirdParties.length,
+        endpoints: before.assets.length,
+        levers: before.levers.filter((row) => row.third_party_id !== null).length,
+      });
+      for (const statement of statements) {
+        await tx.execute(sql.raw(statement));
+      }
+      expect(await snapshot(tx)).toEqual(before);
+      throw rollback;
+    })).rejects.toBe(rollback);
+
+    const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(RiskScenario_HndlQuantResearchThirdParty))!;
+    expect(levers.thirdPartyLevers.map((entry) => entry.thirdPartyId)).toEqual([ThirdParty_LedgerlineAnalytics]);
   });
 
   it('should move no figure of a harvest scenario by reading its verdicts through the control point the default rule attached', async () => {
@@ -197,3 +243,20 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(throughControlPoints).toEqual(everyVerdict);
   });
 });
+
+/** The statement that undoes one rename of the migration; anything else than a rename fails the test. */
+const undoRename = (statement: string): string => {
+  const table = /^ALTER (TABLE|INDEX) (\S+) RENAME TO (\S+)$/.exec(statement);
+  if (table) {
+    return `ALTER ${table[1]} ${table[3]} RENAME TO ${table[2]}`;
+  }
+  const member = /^(ALTER TABLE \S+) RENAME (COLUMN|CONSTRAINT) (\S+) TO (\S+)$/.exec(statement);
+  if (member) {
+    return `${member[1]} RENAME ${member[2]} ${member[4]} TO ${member[3]}`;
+  }
+  const trigger = /^ALTER TRIGGER (\S+) ON (\S+) RENAME TO (\S+)$/.exec(statement);
+  if (trigger) {
+    return `ALTER TRIGGER ${trigger[3]} ON ${trigger[2]} RENAME TO ${trigger[1]}`;
+  }
+  throw new Error(`Not a rename: ${statement}`);
+};

@@ -615,7 +615,7 @@ the scenario's TEF card which outcome it reads and why.
 | any initial access (default), full chain (default) | the door, then the step capturing traffic, then decrypt later |
 | a chosen initial access | the door plays that technique alone, at the parent grain, held by the class or not (`doorTechniqueExternalIds`), then the step capturing traffic |
 | already inside | `already_inside`, share 1, `held_foothold`: the step capturing traffic alone, with the visits of an obstacle after the door, contested |
-| outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting) or a supplier endpoint receives the data (`getSupplierEndpointsOfPrimaryAsset`, `transmits` or `stores`, counted as `endpointsOutsideEstate`), and no control contests it |
+| outside the perimeter | `outside_perimeter`, share 1, `uncontested`: the traffic is recorded on the wire, so the capture succeeds, unseen, whenever a target is internet-facing (an unknown exposure by the tenant setting) or a third-party endpoint receives the data (`getThirdPartyEndpointsOfPrimaryAsset`, `transmits` or `stores`, counted as `endpointsOutsideEstate`), and no control contests it |
 | access to the traffic assumed, whatever the entry path | `access_assumed`, share 1, `given`: the capture succeeds, unseen, whatever the estate holds, and decrypt later is the only step played |
 
 The path key `outside_perimeter` asks an exposed group of every technique it plays, which is what
@@ -639,7 +639,7 @@ decrypted = 1 - SUM_t share_t x (1 - PROD_{defenses d on t} (1 - MAX_{edges of d
 
 `share_t` is the capture's choice of technique `t`: the obstacle's techniques at the class's
 prevalence, or, when the capture has no group of the estate to play on (given, or taken on a
-supplier's endpoint), the step's techniques the class holds, all of them when it holds none. An edge is
+third party's endpoint), the step's techniques the class holds, all of them when it holds none. An edge is
 read whatever the families its control protects, since a measured control's coverage is already
 counted on the scenario's own data carriers. The compiled step is `CompiledDecryptLater`
 (`decryptLater` of the law, `throughDoor` for the long and direct chains, `aroundDoor` for the path
@@ -835,7 +835,7 @@ product reads the declaration to the bit.
 **A measured control reads its coverage on the scenario's own assets.** For the post-quantum key
 exchange layer (`TLS-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
-assets with a role of `HARVEST_TARGET_LINK_ROLES` (supplier endpoints included), each at its latest
+assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its latest
 non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
 is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient,
 at most its control's coverage (above). A verdict counts for the layer only through a control point
@@ -872,13 +872,13 @@ scenario's annual loss figure, which says so, and the engine's rule stays as it 
 
 **A measured control with a failing asset has a fourth lever, "fix every failing asset"**, the
 tenant's own: the control at the counts `withFailingFixed` gives for its own failing assets, a
-supplier's endpoints left out (`ownFailingAssets`; the untested assets held at the declared bucket, a
+third party's endpoints left out (`ownFailingAssets`; the untested assets held at the declared bucket, a
 strength declared `L0` lifted as a pass lifts it), through `targetStateAt` with the counts on the
-target. A supplier's endpoints are not the tenant's to fix: each supplier with a failing endpoint
-carrying the data gets its own lever, "ask the supplier", the same move on its endpoints alone
-(`failedBySupplier` of the counts, `countMeasuredCarriers`). Both are priced with the control's
+target. A third party's endpoints are not the tenant's to fix: each third party with a failing endpoint
+carrying the data gets its own lever, "ask the third party", the same move on its endpoints alone
+(`failedByThirdParty` of the counts, `countMeasuredCarriers`). Both are priced with the control's
 levers and stored in `crq_failing_fix_what_if_results` with the failing count they fixed, the
-supplier's id on a supplier's row and null on the tenant's. A misconfiguration finding of the check
+third party's id on a third party's row and null on the tenant's. A misconfiguration finding of the check
 shows its asset's share of the lever its owner holds, the lever divided by that count, per harvest
 scenario whose data the asset carries (`crqIndicators.getFixAssetGains`). The share is blind to which
 asset carries the most sensitive data: it ranks fixes, it is not an evaluation of one asset. An asset
@@ -903,7 +903,7 @@ Every failing asset has the same share, so the value of the
 data the asset carries breaks the tie, for the order only (`carriedDataValueOf`): the highest
 confidentiality need of the primary assets it transmits or stores, then their longest sensitivity
 lifetime (none reading as forever), then the harvest scenarios it counts in. Beside them it lists the
-suppliers to ask, each with its failing endpoints and its "ask the supplier" lever.
+third parties to ask, each with its failing endpoints and its "ask the third party" lever.
 
 **A shorter retention is read off the baseline, with no evaluation.** A world that a shorter lifetime
 still prices reads decrypted while sensitive under the run's lifetime too, and the decrypt-later step

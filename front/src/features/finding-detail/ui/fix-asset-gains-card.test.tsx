@@ -58,7 +58,7 @@ const scenarioRow = (id: string, name: string, overrides: Record<string, unknown
   organizationId: '00000000-0000-0000-0000-00000000000e',
   aleMean: 1_000_000,
   controlName: 'Post-quantum cryptography',
-  supplier: null,
+  thirdParty: null,
   lever: { state: 'amount', failingAssets: 4, mean: 400_000, p10: 200_000, p90: 800_000 },
   gain: { state: 'amount', failingAssets: 4, mean: 100_000, p10: 50_000, p90: 200_000 },
   computedAt: null,
@@ -99,10 +99,10 @@ describe('FixAssetGainsCard', () => {
     expect(await screen.findByText('The whole lever of Post-quantum cryptography: this is its only failing asset.')).toBeTruthy();
   });
 
-  it('should give a supplier\'s endpoint a share of asking the supplier', async () => {
+  it('should give a third party\'s endpoint a share of asking the third party', async () => {
     const lever = { state: 'amount', failingAssets: 2, mean: 400_000, p10: null, p90: null };
     renderCard([scenarioRow(RECORDS.id, RECORDS.name, {
-      supplier: { id: '00000000-0000-0000-0000-0000000000c1', name: 'Payroll Cloud' },
+      thirdParty: { id: '00000000-0000-0000-0000-0000000000c1', name: 'Payroll Cloud' },
       lever,
       gain: { ...lever, mean: 200_000 },
     })]);

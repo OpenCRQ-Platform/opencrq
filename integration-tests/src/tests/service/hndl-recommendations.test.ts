@@ -8,8 +8,8 @@ import {
   crqRetentionWhatIfResults,
   crqTopRungWhatIfResults,
   primaryAssets,
-  supplierEndpoints,
   supportToPrimaryLinks,
+  thirdPartyAssets,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
 import { and, eq } from 'drizzle-orm';
@@ -95,7 +95,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     it('should read nothing computed before a run priced the control levers', async () => {
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
 
-      expect(levers).toMatchObject({ controlId: pqcId, lever: { state: 'not-computed' }, supplierLevers: [], topRung: { state: 'not-computed' } });
+      expect(levers).toMatchObject({ controlId: pqcId, lever: { state: 'not-computed' }, thirdPartyLevers: [], topRung: { state: 'not-computed' } });
     });
 
     it('should price fixing every failing asset and enforcing the hybrid exchange, each below the ALE', async () => {
@@ -155,7 +155,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
 
   describe('priority findings', () => {
     it('should say a scenario whose assets carry no misconfiguration has none', async () => {
-      expect(await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId)).toEqual({ aleMean: null, findings: [], suppliers: [] });
+      expect(await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId)).toEqual({ aleMean: null, findings: [], thirdParties: [] });
     });
 
     it('should list the tenant\'s own misconfigurations with their share of its lever, each failing asset an equal share', async () => {
@@ -208,29 +208,29 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       ]);
     });
 
-    it('should take a supplier\'s failing endpoint out of the tenant\'s lever and list it under its own "ask the supplier" lever', async () => {
-      const supplierId = uuidv7();
-      await scoped().suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    it('should take a third party\'s failing endpoint out of the tenant\'s lever and list it under its own "ask the third party" lever', async () => {
+      const thirdPartyId = uuidv7();
+      await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
       // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
-      await db.insert(supplierEndpoints).values({ tenantId, supplierId, supportingAssetId: crownJewel(2) });
+      await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
       const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
       await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
-      const [stored] = await db.select().from(crqFailingFixWhatIfResults).where(and(eq(crqFailingFixWhatIfResults.controlId, pqcId), eq(crqFailingFixWhatIfResults.supplierId, supplierId)));
+      const [stored] = await db.select().from(crqFailingFixWhatIfResults).where(and(eq(crqFailingFixWhatIfResults.controlId, pqcId), eq(crqFailingFixWhatIfResults.thirdPartyId, thirdPartyId)));
       expect(stored.failingAssets).toBe(1);
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
       expect(levers.lever).toMatchObject({ state: 'amount', failingAssets: 1 });
-      expect(levers.supplierLevers).toEqual([{ supplierId, supplierName: 'Payroll Cloud', lever: expect.objectContaining({ state: 'amount', failingAssets: 1 }) }]);
+      expect(levers.thirdPartyLevers).toEqual([{ thirdPartyId, thirdPartyName: 'Payroll Cloud', lever: expect.objectContaining({ state: 'amount', failingAssets: 1 }) }]);
 
       const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
       expect(priority.findings.map((finding) => finding.id)).toEqual([onFirst]);
       expect(priority.findings[0].gain).toEqual(levers.lever);
-      expect(priority.suppliers).toEqual([expect.objectContaining({
-        supplierId,
-        supplierName: 'Payroll Cloud',
+      expect(priority.thirdParties).toEqual([expect.objectContaining({
+        thirdPartyId,
+        thirdPartyName: 'Payroll Cloud',
         endpoints: [expect.objectContaining({ supportingAssetId: crownJewel(2) })],
-        lever: levers.supplierLevers[0].lever,
+        lever: levers.thirdPartyLevers[0].lever,
       })]);
     });
   });

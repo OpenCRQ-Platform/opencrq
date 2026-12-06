@@ -1,5 +1,5 @@
 {
-  "id": "63275b39-bfe4-4516-b3be-66289ca10589",
+  "id": "629f6aaf-bb9f-4ebc-bc68-b9de15dec700",
   "prevId": "948e0637-ea34-46e5-ad26-a5949b52bf61",
   "version": "7",
   "dialect": "postgresql",
@@ -11296,8 +11296,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "supplier_id": {
-          "name": "supplier_id",
+        "third_party_id": {
+          "name": "third_party_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -11350,13 +11350,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "crq_failing_fix_what_if_results_run_control_supplier_uniq": {
-          "name": "crq_failing_fix_what_if_results_run_control_supplier_uniq",
+        "crq_failing_fix_what_if_results_run_control_third_party_uniq": {
+          "name": "crq_failing_fix_what_if_results_run_control_third_party_uniq",
           "nullsNotDistinct": true,
           "columns": [
             "run_id",
             "control_id",
-            "supplier_id"
+            "third_party_id"
           ]
         }
       },
@@ -19002,18 +19002,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "misconfiguration_check": {
-          "name": "misconfiguration_check",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "misconfiguration_kind": {
-          "name": "misconfiguration_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -19041,41 +19029,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"measurement_rules\".\"is_default\" AND \"measurement_rules\".\"type\" = 'openaev_scenario'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "measurement_rules_misconfiguration_idx": {
-          "name": "measurement_rules_misconfiguration_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "misconfiguration_check",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "misconfiguration_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "capability_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"measurement_rules\".\"type\" = 'misconfiguration'",
+          "where": "\"measurement_rules\".\"is_default\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -19147,7 +19101,7 @@
       "checkConstraints": {
         "measurement_rules_type_ck": {
           "name": "measurement_rules_type_ck",
-          "value": "\"measurement_rules\".\"type\" IN ('openaev_scenario', 'misconfiguration')"
+          "value": "\"measurement_rules\".\"type\" IN ('openaev_scenario')"
         },
         "measurement_rules_pattern_pair_ck": {
           "name": "measurement_rules_pattern_pair_ck",
@@ -19157,17 +19111,9 @@
           "name": "measurement_rules_pattern_kind_ck",
           "value": "\"measurement_rules\".\"name_pattern_kind\" IN ('glob', 'regex')"
         },
-        "measurement_rules_misconfiguration_check_ck": {
-          "name": "measurement_rules_misconfiguration_check_ck",
-          "value": "\"measurement_rules\".\"misconfiguration_check\" IN ('tls-pqc')"
-        },
-        "measurement_rules_misconfiguration_kind_ck": {
-          "name": "measurement_rules_misconfiguration_kind_ck",
-          "value": "\"measurement_rules\".\"misconfiguration_kind\" IN ('handshake_failed', 'no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'ca_on_p256', 'key_below_transition_floor', 'weak_certificate', 'not_checked')"
-        },
         "measurement_rules_condition_ck": {
           "name": "measurement_rules_condition_ck",
-          "value": "CASE \"measurement_rules\".\"type\"\n    WHEN 'openaev_scenario' THEN num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") > 0\n      AND num_nonnulls(\"measurement_rules\".\"misconfiguration_check\", \"measurement_rules\".\"misconfiguration_kind\") = 0\n    ELSE num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") = 0\n      AND num_nonnulls(\"measurement_rules\".\"misconfiguration_check\", \"measurement_rules\".\"misconfiguration_kind\") = 2\n  END"
+          "value": "num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") > 0"
         }
       },
       "isRLSEnabled": false
@@ -23266,114 +23212,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.supplier_endpoints": {
-      "name": "supplier_endpoints",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supplier_id": {
-          "name": "supplier_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supporting_asset_id": {
-          "name": "supporting_asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "supplier_endpoints_supporting_asset_idx": {
-          "name": "supplier_endpoints_supporting_asset_idx",
-          "columns": [
-            {
-              "expression": "supporting_asset_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "supplier_endpoints_tenant_id_tenants_id_fk": {
-          "name": "supplier_endpoints_tenant_id_tenants_id_fk",
-          "tableFrom": "supplier_endpoints",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "supplier_endpoints_supplier_fk": {
-          "name": "supplier_endpoints_supplier_fk",
-          "tableFrom": "supplier_endpoints",
-          "tableTo": "suppliers",
-          "columnsFrom": [
-            "supplier_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "supplier_endpoints_supporting_asset_fk": {
-          "name": "supplier_endpoints_supporting_asset_fk",
-          "tableFrom": "supplier_endpoints",
-          "tableTo": "supporting_assets",
-          "columnsFrom": [
-            "supporting_asset_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "supplier_endpoints_pk": {
-          "name": "supplier_endpoints_pk",
-          "columns": [
-            "tenant_id",
-            "supplier_id",
-            "supporting_asset_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.suppliers": {
-      "name": "suppliers",
+    "public.third_parties": {
+      "name": "third_parties",
       "schema": "",
       "columns": {
         "id": {
@@ -23432,8 +23272,8 @@
         }
       },
       "indexes": {
-        "suppliers_tenant_name_idx": {
-          "name": "suppliers_tenant_name_idx",
+        "third_parties_tenant_name_idx": {
+          "name": "third_parties_tenant_name_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -23467,9 +23307,9 @@
         }
       },
       "foreignKeys": {
-        "suppliers_tenant_id_tenants_id_fk": {
-          "name": "suppliers_tenant_id_tenants_id_fk",
-          "tableFrom": "suppliers",
+        "third_parties_tenant_id_tenants_id_fk": {
+          "name": "third_parties_tenant_id_tenants_id_fk",
+          "tableFrom": "third_parties",
           "tableTo": "tenants",
           "columnsFrom": [
             "tenant_id"
@@ -23483,8 +23323,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "suppliers_id_tenant_id_uq": {
-          "name": "suppliers_id_tenant_id_uq",
+        "third_parties_id_tenant_id_uq": {
+          "name": "third_parties_id_tenant_id_uq",
           "nullsNotDistinct": false,
           "columns": [
             "id",
@@ -23492,6 +23332,112 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.third_party_assets": {
+      "name": "third_party_assets",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "third_party_id": {
+          "name": "third_party_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supporting_asset_id": {
+          "name": "supporting_asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "third_party_assets_supporting_asset_idx": {
+          "name": "third_party_assets_supporting_asset_idx",
+          "columns": [
+            {
+              "expression": "supporting_asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "third_party_assets_tenant_id_tenants_id_fk": {
+          "name": "third_party_assets_tenant_id_tenants_id_fk",
+          "tableFrom": "third_party_assets",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "third_party_assets_third_party_fk": {
+          "name": "third_party_assets_third_party_fk",
+          "tableFrom": "third_party_assets",
+          "tableTo": "third_parties",
+          "columnsFrom": [
+            "third_party_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "third_party_assets_supporting_asset_fk": {
+          "name": "third_party_assets_supporting_asset_fk",
+          "tableFrom": "third_party_assets",
+          "tableTo": "supporting_assets",
+          "columnsFrom": [
+            "supporting_asset_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "third_party_assets_pk": {
+          "name": "third_party_assets_pk",
+          "columns": [
+            "tenant_id",
+            "third_party_id",
+            "supporting_asset_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

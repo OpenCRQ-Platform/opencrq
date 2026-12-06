@@ -59,7 +59,7 @@ import { countriesService } from '../countries';
 import { sectorsService } from '../sectors';
 import { budgetReviewsService } from '../budget-reviews/service';
 import { declaredEstateService } from '../declared-estate/service';
-import { suppliersService } from '../suppliers/service';
+import { thirdPartiesService } from '../third-parties/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
@@ -962,7 +962,7 @@ const engineRunRows = (params: {
     id: uuidv7(),
     runId: params.runId,
     controlId: value.controlId,
-    supplierId: value.supplierId,
+    thirdPartyId: value.thirdPartyId,
     failingAssets: value.failingAssets,
     aleReductionMean: euros(value.aleReduction.mean),
     aleReductionP10: euros(value.aleReduction.p10),
@@ -1059,10 +1059,10 @@ export interface ScenarioMeasuredLevers {
   controlId: string,
   capabilityExternalId: string,
   controlName: string,
-  /** "Fix every failing asset", the tenant's own, its suppliers' endpoints left out. */
+  /** "Fix every failing asset", the tenant's own, its third parties' endpoints left out. */
   lever: FailingFixLever,
-  /** "Ask the supplier", one per supplier with a failing endpoint the run priced, largest first. */
-  supplierLevers: Array<SupplierFixLever>,
+  /** "Ask the third party", one per third party with a failing endpoint the run priced, largest first. */
+  thirdPartyLevers: Array<ThirdPartyFixLever>,
   topRung: TopRungLever,
   /** When the run the levers are read from was computed, null when no run computed them. */
   computedAt: Date | null,
@@ -1098,8 +1098,8 @@ const measuredLeversOf = async (
     repo.findTopRungWhatIfResultsByRunIds([...runIds], controlIds),
     repo.findRunSourcesByIds([...runIds]),
   ]);
-  const suppliers = await repo.findSuppliersByIds([...new Set(rows.flatMap((row) => row.supplierId ?? []))]);
-  const supplierNameById = new Map(suppliers.map((supplier) => [supplier.id, supplier.name]));
+  const thirdParties = await repo.findThirdPartiesByIds([...new Set(rows.flatMap((row) => row.thirdPartyId ?? []))]);
+  const thirdPartyNameById = new Map(thirdParties.map((thirdParty) => [thirdParty.id, thirdParty.name]));
   const rowsOf = Map.groupBy(rows, (row) => `${row.runId}/${row.controlId}`);
   const topRungRowOf = new Map(topRungRows.map((row) => [`${row.runId}/${row.controlId}`, row]));
   const sourceById = new Map(sources.map((run) => [run.runId, run]));
@@ -1117,13 +1117,13 @@ const measuredLeversOf = async (
       controlId: capability.id,
       capabilityExternalId: capability.externalId,
       controlName: capability.name,
-      lever: failingFixLever({ row: owned.find((row) => row.supplierId === null) ?? null, source: sourceReading }),
-      supplierLevers: owned.flatMap((row): Array<SupplierFixLever> => {
-        const supplierName = row.supplierId === null ? undefined : supplierNameById.get(row.supplierId);
-        return row.supplierId === null || supplierName === undefined
+      lever: failingFixLever({ row: owned.find((row) => row.thirdPartyId === null) ?? null, source: sourceReading }),
+      thirdPartyLevers: owned.flatMap((row): Array<ThirdPartyFixLever> => {
+        const thirdPartyName = row.thirdPartyId === null ? undefined : thirdPartyNameById.get(row.thirdPartyId);
+        return row.thirdPartyId === null || thirdPartyName === undefined
           ? []
-          : [{ supplierId: row.supplierId, supplierName, lever: failingFixLever({ row, source: sourceReading }) }];
-      }).sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.supplierName.localeCompare(other.supplierName)),
+          : [{ thirdPartyId: row.thirdPartyId, thirdPartyName, lever: failingFixLever({ row, source: sourceReading }) }];
+      }).sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.thirdPartyName.localeCompare(other.thirdPartyName)),
       topRung: topRungLever({ row: key === null ? null : topRungRowOf.get(key) ?? null, source: sourceReading }),
       computedAt: source?.createdAt ?? null,
       olderThanHeadline: source !== undefined && source.runId !== latest?.runId,
@@ -1133,20 +1133,20 @@ const measuredLeversOf = async (
 };
 
 /**
- * A supplier's "ask the supplier" lever as the run that priced the control's levers left it: with no
- * row of its own, that run counted none of the supplier's endpoints failing.
+ * A third party's "ask the third party" lever as the run that priced the control's levers left it: with no
+ * row of its own, that run counted none of the third party's endpoints failing.
  */
-const supplierLeverOf = (levers: ScenarioMeasuredLevers, supplierId: string): FailingFixLever => {
-  const found = levers.supplierLevers.find((entry) => entry.supplierId === supplierId);
+const thirdPartyLeverOf = (levers: ScenarioMeasuredLevers, thirdPartyId: string): FailingFixLever => {
+  const found = levers.thirdPartyLevers.find((entry) => entry.thirdPartyId === thirdPartyId);
   if (found !== undefined) {
     return found.lever;
   }
   return levers.lever.state === 'not-computed' || levers.lever.state === 'no-ale' ? levers.lever : { state: 'none-failing' };
 };
 
-export interface SupplierFixLever {
-  supplierId: string,
-  supplierName: string,
+export interface ThirdPartyFixLever {
+  thirdPartyId: string,
+  thirdPartyName: string,
   lever: FailingFixLever,
 }
 
@@ -1157,9 +1157,9 @@ export interface FixAssetScenarioGain {
   aleMean: number | null,
   /** The control the misconfiguration's kind counts against, null when no rule counts it. */
   controlName: string | null,
-  /** The supplier whose endpoint the asset is, its fix to make; null for the tenant's own asset. */
-  supplier: { id: string, name: string } | null,
-  /** The tenant's "fix every failing asset" lever, or the supplier's "ask the supplier" one. */
+  /** The third party whose endpoint the asset is, its fix to make; null for the tenant's own asset. */
+  thirdParty: { id: string, name: string } | null,
+  /** The tenant's "fix every failing asset" lever, or the third party's "ask the third party" one. */
   lever: FailingFixLever,
   /** The asset's share of `lever`, `asset-passes` when the asset's latest verdict of the check passed. */
   gain: FixAssetGain,
@@ -1171,7 +1171,7 @@ export interface FixAssetScenarioGain {
 export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
 
 export interface MeasuredCarrier extends CheckedAssetRow {
-  suppliers: Array<{ id: string, name: string }>,
+  thirdParties: Array<{ id: string, name: string }>,
   /** No passed or failed verdict, and the latest run of the check skipped the asset. */
   skipped: boolean,
 }
@@ -1180,13 +1180,13 @@ export interface MeasuredCarrier extends CheckedAssetRow {
 const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
 
 const measuredCarriersOf = async (
-  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { supplierIds: ReadonlyArray<string> }>, reading: MeasuredReading,
+  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { thirdPartyIds: ReadonlyArray<string> }>, reading: MeasuredReading,
 ): Promise<Array<MeasuredCarrier>> => {
   const [endpoints, untestedReadings] = await Promise.all([
-    repo.findSuppliersOfEndpoints(carriers.filter((carrier) => carrier.supplierIds.length > 0).map((carrier) => carrier.supportingAssetId)),
+    repo.findThirdPartiesOfEndpoints(carriers.filter((carrier) => carrier.thirdPartyIds.length > 0).map((carrier) => carrier.supportingAssetId)),
     repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null).map((carrier) => carrier.supportingAssetId), reading),
   ]);
-  const suppliersOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+  const thirdPartiesOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
   const skipped = new Set(untestedReadings.filter((row) => row.verdict === 'skipped').map((row) => row.supportingAssetId));
   const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
   return carriers
@@ -1196,7 +1196,7 @@ const measuredCarriersOf = async (
       derivedName,
       verdict,
       checkedAt,
-      suppliers: (suppliersOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.supplierId, name: row.supplierName })),
+      thirdParties: (thirdPartiesOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.thirdPartyId, name: row.thirdPartyName })),
       skipped: verdict === null && skipped.has(supportingAssetId),
     }))
     .sort((one, other) => VERDICT_ORDER[one.verdict ?? 'untested'] - VERDICT_ORDER[other.verdict ?? 'untested']
@@ -1223,14 +1223,14 @@ export interface ScenarioMeasuredControl {
   assets: number,
   passed: number,
   failed: number,
-  /** Of `failed`, the suppliers' endpoints: theirs to fix, not the tenant's. */
+  /** Of `failed`, the third parties' endpoints: theirs to fix, not the tenant's. */
   failingEndpoints: number,
   untested: number,
   /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient, at most the layer's control's coverage. */
   declaredCoverage: number,
   /** Present when the layer's control covers less than the layer declares, which then counts at its control's coverage. */
   cappedByControl: { capabilityExternalId: string, controlCoverage: number, layerCoverage: number } | null,
-  /** Every asset `assets` counts, with its latest verdict and the suppliers whose endpoint it is. */
+  /** Every asset `assets` counts, with its latest verdict and the third parties whose endpoint it is. */
   carriers: Array<MeasuredCarrier>,
   unlinkedCheckedAssets: Array<CheckedAssetRow>,
   unlinkedCheckedAssetCount: number,
@@ -1320,8 +1320,8 @@ export interface ScenarioPriorityMisconfiguration {
   olderThanHeadline: boolean,
 }
 
-/** A supplier with endpoints failing a measured control's check: its "ask the supplier" lever and the endpoints it fixes. */
-export interface SupplierEndpointCheck {
+/** A third party with endpoints failing a measured control's check: its "ask the third party" lever and the endpoints it fixes. */
+export interface ThirdPartyEndpointCheck {
   checkName: OpenaevCheckName,
   /** The latest verdict, a skip included. */
   verdict: CheckVerdict,
@@ -1341,46 +1341,46 @@ export interface SupplierEndpointCheck {
 }
 
 /** The OpenAEV asset an endpoint was first synchronised from, in the OpenAEV tenant that reported it. */
-export interface SupplierEndpointOpenaevAsset {
+export interface ThirdPartyEndpointOpenaevAsset {
   assetId: string,
   openaevTenantId: string,
   isEndpoint: boolean,
 }
 
-export interface SupplierPostQuantumEndpoint {
+export interface ThirdPartyPostQuantumEndpoint {
   id: string,
   name: string | null,
   derivedName: string | null,
   categoryId: AssetCategory,
   /** `null` for an endpoint no OpenAEV connector registers. */
-  openaevAsset: SupplierEndpointOpenaevAsset | null,
+  openaevAsset: ThirdPartyEndpointOpenaevAsset | null,
   /** One per measured control's check that reached the endpoint; none for an untested endpoint. */
-  checks: Array<SupplierEndpointCheck>,
+  checks: Array<ThirdPartyEndpointCheck>,
   misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind, port: number | null }>,
 }
 
-export interface SupplierScenarioLever {
+export interface ThirdPartyScenarioLever {
   id: string,
   name: string,
   organizationId: string,
   controlName: string,
   aleMean: number | null,
-  /** The supplier's "ask the supplier" lever of the control in the scenario. */
+  /** The third party's "ask the third party" lever of the control in the scenario. */
   lever: FailingFixLever,
-  /** The supplier's endpoints carrying the scenario's data that the control's check counts as failed. */
+  /** The third party's endpoints carrying the scenario's data that the control's check counts as failed. */
   failingEndpointIds: Array<string>,
   computedAt: Date | null,
   olderThanHeadline: boolean,
 }
 
-export interface SupplierPostQuantum {
-  endpoints: Array<SupplierPostQuantumEndpoint>,
-  scenarios: Array<SupplierScenarioLever>,
+export interface ThirdPartyPostQuantum {
+  endpoints: Array<ThirdPartyPostQuantumEndpoint>,
+  scenarios: Array<ThirdPartyScenarioLever>,
 }
 
-export interface ScenarioSupplierFix {
-  supplierId: string,
-  supplierName: string,
+export interface ScenarioThirdPartyFix {
+  thirdPartyId: string,
+  thirdPartyName: string,
   controlName: string,
   endpoints: Array<{ supportingAssetId: string, name: string | null, derivedName: string | null }>,
   lever: FailingFixLever,
@@ -1398,7 +1398,7 @@ interface EngineDeps {
   cwe: ExtractPublicFromDef<typeof cweService>,
   budgetReviews: ExtractPublicFromDef<typeof budgetReviewsService>,
   declaredEstate: ExtractPublicFromDef<typeof declaredEstateService>,
-  suppliers: ExtractPublicFromDef<typeof suppliersService>,
+  thirdParties: ExtractPublicFromDef<typeof thirdPartiesService>,
 }
 
 const harvestScenarioOf = async (
@@ -1612,12 +1612,12 @@ const runAttackRunEngine = async (
    * encryption does not stop the capture, and reads the entry path and the framing of the scenario.
    */
   const harvest = terminalTacticExternalId === HARVEST_STEP;
-  const supplierEndpoints = harvest && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
-    ? new Set((await Promise.all(primaryAssetIds.map((primaryAssetId) => deps.suppliers.getSupplierEndpointsOfPrimaryAsset(primaryAssetId))))
+  const thirdPartyEndpoints = harvest && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
+    ? new Set((await Promise.all(primaryAssetIds.map((primaryAssetId) => deps.thirdParties.getThirdPartyEndpointsOfPrimaryAsset(primaryAssetId))))
       .flat()
       .map((endpoint) => endpoint.supportingAssetId)).size
     : 0;
-  const harvestEntry = harvest ? harvestEntryOf(scenario, harvestTechniquesOfOutcome(catalogOutcomeId), supplierEndpoints) : null;
+  const harvestEntry = harvest ? harvestEntryOf(scenario, harvestTechniquesOfOutcome(catalogOutcomeId), thirdPartyEndpoints) : null;
   const harvestTechniqueExternalIds = harvestEntry?.techniqueExternalIds ?? null;
   if (harvestTechniqueExternalIds?.length === 0) {
     throw new NonRetryableError('Cannot run the attack run engine: the harvest step of the attack outcome plays no technique on this entry path');
@@ -1835,7 +1835,7 @@ export const crqIndicatorsService = defineService(
   countriesService,
   budgetReviewsService,
   declaredEstateService,
-  suppliersService,
+  thirdPartiesService,
 ]).implement({
   /**
    * The controls whose coverage a harvest now, decrypt later scenario measures on the assets carrying
@@ -1902,7 +1902,7 @@ export const crqIndicatorsService = defineService(
           unqualifiedLinks: unqualified.rows,
           unqualifiedLinkCount: unqualified.total,
           carriersToExpose: carriersToExpose(carriers, reachesNoCarrier)
-            .map(({ supplierIds: _supplierIds, ...carrier }) => carrier)
+            .map(({ thirdPartyIds: _thirdPartyIds, ...carrier }) => carrier)
             .sort((left, right) => (left.name ?? left.derivedName ?? '').localeCompare(right.name ?? right.derivedName ?? '') || left.supportingAssetId.localeCompare(right.supportingAssetId)),
         };
       })()];
@@ -1942,15 +1942,15 @@ export const crqIndicatorsService = defineService(
     ]);
     return {
       reachesNoCarrier: outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs),
-      unknownExposureCarriers: carriers.filter((carrier) => carrier.supplierIds.length === 0 && carrier.exposure === 'unknown').length,
+      unknownExposureCarriers: carriers.filter((carrier) => carrier.thirdPartyIds.length === 0 && carrier.exposure === 'unknown').length,
     };
   },
 
   /**
    * What fixing one misconfiguration of an asset is worth in each harvest now, decrypt later scenario
    * whose data the asset carries, most valuable first: its share of the lever of the measured control
-   * its kind counts against. A supplier's endpoint is the supplier's to fix, so its share is of that
-   * supplier's "ask the supplier" lever, never of the tenant's own. A kind counting against a control
+   * its kind counts against. A third party's endpoint is the third party's to fix, so its share is of
+   * that third party's "ask the third party" lever, never of the tenant's own. A kind counting against a control
    * no check measures, or against none, reads `not-measured` or `no-rule` in every scenario. Empty
    * when the asset carries no such scenario's data.
    */
@@ -1967,11 +1967,11 @@ export const crqIndicatorsService = defineService(
     const counting = misconfigurationCountingOf(rules, params.checkName, params.kind);
     const [latestRuns, endpointOf] = await Promise.all([
       repo.findLatestRunsByScenarioIds(scenarios.map((scenario) => scenario.id)),
-      repo.findSuppliersOfEndpoints([params.supportingAssetId]),
+      repo.findThirdPartiesOfEndpoints([params.supportingAssetId]),
     ]);
     const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
-    const supplier = endpointOf.at(0);
-    const supplierOf = supplier === undefined ? null : { id: supplier.supplierId, name: supplier.supplierName };
+    const thirdParty = endpointOf.at(0);
+    const thirdPartyOf = thirdParty === undefined ? null : { id: thirdParty.thirdPartyId, name: thirdParty.thirdPartyName };
     if (counting.state !== 'measured') {
       return scenarios.map((scenario): FixAssetScenarioGain => ({
         id: scenario.id,
@@ -1979,7 +1979,7 @@ export const crqIndicatorsService = defineService(
         organizationId: scenario.organizationId,
         aleMean: aleByScenarioId.get(scenario.id) ?? null,
         controlName: counting.state === 'not-measured' ? counting.controlName : null,
-        supplier: supplierOf,
+        thirdParty: thirdPartyOf,
         lever: { state: 'not-computed' },
         gain: { state: counting.state },
         computedAt: null,
@@ -1995,14 +1995,14 @@ export const crqIndicatorsService = defineService(
     const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
     return levers.flatMap((entry): Array<FixAssetScenarioGain> => {
       const scenario = scenarioById.get(entry.riskScenarioId);
-      const lever = supplier === undefined ? entry.lever : supplierLeverOf(entry, supplier.supplierId);
+      const lever = thirdParty === undefined ? entry.lever : thirdPartyLeverOf(entry, thirdParty.thirdPartyId);
       return scenario === undefined ? [] : [{
         id: scenario.id,
         name: scenario.name,
         organizationId: scenario.organizationId,
         aleMean: aleByScenarioId.get(scenario.id) ?? null,
         controlName: entry.controlName,
-        supplier: supplierOf,
+        thirdParty: thirdPartyOf,
         lever,
         gain: fixAssetShare(lever, assetPasses),
         computedAt: entry.computedAt,
@@ -2012,16 +2012,16 @@ export const crqIndicatorsService = defineService(
   },
 
   /**
-   * What a supplier's endpoints stand on for the measured controls: each endpoint's latest verdict of
+   * What a third party's endpoints stand on for the measured controls: each endpoint's latest verdict of
    * each control's check and its misconfiguration findings not dismissed, then, per harvest now,
-   * decrypt later scenario whose data the endpoints carry, the supplier's "ask the supplier" lever,
-   * largest first. Null for a supplier the caller cannot read.
+   * decrypt later scenario whose data the endpoints carry, the third party's "ask the third party" lever,
+   * largest first. Null for a third party the caller cannot read.
    */
-  getSupplierPostQuantum: async ({ repo, deps }, supplierId: string): Promise<SupplierPostQuantum | null> => {
-    if (!(await deps.suppliers.getSupplier(supplierId))) {
+  getThirdPartyPostQuantum: async ({ repo, deps }, thirdPartyId: string): Promise<ThirdPartyPostQuantum | null> => {
+    if (!(await deps.thirdParties.getThirdParty(thirdPartyId))) {
       return null;
     }
-    const endpoints = await deps.suppliers.getSupplierEndpoints(supplierId);
+    const endpoints = await deps.thirdParties.getThirdPartyEndpoints(thirdPartyId);
     const endpointIds = endpoints.map((endpoint) => endpoint.id);
     const [checks, misconfigurations, carried, openaevAssets] = await Promise.all([
       Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
@@ -2038,7 +2038,7 @@ export const crqIndicatorsService = defineService(
     const failingByCapability = new Map(checks.map(({ capabilityExternalId, rows }) =>
       [capabilityExternalId, new Set(rows.filter((row) => row.counted?.verdict === 'failed').map((row) => row.supportingAssetId))]));
     return {
-      endpoints: endpoints.map((endpoint): SupplierPostQuantumEndpoint => ({
+      endpoints: endpoints.map((endpoint): ThirdPartyPostQuantumEndpoint => ({
         id: endpoint.id,
         name: endpoint.name,
         derivedName: endpoint.derivedName,
@@ -2050,7 +2050,7 @@ export const crqIndicatorsService = defineService(
         misconfigurations: (misconfigurationsByAssetId.get(endpoint.id) ?? [])
           .map(({ supportingAssetId: _supportingAssetId, ...row }) => row),
       })),
-      scenarios: levers.flatMap((entry): Array<SupplierScenarioLever> => {
+      scenarios: levers.flatMap((entry): Array<ThirdPartyScenarioLever> => {
         const scenario = scenarioById.get(entry.riskScenarioId);
         const failing = failingByCapability.get(entry.capabilityExternalId) ?? new Set<string>();
         return scenario === undefined ? [] : [{
@@ -2059,7 +2059,7 @@ export const crqIndicatorsService = defineService(
           organizationId: scenario.organizationId,
           controlName: entry.controlName,
           aleMean: entry.aleMean,
-          lever: supplierLeverOf(entry, supplierId),
+          lever: thirdPartyLeverOf(entry, thirdPartyId),
           failingEndpointIds: (carriersByScenarioId.get(scenario.id) ?? [])
             .map((row) => row.supportingAssetId)
             .filter((id) => failing.has(id)),
@@ -2135,13 +2135,13 @@ export const crqIndicatorsService = defineService(
    * The misconfiguration findings to fix first for a harvest now, decrypt later scenario: those on the
    * tenant's own assets carrying its data, each with its asset's share of the "fix every failing asset"
    * lever of the control its check measures, largest first, the value of the data carried breaking a
-   * tie. Beside them, the suppliers whose endpoints carrying the data fail a measured control's check,
-   * each with its "ask the supplier" lever. Null for a scenario of another outcome or one the caller
+   * tie. Beside them, the third parties whose endpoints carrying the data fail a measured control's check,
+   * each with its "ask the third party" lever. Null for a scenario of another outcome or one the caller
    * cannot read.
    */
   getScenarioPriorityMisconfigurations: async (
     { repo, deps }, riskScenarioId: string,
-  ): Promise<{ aleMean: number | null, findings: Array<ScenarioPriorityMisconfiguration>, suppliers: Array<ScenarioSupplierFix> } | null> => {
+  ): Promise<{ aleMean: number | null, findings: Array<ScenarioPriorityMisconfiguration>, thirdParties: Array<ScenarioThirdPartyFix> } | null> => {
     const scenario = await harvestScenarioOf(deps, riskScenarioId);
     if (scenario === 'unreadable' || scenario === 'other-outcome') {
       return null;
@@ -2155,7 +2155,7 @@ export const crqIndicatorsService = defineService(
     ]);
     const passingByControl = new Map<string, Set<string>>(carriersByCheck.map(({ capabilityExternalId, carriers }) =>
       [capabilityExternalId, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
-    const endpoints = await repo.findSuppliersOfEndpoints([...new Set([
+    const endpoints = await repo.findThirdPartiesOfEndpoints([...new Set([
       ...carrierFindings.map((finding) => finding.supportingAssetId),
       ...carriersByCheck.flatMap(({ carriers }) => carriers.map((carrier) => carrier.supportingAssetId)),
     ])]);
@@ -2169,23 +2169,23 @@ export const crqIndicatorsService = defineService(
     const carriedByAssetId = Map.groupBy(carried, (row) => row.supportingAssetId);
     const scenarioCountByAssetId = new Map(scenarioCounts.map((row) => [row.supportingAssetId, row.scenarios]));
     const leverByControl = new Map(levers.map((entry) => [entry.capabilityExternalId, entry]));
-    const suppliersByAssetId = Map.groupBy(endpoints, (endpoint) => endpoint.supportingAssetId);
-    const supplierFixes = carriersByCheck.flatMap(({ capabilityExternalId, carriers }): Array<ScenarioSupplierFix> => {
+    const thirdPartiesByAssetId = Map.groupBy(endpoints, (endpoint) => endpoint.supportingAssetId);
+    const thirdPartyFixes = carriersByCheck.flatMap(({ capabilityExternalId, carriers }): Array<ScenarioThirdPartyFix> => {
       const entry = levers.find((lever) => lever.capabilityExternalId === capabilityExternalId);
       if (entry === undefined) {
         return [];
       }
       const failing = carriers.filter((carrier) => carrier.verdict === 'failed');
-      const bySupplier = Map.groupBy(
-        failing.flatMap((carrier) => (suppliersByAssetId.get(carrier.supportingAssetId) ?? []).map((supplier) => ({ supplier, carrier }))),
-        ({ supplier }) => supplier.supplierId,
+      const byThirdParty = Map.groupBy(
+        failing.flatMap((carrier) => (thirdPartiesByAssetId.get(carrier.supportingAssetId) ?? []).map((thirdParty) => ({ thirdParty, carrier }))),
+        ({ thirdParty }) => thirdParty.thirdPartyId,
       );
-      return [...bySupplier.values()].map((rows) => ({
-        supplierId: rows[0].supplier.supplierId,
-        supplierName: rows[0].supplier.supplierName,
+      return [...byThirdParty.values()].map((rows) => ({
+        thirdPartyId: rows[0].thirdParty.thirdPartyId,
+        thirdPartyName: rows[0].thirdParty.thirdPartyName,
         controlName: entry.controlName,
         endpoints: rows.map(({ carrier }) => ({ supportingAssetId: carrier.supportingAssetId, name: carrier.name, derivedName: carrier.derivedName })),
-        lever: supplierLeverOf(entry, rows[0].supplier.supplierId),
+        lever: thirdPartyLeverOf(entry, rows[0].thirdParty.thirdPartyId),
         computedAt: entry.computedAt,
         olderThanHeadline: entry.olderThanHeadline,
       }));
@@ -2209,7 +2209,7 @@ export const crqIndicatorsService = defineService(
           olderThanHeadline: lever?.olderThanHeadline ?? false,
         };
       }).sort(comparePriorityMisconfigurations),
-      suppliers: supplierFixes.sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.supplierName.localeCompare(other.supplierName)),
+      thirdParties: thirdPartyFixes.sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.thirdPartyName.localeCompare(other.thirdPartyName)),
     };
   },
 

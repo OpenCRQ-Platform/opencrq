@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { MisconfigurableControl } from './misconfigured-controls';
 import { withMisconfigurations } from './misconfigured-controls';
 import { misconfigurationCountingOf } from './misconfiguration-counting';
 
-const TLS = { controlId: 'tls', capabilityExternalId: 'TLS' };
-const PKI = { controlId: 'pki', capabilityExternalId: 'PKI' };
-const LAYER = { controlId: 'layer', capabilityExternalId: 'TLS-PQC' };
+const TLS: MisconfigurableControl = { controlId: 'tls', capabilityExternalId: 'TLS' };
+const PKI: MisconfigurableControl = { controlId: 'pki', capabilityExternalId: 'PKI' };
+const LAYER: MisconfigurableControl = { controlId: 'layer', capabilityExternalId: 'TLS-PQC' };
 
 const ESTATE = [
   { categoryId: 'host' as const, assets: 40 },
