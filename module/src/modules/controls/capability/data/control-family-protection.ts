@@ -1,9 +1,9 @@
 // Generated reference data. Edit the generator, never this file.
 
 export const CONTROL_FAMILY_PROTECTION_PROVENANCE = {
-  catalogueVersion: '9.2.5',
-  generatedAt: '2026-12-05',
-  capabilityCount: 52,
+  catalogueVersion: '9.2.6',
+  generatedAt: '2026-12-06',
+  capabilityCount: 53,
 } as const;
 
 /**
@@ -17,6 +17,7 @@ export const CONTROL_FAMILY_PROTECTION = {
   'APM': ['container_workload', 'host', 'web_application'],
   'APPH': ['web_application'],
   'BKP': ['cloud_resource', 'host', 'network_device'],
+  'BKP-PQC': ['cloud_resource', 'host', 'network_device'],
   'CLDH': ['cloud_resource', 'container_workload'],
   'CNAPP': ['cloud_resource'],
   'CPS': ['iot_ot_device'],
@@ -46,7 +47,6 @@ export const CONTROL_FAMILY_PROTECTION = {
   'PAM': ['cloud_resource', 'container_workload', 'host', 'identity', 'network_device', 'web_application'],
   'PATCH': ['container_workload', 'host', 'iot_ot_device', 'network_device', 'web_application'],
   'PKI': ['host', 'identity', 'network_device'],
-  'PQC': ['cloud_resource', 'container_workload', 'host', 'network_device', 'web_application'],
   'PWM': ['host', 'identity', 'saas_application'],
   'RASP': ['web_application'],
   'SAASH': ['identity', 'saas_application'],
@@ -60,6 +60,7 @@ export const CONTROL_FAMILY_PROTECTION = {
   'SSPM': ['identity', 'saas_application'],
   'SWG': ['cloud_resource', 'container_workload', 'host', 'iot_ot_device', 'mobile_device', 'network_device'],
   'TLS': ['container_workload', 'host', 'network_device'],
+  'TLS-PQC': ['container_workload', 'host', 'network_device', 'web_application'],
   'UEM': ['host', 'mobile_device'],
   'WAF': ['web_application'],
   'WIFI': ['host', 'mobile_device', 'network_device'],

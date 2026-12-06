@@ -8,7 +8,7 @@ import { coverageCoefficient } from './constants';
  * which a test can lower and never raise (`tested-efficacy.ts`).
  */
 export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName }> = [
-  { capabilityExternalId: 'PQC', checkName: 'tls-pqc' },
+  { capabilityExternalId: 'TLS-PQC', checkName: 'tls-pqc' },
 ];
 
 export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName | null =>
