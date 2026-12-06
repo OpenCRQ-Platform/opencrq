@@ -1876,7 +1876,6 @@ export const findingScoreService = defineService(
 
   listUniqueFindings: async (
     { repo, eventOrigin },
-    // `offset`, when given, reads from that row rather than from `page`'s first.
     params: { page: number, limit: number, offset?: number, sortBy: UniqueFindingSortKey, sortDesc: boolean } & UniqueFindingScope & UniqueFindingListOptions,
   ): Promise<UniqueFindingPage> => {
     requireTenantId(eventOrigin);

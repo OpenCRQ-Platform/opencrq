@@ -75,6 +75,10 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   const { sorting } = usePersistedSorting(TABLE_ID, DEFAULT_SORTING);
   const [page, setPage] = useState(1);
   const [activeSort] = sorting;
+  // A scenario reaching no third-party asset hides the operator pill, so an operator the address
+  // still names would empty the list with no way to lift it.
+  const [reachesThirdPartyAsset, setReachesThirdPartyAsset] = useState<boolean | null>(null);
+  const operatedBy = reachesThirdPartyAsset === false ? 'all' : filters.operatedBy;
 
   // The walk below a primary asset can reach hundreds of thousands of findings, so the server filters, orders and pages them.
   const { data, isError, isPlaceholderData, isFetching, refetch } = useQuery(trpc.riskScenarios.listFindingsForRiskScenario.queryOptions(
@@ -87,12 +91,14 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       state: filters.state,
       severity: filters.severity,
       type: filters.type,
-      operatedBy: filters.operatedBy,
+      operatedBy,
     },
     { placeholderData: keepPreviousData },
   ));
   const rows = data?.items ?? [];
-  const reachesThirdPartyAsset = data?.reachesThirdPartyAsset ?? false;
+  if (data !== undefined && data.reachesThirdPartyAsset !== reachesThirdPartyAsset) {
+    setReachesThirdPartyAsset(data.reachesThirdPartyAsset);
+  }
   const applyFilters = (patch: Partial<Pick<typeof filters, 'type' | 'operatedBy'>>) => {
     setFilters(patch);
     setPage(1);
@@ -410,9 +416,9 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
             </FilterPill>
             {reachesThirdPartyAsset && (
               <FilterPill label={t`Operated by`} valueLabel={filters.operatedBy === 'all' ? undefined : operatorLabel(filters.operatedBy)}>
-                {SCENARIO_FINDING_OPERATOR_FILTERS.map((operatedBy) => (
-                  <FilterPillItem key={operatedBy} selected={filters.operatedBy === operatedBy} onSelect={() => applyFilters({ operatedBy })}>
-                    {operatedBy === 'all' ? <Trans>All operators</Trans> : operatorLabel(operatedBy)}
+                {SCENARIO_FINDING_OPERATOR_FILTERS.map((operator) => (
+                  <FilterPillItem key={operator} selected={filters.operatedBy === operator} onSelect={() => applyFilters({ operatedBy: operator })}>
+                    {operator === 'all' ? <Trans>All operators</Trans> : operatorLabel(operator)}
                   </FilterPillItem>
                 ))}
               </FilterPill>

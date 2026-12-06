@@ -168,6 +168,21 @@ describe('RiskScenarioFindings, by finding', () => {
     expect(screen.getByRole('button', { name: 'Type' })).toBeTruthy();
   });
 
+  it('should ask every operator once the scenario reaches no third-party asset, whatever operator the address names', async () => {
+    search.current = { operatedBy: 'third-party' };
+    const { calls } = renderTab({
+      'riskScenarios.listFindingsForRiskScenario': (input: { operatedBy: string }) =>
+        page(input.operatedBy === 'all' ? [finding({})] : [], false),
+    });
+
+    expect(await screen.findByTestId('row-f-cve')).toBeTruthy();
+    const operators = calls
+      .filter((call) => call.path === 'riskScenarios.listFindingsForRiskScenario')
+      .map((call) => (typeof call.input === 'object' && call.input !== null && 'operatedBy' in call.input ? call.input.operatedBy : undefined));
+    expect(operators).toEqual(['third-party', 'all']);
+    expect(screen.queryByRole('button', { name: 'Operated by' })).toBeNull();
+  });
+
   it('should say in one message that a scenario has no finding at all', async () => {
     renderTab({ 'riskScenarios.listFindingsForRiskScenario': { ...page([], false), summary: NO_COUNTS } });
 
