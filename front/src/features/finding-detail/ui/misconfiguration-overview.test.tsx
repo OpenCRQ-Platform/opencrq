@@ -99,7 +99,7 @@ describe('MisconfigurationOverview', () => {
     expect(await screen.findByText('DIT-PQC Post-quantum key exchange')).toBeTruthy();
     expect(screen.getByText('DIT Data in Transit Encryption')).toBeTruthy();
     expect(screen.getByText('No hybrid key exchange')).toBeTruthy();
-    expect(screen.getByText('Fails the layer on its latest test')).toBeTruthy();
+    expect(screen.getByText('Fails the layer')).toBeTruthy();
     const link = screen.getByText('See the layer').closest('a');
     expect(link?.dataset.to).toBe('/$tenantId/{-$organizationId}/controls/$controlId');
     expect(JSON.parse(link?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: LAYER_ID });

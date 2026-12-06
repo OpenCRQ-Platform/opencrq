@@ -26,7 +26,6 @@ const FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$evidenceId';
 /** Where the hero's fix gain reading opens the Overview tab. */
 export const FIX_GAINS_ANCHOR = 'fix-gains';
 
-/** A control or layer by its catalogue id then its name, as the controls list writes it. */
 const CapabilityLabel: FunctionComponent<{ capability: { externalId: string, name: string } }> = ({ capability }) => (
   <span>
     <span className="font-content-code">{capability.externalId}</span>

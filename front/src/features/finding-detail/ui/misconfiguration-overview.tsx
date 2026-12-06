@@ -6,7 +6,6 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { MisconfigurationTarget } from '../misconfiguration-reading-utils';
-import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
@@ -48,11 +47,7 @@ const TestSawCard: FunctionComponent<TestSawCardProps> = ({ check, port, firstSe
       <DossierField label={t`First seen`}>{firstSeen === null ? <EmptyValue /> : <Chip label={formatDate(firstSeen)} />}</DossierField>
       <DossierField label={t`Last seen`}>{lastSeen === null ? <EmptyValue /> : <Chip label={formatDate(lastSeen)} />}</DossierField>
       <DossierField label={t`Test reading`} className="col-span-2">
-        {reading === null ? <EmptyValue /> : (
-          <TooltipHint hint={reading}>
-            <Chip label={reading} className="max-w-full" />
-          </TooltipHint>
-        )}
+        {reading === null ? <EmptyValue /> : <Chip label={reading} />}
       </DossierField>
     </FieldGrid>
     <CardFooterLink>
@@ -72,11 +67,11 @@ const TestSawCard: FunctionComponent<TestSawCardProps> = ({ check, port, firstSe
 const EffectChip: FunctionComponent<{ target: MisconfigurationTarget, dismissed: boolean, assetPasses: boolean }> = ({ target, dismissed, assetPasses }) => {
   const isLayer = target.control !== null;
   if (target.measured) {
-    // A measured target reads the test's verdict, which a person setting the finding aside does not change.
+    // The test's verdict decides a measured target, whatever state a person set the finding to.
     if (assetPasses) {
-      return <Chip severity="low" label={isLayer ? t`Passes the layer on its latest test` : t`Passes the control on its latest test`} />;
+      return <Chip severity="low" label={isLayer ? t`Passes the layer` : t`Passes the control`} />;
     }
-    return <Chip severity="critical" label={isLayer ? t`Fails the layer on its latest test` : t`Fails the control on its latest test`} />;
+    return <Chip severity="critical" label={isLayer ? t`Fails the layer` : t`Fails the control`} />;
   }
   return dismissed
     ? <Chip label={t`Counts for nothing while set aside`} />
@@ -136,7 +131,6 @@ interface MisconfigurationOverviewProps {
   kind: MisconfigurationKind,
 }
 
-/** What the test saw beside what the misconfiguration counts against, then what fixing it is worth. */
 export const MisconfigurationOverview: FunctionComponent<MisconfigurationOverviewProps> = ({ evidenceId, tenantId, check, kind }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
@@ -166,25 +160,23 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
 
   return (
     <div className="flex flex-col gap-5">
-      <TooltipHintProvider>
-        <div className="grid items-stretch gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
-          <TestSawCard
-            check={check}
-            port={finding.misconfigurationPort}
-            firstSeen={getFindingFirstSeen(finding.history)}
-            // The latest of every test the finding's sources sent, which the sync advances on each of them.
-            lastSeen={finding.evaluatedAt}
-            reading={reading === '' ? null : reading}
-            testLink={testLink}
-          />
-          <CountsAgainstCard
-            tenantId={tenantId}
-            targets={targets}
-            dismissed={finding.currentState === 'dismissed'}
-            assetPasses={gains?.some((row) => row.gain.state === 'asset-passes') ?? false}
-          />
-        </div>
-      </TooltipHintProvider>
+      <div className="grid items-stretch gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
+        <TestSawCard
+          check={check}
+          port={finding.misconfigurationPort}
+          firstSeen={getFindingFirstSeen(finding.history)}
+          // The latest of every test the finding's sources sent, which the sync advances on each of them.
+          lastSeen={finding.evaluatedAt}
+          reading={reading === '' ? null : reading}
+          testLink={testLink}
+        />
+        <CountsAgainstCard
+          tenantId={tenantId}
+          targets={targets}
+          dismissed={finding.currentState === 'dismissed'}
+          assetPasses={gains?.some((row) => row.gain.state === 'asset-passes') ?? false}
+        />
+      </div>
       <div id={FIX_GAINS_ANCHOR} className="scroll-mt-4">
         <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={check} kind={kind} />
       </div>
