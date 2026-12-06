@@ -26,7 +26,7 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const CELL_COUNT = 39;
-const ACTIVATION_COUNT = 278;
+const ACTIVATION_COUNT = 265;
 
 /** Counts the tenant's activation rows and the distinct pairs they cover, of one outcome when named. */
 const activationShape = async (tenantId: string, attackOutcomeId?: string) => {
@@ -49,15 +49,15 @@ describe('Loss activation matrix seeding', () => {
     tenantId = setup.tenantId;
   });
 
-  it('should provision 278 activation rows over 39 pairs with the tenant', async () => {
+  it('should provision 265 activation rows over 39 pairs with the tenant', async () => {
     // Tenant creation is the first of the two paths that build these rows. A regression in the
     // module import order would leave this path intact and break the boot re-seed below, so both
     // are asserted.
     expect(await activationShape(tenantId)).toEqual({ rows: ACTIVATION_COUNT, pairs: CELL_COUNT });
-    expect(await activationShape(tenantId, deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))).toEqual({ rows: 23, pairs: 4 });
+    expect(await activationShape(tenantId, deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))).toEqual({ rows: 10, pairs: 4 });
   });
 
-  it('should hold the same 278 rows after a boot re-seed', async () => {
+  it('should hold the same 265 rows after a boot re-seed', async () => {
     await seedLossDrivers(db);
 
     expect(await activationShape(tenantId)).toEqual({ rows: ACTIVATION_COUNT, pairs: CELL_COUNT });
@@ -306,9 +306,11 @@ describe('Loss driver activation grid read', () => {
 
     expect(cells).toHaveLength(CELL_COUNT);
     // The regulated resource adds a fine to whatever else is ticked and prices nothing on its own,
-    // so it is the one column incident response never reaches.
+    // and an encrypted exfiltration, read years later off the estate, leaves nothing to respond to.
     const missing = cells.filter((cell) => !cell.applies);
-    expect(new Set(missing.map((cell) => cell.businessValueCategoryCode))).toEqual(new Set(['regulated-function-or-data']));
-    expect(missing).toHaveLength(8);
+    const regulated = missing.filter((cell) => cell.businessValueCategoryCode === 'regulated-function-or-data');
+    expect(regulated).toHaveLength(8);
+    expect(missing.filter((cell) => !regulated.includes(cell)).map((cell) => cell.attackOutcomeName))
+      .toEqual(['Encrypted Data Exfiltration', 'Encrypted Data Exfiltration', 'Encrypted Data Exfiltration']);
   });
 });

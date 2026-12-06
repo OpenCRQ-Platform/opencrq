@@ -1881,6 +1881,9 @@ export const crqIndicatorsRepository = defineRepository({
         createdAt: views.crqIndicatorRuns.createdAt,
         aleMean: views.crqIndicatorRuns.aleMean,
         decryptedWhileSensitiveShare: views.crqIndicatorRuns.decryptedWhileSensitiveShare,
+        lossYearP10: views.crqIndicatorRuns.lossYearP10,
+        lossYearP50: views.crqIndicatorRuns.lossYearP50,
+        lossYearP90: views.crqIndicatorRuns.lossYearP90,
       })
       .from(views.crqIndicatorRuns)
       .where(inArray(views.crqIndicatorRuns.id, runIds));

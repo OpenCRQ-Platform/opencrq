@@ -264,6 +264,24 @@ describe('the loss of a decrypt-later outcome', () => {
     expect(expired.ale.mean).toBe(0);
     expect(expired.lef.mean).toBeGreaterThan(0);
   });
+
+  it('dates the loss at the arrival year over the worlds that price it', () => {
+    const forever = runAll(inputsOf({ decryptLater: { harvestYear: 2026, sensitivityLifetimeYears: null } }));
+    const fiveYears = runAll(inputsOf({ decryptLater: { harvestYear: 2026, sensitivityLifetimeYears: 5 } }));
+
+    const { p10, p50, p90 } = forever.lossYear!;
+    expect([p10, p50, p90].every(Number.isInteger)).toBe(true);
+    expect(p10).toBeLessThanOrEqual(p50);
+    expect(p50).toBeLessThanOrEqual(p90);
+    expect(p10).toBeGreaterThanOrEqual(2025);
+    expect(p90).toBeLessThanOrEqual(2055);
+    expect(fiveYears.lossYear!.p90).toBeLessThan(2031);
+  });
+
+  it('dates no loss where no world prices it, nor for an outcome read in no later year', () => {
+    expect(runAll(inputsOf({ decryptLater: { harvestYear: 1900, sensitivityLifetimeYears: 1 } })).lossYear).toBeNull();
+    expect(runAll(inputsOf()).lossYear).toBeNull();
+  });
 });
 
 describe('the decrypt-later step', () => {

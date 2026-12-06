@@ -880,8 +880,8 @@ msgstr "{grantedCount} of {totalCount} capabilities granted via {groupCount} gro
 msgid "{groups} groups, {campaigns} campaigns · {loadedOn}"
 msgstr "{groups} groups, {campaigns} campaigns · {loadedOn}"
 
-msgid "{harvestScenarioCount, plural, one {Harvest now, decrypt later scenario} other {Harvest now, decrypt later scenarios}}"
-msgstr "{harvestScenarioCount, plural, one {Harvest now, decrypt later scenario} other {Harvest now, decrypt later scenarios}}"
+msgid "{harvestScenarioCount, plural, one {Encrypted data exfiltration scenario} other {Encrypted data exfiltration scenarios}}"
+msgstr "{harvestScenarioCount, plural, one {Encrypted data exfiltration scenario} other {Encrypted data exfiltration scenarios}}"
 
 msgctxt "assessment sources"
 msgid "{head} and {rest}"
@@ -2640,8 +2640,8 @@ msgstr "amortized {percent}"
 msgid "Amortized over (years)"
 msgstr "Amortized over (years)"
 
-msgid "An actor counts toward harvest now, decrypt later through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
-msgstr "An actor counts toward harvest now, decrypt later through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
+msgid "An actor counts toward encrypted data exfiltration, the outcome of harvest now, decrypt later, through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
+msgstr "An actor counts toward encrypted data exfiltration, the outcome of harvest now, decrypt later, through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
 
 msgid "An administrator configures this connector."
 msgstr "An administrator configures this connector."
@@ -7743,6 +7743,9 @@ msgstr "Loss events per year"
 msgid "Loss exceedance curve"
 msgstr "Loss exceedance curve"
 
+msgid "Loss expected around {median} ({low} to {high})"
+msgstr "Loss expected around {median} ({low} to {high})"
+
 msgid "Loss magnitude"
 msgstr "Loss magnitude"
 
@@ -9313,8 +9316,8 @@ msgstr "None of the techniques used by this threat matched the MITRE ATT&CK cata
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 
-msgid "None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario."
-msgstr "None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario."
+msgid "None of this supplier's endpoints carries the data of an encrypted data exfiltration scenario."
+msgstr "None of this supplier's endpoints carries the data of an encrypted data exfiltration scenario."
 
 msgid "None of your assets transmitting or storing this scenario's data has a misconfiguration."
 msgstr "None of your assets transmitting or storing this scenario's data has a misconfiguration."
@@ -14393,11 +14396,11 @@ msgstr "This assessment is published: its answers can no longer change until it 
 msgid "this asset"
 msgstr "this asset"
 
-msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk."
-msgstr "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk."
+msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk."
+msgstr "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk."
 
-msgid "This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
-msgstr "This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
+msgid "This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
+msgstr "This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."

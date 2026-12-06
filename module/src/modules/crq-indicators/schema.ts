@@ -195,6 +195,14 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
    */
   decryptedWhileSensitiveShare: doublePrecision('decrypted_while_sensitive_share'),
   /**
+   * For a harvest, the calendar year the loss materializes in, over the worlds pricing it: the
+   * decrypting computer's arrival at its 10th, 50th and 90th percentiles. Null for any other outcome,
+   * when no world prices the loss, and on a run older than these columns.
+   */
+  lossYearP10: integer('loss_year_p10'),
+  lossYearP50: integer('loss_year_p50'),
+  lossYearP90: integer('loss_year_p90'),
+  /**
    * What the run computed beyond its baseline, as `runProfileTokens` writes it. A family is read
    * from the latest run that computed it, never from the latest run.
    */

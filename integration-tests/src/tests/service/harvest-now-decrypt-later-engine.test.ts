@@ -1,5 +1,6 @@
 import type { CoverageBucket, EventOrigin, StrengthRung } from '@app/module';
 import {
+  ATTACK_OUTCOMES,
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   controlCapabilities,
@@ -24,10 +25,10 @@ import { createTestServices, repositoryContextOf, truncateAllTables } from '../.
 const services = createTestServices(db);
 
 /**
- * Harvest now, decrypt later on a real tenant: the four crown jewels transmit the customer records,
+ * Encrypted data exfiltration, priced on the harvest now, decrypt later method, on a real tenant: the four crown jewels transmit the customer records,
  * and both admitted actors carry the outcome's harvest techniques.
  */
-describe('the harvest now, decrypt later outcome on a real tenant', () => {
+describe('the encrypted data exfiltration outcome on a real tenant', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
   let scenario: AttackRunScenario;
@@ -162,7 +163,31 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     expect(throughPublicApplications.vulnerability.mean).toBe(0);
   });
 
-  it('should cost a harvest in full in the worlds where decryption comes while the data is still sensitive, and nothing elsewhere', async () => {
+  it('should store the year the loss is expected in, read over the worlds that price it', async () => {
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+    const harvestYear = new Date().getUTCFullYear();
+    const readLossYear = async () => (await services.withOrigin(adminOrigin).crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))?.lossYear;
+
+    await setLifetime(null);
+    const forever = await run();
+    expect(forever.lossYear).not.toBeNull();
+    expect(await readLossYear()).toEqual(forever.lossYear);
+    const { p10, p50, p90 } = forever.lossYear!;
+    expect(p10).toBeLessThanOrEqual(p50);
+    expect(p50).toBeLessThanOrEqual(p90);
+    // The survey's last timeframe is 30 years after 2025; later arrivals never come and price nothing.
+    expect(p90).toBeLessThanOrEqual(2055);
+
+    await setLifetime(2);
+    const twoYears = await run();
+    expect(await readLossYear()).toEqual(twoYears.lossYear);
+    if (twoYears.lossYear !== null) {
+      expect(twoYears.lossYear.p90).toBeLessThan(harvestYear + 2);
+    }
+  });
+
+  it('should cost a harvest in the worlds where decryption comes while the data is still sensitive, and nothing elsewhere', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
     await exposeCrownJewels();
 
@@ -260,6 +285,35 @@ describe('the post-quantum control on another outcome', () => {
     expect(enforced.ale).toEqual(without.ale);
     expect(enforced.vulnerability).toEqual(without.vulnerability);
   });
+});
+
+describe('the decrypt-later loss on every other outcome', () => {
+  const others = ATTACK_OUTCOMES.filter((outcome) => outcome.id !== AttackOutcome_HarvestNowDecryptLater);
+
+  it.each(others.map((outcome) => [outcome.name, outcome.id]))('should leave %s without a decrypt-later loss and deaf to the data lifetime', async (_name, outcomeId) => {
+    await truncateAllTables(db);
+    const { origin, tenantId } = await createTenantWithAdmin(services);
+    const seeded = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: outcomeId });
+    await db.update(threatAnalysisOutcomeProbabilities).set({ probability: 0.95, judged: true }).where(and(
+      eq(threatAnalysisOutcomeProbabilities.tenantId, tenantId),
+      eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, seeded.attackOutcomeId),
+    ));
+    await recomputeAttackOutcomeMixtures(services, tenantId);
+    const run = async () => (await runAttackRun(services, origin, seeded.riskScenarioId, tenantId)).result;
+    const setLifetime = (sensitivityLifetimeYears: number | null) =>
+      db.update(primaryAssets).set({ sensitivityLifetimeYears }).where(eq(primaryAssets.id, seeded.primaryAssetId));
+
+    await setLifetime(null);
+    const forever = await run();
+    await setLifetime(1);
+    const oneYear = await run();
+
+    expect(forever.decryptedWhileSensitiveShare).toBeNull();
+    expect(forever.lossYear).toBeNull();
+    expect(oneYear.magnitude).toEqual(forever.magnitude);
+    expect(oneYear.ale).toEqual(forever.ale);
+    expect(oneYear.vulnerability).toEqual(forever.vulnerability);
+  }, 120_000);
 });
 
 const declarePosture = async (origin: EventOrigin, capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) => {

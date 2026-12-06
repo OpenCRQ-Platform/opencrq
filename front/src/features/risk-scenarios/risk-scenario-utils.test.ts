@@ -24,10 +24,10 @@ describe('generateScenarioName', () => {
 
   it('should end with the framing when one is given, so the two framings of the same assets read apart', () => {
     expect(generateScenarioName({
-      outcomeName: 'Harvest Now, Decrypt Later',
+      outcomeName: 'Encrypted Data Exfiltration',
       assetNames: ['Customer Data'],
       framingName: 'access assumed',
-    })).toBe('Harvest Now, Decrypt Later on Customer Data, access assumed');
+    })).toBe('Encrypted Data Exfiltration on Customer Data, access assumed');
   });
 
   it('should return null when outcome is missing', () => {
