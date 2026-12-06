@@ -27,7 +27,7 @@ export const DossierCardFooter: FunctionComponent<{ children: ReactNode }> = ({ 
   <div className="mt-auto border-t pt-4" style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}>{children}</div>
 );
 
-export const DOSSIER_LINK_CLASS = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
+export const dossierLinkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
 
 interface TestSawCardProps {
   check: MisconfigurationCheck,
@@ -53,7 +53,7 @@ const TestSawCard: FunctionComponent<TestSawCardProps> = ({ check, port, firstSe
       {testLink === null
         ? <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Test in OpenAEV, link unavailable</Trans></Text>
         : (
-          <a href={testLink} target="_blank" rel="noopener noreferrer" className={DOSSIER_LINK_CLASS}>
+          <a href={testLink} target="_blank" rel="noopener noreferrer" className={dossierLinkClassName}>
             <Trans>Open the test in OpenAEV</Trans>
             <Icon name="external-link" size={16} />
           </a>
@@ -113,7 +113,7 @@ const CountsAgainstCard: FunctionComponent<{
           <Trans>Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure.</Trans>
         </Text>
         <DossierCardFooter>
-          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={DOSSIER_LINK_CLASS}>
+          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={dossierLinkClassName}>
             <Trans>See the measurement rules</Trans>
           </Link>
         </DossierCardFooter>
@@ -136,7 +136,7 @@ const CountsAgainstCard: FunctionComponent<{
         )}
       </DossierCardGrid>
       <DossierCardFooter>
-        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={DOSSIER_LINK_CLASS}>
+        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={dossierLinkClassName}>
           {target.control === null ? <Trans>See the control</Trans> : <Trans>See the layer</Trans>}
         </Link>
       </DossierCardFooter>

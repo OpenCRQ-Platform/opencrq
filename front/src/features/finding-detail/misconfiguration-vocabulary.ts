@@ -27,14 +27,14 @@ export const misconfigurationFix = (kind: MisconfigurationKind): { action: strin
     case 'legacy_protocol': return { action: t`Disable TLS 1.0 and TLS 1.1`, setting: null };
     case 'no_tls13': return { action: t`Enable TLS 1.3`, setting: null };
     case 'ca_on_p256': return { action: t`Move the chain to a certificate authority on a stronger key`, setting: 'P-384' };
-    case 'key_below_transition_floor': return { action: t`Reissue the certificate on a key above the transition floor`, setting: 'RSA 3072' };
+    case 'key_below_transition_floor': return { action: t`Reissue the certificate on a key above the transition floor`, setting: 'RSA-3072' };
     case 'weak_certificate': return { action: t`Replace the weak certificate`, setting: null };
     case 'not_checked': return { action: t`Let the test reach the endpoint`, setting: null };
     default: return kind satisfies never;
   }
 };
 
-export const misconfigurationCheckLabel =(check: MisconfigurationCheck): string => {
+export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string => {
   switch (check) {
     case 'tls-pqc': return t`TLS and post-quantum readiness (tls-pqc)`;
     default: return check satisfies never;

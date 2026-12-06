@@ -16,7 +16,7 @@ import { formatDate, formatDollar } from '../../../utils';
 import { DossierCard } from '../../finding-detail/ui/dossier-card';
 import { DossierField } from '../../finding-detail/ui/dossier-field';
 import { FIX_GAINS_ANCHOR } from '../../finding-detail/ui/misconfiguration-finding-dossier';
-import { capabilityChipLabel, DOSSIER_LINK_CLASS, DossierCardFooter, DossierCardGrid } from '../../finding-detail/ui/misconfiguration-overview';
+import { capabilityChipLabel, dossierLinkClassName, DossierCardFooter, DossierCardGrid } from '../../finding-detail/ui/misconfiguration-overview';
 import { MonoChip } from '../../finding-detail/ui/mono-chip';
 import { misconfigurationFix } from '../../finding-detail/misconfiguration-vocabulary';
 import { FailingFixGainCell } from '../../risk-scenarios/components/failing-fix-gain-cell';
@@ -59,7 +59,7 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, targets: Array<Mi
           <Trans>Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure.</Trans>
         </Text>
         <DossierCardFooter>
-          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={DOSSIER_LINK_CLASS}>
+          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={dossierLinkClassName}>
             <Trans>See the measurement rules</Trans>
           </Link>
         </DossierCardFooter>
@@ -84,7 +84,7 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, targets: Array<Mi
         )}
       </DossierCardGrid>
       <DossierCardFooter>
-        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={DOSSIER_LINK_CLASS}>
+        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={dossierLinkClassName}>
           {isLayer ? <Trans>See the layer</Trans> : <Trans>See the control</Trans>}
         </Link>
       </DossierCardFooter>
@@ -104,7 +104,11 @@ const LeverCell: FunctionComponent<{ row: MisconfigurationFixLeverRow }> = ({ ro
       return <Text variant="content-caption" className="text-default-secondary">{NO_RULE_LINE()}</Text>;
     case 'not-measured':
       return <Text variant="content-caption" className="text-default-secondary">{notMeasuredLine(row.controlName ?? '')}</Text>;
-    default:
+    case 'amount':
+    case 'zero':
+    case 'none-failing':
+    case 'no-ale':
+    case 'not-computed':
       return <FailingFixGainCell lever={lever} baselineAle={row.aleMean} olderThanHeadline={row.olderThanHeadline} />;
   }
 };
