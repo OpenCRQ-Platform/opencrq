@@ -1,8 +1,9 @@
 import { includesFolded } from '@app/utils/text-fold';
-import { Button, Chip, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Button, Chip, Link, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader, SelectionState } from '../../../components/legacy-ui';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
@@ -15,6 +16,8 @@ import { isMaximalStep } from '../scenario-control-rows-utils';
 import { showsDeclaredNotDeployed } from '../risk-scenario-utils';
 import { ControlIdPill, DebouncedSearchField, InfoTooltip, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { useTRPC } from '../../../lib';
+import { formatNumber } from '../../../utils/format-number';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { CoverageCell, EffectivenessCell, StrengthCell } from '../../controls/capability/ui/capability-dimension-cells';
 import { TreatmentPlanAddDrawer } from '../../treatment-plans/components/treatment-plan-add-drawer';
@@ -22,8 +25,8 @@ import { AleReductionFigure } from './ale-reduction-figure';
 import { ControlEvolutionBadges } from './control-evolution-badges';
 import { leverDimensionLabel } from './lever-dimension-label';
 import { FigureFamilyDate } from './figure-family-date';
-import { MeasuredControlsCard } from './measured-controls-card';
 import { RetentionWhatIfCard } from './retention-what-if-card';
+import { ScenarioMeasureDrawer } from './scenario-measure-drawer';
 import { ScenarioConfigurationAccordion } from './scenario-configuration-accordion';
 import { ScenarioMixturePendingNotice } from './scenario-mixture-pending-notice';
 import { useMissingDataItems } from './use-missing-data-items';
@@ -80,6 +83,21 @@ const readingOf = (control: ControlRow): DimensionReading | null => (control.isA
   }
   : null);
 
+const testedOf = (tested: number, total: number): string => {
+  const testedCount = formatNumber(tested);
+  const totalCount = formatNumber(total);
+  return t`${testedCount} tested of ${totalCount}`;
+};
+
+const MeasuredOnCell: FunctionComponent<{ primary: ReactNode, tested: number | null, total: number | null }> = ({ primary, tested, total }) => (
+  <div className="flex min-w-0 flex-col items-start gap-0.5">
+    {primary}
+    {tested !== null && total !== null && (
+      <Text as="span" variant="content-caption" className="text-default-secondary">{testedOf(tested, total)}</Text>
+    )}
+  </div>
+);
+
 const NO_SELECTION: SelectionState = { selectAll: false, selectedIds: new Set(), excludedIds: new Set() };
 
 const leverOf = ({ control, suggestion }: SuggestionRow): PlanLever => ({
@@ -91,12 +109,15 @@ const leverOf = ({ control, suggestion }: SuggestionRow): PlanLever => ({
 
 export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> = ({ riskScenarioId, organizationId, attackOutcomeId }) => {
   const navigate = useNavigate();
+  const trpc = useTRPC();
+  const [measureOpenFor, setMeasureOpenFor] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selection, setSelection] = useState<SelectionState>(NO_SELECTION);
   const [addDrawerOpen, setAddDrawerOpen] = useState(false);
 
   const {
     tableData,
+    measuredRows,
     whatIfByControl,
     hasWhatIfData,
     isWhatIfStale,
@@ -113,14 +134,15 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
     currentLabel: 'controls' as const,
   });
 
-  // Read on their own: a harvest scenario's measured control and retention what-if depend neither on
-  // the control list nor on the attacker mixture, so they never wait for them.
-  const measuredCards = (
-    <>
-      <MeasuredControlsCard riskScenarioId={riskScenarioId} />
-      <RetentionWhatIfCard riskScenarioId={riskScenarioId} />
-    </>
-  );
+  const { data: measuredControls } = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));
+  const { data: measuredLevers } = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
+  const { data: measuredOn } = useQuery(trpc.crqIndicators.getScenarioControlsMeasuredOn.queryOptions({ riskScenarioId }));
+  const testedByControl = new Map((measuredOn?.tested ?? []).map((row) => [row.capabilityId, row.tested]));
+  const measureOpen = measuredControls?.find((control) => control.capabilityId === measureOpenFor);
+
+  // Read on its own: a harvest scenario's retention what-if depends neither on the control list nor on
+  // the attacker mixture, so it never waits for them.
+  const measuredCards = <RetentionWhatIfCard riskScenarioId={riskScenarioId} />;
 
   if (isMixturePending || (!isLoading && scenarioTtpIds.length === 0)) {
     return (
@@ -137,13 +159,18 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
 
   // The run never writes a lever that cannot move the answer, so a row's absence is the shape of the
   // declaration. A control with no priced lever still appears once so the inventory stays complete.
+  const controls = [...tableData, ...measuredRows];
   const suggestionRows: Array<SuggestionRow> = hasWhatIfData
-    ? tableData
+    ? controls
       .flatMap((control): Array<SuggestionRow> => {
         const entries = whatIfByControl.get(control.id) ?? [];
         return entries.length === 0
           ? [{ id: control.id, control, suggestion: null }]
-          : entries.map((suggestion) => ({ id: `${control.id}-${suggestion.dimension}`, control, suggestion }));
+          : entries.map((suggestion) => ({
+            id: `${control.id}-${suggestion.dimension}-${suggestion.upgradedStrength}-${suggestion.upgradedCoverage}`,
+            control,
+            suggestion,
+          }));
       })
       .sort((a, b) => {
         const gainA = a.suggestion?.aleReductionMean ?? null;
@@ -156,7 +183,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
         }
         return gainB - gainA;
       })
-    : tableData.map((control): SuggestionRow => ({ id: control.id, control, suggestion: null }));
+    : controls.map((control): SuggestionRow => ({ id: control.id, control, suggestion: null }));
 
   const visibleRows = suggestionRows.filter(({ control }) => includesFolded(control.name, search) || includesFolded(control.externalId, search));
   // "Select all" names the rows on screen, so it follows the search rather than the whole list.
@@ -190,13 +217,50 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       id: 'strength',
       header: t`Strength`,
       size: 130,
-      cell: ({ row }): ReactElement => <StrengthCell reading={readingOf(row.original.control)} />,
+      cell: ({ row }): ReactElement => <StrengthCell reading={readingOf(row.original.control)} named={row.original.control.named} />,
     },
     {
       id: 'coverage',
       header: t`Coverage`,
       size: 130,
       cell: ({ row }): ReactElement => <CoverageCell reading={readingOf(row.original.control)} />,
+    },
+    {
+      id: 'measuredOn',
+      header: t({ message: 'Measured on', context: 'the assets a control figure is counted over' }),
+      size: 220,
+      cell: ({ row }): ReactElement => {
+        const { control } = row.original;
+        const measured = control.isMeasured ? measuredControls?.find((entry) => entry.capabilityId === control.id) : undefined;
+        if (measured !== undefined) {
+          return (
+            <MeasuredOnCell
+              primary={(
+                <Link asChild size="compact">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMeasureOpenFor(control.id);
+                    }}
+                  >
+                    {plural(measured.assets, { one: "The scenario's # supporting asset", other: "The scenario's # supporting assets" })}
+                  </button>
+                </Link>
+              )}
+              tested={measured.passed + measured.failed}
+              total={measured.assets}
+            />
+          );
+        }
+        return (
+          <MeasuredOnCell
+            primary={<span>{t`The scope's estate`}</span>}
+            tested={measuredOn === undefined ? null : testedByControl.get(control.id) ?? 0}
+            total={measuredOn?.estateAssets ?? null}
+          />
+        );
+      },
     },
     {
       id: 'effectiveness',
@@ -231,7 +295,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
         size: 120,
         cell: ({ row }: { row: { original: SuggestionRow } }): ReactElement => {
           const { suggestion } = row.original;
-          return suggestion ? <Chip label={leverDimensionLabel(suggestion.dimension)} /> : <EmptyValue />;
+          return suggestion ? <Chip label={leverDimensionLabel(suggestion.dimension, row.original.control.named)} /> : <EmptyValue />;
         },
       },
       {
@@ -253,6 +317,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
               upgradedStrength={suggestion.upgradedStrength}
               currentCoverage={suggestion.currentCoverage}
               upgradedCoverage={suggestion.upgradedCoverage}
+              named={control.named}
             />
           );
         },
@@ -328,6 +393,14 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
           });
         }}
       />
+
+      {measureOpen !== undefined && (
+        <ScenarioMeasureDrawer
+          control={measureOpen}
+          levers={measuredLevers?.find((entry) => entry.controlId === measureOpen.capabilityId)}
+          onClose={() => setMeasureOpenFor(null)}
+        />
+      )}
 
       <TreatmentPlanAddDrawer
         open={addDrawerOpen}

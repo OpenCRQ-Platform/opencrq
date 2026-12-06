@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
+import { carrierShare, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
 
 describe('leverOfShare', () => {
   it('should multiply a share back into the lever it divides', () => {
@@ -55,5 +55,16 @@ describe('retentionReading', () => {
     expect(retentionReading({ ...whatIf, aleMean: null }, 5)).toEqual({ state: 'not-computed' });
     expect(retentionReading({ ...whatIf, levels: [] }, 5)).toEqual({ state: 'not-computed' });
     expect(retentionReading(whatIf, null)).toEqual({ state: 'empty' });
+  });
+});
+
+describe('carrierShare', () => {
+  it('should count a passed asset at the reach of its test plus the declared share of the rest', () => {
+    expect(carrierShare('passed', 0.8, 0.7)).toBeCloseTo(0.94, 12);
+  });
+
+  it('should count a failed asset as not protected and an untested one at the declared share', () => {
+    expect(carrierShare('failed', 0.8, 0.7)).toBe(0);
+    expect(carrierShare(null, 0.8, 0.7)).toBe(0.7);
   });
 });

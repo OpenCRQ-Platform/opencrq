@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScenarioControlPosture, WhatIfEntry } from './scenario-control-rows-utils';
-import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
+import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredPostureSteps, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
 const PQC = { controlId: 'pqc', externalId: 'DIT-PQC', name: 'DIT · Post-Quantum Key Exchange', named: null, strengthRung: 'L1', coverageBucket: 'L2' } as const;
 
@@ -152,5 +152,26 @@ describe('measuredTopControls', () => {
       currentCoverage: 'L2',
       measured: { kind: 'fix-failing', failingAssets: 2 },
     });
+  });
+});
+
+describe('measuredPostureSteps', () => {
+  const { controlId: _controlId, ...step } = entry();
+
+  it('should add the move to the top rung after the one-notch steps', () => {
+    const steps = measuredPostureSteps([step], { state: 'amount', currentStrength: 'L1', upgradedStrength: 'L3', mean: 5000, p10: 1000, p90: 9000 }, 'L2');
+
+    expect(steps).toHaveLength(2);
+    expect(steps[1]).toMatchObject({ dimension: 'strength', currentStrength: 'L1', upgradedStrength: 'L3', currentCoverage: 'L2', upgradedCoverage: 'L2', aleReductionMean: 5000 });
+  });
+
+  it('should read a top rung worth nothing as a zero, and leave it out when a step makes the same move', () => {
+    expect(measuredPostureSteps([], { state: 'zero', currentStrength: 'L2', upgradedStrength: 'L3' }, 'L2')[0].aleReductionMean).toBe(0);
+    expect(measuredPostureSteps([{ ...step, currentStrength: 'L2', upgradedStrength: 'L3' }], { state: 'zero', currentStrength: 'L2', upgradedStrength: 'L3' }, 'L2')).toHaveLength(1);
+  });
+
+  it('should add nothing while the run offered or priced no top rung', () => {
+    expect(measuredPostureSteps([step], { state: 'not-offered' }, 'L2')).toEqual([step]);
+    expect(measuredPostureSteps([step], undefined, 'L2')).toEqual([step]);
   });
 });
