@@ -5,9 +5,12 @@ import {
   ASSESSMENT_MODES,
   ASSET_CATEGORY_VALUES,
   CAPABILITY_FUNCTIONS,
+  CapabilityNotMeasurableError,
   CONTROL_DOMAINS,
+  CONTROL_POINT_ATTACHMENT_ORIGINS,
   controlCapabilities,
   controlCapabilityAssessmentEvents,
+  ControlPointNotFoundError,
   COVERAGE_BASES,
   COVERAGE_BUCKETS,
   EFFECTIVE_EDGE_SOURCES,
@@ -20,7 +23,7 @@ import {
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { router } from '../../../../trpc';
-import { withBadRequestOn } from '../../structured-error-conflict';
+import { withBadRequestOn, withNotFoundOn } from '../../structured-error-conflict';
 import { userSessionOnly } from '../../user-session-only';
 import { enqueueLeversOnTenantCrossings } from '../../../crq-indicators/levers-recompute';
 import { enqueueCrqSimulationOnScopePostureChange } from './scope-posture-recompute';
@@ -192,6 +195,27 @@ const ResolvedPostureSchema = PostureSchema.extend({
   tenantCoverageBucket: CoverageEnum.nullable(),
   scopeDeclaredAt: z.date().nullable(),
 });
+
+// An OpenAEV scenario measuring the control or layer, as the sync last read it.
+const ControlPointSchema = z.object({
+  id: z.uuid(),
+  connectorId: z.uuid(),
+  openaevTenantId: z.string(),
+  openaevScenarioId: z.string(),
+  name: z.string(),
+  tags: z.array(z.string()),
+  injectorTypes: z.array(z.string()),
+  recurrence: z.string().nullable(),
+  recurrenceStart: z.date().nullable(),
+  recurrenceEnd: z.date().nullable(),
+  lastSimulationId: z.string().nullable(),
+  lastRunAt: z.date().nullable(),
+  goneAt: z.date().nullable(),
+  origin: z.enum(CONTROL_POINT_ATTACHMENT_ORIGINS),
+  rule: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+});
+
+const ControlPointAttachmentSchema = z.object({ controlPointId: z.uuid(), capabilityId: z.uuid() });
 
 export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => router({
   // bounded-by: the control-capability catalogue, 51 controls, one platform-wide copy
@@ -395,5 +419,33 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
       await enqueueCrqSimulationOnScopePostureChange(
         svc, origin, tenantId, input.organizationId, input.capabilityId, before, after,
       );
+    }),
+
+  // eslint-disable-next-line app/no-unbounded-list-query, app/no-unused-router-endpoint -- a handful of OpenAEV scenarios per control; read by the control page
+  getControlPoints: authProcedure
+    .input(z.object({ capabilityId: z.uuid() }))
+    .output(z.array(ControlPointSchema))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .controlPoints.getControlPointsOfCapability(input.capabilityId)),
+
+  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page
+  attachControlPoint: authProcedure
+    .use(userSessionOnly)
+    .input(ControlPointAttachmentSchema)
+    .output(z.void())
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      await withNotFoundOn(ControlPointNotFoundError, () =>
+        withBadRequestOn(CapabilityNotMeasurableError, () =>
+          services.withOrigin(origin).controlPoints.attachControlPoint(input)));
+    }),
+
+  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page
+  detachControlPoint: authProcedure
+    .use(userSessionOnly)
+    .input(ControlPointAttachmentSchema)
+    .output(z.void())
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      await withNotFoundOn(ControlPointNotFoundError, () =>
+        services.withOrigin(origin).controlPoints.detachControlPoint(input));
     }),
 });

@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { uuidv7 } from 'uuidv7';
 import type { CheckVerdict, CheckVerdictSource, MisconfigurationKind } from '@app/module';
-
-/** What the injector contract of a `tls-pqc` inject names as its injector: the check is recognised by it, never by its ATT&CK tag. */
-export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
+import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
 
 /** The statuses of an inject that has not run to its end. */
 const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']);

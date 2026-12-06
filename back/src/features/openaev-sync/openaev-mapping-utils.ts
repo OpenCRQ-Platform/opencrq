@@ -20,6 +20,7 @@ import {
   CLOUD_PROVIDER_VALUES,
   ENDPOINT_ARCH_VALUES,
   isMdeExecutor,
+  TLS_PQC_INJECTOR_TYPE,
 } from '@app/module';
 import type {
   AiTargetAsset,
@@ -34,7 +35,6 @@ import type {
   VulnerabilityObservation,
   WeaknessEvidenceRow,
 } from './openaev-types';
-import { TLS_PQC_INJECTOR_TYPE } from './openaev-tls-pqc';
 
 const isAssetCategory = (value: string): value is AssetCategory =>
   (ASSET_CATEGORY_VALUES as ReadonlyArray<string>).includes(value);

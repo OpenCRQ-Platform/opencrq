@@ -1,0 +1,226 @@
+import { newError } from '@app/utils';
+import { uuidv7 } from 'uuidv7';
+import type { InferRepository } from '../../registry';
+import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
+import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
+import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
+import { defineService } from '../../registry';
+import { requireTenantId } from '../../security';
+import { firstRuleByNamePerPair } from '../asset-dependencies/rule-matching';
+import { isMeasurableCapability } from './constants';
+import { CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
+import { controlPointsRepository } from './repository';
+
+type Repo = InferRepository<typeof controlPointsRepository>;
+
+export interface MeasurementRuleInput {
+  name: string,
+  capabilityId: string,
+  enabled: boolean,
+  namePattern: string | null,
+  namePatternKind: DependencyRuleNamePatternKind | null,
+  tag: string | null,
+  injectorType: string | null,
+}
+
+const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
+
+const pairOf = (controlPointId: string, capabilityId: string) => `${controlPointId}:${capabilityId}`;
+
+const blankToNull = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
+
+const conditionsOf = (input: MeasurementRuleConditions): MeasurementRuleConditions => {
+  const namePattern = blankToNull(input.namePattern);
+  return {
+    namePattern,
+    namePatternKind: namePattern === null ? null : input.namePatternKind ?? 'glob',
+    tag: blankToNull(input.tag),
+    injectorType: blankToNull(input.injectorType),
+  };
+};
+
+const assertMeasurable = async (repo: Repo, capabilityId: string): Promise<void> => {
+  const externalId = await repo.findCapabilityExternalId(capabilityId);
+  if (externalId === null || !isMeasurableCapability(externalId)) {
+    throw new CapabilityNotMeasurableError(capabilityId);
+  }
+};
+
+/** Runs the conditions once, so that a pattern Postgres refuses is a refusal of the rule. */
+const checkRuleInput = async (repo: Repo, input: MeasurementRuleInput): Promise<MeasurementRuleConditions> => {
+  const conditions = conditionsOf(input);
+  if (conditions.namePattern === null && conditions.tag === null && conditions.injectorType === null) {
+    throw new MeasurementRuleRefusedError('A rule needs at least one condition');
+  }
+  if (input.name.trim() === '') {
+    throw new MeasurementRuleRefusedError('A rule needs a name');
+  }
+  await assertMeasurable(repo, input.capabilityId);
+  try {
+    await repo.findMeasurementRuleMatchIds(conditions);
+  } catch (error) {
+    if (isInvalidRegularExpression(error)) {
+      throw new MeasurementRuleRefusedError('The name pattern is not a valid regular expression');
+    }
+    throw error;
+  }
+  return conditions;
+};
+
+const writeRule = async <T>(write: () => Promise<T>): Promise<T> => {
+  try {
+    return await write();
+  } catch (error) {
+    if (isUniqueViolationOf(error, MEASUREMENT_RULE_NAME_UNIQUE)) {
+      throw new MeasurementRuleRefusedError('A rule with this name already exists');
+    }
+    throw error;
+  }
+};
+
+/**
+ * Brings the rule attachments to what the enabled rules match now: a missing one inserted, one no
+ * rule matches any more removed, one whose winning rule changed rewritten. A rule targeting a
+ * control no injector reads attaches nothing, and a pair a person attached or detached is never
+ * touched. A pass with nothing to change writes nothing.
+ */
+const applyRules = async (repo: Repo, tenantId: string) => {
+  const rules = (await repo.listMeasurementRules())
+    .filter((rule) => rule.enabled && rule.type === 'openaev_scenario' && isMeasurableCapability(rule.capabilityExternalId));
+  const candidates: Array<{ ruleId: string, ruleName: string, controlPointId: string, capabilityId: string }> = [];
+  for (const rule of rules) {
+    for (const controlPointId of await repo.findMeasurementRuleMatchIds(rule)) {
+      candidates.push({ ruleId: rule.id, ruleName: rule.name, controlPointId, capabilityId: rule.capabilityId });
+    }
+  }
+  const attachments = await repo.findAllAttachments();
+  const suppressions = await repo.findAllSuppressions();
+  const manualPairs = new Set(attachments.filter((row) => row.origin === 'manual').map((row) => pairOf(row.controlPointId, row.capabilityId)));
+  const suppressedPairs = new Set(suppressions.map((row) => pairOf(row.controlPointId, row.capabilityId)));
+  const wanted = new Map(firstRuleByNamePerPair(candidates, (candidate) => pairOf(candidate.controlPointId, candidate.capabilityId), manualPairs, suppressedPairs)
+    .map((candidate) => [pairOf(candidate.controlPointId, candidate.capabilityId), candidate]));
+
+  let deleted = 0;
+  let updated = 0;
+  for (const attachment of attachments) {
+    if (attachment.origin !== 'rule') {
+      continue;
+    }
+    const pair = pairOf(attachment.controlPointId, attachment.capabilityId);
+    const want = wanted.get(pair);
+    wanted.delete(pair);
+    if (want === undefined) {
+      await repo.deleteRuleAttachment(attachment.controlPointId, attachment.capabilityId);
+      deleted++;
+    } else if (want.ruleId !== attachment.ruleId) {
+      await repo.updateRuleAttachment(attachment.controlPointId, attachment.capabilityId, want.ruleId);
+      updated++;
+    }
+  }
+  const missing = [...wanted.values()];
+  await repo.insertRuleAttachments(missing.map(({ controlPointId, capabilityId, ruleId }) => ({ tenantId, controlPointId, capabilityId, ruleId })));
+  return { rules: rules.length, inserted: missing.length, updated, deleted };
+};
+
+export const controlPointsService = defineService(
+  'controlPoints',
+  controlPointsRepository,
+).implement({
+  /**
+   * Records the OpenAEV scenarios a sync of one OpenAEV tenant read, marks gone those OpenAEV no
+   * longer has, then brings the rule attachments up to date. Throws `Access Denied` for a connector
+   * the caller's tenant does not own.
+   */
+  recordControlPoints: async (
+    { atomic, eventOrigin },
+    input: { connectorId: string, openaevTenantId: string, controlPoints: ReadonlyArray<ControlPointInput>, goneScenarioIds: ReadonlyArray<string> },
+  ) => {
+    const tenantId = requireTenantId(eventOrigin);
+    return atomic(async ({ repo }) => {
+      if (!(await repo.isConnectorVisible(input.connectorId))) {
+        throw newError('Access Denied');
+      }
+      await repo.upsertControlPoints(tenantId, input.connectorId, input.openaevTenantId, input.controlPoints.map((point) => ({ ...point, id: uuidv7() })));
+      await repo.markControlPointsGone(input.connectorId, input.goneScenarioIds);
+      return applyRules(repo, tenantId);
+    });
+  },
+
+  /** The OpenAEV scenarios of one OpenAEV tenant a sync has to read again to tell whether they still exist. */
+  listLiveControlPointScenarios: async ({ repo }, input: { connectorId: string, openaevTenantId: string }): Promise<Array<string>> =>
+    repo.findLiveControlPointScenarioIds(input.connectorId, input.openaevTenantId),
+
+  /** The control points measuring a control or a layer, by name, each with how it came to. */
+  getControlPointsOfCapability: async ({ repo }, capabilityId: string) =>
+    (await repo.findControlPointsOfCapability(capabilityId)).map(({ ruleId, ruleName, ...point }) => ({
+      ...point,
+      rule: ruleId === null ? null : { id: ruleId, name: ruleName ?? '' },
+    })),
+
+  /** A person attaching a scenario to a control or layer; it wins over the rules from then on. */
+  attachControlPoint: async ({ atomic, eventOrigin }, input: { controlPointId: string, capabilityId: string }): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await atomic(async ({ repo }) => {
+      if (!(await repo.isControlPointVisible(input.controlPointId))) {
+        throw new ControlPointNotFoundError(input.controlPointId);
+      }
+      await assertMeasurable(repo, input.capabilityId);
+      await repo.upsertManualAttachment(tenantId, input.controlPointId, input.capabilityId);
+    });
+  },
+
+  /** A person detaching a scenario from a control or layer; no rule attaches it again. */
+  detachControlPoint: async ({ atomic, eventOrigin }, input: { controlPointId: string, capabilityId: string }): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await atomic(async ({ repo }) => {
+      if (!(await repo.isControlPointVisible(input.controlPointId))) {
+        throw new ControlPointNotFoundError(input.controlPointId);
+      }
+      await repo.detachControlPoint(tenantId, input.controlPointId, input.capabilityId);
+    });
+  },
+
+  /** The tenant's measurement rules, by name, the order in which the first matching one wins. */
+  listMeasurementRules: async ({ repo }): Promise<Array<MeasurementRuleRow>> => repo.listMeasurementRules(),
+
+  // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
+  createMeasurementRule: async ({ atomic, eventOrigin }, input: MeasurementRuleInput): Promise<{ id: string }> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const id = uuidv7();
+    return atomic(async ({ repo }) => {
+      const conditions = await checkRuleInput(repo, input);
+      await writeRule(() => repo.insertMeasurementRule({
+        ...conditions, id, tenantId, name: input.name.trim(), type: 'openaev_scenario', capabilityId: input.capabilityId, enabled: input.enabled,
+      }));
+      await applyRules(repo, tenantId);
+      return { id };
+    });
+  },
+
+  /** The default rule keeps its name and conditions; only whether it is enabled changes. */
+  updateMeasurementRule: async ({ atomic, eventOrigin }, id: string, input: MeasurementRuleInput): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await atomic(async ({ repo }) => {
+      const rule = await repo.findMeasurementRule(id);
+      if (rule === null) {
+        throw new MeasurementRuleNotFoundError(id);
+      }
+      if (rule.isDefault) {
+        await repo.updateMeasurementRule(id, { enabled: input.enabled });
+      } else {
+        const conditions = await checkRuleInput(repo, input);
+        await writeRule(() => repo.updateMeasurementRule(id, { ...conditions, name: input.name.trim(), capabilityId: input.capabilityId, enabled: input.enabled }));
+      }
+      await applyRules(repo, tenantId);
+    });
+  },
+
+  /** The attachments a rule made go with it; the default rule is never removed. */
+  deleteMeasurementRules: async ({ atomic, eventOrigin }, ids: ReadonlyArray<string>): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await atomic(async ({ repo }) => {
+      await repo.deleteMeasurementRules(ids);
+      await applyRules(repo, tenantId);
+    });
+  },
+});

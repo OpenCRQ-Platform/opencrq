@@ -73,10 +73,22 @@ export const wantedRuleLinks = <Candidate extends RuleLinkCandidate>(
   candidates: ReadonlyArray<Candidate>,
   manualPairs: ReadonlySet<string>,
   suppressedPairs: ReadonlySet<string>,
+): Array<Candidate> =>
+  firstRuleByNamePerPair(candidates, (candidate) => pairKey(candidate.supportingAssetId, candidate.primaryAssetId), manualPairs, suppressedPairs);
+
+/**
+ * What a set of rules should hold: one candidate per pair, from the first rule by name when several
+ * match it, none on a pair a person made or unmade.
+ */
+export const firstRuleByNamePerPair = <Candidate extends { ruleName: string }>(
+  candidates: ReadonlyArray<Candidate>,
+  pairOf: (candidate: Candidate) => string,
+  manualPairs: ReadonlySet<string>,
+  suppressedPairs: ReadonlySet<string>,
 ): Array<Candidate> => {
   const byPair = new Map<string, Candidate>();
   for (const candidate of candidates.toSorted((a, b) => (a.ruleName < b.ruleName ? -1 : a.ruleName > b.ruleName ? 1 : 0))) {
-    const pair = pairKey(candidate.supportingAssetId, candidate.primaryAssetId);
+    const pair = pairOf(candidate);
     if (!byPair.has(pair) && !manualPairs.has(pair) && !suppressedPairs.has(pair)) {
       byPair.set(pair, candidate);
     }

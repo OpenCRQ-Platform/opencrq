@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConnectorAssetInput } from '@app/module';
+import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
 import type { AiTargetAsset, AssetInventoryRow, AttackObservation, EndpointEntity, VulnerabilityObservation } from './openaev-types';
 import {
   agentIdentityOf,
@@ -21,7 +22,6 @@ import {
   WEAKNESS_DETAIL_MAX_LENGTH,
   weaknessOfObservation,
 } from './openaev-mapping-utils';
-import { TLS_PQC_INJECTOR_TYPE } from './openaev-tls-pqc';
 
 describe('resolveOpenaevCategory', () => {
   const ep = (overrides: Partial<AssetInventoryRow> = {}): AssetInventoryRow => ({

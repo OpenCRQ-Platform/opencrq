@@ -8,6 +8,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { recordDataChanges } from '../../helpers/replayed-sync';
+import { fakeOpenaevScenarios } from '../../helpers/fake-openaev-scenarios';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -26,6 +27,7 @@ interface FakeCheck {
 const fakeOpenaev = (checks: Array<FakeCheck>, groups: Record<string, Array<string>> = {}): OpenaevTlsPqcClient => {
   const byId = (injectId: string): FakeCheck => checks.find(({ inject }) => inject.inject_id === injectId)!;
   return {
+    ...fakeOpenaevScenarios(),
     searchAtomicTestings: () => Promise.resolve(page(checks.map(({ inject }) => ({ inject_id: inject.inject_id, inject_type: 'openaev_tls_pqc', inject_updated_at: new Date().toISOString() })))),
     searchFinishedSimulations: () => Promise.resolve(page([])),
     searchSimulationInjects: () => Promise.resolve(page([])),

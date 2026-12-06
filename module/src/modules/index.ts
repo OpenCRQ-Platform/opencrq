@@ -53,6 +53,7 @@ import { threatActivityService, threatAnalysesService } from './threat-analyses'
 import { openctiConnectorService } from './opencti-connector';
 import { defaultThreatsService } from './default-threats';
 import { openaevConnectorService } from './openaev-connector';
+import { controlPointsService } from './control-points';
 import { drataService } from './drata';
 import { connectorsService } from './connectors';
 import { workersService } from './workers';
@@ -118,6 +119,7 @@ export * from './threat-analyses';
 export * from './opencti-connector';
 export * from './default-threats';
 export * from './openaev-connector';
+export * from './control-points';
 export * from './drata';
 export * from './workers';
 export * from './job-logs';
@@ -181,6 +183,7 @@ export const allServiceDefinitions = [
   openctiConnectorService,
   defaultThreatsService,
   openaevConnectorService,
+  controlPointsService,
   drataService,
   connectorsService,
   workersService,

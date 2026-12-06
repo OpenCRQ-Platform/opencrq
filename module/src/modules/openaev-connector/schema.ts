@@ -153,6 +153,8 @@ export const openaevCheckVerdicts = pgTable('openaev_check_verdicts', {
   checkName: text('check_name').notNull().$type<OpenaevCheckName>(),
   injectId: text('inject_id').notNull(),
   simulationId: text('simulation_id'),
+  // The OpenAEV scenario the simulation was launched from, null for an atomic testing: a one-off test.
+  openaevScenarioId: text('openaev_scenario_id'),
   verdict: text('verdict').notNull().$type<CheckVerdict>(),
   source: text('source').notNull().$type<CheckVerdictSource>(),
   // The inject's finish date.

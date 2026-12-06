@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { fakeOpenaevScenarios } from '../../helpers/fake-openaev-scenarios';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -24,6 +25,7 @@ const fakeOpenaev = (checks: Array<{ inject: OpenaevInjectDetail, findings: Arra
   searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(checks.find(({ inject }) => inject.inject_id === injectId)!.findings)),
   getAssetExecutionTraces: () => Promise.resolve([]),
   listAssetGroups: () => Promise.resolve([]),
+  ...fakeOpenaevScenarios(),
 });
 
 const check = (injectId: string, finishedAt: Date, assetIds: Array<string>, findings: Array<OpenaevInjectFinding>) => ({

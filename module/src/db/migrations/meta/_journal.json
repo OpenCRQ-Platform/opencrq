@@ -293,6 +293,13 @@
       "when": 1797114673910,
       "tag": "0041_harvest_loss_year",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797115116986,
+      "tag": "0042_openaev_control_points",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -1,7 +1,9 @@
 import type { OpenaevAssetGroup } from './openaev-types';
+import type { OpenaevScenario, OpenaevScenarioInject, OpenaevSimulationDetail, OpenaevTag } from './openaev-control-points';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult } from './openaev-tls-pqc';
 import { createOpenaevTransport, OpenaevNotFoundError } from './openaev-api-client';
 import { openaevAssetGroupSchema, openaevPageSchema } from './openaev-types';
+import { openaevScenarioInjectSchema, openaevScenarioSchema, openaevSimulationDetailSchema, openaevTagSchema } from './openaev-control-points';
 import {
   openaevExecutionTraceSchema,
   openaevInjectDetailSchema,
@@ -83,6 +85,26 @@ export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal
     listAssetGroups: async (tenantId: string): Promise<Array<OpenaevAssetGroup>> => {
       const raw = await get(tenantPath(tenantId, '/asset_groups'));
       return openaevAssetGroupSchema.array().parse(raw);
+    },
+
+    getSimulation: async (tenantId: string, simulationId: string): Promise<OpenaevSimulationDetail> => {
+      const raw = await get(tenantPath(tenantId, `/exercises/${simulationId}`));
+      return openaevSimulationDetailSchema.parse(raw);
+    },
+
+    getScenario: async (tenantId: string, scenarioId: string): Promise<OpenaevScenario> => {
+      const raw = await get(tenantPath(tenantId, `/scenarios/${scenarioId}`));
+      return openaevScenarioSchema.parse(raw);
+    },
+
+    listScenarioInjects: async (tenantId: string, scenarioId: string): Promise<Array<OpenaevScenarioInject>> => {
+      const raw = await get(tenantPath(tenantId, `/scenarios/${scenarioId}/injects/simple`));
+      return openaevScenarioInjectSchema.array().parse(raw);
+    },
+
+    listTags: async (tenantId: string): Promise<Array<OpenaevTag>> => {
+      const raw = await get(tenantPath(tenantId, '/tags'));
+      return openaevTagSchema.array().parse(raw);
     },
   };
 };

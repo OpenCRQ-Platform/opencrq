@@ -2479,6 +2479,29 @@
       }
     },
     {
+      "path": "controlCapabilities.attachControlPoint",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "controlPointId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "controlPointId",
+          "capabilityId"
+        ]
+      }
+    },
+    {
       "path": "controlCapabilities.clearScopeControlPosture",
       "type": "mutation",
       "input": {
@@ -2579,6 +2602,29 @@
       }
     },
     {
+      "path": "controlCapabilities.detachControlPoint",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "controlPointId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "controlPointId",
+          "capabilityId"
+        ]
+      }
+    },
+    {
       "path": "controlCapabilities.getCapabilitiesForTechnique",
       "type": "query",
       "input": {
@@ -2665,6 +2711,23 @@
         },
         "required": [
           "id"
+        ]
+      }
+    },
+    {
+      "path": "controlCapabilities.getControlPoints",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "capabilityId"
         ]
       }
     },
