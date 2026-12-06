@@ -124,7 +124,7 @@ describe('OpenAEV control points', () => {
 
   const weeklyCheckId = async () => (await db.select({ id: openaevControlPoints.id }).from(openaevControlPoints))[0].id;
 
-  const defaultRule = async () => (await admin().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault)!;
+  const defaultRule = async () => (await admin().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault && rule.type === 'openaev_scenario')!;
 
   const ruleInput = (overrides: Partial<Parameters<ReturnType<typeof admin>['controlPoints']['createMeasurementRule']>[0]> = {}) => ({
     name: 'Tagged post-quantum', capabilityId: layerId, enabled: true, namePattern: null, namePatternKind: null, tag: null, injectorType: null, ...overrides,
@@ -149,7 +149,7 @@ describe('OpenAEV control points', () => {
   });
 
   it('gives a new tenant the enabled default rule: a scenario running the tls-pqc check measures post-quantum key exchange', async () => {
-    expect(await admin().controlPoints.listMeasurementRules()).toEqual([expect.objectContaining({
+    expect((await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'openaev_scenario')).toEqual([expect.objectContaining({
       isDefault: true, enabled: true, type: 'openaev_scenario', capabilityExternalId: 'TLS-PQC', injectorType: 'openaev_tls_pqc', namePattern: null, tag: null,
     })]);
   });

@@ -14,6 +14,7 @@ import type {
 } from './attack-run-law';
 import type { AttackRunControlDeclaration, AttackRunWorlds, ControlLever, ControlTarget, ControlWorldColumns, PertRange } from './attack-run-worlds';
 import type { CoverageBucket, StrengthRung } from '../../controls/capability/constants';
+import type { TestedResult } from '../../controls/capability/tested-efficacy';
 import type { AttackRunControlState, AttackRunOutcomes, PreparedWorld } from './attack-run-evaluation';
 import type { AnnualLossDistribution } from './annual-loss';
 import type { AttackPathShares } from './attack-paths-mix';
@@ -106,6 +107,8 @@ export interface EngineRunControl extends AttackRunControlDeclaration {
   readonly detectTechniqueExternalIds: ReadonlyArray<string>,
   /** What OpenAEV observed of the control on the run's scope; a lever or a plan moves the declaration and keeps it. */
   readonly tested?: ReadonlyArray<AttackRunTestedCell>,
+  /** The scope's hosts carrying a misconfiguration counted against the control, read as failed tests; kept like `tested`. */
+  readonly misconfigured?: TestedResult,
   /** Read by the decrypt-later step of a harvest alone. */
   readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
 }

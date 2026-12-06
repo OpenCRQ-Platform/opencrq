@@ -68,7 +68,7 @@ const scenarioRow = (id: string, name: string, overrides: Record<string, unknown
 
 const RECORDS = scenarioRow('00000000-0000-0000-0000-0000000000a1', 'Customer records harvested');
 
-const renderCard = (answer: unknown) => renderWithTrpc(<FixAssetGainsCard supportingAssetId={ASSET_ID} checkName="tls-pqc" />, {
+const renderCard = (answer: unknown) => renderWithTrpc(<FixAssetGainsCard supportingAssetId={ASSET_ID} checkName="tls-pqc" kind="no_hybrid_key_exchange" />, {
   answers: { 'crqIndicators.getFixAssetGains': answer },
 });
 

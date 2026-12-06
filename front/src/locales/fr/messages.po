@@ -4443,6 +4443,9 @@ msgstr "Pays : {matchedCountry}"
 msgid "Country: no match (scenario: {organizationCountry})"
 msgstr "Pays : aucune correspondance (scénario : {organizationCountry})"
 
+msgid "Counts against {counted}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
+msgstr "Compte contre {counted} : abaisse l'efficacité testée de ce contrôle dans chaque scénario de son périmètre, sans part chiffrée par actif."
+
 msgid "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
 msgstr "Ne compte que face à harvest now, decrypt later : la couche {layerExternalId} garde les données prises illisibles au-delà du jour où un ordinateur quantique peut les déchiffrer. Un lien du catalogue d'une couche ne peut pas être délié."
 
@@ -8930,6 +8933,9 @@ msgstr "Aucune correspondance : {joinedDimensions}"
 
 msgid "No matching business function"
 msgstr "Aucune fonction métier correspondante"
+
+msgid "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
+msgstr "Aucune règle de mesure ne compte ce type de mauvaise configuration contre un contrôle : la corriger ne change aucun chiffre de risque."
 
 msgid "No month found"
 msgstr "Aucun mois trouvé"
@@ -14504,8 +14510,8 @@ msgstr "Ce filtre n'admet pas tout ce que le connecteur lit. Il laisse de côté
 msgid "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
 msgstr "Ce filtre utilise des conditions que cette plateforme n'évalue pas : elle ne peut donc pas dire si le flux porte des acteurs. Lisez le filtre et décidez."
 
-msgid "This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset."
-msgstr "Ce finding ne porte pas de risque propre : le risque vient de la couverture du contrôle que son test mesure. Chaque gain est une part du levier de ce contrôle, pas une évaluation exacte de cet actif."
+msgid "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
+msgstr "Ce finding ne porte pas de risque propre : le risque vient du contrôle contre lequel une règle de mesure compte son type. Chaque gain est une part du levier de ce contrôle, pas une évaluation exacte de cet actif."
 
 msgid "This finding has been deleted or is no longer accessible."
 msgstr "Ce finding a été supprimé ou n'est plus accessible."
@@ -14551,6 +14557,9 @@ msgstr "Cette carte ne peut pas s'afficher : ses données cartographiques n'ont 
 
 msgid "This map cannot be displayed: your browser does not support WebGL2 or has it disabled."
 msgstr "Cette carte ne peut pas s'afficher : votre navigateur ne prend pas en charge WebGL2 ou l'a désactivé."
+
+msgid "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
+msgstr "Cette mauvaise configuration compte contre {controlName} : elle abaisse l'efficacité testée de ce contrôle dans chaque scénario de son périmètre, sans part chiffrée par actif."
 
 msgid "This mitigation addresses no technique."
 msgstr "Cette mesure ne traite aucune technique."

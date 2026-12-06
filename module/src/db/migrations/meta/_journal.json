@@ -251,6 +251,13 @@
       "when": 1796561111095,
       "tag": "0035_openaev_control_points",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796565213957,
+      "tag": "0036_misconfiguration_rules",
+      "breakpoints": true
     }
   ],
   "version": "7",

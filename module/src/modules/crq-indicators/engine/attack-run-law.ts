@@ -145,6 +145,12 @@ export interface AttackRunControl {
    */
   readonly tested?: ReadonlyArray<AttackRunTestedCell>,
   /**
+   * The scope's hosts carrying a misconfiguration a rule counts against the control, read as that
+   * many failed tests. It audits the declaration as a tested technique does, on every technique,
+   * function and decrypt-later link of the control, the weaker of the two where both speak.
+   */
+  readonly misconfigured?: TestedResult,
+  /**
    * What the control prevents in every world at its declaration, `theta x c`. The law reads it
    * only to price the declared posture of the training at compile time, so a control without it
    * counts as undeclared there, which compiling refuses once a simulation rate is declared; the
@@ -335,8 +341,12 @@ interface CompiledControl {
   /** Per repertoire technique the control covers, what OpenAEV observed there. */
   readonly testedPrevent: ReadonlyMap<number, TestedResult>,
   readonly testedDetect: ReadonlyMap<number, TestedResult>,
-  /** What OpenAEV observed on each technique the control's phishing stage models, the weakest of which the stage reads. */
+  /**
+   * What OpenAEV observed on each technique the control's phishing stage models, and its
+   * misconfigurations, the weakest of which the stage reads.
+   */
   readonly testedStage: ReadonlyArray<TestedResult>,
+  readonly misconfigured: TestedResult | undefined,
 }
 
 /** One technique a capture plays: its share of the captures, and the links that could keep what it takes unreadable. */
@@ -780,7 +790,11 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       phishingStage,
       testedPrevent: testedTechniques(tested, 'prevent', preventTechniques),
       testedDetect: testedTechniques(tested, 'detect', detectTechniques),
-      testedStage: testedStageOf(tested, phishingStage),
+      testedStage: [
+        ...testedStageOf(tested, phishingStage),
+        ...(phishingStage >= 0 && control.misconfigured !== undefined ? [control.misconfigured] : []),
+      ],
+      misconfigured: control.misconfigured,
     };
   });
 

@@ -10,6 +10,7 @@ import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { LayerParentPosture } from '../controls/capability/layers';
 import type { MeasuredAssetVerdict, MeasuredReading } from '../controls/capability/measured-coverage';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
+import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import { verdictCountsFor } from '../control-points/repository';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
@@ -1017,6 +1018,61 @@ export const crqIndicatorsRepository = defineRepository({
       .from(views.controlCapabilityScopeOverrides)
       .where(inArray(views.controlCapabilityScopeOverrides.capabilityId, capabilityIds));
   },
+
+  /**
+   * Per control or layer and asset family, the estate's assets carrying an applicable misconfiguration
+   * of a kind an enabled rule counts against it, each asset once.
+   */
+  findMisconfiguredAssetCounts: async ({ db, views }, tenantId: string, estate: ResolvedEstate) => {
+    const evidence = views.assetEvidence;
+    const rules = views.measurementRules;
+    return db
+      .select({
+        capabilityId: rules.capabilityId,
+        categoryId: views.supportingAssets.categoryId,
+        assets: countDistinct(evidence.supportingAssetId),
+      })
+      .from(evidence)
+      .innerJoin(rules, and(
+        eq(rules.type, 'misconfiguration'),
+        eq(rules.enabled, true),
+        eq(rules.misconfigurationCheck, evidence.misconfigurationCheck),
+        eq(rules.misconfigurationKind, evidence.misconfigurationKind),
+      ))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
+      .where(and(
+        eq(views.supportingAssets.tenantId, tenantId),
+        isNotNull(evidence.misconfigurationKind),
+        eq(evidence.currentState, 'applicable'),
+        estateFilter({ db, views }, estate, evidence.supportingAssetId),
+      ))
+      .groupBy(rules.capabilityId, views.supportingAssets.categoryId);
+  },
+
+  /** The enabled misconfiguration rules, with the name of the control or layer each counts a kind against. */
+  findMisconfigurationRuleTargets: async ({ db, views }): Promise<Array<MisconfigurationRuleTarget & { capabilityName: string }>> => {
+    const rules = views.measurementRules;
+    const rows = await db
+      .select({
+        check: rules.misconfigurationCheck,
+        kind: rules.misconfigurationKind,
+        capabilityId: rules.capabilityId,
+        capabilityExternalId: views.controlCapabilities.externalId,
+        capabilityName: views.controlCapabilities.name,
+      })
+      .from(rules)
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
+      .where(and(eq(rules.type, 'misconfiguration'), eq(rules.enabled, true)))
+      .orderBy(asc(rules.name), asc(rules.id));
+    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+  },
+
+  /** The estate's assets per family. */
+  findEstateAssetCountsByCategory: async ({ db, views }, tenantId: string, estate: ResolvedEstate) => db
+    .select({ categoryId: views.supportingAssets.categoryId, assets: count() })
+    .from(views.supportingAssets)
+    .where(and(eq(views.supportingAssets.tenantId, tenantId), estateFilter({ db, views }, estate, views.supportingAssets.id)))
+    .groupBy(views.supportingAssets.categoryId),
 
   /**
    * The supporting assets carrying the scenario's data, those linked to one of its primary assets as

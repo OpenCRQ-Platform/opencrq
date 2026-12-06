@@ -4443,6 +4443,9 @@ msgstr "Country: {matchedCountry}"
 msgid "Country: no match (scenario: {organizationCountry})"
 msgstr "Country: no match (scenario: {organizationCountry})"
 
+msgid "Counts against {counted}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
+msgstr "Counts against {counted}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
+
 msgid "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
 msgstr "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
 
@@ -8930,6 +8933,9 @@ msgstr "No match on {joinedDimensions}"
 
 msgid "No matching business function"
 msgstr "No matching business function"
+
+msgid "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
+msgstr "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
 
 msgid "No month found"
 msgstr "No month found"
@@ -14504,8 +14510,8 @@ msgstr "This filter does not admit everything the connector reads. It leaves out
 msgid "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
 msgstr "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
 
-msgid "This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset."
-msgstr "This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset."
+msgid "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
+msgstr "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
 
 msgid "This finding has been deleted or is no longer accessible."
 msgstr "This finding has been deleted or is no longer accessible."
@@ -14551,6 +14557,9 @@ msgstr "This map cannot be displayed: its map data could not be loaded."
 
 msgid "This map cannot be displayed: your browser does not support WebGL2 or has it disabled."
 msgstr "This map cannot be displayed: your browser does not support WebGL2 or has it disabled."
+
+msgid "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
+msgstr "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
 
 msgid "This mitigation addresses no technique."
 msgstr "This mitigation addresses no technique."

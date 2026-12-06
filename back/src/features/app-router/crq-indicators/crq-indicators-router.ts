@@ -307,14 +307,19 @@ const FailingFixLeverSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('not-computed') }),
 ]);
 
-const FixAssetGainSchema = z.discriminatedUnion('state', [...FailingFixLeverSchema.options, z.object({ state: z.literal('asset-passes') })]);
+const FixAssetGainSchema = z.discriminatedUnion('state', [
+  ...FailingFixLeverSchema.options,
+  z.object({ state: z.literal('asset-passes') }),
+  z.object({ state: z.literal('not-measured') }),
+  z.object({ state: z.literal('no-rule') }),
+]);
 
 const FixAssetScenarioGainSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   organizationId: z.uuid(),
   aleMean: z.number().nullable(),
-  controlName: z.string(),
+  controlName: z.string().nullable(),
   supplier: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   lever: FailingFixLeverSchema,
   gain: FixAssetGainSchema,
@@ -643,7 +648,7 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     }),
   // bounded-by: the harvest scenarios whose data one asset carries, once per control its check measures
   getFixAssetGains: procedure
-    .input(z.object({ supportingAssetId: z.uuid(), checkName: z.enum(OPENAEV_CHECK_NAMES) }))
+    .input(z.object({ supportingAssetId: z.uuid(), checkName: z.enum(OPENAEV_CHECK_NAMES), kind: z.enum(MISCONFIGURATION_KIND_VALUES) }))
     .output(z.array(FixAssetScenarioGainSchema))
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),

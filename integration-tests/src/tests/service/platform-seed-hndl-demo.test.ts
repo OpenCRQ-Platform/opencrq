@@ -163,18 +163,19 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     }
     const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(RiskScenario_HndlCustomerData))!;
     expect(priority.findings.length).toBeGreaterThanOrEqual(3);
-    expect(priority.findings.every((finding) => finding.gain.state === 'amount')).toBe(true);
+    expect(priority.findings.filter((finding) => finding.kind === 'no_hybrid_key_exchange').every((finding) => finding.gain.state === 'amount')).toBe(true);
+    expect(priority.findings.filter((finding) => finding.kind !== 'no_hybrid_key_exchange').every((finding) => finding.gain.state === 'not-measured')).toBe(true);
     expect(priority.suppliers).toEqual([expect.objectContaining({ supplierId: Supplier_LedgerlineAnalytics, lever: expect.objectContaining({ state: 'amount' }) })]);
 
     const [gateway] = await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.name, 'Customer API Gateway'));
-    const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc' });
+    const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' });
     expect(gains.length).toBe(2);
     expect(gains.every((gain) => gain.gain.state === 'amount')).toBe(true);
   });
 
   it('should move no figure of a harvest scenario by reading its verdicts through the control point the default rule attached', async () => {
     const [attachment] = await scoped().controlPoints.getControlPointsOfCapability(
-      (await scoped().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault)!.capabilityId,
+      (await scoped().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault && rule.type === 'openaev_scenario')!.capabilityId,
     );
     expect(attachment).toMatchObject({ name: 'Weekly post-quantum TLS check', origin: 'rule' });
     const engine = services.withOrigin({ type: 'system' }).crqIndicators;
