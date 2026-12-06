@@ -88,8 +88,8 @@ describe('countMeasuredCarriers', () => {
 
 describe('measuredCheckOf', () => {
   it('measures the post-quantum control with the tls-pqc check, and no other control', () => {
-    expect(measuredCheckOf('TLS-PQC')).toBe('tls-pqc');
-    expect(measuredCheckOf('TLS')).toBeNull();
+    expect(measuredCheckOf('DIT-PQC')).toBe('tls-pqc');
+    expect(measuredCheckOf('DIT')).toBeNull();
     expect(measuredCheckOf('EDR')).toBeNull();
   });
 

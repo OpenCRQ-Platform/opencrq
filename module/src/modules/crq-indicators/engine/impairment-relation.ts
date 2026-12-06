@@ -137,7 +137,7 @@ export const IMPAIRMENT_RELATION: ReadonlyArray<ImpairmentRelationEntry> = [
   {
     techniqueExternalId: 'T1553.004',
     name: 'Install Root Certificate',
-    takesDown: ['TLS', 'EDR', 'PKI'],
+    takesDown: ['DIT', 'EDR', 'PKI'],
     why: "the host trusts an attacker chain, so TLS no longer denies readable plaintext, cloned-chain signatures pass validation tools, and the organisation's issuance and revocation no longer decide what the host trusts",
   },
   {
@@ -263,37 +263,37 @@ export const IMPAIRMENT_RELATION: ReadonlyArray<ImpairmentRelationEntry> = [
   {
     techniqueExternalId: 'T1600',
     name: 'Weaken Encryption',
-    takesDown: ['TLS'],
+    takesDown: ['DIT'],
     why: "the device's ability to encrypt transmitted traffic is the thing compromised",
   },
   {
     techniqueExternalId: 'T1600.001',
     name: 'Reduce Key Space',
-    takesDown: ['TLS'],
+    takesDown: ['DIT'],
     why: 'the cipher strength that made interception unprofitable is cut to a trivially breakable key',
   },
   {
     techniqueExternalId: 'T1600.002',
     name: 'Disable Crypto Hardware',
-    takesDown: ['TLS'],
+    takesDown: ['DIT'],
     why: 'the dedicated encryption hardware that holds the key material and resists tampering is switched off',
   },
   {
     techniqueExternalId: 'T1601',
     name: 'Modify System Image',
-    takesDown: ['NGFW', 'TLS', 'NDH'],
+    takesDown: ['NGFW', 'DIT', 'NDH'],
     why: "the device's policy enforcement, its crypto and its authentication all run inside the single file being replaced, whose integrity the device baseline guards",
   },
   {
     techniqueExternalId: 'T1601.001',
     name: 'Patch System Image',
-    takesDown: ['NGFW', 'TLS', 'NDH'],
+    takesDown: ['NGFW', 'DIT', 'NDH'],
     why: 'its own text names the impeded defenses as perimeter enforcement, encryption and authentication, and the patched image is no longer the one the baseline verified',
   },
   {
     techniqueExternalId: 'T1601.002',
     name: 'Downgrade System Image',
-    takesDown: ['TLS', 'NDH'],
+    takesDown: ['DIT', 'NDH'],
     why: 'an older image reinstates weaker ciphers on the traffic the device protects and is no longer the image the baseline verified',
   },
   {
@@ -395,7 +395,7 @@ export const IMPAIRMENT_RELATION: ReadonlyArray<ImpairmentRelationEntry> = [
   {
     techniqueExternalId: 'T1689',
     name: 'Downgrade Attack',
-    takesDown: ['OSH', 'TLS', 'SIEM'],
+    takesDown: ['OSH', 'DIT', 'SIEM'],
     why: 'a Secure Boot bypass breaks boot integrity, HTTPS is stripped to HTTP, and an older PowerShell emits no script block records',
   },
   {
