@@ -10,6 +10,7 @@ import type { ScenarioFindingsQuery } from './scenario-lists';
 import type { ScenarioLifelinePoint } from './lifeline';
 import type { TefMode } from './schema';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
+import { orderByFolded } from '../../db/fold-text';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
@@ -589,24 +590,26 @@ export const riskScenariosRepository = defineRepository({
     return { waysIn: { depths, directLinks, dependentWays } satisfies ReachWaysIn, names };
   },
 
-  /** A page of `scenarioFindings`, ordered as `query` asks, by score down by default. */
+  /** A page of `scenarioFindings`, misconfigurations included, ordered as `query` asks, by score down by default. */
   findScenarioFindingsPage: async ({ db, views }, primaryAssetIds: Array<string>, query: ScenarioFindingsQuery) => {
-    const findings = scenarioFindings({ db, views }, primaryAssetIds);
+    const findings = scenarioFindings({ db, views }, primaryAssetIds, { withMisconfigurations: true });
     return db
-      .select(scenarioFindingColumns(findings))
+      .select({ ...scenarioFindingColumns(findings), assetCategoryId: views.supportingAssets.categoryId })
       .from(findings)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, findings.id))
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, findings.supportingAssetId))
-      .where(scenarioFindingsWhere({ views }, findings, query))
+      .where(scenarioFindingsWhere({ db, views }, findings, query))
       .orderBy(...scenarioFindingsOrder({ views }, findings, query.sortBy ?? 'score', query.sortDesc))
       .limit(query.limit)
       .offset((query.page - 1) * query.limit);
   },
 
-  /** Every finding `query` keeps, by the band of its score, and every finding whatever the filters. */
-  countScenarioFindings: async ({ db, views }, primaryAssetIds: Array<string>, query: Pick<ScenarioFindingsQuery, 'state' | 'severity'>): Promise<ScenarioFindingsSummary> => {
-    const findings = scenarioFindings({ db, views }, primaryAssetIds);
-    const kept = scenarioFindingsWhere({ views }, findings, query) ?? sql`true`;
+  /** Every finding `query` keeps, misconfigurations included, by the band of its score, and every finding whatever the filters. */
+  countScenarioFindings: async (
+    { db, views }, primaryAssetIds: Array<string>, query: Pick<ScenarioFindingsQuery, 'state' | 'severity' | 'type' | 'operatedBy'>,
+  ): Promise<ScenarioFindingsSummary> => {
+    const findings = scenarioFindings({ db, views }, primaryAssetIds, { withMisconfigurations: true });
+    const kept = scenarioFindingsWhere({ db, views }, findings, query) ?? sql`true`;
     const keptAnd = (condition: SQL) => sql<number>`(count(*) filter (where ${kept} and ${condition}))::int`;
     const inBand = (band: SeverityBand) => keptAnd(sql`${views.findingScores.band} = ${band}`);
     const [row] = await db
@@ -623,6 +626,49 @@ export const riskScenariosRepository = defineRepository({
       .from(findings)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, findings.id));
     return row ?? NO_SCENARIO_FINDINGS;
+  },
+
+  reachesThirdPartyAsset: async ({ db, views }, primaryAssetIds: Array<string>): Promise<boolean> => {
+    const [row] = await db
+      .select({ id: views.thirdPartyAssets.supportingAssetId })
+      .from(views.thirdPartyAssets)
+      .where(inArray(
+        views.thirdPartyAssets.supportingAssetId,
+        db.select({ id: views.primaryAssetReach.supportingAssetId })
+          .from(views.primaryAssetReach)
+          .where(inUuids(views.primaryAssetReach.primaryAssetId, primaryAssetIds)),
+      ))
+      .limit(1);
+    return row !== undefined;
+  },
+
+  /** The third parties operating each asset, by name. */
+  findThirdPartiesOperatingAssets: async ({ db, views }, supportingAssetIds: Array<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, id: views.thirdParties.id, name: views.thirdParties.name })
+      .from(views.thirdPartyAssets)
+      .innerJoin(views.thirdParties, eq(views.thirdParties.id, views.thirdPartyAssets.thirdPartyId))
+      .where(inUuids(views.thirdPartyAssets.supportingAssetId, supportingAssetIds))
+      .orderBy(...orderByFolded(views.thirdParties.nameFolded, views.thirdParties.name, false), asc(views.thirdParties.id));
+  },
+
+  /** The sources reporting each finding, for the findings no score line carries them for. */
+  findEvidenceSources: async ({ db, views }, evidenceIds: Array<string>) => {
+    if (evidenceIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({
+        evidenceId: views.assetEvidenceSources.assetEvidenceId,
+        sources: sql<Array<string>>`coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])`,
+      })
+      .from(views.assetEvidenceSources)
+      .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+      .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds))
+      .groupBy(views.assetEvidenceSources.assetEvidenceId);
   },
 
   countScenarioFindingSeverities: async ({ db, views }, primaryAssetIds: Array<string>): Promise<ScenarioFindingSeverities> => {

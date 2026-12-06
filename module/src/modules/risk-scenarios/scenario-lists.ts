@@ -20,6 +20,13 @@ export type ScenarioFindingStateFilter = (typeof SCENARIO_FINDING_STATE_FILTERS)
 export const SCENARIO_FINDING_SEVERITY_FILTERS = ['all', ...SEVERITY_BANDS, 'unscored'] as const;
 export type ScenarioFindingSeverityFilter = SeverityBand | 'all' | 'unscored';
 
+export const SCENARIO_FINDING_TYPE_FILTERS = ['all', 'vulnerability', 'misconfiguration'] as const;
+export type ScenarioFindingTypeFilter = (typeof SCENARIO_FINDING_TYPE_FILTERS)[number];
+
+/** `own` is an asset no third party operates, `third-party` one a third party operates. */
+export const SCENARIO_FINDING_OPERATOR_FILTERS = ['all', 'own', 'third-party'] as const;
+export type ScenarioFindingOperatorFilter = (typeof SCENARIO_FINDING_OPERATOR_FILTERS)[number];
+
 export interface ScenarioPageQuery<SortKey extends string> {
   page: number,
   limit: number,
@@ -31,4 +38,8 @@ export interface ScenarioPageQuery<SortKey extends string> {
 export interface ScenarioFindingsQuery extends ScenarioPageQuery<ScenarioFindingSortKey> {
   state: ScenarioFindingStateFilter,
   severity: ScenarioFindingSeverityFilter,
+  /** Absent, every type. */
+  type?: ScenarioFindingTypeFilter,
+  /** Absent, every operator. */
+  operatedBy?: ScenarioFindingOperatorFilter,
 }
