@@ -45,6 +45,7 @@ import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data
 import type { DecryptionArrivalHorizon, DecryptionArrivalReadings } from './engine/decryption-horizon';
 import type { DecryptLaterLoss } from './engine/decrypt-later';
 import type { ControlAsset, ControlAssets, ControlAssetTest } from './control-assets';
+import type { ControlAssetVerdict } from './control-asset-verdicts';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
@@ -2225,6 +2226,27 @@ export const crqIndicatorsService = defineService(
       reachesNoCarrier: outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs),
       unknownExposureCarriers: carriers.filter((carrier) => carrier.thirdPartyIds.length === 0 && carrier.exposure === 'unknown').length,
     };
+  },
+
+  /**
+   * The asset's verdict for a measured control or layer, as the control's Assets tab reads it: its
+   * latest passed or failed test, expired past the tenant's validity, untested when none reached it.
+   * Null for a control no check measures.
+   */
+  getAssetControlVerdict: async (
+    { repo, deps }, params: { supportingAssetId: string, capabilityExternalId: string },
+  ): Promise<ControlAssetVerdict | null> => {
+    const checkName = measuredCheckOf(params.capabilityExternalId);
+    if (checkName === null) {
+      return null;
+    }
+    const [rows, settings] = await Promise.all([
+      repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], { capabilityExternalId: params.capabilityExternalId, checkName }),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
+    const latest = rows.map(({ verdict, checkedAt }) => ({ verdict, checkedAt }));
+    const counted = rows.flatMap((row) => (row.counted === null ? [] : [row.counted]));
+    return controlAssetVerdictOf(latest, counted, { measuredValidityDays: settings.measuredValidityDays }, new Date()).verdict;
   },
 
   /**
