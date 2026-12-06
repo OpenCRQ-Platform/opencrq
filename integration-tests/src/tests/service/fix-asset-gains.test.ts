@@ -113,7 +113,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
 
   it('should give a third party\'s endpoint its share of asking the third party, never of the tenant\'s own lever', async () => {
     const thirdPartyId = uuidv7();
-    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
     // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
     await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
     await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);

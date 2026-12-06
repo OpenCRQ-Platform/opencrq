@@ -100,6 +100,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
   it('should match the third party to the mirrored organization, with its two victim claims and two endpoints', async () => {
     const thirdParty = (await scoped().thirdParties.getThirdParty(ThirdParty_LedgerlineAnalytics))!;
     expect(thirdParty.organizationName).toBe('Ledgerline Analytics');
+    expect(thirdParty).toMatchObject({ relationship: 'provider', domains: ['ledgerline-analytics.example'] });
     expect((await scoped().thirdParties.getThirdPartyCompromiseSignal(ThirdParty_LedgerlineAnalytics)).count).toBe(2);
     const endpoints = await scoped().thirdParties.getThirdPartyEndpoints(ThirdParty_LedgerlineAnalytics);
     expect(endpoints.map((endpoint) => endpoint.name).sort()).toEqual(['Ledgerline Ingestion API', 'Ledgerline Secure File Drop']);

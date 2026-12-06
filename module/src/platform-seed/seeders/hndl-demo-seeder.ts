@@ -63,7 +63,10 @@ import {
   RiskScenario_HndlCustomerTrafficAssumed,
   RiskScenario_HndlQuantResearchThirdParty,
   Tenant_Acme,
+  ThirdParty_AcmeBankSecurities,
   ThirdParty_LedgerlineAnalytics,
+  ThirdParty_MeridianPensionFund,
+  ThirdParty_NorthgateClearing,
   User_Admin,
   User_Alice,
   User_Bob,
@@ -412,8 +415,35 @@ const seedThreatIntelligence = async ({ db, services, now }: Pick<SeedContext, '
     id: ThirdParty_LedgerlineAnalytics,
     name: 'Ledgerline Analytics',
     description: 'Benchmarks the bank\'s credit and pricing models against anonymised market cohorts; receives model inputs daily.',
+    relationship: 'provider',
+    domains: ['ledgerline-analytics.example'],
     openctiOrganizationStixId: LEDGERLINE_ORGANIZATION_STIX_ID,
   });
+  for (const thirdParty of [
+    {
+      id: ThirdParty_MeridianPensionFund,
+      name: 'Meridian Pension Fund',
+      description: 'Institutional client whose portfolio holdings and member data the bank keeps in custody.',
+      relationship: 'customer',
+      domains: ['meridian-pension.example', 'members.meridian-pension.example'],
+    },
+    {
+      id: ThirdParty_NorthgateClearing,
+      name: 'Northgate Clearing',
+      description: 'Clearing house settling the bank\'s securities trades.',
+      relationship: 'partner',
+      domains: ['northgate-clearing.example'],
+    },
+    {
+      id: ThirdParty_AcmeBankSecurities,
+      name: 'Acme Bank Securities',
+      description: 'Brokerage subsidiary sharing the bank\'s trading platform.',
+      relationship: 'subsidiary',
+      domains: ['acme-securities.example'],
+    },
+  ] as const) {
+    await admin.thirdParties.createThirdParty({ ...thirdParty, openctiOrganizationStixId: null });
+  }
   await admin.thirdParties.setThirdPartyEndpoints(
     ThirdParty_LedgerlineAnalytics,
     HNDL_ASSET_SPECS.flatMap((spec, index) => (spec.thirdPartyEndpoint === true ? [hndlDemoAssetId(index)] : [])),
