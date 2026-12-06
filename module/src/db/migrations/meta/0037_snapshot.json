@@ -1,5 +1,5 @@
 {
-  "id": "b684ff99-ac32-4d8c-a7a7-9dfff1b3a9dc",
+  "id": "66d85b08-7af3-4725-a80d-fd701ccc23f9",
   "prevId": "629f6aaf-bb9f-4ebc-bc68-b9de15dec700",
   "version": "7",
   "dialect": "postgresql",
@@ -19002,6 +19002,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "misconfiguration_check": {
+          "name": "misconfiguration_check",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "misconfiguration_kind": {
+          "name": "misconfiguration_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -19029,7 +19041,41 @@
             }
           ],
           "isUnique": true,
-          "where": "\"measurement_rules\".\"is_default\"",
+          "where": "\"measurement_rules\".\"is_default\" AND \"measurement_rules\".\"type\" = 'openaev_scenario'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "measurement_rules_misconfiguration_idx": {
+          "name": "measurement_rules_misconfiguration_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "misconfiguration_check",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "misconfiguration_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "capability_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"measurement_rules\".\"type\" = 'misconfiguration'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -19101,7 +19147,7 @@
       "checkConstraints": {
         "measurement_rules_type_ck": {
           "name": "measurement_rules_type_ck",
-          "value": "\"measurement_rules\".\"type\" IN ('openaev_scenario')"
+          "value": "\"measurement_rules\".\"type\" IN ('openaev_scenario', 'misconfiguration')"
         },
         "measurement_rules_pattern_pair_ck": {
           "name": "measurement_rules_pattern_pair_ck",
@@ -19111,9 +19157,17 @@
           "name": "measurement_rules_pattern_kind_ck",
           "value": "\"measurement_rules\".\"name_pattern_kind\" IN ('glob', 'regex')"
         },
+        "measurement_rules_misconfiguration_check_ck": {
+          "name": "measurement_rules_misconfiguration_check_ck",
+          "value": "\"measurement_rules\".\"misconfiguration_check\" IN ('tls-pqc')"
+        },
+        "measurement_rules_misconfiguration_kind_ck": {
+          "name": "measurement_rules_misconfiguration_kind_ck",
+          "value": "\"measurement_rules\".\"misconfiguration_kind\" IN ('handshake_failed', 'no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'ca_on_p256', 'key_below_transition_floor', 'weak_certificate', 'not_checked')"
+        },
         "measurement_rules_condition_ck": {
           "name": "measurement_rules_condition_ck",
-          "value": "num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") > 0"
+          "value": "CASE \"measurement_rules\".\"type\"\n    WHEN 'openaev_scenario' THEN num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") > 0\n      AND num_nonnulls(\"measurement_rules\".\"misconfiguration_check\", \"measurement_rules\".\"misconfiguration_kind\") = 0\n    ELSE num_nonnulls(\"measurement_rules\".\"name_pattern\", \"measurement_rules\".\"tag\", \"measurement_rules\".\"injector_type\") = 0\n      AND num_nonnulls(\"measurement_rules\".\"misconfiguration_check\", \"measurement_rules\".\"misconfiguration_kind\") = 2\n  END"
         }
       },
       "isRLSEnabled": false
@@ -23250,19 +23304,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "relationship": {
-          "name": "relationship",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "domains": {
-          "name": "domains",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "opencti_organization_stix_id": {
           "name": "opencti_organization_stix_id",
           "type": "text",
@@ -23346,12 +23387,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "third_parties_relationship_ck": {
-          "name": "third_parties_relationship_ck",
-          "value": "\"third_parties\".\"relationship\" IN ('provider', 'customer', 'partner', 'subsidiary')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.third_party_assets": {

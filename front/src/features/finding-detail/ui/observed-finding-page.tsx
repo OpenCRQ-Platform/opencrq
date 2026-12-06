@@ -266,8 +266,8 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
             </CardField>
           </SectionCard>
 
-          {misconfigurationCheck !== null && (
-            <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} />
+          {misconfigurationCheck !== null && misconfigurationKind !== null && (
+            <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} kind={misconfigurationKind} />
           )}
 
           <SectionCard title={t`State evolution`}>

@@ -3,6 +3,7 @@ import { and, asc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizz
 import type { RepositoryContext } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { MeasurementRuleType } from './constants';
+import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import { orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
@@ -42,6 +43,9 @@ export interface MeasurementRuleRow extends MeasurementRuleConditions {
   capabilityExternalId: string,
   enabled: boolean,
   isDefault: boolean,
+  /** Set on a `misconfiguration` rule only, both or neither. */
+  misconfigurationCheck: MisconfigurationCheck | null,
+  misconfigurationKind: MisconfigurationKind | null,
 }
 
 /**
@@ -226,13 +230,15 @@ export const controlPointsRepository = defineRepository({
       namePatternKind: views.measurementRules.namePatternKind,
       tag: views.measurementRules.tag,
       injectorType: views.measurementRules.injectorType,
+      misconfigurationCheck: views.measurementRules.misconfigurationCheck,
+      misconfigurationKind: views.measurementRules.misconfigurationKind,
     })
     .from(views.measurementRules)
     .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.measurementRules.capabilityId))
     .orderBy(asc(views.measurementRules.name), asc(views.measurementRules.id)),
 
   findMeasurementRule: async ({ db, views }, id: string) => {
-    const [row] = await db.select({ id: views.measurementRules.id, isDefault: views.measurementRules.isDefault })
+    const [row] = await db.select({ id: views.measurementRules.id, type: views.measurementRules.type, isDefault: views.measurementRules.isDefault })
       .from(views.measurementRules).where(eq(views.measurementRules.id, id)).limit(1);
     return row ?? null;
   },

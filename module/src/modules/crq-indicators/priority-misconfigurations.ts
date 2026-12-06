@@ -46,13 +46,28 @@ export interface RankedMisconfiguration {
 }
 
 /**
- * A misconfiguration of an asset that passes the check last, since fixing it gains nothing, then the
- * largest "fix this asset" gain first, an unpriced one counting as 0. Every failing asset has the
- * same share, so the value of the data the asset carries breaks the tie: confidentiality need, then
- * sensitivity lifetime, then the scenarios it counts in. Then by asset, defect and port, the id
- * breaking the last tie so the list never reorders between two reads.
+ * A misconfiguration that moves no figure last (on an asset that passes the check, or of a kind no
+ * rule counts), before it one counting against a control no check measures, which has no share to
+ * price; the largest "fix this asset" gain first, an unpriced one counting as 0. Every failing asset
+ * has the same share, so the value of the data the asset carries breaks the tie: confidentiality
+ * need, then sensitivity lifetime, then the scenarios it counts in. Then by asset, defect and port,
+ * the id breaking the last tie so the list never reorders between two reads.
  */
-const passesRank = (gain: FixAssetGain): number => (gain.state === 'asset-passes' ? 1 : 0);
+const passesRank = (gain: FixAssetGain): number => {
+  switch (gain.state) {
+    case 'asset-passes':
+    case 'no-rule':
+      return 2;
+    case 'not-measured':
+      return 1;
+    case 'amount':
+    case 'zero':
+    case 'none-failing':
+    case 'no-ale':
+    case 'not-computed':
+      return 0;
+  }
+};
 
 export const comparePriorityMisconfigurations = (one: RankedMisconfiguration, other: RankedMisconfiguration): number =>
   passesRank(one.gain) - passesRank(other.gain)

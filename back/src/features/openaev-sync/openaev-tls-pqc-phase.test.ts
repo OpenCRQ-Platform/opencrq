@@ -53,7 +53,10 @@ const mocks = {
   listTags: vi.fn(),
   listLiveControlPointScenarios: vi.fn(),
   recordControlPoints: vi.fn(),
+  listMisconfigurationRuleTargets: vi.fn(),
 };
+
+const DEFAULT_KEY_EXCHANGE_RULE = { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityId: 'layer-id', capabilityExternalId: 'TLS-PQC' } as const;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the phase makes are provided
 const client = {
@@ -88,6 +91,7 @@ const svc: TlsPqcPhaseServices = {
   controlPoints: {
     listLiveControlPointScenarios: mocks.listLiveControlPointScenarios,
     recordControlPoints: mocks.recordControlPoints,
+    listMisconfigurationRuleTargets: mocks.listMisconfigurationRuleTargets,
   },
 };
 
@@ -134,6 +138,7 @@ describe('syncTlsPqcChecks', () => {
     mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
     mocks.listLiveCheckInjects.mockResolvedValue([]);
     mocks.listLiveControlPointScenarios.mockResolvedValue([]);
+    mocks.listMisconfigurationRuleTargets.mockResolvedValue([DEFAULT_KEY_EXCHANGE_RULE]);
     givenScenarios({});
   });
 
@@ -299,6 +304,7 @@ describe('the verdicts of syncTlsPqcChecks', () => {
     mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
     mocks.listLiveCheckInjects.mockResolvedValue([]);
     mocks.listLiveControlPointScenarios.mockResolvedValue([]);
+    mocks.listMisconfigurationRuleTargets.mockResolvedValue([DEFAULT_KEY_EXCHANGE_RULE]);
     givenScenarios({});
   });
 
@@ -473,6 +479,7 @@ describe('the control points of syncTlsPqcChecks', () => {
     mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
     mocks.listLiveCheckInjects.mockResolvedValue([]);
     mocks.listLiveControlPointScenarios.mockResolvedValue([]);
+    mocks.listMisconfigurationRuleTargets.mockResolvedValue([DEFAULT_KEY_EXCHANGE_RULE]);
     givenScenarios({});
   });
 
