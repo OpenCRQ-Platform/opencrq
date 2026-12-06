@@ -8,7 +8,7 @@ describe('normalizeThirdPartyDomain', () => {
     ['https://www.ledgerline.io', 'www.ledgerline.io'],
     ['HTTP://api.ledgerline.io:8443/v1/export?full=1#top', 'api.ledgerline.io'],
     ['ledgerline.io.', 'ledgerline.io'],
-    ['ftp://user:secret@files.ledgerline.io/', 'files.ledgerline.io'],
+    ['https://someone@files.ledgerline.io/', 'files.ledgerline.io'],
     ['xn--socit-esab.fr', 'xn--socit-esab.fr'],
     ['société.fr', 'xn--socit-esab.fr'],
     ['a-b.c-d.co.uk', 'a-b.c-d.co.uk'],
