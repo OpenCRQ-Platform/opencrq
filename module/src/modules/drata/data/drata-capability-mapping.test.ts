@@ -8,14 +8,14 @@ import { DRATA_CAPABILITY_EVIDENCE_PROVENANCE, DRATA_DCF_CAPABILITY_EVIDENCE } f
  * divergent verdict after a regeneration is a generator prompt to fix, never a pin to widen.
  */
 const REQUIRED_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ['KMS', 'DCF-54'],
+  ['DAR', 'DCF-54'],
   ['WAF', 'DCF-88'],
   ['DLP', 'DCF-150'],
 ];
 
 const FORBIDDEN_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['EDR', 'DCF-654'],
-  ['KMS', 'DCF-594'],
+  ['DAR', 'DCF-594'],
   ['DSPM', 'DCF-102'],
 ];
 
@@ -32,7 +32,7 @@ const EVIDENCE_PAIR_COUNT = 69;
  * Controls the catalogue gained after the mapping was last judged. Absent is not judged empty: the
  * connector derives nothing for them until a regeneration judges them and this list empties.
  */
-const NOT_YET_JUDGED = ['TLS-PQC', 'BKP-PQC'];
+const NOT_YET_JUDGED = ['DIT-PQC', 'DAR-PQC'];
 
 const ATTESTED_LEVELS = ['L1', 'L2', 'L3'];
 

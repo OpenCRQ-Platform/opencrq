@@ -97,6 +97,8 @@ export type CrosswalkFramework = typeof CROSSWALK_FRAMEWORKS[number];
  * `sources_changed` is a write that moved no value: an axis re-attached, or declared by hand, at the
  * value it held, or a source joining or leaving. The provenance line reads its author and date off
  * the latest event, so that write still needs one. A null connector marks a user's declaration.
+ * `catalogue_split` and `catalogue_move` carry a declaration over to a layer the catalogue split off a
+ * control or moved under another one.
  */
 export const ASSESSMENT_EVENT_TYPES = [
   'assessment_set',
@@ -106,6 +108,7 @@ export const ASSESSMENT_EVENT_TYPES = [
   'assessment_cleared',
   'sources_changed',
   'catalogue_split',
+  'catalogue_move',
 ] as const;
 export type AssessmentEventType = typeof ASSESSMENT_EVENT_TYPES[number];
 

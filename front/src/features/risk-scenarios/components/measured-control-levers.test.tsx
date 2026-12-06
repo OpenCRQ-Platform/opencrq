@@ -18,8 +18,8 @@ afterEach(() => {
 
 const LEVERS: MeasuredLevers = {
   controlId: '0193a000-0000-7000-8000-000000000001',
-  capabilityExternalId: 'TLS-PQC',
-  controlName: 'TLS · Post-Quantum Key Exchange',
+  capabilityExternalId: 'DIT-PQC',
+  controlName: 'DIT · Post-Quantum Key Exchange',
   parentId: '0193a000-0000-7000-8000-000000000002',
   lever: { state: 'amount', failingAssets: 2, mean: 400_000, p10: null, p90: null },
   thirdPartyLevers: [],

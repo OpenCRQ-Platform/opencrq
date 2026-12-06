@@ -42,6 +42,8 @@ import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
 import type { CarriedDataValue } from './priority-misconfigurations';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
+import type { DecryptionArrivalHorizon, DecryptionArrivalReadings } from './engine/decryption-horizon';
+import type { DecryptLaterLoss } from './engine/decrypt-later';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
@@ -71,6 +73,13 @@ import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
 import { HARVEST_STEP } from './engine/attack-walk';
+import { readingsAtSensitivityEnd, sharePricedUnderAnotherLifetime } from './engine/decrypt-later';
+import {
+  DECRYPTION_HORIZON_RESPONDENTS,
+  DECRYPTION_HORIZON_SOURCE,
+  DECRYPTION_HORIZON_SURVEY_YEAR,
+  decryptionArrivalCurve,
+} from './engine/decryption-horizon';
 import { harvestEntryOf, sensitivityLifetimeOfScenario } from './harvest-entry';
 import { carriersToExpose, outsideHarvestReachesNoCarrier } from './harvest-reach';
 import { fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
@@ -782,6 +791,7 @@ const engineRunRows = (params: {
   threatEvidence: { evidenceMode: OutcomeEvidenceMode },
   provenance: { estateMode: EstateMode, boostApplied: number },
   noTarget: boolean,
+  decryptLater: DecryptLaterLoss | null,
 }): EngineRunRows => {
   const { result, reach } = params;
   /*
@@ -846,6 +856,8 @@ const engineRunRows = (params: {
     lossYearP10: result.lossYear?.p10 ?? null,
     lossYearP50: result.lossYear?.p50 ?? null,
     lossYearP90: result.lossYear?.p90 ?? null,
+    sensitivityLifetimeYears: params.decryptLater?.sensitivityLifetimeYears ?? null,
+    sensitiveForever: params.decryptLater === null ? null : params.decryptLater.sensitivityLifetimeYears === null,
     cornerConstants: [...result.calibration.cornerConstants],
     tefMin: params.tef?.min ?? null,
     tefLikely: params.tef?.likely ?? null,
@@ -1302,7 +1314,61 @@ export interface ScenarioRetentionWhatIf {
   computedAt: Date | null,
   /** The shorter lifetimes the latest run priced, shortest first; a shorter one past the last saves nothing. */
   levels: Array<{ lifetimeYears: number, mean: number | null, p10: number | null, p90: number | null }>,
+  arrival: DecryptionArrival,
 }
+
+/** Where the decrypted-while-sensitive share comes from: the survey's arrival curve, read at the end of the data's sensitivity. */
+export interface DecryptionArrival {
+  source: { label: string, publishedOn: string, respondents: number },
+  /** The year the curve's timeframes count from. */
+  surveyYear: number,
+  curve: Array<DecryptionArrivalHorizon>,
+  /** The year the latest run harvests the data in, null with no run. */
+  harvestYear: number | null,
+  /**
+   * The lifetime the curve is read at, null for forever: the latest run's when it recorded it, the
+   * one the primary assets give today otherwise.
+   */
+  sensitivityLifetimeYears: number | null,
+  /** The harvest year plus that lifetime, null with no run or for data sensitive forever. */
+  sensitivityEndYear: number | null,
+  /** The curve read at that end, or at its own end for data sensitive forever; null with no run. */
+  atSensitivityEnd: DecryptionArrivalReadings | null,
+  /** Whether the lifetime the primary assets give today is not the one the latest run priced. */
+  lifetimeChangedSinceRun: boolean,
+}
+
+interface ArrivalRunSource {
+  readAt: Date | null,
+  createdAt: Date,
+  iterations: number,
+  decryptedWhileSensitiveShare: number | null,
+  sensitivityLifetimeYears: number | null,
+  sensitiveForever: boolean | null,
+}
+
+const decryptionArrivalOf = (run: ArrivalRunSource | undefined, lifetimeToday: number | null): DecryptionArrival => {
+  const base = {
+    source: { ...DECRYPTION_HORIZON_SOURCE, respondents: DECRYPTION_HORIZON_RESPONDENTS },
+    surveyYear: DECRYPTION_HORIZON_SURVEY_YEAR,
+    curve: [...decryptionArrivalCurve()],
+  };
+  if (run === undefined) {
+    return { ...base, harvestYear: null, sensitivityLifetimeYears: lifetimeToday, sensitivityEndYear: null, atSensitivityEnd: null, lifetimeChangedSinceRun: false };
+  }
+  // The engine dates the harvest by the run's read time; a run older than that column has its creation.
+  const harvestYear = (run.readAt ?? run.createdAt).getUTCFullYear();
+  let sensitivityLifetimeYears = lifetimeToday;
+  let lifetimeChangedSinceRun = false;
+  if (run.sensitiveForever !== null) {
+    sensitivityLifetimeYears = run.sensitiveForever ? null : run.sensitivityLifetimeYears;
+    lifetimeChangedSinceRun = sensitivityLifetimeYears !== lifetimeToday;
+  } else if (run.decryptedWhileSensitiveShare !== null) {
+    lifetimeChangedSinceRun = sharePricedUnderAnotherLifetime({ harvestYear, sensitivityLifetimeYears: lifetimeToday }, run.decryptedWhileSensitiveShare, run.iterations);
+  }
+  const end = readingsAtSensitivityEnd({ harvestYear, sensitivityLifetimeYears });
+  return { ...base, harvestYear, sensitivityLifetimeYears, sensitivityEndYear: end.endYear, atSensitivityEnd: end.readings, lifetimeChangedSinceRun };
+};
 
 export interface ScenarioPriorityMisconfiguration {
   id: string,
@@ -1689,13 +1755,14 @@ const runAttackRunEngine = async (
     : [];
 
   const lossDrivers = lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! }));
+  const decryptLater: DecryptLaterLoss | null = sensitivityLifetimes === null
+    ? null
+    : { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) };
   const { inputs, reach } = await resolveAttackRunInputs({
     terminalTacticExternalId,
     ...(harvestTechniqueExternalIds === null ? {} : { terminalTechniqueExternalIds: harvestTechniqueExternalIds }),
     ...(harvestEntry?.doorTechniqueExternalIds === undefined ? {} : { doorTechniqueExternalIds: harvestEntry.doorTechniqueExternalIds }),
-    ...(sensitivityLifetimes === null ? {} : {
-      decryptLater: { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) },
-    }),
+    ...(decryptLater === null ? {} : { decryptLater }),
     applicableFamiliesByTechnique,
     mixture: outcomeTechniques.mixtureGroups.map((group) => ({
       groupKey: group.groupKey,
@@ -1803,6 +1870,7 @@ const runAttackRunEngine = async (
     threatEvidence: { evidenceMode: outcomeTechniques.evidenceMode },
     provenance,
     noTarget,
+    decryptLater,
   });
   const resultFingerprint = resultFingerprintOf(rows, appVersion ?? null);
   const stored = await atomic(async ({ repo: atomicRepo }) => {
@@ -2123,13 +2191,16 @@ export const crqIndicatorsService = defineService(
     const [levels, sources] = latest === undefined
       ? [[], []]
       : await Promise.all([repo.findRetentionWhatIfResultsByRunId(latest.runId), repo.findRunSourcesByIds([latest.runId])]);
+    const lifetimeYears = sensitivityLifetimeOfScenario(lifetimes);
+    const source = sources.at(0);
     return {
-      lifetimeYears: sensitivityLifetimeOfScenario(lifetimes),
+      lifetimeYears,
       aleMean: latest?.aleMean ?? null,
-      decryptedWhileSensitiveShare: sources.at(0)?.decryptedWhileSensitiveShare ?? null,
-      lossYear: lossYearOfRun(sources.at(0)),
-      computedAt: sources.at(0)?.createdAt ?? null,
+      decryptedWhileSensitiveShare: source?.decryptedWhileSensitiveShare ?? null,
+      lossYear: lossYearOfRun(source),
+      computedAt: source?.createdAt ?? null,
       levels,
+      arrival: decryptionArrivalOf(source, lifetimeYears),
     };
   },
 

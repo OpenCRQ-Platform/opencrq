@@ -113,7 +113,7 @@ describe('OpenAEV control points', () => {
 
   /** What the layer's check counts across the tenant's assets: the figure the engine prices on. */
   const counted = async () => {
-    const tests = await admin().crqIndicators.getMeasuredControlTests('TLS-PQC');
+    const tests = await admin().crqIndicators.getMeasuredControlTests('DIT-PQC');
     return { passed: tests?.passed, failed: tests?.failed, inScope: tests?.inScope };
   };
 
@@ -145,12 +145,12 @@ describe('OpenAEV control points', () => {
       await admin().supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host' });
       assetIds.set(`oaev-${name}`, id);
     }
-    [{ id: layerId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
+    [{ id: layerId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
   });
 
   it('gives a new tenant the enabled default rule: a scenario running the tls-pqc check measures post-quantum key exchange', async () => {
     expect((await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'openaev_scenario')).toEqual([expect.objectContaining({
-      isDefault: true, enabled: true, type: 'openaev_scenario', capabilityExternalId: 'TLS-PQC', injectorType: 'openaev_tls_pqc', namePattern: null, tag: null,
+      isDefault: true, enabled: true, type: 'openaev_scenario', capabilityExternalId: 'DIT-PQC', injectorType: 'openaev_tls_pqc', namePattern: null, tag: null,
     })]);
   });
 
@@ -223,7 +223,7 @@ describe('OpenAEV control points', () => {
   });
 
   it('refuses a rule or an attachment targeting a control no injector reads, and the default rule cannot be removed', async () => {
-    const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS'));
+    const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
     await sync();
 
     await expect(admin().controlPoints.createMeasurementRule(ruleInput({ capabilityId: traffic, tag: 'post-quantum' }))).rejects.toThrow(CapabilityNotMeasurableError);
@@ -241,9 +241,9 @@ describe('OpenAEV control points', () => {
       .sort((one, other) => one.misconfigurationKind!.localeCompare(other.misconfigurationKind!))).toEqual([
       { misconfigurationKind: 'ca_on_p256', capabilityExternalId: 'PKI', enabled: true, isDefault: true },
       { misconfigurationKind: 'key_below_transition_floor', capabilityExternalId: 'PKI', enabled: true, isDefault: true },
-      { misconfigurationKind: 'legacy_protocol', capabilityExternalId: 'TLS', enabled: true, isDefault: true },
-      { misconfigurationKind: 'no_hybrid_key_exchange', capabilityExternalId: 'TLS-PQC', enabled: true, isDefault: true },
-      { misconfigurationKind: 'no_tls13', capabilityExternalId: 'TLS', enabled: true, isDefault: true },
+      { misconfigurationKind: 'legacy_protocol', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
+      { misconfigurationKind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC', enabled: true, isDefault: true },
+      { misconfigurationKind: 'no_tls13', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
     ]);
     expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toHaveLength(5);
   });
@@ -263,11 +263,11 @@ describe('OpenAEV control points', () => {
   });
 
   it('counts a kind against any control once, keeps the default rules and refuses a rule of another type', async () => {
-    const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS'));
+    const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
     const input = { name: 'Weak certificates', capabilityId: traffic, enabled: true, check: 'tls-pqc' as const, kind: 'weak_certificate' as const };
 
     const { id } = await admin().controlPoints.createMisconfigurationRule(input);
-    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toContainEqual(expect.objectContaining({ kind: 'weak_certificate', capabilityExternalId: 'TLS' }));
+    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toContainEqual(expect.objectContaining({ kind: 'weak_certificate', capabilityExternalId: 'DIT' }));
     await expect(admin().controlPoints.createMisconfigurationRule({ ...input, name: 'Again' })).rejects.toThrow(MeasurementRuleRefusedError);
     await expect(admin().controlPoints.updateMeasurementRule(id, ruleInput({ tag: 'post-quantum' }))).rejects.toThrow(MeasurementRuleRefusedError);
 

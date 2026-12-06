@@ -90,7 +90,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
     ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
     pqcId = pqc.id;
     await scoped().controlCapabilities.upsertAssessment(pqcId, 'L1', 'L1', null);
     const serviceAccountId = uuidv7();
@@ -121,7 +121,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         expect(lever.state === 'amount' && lever.mean).toBeLessThanOrEqual(levers.aleMean!);
       }
       expect(levers.rungLabels.map((row) => row.rung)).toEqual(['L0', 'L1', 'L2', 'L3']);
-      expect(levers).toMatchObject({ capabilityExternalId: 'TLS-PQC', strengthRung: 'L1', coverageBucket: 'L1' });
+      expect(levers).toMatchObject({ capabilityExternalId: 'DIT-PQC', strengthRung: 'L1', coverageBucket: 'L1' });
     });
 
     it('should offer no top rung once the exchange is enforced', async () => {
@@ -152,6 +152,35 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const retention = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
       expect(retention.decryptedWhileSensitiveShare).toBeGreaterThan(0);
       expect(retention.decryptedWhileSensitiveShare).toBeLessThan(1);
+    });
+
+    it('should read the share on the survey\'s arrival curve at the end of the data\'s sensitivity, with the survey cited', async () => {
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const { arrival, decryptedWhileSensitiveShare } = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      const harvestYear = new Date().getUTCFullYear();
+      expect(arrival.harvestYear).toBe(harvestYear);
+      expect(arrival.sensitivityEndYear).toBe(harvestYear + 10);
+      expect(arrival.curve.map((horizon) => horizon.years)).toEqual([0, 5, 10, 15, 20, 30]);
+      expect(arrival.source).toEqual({ label: 'Global Risk Institute, Quantum Threat Timeline Report 2025', publishedOn: '2026-03', respondents: 26 });
+      const { middle, pessimistic, optimistic } = arrival.atSensitivityEnd!;
+      expect(pessimistic).toBeLessThan(middle);
+      expect(middle).toBeLessThan(optimistic);
+      expect(Math.abs(middle - decryptedWhileSensitiveShare!)).toBeLessThan(0.01);
+      expect(arrival.sensitivityLifetimeYears).toBe(10);
+      expect(arrival.lifetimeChangedSinceRun).toBe(false);
+    });
+
+    it('should keep reading the lifetime the run priced once the primary asset\'s changes, and say so', async () => {
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+      const before = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      await db.update(primaryAssets).set({ sensitivityLifetimeYears: 5 }).where(eq(primaryAssets.id, scenario.primaryAssetId));
+
+      const after = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      expect(after.lifetimeYears).toBe(5);
+      expect(after.arrival.sensitivityLifetimeYears).toBe(10);
+      expect(after.arrival.atSensitivityEnd).toEqual(before.arrival.atSensitivityEnd);
+      expect(after.arrival.lifetimeChangedSinceRun).toBe(true);
     });
 
     it('should leave the primary asset as it is', async () => {
@@ -194,7 +223,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
       expect(priority.findings.map((finding) => finding.id)).toEqual([onFailing, onPassing, uncounted]);
       expect(priority.findings[0].gain).toMatchObject({ state: 'amount', failingAssets: 2 });
-      expect(priority.findings[1]).toMatchObject({ gain: { state: 'not-measured' }, controlName: 'Internal Traffic Encryption' });
+      expect(priority.findings[1]).toMatchObject({ gain: { state: 'not-measured' }, controlName: 'Data in Transit Encryption' });
       expect(priority.findings[2]).toMatchObject({ gain: { state: 'no-rule' }, controlName: null });
     });
 
