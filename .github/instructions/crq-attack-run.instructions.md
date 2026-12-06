@@ -59,7 +59,8 @@ is linked to a primary asset of the scenario.
 **A world draws only what holds for a whole year, nothing about the attack.** It fixes the TEF, the
 loss magnitudes, which CVE exploits circulate, which asset families hold an unknown flaw, how many
 assets each kind declared as a range counts (section 3), the uniforms that decide sabotage
-knockouts, and the year a quantum computer able to decrypt today's key exchange arrives. A control reads its declared strength and coverage
+knockouts, the year a quantum computer able to decrypt today's key exchange arrives, and, for a
+measured control a test reached, what its tests did not prove (section 4). A control reads its declared strength and coverage
 in every world, audited by OpenAEV's results on a technique they tested (section 4), and the reaction time is read as a probability (section 4): an
 incident's own variability drawn per world would leave the mean where it is and widen the spread,
 since a world prices the expected loss of its year, linear in the campaigns. Every attacker is
@@ -675,8 +676,8 @@ whether or not the run reads the control.
   a TLS session, so the layer's declared part reads `min(c_layer, c_control)`, and a control at `L0`
   or at coverage 0 closes it (`layerCoverageCap`, `controls/capability/layers.ts`). The cap is on
   coverage, never on strength. A measured pass still counts as protected: the check saw the session,
-  hence the control, on that asset. For a measured layer the cap therefore reaches its untested assets
-  alone, `c = (passed + min(coefficient(bucket), cap) x untested) / assets`, and
+  hence the control, on that asset. For a measured layer the cap therefore reaches the declared part
+  of its score alone, `d = min(coefficient(bucket), cap)` in the per-asset score below, and
   `getScenarioMeasuredControls` serves that coefficient as `declaredCoverage`, with `cappedByControl`
   when the cap binds. A lever on the layer stops at the cap (its coverage lever there reads
   `already-maximal`); a lever on the control leaves the layer's cap where it was, since a lever moves
@@ -786,7 +787,7 @@ the defaults (`internal`, `low`) an unknown group weighs as a declared internal,
 one, the reading the finding score and the door already have.
 
 **A control acts with efficacy `θ x c` at every attempt, in every world**: its declared
-strength (the anchor of its rung at its own phishing stage, section 2) and coverage, at the door as after it, with no spread drawn around them: the
+strength (the anchor of its rung at its own phishing stage, section 2) and coverage, at the door as after it, with no spread drawn around them (a measured control's unproven share aside, below): the
 run is not linear in strength (several visits, one success suffices), so a width nobody declares
 would move the risk on its own. Coverage is the share of the assets the control
 protects, never the chance it exists: folding it in equals an independent presence per asset, exact
@@ -841,29 +842,62 @@ product reads the declaration to the bit.
 exchange layer (`DIT-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
 assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its latest
-non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
-is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient,
-at most its control's coverage (above). A verdict counts for the layer only through a control point
+non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`), and the control's coverage is the
+mean of a score per asset. A verdict counts for the layer only through a control point
 attached to it, the OpenAEV scenario its simulation was launched from (`control-points` module), or
 as a one-off test with no scenario, an atomic testing (`verdictCountsFor`); `MEASURED_CONTROLS` only
 says which injector reads which control. Every tenant's default measurement rule attaches each
 scenario running a `tls-pqc` inject, so with it on every verdict counts as before.
 
+**The per-asset score.** With `d = min(coefficient(bucket), cap)` the declared share of an asset and
+`r` the injector's reach, a catalogue constant per injector (`MEASURED_CONTROLS`, `TLS_PQC_REACH` =
+0.8: the check negotiates with the asset's TLS services and never sees its SSH or IKE flows):
+
+| The asset | Score |
+| --- | --- |
+| no fresh verdict: never reached, skipped, or checked longer ago than the tenant's `measuredValidityDays` (`isFreshVerdict`, null never expiring) | `d` |
+| passed | `r + (1 - r) x d` |
+| failed, or a misconfiguration a rule counts against the layer (`tlsPqcVerdictOf`) | `0` |
+
 ```
-c = (passed + min(coefficient(bucket), cap) x untested) / assets          0 when the scenario links no asset
+c = (passed x (r + (1 - r) x d) + untested x d) / assets          0 when the scenario links no asset
 ```
 
-This reverses the audit ceiling for that control alone: a passing test is the value, and a pass
-lifts a strength declared `L0` to `L1`. `withMeasuredCoverage` puts the counts on the run's control
-(`measured`), `controlWorldSpec` reads `c` in place of the bucket's coefficient, and a lever, plan or
-basket moving the bucket moves the untested assets only (`targetStateAt`). The counts enter the
-input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
+Several injectors on one layer each give their latest fresh verdict, and one failure among them fails
+the asset, since one harvestable flow is enough; a pass counts at the largest reach among those that
+passed (`carriersAcrossInjectors`), `r` being the mean over the passing assets
+(`countMeasuredCarriers`). With no test at all `c` is `d`, the declaration, exactly as an unmeasured
+control reads it.
+
+**What no test proved is drawn per world.** The untested assets and the share of each passing asset
+beyond its reach are not a fixed `d`: each world draws how many untested assets are protected,
+`Binomial(untested, d)`, and how many passing assets are protected beyond their reach,
+`Binomial(passed, d)`, each from a stratified column keyed by the control (`measured-untested:<id>`,
+`measured-beyond-reach:<id>`), read through the binomial's quantile, its cumulative table built once per trials and probability and held by the run (`createBinomialTables`):
+
+```
+c_world = (passed x r + (1 - r) x protectedBeyondReach + protectedUntested) / assets
+```
+
+Its mean over the worlds is `c`, and the p10 to p90 range of the scenario's figures widens as fewer
+assets are tested. A control no test reached draws nothing (`measuredDraw` absent), so a layer with
+no test returns the figures it had before. Its range is therefore narrower than with one tested asset,
+whose fellow untested assets are drawn: the draw starts with the first fresh verdict. A lever, plan or basket moving the bucket moves `d` on
+the same uniforms, never lowering a world's coverage, and a fix lever reads its fixed counts on them
+too (`controlStateAt` and `targetStateAt` with the world).
+
+This reverses the audit ceiling for that control alone: a passing test is the value up to its reach,
+and a pass lifts a strength declared `L0` to `L1`. `withMeasuredCoverage` puts the counts and their
+reach on the run's control (`measured`), `controlWorldSpec` reads `c` in place of the bucket's
+coefficient, and a lever, plan or basket moving the bucket moves the declared part only
+(`targetStateAt`). The counts enter the input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
 post-quantum layer enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
-reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`) and
-the coefficient an untested one counts at (`declaredCoverage`), so the page spells out the
-computation; `crqIndicators.getMeasuredControlTests` gives the tenant-wide passed, failed and tested
-counts and the assets the check targeted, which the layer's row and drawer on its control's page show. It also serves three proposals in one list, which the scenario's
+reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`, a
+stale one null and marked `stale`), the coefficient an untested one counts at (`declaredCoverage`)
+and the reach (`reach`), so the page spells out the computation; `crqIndicators.getMeasuredControlTests`
+gives the tenant-wide passed, failed and tested counts within the validity of a test result, the assets
+the check targeted and the injector's reach, which the layer's row and drawer on its control's page show. It also serves three proposals in one list, which the scenario's
 Targets tab shows (the Controls tab only points there) and never acts on by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
 `crq-indicators/harvest-reach.ts`: those of unknown exposure, and every one not internet-facing when
 the full chain outside the perimeter reaches none), then the links of the scenario's primary assets
@@ -877,7 +911,7 @@ scenario's annual loss figure, which says so, and the engine's rule stays as it 
 
 **A measured control with a failing asset has a fourth lever, "fix every failing asset"**, the
 tenant's own: the control at the counts `withFailingFixed` gives for its own failing assets, a
-third party's endpoints left out (`ownFailingAssets`; the untested assets held at the declared bucket, a
+third party's endpoints left out (`ownFailingAssets`; a fixed asset passing at the passing assets' mean reach, `withFailingFixed`, the untested assets held at the declared bucket, a
 strength declared `L0` lifted as a pass lifts it), through `targetStateAt` with the counts on the
 target. A third party's endpoints are not the tenant's to fix: each third party with a failing endpoint
 carrying the data gets its own lever, "ask the third party", the same move on its endpoints alone
@@ -1438,6 +1472,7 @@ the door saturates under "at least one" (section 2).
 | threat, listing | `finding-score/engine.ts` (`threatFactor`), `finding-score/constants.ts`, `cve/cisa-listing.ts`, `cve/silent-flaw-threat.ts` |
 | CVSS access and entry impact | `cve/cvss-vector.ts` (`entryImpact`) |
 | topology rule (which techniques a flaw claims) | `technique-mapping/topology-rule.ts` |
+| a measured control's per-asset score, its reach, freshness and per-world draw | `controls/capability/measured-coverage.ts` (`MEASURED_CONTROLS`, `TLS_PQC_REACH`, `isFreshVerdict`, `carriersAcrossInjectors`, `measuredCoverage`, `measuredCoverageOfWorld`), `crq-indicators/measured-controls.ts` (`withMeasuredCoverage`, `readMeasuredCarriers`), `crq-indicators/engine/attack-run-worlds.ts` (`measuredDraw`), `crq-indicators/engine/binomial-quantile.ts` |
 | OpenAEV's results per technique, the audit, the counting | `controls/capability/tested-efficacy.ts` (`testedEfficacy`), `control-validation/technique-test-results.ts` (`techniqueTestResultsOf`), `control-validation/repository.ts` (`countTechniqueTests`, `countScopeHosts`), `control-validation/service.ts` (`measureTechniqueTestResults`, `getTechniqueTestReadings`, `getControlTechniqueTestReadings`), `control-validation/technique-test-readings.ts` (`readTechniqueTests`, `readUncoveredTests`) |
 | step weights | `crq-indicators/engine/asset-scalars.ts` (`stepWeight`), read by `compileAttackRunLaw` with `countedExposure` (`attack-surfaces/entry-applicability.ts`) and `countedCriticality` (`supporting-assets/constants.ts`) |
 | tenant settings | `crq-indicator-settings/` (`unknownExposureCountsAs`, `unknownCriticalityCountsAs`, `phishingFailureRate`, `phishingFailureMeasuredOn`) |

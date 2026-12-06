@@ -41,6 +41,8 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
   const passed = formatNumber(control.passed);
   const untested = formatNumber(control.untested);
   const declared = coveragePercent(control.declaredCoverage);
+  const reach = coveragePercent(control.reach);
+  const beyondReach = 100 - reach;
   const tested = formatNumber(control.passed + control.failed);
   const declaredStrength = strengthLabel(control.declaredStrengthRung, named);
   const proven = strengthLabel(PROVEN_BY_A_PASS, named);
@@ -54,7 +56,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
     ? t`No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them.`
     : control.passed === 0
       ? t`Measured: none of the ${tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets (${untested}).`
-      : t`Measured: ${passed} of ${tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least ${proven} on those. The declared level and coverage count only for the untested assets (${untested}).`;
+      : t`Measured: ${passed} of ${tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least ${proven} on those. The declared level and coverage count for the untested assets (${untested}) and for the part of a passed asset its test does not reach.`;
   const declaredVersusMeasured = `${declaredLine} ${measuredLine}`;
   const { name } = control;
   return (
@@ -65,7 +67,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
           <MetricInfo
             title={t`Measured coverage`}
             what={t`The share of the supporting assets transmitting or storing this scenario's data that the control protects.`}
-            how={t`An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared.`}
+            how={t`An asset whose latest OpenAEV check passed counts as protected on the share of it the check reaches, and at the declared coverage on the rest. One whose check failed counts as not protected. An asset no check reached, or whose result is older than the validity of a test result, counts at the declared coverage, and as not protected when none is declared. What no test proves is drawn world by world at the declared coverage, so the range of the scenario's figures widens when fewer assets are tested.`}
             caveat={t`A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes.`}
           />
         </span>
@@ -88,7 +90,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
             <InfoField title={t({ message: 'Failed', context: 'assets whose post-quantum TLS check failed' })} value={formatNumber(control.failed)} />
             <InfoField title={t`Untested`} value={formatNumber(control.untested)} />
             <Text variant="content-compact" className="col-span-5 text-default-secondary">
-              <Trans>Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%.</Trans>
+              <Trans>Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%.</Trans>
             </Text>
             <Text variant="content-compact" className="col-span-5">{declaredVersusMeasured}</Text>
             <div className="col-span-5">
@@ -96,7 +98,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
             </div>
           </div>
         )}
-      {!absent && <MeasuredCarriersTable carriers={control.carriers} declaredCoverage={control.declaredCoverage} />}
+      {!absent && <MeasuredCarriersTable carriers={control.carriers} declaredCoverage={control.declaredCoverage} reach={control.reach} />}
       {!absent && levers !== undefined && (
         <MeasuredControlLevers
           levers={levers}

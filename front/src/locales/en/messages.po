@@ -1303,6 +1303,9 @@ msgstr "{probability} without the build work"
 msgid "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
 msgstr "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
 
+msgid "{proven}% by its OpenAEV test, the rest at {declared}%"
+msgstr "{proven}% by its OpenAEV test, the rest at {declared}%"
+
 #. js-lingui-explicit-id
 msgid "{range} employees"
 msgstr "{range} employees"
@@ -1328,6 +1331,9 @@ msgstr "{rateValue, plural, one {# object/s} other {# objects/s}}"
 #. js-lingui-explicit-id
 msgid "{ratio} the threshold"
 msgstr "{ratio} the threshold"
+
+msgid "{reach}%"
+msgstr "{reach}%"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
@@ -2053,8 +2059,14 @@ msgstr "A new version is available. This tab still runs the previous version. Re
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 
+msgid "A passed asset counts as protected on the {reach}% its test reaches, a failed one as not protected. The declared strength and coverage count for the rest of a passed asset, and for the assets no test reached or whose result is older than the validity of a test result."
+msgstr "A passed asset counts as protected on the {reach}% its test reaches, a failed one as not protected. The declared strength and coverage count for the rest of a passed asset, and for the assets no test reached or whose result is older than the validity of a test result."
+
 msgid "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
 msgstr "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
+
+msgid "A passing test counts for the {reach}% of an asset its check reaches, the rest of the asset at the declared coverage: the check sees the asset's TLS services, not its SSH or IKE flows. A failing asset counts as not protected, and an asset no test reached, or whose result is older than the validity of a test result, at the declared coverage."
+msgstr "A passing test counts for the {reach}% of an asset its check reaches, the rest of the asset at the declared coverage: the check sees the asset's TLS services, not its SSH or IKE flows. A failing asset counts as not protected, and an asset no test reached, or whose result is older than the validity of a test result, at the declared coverage."
 
 msgid "A passion to express a set of ideas, beliefs and values that may shape and drive harmful and illegal acts."
 msgstr "A passion to express a set of ideas, beliefs and values that may shape and drive harmful and illegal acts."
@@ -2154,9 +2166,6 @@ msgstr "A technique out of category stays visible but never counts in the tiles.
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
-
-msgid "A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached."
-msgstr "A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached."
 
 msgid "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
 msgstr "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
@@ -2712,8 +2721,8 @@ msgstr "An asset carrying the data whose exposure is unknown counts as your CRQ 
 msgid "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
 msgstr "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
 
-msgid "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
-msgstr "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
+msgid "An asset whose latest OpenAEV check passed counts as protected on the share of it the check reaches, and at the declared coverage on the rest. One whose check failed counts as not protected. An asset no check reached, or whose result is older than the validity of a test result, counts at the declared coverage, and as not protected when none is declared. What no test proves is drawn world by world at the declared coverage, so the range of the scenario's figures widens when fewer assets are tested."
+msgstr "An asset whose latest OpenAEV check passed counts as protected on the share of it the check reaches, and at the declared coverage on the rest. One whose check failed counts as not protected. An asset no check reached, or whose result is older than the validity of a test result, counts at the declared coverage, and as not protected when none is declared. What no test proves is drawn world by world at the declared coverage, so the range of the scenario's figures widens when fewer assets are tested."
 
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "An attempt is an attack carried out, whether it succeeds or not."
@@ -5997,6 +6006,10 @@ msgstr "Expected loss event frequency over the selected window"
 msgid "Expired"
 msgstr "Expired"
 
+msgctxt "post-quantum TLS check verdict"
+msgid "Expired (counts as untested)"
+msgstr "Expired (counts as untested)"
+
 msgid "Expires"
 msgstr "Expires"
 
@@ -8222,8 +8235,8 @@ msgstr "Measured over the assets mapped below. The choice of a subsidiary or of 
 msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
 msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
 
-msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count only for the untested assets ({untested})."
-msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count only for the untested assets ({untested})."
+msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count for the untested assets ({untested}) and for the part of a passed asset its test does not reach."
+msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count for the untested assets ({untested}) and for the part of a passed asset its test does not reach."
 
 msgid "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
 msgstr "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
@@ -10312,8 +10325,8 @@ msgstr "Our post-quantum TLS checks found that these endpoints you operate for u
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 
-msgid "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%."
-msgstr "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset as protected, a failed one as not, and an untested one at the declared coverage: {passed} passed + {declared}% declared on {untested} untested, over {assets}, is {percent}%."
+msgid "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%."
+msgstr "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%."
 
 msgid "out of 100"
 msgstr "out of 100"
@@ -10992,9 +11005,6 @@ msgstr "Protected asset families"
 msgid "Protected by"
 msgstr "Protected by"
 
-msgid "Protected, by its OpenAEV test"
-msgstr "Protected, by its OpenAEV test"
-
 msgid "Provider"
 msgstr "Provider"
 
@@ -11126,6 +11136,9 @@ msgstr "Re-simulate the scenarios first: closing freezes the figures as they sta
 
 msgid "Reach"
 msgstr "Reach"
+
+msgid "Reach of a pass"
+msgstr "Reach of a pass"
 
 msgid "reachability"
 msgstr "reachability"

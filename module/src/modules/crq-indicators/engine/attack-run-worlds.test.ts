@@ -250,7 +250,7 @@ describe('the efficacy of a control', () => {
 });
 
 describe('the coverage of a control measured on the scenario', () => {
-  const measured = { assets: 10, passed: 3, failed: 3 };
+  const measured = { assets: 10, passed: 3, failed: 3, reach: 1 };
 
   it('reads the tested assets at their verdict and the untested ones at the declared bucket', () => {
     const spec = controlWorldSpec(declaration('DIT-PQC', { coverageBucket: 'L2', measured }));
@@ -266,17 +266,74 @@ describe('the coverage of a control measured on the scenario', () => {
 
   it('reads other verdicts a target names, the untested assets still at the bucket', () => {
     const [control] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
-    expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L2', measured: { assets: 10, passed: 6, failed: 0 } }).preventEfficacy)
+    expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L2', measured: { assets: 10, passed: 6, failed: 0, reach: 1 } }).preventEfficacy)
       .toBeCloseTo(declaredStrength('L3') * 0.88, 12);
   });
 
   it('is absent when the scenario links no asset carrying its data', () => {
-    const [control] = worldsOf([declaration('DIT-PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0 } })]).controls;
+    const [control] = worldsOf([declaration('DIT-PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0, reach: 1 } })]).controls;
     expect(controlStateAt(control, DECLARED_LEVER).deployed).toBe(false);
   });
 
   it('leaves a control with no measurement at its declared coverage', () => {
     expect(controlWorldSpec(declaration('DIT', { coverageBucket: 'L2' })).coverage).toBe(coverageCoefficient('L2'));
+  });
+});
+
+describe('the unproven share of a measured control, drawn per world', () => {
+  const coverageInWorlds = (measured: AttackRunControlDeclaration['measured'], coverageBucket: AttackRunControlDeclaration['coverageBucket'] = 'L2', lever = DECLARED_LEVER) => {
+    const [control] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket, measured })]).controls;
+    return everyWorld((world) => controlStateAt(control, lever, world).preventEfficacy / declaredStrength('L3'));
+  };
+  const spread = (values: ReadonlyArray<number>): number => {
+    const sorted = [...values].sort((one, other) => one - other);
+    return sorted[Math.floor(0.9 * sorted.length)] - sorted[Math.floor(0.1 * sorted.length)];
+  };
+  const mean = (values: ReadonlyArray<number>): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  it('reads the mean coverage over the worlds, each world drawing its own', () => {
+    const measured = { assets: 10, passed: 3, failed: 2, reach: 0.8 };
+    const worlds = coverageInWorlds(measured);
+    expect(new Set(worlds).size).toBeGreaterThan(1);
+    expect(mean(worlds)).toBeCloseTo(controlWorldSpec(declaration('DIT-PQC', { coverageBucket: 'L2', measured })).coverage, 2);
+  });
+
+  it('widens the p10 to p90 range of the coverage as fewer assets are tested', () => {
+    const fewTested = spread(coverageInWorlds({ assets: 10, passed: 2, failed: 0, reach: 0.8 }));
+    const mostTested = spread(coverageInWorlds({ assets: 10, passed: 8, failed: 0, reach: 0.8 }));
+    expect(fewTested).toBeGreaterThan(mostTested);
+  });
+
+  it('draws nothing when no test reached an asset, reading the declared coverage in every world', () => {
+    const [control] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured: { assets: 10, passed: 0, failed: 0, reach: 0.8 } })]).controls;
+    expect(control.measuredDraw).toBeUndefined();
+    expect(new Set(everyWorld((world) => controlStateAt(control, DECLARED_LEVER, world).preventEfficacy)))
+      .toEqual(new Set([controlStateAt(controlWorldSpec(declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2' })), DECLARED_LEVER).preventEfficacy]));
+  });
+
+  it('never lowers a world\'s coverage when the coverage lever moves up', () => {
+    const measured = { assets: 10, passed: 3, failed: 2, reach: 0.8 };
+    const declared = coverageInWorlds(measured, 'L1');
+    const upgraded = coverageInWorlds(measured, 'L1', { strength: 'declared', coverage: 'upgraded' });
+    expect(upgraded.every((coverage, world) => coverage >= declared[world])).toBe(true);
+    expect(mean(upgraded)).toBeGreaterThan(mean(declared));
+  });
+
+  it('draws a fixed asset\'s unproven share in the worlds its baseline drew', () => {
+    const measured = { assets: 4, passed: 1, failed: 2, reach: 0.8 };
+    const fixed = { assets: 4, passed: 3, failed: 0, reach: 0.8 };
+    const [failing] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    const [passing] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured: fixed })]).controls;
+    expect(everyWorld((world) => targetStateAt(failing, { strengthRung: 'L3', coverageBucket: 'L2', measured: fixed }, world).preventEfficacy))
+      .toEqual(everyWorld((world) => controlStateAt(passing, DECLARED_LEVER, world).preventEfficacy));
+  });
+
+  it('keys its draw by the control, so another control moves none of it', () => {
+    const measured = { assets: 10, passed: 3, failed: 2, reach: 0.8 };
+    const alone = worldsOf([declaration('DIT-PQC', { measured })]).controls[0];
+    const crowded = worldsOf([declaration('EDR'), declaration('DIT-PQC', { measured })]).controls[1];
+    expect(crowded.measuredDraw?.untested).toEqual(alone.measuredDraw?.untested);
+    expect(crowded.measuredDraw?.beyondReach).toEqual(alone.measuredDraw?.beyondReach);
   });
 });
 
@@ -337,7 +394,7 @@ describe('a layer within its control', () => {
   });
 
   it('still counts a measured pass as protected when its control is declared absent', () => {
-    const measured = { assets: 4, passed: 1, failed: 1 };
+    const measured = { assets: 4, passed: 1, failed: 1, reach: 1 };
     expect(controlWorldSpec(layer({ measured, parent: parent('L0', 'L0') })).coverage).toBe(1 / 4);
     expect(controlWorldSpec(layer({ measured, parent: parent('L2', 'L1') })).coverage).toBe((1 + coverageCoefficient('L1') * 2) / 4);
     expect(controlWorldSpec(layer({ measured })).coverage).toBe((1 + 2) / 4);
