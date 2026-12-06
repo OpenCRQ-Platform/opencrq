@@ -1,7 +1,7 @@
 import type { OpenaevCheckName } from '../../openaev-connector/schema';
 import type { CoverageBucket, StrengthRung } from './constants';
-import { coverageCoefficient } from './constants';
 import { isWithinValidity } from '../../crq-indicator-settings/test-result-validity';
+import { coverageCoefficient } from './constants';
 
 /** What the injector contract of a `tls-pqc` inject names as its injector. */
 export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
