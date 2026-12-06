@@ -2062,6 +2062,9 @@ msgstr "A platform administrator enables OpenAEV for this tenant: set the variab
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 
+msgid "A provider covers suppliers of goods and service providers alike."
+msgstr "A provider covers suppliers of goods and service providers alike."
+
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "A restore time that has never been tested is not evidence. A blank is treated as tested."
 
@@ -2361,6 +2364,9 @@ msgstr "Actors"
 msgid "Add"
 msgstr "Add"
 
+msgid "Add “{input}”"
+msgstr "Add “{input}”"
+
 #. js-lingui-explicit-id
 msgid "Add ({count})"
 msgstr "Add ({count})"
@@ -2585,6 +2591,9 @@ msgstr "All owners"
 
 msgid "All platform families"
 msgstr "All platform families"
+
+msgid "All relationships"
+msgstr "All relationships"
 
 msgid "All results"
 msgstr "All results"
@@ -3858,6 +3867,9 @@ msgstr "Choose a plan, or create a new one."
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choose a primary asset to see the assets this rule links."
 
+msgid "Choose a relationship"
+msgstr "Choose a relationship"
+
 msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 msgstr "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 
@@ -4745,6 +4757,10 @@ msgstr "Cursor"
 msgid "Custom HTTP"
 msgstr "Custom HTTP"
 
+msgctxt "third-party relationship"
+msgid "Customer"
+msgstr "Customer"
+
 msgid "Customer base and B2C mix"
 msgstr "Customer base and B2C mix"
 
@@ -5355,6 +5371,9 @@ msgstr "e.g. AA:BB:CC:DD:EE:FF"
 
 msgid "e.g. CI/CD pipeline"
 msgstr "e.g. CI/CD pipeline"
+
+msgid "e.g. example.com"
+msgstr "e.g. example.com"
 
 msgid "e.g. FIN-03"
 msgstr "e.g. FIN-03"
@@ -9400,6 +9419,9 @@ msgstr "None."
 msgid "Nonexistent"
 msgstr "Nonexistent"
 
+msgid "Not a domain name: {names}"
+msgstr "Not a domain name: {names}"
+
 msgid "Not a typed figure: computed from the declared controls. Derived below."
 msgstr "Not a typed figure: computed from the declared controls. Derived below."
 
@@ -10379,6 +10401,10 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "partly reached"
 
+msgctxt "third-party relationship"
+msgid "Partner"
+msgstr "Partner"
+
 msgid "Passed"
 msgstr "Passed"
 
@@ -10867,6 +10893,10 @@ msgstr "Protected by"
 msgid "Protected, by its OpenAEV test"
 msgstr "Protected, by its OpenAEV test"
 
+msgid "Provider"
+msgstr "Provider"
+
+msgctxt "third-party relationship"
 msgid "Provider"
 msgstr "Provider"
 
@@ -12329,6 +12359,9 @@ msgstr "Select a month"
 msgid "Select a primary asset"
 msgstr "Select a primary asset"
 
+msgid "Select a relationship"
+msgstr "Select a relationship"
+
 msgid "Select a revenue band"
 msgstr "Select a revenue band"
 
@@ -13152,6 +13185,10 @@ msgstr "Submit"
 msgid "Subset"
 msgstr "Subset"
 
+msgctxt "third-party relationship"
+msgid "Subsidiary"
+msgstr "Subsidiary"
+
 msgid "Succeeded"
 msgstr "Succeeded"
 
@@ -13761,6 +13798,9 @@ msgstr "The desire to improve one's own financial status, e.g. through financial
 
 msgid "The distance between the two figures is what the chosen gain is worth. A large distance means the answer rests on a judgment call."
 msgstr "The distance between the two figures is what the chosen gain is worth. A large distance means the answer rests on a judgment call."
+
+msgid "The domain names the third party owns."
+msgstr "The domain names the third party owns."
 
 msgid "The effectiveness history could not be loaded."
 msgstr "The effectiveness history could not be loaded."
@@ -15234,6 +15274,9 @@ msgstr "Two runs of the same scenario over different estates answer two differen
 
 msgid "Type"
 msgstr "Type"
+
+msgid "Type a domain name"
+msgstr "Type a domain name"
 
 msgid "Type a search in the header to find risk scenarios, assets, threats, risk scopes and controls."
 msgstr "Type a search in the header to find risk scenarios, assets, threats, risk scopes and controls."
