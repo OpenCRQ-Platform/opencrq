@@ -35,6 +35,11 @@ export type XtmProduct = 'opencti' | 'openaev';
 /** Every product an object is looked up in: XTM One and the siblings. */
 export type CounterpartProduct = 'xtmone' | XtmProduct;
 export type CounterpartKind = 'ASSET' | 'ATTACK_PATTERN' | 'VULNERABILITY' | 'THREAT';
+/**
+ * What a hero's emblem stands for: a kind the products look up by key, or an organization, which
+ * OpenCTI alone holds and the cross-product contract has no lookup kind for.
+ */
+export type SurfaceKind = CounterpartKind | 'ORGANIZATION';
 export type XtmCounterpart = RouterOutputs['xtm']['counterparts']['counterparts'][number];
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- product names, never translated
@@ -53,9 +58,15 @@ export const XTM_PRODUCTS: ReadonlyArray<XtmProduct> = ['opencti', 'openaev'];
  * The emblems of one kind, in the order of the contract: XTM One first, then the siblings. XTM One's
  * inventory holds assets only.
  */
-export const emblemProducts = (kind: CounterpartKind): ReadonlyArray<CounterpartProduct> => (
-  kind === 'ASSET' ? ['xtmone', ...XTM_PRODUCTS] : XTM_PRODUCTS
-);
+export const emblemProducts = (kind: SurfaceKind): ReadonlyArray<CounterpartProduct> => {
+  switch (kind) {
+    case 'ASSET': return ['xtmone', ...XTM_PRODUCTS];
+    case 'ORGANIZATION': return ['opencti'];
+    case 'ATTACK_PATTERN':
+    case 'VULNERABILITY':
+    case 'THREAT': return XTM_PRODUCTS;
+  }
+};
 
 export const productName = (product: CounterpartProduct) => PRODUCT_NAMES[product];
 
@@ -171,12 +182,14 @@ const actionIn = (product: CounterpartProduct) => {
 };
 
 /** How an object of `kind` gets into `product`: the key the two products share. */
-export const howItGetsThere = (kind: CounterpartKind, product: CounterpartProduct) => {
+export const howItGetsThere = (kind: SurfaceKind, product: CounterpartProduct) => {
   const name = productName(product);
   if (product === 'xtmone') {
     return t`It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address.`;
   }
   switch (kind) {
+    case 'ORGANIZATION':
+      return t`It appears here once it is matched to an organization of ${name}.`;
     case 'ASSET':
       return t`It appears here once ${name} holds a machine with the same hostname.`;
     case 'VULNERABILITY':
@@ -344,7 +357,7 @@ const noAccessText = (issue: Exclude<ReaderAccessIssue, 'unavailable'>, name: st
     : t`${name} has no account for your email, so OpenCRQ cannot look this object up there as you. Ask an administrator of ${name} to create one.`
 );
 
-const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: CounterpartKind }> = ({ product, state, kind }) => {
+const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: SurfaceKind }> = ({ product, state, kind }) => {
   const name = productName(product);
   const labels = FACT_LABELS();
   let chip: ReactElement;
@@ -443,7 +456,7 @@ export const safeCounterpartUrl = (url: string | null | undefined): string | und
  * through it. Purple when at least one product holds the object, grey otherwise; nothing to show
  * draws no emblem.
  */
-export const XtmSurface: FunctionComponent<{ kind: CounterpartKind, sections: ReadonlyArray<XtmSurfaceSection> }> = ({ kind, sections }) => {
+export const XtmSurface: FunctionComponent<{ kind: SurfaceKind, sections: ReadonlyArray<XtmSurfaceSection> }> = ({ kind, sections }) => {
   const [open, setOpen] = useState(false);
   if (sections.length === 0) {
     return null;
@@ -515,6 +528,27 @@ export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind,
     }),
   }));
   return <XtmSurface kind={kind} sections={visibleSurfaceSections(sections, canManageSecurity)} />;
+};
+
+/**
+ * The hero slot of an object matched to an OpenCTI organization (a third party): the same emblem
+ * and surface as `XtmPivotEmblems`, OpenCTI found from the match, never looked up by key.
+ */
+export const XtmOrganizationEmblem: FunctionComponent<{ sourced: XtmCounterpart | undefined }> = ({ sourced }) => {
+  const connections = useXtmConnections();
+  const canManageSecurity = useHasManageSecurity();
+  const sections = emblemProducts('ORGANIZATION').map((product) => ({
+    product,
+    state: xtmEmblemState(product, {
+      connected: connections.data?.find((c) => c.product === product)?.connected ?? (connections.data ? false : undefined),
+      connectionsFailed: connections.isError,
+      sourced,
+      counterparts: [],
+      lookupFailed: false,
+      hasKey: false,
+    }),
+  }));
+  return <XtmSurface kind="ORGANIZATION" sections={visibleSurfaceSections(sections, canManageSecurity)} />;
 };
 
 /** List row: a 16 px product mark per counterpart found, a link to it; nothing otherwise. */
