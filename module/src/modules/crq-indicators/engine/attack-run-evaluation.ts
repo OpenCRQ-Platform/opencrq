@@ -5,7 +5,7 @@ import type { TestedResult } from '../../controls/capability/tested-efficacy';
 import type { DoorEstate, DoorPass, DoorWorld } from './attack-run-door';
 import type { AttackPathShares } from './attack-paths-mix';
 import type { PertRange } from './attack-run-worlds';
-import { lowestTestedEfficacy, testedEfficacy } from '../../controls/capability/tested-efficacy';
+import { auditedEfficacy, lowestTestedEfficacy } from '../../controls/capability/tested-efficacy';
 import { doorPassByTechnique, unknownFlawFloor } from './attack-run-door';
 import { PHISHING_CONSTANTS, phishingCampaignSize } from './attack-run-constants';
 import { phishingPass } from './attack-run-phishing';
@@ -220,9 +220,9 @@ const silenceOf = (efficacy: number): number => {
   return silence;
 };
 
-/** What a control lets through on a technique: the declaration's silence, unless OpenAEV tested it. */
-const testedSilence = (declaredSilence: number, declared: number, tested: TestedResult | undefined): number =>
-  (tested === undefined ? declaredSilence : silenceOf(testedEfficacy(declared, tested)));
+/** What a control lets through on a technique: the declaration's silence, unless OpenAEV tested it or a misconfiguration counts against it. */
+const testedSilence = (declaredSilence: number, declared: number, tested: TestedResult | undefined, misconfigured: TestedResult | undefined): number =>
+  (tested === undefined && misconfigured === undefined ? declaredSilence : silenceOf(auditedEfficacy(declared, tested, misconfigured)));
 
 /**
  * Multiplies (or divides back out) one control's let-through into every cell it acts on. A tested
@@ -248,14 +248,14 @@ const applyControl = (world: PreparedWorld, controlIndex: number, state: AttackR
     }
   }
   for (const technique of control.preventTechniques) {
-    const silence = testedSilence(prevent, state.preventEfficacy, control.testedPrevent.get(technique));
+    const silence = testedSilence(prevent, state.preventEfficacy, control.testedPrevent.get(technique), control.misconfigured);
     for (const family of control.familyIndexes) {
       const at = technique * familyCount + family;
       world.preventByFamily[at] = invert ? world.preventByFamily[at] / silence : world.preventByFamily[at] * silence;
     }
   }
   for (const technique of control.detectTechniques) {
-    const silence = testedSilence(detect, state.detectEfficacy, control.testedDetect.get(technique));
+    const silence = testedSilence(detect, state.detectEfficacy, control.testedDetect.get(technique), control.misconfigured);
     for (const family of control.familyIndexes) {
       const at = technique * familyCount + family;
       world.detectByFamily[at] = invert ? world.detectByFamily[at] / silence : world.detectByFamily[at] * silence;
@@ -525,8 +525,8 @@ const estateProduct = (scope: EvaluationScope, technique: number, familyMask: nu
     const control = law.controls[controlIndex];
     if (state.deployed && (control.familyMask & familyMask) !== 0) {
       product *= 1 - (detect
-        ? testedEfficacy(state.detectEfficacy, control.testedDetect.get(technique))
-        : testedEfficacy(state.preventEfficacy, control.testedPrevent.get(technique)));
+        ? auditedEfficacy(state.detectEfficacy, control.testedDetect.get(technique), control.misconfigured)
+        : auditedEfficacy(state.preventEfficacy, control.testedPrevent.get(technique), control.misconfigured));
     }
   }
   return product;
@@ -1339,7 +1339,7 @@ const decryptedShareOf = (world: PreparedWorld, shares: ReadonlyArray<CompiledDe
       }
       const state = world.controlStates[link.control];
       if (state.deployed && outlastsSensitivity(link.duration, loss, arrivalYear)) {
-        best = Math.max(best, state.preventEfficacy);
+        best = Math.max(best, auditedEfficacy(state.preventEfficacy, undefined, world.law.controls[link.control].misconfigured));
       }
     }
     readable *= 1 - best;

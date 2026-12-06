@@ -68,17 +68,17 @@ const scenarioRow = (id: string, name: string, overrides: Record<string, unknown
 
 const RECORDS = scenarioRow('00000000-0000-0000-0000-0000000000a1', 'Customer records harvested');
 
-const renderCard = (answer: unknown) => renderWithTrpc(<FixAssetGainsCard supportingAssetId={ASSET_ID} checkName="tls-pqc" />, {
+const renderCard = (answer: unknown) => renderWithTrpc(<FixAssetGainsCard supportingAssetId={ASSET_ID} checkName="tls-pqc" kind="no_hybrid_key_exchange" />, {
   answers: { 'crqIndicators.getFixAssetGains': answer },
 });
 
 describe('FixAssetGainsCard', () => {
-  it('should ask for the gains of the finding\'s asset under its check', async () => {
+  it('should ask for the gains of the finding\'s asset under its check and kind', async () => {
     const { calls } = renderCard([RECORDS]);
 
     await waitFor(() => expect(calls).toContainEqual(expect.objectContaining({
       path: 'crqIndicators.getFixAssetGains',
-      input: { supportingAssetId: ASSET_ID, checkName: 'tls-pqc' },
+      input: { supportingAssetId: ASSET_ID, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' },
     })));
   });
 
@@ -122,6 +122,20 @@ describe('FixAssetGainsCard', () => {
     expect(await screen.findByText('This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.')).toBeTruthy();
     expect(screen.getByText('Customer records harvested')).toBeTruthy();
     expect(screen.queryByText('Fix gain (share)')).toBeNull();
+    expect(screen.queryByText(/-\$/)).toBeNull();
+  });
+
+  it('should name the control a misconfiguration counts against when no check measures it, with no gain column', async () => {
+    renderCard([scenarioRow(RECORDS.id, RECORDS.name, { controlName: 'Internal Traffic Encryption', lever: { state: 'not-computed' }, gain: { state: 'not-measured' } })]);
+
+    expect(await screen.findByText(/This misconfiguration counts against Internal Traffic Encryption/)).toBeTruthy();
+    expect(screen.queryByText('Fix gain (share)')).toBeNull();
+  });
+
+  it('should say that a misconfiguration no rule counts changes no risk figure', async () => {
+    renderCard([scenarioRow(RECORDS.id, RECORDS.name, { controlName: null, lever: { state: 'not-computed' }, gain: { state: 'no-rule' } })]);
+
+    expect(await screen.findByText('No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure.')).toBeTruthy();
     expect(screen.queryByText(/-\$/)).toBeNull();
   });
 

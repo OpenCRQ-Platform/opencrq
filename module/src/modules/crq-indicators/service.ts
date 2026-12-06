@@ -88,6 +88,8 @@ import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
 import { withMeasuredCoverage } from './measured-controls';
+import { withMisconfigurations } from './misconfigured-controls';
+import { misconfigurationCountingOf } from './misconfiguration-counting';
 
 type CrqRepo = InferRepository<typeof crqIndicatorsRepository>;
 
@@ -1153,7 +1155,8 @@ export interface FixAssetScenarioGain {
   name: string,
   organizationId: string,
   aleMean: number | null,
-  controlName: string,
+  /** The control the misconfiguration's kind counts against, null when no rule counts it. */
+  controlName: string | null,
   /** The third party whose endpoint the asset is, its fix to make; null for the tenant's own asset. */
   thirdParty: { id: string, name: string } | null,
   /** The tenant's "fix every failing asset" lever, or the third party's "ask the third party" one. */
@@ -1307,7 +1310,7 @@ export interface ScenarioPriorityMisconfiguration {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
   port: number | null,
-  /** The control the check measures, null when it measures none. */
+  /** The control the misconfiguration's kind counts against, null when no rule counts it. */
   controlName: string | null,
   /** The asset's share of that control's "fix every failing asset" lever, `asset-passes` when the asset passes its check. */
   gain: FixAssetGain,
@@ -1640,14 +1643,17 @@ const runAttackRunEngine = async (
   }
   const categoryIds = [...new Set(applicablePairs.map((pair) => pair.categoryId))];
   const noReview: ReviewPricing = { baskets: [], differences: [], figures: [], exceedances: [] };
-  const [declaredControls, reviewPricing] = await Promise.all([
+  const [declaredControls, reviewPricing, misconfiguredAssets, estateAssets] = await Promise.all([
     repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId, { rendersUnusableBlocks: harvestTechniqueExternalIds === null }),
     priceBudgetReviews ? deps.budgetReviews.getBudgetReviewPricing(scenario.organizationId) : Promise.resolve(noReview),
+    repo.findMisconfiguredAssetCounts(tenantId, estate),
+    repo.findEstateAssetCountsByCategory(tenantId, estate),
   ]);
 
+  const auditedControls = withMisconfigurations(declaredControls, misconfiguredAssets, estateAssets);
   const controls = harvestTechniqueExternalIds === null
-    ? declaredControls
-    : await withMeasuredCoverage(declaredControls, (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading));
+    ? auditedControls
+    : await withMeasuredCoverage(auditedControls, (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading));
 
   const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
   const cvesByAnalysisId = new Map<string, Set<string>>();
@@ -1941,31 +1947,52 @@ export const crqIndicatorsService = defineService(
   },
 
   /**
-   * What fixing one asset a check failed is worth in each harvest now, decrypt later scenario whose
-   * data it carries: its share of the lever of the control the check measures, most valuable first.
-   * A third party's endpoint is the third party's to fix, so its share is of that third party's "ask the
-   * third party" lever, never of the tenant's own. Empty when the asset carries no such scenario's data.
+   * What fixing one misconfiguration of an asset is worth in each harvest now, decrypt later scenario
+   * whose data the asset carries, most valuable first: its share of the lever of the measured control
+   * its kind counts against. A third party's endpoint is the third party's to fix, so its share is of
+   * that third party's "ask the third party" lever, never of the tenant's own. A kind counting against a control
+   * no check measures, or against none, reads `not-measured` or `no-rule` in every scenario. Empty
+   * when the asset carries no such scenario's data.
    */
   getFixAssetGains: async (
-    { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName },
+    { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName, kind: MisconfigurationKind },
   ): Promise<Array<FixAssetScenarioGain>> => {
-    const scenarios = await repo.findHarvestScenariosCarriedByAssets([params.supportingAssetId]);
-    const measured = MEASURED_CONTROLS.filter((control) => control.checkName === params.checkName);
-    if (scenarios.length === 0 || measured.length === 0) {
+    const [scenarios, rules] = await Promise.all([
+      repo.findHarvestScenariosCarriedByAssets([params.supportingAssetId]),
+      repo.findMisconfigurationRuleTargets(),
+    ]);
+    if (scenarios.length === 0) {
       return [];
     }
-    const scenarioIds = scenarios.map((scenario) => scenario.id);
-    const [levers, latestRuns, endpointOf, passingByControl] = await Promise.all([
-      measuredLeversOf(repo, scenarioIds, measured.map((control) => control.capabilityExternalId)),
-      repo.findLatestRunsByScenarioIds(scenarioIds),
+    const counting = misconfigurationCountingOf(rules, params.checkName, params.kind);
+    const [latestRuns, endpointOf] = await Promise.all([
+      repo.findLatestRunsByScenarioIds(scenarios.map((scenario) => scenario.id)),
       repo.findThirdPartiesOfEndpoints([params.supportingAssetId]),
-      Promise.all(measured.map(async (control) =>
-        [control.capabilityExternalId, (await repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], control)).at(0)?.counted?.verdict === 'passed'] as const)),
     ]);
-    const assetPassesFor = new Map(passingByControl);
-    const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
     const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
     const thirdParty = endpointOf.at(0);
+    const thirdPartyOf = thirdParty === undefined ? null : { id: thirdParty.thirdPartyId, name: thirdParty.thirdPartyName };
+    if (counting.state !== 'measured') {
+      return scenarios.map((scenario): FixAssetScenarioGain => ({
+        id: scenario.id,
+        name: scenario.name,
+        organizationId: scenario.organizationId,
+        aleMean: aleByScenarioId.get(scenario.id) ?? null,
+        controlName: counting.state === 'not-measured' ? counting.controlName : null,
+        thirdParty: thirdPartyOf,
+        lever: { state: 'not-computed' },
+        gain: { state: counting.state },
+        computedAt: null,
+        olderThanHeadline: false,
+      })).sort((one, other) => one.name.localeCompare(other.name));
+    }
+    const reading = { capabilityExternalId: counting.capabilityExternalId, checkName: params.checkName };
+    const [levers, verdicts] = await Promise.all([
+      measuredLeversOf(repo, scenarios.map((scenario) => scenario.id), [counting.capabilityExternalId]),
+      repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], reading),
+    ]);
+    const assetPasses = verdicts.at(0)?.counted?.verdict === 'passed';
+    const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
     return levers.flatMap((entry): Array<FixAssetScenarioGain> => {
       const scenario = scenarioById.get(entry.riskScenarioId);
       const lever = thirdParty === undefined ? entry.lever : thirdPartyLeverOf(entry, thirdParty.thirdPartyId);
@@ -1975,9 +2002,9 @@ export const crqIndicatorsService = defineService(
         organizationId: scenario.organizationId,
         aleMean: aleByScenarioId.get(scenario.id) ?? null,
         controlName: entry.controlName,
-        thirdParty: thirdParty === undefined ? null : { id: thirdParty.thirdPartyId, name: thirdParty.thirdPartyName },
+        thirdParty: thirdPartyOf,
         lever,
-        gain: fixAssetShare(lever, assetPassesFor.get(entry.capabilityExternalId) ?? false),
+        gain: fixAssetShare(lever, assetPasses),
         computedAt: entry.computedAt,
         olderThanHeadline: entry.olderThanHeadline,
       }];
@@ -2119,14 +2146,15 @@ export const crqIndicatorsService = defineService(
     if (scenario === 'unreadable' || scenario === 'other-outcome') {
       return null;
     }
-    const [carrierFindings, levers, carriersByCheck] = await Promise.all([
+    const [carrierFindings, levers, carriersByCheck, rules] = await Promise.all([
       repo.findScenarioCarrierMisconfigurations(riskScenarioId),
       measuredLeversOf(repo, [riskScenarioId]),
       Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
         ({ capabilityExternalId, checkName, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }) }))),
+      repo.findMisconfigurationRuleTargets(),
     ]);
-    const passingByCheck = new Map<string, Set<string>>(carriersByCheck.map(({ checkName, carriers }) =>
-      [checkName, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
+    const passingByControl = new Map<string, Set<string>>(carriersByCheck.map(({ capabilityExternalId, carriers }) =>
+      [capabilityExternalId, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
     const endpoints = await repo.findThirdPartiesOfEndpoints([...new Set([
       ...carrierFindings.map((finding) => finding.supportingAssetId),
       ...carriersByCheck.flatMap(({ carriers }) => carriers.map((carrier) => carrier.supportingAssetId)),
@@ -2140,10 +2168,7 @@ export const crqIndicatorsService = defineService(
     ]);
     const carriedByAssetId = Map.groupBy(carried, (row) => row.supportingAssetId);
     const scenarioCountByAssetId = new Map(scenarioCounts.map((row) => [row.supportingAssetId, row.scenarios]));
-    const leverByCheck = new Map(levers.flatMap((entry) => {
-      const checkName = measuredCheckOf(entry.capabilityExternalId);
-      return checkName === null ? [] : [[checkName, entry] as const];
-    }));
+    const leverByControl = new Map(levers.map((entry) => [entry.capabilityExternalId, entry]));
     const thirdPartiesByAssetId = Map.groupBy(endpoints, (endpoint) => endpoint.supportingAssetId);
     const thirdPartyFixes = carriersByCheck.flatMap(({ capabilityExternalId, carriers }): Array<ScenarioThirdPartyFix> => {
       const entry = levers.find((lever) => lever.capabilityExternalId === capabilityExternalId);
@@ -2168,12 +2193,18 @@ export const crqIndicatorsService = defineService(
     return {
       aleMean: levers.at(0)?.aleMean ?? null,
       findings: findings.map((finding): ScenarioPriorityMisconfiguration => {
-        const lever = leverByCheck.get(finding.check);
+        const dataValue = carriedDataValueOf(carriedByAssetId.get(finding.supportingAssetId) ?? [], scenarioCountByAssetId.get(finding.supportingAssetId) ?? 0);
+        const counting = misconfigurationCountingOf(rules, finding.check, finding.kind);
+        if (counting.state !== 'measured') {
+          const controlName = counting.state === 'not-measured' ? counting.controlName : null;
+          return { ...finding, controlName, gain: { state: counting.state }, dataValue, computedAt: null, olderThanHeadline: false };
+        }
+        const lever = leverByControl.get(counting.capabilityExternalId);
         return {
           ...finding,
-          controlName: lever?.controlName ?? null,
-          gain: fixAssetShare(lever?.lever ?? { state: 'not-computed' }, passingByCheck.get(finding.check)?.has(finding.supportingAssetId) === true),
-          dataValue: carriedDataValueOf(carriedByAssetId.get(finding.supportingAssetId) ?? [], scenarioCountByAssetId.get(finding.supportingAssetId) ?? 0),
+          controlName: lever?.controlName ?? counting.controlName,
+          gain: fixAssetShare(lever?.lever ?? { state: 'not-computed' }, passingByControl.get(counting.capabilityExternalId)?.has(finding.supportingAssetId) === true),
+          dataValue,
           computedAt: lever?.computedAt ?? null,
           olderThanHeadline: lever?.olderThanHeadline ?? false,
         };
