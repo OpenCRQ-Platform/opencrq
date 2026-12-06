@@ -11,16 +11,15 @@ const TAB_ROUTES = {
 
 /** Links to the pages' former address keep working for one release. */
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/suppliers/$')({
-  beforeLoad: ({ params: { _splat, tenantId, organizationId } }) => {
+  loader: ({ params: { _splat, tenantId, organizationId } }) => {
     const { thirdPartyId, tab } = formerThirdPartyAddress(_splat);
     if (thirdPartyId === null) {
-      throw redirect({ to: '/$tenantId/{-$organizationId}/third-parties', params: { tenantId, organizationId }, search: true, replace: true });
+      throw redirect({ to: '/$tenantId/{-$organizationId}/third-parties', params: { tenantId, organizationId }, search: true });
     }
     throw redirect({
       to: tab === null ? '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId' : TAB_ROUTES[tab],
       params: { tenantId, organizationId, thirdPartyId },
       search: true,
-      replace: true,
     });
   },
 });
