@@ -615,6 +615,9 @@ msgstr "{count, plural, one {# medium} other {# medium}}"
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# member} other {# members}}"
 
+msgid "{count, plural, one {# other driver} other {# other drivers}}"
+msgstr "{count, plural, one {# other driver} other {# other drivers}}"
+
 msgid "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 msgstr "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 
@@ -9950,6 +9953,9 @@ msgstr "Occupancy over the last 6 months"
 msgid "of {total} findings"
 msgstr "of {total} findings"
 
+msgid "Of strong relevance"
+msgstr "Of strong relevance"
+
 msgid "of which {buildSpent} build, {runSpent} run"
 msgstr "of which {buildSpent} build, {runSpent} run"
 
@@ -11834,6 +11840,9 @@ msgstr "Resync with connectors"
 msgid "Retained estimate"
 msgstr "Retained estimate"
 
+msgid "Retained threats"
+msgstr "Retained threats"
+
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Retrieval pipeline that feeds documents to an LLM"
 
@@ -12602,6 +12611,9 @@ msgstr "See assessments"
 
 msgid "See it in the threat event frequency"
 msgstr "See it in the threat event frequency"
+
+msgid "See the {setInLabel} tab"
+msgstr "See the {setInLabel} tab"
 
 msgid "See the documentation"
 msgstr "See the documentation"

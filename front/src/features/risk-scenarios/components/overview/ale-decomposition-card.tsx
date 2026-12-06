@@ -1,20 +1,22 @@
 import { Button, Icon, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { ChangeTab } from '@app/module/client';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, linkOptions } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PeriodWindowId } from '../../../../components/shared';
-import type { AleDecomposition, FactorReading, RunTimeline, TimeAxis } from './ale-decomposition-utils';
+import type { RelevantThreatCounts } from '../../relevant-threat-counts-utils';
+import type { AleDecomposition, FactorReading, LossDriverBreakdown, OutcomeShare, RunOutcome, RunTimeline, TimeAxis } from './ale-decomposition-utils';
 import { directionBetween, Lifeline, LIFELINE_TONE_CLASS, PeriodSelect } from '../../../../components/shared';
 import { useDelayedFlag } from '../../../../hooks';
-import { cn, formatDate, formatDollar, formatDollarChange, formatSignedNumber } from '../../../../utils';
+import { cn, formatDate, formatDollar, formatDollarChange, formatFractionAsPercent, formatNumber, formatSignedNumber } from '../../../../utils';
 import { EMPTY_VALUE } from '../../../../utils/empty-value';
 import {
   buildAleDecomposition,
   DEFENCES_DIGITS,
   formatDefences,
   formatThreat,
+  outcomeSharesOf,
   pointsLabel,
   printedChange,
   THREAT_DIGITS,
@@ -24,6 +26,7 @@ import { NoDataOverlay } from './no-data-overlay';
 interface AleDecompositionCardProps {
   /** Undefined while loading. */
   timeline: RunTimeline | undefined,
+  compositions: FactorCompositions,
   unavailable: boolean,
   /** The curves on screen belong to the previously selected period, the new ones are on their way. */
   pending: boolean,
@@ -116,7 +119,100 @@ const Curve: FunctionComponent<CurveProps> = ({ series, axis, ariaLabel, formatV
   );
 };
 
-interface FactorPaperProps {
+export interface FactorCompositions {
+  /** Undefined while loading, null when it could not be read. */
+  threats: RelevantThreatCounts | null | undefined,
+  /** Undefined while loading, null when no estimate is complete or they could not be read. */
+  lossDrivers: LossDriverBreakdown | null | undefined,
+}
+
+interface CompositionLine {
+  key: string,
+  label: ReactNode,
+  value: string,
+}
+
+type FactorTab = 'threat' | 'controls' | 'financial-impact';
+
+const tabLink = (tab: FactorTab) => linkOptions({
+  from: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId',
+  to: tab,
+});
+
+const tabLabel = (tab: FactorTab): string => {
+  switch (tab) {
+    case 'threat': return t`Threat`;
+    case 'controls': return t`Controls`;
+    case 'financial-impact': return t`Financial Impact`;
+  }
+};
+
+const outcomeLabel = (outcome: RunOutcome): ReactNode => {
+  switch (outcome) {
+    case 'impactUndetected': return <Trans>Impact, unnoticed</Trans>;
+    case 'impactDetected': return <Trans>Impact, noticed</Trans>;
+    case 'evicted': return <Trans>Evicted in time</Trans>;
+    case 'blocked': return <Trans>Blocked before the objective</Trans>;
+  }
+};
+
+const threatLines = (counts: RelevantThreatCounts | null | undefined): Array<CompositionLine> | null | undefined => (
+  counts == null ? counts : [
+    { key: 'retained', label: <Trans>Retained threats</Trans>, value: formatNumber(counts.retained) },
+    { key: 'strong', label: <Trans>Of strong relevance</Trans>, value: formatNumber(counts.strong) },
+  ]
+);
+
+const outcomeLines = (shares: Array<OutcomeShare> | null): Array<CompositionLine> | null => (
+  shares === null ? null : shares.map(({ outcome, share }) => ({
+    key: outcome,
+    label: outcomeLabel(outcome),
+    value: formatFractionAsPercent(share, OUTCOME_DIGITS),
+  }))
+);
+
+const lossDriverLines = (breakdown: LossDriverBreakdown | null | undefined): Array<CompositionLine> | null | undefined => {
+  if (breakdown == null) {
+    return breakdown;
+  }
+  const lines: Array<CompositionLine> = breakdown.heaviest.map((driver) => ({ key: driver.id, label: driver.name, value: formatDollar(driver.expectedCost) }));
+  if (breakdown.others !== null) {
+    const { count, total } = breakdown.others;
+    lines.push({ key: 'others', label: plural(count, { one: '# other driver', other: '# other drivers' }), value: formatDollar(total) });
+  }
+  return lines;
+};
+
+const OUTCOME_DIGITS = 1;
+
+const FACTOR_HEADER_CLASS = 'row-span-3 grid grid-rows-subgrid gap-2 bg-[var(--bg-elevation-default-layer-3)] px-4 pt-4 pb-3';
+
+/** Undefined lines draw their placeholder, null the empty value. */
+const Composition: FunctionComponent<{ lines: Array<CompositionLine> | null | undefined }> = ({ lines }) => {
+  if (lines === undefined) {
+    return (
+      <div className="flex flex-col gap-2 px-4 py-3">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    );
+  }
+  if (lines === null) {
+    return <Text variant="content-compact" className="px-4 py-3 text-default-secondary">{EMPTY_VALUE}</Text>;
+  }
+  return (
+    <dl className="flex flex-col gap-1.5 px-4 py-3">
+      {lines.map(({ key, label, value }) => (
+        <div key={key} className="flex items-baseline justify-between gap-2">
+          <Text as="dt" variant="content-compact" className="min-w-0 truncate text-default-secondary">{label}</Text>
+          <Text as="dd" variant="content-compact-bold" className="shrink-0">{value}</Text>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+interface FactorCardProps {
   tab: ChangeTab,
   explainChanges: boolean,
   title: ReactNode,
@@ -128,21 +224,53 @@ interface FactorPaperProps {
   ariaLabel: CurveLabel,
   formatValue: (value: number) => string,
   pending: boolean,
+  composition: Array<CompositionLine> | null | undefined,
+  setIn: FactorTab,
 }
 
-const FactorPaper: FunctionComponent<FactorPaperProps> = ({ tab, explainChanges, title, displayValue, reading, axis, shownChange, changeLabel, ariaLabel, formatValue, pending }) => (
-  <ChangesEntry tab={tab} enabled={explainChanges} className="flex [&>*]:flex-1 [&>*]:hover:border-filigran-brand-primary/60">
-    <Paper elevation={2} className="flex flex-col gap-2">
-      <Text as="span" variant="title-xs">{title}</Text>
+/**
+ * Spans the five rows the three factors share, so their titles, values, curves, bodies and footers
+ * line up whatever each one holds.
+ */
+const FactorCard: FunctionComponent<FactorCardProps> = ({ tab, explainChanges, title, displayValue, reading, axis, shownChange, changeLabel, ariaLabel, formatValue, pending, composition, setIn }) => {
+  const header = (
+    <>
+      <Text as="span" variant="title-xs" className="self-end">{title}</Text>
       <div className="flex items-baseline gap-2">
         <Text as="span" variant="title-sm">{reading.value === null ? EMPTY_VALUE : displayValue}</Text>
         {changeLabel !== null && (
           <Text as="span" variant="content-compact-medium" className={cn(changeTone(reading.value, shownChange))}>{changeLabel}</Text>
         )}
       </div>
-      {axis !== null && <Curve series={reading.series} axis={axis} ariaLabel={ariaLabel} formatValue={formatValue} pending={pending} />}
+      <div>
+        {axis !== null && <Curve series={reading.series} axis={axis} ariaLabel={ariaLabel} formatValue={formatValue} pending={pending} />}
+      </div>
+    </>
+  );
+  const setInLabel = tabLabel(setIn);
+  return (
+    <Paper elevation={2} padding={0} className="row-span-5 grid grid-rows-subgrid gap-0 overflow-hidden">
+      {explainChanges
+        ? (
+            <Link {...changesLink(tab)} className={cn(FACTOR_HEADER_CLASS, 'hover:bg-[var(--bg-elevation-hover-layer-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ring-focus')}>
+              {header}
+            </Link>
+          )
+        : <div className={FACTOR_HEADER_CLASS}>{header}</div>}
+      <Composition lines={composition} />
+      <Link
+        {...tabLink(setIn)}
+        className="flex items-center justify-between gap-2 bg-[var(--bg-elevation-default-layer-1)] px-4 py-2.5 text-filigran-brand-primary hover:bg-[var(--bg-elevation-hover-layer-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ring-focus"
+      >
+        <Text as="span" variant="content-compact-medium">{t`See the ${setInLabel} tab`}</Text>
+        <Icon name="chevron-right" size={16} />
+      </Link>
     </Paper>
-  </ChangesEntry>
+  );
+};
+
+const Times: FunctionComponent = () => (
+  <Text as="div" variant="title-md" className="row-span-5 flex items-center justify-center text-default-secondary" aria-hidden>×</Text>
 );
 
 const LoadingCard: FunctionComponent = () => (
@@ -158,17 +286,17 @@ const LoadingCard: FunctionComponent = () => (
       </div>
       <Skeleton className="h-24 w-full" />
       <div className="grid grid-cols-[1fr_32px_1fr_32px_1fr] gap-2">
-        <Skeleton className="h-32" />
+        <Skeleton className="h-64" />
         <div />
-        <Skeleton className="h-32" />
+        <Skeleton className="h-64" />
         <div />
-        <Skeleton className="h-32" />
+        <Skeleton className="h-64" />
       </div>
     </SkeletonGroup>
   </Paper>
 );
 
-export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> = ({ timeline, unavailable, pending, windowId, onWindowChange, notice }) => {
+export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> = ({ timeline, compositions, unavailable, pending, windowId, onWindowChange, notice }) => {
   const showPending = useDelayedFlag(pending, { delay: PENDING_DELAY_MS, minDuration: PENDING_MIN_DURATION_MS });
   if (timeline === undefined) {
     return <LoadingCard />;
@@ -229,8 +357,8 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
           <Curve series={loss.series} axis={axis} ariaLabel={lossCurveLabel} formatValue={formatDollar} pending={showPending} className="h-24" />
         )}
 
-        <div className="grid grid-cols-[1fr_32px_1fr_32px_1fr] items-stretch">
-          <FactorPaper
+        <div className="grid grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)_32px_minmax(0,1fr)]">
+          <FactorCard
             tab="tef"
             explainChanges={opensChanges}
             title={<Trans>Threat event frequency (TEF)</Trans>}
@@ -242,9 +370,11 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             ariaLabel={threatCurveLabel}
             formatValue={formatThreat}
             pending={showPending}
+            composition={threatLines(compositions.threats)}
+            setIn="threat"
           />
-          <Text as="div" variant="title-md" className="flex items-center justify-center text-default-secondary">×</Text>
-          <FactorPaper
+          <Times />
+          <FactorCard
             tab="susceptibility"
             explainChanges={opensChanges}
             title={<Trans>Effective susceptibility</Trans>}
@@ -256,9 +386,11 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             ariaLabel={defencesCurveLabel}
             formatValue={formatDefences}
             pending={showPending}
+            composition={outcomeLines(outcomeSharesOf(timeline.latest[0]))}
+            setIn="controls"
           />
-          <Text as="div" variant="title-md" className="flex items-center justify-center text-default-secondary">×</Text>
-          <FactorPaper
+          <Times />
+          <FactorCard
             tab="magnitude"
             explainChanges={opensChanges}
             title={<Trans>Loss magnitude (LM)</Trans>}
@@ -270,6 +402,8 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             ariaLabel={businessCurveLabel}
             formatValue={formatDollar}
             pending={showPending}
+            composition={lossDriverLines(compositions.lossDrivers)}
+            setIn="financial-impact"
           />
         </div>
       </Paper>

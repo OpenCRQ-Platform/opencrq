@@ -9,7 +9,7 @@ export type DecompositionRun = Pick<CrqRun,
   | 'createdAt'
   | 'aleMean' | 'aleP10' | 'aleP90'
   | 'tefMin' | 'tefLikely' | 'tefMax'
-  | 'outcomeEvicted' | 'outcomeImpactDetected' | 'outcomeImpactUndetected'
+  | 'outcomeBlocked' | 'outcomeEvicted' | 'outcomeImpactDetected' | 'outcomeImpactUndetected'
   | 'magnitudeMean'
 >;
 
@@ -151,3 +151,68 @@ export const formatThreat = (value: number): string => formatFixed(value, THREAT
 export const formatDefences = (percentPoints: number): string => formatPointsAsPercent(percentPoints, DEFENCES_DIGITS);
 
 export const pointsLabel = (signedPoints: string): string => t`${signedPoints} pts`;
+
+export type RunOutcome = 'impactUndetected' | 'impactDetected' | 'evicted' | 'blocked';
+
+export interface OutcomeShare {
+  outcome: RunOutcome,
+  /** A fraction of the attacks, the four summing to one. */
+  share: number,
+}
+
+/** The run's four outcomes, costliest first; null without a run or when it misses one of them. */
+export const outcomeSharesOf = (run: DecompositionRun | undefined): Array<OutcomeShare> | null => {
+  if (run === undefined) {
+    return null;
+  }
+  const shares: Array<[RunOutcome, number | null]> = [
+    ['impactUndetected', run.outcomeImpactUndetected],
+    ['impactDetected', run.outcomeImpactDetected],
+    ['evicted', run.outcomeEvicted],
+    ['blocked', run.outcomeBlocked],
+  ];
+  const known = shares.flatMap(([outcome, share]) => (share === null ? [] : [{ outcome, share }]));
+  return known.length === shares.length ? known : null;
+};
+
+export interface PricedLossEstimate {
+  minValue: number | null,
+  likelyValue: number | null,
+  maxValue: number | null,
+  lossDriver: { id: string, name: string },
+}
+
+export interface LossDriverCost {
+  id: string,
+  name: string,
+  /** The PERT mean of the driver's estimate, per attack that lands. */
+  expectedCost: number,
+}
+
+export interface LossDriverBreakdown {
+  heaviest: Array<LossDriverCost>,
+  others: { count: number, total: number } | null,
+}
+
+export const HEAVIEST_LOSS_DRIVERS_SHOWN = 2;
+
+export const expectedCostOf = ({ minValue, likelyValue, maxValue }: PricedLossEstimate): number | null =>
+  (minValue === null || likelyValue === null || maxValue === null ? null : computePert(minValue, likelyValue, maxValue));
+
+/** The drivers of largest expected cost by name, the rest summed; null when no estimate is complete. */
+export const breakDownLossDrivers = (estimates: ReadonlyArray<PricedLossEstimate>): LossDriverBreakdown | null => {
+  const costs = estimates
+    .flatMap((estimate) => {
+      const expectedCost = expectedCostOf(estimate);
+      return expectedCost === null ? [] : [{ id: estimate.lossDriver.id, name: estimate.lossDriver.name, expectedCost }];
+    })
+    .sort((a, b) => b.expectedCost - a.expectedCost || a.name.localeCompare(b.name));
+  if (costs.length === 0) {
+    return null;
+  }
+  const rest = costs.slice(HEAVIEST_LOSS_DRIVERS_SHOWN);
+  return {
+    heaviest: costs.slice(0, HEAVIEST_LOSS_DRIVERS_SHOWN),
+    others: rest.length === 0 ? null : { count: rest.length, total: rest.reduce((sum, driver) => sum + driver.expectedCost, 0) },
+  };
+};
