@@ -234,14 +234,13 @@ export const controlPointsService = defineService(
   listMeasurementRulesWithMatches: async ({ repo }): Promise<Array<MeasurementRuleRow & { matchCount: number }>> => {
     const rules = await repo.listMeasurementRules();
     const findings = new Map((await repo.countApplicableMisconfigurations()).map((row) => [misconfigurationKey(row.check, row.kind), row.findings]));
-    const rows: Array<MeasurementRuleRow & { matchCount: number }> = [];
-    for (const rule of rules) {
-      const matchCount = rule.type === 'openaev_scenario'
-        ? (await repo.findMeasurementRuleMatchIds(rule)).length
-        : findings.get(misconfigurationKey(rule.misconfigurationCheck ?? '', rule.misconfigurationKind ?? '')) ?? 0;
-      rows.push({ ...rule, matchCount });
-    }
-    return rows;
+    const scenarios = await repo.countMeasurementRuleMatches(rules.filter((rule) => rule.type === 'openaev_scenario'));
+    return rules.map((rule) => ({
+      ...rule,
+      matchCount: rule.type === 'openaev_scenario'
+        ? scenarios.get(rule.id) ?? 0
+        : findings.get(misconfigurationKey(rule.misconfigurationCheck ?? '', rule.misconfigurationKind ?? '')) ?? 0,
+    }));
   },
 
   /**

@@ -276,6 +276,20 @@ export const controlPointsRepository = defineRepository({
       .orderBy(...orderByFolded(points.nameFolded, points.name, false), asc(points.id));
   },
 
+  /** Per rule, the OpenAEV scenarios its conditions match, gone ones included, in one pass over the scenarios. */
+  countMeasurementRuleMatches: async ({ db, views }, rules: ReadonlyArray<MeasurementRuleConditions & { id: string }>): Promise<Map<string, number>> => {
+    if (rules.length === 0) {
+      return new Map();
+    }
+    const points = views.openaevControlPoints;
+    const columns = Object.fromEntries(rules.map((rule, index) => [
+      `rule${index}`,
+      sql<number>`count(*) filter (where ${and(...ruleMatchConditions(points, rule))})`.mapWith(Number),
+    ]));
+    const [row] = await db.select(columns).from(points);
+    return new Map(rules.map((rule, index) => [rule.id, row?.[`rule${index}`] ?? 0]));
+  },
+
   /** Per source and kind, the misconfiguration findings still applicable. */
   countApplicableMisconfigurations: async ({ db, views }) => {
     const evidence = views.assetEvidence;

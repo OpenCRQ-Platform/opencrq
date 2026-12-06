@@ -209,6 +209,11 @@ describe('getScopeNavigationNodes', () => {
     expect(groupEntries('settings', { hasManageSecurity: false })).toEqual(['settings-parameters', 'settings-file-storage', 'settings-taxonomies', 'settings-engine']);
   });
 
+  it('keeps Settings > Security and Jobs, and offers Engine, to a platform administrator with no tenant capability', () => {
+    expect(groupEntries('settings', { hasManageSecurity: false, hasPlatformAccess: true }))
+      .toEqual(['settings-parameters', 'settings-file-storage', 'settings-security', 'settings-taxonomies', 'settings-engine', 'settings-jobs']);
+  });
+
   it('offers Settings > Engine to a tenant security manager', () => {
     expect(groupEntries('settings', { hasManageSecurity: true })).toContain('settings-engine');
   });

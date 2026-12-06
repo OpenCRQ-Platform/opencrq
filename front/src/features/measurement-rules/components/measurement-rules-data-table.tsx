@@ -119,7 +119,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       cell: ({ row }): ReactElement => {
         const ruleName = row.original.name;
         return (
-          // A click on the row opens the editor.
+          // The switch's click would otherwise bubble to the row and open the editor.
           <div onClick={(event) => event.stopPropagation()}>
             <Switch
               checked={row.original.enabled}
