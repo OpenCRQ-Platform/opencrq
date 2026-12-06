@@ -7405,6 +7405,38 @@
       "input": null
     },
     {
+      "path": "measurementRules.getMisconfigurationTargets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "kind"
+        ]
+      }
+    },
+    {
       "path": "measurementRules.listMeasurementRules",
       "type": "query",
       "input": null
