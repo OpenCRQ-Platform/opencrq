@@ -21,6 +21,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => navigate,
 }));
 
+vi.mock('./complete-control-asset-drawer', () => ({
+  CompleteControlAssetDrawer: ({ asset }: { asset: { name: string, toComplete: { action: string } } | null }) =>
+    (asset === null ? null : <div data-testid="completing">{`${asset.toComplete.action} ${asset.name}`}</div>),
+}));
+
 vi.mock('../hooks/use-capability-validation', () => ({
   useOpenaevConnector: () => ({ isConfigured: true, url: 'https://openaev.example.com' }),
 }));
@@ -82,6 +87,7 @@ const FAILING = {
   ],
   scenarios: [{ id: 'scenario-a', name: 'Customer records harvest', organizationId: 'org-1' }],
   openaevEndpoint: { assetId: 'oaev-asset-1', openaevTenantId: 'oa-tenant' },
+  toComplete: null,
 };
 
 const ONE_OFF = {
@@ -93,9 +99,12 @@ const ONE_OFF = {
   misconfigurations: [],
   scenarios: [],
   openaevEndpoint: null,
+  toComplete: { action: 'link' },
 };
 
-const UNTESTED = { ...ONE_OFF, supportingAssetId: '00000000-0000-7000-8000-000000000003', name: 'vault', verdict: 'untested', test: null };
+const UNTESTED = {
+  ...ONE_OFF, supportingAssetId: '00000000-0000-7000-8000-000000000003', name: 'vault', verdict: 'untested', test: null, toComplete: { action: 'exposure' },
+};
 
 const renderAssets = (assets: Array<unknown> = [FAILING, ONE_OFF, UNTESTED]) => renderWithTrpc(
   <ControlAssets capabilityId="00000000-0000-7000-8000-0000000000c1" />,
@@ -112,7 +121,27 @@ describe('ControlAssets', () => {
 
     await screen.findAllByTestId('row');
     const filters = screen.getByRole('group', { name: 'Filter by verdict' });
-    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All3', 'Failed1', 'Untested1', 'Expired0', 'Passed1']);
+    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All3', 'Failed1', 'Untested1', 'Expired0', 'Passed1', 'To complete2']);
+  });
+
+  it('keeps, to complete, the assets missing something, each with the one action that brings it in', async () => {
+    search = { verdict: 'to_complete' };
+    renderAssets();
+
+    const [oneOff, untested] = await screen.findAllByTestId('row');
+    expect(screen.getAllByTestId('row')).toHaveLength(2);
+    expect(oneOff.querySelector('[data-column="toComplete"]')?.textContent).toBe('Link to the data');
+    expect(untested.querySelector('[data-column="toComplete"]')?.textContent).toBe('Set the exposure');
+  });
+
+  it('opens the action of a row without opening the asset', async () => {
+    renderAssets();
+
+    const [failing, oneOff] = await screen.findAllByTestId('row');
+    expect(failing.querySelector('[data-column="toComplete"]')?.textContent).toBe('');
+    fireEvent.click(within(oneOff).getByRole('button', { name: 'Link to the data' }));
+    expect(screen.getByTestId('completing').textContent).toBe('link gateway');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('keeps the rows of the verdict the address filters on, and writes the one chosen back', async () => {
