@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carrierMisconfigurationCounts, commonLeverOf, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
+import { carrierMisconfigurationCounts, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
 
 describe('carrierMisconfigurationCounts', () => {
   it('should count the misconfigurations and the third parties to ask of a harvest scenario', () => {
@@ -17,23 +17,6 @@ describe('carrierMisconfigurationCounts', () => {
 describe('leverOfShare', () => {
   it('should multiply a share back into the lever it divides', () => {
     expect(leverOfShare({ failingAssets: 3, mean: 1_300_000 })).toEqual({ failingAssets: 3, mean: 3_900_000 });
-  });
-});
-
-describe('commonLeverOf', () => {
-  it('should name the lever every share of the list divides', () => {
-    const share = { controlName: 'Post-Quantum Cryptography', failingAssets: 3, mean: 3_800_000 / 3 };
-
-    expect(commonLeverOf([share, share, { ...share }])).toEqual({ failingAssets: 3, mean: 3_800_000 });
-  });
-
-  it('should name none when two shares divide different levers, or the list is empty', () => {
-    const share = { controlName: 'Post-Quantum Cryptography', failingAssets: 3, mean: 1_000 };
-
-    expect(commonLeverOf([share, { ...share, failingAssets: 2 }])).toBeNull();
-    expect(commonLeverOf([share, { ...share, controlName: 'Other' }])).toBeNull();
-    expect(commonLeverOf([share, { ...share, mean: 2_000 }])).toBeNull();
-    expect(commonLeverOf([])).toBeNull();
   });
 });
 

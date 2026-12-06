@@ -147,6 +147,19 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
       .toEqual(['Focused Actor', 'Broad Actor']);
   });
 
+  it('should keep a CVE finding under the vulnerability type and on the tenant\'s own assets, and drop it under the other filters', async () => {
+    const read = async (input: Record<string, unknown>) =>
+      (await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all', ...input }, { tenantId })).json.result.data;
+
+    const vulnerabilities = await read({ type: 'vulnerability', operatedBy: 'own' });
+    expect(vulnerabilities.items.map((row: { id: string }) => row.id)).toEqual([evidenceId]);
+    expect(vulnerabilities.items[0]).toMatchObject({ findingType: 'vulnerability', misconfigurationKind: null, thirdParties: [] });
+    expect(vulnerabilities.reachesThirdPartyAsset).toBe(false);
+    const misconfigurations = await read({ type: 'misconfiguration' });
+    expect(misconfigurations).toMatchObject({ items: [], total: 0, summary: { total: 0, unfiltered: 1 } });
+    expect((await read({ operatedBy: 'third-party' })).items).toEqual([]);
+  });
+
   it('should leave the score reading empty on a finding no recompute has scored yet', async () => {
     const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all' }, { tenantId });
 

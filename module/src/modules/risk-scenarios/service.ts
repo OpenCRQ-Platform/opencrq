@@ -314,6 +314,32 @@ const placeOnReach = async <T extends { supportingAssetId: string }>(
   );
 };
 
+/**
+ * Places each finding on the reach and adds what its row prints beside the score line: its type, the
+ * third parties operating its asset, none for the tenant's own, and for a misconfiguration, which no
+ * score line carries, the sources reporting it.
+ */
+const describeFindingRows = async <T extends { id: string, supportingAssetId: string, cveId: string | null }>(
+  repo: Repo,
+  primaryAssets: Array<{ id: string, name: string }>,
+  rows: Array<T>,
+) => {
+  const misconfigurationIds = rows.flatMap((row) => (row.cveId === null ? [row.id] : []));
+  const [placed, operators, sources] = await Promise.all([
+    placeOnReach(repo, primaryAssets, rows),
+    repo.findThirdPartiesOperatingAssets([...new Set(rows.map((row) => row.supportingAssetId))]),
+    repo.findEvidenceSources(misconfigurationIds),
+  ]);
+  const operatorsByAssetId = Map.groupBy(operators, (operator) => operator.supportingAssetId);
+  const sourcesById = new Map(sources.map((row) => [row.evidenceId, row.sources]));
+  return placed.map((row) => ({
+    ...row,
+    findingType: row.cveId === null ? 'misconfiguration' as const : 'vulnerability' as const,
+    thirdParties: (operatorsByAssetId.get(row.supportingAssetId) ?? []).map(({ id, name }) => ({ id, name })),
+    misconfigurationSources: row.cveId === null ? sourcesById.get(row.id) ?? [] : null,
+  }));
+};
+
 export const riskScenariosService = defineService(
   'riskScenarios',
   riskScenariosRepository,
@@ -739,21 +765,24 @@ export const riskScenariosService = defineService(
   },
 
   /**
-   * The CVE findings on the assets the scenario's primary assets reach, one row per asset and CVE,
-   * one page at a time: deduplicated, filtered and ordered in the database, since a wide reach holds
-   * hundreds of thousands of assets. `summary` counts every finding the filters keep, not the rows of the page.
+   * The CVE findings on the assets the scenario's primary assets reach, one row per asset and CVE, and
+   * the misconfiguration findings on them, one page at a time: deduplicated, filtered and ordered in the
+   * database, since a wide reach holds hundreds of thousands of assets. `summary` counts every finding
+   * the filters keep, not the rows of the page; `reachesThirdPartyAsset` says whether a third party
+   * operates one of the assets reached, whatever their findings.
    */
   listFindingsForRiskScenario: async ({ repo }, riskScenarioId: string, query: ScenarioFindingsQuery) => {
     const scenario = await repo.findRiskScenarioById(riskScenarioId);
     if (!scenario || scenario.primaryAssets.length === 0) {
-      return { items: [], summary: NO_SCENARIO_FINDINGS };
+      return { items: [], summary: NO_SCENARIO_FINDINGS, reachesThirdPartyAsset: false };
     }
     const primaryAssetIds = scenario.primaryAssets.map((asset) => asset.id);
-    const [rows, summary] = await Promise.all([
+    const [rows, summary, reachesThirdPartyAsset] = await Promise.all([
       repo.findScenarioFindingsPage(primaryAssetIds, query),
       repo.countScenarioFindings(primaryAssetIds, query),
+      repo.reachesThirdPartyAsset(primaryAssetIds),
     ]);
-    return { items: await placeOnReach(repo, scenario.primaryAssets, rows), summary };
+    return { items: await describeFindingRows(repo, scenario.primaryAssets, rows), summary, reachesThirdPartyAsset };
   },
 
   /** The applicable findings by CVSS severity, the ones set aside, and the `topLimit` to look at first. */
@@ -767,7 +796,8 @@ export const riskScenariosService = defineService(
       repo.countScenarioFindingSeverities(primaryAssetIds),
       repo.findTopScenarioFindings(primaryAssetIds, topLimit),
     ]);
-    return { counts, top: await placeOnReach(repo, scenario.primaryAssets, top) };
+    const described = await describeFindingRows(repo, scenario.primaryAssets, top.map((row) => ({ ...row, assetCategoryId: null })));
+    return { counts, top: described };
   },
 
   findRiskScenariosByAttackOutcomeIds: async ({ repo }, attackOutcomeIds: Array<string>, organizationId?: string) =>

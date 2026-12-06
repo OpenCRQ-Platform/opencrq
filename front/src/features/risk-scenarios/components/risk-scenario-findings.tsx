@@ -1,11 +1,11 @@
-import type { ScenarioFindingSortKey } from '@app/module/client';
+import type { ScenarioFindingOperatorFilter, ScenarioFindingSortKey, ScenarioFindingTypeFilter } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
 import { Button, Chip, Icon, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { SCENARIO_FINDING_SORT_KEYS } from '@app/module/client';
+import { SCENARIO_FINDING_OPERATOR_FILTERS, SCENARIO_FINDING_SORT_KEYS, SCENARIO_FINDING_TYPE_FILTERS } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { dismissedStateFilterLabel, EvidenceStateChip } from '../../finding-detail';
@@ -24,12 +25,10 @@ import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '..
 import { useTRPC } from '../../../lib';
 import { daysSince, formatDate, getAssetCategoryLabel, isEvidenceStateFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
-import { useCarrierMisconfigurationCounts } from '../use-carrier-misconfiguration-counts';
-import { RiskScenarioUniqueCves } from './risk-scenario-unique-cves';
+import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { RiskScenarioFixes } from './risk-scenario-fixes';
 import { FigureFamilyDate } from './figure-family-date';
-import { PriorityMisconfigurationsCard } from './priority-misconfigurations-card';
 import { isFindingsSeverityFilter } from './risk-scenario-findings-utils';
-import { carrierMisconfigurationsSentence } from './carrier-misconfigurations-sentence';
 
 type RiskScenarioFinding = inferRouterOutputs<TRPCRouter>['riskScenarios']['listFindingsForRiskScenario']['items'][number];
 
@@ -40,43 +39,33 @@ const DEFAULT_SORTING = [{ id: 'score', desc: true }];
 const toSortKey = (columnId: string | undefined): ScenarioFindingSortKey | undefined =>
   SCENARIO_FINDING_SORT_KEYS.find((key) => key === columnId);
 
+const findingTypeLabel = (type: Exclude<ScenarioFindingTypeFilter, 'all'>): string =>
+  (type === 'vulnerability' ? t`Vulnerability` : t`Misconfiguration`);
+
+const operatorLabel = (operatedBy: Exclude<ScenarioFindingOperatorFilter, 'all'>): string =>
+  (operatedBy === 'own' ? t`Your assets` : t`Third parties`);
+
+const findingText = (finding: RiskScenarioFinding): string => (finding.misconfigurationKind === null
+  ? finding.cveId ?? ''
+  : misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationPort));
+
 interface RiskScenarioFindingsProps {
   riskScenarioId: string,
 }
 
-/** The misconfigurations listed above are findings of a harvest scenario too, so its empty list is no clean bill. */
-const NoVulnerabilityFinding: FunctionComponent<RiskScenarioFindingsProps> = ({ riskScenarioId }) => {
-  const { isLoading, counts } = useCarrierMisconfigurationCounts(riskScenarioId);
-  if (isLoading) {
-    return (
-      <SkeletonGroup label={t`Loading`} loading>
-        <Skeleton className="h-32 w-full" />
-      </SkeletonGroup>
-    );
-  }
-  return (
-    <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-      <Icon name={counts === null ? 'shield-check' : 'info'} size={24} className="text-default-secondary" />
-      <div className="text-center">
-        <Text as="p" variant="title-sm" className="font-medium">
-          {counts === null ? <Trans>No findings on this scenario</Trans> : <Trans>No vulnerability finding on this scenario</Trans>}
-        </Text>
-        <Text variant="content-compact" className="text-default-secondary">
-          {counts === null
-            ? <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
-            : <Trans>No vulnerability finding affects the assets in this scenario's blast radius.</Trans>}
-        </Text>
-        {counts !== null && (
-          <Text variant="content-compact">
-            {carrierMisconfigurationsSentence(counts)}
-            {' '}
-            <Trans>They are listed above.</Trans>
-          </Text>
-        )}
-      </div>
-    </Paper>
-  );
-};
+const NoFinding: FunctionComponent = () => (
+  <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
+    <Icon name="shield-check" size={24} className="text-default-secondary" />
+    <div className="text-center">
+      <Text as="p" variant="title-sm" className="font-medium">
+        <Trans>No findings on this scenario</Trans>
+      </Text>
+      <Text variant="content-compact" className="text-default-secondary">
+        <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
+      </Text>
+    </div>
+  </Paper>
+);
 
 const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
@@ -86,6 +75,10 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   const { sorting } = usePersistedSorting(TABLE_ID, DEFAULT_SORTING);
   const [page, setPage] = useState(1);
   const [activeSort] = sorting;
+  // A scenario reaching no third-party asset hides the operator pill, so an operator the address
+  // still names would empty the list with no way to lift it.
+  const [reachesThirdPartyAsset, setReachesThirdPartyAsset] = useState<boolean | null>(null);
+  const operatedBy = reachesThirdPartyAsset === false ? 'all' : filters.operatedBy;
 
   // The walk below a primary asset can reach hundreds of thousands of findings, so the server filters, orders and pages them.
   const { data, isError, isPlaceholderData, isFetching, refetch } = useQuery(trpc.riskScenarios.listFindingsForRiskScenario.queryOptions(
@@ -97,10 +90,19 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       sortDesc: activeSort?.desc ?? true,
       state: filters.state,
       severity: filters.severity,
+      type: filters.type,
+      operatedBy,
     },
     { placeholderData: keepPreviousData },
   ));
   const rows = data?.items ?? [];
+  if (data !== undefined && data.reachesThirdPartyAsset !== reachesThirdPartyAsset) {
+    setReachesThirdPartyAsset(data.reachesThirdPartyAsset);
+  }
+  const applyFilters = (patch: Partial<Pick<typeof filters, 'type' | 'operatedBy'>>) => {
+    setFilters(patch);
+    setPage(1);
+  };
 
   // The state column only earns its width when the filter lets a dismissed finding through, whose
   // chip names what dismissed it. Under the applicable filter, every row would repeat the filter.
@@ -121,20 +123,51 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
     }]
     : [];
 
+  // Only a scenario reaching an asset a third party operates has two operators to tell apart.
+  const operatorColumns: Array<ColumnDefWithOptionsHeader<RiskScenarioFinding, unknown>> = reachesThirdPartyAsset
+    ? [{
+      id: 'operatedBy',
+      accessorFn: (row) => row.thirdParties.map((thirdParty) => thirdParty.name).join(', '),
+      enableSorting: false,
+      header: t`Operated by`,
+      size: 180,
+      cell: ({ row }): ReactElement => {
+        const [first, ...others] = row.original.thirdParties;
+        if (first === undefined) {
+          return <span><Trans>You</Trans></span>;
+        }
+        return (
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="truncate font-medium">{first.name}</span>
+            {others.length > 0 && (
+              <Text as="span" variant="content-compact" className="text-default-secondary">+{others.length}</Text>
+            )}
+          </div>
+        );
+      },
+    }]
+    : [];
+
   const columns: Array<ColumnDefWithOptionsHeader<RiskScenarioFinding, unknown>> = [
     {
       id: 'name',
-      accessorFn: (row) => row.cveId,
+      accessorFn: findingText,
       header: t`Finding`,
       size: 280,
-      cell: ({ row }): ReactElement => (
-        <span className="flex items-baseline gap-2 min-w-0">
-          <span className="font-mono font-medium shrink-0">{row.original.cveId}</span>
-          {row.original.cveTitle && (
-            <Text as="span" variant="content-compact" className="text-default-secondary truncate">{row.original.cveTitle}</Text>
-          )}
-        </span>
-      ),
+      cell: ({ row }): ReactElement => {
+        const { misconfigurationKind, misconfigurationPort, cveId, cveTitle } = row.original;
+        if (misconfigurationKind !== null) {
+          return <span className="truncate">{misconfigurationLabel(misconfigurationKind, misconfigurationPort)}</span>;
+        }
+        return (
+          <span className="flex items-baseline gap-2 min-w-0">
+            <span className="font-mono font-medium shrink-0">{cveId}</span>
+            {cveTitle && (
+              <Text as="span" variant="content-compact" className="text-default-secondary truncate">{cveTitle}</Text>
+            )}
+          </span>
+        );
+      },
     },
     ...stateColumns,
     {
@@ -167,6 +200,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
         <AssetName name={row.original.supportingAssetName} derivedName={row.original.supportingAssetDerivedName} className="font-medium truncate" />
       ),
     },
+    ...operatorColumns,
     {
       id: 'assetCategoryId',
       accessorFn: (row) => row.assetCategoryId ?? undefined,
@@ -297,7 +331,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   }
 
   if (data === undefined || data.summary.unfiltered === 0) {
-    return <NoVulnerabilityFinding riskScenarioId={riskScenarioId} />;
+    return <NoFinding />;
   }
 
   const { critical, high, medium, low, unscored, dismissed, total } = data.summary;
@@ -373,6 +407,22 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
                 <SelectItem value="unscored"><Trans>Unscored</Trans></SelectItem>
               </SelectContent>
             </Select>
+            <FilterPill label={t`Type`} valueLabel={filters.type === 'all' ? undefined : findingTypeLabel(filters.type)}>
+              {SCENARIO_FINDING_TYPE_FILTERS.map((type) => (
+                <FilterPillItem key={type} selected={filters.type === type} onSelect={() => applyFilters({ type })}>
+                  {type === 'all' ? <Trans>All types</Trans> : findingTypeLabel(type)}
+                </FilterPillItem>
+              ))}
+            </FilterPill>
+            {reachesThirdPartyAsset && (
+              <FilterPill label={t`Operated by`} valueLabel={filters.operatedBy === 'all' ? undefined : operatorLabel(filters.operatedBy)}>
+                {SCENARIO_FINDING_OPERATOR_FILTERS.map((operator) => (
+                  <FilterPillItem key={operator} selected={filters.operatedBy === operator} onSelect={() => applyFilters({ operatedBy: operator })}>
+                    {operator === 'all' ? <Trans>All operators</Trans> : operatorLabel(operator)}
+                  </FilterPillItem>
+                ))}
+              </FilterPill>
+            )}
           </>
         )}
       />
@@ -382,25 +432,24 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
 
 export const RiskScenarioFindings: FunctionComponent<RiskScenarioFindingsProps> = ({ riskScenarioId }) => {
   const { filters, setFilters } = useUrlListFilters(riskScenarioFindingsListSearchSchema);
-  const viewItems: Array<IconButtonGroupItem<'all' | 'unique'>> = [
+  const viewItems: Array<IconButtonGroupItem<'all' | 'fixes'>> = [
     { value: 'all', icon: <Icon name="list" size={16} />, tooltip: t`By finding` },
-    { value: 'unique', icon: <Icon name="bug" size={16} />, tooltip: t`By CVE` },
+    { value: 'fixes', icon: <Icon name="wrench" size={16} />, tooltip: t`By fix` },
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      <PriorityMisconfigurationsCard riskScenarioId={riskScenarioId} />
       <div className="flex items-center gap-3 flex-wrap">
         <IconButtonGroup items={viewItems} value={filters.view} onChange={(view) => setFilters({ view })} />
         <Text as="span" variant="content-compact" className="text-default-secondary">
-          {filters.view === 'unique'
-            ? <Trans>CVEs of the risk scope, ranked by what fixing each one removes from the annual loss exposure.</Trans>
+          {filters.view === 'fixes'
+            ? <Trans>Fixes of the risk scope, ranked by what each one removes from the annual loss exposure.</Trans>
             : <Trans>Findings on the assets this scenario's primary assets depend on.</Trans>}
         </Text>
-        {filters.view === 'unique' && <div className="ml-auto"><FigureFamilyDate riskScenarioId={riskScenarioId} family="cves" /></div>}
+        {filters.view === 'fixes' && <div className="ml-auto"><FigureFamilyDate riskScenarioId={riskScenarioId} family="cves" /></div>}
       </div>
-      {filters.view === 'unique'
-        ? <RiskScenarioUniqueCves riskScenarioId={riskScenarioId} />
+      {filters.view === 'fixes'
+        ? <RiskScenarioFixes riskScenarioId={riskScenarioId} />
         : <RiskScenarioAllFindings riskScenarioId={riskScenarioId} />}
     </div>
   );

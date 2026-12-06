@@ -49,7 +49,7 @@ const NoVulnerabilityFinding: FunctionComponent<{ riskScenarioId: string, findin
       </Text>
       <Text variant="content-compact">{carrierMisconfigurationsSentence(counts)}</Text>
       <Link {...findingsTabLink} className="text-filigran-brand-primary hover:underline">
-        <Text as="span" variant="content-compact"><Trans>View the misconfigurations to fix first</Trans></Text>
+        <Text as="span" variant="content-compact"><Trans>View them in the findings list</Trans></Text>
       </Link>
     </div>
   );

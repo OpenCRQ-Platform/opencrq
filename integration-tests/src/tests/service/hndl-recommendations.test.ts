@@ -19,6 +19,7 @@ import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -64,6 +65,15 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       id, tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
     });
     return id;
+  };
+
+  /** Payroll Cloud, operating crown jewel 2. */
+  const payrollCloud = async () => {
+    const thirdPartyId = uuidv7();
+    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
+    // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
+    await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
+    return thirdPartyId;
   };
 
   beforeEach(async () => {
@@ -261,6 +271,84 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         endpoints: [expect.objectContaining({ supportingAssetId: crownJewel(2) })],
         lever: levers.thirdPartyLevers[0].lever,
       })]);
+    });
+  });
+
+  describe('fixes besides the CVEs', () => {
+    const pageControlId = async () => {
+      const [row] = await db.select({ parentId: controlCapabilities.parentId }).from(controlCapabilities).where(eq(controlCapabilities.id, pqcId));
+      return row.parentId ?? pqcId;
+    };
+
+    it('should offer the tenant\'s failing assets as one fix before any run priced it, opening the page listing the control', async () => {
+      expect(await scoped().crqIndicators.getScenarioFixLevers(scenario.riskScenarioId)).toEqual([{
+        controlId: await pageControlId(),
+        controlName: 'DIT · Post-Quantum Key Exchange',
+        thirdParty: null,
+        lever: { state: 'not-computed' },
+        affectedAssets: 2,
+        olderThanHeadline: false,
+      }]);
+    });
+
+    it('should offer a third party\'s failing endpoints as a fix of its own, with its "ask the third party" lever', async () => {
+      const thirdPartyId = await payrollCloud();
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const fixes = (await scoped().crqIndicators.getScenarioFixLevers(scenario.riskScenarioId))!;
+      const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
+      expect(fixes).toHaveLength(2);
+      expect(fixes).toEqual(expect.arrayContaining([
+        expect.objectContaining({ thirdParty: null, lever: levers.lever, affectedAssets: 1 }),
+        expect.objectContaining({ thirdParty: { id: thirdPartyId, name: 'Payroll Cloud' }, lever: levers.thirdPartyLevers[0].lever, affectedAssets: 1 }),
+      ]));
+      const amounts = fixes.map((fix) => (fix.lever.state === 'amount' ? fix.lever.mean : 0));
+      expect(amounts).toEqual(amounts.toSorted((one, other) => other - one));
+    });
+
+    it('should offer no fix of a control none of whose carriers fails', async () => {
+      await recordVerdicts([[crownJewel(1), 'passed'], [crownJewel(2), 'passed']]);
+
+      expect(await scoped().crqIndicators.getScenarioFixLevers(scenario.riskScenarioId)).toEqual([]);
+    });
+
+    it('should give a scenario of another outcome no such fix', async () => {
+      const ransomware = await seedAttackRunScenario(services, adminOrigin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
+
+      expect(await scoped().crqIndicators.getScenarioFixLevers(ransomware.riskScenarioId)).toBeNull();
+    });
+  });
+
+  describe('findings list', () => {
+    const list = (query: { type?: 'all' | 'vulnerability' | 'misconfiguration', operatedBy?: 'all' | 'own' | 'third-party' } = {}) =>
+      scoped().riskScenarios.listFindingsForRiskScenario(scenario.riskScenarioId, { page: 1, limit: 50, sortDesc: true, state: 'all', severity: 'all', ...query });
+
+    it('should list the misconfigurations beside the vulnerabilities, unscored, with the third party operating the asset', async () => {
+      const thirdPartyId = await payrollCloud();
+      const own = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+      const theirs = await misconfiguration(crownJewel(2), 'legacy_protocol', 8443);
+      await recomputePrimaryAssetReach(services, tenantId);
+
+      const all = await list();
+      expect(all.reachesThirdPartyAsset).toBe(true);
+      const rows = new Map(all.items.map((row) => [row.id, row]));
+      expect(rows.get(own)).toMatchObject({ findingType: 'misconfiguration', cveId: null, misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 443, thirdParties: [] });
+      expect(rows.get(theirs)).toMatchObject({ misconfigurationKind: 'legacy_protocol', misconfigurationPort: 8443, thirdParties: [{ id: thirdPartyId, name: 'Payroll Cloud' }] });
+      const vulnerabilities = all.items.filter((row) => row.findingType === 'vulnerability');
+      expect(all.summary.unscored).toBeGreaterThanOrEqual(2);
+
+      const misconfigurations = await list({ type: 'misconfiguration' });
+      expect(misconfigurations.items.map((row) => row.id).toSorted()).toEqual([own, theirs].toSorted());
+      expect(misconfigurations.summary).toMatchObject({ total: 2, unscored: 2, unfiltered: all.summary.unfiltered });
+      expect((await list({ type: 'vulnerability' })).items.map((row) => row.id).toSorted()).toEqual(vulnerabilities.map((row) => row.id).toSorted());
+      expect((await list({ type: 'misconfiguration', operatedBy: 'third-party' })).items.map((row) => row.id)).toEqual([theirs]);
+      expect((await list({ type: 'misconfiguration', operatedBy: 'own' })).items.map((row) => row.id)).toEqual([own]);
+    });
+
+    it('should say no third party operates an asset of a scenario reaching none', async () => {
+      await recomputePrimaryAssetReach(services, tenantId);
+
+      expect((await list()).reachesThirdPartyAsset).toBe(false);
     });
   });
 

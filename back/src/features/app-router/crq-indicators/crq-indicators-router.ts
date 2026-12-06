@@ -37,6 +37,7 @@ import type { ActivityHooks } from '../../../services/usage-telemetry';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
+import { FailingFixLeverSchema } from '../failing-fix-lever';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
@@ -298,14 +299,6 @@ const CveScenarioGainsSchema = z.object({
     mixturePending: z.boolean(),
   })),
 });
-
-const FailingFixLeverSchema = z.discriminatedUnion('state', [
-  z.object({ state: z.literal('amount'), failingAssets: z.number().int(), mean: z.number(), p10: z.number().nullable(), p90: z.number().nullable() }),
-  z.object({ state: z.literal('zero'), failingAssets: z.number().int() }),
-  z.object({ state: z.literal('none-failing') }),
-  z.object({ state: z.literal('no-ale') }),
-  z.object({ state: z.literal('not-computed') }),
-]);
 
 const FixAssetGainSchema = z.discriminatedUnion('state', [
   ...FailingFixLeverSchema.options,

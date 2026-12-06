@@ -32,11 +32,11 @@ const openTenant = async () => {
 };
 
 /**
- * The CVEs a risk scenario's Findings tab lists, with what fixing each is worth. The estate is the
- * risk scope's, not the blast radius of the scenario, and the gain is read from the run that
- * computed the CVE values. Every describe builds its fixture once, since its tests only read.
+ * The fixes a risk scenario's Findings tab ranks, here its CVEs alone, with what fixing each is
+ * worth. The estate is the risk scope's, not the blast radius of the scenario, and the gain is read
+ * from the run that computed the CVE values. Every describe builds its fixture once, since its tests only read.
  */
-describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
+describe('Risk scenario fixes (HTTP/tRPC)', () => {
   describe('after a full run', () => {
     let client: ReturnType<typeof createTrpcTestClient>;
     let tenantId: string;
@@ -47,7 +47,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     let webServerIds: Array<string>;
 
     const list = async (input: Record<string, unknown> = {}) => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId, ...input }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId, ...input }, { tenantId });
       expect(res.status).toBe(200);
       return res.json.result.data;
     };
@@ -97,12 +97,19 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
       expect(items.find((item: UniqueCve) => item.cveId === MINOR_FLAW.cveId).gain).toEqual({ state: 'not-priced' });
     });
 
-    it('should sort by gain by default, a CVE with no amount last whichever way it runs', async () => {
+    it('should rank by gain, a CVE with no amount last, page after page', async () => {
       const names = (items: Array<UniqueCve>) => items.map((item) => item.cveId);
 
       expect(names((await list()).items)).toEqual([LOG4SHELL.cveId, MINOR_FLAW.cveId]);
-      expect(names((await list({ sortBy: 'gain', sortDesc: false })).items)).toEqual([LOG4SHELL.cveId, MINOR_FLAW.cveId]);
-      expect(names((await list({ sortBy: 'name', sortDesc: true })).items)).toEqual([MINOR_FLAW.cveId, LOG4SHELL.cveId]);
+      expect(names((await list({ page: 2, limit: 1 })).items)).toEqual([MINOR_FLAW.cveId]);
+    });
+
+    it('should list the CVEs alone, as vulnerabilities, for a scenario of another outcome than harvest now, decrypt later', async () => {
+      const { items, withLevers } = await list();
+
+      expect(withLevers).toBe(false);
+      expect(new Set(items.map((item: { kind: string }) => item.kind))).toEqual(new Set(['vulnerability']));
+      expect(items.find((item: UniqueCve) => item.cveId === LOG4SHELL.cveId)).toMatchObject({ affectedAssets: expect.any(Number), key: expect.any(String) });
     });
 
     it('should list the CVEs of assets the scope holds that no primary asset of the scenario depends on', async () => {
@@ -122,7 +129,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     });
 
     it('should answer NOT_FOUND to another tenant for a scenario it does not hold', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId: otherTenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId: otherTenantId });
 
       expect(res.status).toBe(404);
       expect(res.json.error.data.code).toBe('NOT_FOUND');
@@ -168,7 +175,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     }, 600_000);
 
     it('should read changed-since for a CVE with no row that fills the pricing condition today', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.status).toBe(200);
       const { items } = res.json.result.data;
@@ -176,7 +183,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     });
 
     it('should keep the amount of a CVE the older run priced', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       const log4shell = res.json.result.data.items.find((item: UniqueCve) => item.cveId === LOG4SHELL.cveId);
       expect(log4shell.gain.state).toBe('amount');
@@ -190,7 +197,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     let riskScenarioId: string;
 
     const gains = async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
       expect(res.status).toBe(200);
       return new Map<string, UniqueCve['gain']>(res.json.result.data.items.map((item: UniqueCve) => [item.cveId, item.gain]));
     };
@@ -227,7 +234,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     });
 
     it('should not say the mixture is pending while the job has stored it', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.json.result.data.mixturePending).toBe(false);
     });
@@ -236,7 +243,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     it('should say the mixture is pending, the flaw only an actor cites then unknown, once the stored mixture is gone', async () => {
       await db.delete(attackOutcomeMixtures).where(eq(attackOutcomeMixtures.tenantId, tenantId));
 
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.json.result.data.mixturePending).toBe(true);
       expect((await gains()).get(MINOR_FLAW.cveId)).toEqual({ state: 'not-priced' });
@@ -262,7 +269,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     }, 600_000);
 
     it('should list the CVEs of the mapped assets and not those of an asset the scope does not map', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.status).toBe(200);
       const { items, total } = res.json.result.data;
@@ -271,7 +278,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     });
 
     it('should read not-computed for every CVE before any full run has computed the CVE values', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.status).toBe(200);
       const { items } = res.json.result.data;
@@ -279,7 +286,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     });
 
     it('should not say the mixture is pending before any run while the job has stored it', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.json.result.data.mixturePending).toBe(false);
     });
@@ -288,7 +295,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     it('should say the mixture is pending before any run once the stored mixture is gone', async () => {
       await db.delete(attackOutcomeMixtures).where(eq(attackOutcomeMixtures.tenantId, tenantId));
 
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.json.result.data.mixturePending).toBe(true);
     });
@@ -307,7 +314,7 @@ describe('Risk scenario unique CVEs (HTTP/tRPC)', () => {
     }, 600_000);
 
     it('should read no-ale for every CVE, the priced ones included', async () => {
-      const res = await client.query('riskScenarios.listUniqueCvesForRiskScenario', { riskScenarioId }, { tenantId });
+      const res = await client.query('riskScenarios.listFixesForRiskScenario', { riskScenarioId }, { tenantId });
 
       expect(res.status).toBe(200);
       const { items, baselineAle } = res.json.result.data;
