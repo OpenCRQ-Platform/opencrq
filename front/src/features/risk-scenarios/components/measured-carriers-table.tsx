@@ -10,7 +10,7 @@ import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDate } from '../../../utils';
-import { coveragePercent } from '../measured-controls-utils';
+import { carrierShare, coveragePercent } from '../measured-controls-utils';
 
 type MeasuredCarrier = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number]['carriers'][number];
 type CarrierRow = MeasuredCarrier & { id: string };
@@ -27,6 +27,14 @@ const VerdictChip: FunctionComponent<{ carrier: MeasuredCarrier }> = ({ carrier 
   }
 };
 
+const shareReason = (verdict: MeasuredCarrier['verdict'], proven: number, declared: number): string => {
+  switch (verdict) {
+    case 'passed': return t`${proven}% by its test, the rest at ${declared}%`;
+    case 'failed': return t`Not protected, by its test`;
+    case null: return t`The declared coverage`;
+  }
+};
+
 interface MeasuredCarriersTableProps {
   carriers: ReadonlyArray<MeasuredCarrier>,
   /** The share of an untested asset counted as protected, in [0, 1]. */
@@ -37,12 +45,12 @@ interface MeasuredCarriersTableProps {
 
 /**
  * The column widths of Assets carrying the data. The table is laid out fixed (`DataPageLayout`
- * `fixedColumnWidths`) and the widths add up to the card at a 1080 px screen (796 px), so it never
- * scrolls sideways (Design standards s.3); a cut value is shown whole in a tooltip.
+ * `fixedColumnWidths`) and the widths add up to a large drawer's body (912 px), so it never scrolls
+ * sideways (Design standards s.3); a cut value is shown whole in a tooltip.
  */
-const CARRIER_COLUMN_SIZES = { asset: 206, verdict: 250, checkedAt: 110, countsAs: 230 } as const;
+const CARRIER_COLUMN_SIZES = { asset: 200, verdict: 200, checkedAt: 110, controlPoint: 190, countsFor: 200 } as const;
 
-/** Every asset carrying the scenario's data, with what its latest test says and how the coverage counts it. */
+/** Every asset carrying the scenario's data, with what its latest test says, the control point that said it and the share the coverage counts it for. */
 export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps> = ({ carriers, declaredCoverage, reach }) => {
   const declared = coveragePercent(declaredCoverage);
   const proven = coveragePercent(reach);
@@ -77,15 +85,30 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
       cell: ({ row }): ReactElement => (row.original.checkedAt === null ? <EmptyValue /> : <span>{formatDate(row.original.checkedAt)}</span>),
     },
     {
-      id: 'countsAs',
-      header: t`Counts as`,
-      size: CARRIER_COLUMN_SIZES.countsAs,
+      id: 'controlPoint',
+      header: t`Control point`,
+      size: CARRIER_COLUMN_SIZES.controlPoint,
       cell: ({ row }): ReactElement => {
-        switch (row.original.verdict) {
-          case 'passed': return <CutText value={t`${proven}% by its OpenAEV test, the rest at ${declared}%`} />;
-          case 'failed': return <CutText value={t`Not protected, by its OpenAEV test`} />;
-          case null: return <CutText value={t`${declared}% protected, the declared coverage`} />;
+        const { controlPoint, oneOffTest } = row.original;
+        if (controlPoint !== null) {
+          return <CutText value={controlPoint.name} />;
         }
+        return oneOffTest ? <CutText value={t`One-off test`} className="text-default-secondary" /> : <EmptyValue />;
+      },
+    },
+    {
+      id: 'countsFor',
+      header: t`Counts for`,
+      size: CARRIER_COLUMN_SIZES.countsFor,
+      cell: ({ row }): ReactElement => {
+        const share = coveragePercent(carrierShare(row.original.verdict, reach, declaredCoverage));
+        const why = shareReason(row.original.verdict, proven, declared);
+        return (
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <span className="tabular-nums">{t`${share}%`}</span>
+            <CutText value={why} className="max-w-full text-xs text-default-secondary" />
+          </div>
+        );
       },
     },
   ];

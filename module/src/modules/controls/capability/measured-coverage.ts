@@ -188,6 +188,61 @@ export const measuredCoverageOfWorld = (counts: MeasuredAssetCounts, protectedUn
     ? 0
     : (counts.passed * counts.reach + (1 - counts.reach) * protectedBeyondReach + protectedUntested) / counts.assets);
 
+/**
+ * The masses of `Binomial(trials, probability)` at `0 .. trials`, built outward from the mode and
+ * normalised there: started at `k = 0`, `(1 - p)^n` underflows to 0 on a few hundred trials.
+ */
+const binomialMasses = (trials: number, probability: number): Array<number> => {
+  if (probability <= 0 || probability >= 1) {
+    return Array.from({ length: trials + 1 }, (_, k) => Number(k === (probability <= 0 ? 0 : trials)));
+  }
+  const masses = new Array<number>(trials + 1).fill(0);
+  const mode = Math.min(trials, Math.floor((trials + 1) * probability));
+  const odds = probability / (1 - probability);
+  masses[mode] = 1;
+  for (let k = mode; k < trials; k += 1) {
+    masses[k + 1] = masses[k] * ((trials - k) / (k + 1)) * odds;
+  }
+  for (let k = mode; k > 0; k -= 1) {
+    masses[k - 1] = masses[k] * (k / (trials - k + 1)) / odds;
+  }
+  const total = masses.reduce((sum, mass) => sum + mass, 0);
+  return masses.map((mass) => mass / total);
+};
+
+/**
+ * The p10 and p90 of the coverage `measuredCoverageOfWorld` draws over the worlds, read off its
+ * exact distribution: the untested assets and the unproven share of the passing ones each protected
+ * at the declared share, independently. With no test reaching an asset nothing is drawn, and both
+ * are the mean.
+ */
+export const measuredCoverageRange = (counts: MeasuredAssetCounts, bucket: CoverageBucket, cap = 1): { p10: number, p90: number } => {
+  if (!isTested(counts)) {
+    const mean = measuredCoverage(counts, bucket, cap);
+    return { p10: mean, p90: mean };
+  }
+  const declared = measuredDeclaredShare(bucket, cap);
+  const untested = binomialMasses(untestedAssets(counts), declared);
+  const beyondReach = binomialMasses(counts.passed, declared);
+  const outcomes = untested
+    .flatMap((untestedMass, protectedUntested) => beyondReach.map((beyondMass, protectedBeyondReach) => ({
+      coverage: measuredCoverageOfWorld(counts, protectedUntested, protectedBeyondReach),
+      mass: untestedMass * beyondMass,
+    })))
+    .sort((one, other) => one.coverage - other.coverage);
+  const quantile = (level: number): number => {
+    let running = 0;
+    for (const outcome of outcomes) {
+      running += outcome.mass;
+      if (running >= level) {
+        return outcome.coverage;
+      }
+    }
+    return outcomes[outcomes.length - 1].coverage;
+  };
+  return { p10: quantile(0.1), p90: quantile(0.9) };
+};
+
 /** A passing check proves the lowest rung above absent, so a control declared absent reads that rung once one asset passes. */
 export const measuredStrengthRung = (counts: VerdictCounts, declared: StrengthRung): StrengthRung =>
   (declared === 'L0' && counts.passed > 0 ? 'L1' : declared);

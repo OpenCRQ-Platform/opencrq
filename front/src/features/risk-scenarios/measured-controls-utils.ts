@@ -1,6 +1,18 @@
 /** A share in [0, 1] as a whole percent, rounded half up. */
 export const coveragePercent = (coverage: number): number => Math.round(coverage * 100);
 
+/**
+ * The share of one asset carrying the data a measured control counts as protected: the reach of its
+ * passing test plus the declared share of the rest, nothing once it failed, the declared share untested.
+ */
+export const carrierShare = (verdict: 'passed' | 'failed' | null, reach: number, declaredCoverage: number): number => {
+  switch (verdict) {
+    case 'passed': return reach + (1 - reach) * declaredCoverage;
+    case 'failed': return 0;
+    case null: return declaredCoverage;
+  }
+};
+
 /** The annual loss a move would leave, never below zero; null while the scenario has no ALE. */
 export const riskLeft = (aleMean: number | null, reduction: number): number | null =>
   (aleMean === null ? null : Math.max(0, aleMean - reduction));

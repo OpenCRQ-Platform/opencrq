@@ -156,6 +156,41 @@ export const measuredTopControls = (levers: ReadonlyArray<MeasuredLeverGains>): 
     ];
   });
 
+export type TopRungLever =
+  | { state: 'amount', currentStrength: StrengthRung, upgradedStrength: StrengthRung, mean: number, p10: number | null, p90: number | null }
+  | { state: 'zero', currentStrength: StrengthRung, upgradedStrength: StrengthRung }
+  | { state: 'not-offered' | 'no-ale' | 'not-computed' };
+
+/**
+ * A measured control's posture moves: the run's one-notch steps, then the move to the top rung,
+ * which a strength step making the very same move already stands for.
+ */
+export const measuredPostureSteps = (
+  steps: ReadonlyArray<WhatIfEntry>,
+  topRung: TopRungLever | undefined,
+  coverageBucket: CoverageBucket,
+): Array<WhatIfEntry> => {
+  if (topRung === undefined || (topRung.state !== 'amount' && topRung.state !== 'zero')) {
+    return [...steps];
+  }
+  const { currentStrength, upgradedStrength } = topRung;
+  if (steps.some((step) => step.dimension === 'strength' && step.currentStrength === currentStrength && step.upgradedStrength === upgradedStrength)) {
+    return [...steps];
+  }
+  return [...steps, {
+    dimension: 'strength',
+    controlKind: 'capability',
+    currentStrength,
+    upgradedStrength,
+    currentCoverage: coverageBucket,
+    upgradedCoverage: coverageBucket,
+    aleReductionMean: topRung.state === 'amount' ? topRung.mean : 0,
+    aleReductionP10: topRung.state === 'amount' ? topRung.p10 : null,
+    aleReductionP90: topRung.state === 'amount' ? topRung.p90 : null,
+    zeroReason: null,
+  }];
+};
+
 const sameStrengthStep = (one: TopControlToImprove, other: TopControlToImprove): boolean =>
   one.controlId === other.controlId
   && one.dimension === 'strength' && other.dimension === 'strength'

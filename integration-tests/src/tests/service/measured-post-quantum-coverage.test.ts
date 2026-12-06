@@ -163,6 +163,44 @@ describe('the measured post-quantum coverage of a scenario', () => {
       expect(pqc.coverage).toBeCloseTo((0.8 + 0.2 * 0.7 + 0.7 * 2) / 4, 12);
     });
 
+    it('should give the range the worlds draw around the coverage, what no test proves drawn at the declared coverage', async () => {
+      const pqc = await pqcOf(scenarioId);
+
+      expect(pqc.coverageP10).toBeLessThan(pqc.coverage);
+      expect(pqc.coverageP90).toBeGreaterThan(pqc.coverage);
+    });
+
+    it('should name the control point behind each verdict, and a verdict with none as a one-off test', async () => {
+      await services.withOrigin(connectorOrigin).controlPoints.recordControlPoints({
+        connectorId,
+        openaevTenantId: 'oaev-tenant',
+        controlPoints: [{
+          openaevScenarioId: 'scenario-weekly',
+          name: 'Weekly post-quantum check',
+          tags: [],
+          injectorTypes: ['openaev_tls_pqc'],
+          recurrence: null,
+          recurrenceStart: null,
+          recurrenceEnd: null,
+          lastSimulationId: 'simulation-1',
+          lastRunAt: hoursAgo(1),
+        }],
+        goneScenarioIds: [],
+      });
+      await record([{ ...verdict(storage, 'failed', hoursAgo(0.5)), simulationId: 'simulation-1', openaevScenarioId: 'scenario-weekly' }]);
+
+      const pqc = await pqcOf(scenarioId);
+
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.controlPoint?.name ?? null, carrier.oneOffTest])).toEqual([
+        ['storage', 'Weekly post-quantum check', false],
+        ['portal', null, true],
+        ['archive', null, false],
+        ['gateway', null, false],
+      ]);
+      expect(pqc.controlPoints).toEqual([expect.objectContaining({ name: 'Weekly post-quantum check', origin: 'rule', gone: false, passed: 0, failed: 1 })]);
+      expect(pqc.controlPoints[0].ruleName).not.toBeNull();
+    });
+
     it('should count a verdict older than the validity of a test result at the declared coverage', async () => {
       const archive = (await pqcOf(scenarioId)).carriers.find((carrier) => carrier.name === 'archive')!.supportingAssetId;
       await record([verdict(archive, 'passed', hoursAgo(72))]);

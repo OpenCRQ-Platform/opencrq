@@ -4,7 +4,6 @@ import { I18nProvider } from '@lingui/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { MeasuredLevers } from './measured-control-levers';
-import type { WhatIfEntry } from '../scenario-control-rows-utils';
 import { MeasuredControlLevers } from './measured-control-levers';
 
 beforeAll(() => {
@@ -37,43 +36,28 @@ const LEVERS: MeasuredLevers = {
   coverageBucket: 'L2',
 };
 
-const step = (values: Partial<WhatIfEntry>): WhatIfEntry => ({
-  controlKind: 'capability',
-  dimension: 'strength',
-  currentStrength: 'L1',
-  upgradedStrength: 'L2',
-  currentCoverage: 'L2',
-  upgradedCoverage: 'L2',
-  aleReductionMean: 300_000,
-  aleReductionP10: null,
-  aleReductionP90: null,
-  zeroReason: null,
-  ...values,
-});
-
-const renderLevers = (steps: ReadonlyArray<WhatIfEntry>) => render(
+const renderLevers = (levers: MeasuredLevers, ownFailed: number, thirdPartyFailed = 0) => render(
   <I18nProvider i18n={i18n}>
-    <MeasuredControlLevers levers={LEVERS} ownFailed={2} thirdPartyFailed={0} strengthRung="L1" steps={steps} />
+    <MeasuredControlLevers levers={levers} ownFailed={ownFailed} thirdPartyFailed={thirdPartyFailed} />
   </I18nProvider>,
 );
 
 describe('MeasuredControlLevers', () => {
-  it('lists the one-notch moves the Top Controls card ranks beside the measured levers', () => {
-    renderLevers([step({}), step({ dimension: 'coverage', currentStrength: 'L1', upgradedStrength: 'L1', upgradedCoverage: 'L3', aleReductionMean: 100_000 })]);
+  it('prices fixing the failing assets and asking each third party, and no posture move', () => {
+    renderLevers({
+      ...LEVERS,
+      thirdPartyLevers: [{ thirdPartyId: '0193a000-0000-7000-8000-000000000003', thirdPartyName: 'Ledgerline', lever: { state: 'amount', failingAssets: 1, mean: 100_000, p10: null, p90: null } }],
+    }, 2, 1);
 
-    expect(screen.getByText('Hybrid offered to Hybrid offered, classical fallback limited to listed legacy clients')).toBeTruthy();
-    expect(screen.getByText('Coverage Broad to Full')).toBeTruthy();
     expect(screen.getByText('Fix every failing asset (2)')).toBeTruthy();
-    expect(screen.getByText('Hybrid offered to Hybrid enforced')).toBeTruthy();
+    expect(screen.getByText('Ask Ledgerline to fix its failing endpoint')).toBeTruthy();
+    expect(screen.queryByText('Hybrid offered to Hybrid enforced')).toBeNull();
   });
 
-  it('leaves out a strength step to the top rung, which the top rung row already is, and a maximal step', () => {
-    renderLevers([
-      step({ upgradedStrength: 'L3' }),
-      step({ dimension: 'coverage', currentCoverage: 'L3', upgradedCoverage: 'L3', aleReductionMean: 0, zeroReason: 'already-maximal' }),
-    ]);
+  it('says there is nothing to fix when no asset carrying the data fails', () => {
+    renderLevers({ ...LEVERS, lever: { state: 'none-failing' } }, 0);
 
-    expect(screen.getAllByText('Hybrid offered to Hybrid enforced')).toHaveLength(1);
-    expect(screen.queryByText(/^Coverage /)).toBeNull();
+    expect(screen.getByText('No asset carrying the data fails its test, so there is nothing to fix.')).toBeTruthy();
+    expect(screen.queryByText(/^Fix /)).toBeNull();
   });
 });
