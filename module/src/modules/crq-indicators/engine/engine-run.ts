@@ -877,16 +877,16 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
         };
         for (const dimension of controlLevers[controlIndex]) {
           if (!atCeiling(columnsOf, dimension)) {
-            leverSeries[controlIndex][dimension][world] += savingAt(controlStateAt(columnsOf, LEVER_MOVE[dimension]));
+            leverSeries[controlIndex][dimension][world] += savingAt(controlStateAt(columnsOf, LEVER_MOVE[dimension], world));
           }
         }
         failingFixTargets[controlIndex].forEach((failingFix, fixIndex) => {
-          failingFixSeries[controlIndex][fixIndex][world] += savingAt(targetStateAt(columnsOf, failingFix.target));
+          failingFixSeries[controlIndex][fixIndex][world] += savingAt(targetStateAt(columnsOf, failingFix.target, world));
         });
         const topRung = topRungTargets[controlIndex];
         const topRungSaving = topRungSeries[controlIndex];
         if (topRung !== null && topRungSaving !== null) {
-          topRungSaving[world] += savingAt(targetStateAt(columnsOf, topRung));
+          topRungSaving[world] += savingAt(targetStateAt(columnsOf, topRung, world));
         }
         yield;
       }
@@ -906,7 +906,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
           if (!actor.reaches[pass.controlIndex]) {
             continue;
           }
-          const target = targetStateAt(columns.controls[pass.controlIndex], pass.target);
+          const target = targetStateAt(columns.controls[pass.controlIndex], pass.target, world);
           if (sameControlState(actor.world.controlStates[pass.controlIndex], target)) {
             continue;
           }

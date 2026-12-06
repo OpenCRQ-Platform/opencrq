@@ -12,6 +12,8 @@ export interface ControlLayer {
     inScope: number,
     passed: number,
     failed: number,
+    /** The share of an asset a pass proves, in [0, 1]. */
+    reach: number,
   } | null | undefined,
 }
 

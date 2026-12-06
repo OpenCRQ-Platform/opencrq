@@ -1,9 +1,23 @@
 import type { OpenaevCheckName } from '../../openaev-connector/schema';
 import type { CoverageBucket, StrengthRung } from './constants';
 import { coverageCoefficient } from './constants';
+import { isWithinValidity } from '../../crq-indicator-settings/test-result-validity';
 
 /** What the injector contract of a `tls-pqc` inject names as its injector. */
 export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
+
+/**
+ * The share of an asset a passing `tls-pqc` check speaks for: it negotiates with the asset's TLS
+ * services and never sees its SSH or IKE flows, which may still be harvested.
+ */
+export const TLS_PQC_REACH = 0.8;
+
+export interface MeasuredInjector {
+  readonly capabilityExternalId: string,
+  readonly checkName: OpenaevCheckName,
+  readonly injectorType: string,
+  readonly reach: number,
+}
 
 /**
  * The controls and layers an OpenAEV injector can read, by catalogue id, with the injector and the
@@ -11,12 +25,19 @@ export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
  * Which OpenAEV scenario measures one is its attachments' to say. Every other control keeps a
  * declared coverage, which a test can lower and never raise (`tested-efficacy.ts`).
  */
-export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName, readonly injectorType: string }> = [
-  { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE },
+export const MEASURED_CONTROLS: ReadonlyArray<MeasuredInjector> = [
+  { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE, reach: TLS_PQC_REACH },
 ];
 
 export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName | null =>
   MEASURED_CONTROLS.find((control) => control.capabilityExternalId === capabilityExternalId)?.checkName ?? null;
+
+export const measuredInjectorsOf = (capabilityExternalId: string): ReadonlyArray<MeasuredInjector> =>
+  MEASURED_CONTROLS.filter((control) => control.capabilityExternalId === capabilityExternalId);
+
+/** What a pass proves on a control the non-empty `injectors` read: the largest of their reaches. */
+export const largestReach = (injectors: ReadonlyArray<MeasuredInjector>): number =>
+  Math.max(...injectors.map((injector) => injector.reach));
 
 /** What a reading of verdicts counts for: the control or layer, and the check its injector runs. */
 export interface MeasuredReading {
@@ -31,7 +52,55 @@ export type MeasuredAssetVerdict = 'passed' | 'failed' | null;
 export interface MeasuredAsset {
   readonly verdict: MeasuredAssetVerdict,
   readonly thirdPartyIds: ReadonlyArray<string>,
+  /** For a passing asset, the share of it the passing injector proves. */
+  readonly reach?: number,
 }
+
+/** A data carrier as one injector's check last read it. */
+export interface InjectorCarrier {
+  readonly supportingAssetId: string,
+  readonly verdict: MeasuredAssetVerdict,
+  readonly checkedAt: Date | null,
+  readonly thirdPartyIds: ReadonlyArray<string>,
+}
+
+/**
+ * Whether a verdict still counts at `now`: within the tenant's validity of a test result, the rule
+ * OpenAEV expectations follow (`isFreshMeasurement`). Null days never expire one.
+ */
+export const isFreshVerdict = (checkedAt: Date | null, validityDays: number | null, now: Date): boolean =>
+  (checkedAt === null ? validityDays === null : isWithinValidity(checkedAt, { measuredValidityDays: validityDays }, now));
+
+/**
+ * One verdict per data carrier across the injectors reading a control, from the latest verdict of
+ * each: a stale one reads as untested, one failure fails the asset since one harvestable flow is
+ * enough, and otherwise a pass proves the largest reach among the injectors that passed. The
+ * carriers are those of the first reading, which every reading of one scenario shares.
+ */
+export const carriersAcrossInjectors = (
+  readings: ReadonlyArray<{ readonly reach: number, readonly carriers: ReadonlyArray<InjectorCarrier> }>,
+  isFresh: (checkedAt: Date | null) => boolean,
+): Array<MeasuredAsset & { readonly supportingAssetId: string }> => {
+  const [first] = readings;
+  if (first === undefined) {
+    return [];
+  }
+  const verdictsByAsset = Map.groupBy(
+    readings.flatMap(({ reach, carriers }) => carriers
+      .filter((carrier) => carrier.verdict !== null && isFresh(carrier.checkedAt))
+      .map((carrier) => ({ supportingAssetId: carrier.supportingAssetId, verdict: carrier.verdict, reach }))),
+    (row) => row.supportingAssetId,
+  );
+  return first.carriers.map(({ supportingAssetId, thirdPartyIds }) => {
+    const verdicts = verdictsByAsset.get(supportingAssetId) ?? [];
+    if (verdicts.some((row) => row.verdict === 'failed')) {
+      return { supportingAssetId, thirdPartyIds, verdict: 'failed' as const };
+    }
+    return verdicts.length === 0
+      ? { supportingAssetId, thirdPartyIds, verdict: null }
+      : { supportingAssetId, thirdPartyIds, verdict: 'passed' as const, reach: Math.max(...verdicts.map((row) => row.reach)) };
+  });
+};
 
 export interface ThirdPartyFailures {
   readonly thirdPartyId: string,
@@ -43,20 +112,28 @@ export interface MeasuredAssetCounts {
   readonly assets: number,
   readonly passed: number,
   readonly failed: number,
+  /** The share of a passing asset its test proves, averaged over the passing assets, the rest of it counting at the declared coverage. */
+  readonly reach: number,
   /** Of `failed`, the assets that are a third party's endpoint, the third party's to fix; absent when none is. */
   readonly failedEndpoints?: number,
   /** The failing endpoints per third party, by third party id: an endpoint of two third parties counts for each. */
   readonly failedByThirdParty?: ReadonlyArray<ThirdPartyFailures>,
 }
 
-export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict>): MeasuredAssetCounts => ({
+export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict>, reach: number): MeasuredAssetCounts => ({
   assets: verdicts.length,
   passed: verdicts.filter((verdict) => verdict === 'passed').length,
   failed: verdicts.filter((verdict) => verdict === 'failed').length,
+  reach,
 });
 
-export const countMeasuredCarriers = (carriers: ReadonlyArray<MeasuredAsset>): MeasuredAssetCounts => {
-  const counts = countMeasuredAssets(carriers.map((carrier) => carrier.verdict));
+/** `reach` is what a pass proves when no carrier says otherwise, and what a fixed asset will prove. */
+export const countMeasuredCarriers = (carriers: ReadonlyArray<MeasuredAsset>, reach: number): MeasuredAssetCounts => {
+  const passing = carriers.filter((carrier) => carrier.verdict === 'passed');
+  const counts = {
+    ...countMeasuredAssets(carriers.map((carrier) => carrier.verdict), reach),
+    ...(passing.length === 0 ? {} : { reach: passing.reduce((sum, carrier) => sum + (carrier.reach ?? reach), 0) / passing.length }),
+  };
   const failingEndpoints = carriers.filter((carrier) => carrier.verdict === 'failed' && carrier.thirdPartyIds.length > 0);
   if (failingEndpoints.length === 0) {
     return counts;
@@ -72,23 +149,45 @@ export const countMeasuredCarriers = (carriers: ReadonlyArray<MeasuredAsset>): M
   };
 };
 
-export const untestedAssets = (counts: MeasuredAssetCounts): number => counts.assets - counts.passed - counts.failed;
+type VerdictCounts = Pick<MeasuredAssetCounts, 'assets' | 'passed' | 'failed'>;
+
+export const untestedAssets = (counts: VerdictCounts): number => counts.assets - counts.passed - counts.failed;
+
+/** Whether a test reached one of the assets: with none, the control reads its declaration alone, drawn nowhere. */
+export const isTested = (counts: VerdictCounts): boolean => counts.passed + counts.failed > 0;
 
 /** The failing assets that are the tenant's own to fix, a third party's endpoints left out. */
 export const ownFailingAssets = (counts: MeasuredAssetCounts): number => counts.failed - (counts.failedEndpoints ?? 0);
 
 /** The same assets with `fixed` of the failing ones passing, the untested ones held, which a fix lever prices. */
 export const withFailingFixed = (counts: MeasuredAssetCounts, fixed: number): MeasuredAssetCounts =>
-  ({ assets: counts.assets, passed: counts.passed + fixed, failed: counts.failed - fixed });
+  ({ assets: counts.assets, passed: counts.passed + fixed, failed: counts.failed - fixed, reach: counts.reach });
+
+/** The declared part of an asset's coverage: the bucket's coefficient, at most `cap` (a layer's control's coverage, `layerCoverageCap`). */
+export const measuredDeclaredShare = (bucket: CoverageBucket, cap = 1): number => Math.min(coverageCoefficient(bucket), cap);
 
 /**
- * A passing asset counts as protected and a failing one as not, whatever is declared, and an untested one
- * counts at the declared bucket's coefficient, at most `cap` (a layer's control's coverage,
- * `layerCoverageCap`). With no asset to protect the control is absent.
+ * The mean of the per-asset scores: a pass proves its reach and leaves the rest of the asset at the
+ * declared share, a failure is 0 whatever is declared, and an untested asset is the declared share.
+ * With no asset to protect the control is absent.
  */
-export const measuredCoverage = (counts: MeasuredAssetCounts, bucket: CoverageBucket, cap = 1): number =>
-  (counts.assets === 0 ? 0 : (counts.passed + Math.min(coverageCoefficient(bucket), cap) * untestedAssets(counts)) / counts.assets);
+export const measuredCoverage = (counts: MeasuredAssetCounts, bucket: CoverageBucket, cap = 1): number => {
+  const declared = measuredDeclaredShare(bucket, cap);
+  return counts.assets === 0
+    ? 0
+    : (counts.passed * (counts.reach + (1 - counts.reach) * declared) + declared * untestedAssets(counts)) / counts.assets;
+};
+
+/**
+ * The coverage of one world, where the unproven share is drawn rather than averaged:
+ * `protectedUntested` of the untested assets are protected in full, and `protectedBeyondReach` of the
+ * passing ones beyond what their test saw. Its mean over the worlds is `measuredCoverage`.
+ */
+export const measuredCoverageOfWorld = (counts: MeasuredAssetCounts, protectedUntested: number, protectedBeyondReach: number): number =>
+  (counts.assets === 0
+    ? 0
+    : (counts.passed * counts.reach + (1 - counts.reach) * protectedBeyondReach + protectedUntested) / counts.assets);
 
 /** A passing check proves the lowest rung above absent, so a control declared absent reads that rung once one asset passes. */
-export const measuredStrengthRung = (counts: MeasuredAssetCounts, declared: StrengthRung): StrengthRung =>
+export const measuredStrengthRung = (counts: VerdictCounts, declared: StrengthRung): StrengthRung =>
   (declared === 'L0' && counts.passed > 0 ? 'L1' : declared);

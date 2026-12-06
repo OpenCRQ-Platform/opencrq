@@ -1,5 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { AssetCategory, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
@@ -1497,20 +1497,25 @@ export const crqIndicatorsRepository = defineRepository({
       .then((rows) => rows.map(({ parentExternalId, ...row }) => ({ ...row, name: controlLabel({ name: row.name, parentExternalId }) })));
   },
 
-  /** How many of the tenant's assets a check reached, by their latest verdict, a skipped one reaching none. */
+  /**
+   * How many of the tenant's assets a check reached, by their latest verdict, a skipped one reaching
+   * none, and one checked before `freshSince` counting as reaching none either.
+   */
   countLatestCheckVerdicts: async (
-    { db, views }, measure: MeasuredReading,
+    { db, views }, measure: MeasuredReading, freshSince?: Date,
   ): Promise<{ passed: number, failed: number, targeted: number }> => {
     const verdicts = views.openaevCheckVerdicts;
     // bounded-by: the tenant view, one row per asset the check reached
     const latest = db
-      .selectDistinctOn([verdicts.supportingAssetId], { supportingAssetId: verdicts.supportingAssetId, verdict: verdicts.verdict })
+      .selectDistinctOn([verdicts.supportingAssetId], { supportingAssetId: verdicts.supportingAssetId, verdict: verdicts.verdict, checkedAt: verdicts.checkedAt })
       .from(verdicts)
       .where(and(eq(verdicts.checkName, measure.checkName), verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId), ne(verdicts.verdict, 'skipped')))
       .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
       .as('latest_check_verdict');
     const [rows, [targeted]] = await Promise.all([
-      db.select({ verdict: latest.verdict, total: count() }).from(latest).groupBy(latest.verdict),
+      db.select({ verdict: latest.verdict, total: count() }).from(latest)
+        .where(freshSince === undefined ? undefined : gte(latest.checkedAt, freshSince))
+        .groupBy(latest.verdict),
       db.select({ total: countDistinct(verdicts.supportingAssetId) }).from(verdicts).where(and(eq(verdicts.checkName, measure.checkName), verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId))),
     ]);
     const totalOf = (verdict: 'passed' | 'failed') => rows.find((row) => row.verdict === verdict)?.total ?? 0;

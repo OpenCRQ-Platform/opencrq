@@ -399,6 +399,7 @@ const MeasuredControlTestsSchema = z.object({
   failed: z.number().int(),
   inScope: z.number().int(),
   provenStrengthRung: z.enum(STRENGTH_RUNGS),
+  reach: z.number(),
 });
 
 // An asset a control's measure covers, with the test behind its verdict, null while none reached it.
@@ -513,8 +514,9 @@ const ScenarioMeasuredControlSchema = z.object({
   failingEndpoints: z.number().int(),
   untested: z.number().int(),
   declaredCoverage: z.number(),
+  reach: z.number(),
   cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
-  carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
+  carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean(), stale: z.boolean() })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
