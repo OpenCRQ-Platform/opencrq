@@ -35,3 +35,10 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''(^|/)([^/]+-)?ids\.ts$''']
 regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+
+[[allowlists]]
+description = "The catalogue id the default measurement rule derives its per-tenant id from: a UUID, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)module/src/modules/control-points/constants\.ts$''']
+regexes = ['''^41b8ca13-93d2-40ef-8bbd-b73e4939144c$''']

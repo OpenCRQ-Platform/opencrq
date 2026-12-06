@@ -50,6 +50,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         checkName: 'tls-pqc',
         injectId: uuidv7(),
         simulationId: null,
+        openaevScenarioId: null,
         verdict,
         source: 'trace',
         checkedAt: new Date(),
