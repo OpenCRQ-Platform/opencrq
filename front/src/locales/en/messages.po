@@ -974,11 +974,11 @@ msgstr "{label}: {measured} measured"
 msgid "{label}: {valueLabel}"
 msgstr "{label}: {valueLabel}"
 
-msgid "{layerName} is declared in place while {controlName}, the control it is a layer of, is declared absent. Check both declarations: the figures read them as they stand."
-msgstr "{layerName} is declared in place while {controlName}, the control it is a layer of, is declared absent. Check both declarations: the figures read them as they stand."
+msgid "{layerName} is declared in place while {controlName}, the control it is a layer of, is declared absent. The figures count none of its declaration, only the assets a test saw passing."
+msgstr "{layerName} is declared in place while {controlName}, the control it is a layer of, is declared absent. The figures count none of its declaration, only the assets a test saw passing."
 
-msgid "{layerName} is declared on more of your estate than {controlName}, the control it is a layer of, which it cannot exceed. Check both declarations: the figures read them as they stand."
-msgstr "{layerName} is declared on more of your estate than {controlName}, the control it is a layer of, which it cannot exceed. Check both declarations: the figures read them as they stand."
+msgid "{layerName} is declared on more of your estate than {controlName}, the control it is a layer of, which it cannot exceed. The figures count it at the coverage of {controlName}, and the assets a test saw passing."
+msgstr "{layerName} is declared on more of your estate than {controlName}, the control it is a layer of, which it cannot exceed. The figures count it at the coverage of {controlName}, and the assets a test saw passing."
 
 msgid "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 msgstr "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
@@ -4945,6 +4945,9 @@ msgstr "declared zero"
 
 msgid "Declared: {declaredStrength}, {declared}% coverage."
 msgstr "Declared: {declaredStrength}, {declared}% coverage."
+
+msgid "Declared: {declaredStrength}, {layerDeclared}% coverage, counted at {declared}%: a layer counts at most at the coverage of its control, {parentControl}."
+msgstr "Declared: {declaredStrength}, {layerDeclared}% coverage, counted at {declared}%: a layer counts at most at the coverage of its control, {parentControl}."
 
 msgid "Decrypted while still sensitive"
 msgstr "Decrypted while still sensitive"

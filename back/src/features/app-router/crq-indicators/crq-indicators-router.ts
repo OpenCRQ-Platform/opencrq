@@ -473,6 +473,7 @@ const ScenarioMeasuredControlSchema = z.object({
   failingEndpoints: z.number().int(),
   untested: z.number().int(),
   declaredCoverage: z.number(),
+  cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
   carriers: z.array(CheckedAssetSchema.extend({ suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
