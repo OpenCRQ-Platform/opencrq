@@ -1,6 +1,9 @@
-import type { ConnectorAssetInput, EventOrigin } from '@app/module';
-import { ThirdPartyEndpointNotFromOpenaevError, threatAnalyses, UnknownThreatIntelOrganizationError, users } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { ConnectorAssetInput, EventOrigin, ThirdPartyRelationship } from '@app/module';
+import { InvalidThirdPartyDomainError, ThirdPartyEndpointNotFromOpenaevError, threatAnalyses, UnknownThreatIntelOrganizationError, users } from '@app/module';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -23,12 +26,19 @@ describe('Third parties service', () => {
 
   const scoped = () => services.withOrigin(adminOrigin);
 
-  const createThirdParty = async (values: { name?: string, openctiOrganizationStixId?: string | null } = {}) => {
+  const createThirdParty = async (values: {
+    name?: string,
+    relationship?: ThirdPartyRelationship,
+    domains?: Array<string>,
+    openctiOrganizationStixId?: string | null,
+  } = {}) => {
     const id = uuidv7();
     await scoped().thirdParties.createThirdParty({
       id,
       name: values.name ?? 'Payroll Cloud',
       description: 'Runs the payroll',
+      relationship: values.relationship ?? 'provider',
+      domains: values.domains ?? [],
       openctiOrganizationStixId: values.openctiOrganizationStixId ?? null,
     });
     return id;
@@ -94,6 +104,76 @@ describe('Third parties service', () => {
       expect(await scoped().thirdParties.getThirdParties()).toEqual([expect.objectContaining({
         id, organizationName: 'Payroll Cloud Inc.', endpointCount: 1,
       })]);
+    });
+  });
+
+  describe('relationship and domains', () => {
+    it('should store the domains lower-cased without scheme, port, path or duplicate, in their first order', async () => {
+      const id = await createThirdParty({
+        relationship: 'customer',
+        domains: ['HTTPS://Payroll.Example/login', 'api.payroll.example:443', 'payroll.example.', 'payroll.example'],
+      });
+
+      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ relationship: 'customer', domains: ['payroll.example', 'api.payroll.example'] });
+      expect(await scoped().thirdParties.getThirdParties()).toEqual([expect.objectContaining({ id, relationship: 'customer', domains: ['payroll.example', 'api.payroll.example'] })]);
+    });
+
+    it('should change the relationship and replace the domains, leaving them alone when the update names neither', async () => {
+      const id = await createThirdParty({ domains: ['payroll.example'] });
+
+      await scoped().thirdParties.updateThirdParty(id, { relationship: 'subsidiary', domains: ['Payroll-Group.example'] });
+      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ relationship: 'subsidiary', domains: ['payroll-group.example'] });
+
+      await scoped().thirdParties.updateThirdParty(id, { name: 'Payroll Group' });
+      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ relationship: 'subsidiary', domains: ['payroll-group.example'] });
+
+      await scoped().thirdParties.updateThirdParty(id, { domains: [] });
+      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ domains: [] });
+    });
+
+    it('should refuse a name that is not a domain, naming it, and write nothing', async () => {
+      await expect(createThirdParty({ domains: ['payroll.example', '10.0.0.1'] })).rejects.toThrow(InvalidThirdPartyDomainError);
+      expect(await scoped().thirdParties.getThirdParties()).toEqual([]);
+
+      const id = await createThirdParty({ domains: ['payroll.example'] });
+      await expect(scoped().thirdParties.updateThirdParty(id, { name: 'Renamed', domains: ['not a domain'] })).rejects.toThrow('Not a domain name: not a domain');
+      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ name: 'Payroll Cloud', domains: ['payroll.example'] });
+    });
+
+    it('should let two third parties name the same domain', async () => {
+      const first = await createThirdParty({ name: 'Payroll Cloud', domains: ['shared-host.example'] });
+      const second = await createThirdParty({ name: 'Payroll Cloud reseller', relationship: 'partner', domains: ['shared-host.example'] });
+
+      expect((await scoped().thirdParties.getThirdParties()).map((row) => [row.id, row.domains])).toEqual([
+        [first, ['shared-host.example']],
+        [second, ['shared-host.example']],
+      ]);
+    });
+
+    it('should refuse a relationship outside the four', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a value the router's schema would refuse, to reach the database check
+      await expect(createThirdParty({ relationship: 'vendor' as ThirdPartyRelationship })).rejects.toThrow();
+    });
+
+    it('should make every third party already recorded a provider with no domain', async () => {
+      await createThirdParty({ name: 'Customer', relationship: 'customer', domains: ['customer.example'] });
+      await createThirdParty({ name: 'Partner', relationship: 'partner' });
+      const migrationsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../module/src/db/migrations');
+      const [file] = readdirSync(migrationsDir).filter((name) => name.endsWith('_third_party_relationship_and_domains.sql'));
+      const statements = readFileSync(resolve(migrationsDir, file), 'utf8').split('--> statement-breakpoint').map((statement) => statement.trim()).filter(Boolean);
+
+      const rollback = new Error('rollback');
+      await expect(db.transaction(async (tx) => {
+        await tx.execute(sql`alter table third_parties drop constraint third_parties_relationship_ck, drop column relationship, drop column domains`);
+        for (const statement of statements) {
+          await tx.execute(sql.raw(statement));
+        }
+        expect((await tx.execute(sql`select name, relationship, domains from third_parties order by name`)).rows).toEqual([
+          { name: 'Customer', relationship: 'provider', domains: [] },
+          { name: 'Partner', relationship: 'provider', domains: [] },
+        ]);
+        throw rollback;
+      })).rejects.toBe(rollback);
     });
   });
 
@@ -279,22 +359,23 @@ describe('Third parties service', () => {
 
   describe('tenant isolation', () => {
     it('should hide a third party from another tenant, which can neither change nor delete it', async () => {
-      const id = await createThirdParty();
+      const id = await createThirdParty({ domains: ['payroll.example'] });
       const other = await createTenantWithAdmin(services);
       const otherScoped = services.withOrigin(other.origin);
 
       expect(await otherScoped.thirdParties.getThirdParties()).toEqual([]);
       expect(await otherScoped.thirdParties.getThirdParty(id)).toBeNull();
       await expect(otherScoped.thirdParties.updateThirdParty(id, { name: 'Taken over' })).rejects.toThrow('Access Denied');
+      await expect(otherScoped.thirdParties.updateThirdParty(id, { relationship: 'customer', domains: ['taken-over.example'] })).rejects.toThrow('Access Denied');
       await otherScoped.thirdParties.deleteThirdParties([id]);
 
-      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ name: 'Payroll Cloud' });
+      expect(await scoped().thirdParties.getThirdParty(id)).toMatchObject({ name: 'Payroll Cloud', relationship: 'provider', domains: ['payroll.example'] });
     });
 
     it('should refuse another tenant\'s asset as an endpoint', async () => {
       const other = await createTenantWithAdmin(services);
       const otherThirdPartyId = uuidv7();
-      await services.withOrigin(other.origin).thirdParties.createThirdParty({ id: otherThirdPartyId, name: 'Other', description: null, openctiOrganizationStixId: null });
+      await services.withOrigin(other.origin).thirdParties.createThirdParty({ id: otherThirdPartyId, name: 'Other', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
 
       await expect(services.withOrigin(other.origin).thirdParties.setThirdPartyEndpoints(otherThirdPartyId, [openaevAssetId]))
         .rejects.toThrow(ThirdPartyEndpointNotFromOpenaevError);
