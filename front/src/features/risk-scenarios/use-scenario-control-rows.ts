@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import type { CoverageBucket, PostureSource, StrengthRung } from '@app/module/client';
 import type { MitreTechniqueSummary } from './risk-scenario-utils';
+import type { NamedRungs } from '../controls/capability/utils/named-rungs-utils';
 import type { MeasuredLeverGains, TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
 import { useTRPC } from '../../lib';
 import { namedRungsOf } from '../controls/capability/utils/named-rungs-utils';
 import { isControlDeployed } from './risk-scenario-utils';
-import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
+import {
+  bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, measuredPostureSteps, measuredTopControls, selectTopControls,
+} from './scenario-control-rows-utils';
 
 export type { TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
 
@@ -22,6 +25,10 @@ export interface ControlRow {
   /** Deployed = above the L0/L0 baseline. */
   isDeployed: boolean,
   isAssessed: boolean,
+  /** A layer's own level names, which name its strength rungs. */
+  named: NamedRungs | null,
+  /** Counted on the assets carrying the scenario's data rather than on the scope's estate. */
+  isMeasured: boolean,
 }
 
 const TOP_CONTROLS_LIMIT = 3;
@@ -39,10 +46,12 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
   const { data: latestRun } = useQuery(trpc.crqIndicators.getLatestRun.queryOptions({ riskScenarioId }));
   const { data: whatIfResults } = useQuery(trpc.crqIndicators.getWhatIfResults.queryOptions({ riskScenarioId }));
   const { data: measuredLevers } = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
+  const { data: measuredControls } = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));
 
   if (!capabilities || !outcomeTechniquesData) {
     return {
       tableData: [] as Array<ControlRow>,
+      measuredRows: [] as Array<ControlRow>,
       whatIfByControl: new Map<string, Array<WhatIfEntry>>(),
       hasWhatIfData: false,
       hasTopControls: false,
@@ -86,6 +95,8 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
       coverageSource: c.coverageSource,
       isDeployed: isControlDeployed(c.strengthRung, c.coverageBucket),
       isAssessed: c.isAssessed,
+      named: null,
+      isMeasured: false,
     }));
 
   const maxedControlIds = new Set(capabilities.filter(isControlAtMaximum).map((c) => c.id));
@@ -118,8 +129,35 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
   );
   const hasTopControls = hasWhatIfData || topControlsToImprove.length > 0;
 
+  // A measured layer acts on no technique the scenario's control list reads, so its row and its
+  // posture moves come from its measure and its levers.
+  const { whatIfByControl: measuredSteps } = groupWhatIfByControl(whatIfResults ?? [], new Set((measuredControls ?? []).map((control) => control.capabilityId)));
+  const measuredRows = (measuredControls ?? [])
+    .filter((control) => !rows.some((row) => row.id === control.capabilityId))
+    .map((control): ControlRow => ({
+      id: control.capabilityId,
+      name: control.name,
+      externalId: control.capabilityExternalId,
+      ttps: control.mitreTechniqueIds
+        .map((id) => ttpMap.get(id))
+        .filter((tech): tech is MitreTechniqueSummary => tech !== undefined),
+      strengthRung: control.strengthRung,
+      coverageBucket: control.declaredCoverageBucket,
+      strengthSource: 'tenant',
+      coverageSource: 'tenant',
+      isDeployed: isControlDeployed(control.strengthRung, control.declaredCoverageBucket),
+      isAssessed: true,
+      named: namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels }),
+      isMeasured: true,
+    }));
+  for (const row of measuredRows) {
+    const levers = measuredLevers?.find((entry) => entry.controlId === row.id);
+    whatIfByControl.set(row.id, measuredPostureSteps(measuredSteps.get(row.id) ?? [], levers?.topRung, row.coverageBucket));
+  }
+
   return {
     tableData,
+    measuredRows,
     whatIfByControl,
     hasWhatIfData,
     isWhatIfStale: hasWhatIfData && isWhatIfStale(capabilities, whatIfByControl),

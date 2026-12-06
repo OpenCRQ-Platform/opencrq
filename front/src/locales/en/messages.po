@@ -134,6 +134,7 @@ msgstr "{0, plural, one {# event} other {# events}}"
 msgid "{0, plural, one {# exposed} other {# exposed}}"
 msgstr "{0, plural, one {# exposed} other {# exposed}}"
 
+#. placeholder {0}: row.original.failed
 #. placeholder {0}: tests.failed
 msgid "{0, plural, one {# failed} other {# failed}}"
 msgstr "{0, plural, one {# failed} other {# failed}}"
@@ -183,6 +184,7 @@ msgstr "{0, plural, one {# other reference} other {# other references}}"
 msgid "{0, plural, one {# other scenario} other {# other scenarios}}"
 msgstr "{0, plural, one {# other scenario} other {# other scenarios}}"
 
+#. placeholder {0}: row.original.passed
 #. placeholder {0}: tests.passed
 msgid "{0, plural, one {# passed} other {# passed}}"
 msgstr "{0, plural, one {# passed} other {# passed}}"
@@ -259,6 +261,10 @@ msgstr "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes 
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 
+#. placeholder {0}: control.assets
+msgid "{0, plural, one {Measured on the # supporting asset transmitting or storing this scenario's data.} other {Measured on the # supporting assets transmitting or storing this scenario's data.}}"
+msgstr "{0, plural, one {Measured on the # supporting asset transmitting or storing this scenario's data.} other {Measured on the # supporting assets transmitting or storing this scenario's data.}}"
+
 #. placeholder {0}: tests.tested
 msgid "{0, plural, one {Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.} other {Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.}}"
 msgstr "{0, plural, one {Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.} other {Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.}}"
@@ -318,6 +324,10 @@ msgstr "{0, plural, one {The other one counts for {otherEquivalent}.} other {The
 #. placeholder {0}: split.otherAssetCount
 msgid "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
 msgstr "{0, plural, one {The other one counts for less than one asset.} other {The # others count together for less than one asset.}}"
+
+#. placeholder {0}: measured.assets
+msgid "{0, plural, one {The scenario's # supporting asset} other {The scenario's # supporting assets}}"
+msgstr "{0, plural, one {The scenario's # supporting asset} other {The scenario's # supporting assets}}"
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
@@ -721,8 +731,8 @@ msgstr "{daysLeft, plural, one {{until} (# day left)} other {{until} (# days lef
 msgid "{declared} of {total} kinds declared"
 msgstr "{declared} of {total} kinds declared"
 
-msgid "{declared}% protected, the declared coverage"
-msgstr "{declared}% protected, the declared coverage"
+msgid "{declared}% of an asset"
+msgstr "{declared}% of an asset"
 
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
@@ -1135,9 +1145,6 @@ msgstr "{name}, {low} to {high}"
 msgid "{name}, attempts per year"
 msgstr "{name}, attempts per year"
 
-msgid "{name}, measured on this scenario's data"
-msgstr "{name}, measured on this scenario's data"
-
 msgid "{name}, not inherited"
 msgstr "{name}, not inherited"
 
@@ -1303,8 +1310,8 @@ msgstr "{probability} without the build work"
 msgid "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
 msgstr "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
 
-msgid "{proven}% by its OpenAEV test, the rest at {declared}%"
-msgstr "{proven}% by its OpenAEV test, the rest at {declared}%"
+msgid "{proven}% by its test, the rest at {declared}%"
+msgstr "{proven}% by its test, the rest at {declared}%"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -1416,6 +1423,9 @@ msgstr "{setAsideCount, plural, one {# set aside: not a vector on the families o
 msgid "{setAsideCount, plural, one {set aside on # {family} asset} other {set aside on # {family} assets}}"
 msgstr "{setAsideCount, plural, one {set aside on # {family} asset} other {set aside on # {family} assets}}"
 
+msgid "{share}%"
+msgstr "{share}%"
+
 #. js-lingui-explicit-id
 msgid "{share}% of the tenant · {scenarioCount, plural, one {# risk scenario} other {# risk scenarios}}"
 msgstr "{share}% of the tenant · {scenarioCount, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -1508,6 +1518,9 @@ msgstr "{technique} on {family} assets is now contested by a control of the esta
 
 msgid "{testedCount} of {inScopeCount}"
 msgstr "{testedCount} of {inScopeCount}"
+
+msgid "{testedCount} tested of {totalCount}"
+msgstr "{testedCount} tested of {totalCount}"
 
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
@@ -2062,9 +2075,6 @@ msgstr "A non-hostile actor whose benevolent or harmless intent inadvertently ca
 msgid "A passed asset counts as protected on the {reach}% its test reaches, a failed one as not protected. The declared strength and coverage count for the rest of a passed asset, and for the assets no test reached or whose result is older than the validity of a test result."
 msgstr "A passed asset counts as protected on the {reach}% its test reaches, a failed one as not protected. The declared strength and coverage count for the rest of a passed asset, and for the assets no test reached or whose result is older than the validity of a test result."
 
-msgid "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
-msgstr "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
-
 msgid "A passing test counts for the {reach}% of an asset its check reaches, the rest of the asset at the declared coverage: the check sees the asset's TLS services, not its SSH or IKE flows. A failing asset counts as not protected, and an asset no test reached, or whose result is older than the validity of a test result, at the declared coverage."
 msgstr "A passing test counts for the {reach}% of an asset its check reaches, the rest of the asset at the declared coverage: the check sees the asset's TLS services, not its SSH or IKE flows. A failing asset counts as not protected, and an asset no test reached, or whose result is older than the validity of a test result, at the declared coverage."
 
@@ -2498,6 +2508,9 @@ msgstr "Adopted {when} by {author}"
 msgid "Adopted from {connectorName} {when} by {author}"
 msgstr "Adopted from {connectorName} {when} by {author}"
 
+msgid "Advice"
+msgstr "Advice"
+
 msgid "Affected assets"
 msgstr "Affected assets"
 
@@ -2720,9 +2733,6 @@ msgstr "An asset carrying the data whose exposure is unknown counts as your CRQ 
 
 msgid "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
 msgstr "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
-
-msgid "An asset whose latest OpenAEV check passed counts as protected on the share of it the check reaches, and at the declared coverage on the rest. One whose check failed counts as not protected. An asset no check reached, or whose result is older than the validity of a test result, counts at the declared coverage, and as not protected when none is declared. What no test proves is drawn world by world at the declared coverage, so the range of the scenario's figures widens when fewer assets are tested."
-msgstr "An asset whose latest OpenAEV check passed counts as protected on the share of it the check reaches, and at the declared coverage on the rest. One whose check failed counts as not protected. An asset no check reached, or whose result is older than the validity of a test result, counts at the declared coverage, and as not protected when none is declared. What no test proves is drawn world by world at the declared coverage, so the range of the scenario's figures widens when fewer assets are tested."
 
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "An attempt is an attack carried out, whether it succeeds or not."
@@ -3717,6 +3727,9 @@ msgstr "By finding"
 msgid "By fix"
 msgstr "By fix"
 
+msgid "By hand"
+msgstr "By hand"
+
 msgid "By preventing it"
 msgstr "By preventing it"
 
@@ -4349,6 +4362,12 @@ msgstr "Control catalogue"
 msgid "Control or layer"
 msgstr "Control or layer"
 
+msgid "Control point"
+msgstr "Control point"
+
+msgid "Control points"
+msgstr "Control points"
+
 msgid "Control Response"
 msgstr "Control Response"
 
@@ -4493,6 +4512,9 @@ msgstr "count"
 msgid "Count"
 msgstr "Count"
 
+msgid "Counted at {declared}%, the coverage of {parentControl}"
+msgstr "Counted at {declared}%, the coverage of {parentControl}"
+
 msgid "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
 msgstr "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
 
@@ -4533,6 +4555,9 @@ msgstr "Counts against harvest now, decrypt later only: the {layerExternalId} la
 msgid "Counts as"
 msgstr "Counts as"
 
+msgid "Counts for"
+msgstr "Counts for"
+
 msgid "Counts one kind of misconfiguration against the target."
 msgstr "Counts one kind of misconfiguration against the target."
 
@@ -4541,9 +4566,6 @@ msgstr "Coverage"
 
 msgid "Coverage {coverageBucket}"
 msgstr "Coverage {coverageBucket}"
-
-msgid "Coverage {from} to {to}"
-msgstr "Coverage {from} to {to}"
 
 msgid "Coverage changed from {from} to {to}."
 msgstr "Coverage changed from {from} to {to}."
@@ -5004,6 +5026,9 @@ msgstr "Declared by a deleted user"
 msgid "Declared by hand at the value it held."
 msgstr "Declared by hand at the value it held."
 
+msgid "Declared coverage"
+msgstr "Declared coverage"
+
 msgid "Declared detection"
 msgstr "Declared detection"
 
@@ -5037,11 +5062,8 @@ msgstr "declared Very High"
 msgid "declared zero"
 msgstr "declared zero"
 
-msgid "Declared: {declaredStrength}, {declared}% coverage."
-msgstr "Declared: {declaredStrength}, {declared}% coverage."
-
-msgid "Declared: {declaredStrength}, {layerDeclared}% coverage, counted at {declared}%: a layer counts at most at the coverage of its control, {parentControl}."
-msgstr "Declared: {declaredStrength}, {layerDeclared}% coverage, counted at {declared}%: a layer counts at most at the coverage of its control, {parentControl}."
+msgid "Declared: {declaredLevel}"
+msgstr "Declared: {declaredLevel}"
 
 msgid "Decrypted while still sensitive"
 msgstr "Decrypted while still sensitive"
@@ -5181,9 +5203,6 @@ msgstr "Depends on · {count}"
 
 msgid "Deploy"
 msgstr "Deploy"
-
-msgid "Deploy at {strength}, coverage {coverage}"
-msgstr "Deploy at {strength}, coverage {coverage}"
 
 msgid "Deployed"
 msgstr "Deployed"
@@ -5471,8 +5490,8 @@ msgstr "Each lifetime is priced on the latest run's own worlds: a world whose qu
 msgid "Each member sees the threats they can read in OpenCTI."
 msgstr "Each member sees the threats they can read in OpenCTI."
 
-msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A third party's endpoints are theirs to fix: asking the third party is a lever of its own, out of fixing your failing assets."
-msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A third party's endpoints are theirs to fix: asking the third party is a lever of its own, out of fixing your failing assets."
+msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. These moves make the declared level true on the assets carrying the data, so a treatment plan does not hold them: it holds the level and the coverage you commit to. A third party's endpoints are theirs to fix: asking the third party is a move of its own, out of fixing your failing assets."
+msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. These moves make the declared level true on the assets carrying the data, so a treatment plan does not hold them: it holds the level and the coverage you commit to. A third party's endpoints are theirs to fix: asking the third party is a move of its own, out of fixing your failing assets."
 
 msgid "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
 msgstr "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
@@ -7663,9 +7682,6 @@ msgstr "Level"
 msgid "Levels"
 msgstr "Levels"
 
-msgid "Levers of this control"
-msgstr "Levers of this control"
-
 msgid "Library or artifact your organisation publishes"
 msgstr "Library or artifact your organisation publishes"
 
@@ -8214,12 +8230,19 @@ msgstr "mean over"
 msgid "Measurable from {date}."
 msgstr "Measurable from {date}."
 
+msgid "Measure on this scenario"
+msgstr "Measure on this scenario"
+
 msgid "Measured"
 msgstr "Measured"
 
 msgid "Measured coverage"
 msgstr "Measured coverage"
 
+msgid "Measured on"
+msgstr "Measured on"
+
+msgctxt "the assets a control figure is counted over"
 msgid "Measured on"
 msgstr "Measured on"
 
@@ -8234,12 +8257,6 @@ msgstr "Measured over the assets mapped below. The choice of a subsidiary or of 
 
 msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
 msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
-
-msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count for the untested assets ({untested}) and for the part of a passed asset its test does not reach."
-msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those. The declared level and coverage count for the untested assets ({untested}) and for the part of a passed asset its test does not reach."
-
-msgid "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
-msgstr "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
 
 msgid "Measurement Rules"
 msgstr "Measurement Rules"
@@ -8723,8 +8740,8 @@ msgstr "No assessment yet."
 msgid "No asset carries an applicable finding of this vulnerability in this scope."
 msgstr "No asset carries an applicable finding of this vulnerability in this scope."
 
-msgid "No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them."
-msgstr "No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them."
+msgid "No asset carrying the data fails its test, so there is nothing to fix."
+msgstr "No asset carrying the data fails its test, so there is nothing to fix."
 
 msgid "No asset in this scope"
 msgstr "No asset in this scope"
@@ -8836,6 +8853,9 @@ msgstr "No control of this scope moved during the period."
 
 msgid "No control or layer found"
 msgstr "No control or layer found"
+
+msgid "No control point gave the verdicts of these assets: they come from one-off tests, or no test reached them."
+msgstr "No control point gave the verdicts of these assets: they come from one-off tests, or no test reached them."
 
 msgid "No control protecting this asset's family stands against the techniques this finding puts in reach."
 msgstr "No control protecting this asset's family stands against the techniques this finding puts in reach."
@@ -9064,6 +9084,9 @@ msgstr "No location targeted."
 
 msgid "No logs available"
 msgstr "No logs available"
+
+msgid "No longer in OpenAEV"
+msgstr "No longer in OpenAEV"
 
 msgid "No longer reported"
 msgstr "No longer reported"
@@ -9344,8 +9367,8 @@ msgstr "No supporting asset in scope."
 msgid "No supporting asset matches."
 msgstr "No supporting asset matches."
 
-msgid "No supporting asset transmits or stores this scenario's data, so the control reads as absent. Link the assets carrying it to its primary assets to measure the control."
-msgstr "No supporting asset transmits or stores this scenario's data, so the control reads as absent. Link the assets carrying it to its primary assets to measure the control."
+msgid "No supporting asset transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer."
+msgstr "No supporting asset transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer."
 
 msgid "No tags found"
 msgstr "No tags found"
@@ -9686,8 +9709,8 @@ msgstr "Not priced: no mapped asset"
 msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
 msgstr "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
 
-msgid "Not protected, by its OpenAEV test"
-msgstr "Not protected, by its OpenAEV test"
+msgid "Not protected, by its test"
+msgstr "Not protected, by its test"
 
 msgid "not reachable from the Internet"
 msgstr "not reachable from the Internet"
@@ -9935,6 +9958,9 @@ msgstr "One shade per subcategory, the most frequent first"
 
 msgid "One-off cost"
 msgstr "One-off cost"
+
+msgid "One-off test"
+msgstr "One-off test"
 
 msgid "One-year return"
 msgstr "One-year return"
@@ -10280,6 +10306,10 @@ msgstr "Organized cybercrime"
 msgid "Origin"
 msgstr "Origin"
 
+msgctxt "how a control point was attached"
+msgid "Origin"
+msgstr "Origin"
+
 msgid "Original Creation Date"
 msgstr "Original Creation Date"
 
@@ -10324,9 +10354,6 @@ msgstr "Our post-quantum TLS checks found that these endpoints you operate for u
 
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
-
-msgid "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%."
-msgstr "Out of {assets} supporting assets transmitting or storing the data. The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%."
 
 msgid "out of 100"
 msgstr "out of 100"
@@ -10449,6 +10476,9 @@ msgstr "p10 {low} to p90 {high}"
 
 msgid "p10 {low}, mean {mean}, p90 {high}"
 msgstr "p10 {low}, mean {mean}, p90 {high}"
+
+msgid "p10 {p10}% to p90 {p90}%"
+msgstr "p10 {p10}% to p90 {p90}%"
 
 msgid "P10 to P90 band"
 msgstr "P10 to P90 band"
@@ -13896,6 +13926,9 @@ msgstr "the controls kept running, against their absence"
 msgid "The controls that detect it are ranked and credited the same way."
 msgstr "The controls that detect it are ranked and credited the same way."
 
+msgid "The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%. What no test proves is drawn world by world at the declared coverage, hence the range."
+msgstr "The coverage counts a passed asset at the {reach}% its test reaches plus the declared coverage on the other {beyondReach}%, a failed one as not protected, and an untested one at the declared coverage: {passed} passed at {reach}% + {beyondReach}% x {declared}%, and {declared}% declared on {untested} untested, over {assets}, is {percent}%. What no test proves is drawn world by world at the declared coverage, hence the range."
+
 msgid "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 msgstr "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 
@@ -13916,6 +13949,9 @@ msgstr "The declaration, {declared}, drops because OpenAEV saw {control} fail {f
 
 msgid "The declaration, {declared}, drops because OpenAEV saw {control} miss the technique in {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
 msgstr "The declaration, {declared}, drops because OpenAEV saw {control} miss the technique in {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
+
+msgid "The declared coverage"
+msgstr "The declared coverage"
 
 msgid "The deep link resolves the stored STIX id on the tenant's connected OpenCTI platform."
 msgstr "The deep link resolves the stored STIX id on the tenant's connected OpenCTI platform."
@@ -14081,9 +14117,6 @@ msgstr "The latest simulation of this scenario counted no failing asset for this
 
 msgid "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
 msgstr "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
-
-msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
-msgstr "The latest simulation priced no move to the top rung: the control was absent or already there."
 
 msgid "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 msgstr "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
@@ -14421,9 +14454,6 @@ msgstr "The share of the scenario's loss that would pass through this asset if i
 
 msgid "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
 msgstr "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
-
-msgid "The share of the supporting assets transmitting or storing this scenario's data that the control protects."
-msgstr "The share of the supporting assets transmitting or storing this scenario's data that the control protects."
 
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
@@ -15736,6 +15766,9 @@ msgstr "Vendor dependency"
 
 msgid "Verdict"
 msgstr "Verdict"
+
+msgid "Verdicts here"
+msgstr "Verdicts here"
 
 msgid "Version"
 msgstr "Version"
