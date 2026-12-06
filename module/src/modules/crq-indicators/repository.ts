@@ -7,9 +7,9 @@ import type { PrimaryUserRow } from './attack-run-door-estate';
 import type { CrqRunFamily } from './run-profile';
 import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
-import type { OpenaevCheckName } from '../openaev-connector/schema';
-import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
+import type { MeasuredAssetVerdict, MeasuredReading } from '../controls/capability/measured-coverage';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
+import { verdictCountsFor } from '../control-points/repository';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -1006,7 +1006,7 @@ export const crqIndicatorsRepository = defineRepository({
    * its exposure and its latest verdict of the check. A skipped verdict did not reach the asset and is not one.
    */
   findScenarioDataCarrierVerdicts: async (
-    { db, views }, riskScenarioId: string, checkName: OpenaevCheckName,
+    { db, views }, riskScenarioId: string, measure: MeasuredReading,
   ): Promise<Array<CheckedAssetRow & { supplierIds: Array<string>, exposure: SupportingAssetExposure }>> => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
@@ -1038,7 +1038,8 @@ export const crqIndicatorsRepository = defineRepository({
         .from(verdicts)
         .where(and(
           inUuids(verdicts.supportingAssetId, carrierIds),
-          eq(verdicts.checkName, checkName),
+          eq(verdicts.checkName, measure.checkName),
+          verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
           ne(verdicts.verdict, 'skipped'),
         ))
         .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)),
@@ -1178,7 +1179,7 @@ export const crqIndicatorsRepository = defineRepository({
    * has no row.
    */
   findLatestCheckVerdictsOfAssets: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading,
   ) => {
     if (supportingAssetIds.length === 0) {
       return [];
@@ -1187,7 +1188,8 @@ export const crqIndicatorsRepository = defineRepository({
     const assets = views.openaevAssets;
     const ofCheck = (countedOnly: boolean) => and(
       inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
-      eq(verdicts.checkName, checkName),
+      eq(verdicts.checkName, measure.checkName),
+      verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
       countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
     );
     const latestFirst = [verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)] as const;
@@ -1296,19 +1298,19 @@ export const crqIndicatorsRepository = defineRepository({
 
   /** How many of the tenant's assets a check reached, by their latest verdict, a skipped one reaching none. */
   countLatestCheckVerdicts: async (
-    { db, views }, checkName: OpenaevCheckName,
+    { db, views }, measure: MeasuredReading,
   ): Promise<{ passed: number, failed: number, targeted: number }> => {
     const verdicts = views.openaevCheckVerdicts;
     // bounded-by: the tenant view, one row per asset the check reached
     const latest = db
       .selectDistinctOn([verdicts.supportingAssetId], { supportingAssetId: verdicts.supportingAssetId, verdict: verdicts.verdict })
       .from(verdicts)
-      .where(and(eq(verdicts.checkName, checkName), ne(verdicts.verdict, 'skipped')))
+      .where(and(eq(verdicts.checkName, measure.checkName), verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId), ne(verdicts.verdict, 'skipped')))
       .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
       .as('latest_check_verdict');
     const [rows, [targeted]] = await Promise.all([
       db.select({ verdict: latest.verdict, total: count() }).from(latest).groupBy(latest.verdict),
-      db.select({ total: countDistinct(verdicts.supportingAssetId) }).from(verdicts).where(eq(verdicts.checkName, checkName)),
+      db.select({ total: countDistinct(verdicts.supportingAssetId) }).from(verdicts).where(and(eq(verdicts.checkName, measure.checkName), verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId))),
     ]);
     const totalOf = (verdict: 'passed' | 'failed') => rows.find((row) => row.verdict === verdict)?.total ?? 0;
     return { passed: totalOf('passed'), failed: totalOf('failed'), targeted: targeted?.total ?? 0 };
@@ -1319,7 +1321,7 @@ export const crqIndicatorsRepository = defineRepository({
    * with their latest verdict, and how many there are in all.
    */
   findUnlinkedCheckedAssets: async (
-    { db, views }, checkName: OpenaevCheckName, limit: number,
+    { db, views }, measure: MeasuredReading, limit: number,
   ): Promise<{ rows: Array<CheckedAssetRow>, total: number }> => {
     const verdicts = views.openaevCheckVerdicts;
     const assets = views.supportingAssets;
@@ -1333,7 +1335,8 @@ export const crqIndicatorsRepository = defineRepository({
       .from(verdicts)
       .innerJoin(assets, eq(assets.id, verdicts.supportingAssetId))
       .where(and(
-        eq(verdicts.checkName, checkName),
+        eq(verdicts.checkName, measure.checkName),
+        verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
         ne(verdicts.verdict, 'skipped'),
         eq(assets.exposure, 'internet_facing'),
         notExists(db.select({ one: sql`1` }).from(views.supportToPrimaryLinks)
@@ -1368,7 +1371,7 @@ export const crqIndicatorsRepository = defineRepository({
    * verdict of the check, and how many there are in all.
    */
   findScenarioUnqualifiedLinks: async (
-    { db, views }, riskScenarioId: string, checkName: OpenaevCheckName, limit: number,
+    { db, views }, riskScenarioId: string, measure: MeasuredReading, limit: number,
   ): Promise<{ rows: Array<UnqualifiedLinkRow>, total: number }> => {
     const links = views.supportToPrimaryLinks;
     const assets = views.supportingAssets;
@@ -1395,7 +1398,8 @@ export const crqIndicatorsRepository = defineRepository({
       })
       .from(verdicts)
       .where(and(
-        eq(verdicts.checkName, checkName),
+        eq(verdicts.checkName, measure.checkName),
+        verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
         ne(verdicts.verdict, 'skipped'),
         inArray(verdicts.supportingAssetId, db.select({ supportingAssetId: links.supportingAssetId }).from(links).where(unqualified)),
       ))

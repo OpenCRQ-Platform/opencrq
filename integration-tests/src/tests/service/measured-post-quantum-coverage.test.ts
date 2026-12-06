@@ -65,6 +65,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     checkName: 'tls-pqc',
     injectId: uuidv7(),
     simulationId: null,
+    openaevScenarioId: null,
     verdict: value,
     source: 'trace',
     checkedAt,

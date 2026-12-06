@@ -6,6 +6,8 @@ import { supportToPrimaryLinks } from '../../modules/asset-dependencies/schema';
 import { BusinessValueCategory_PersonalData, BusinessValueCategory_ProprietaryInformation } from '../../modules/business-value-categories/data';
 import { primaryAssetBusinessValueCategories } from '../../modules/business-value-categories/schema';
 import { controlCapabilitiesData } from '../../modules/controls/capability/data/capabilities.generated';
+import { DEFAULT_MEASUREMENT_RULE, defaultMeasurementRuleId } from '../../modules/control-points';
+import { controlPointAttachments, openaevControlPoints } from '../../modules/control-points/schema';
 import { controlCapabilityAssessmentEvents, controlCapabilityAssessments } from '../../modules/controls/capability/schema';
 import { crqIndicatorTefInputs } from '../../modules/crq-indicators/schema';
 import { financialProfiles } from '../../modules/financial-profiles/schema';
@@ -30,6 +32,7 @@ import {
   HNDL_ACCESS_ASSUMED_TEF,
   HNDL_ASSET_SPECS,
   HNDL_CHECK_WAVES,
+  HNDL_OPENAEV_SCENARIO,
   HNDL_OPENAEV_TENANT_ID,
   HNDL_PQC_ASSESSMENT,
   HNDL_PRIMARY_ASSET_LIFETIME_YEARS,
@@ -39,6 +42,7 @@ import {
 import { acmeCorpFinancialProfile } from '../data/financial-profiles';
 import { acmeOrganizations } from '../data/organizations';
 import {
+  ControlPoint_HndlWeeklyCheck,
   FinancialProfile_AcmeDigital,
   hndlDemoAssessmentEventId,
   hndlDemoAssessmentId,
@@ -68,6 +72,14 @@ import { registerPlatformSeed } from '../platform-seed-registry';
 import { deriveAcmeQuestionnaireEstimates } from './scenario-loss-estimates-seeder';
 
 const acmeAdminOrigin = { type: 'client', userId: User_Admin, tenantId: Tenant_Acme } as const;
+
+const capabilityIdOf = (externalId: string): string => {
+  const capability = controlCapabilitiesData.find((row) => row.externalId === externalId);
+  if (capability === undefined) {
+    throw new Error(`[platform-seed] Control capability "${externalId}" not found in the catalogue`);
+  }
+  return capability.id;
+};
 const acmeJobOrigin = (jobKind: 'opencti-mirror-rebuild') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
 
 const RETIREMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc check';
@@ -210,11 +222,37 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     checkName: 'tls-pqc' as const,
     injectId: HNDL_CHECK_WAVES[check.wave].injectId,
     simulationId: HNDL_CHECK_WAVES[check.wave].simulationId,
+    openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
     verdict: check.verdict,
     source: check.source,
     checkedAt: waveAt(check.wave),
     updatedAt: waveAt(check.wave),
   })));
+  // Both waves come from one OpenAEV scenario, which the tenant's default rule attaches to the layer.
+  await db.insert(openaevControlPoints).values({
+    id: ControlPoint_HndlWeeklyCheck,
+    tenantId: Tenant_Acme,
+    connectorId: IntegrationSetting_AcmeOpenaev,
+    openaevTenantId: HNDL_OPENAEV_TENANT_ID,
+    openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
+    name: HNDL_OPENAEV_SCENARIO.name,
+    tags: [...HNDL_OPENAEV_SCENARIO.tags],
+    injectorTypes: [DEFAULT_MEASUREMENT_RULE.injectorType],
+    recurrence: HNDL_OPENAEV_SCENARIO.recurrence,
+    recurrenceStart: waveAt(0),
+    lastSimulationId: HNDL_CHECK_WAVES[1].simulationId,
+    lastRunAt: waveAt(1),
+    createdAt: waveAt(0),
+    updatedAt: waveAt(1),
+  });
+  await db.insert(controlPointAttachments).values({
+    tenantId: Tenant_Acme,
+    controlPointId: ControlPoint_HndlWeeklyCheck,
+    capabilityId: capabilityIdOf(DEFAULT_MEASUREMENT_RULE.capabilityExternalId),
+    origin: 'rule',
+    ruleId: defaultMeasurementRuleId(Tenant_Acme),
+    createdAt: waveAt(0),
+  });
   await db.insert(openaevCheckVerdicts).values(verdicts.map((verdict, index) => ({ id: hndlDemoVerdictId(index), ...verdict })));
   await db.insert(openaevAssets).values(HNDL_ASSET_SPECS.map((_spec, index) => ({
     tenantId: Tenant_Acme,
@@ -316,20 +354,17 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     }];
   }));
 
-  const pqc = controlCapabilitiesData.find((capability) => capability.externalId === HNDL_PQC_ASSESSMENT.externalId);
-  if (pqc === undefined) {
-    throw new Error(`[platform-seed] Control capability "${HNDL_PQC_ASSESSMENT.externalId}" not found in the catalogue`);
-  }
+  const pqcId = capabilityIdOf(HNDL_PQC_ASSESSMENT.externalId);
   await db.insert(controlCapabilityAssessments).values({
     id: hndlDemoAssessmentId(0),
-    capabilityId: pqc.id,
+    capabilityId: pqcId,
     tenantId: Tenant_Acme,
     strengthRung: HNDL_PQC_ASSESSMENT.strength,
     coverageBucket: HNDL_PQC_ASSESSMENT.coverage,
   });
   await db.insert(controlCapabilityAssessmentEvents).values({
     id: hndlDemoAssessmentEventId(0),
-    capabilityId: pqc.id,
+    capabilityId: pqcId,
     tenantId: Tenant_Acme,
     userId: User_Admin,
     type: 'assessment_set',
