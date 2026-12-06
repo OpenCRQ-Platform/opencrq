@@ -13,6 +13,7 @@ import { unusableDurationLabel } from '../ui/unusable-duration-label';
 import { groupCrosswalkByFramework } from '../utils/crosswalk-frameworks';
 import { namedRungsOf } from '../utils/named-rungs-utils';
 import { namedRungScale, strengthLabel } from '../ui/strength-label';
+import { LayerControlPoints } from './layer-control-points';
 import { LayerWarningText } from './layer-warning';
 
 const testedOfInScope = ({ tested, inScope }: { tested: number, inScope: number }): string => {
@@ -147,6 +148,10 @@ export const LayerDrawer: FunctionComponent<{
                 </Text>
               </div>
             )}
+        </Block>
+
+        <Block title={t`Control points`}>
+          <LayerControlPoints controlId={control.id} layerId={layer.id} />
         </Block>
       </div>
     </DisplayDrawer>
