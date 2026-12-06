@@ -223,6 +223,7 @@ describe('RiskScenarioTargets', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Target a primary asset' }));
     expect(openEdit).toHaveBeenCalledTimes(1);
+    expect(openEdit).toHaveBeenCalledWith('primaryAssetIds');
 
     fireEvent.click(screen.getByLabelText('List view'));
     expect(await screen.findByText('This scenario targets no primary asset')).toBeTruthy();
