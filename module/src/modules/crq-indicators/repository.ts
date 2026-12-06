@@ -1340,16 +1340,21 @@ export const crqIndicatorsRepository = defineRepository({
     const edges = views.controlCapabilityEdges;
     const observations = views.openaevAttackObservations;
     const sources = views.supportingAssetSources;
-    // bounded-by: one row per control of the catalogue
-    return db
-      .select({ capabilityId: edges.capabilityId, tested: countDistinct(sources.supportingAssetId) })
-      .from(edges)
-      .innerJoin(observations, or(
-        eq(observations.attackPatternExternalId, edges.techniqueExternalId),
-        sql`split_part(${observations.attackPatternExternalId}, '.', 1) = ${edges.techniqueExternalId}`,
-      ))
+    // Each tested pair under its technique and its parent, so an edge on either joins on one equality.
+    const tested = db
+      .selectDistinct({
+        supportingAssetId: sources.supportingAssetId,
+        techniqueExternalId: sql<string>`unnest(array[${observations.attackPatternExternalId}, split_part(${observations.attackPatternExternalId}, '.', 1)])`.as('technique_external_id'),
+      })
+      .from(observations)
       .innerJoin(sources, and(eq(sources.connectorId, observations.connectorId), eq(sources.sourceAssetId, observations.sourceAssetId)))
       .where(estateFilter({ db, views }, estate, sources.supportingAssetId))
+      .as('estate_tested_technique');
+    // bounded-by: one row per control of the catalogue
+    return db
+      .select({ capabilityId: edges.capabilityId, tested: countDistinct(tested.supportingAssetId) })
+      .from(edges)
+      .innerJoin(tested, eq(tested.techniqueExternalId, edges.techniqueExternalId))
       .groupBy(edges.capabilityId);
   },
 
