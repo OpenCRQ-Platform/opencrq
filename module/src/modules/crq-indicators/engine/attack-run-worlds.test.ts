@@ -311,3 +311,54 @@ describe('the arrival of a decrypting quantum computer', () => {
     expect(crowded.familyUniform[0]).toEqual(bare.familyUniform[0]);
   });
 });
+
+describe('a layer within its control', () => {
+  const parent = (strengthRung: AttackRunControlDeclaration['strengthRung'], coverageBucket: AttackRunControlDeclaration['coverageBucket']) =>
+    ({ controlId: 'tls-row', capabilityExternalId: 'TLS', strengthRung, coverageBucket });
+  const layer = (over: Partial<AttackRunControlDeclaration> = {}): AttackRunControlDeclaration =>
+    declaration('TLS-PQC', { strengthRung: 'L3', coverageBucket: 'L3', ...over });
+
+  it('counts its declared coverage at most at its control\'s, and its coverage lever stops there', () => {
+    const spec = controlWorldSpec(layer({ parent: parent('L2', 'L1') }));
+    expect(spec.coverage).toBe(coverageCoefficient('L1'));
+    expect(spec.upgradedCoverage).toBe(coverageCoefficient('L1'));
+
+    const withinControl = controlWorldSpec(layer({ coverageBucket: 'L1', parent: parent('L2', 'L3') }));
+    expect(withinControl.coverage).toBe(coverageCoefficient('L1'));
+    expect(withinControl.upgradedCoverage).toBe(coverageCoefficient('L2'));
+  });
+
+  it('counts nothing declared when its control is absent, at either axis', () => {
+    for (const absent of [parent('L0', 'L3'), parent('L2', 'L0')]) {
+      const state = controlStateAt(controlWorldSpec(layer({ parent: absent })), DECLARED_LEVER);
+      expect(state.deployed).toBe(false);
+      expect(state.preventEfficacy).toBe(0);
+    }
+  });
+
+  it('still counts a measured pass as protected when its control is declared absent', () => {
+    const measured = { assets: 4, passed: 1, failed: 1 };
+    expect(controlWorldSpec(layer({ measured, parent: parent('L0', 'L0') })).coverage).toBe(1 / 4);
+    expect(controlWorldSpec(layer({ measured, parent: parent('L2', 'L1') })).coverage).toBe((1 + coverageCoefficient('L1') * 2) / 4);
+    expect(controlWorldSpec(layer({ measured })).coverage).toBe((1 + 2) / 4);
+  });
+
+  it('reads a target posture within its control, or within the control\'s target a plan names', () => {
+    const columns = worldsOf([layer({ coverageBucket: 'L1', parent: parent('L2', 'L1') })]).controls[0];
+    expect(targetStateAt(columns, { strengthRung: 'L3', coverageBucket: 'L3' }).preventEfficacy).toBe(declaredStrength('L3') * coverageCoefficient('L1'));
+    expect(targetStateAt(columns, { strengthRung: 'L3', coverageBucket: 'L3', coverageCap: 1 }).preventEfficacy).toBe(declaredStrength('L3'));
+  });
+
+  it('reads its control\'s knockout draw, so the two fall in the same worlds', () => {
+    const columns = worldsOf([declaration('TLS'), layer({ parent: parent('L2', 'L2') }), declaration('BKP-PQC')]);
+    expect(columns.controls[1].knockout).toEqual(columns.controls[0].knockout);
+    expect(columns.controls[2].knockout).not.toEqual(columns.controls[0].knockout);
+  });
+
+  it('reads a control that is no layer as before', () => {
+    const plain = controlWorldSpec(declaration('TLS-PQC', { strengthRung: 'L3', coverageBucket: 'L3' }));
+    expect(plain.coverage).toBe(1);
+    expect(plain.coverageCap).toBeUndefined();
+    expect(plain.parentCapabilityExternalId).toBeUndefined();
+  });
+});
