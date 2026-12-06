@@ -824,7 +824,11 @@ now, decrypt later scenario counts the assets its harvest targets, those linked 
 assets with a role of `HARVEST_TARGET_LINK_ROLES` (supplier endpoints included), each at its latest
 non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
 is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient,
-at most its control's coverage (above).
+at most its control's coverage (above). A verdict counts for the layer only through a control point
+attached to it, the OpenAEV scenario its simulation was launched from (`control-points` module), or
+as a one-off test with no scenario, an atomic testing (`verdictCountsFor`); `MEASURED_CONTROLS` only
+says which injector reads which control. Every tenant's default measurement rule attaches each
+scenario running a `tls-pqc` inject, so with it on every verdict counts as before.
 
 ```
 c = (passed + min(coefficient(bucket), cap) x untested) / assets          0 when the scenario links no asset
