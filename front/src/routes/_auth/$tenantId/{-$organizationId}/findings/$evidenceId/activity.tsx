@@ -14,6 +14,9 @@ const FindingActivityTab = () => {
   if (!finding) {
     return null;
   }
+  if (finding.misconfigurationKind !== null) {
+    return <FindingActivityCard history={finding.history} />;
+  }
 
   const sourcesWithLinks = finding.sources.map((source) => ({
     ...source,
