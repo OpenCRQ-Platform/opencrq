@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
-import type { ExpectationType } from '../supporting-assets/constants';
+import type { EvidenceState, ExpectationType } from '../supporting-assets/constants';
 import type { CapabilityFunction } from '../controls/capability/constants';
 import type { EvidenceLineSortKey } from './constants';
 import type { FleetCoverage, FleetTally } from './asset-protection';
@@ -748,6 +748,95 @@ export const controlValidationRepository = defineRepository({
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
   },
+
+  /** A technique expectation finding with what names its test, none for a finding of another kind. */
+  findExpectationFinding: async ({ db, views }, evidenceId: string) => (await db
+    .select({
+      evidenceId: views.assetEvidence.id,
+      supportingAssetId: views.assetEvidence.supportingAssetId,
+      mitreTechniqueId: views.mitreTechniques.id,
+      parentTechniqueId: views.mitreTechniques.parentTechniqueId,
+      expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+      sourceScenarioId: views.assetEvidence.sourceScenarioId,
+      sourceInjectId: views.assetEvidence.sourceInjectId,
+    })
+    .from(views.assetEvidence)
+    .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+    .where(and(eq(views.assetEvidence.id, evidenceId), isNotNull(views.assetEvidence.expectationType)))
+    .limit(1)).at(0),
+
+  /**
+   * The expectation results one test left on one asset for one technique: those of its inject, else,
+   * for a result naming no inject, those of its scenario that name none either.
+   */
+  findTestExpectations: async ({ db, views }, test: {
+    supportingAssetId: string,
+    mitreTechniqueId: string,
+    sourceInjectId: string | null,
+    sourceScenarioId: string | null,
+  }) => {
+    const latestRun = storedFindingVerdict({ views });
+    return db
+      .select({
+        evidenceId: views.assetEvidence.id,
+        expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+        securityPlatformType: views.assetEvidence.securityPlatformType,
+        evaluatedAt: views.assetEvidence.evaluatedAt,
+        runVerdict: sql<EvidenceState | null>`${latestRun.state}`,
+        runAt: latestRun.observedAt,
+      })
+      .from(views.assetEvidence)
+      .where(and(
+        eq(views.assetEvidence.supportingAssetId, test.supportingAssetId),
+        eq(views.assetEvidence.mitreTechniqueId, test.mitreTechniqueId),
+        isNotNull(views.assetEvidence.expectationType),
+        test.sourceInjectId === null
+          ? and(
+            isNull(views.assetEvidence.sourceInjectId),
+            test.sourceScenarioId === null
+              ? isNull(views.assetEvidence.sourceScenarioId)
+              : eq(views.assetEvidence.sourceScenarioId, test.sourceScenarioId),
+          )
+          : eq(views.assetEvidence.sourceInjectId, test.sourceInjectId),
+      ));
+  },
+
+  /** Every spoken result on one technique across the estate, by expectation type and family. */
+  findExpectationFleetTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => {
+    const latestRun = storedFindingVerdict({ views });
+    return db
+      .select({
+        expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+        securityPlatformType: views.assetEvidence.securityPlatformType,
+        // `resolveMeasuredResult`'s rule: any verdict but `applicable` held.
+        held: sql<number>`count(*) filter (where ${latestRun.state} <> 'applicable')`.mapWith(Number),
+        total: count(),
+      })
+      .from(views.assetEvidence)
+      .where(and(
+        eq(views.assetEvidence.mitreTechniqueId, mitreTechniqueId),
+        isNotNull(views.assetEvidence.expectationType),
+        latestRun.spoken,
+        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+      ))
+      .groupBy(views.assetEvidence.expectationType, views.assetEvidence.securityPlatformType);
+  },
+
+  /** The other assets of the estate still missing the expectation, which its unique finding lists. */
+  countOtherAssetsMissingExpectation: async ({ db, views }, estate: ResolvedEstate, finding: {
+    supportingAssetId: string,
+    mitreTechniqueId: string,
+    expectationType: ExpectationType,
+  }) => (await db
+    .select({ value: sql<number>`count(distinct ${views.assetEvidence.supportingAssetId})`.mapWith(Number) })
+    .from(views.assetEvidence)
+    .where(and(
+      eq(views.assetEvidence.mitreTechniqueId, finding.mitreTechniqueId),
+      eq(views.assetEvidence.expectationType, finding.expectationType),
+      eq(views.assetEvidence.currentState, 'applicable'),
+      ne(views.assetEvidence.supportingAssetId, finding.supportingAssetId),
+      estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+    ))).at(0)?.value ?? 0,
 
   findSupportingAsset: async ({ db, views }, supportingAssetId: string) => (await db
     .select({ id: views.supportingAssets.id, categoryId: views.supportingAssets.categoryId })
