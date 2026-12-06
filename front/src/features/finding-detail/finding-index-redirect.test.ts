@@ -29,18 +29,15 @@ const openBareUrl = async (finding: Record<string, unknown>): Promise<unknown> =
 };
 
 describe('the bare URL of a finding', () => {
-  it('should send a misconfiguration finding to its Overview tab, as a CVE finding', async () => {
+  it('should send every finding kind to its Overview tab', async () => {
     for (const finding of [
       { ...NO_KIND, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_hybrid_key_exchange' },
       { ...NO_KIND, cveId: 'CVE-2026-0001' },
+      { ...NO_KIND, expectationType: 'prevention', mitreTechniqueExternalId: 'T1190' },
     ]) {
       const thrown = await openBareUrl(finding);
       expect(isRedirect(thrown)).toBe(true);
       expect(thrown).toMatchObject({ options: { to: 'overview' } });
     }
-  });
-
-  it('should keep a technique expectation finding at the bare URL, the page it has', async () => {
-    expect(await openBareUrl({ ...NO_KIND, expectationType: 'prevention', mitreTechniqueExternalId: 'T1190' })).toBeUndefined();
   });
 });
