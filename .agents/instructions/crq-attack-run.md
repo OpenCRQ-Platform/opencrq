@@ -892,8 +892,14 @@ coefficient, and a lever, plan or basket moving the bucket moves the declared pa
 post-quantum layer enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
 reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`, a
-stale one null and marked `stale`), the coefficient an untested one counts at (`declaredCoverage`)
-and the reach (`reach`), so the page spells out the computation; `crqIndicators.getMeasuredControlTests`
+stale one null and marked `stale`, the control point that gave it or `oneOffTest`), the coefficient an untested one counts at (`declaredCoverage`),
+the reach (`reach`), the p10 and p90 of the coverage the worlds draw (`measuredCoverageRange`, read
+off the exact distribution of the two binomial draws) and the control points behind the verdicts, so
+the measure drawer spells out the computation. On that tab the layer is a row of the levers table like
+every control, its Coverage the declared bucket; a "Measured on" column says what each figure is
+counted over: the layer's data carriers and how many a test reached, opening the drawer, or for every
+other control the scope's estate and how many of its assets an OpenAEV attack has a result on for one
+of the control's techniques or their sub-techniques (`crqIndicators.getScenarioControlsMeasuredOn`). `crqIndicators.getMeasuredControlTests`
 gives the tenant-wide passed, failed and tested counts within the validity of a test result, the assets
 the check targeted and the injector's reach, which the layer's row and drawer on its control's page show. It also serves three proposals in one list, which the scenario's
 Targets tab shows (the Controls tab only points there) and never acts on by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
@@ -928,8 +934,10 @@ at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-q
 `crq_top_rung_what_if_results`. `measuredLeversOf` reads both measured levers from the newest run
 owning the control's levers; `crqIndicators.getScenarioMeasuredLevers` serves them to the scenario's
 Controls tab and to its top controls, where a strength lever making the same step gives way to it.
-The Controls tab's levers table also lists the control's one-notch moves from `getWhatIfResults`, a
-strength step to the top rung left to the top rung row, so every lever the top controls rank is there.
+The Controls tab's levers table, and so a treatment plan, holds posture moves only: the layer's
+one-notch moves from `getWhatIfResults` and its top rung (`measuredPostureSteps`), a strength step
+making the top rung's very move standing for it. Fixing the failing assets and asking a third party
+are priced advice in the measure drawer, never a row of that table nor a plan move.
 Each row carries the control's scope posture: a control acting through renders-unusable edges alone
 reaches no technique of the scenario, so it is missing from `getControlCapabilitiesForRiskScenario`,
 and the top controls read it, and its ordinary levers, from the measured levers instead.
