@@ -268,7 +268,7 @@ describe('the loss of a decrypt-later outcome', () => {
 
 describe('the decrypt-later step', () => {
   const postQuantum: AttackRunControl = {
-    capabilityExternalId: 'PQC',
+    capabilityExternalId: 'TLS-PQC',
     preventTechniqueExternalIds: [],
     detectTechniqueExternalIds: [],
     rendersUnusable: [{ techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' }, { techniqueExternalId: 'T1020', duration: 'beyond_quantum_horizon' }],

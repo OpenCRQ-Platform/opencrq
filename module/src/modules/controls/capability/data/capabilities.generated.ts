@@ -2,9 +2,10 @@
 // A control is a catalogue device that blocks, detects or renders unusable at least one ATT&CK
 // technique: block links become `prevent` edges, detect links `detect` edges and renders-unusable links
 // `renders_unusable` edges carrying their duration, folded from the device's layers and families; evict
-// and repair links, and ATLAS, OAT and LLM techniques, have no counterpart. A device that takes over a
-// current control keeps its row id. The strength rung labels, which the catalogue does not carry, are
-// written for each control in the generator's data.
+// and repair links, and ATLAS, OAT and LLM techniques, have no counterpart. A promoted layer is not
+// folded: it is a control of its own, with its own edges, strength and coverage, whose `parentId` is its
+// device's row id. A device or layer that takes over a current control keeps its row id. The strength
+// rung labels, which the catalogue does not carry, are written for each control in the generator's data.
 
 import type {
   controlCapabilities,
@@ -12,12 +13,13 @@ import type {
   controlCapabilityEdges,
   controlCapabilityStrengthRungLabels,
 } from '../schema';
+import type { StrengthRung } from '../constants';
 
 export const CONTROL_CATALOGUE_PROVENANCE = {
-  catalogueVersion: '9.2.5',
+  catalogueVersion: '9.2.6',
   attackRelease: '20.0',
-  generatedAt: '2026-12-05',
-  controlCount: 52,
+  generatedAt: '2026-12-06',
+  controlCount: 53,
 } as const;
 
 export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferInsert> = [
@@ -150,12 +152,21 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     position: 16,
   },
   {
+    id: '0b855a55-00f4-5cd3-a34d-301763adaf28',
+    externalId: 'TLS-PQC',
+    parentId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a',
+    name: 'Post-Quantum Key Exchange',
+    description: 'Hybrid key exchange, classical and post-quantum (ML-KEM, such as X25519MLKEM768), negotiating the session keys of TLS, SSH and IKE (IPsec) flows, so that traffic recorded today stays unreadable once a quantum computer breaks classical key exchange. It does not stop the capture: it makes what is captured unusable beyond the quantum horizon. Coverage: flows configured for the hybrid key exchange.',
+    domain: 'network',
+    position: 17,
+  },
+  {
     id: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108',
     externalId: 'NDH',
     name: 'Network Device Hardening',
     description: 'Security settings of routers, switches and other network devices, integrity of their images and restoration of their configuration. Coverage: devices under a baseline.',
     domain: 'network',
-    position: 17,
+    position: 18,
   },
   {
     id: 'a4d50d35-43c9-53f3-be9e-72eb48d6ca10',
@@ -163,7 +174,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Deception',
     description: 'Fake accounts, credentials, files, hosts, services or AI endpoints placed in the information system to reveal an attacker who touches them. Coverage: areas of the information system where decoys are deployed.',
     domain: 'network',
-    position: 18,
+    position: 19,
   },
   {
     id: '7924f5d0-3449-5bc5-8eee-5877de2bea49',
@@ -171,7 +182,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Identity Platform (IdP, SSO, MFA, Conditional Access)',
     description: 'Central identity provider that authenticates users (SSO), requires a second factor, ideally phishing-resistant, enforces conditional access rules by risk, device and context, and manages sessions and tokens. Coverage: federated applications and accounts; MFA carries its own coverage (accounts subject to the second factor).',
     domain: 'identities',
-    position: 19,
+    position: 20,
   },
   {
     id: 'd133d559-9c5d-555a-b8af-1d133fb49425',
@@ -179,7 +190,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Privileged Access Management',
     description: 'Protection of privileged accounts and technical secrets: vault and rotation, access through a bastion with session recording, just-in-time elevation, application secrets management. Coverage: managed privileged accounts and secrets.',
     domain: 'identities',
-    position: 20,
+    position: 21,
   },
   {
     id: '90e934f8-83e0-57c4-9e3c-8e471e9bca83',
@@ -187,7 +198,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Identity Governance and Administration',
     description: 'Management of the lifecycle of identities and entitlements: joiners, movers, leavers, access reviews. Coverage: accounts attached to the identity repository.',
     domain: 'identities',
-    position: 21,
+    position: 22,
   },
   {
     id: 'cf8a55e8-4198-53aa-a1ca-219efbc9a353',
@@ -195,7 +206,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Directory Hardening (Active Directory, Entra ID)',
     description: 'Security settings of the directory: authentication protocols, tiered administration, password policy, native audit log, restoration. Coverage: directory accounts and objects.',
     domain: 'identities',
-    position: 22,
+    position: 23,
   },
   {
     id: '275ced5a-afd6-5efe-9e79-6862e596b30b',
@@ -203,7 +214,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Identity Threat Detection and Response',
     description: 'Tool that reveals the directory\'s attack paths and weaknesses and detects attacks on identities (token theft, Kerberos abuse, replication), automatically blocking risky accounts. Coverage: monitored directories and identity providers.',
     domain: 'identities',
-    position: 23,
+    position: 24,
   },
   {
     id: '4a2f926c-836a-5498-adbe-3da357303d12',
@@ -211,7 +222,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Public Key Infrastructure',
     description: 'Certificate infrastructure: inventory and expiry tracking, hardening of the authority and its templates, revocation of compromised certificates. Coverage: managed authorities and certificates.',
     domain: 'identities',
-    position: 24,
+    position: 25,
   },
   {
     id: '875a5329-fef6-52ac-9687-b55920f3ef34',
@@ -219,7 +230,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Email Security',
     description: 'Filtering of inbound and outbound email (phishing, malicious attachments and links, domain spoofing through SPF, DKIM and DMARC) and purge of messages after delivery. Coverage: protected mailboxes and domains.',
     domain: 'email_and_saas',
-    position: 25,
+    position: 26,
   },
   {
     id: '7674eae1-9e9e-5106-9571-fab878d9e9d1',
@@ -227,7 +238,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'SaaS Tenant Hardening',
     description: 'Native security settings of SaaS and collaboration tenants: external sharing, third-party applications, native audit logs. Coverage: configured tenants.',
     domain: 'email_and_saas',
-    position: 26,
+    position: 27,
   },
   {
     id: '74ef0341-5804-54f0-8460-0b325db35cc2',
@@ -235,7 +246,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'SaaS Security Posture Management',
     description: 'Tool that reads, through connectors, the configuration and usage of SaaS applications, reports deviations and lets an account or an integration be suspended. Coverage: connected tenants.',
     domain: 'email_and_saas',
-    position: 27,
+    position: 28,
   },
   {
     id: '7558247f-4bdc-5f5e-b911-cad0720aa5dd',
@@ -243,7 +254,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Web Application and API Protection',
     description: 'Protection of exposed web applications and APIs: filtering of malicious requests, bot management, API inventory and control, API gateway. Coverage: applications and APIs behind the service.',
     domain: 'applications',
-    position: 28,
+    position: 29,
   },
   {
     id: 'f545e891-8f63-59aa-aa39-3d1e93f6618d',
@@ -251,7 +262,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Runtime Application Self-Protection',
     description: 'Agent embedded in the application that blocks the exploitation of vulnerabilities at runtime. Coverage: instrumented applications.',
     domain: 'applications',
-    position: 29,
+    position: 30,
   },
   {
     id: '506f4212-64ec-556e-8107-af485be16afe',
@@ -259,7 +270,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Software Composition Analysis (SCA / SBOM)',
     description: 'Analysis of the dependencies and third-party components of a piece of software or a container image, with a bill of materials (SBOM), to spot vulnerable or compromised components. Coverage: analysed repositories and images.',
     domain: 'applications',
-    position: 30,
+    position: 31,
   },
   {
     id: '6a2a8a9c-f21b-59e8-b5df-c5317f5dd8d1',
@@ -267,7 +278,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Secure Software Development',
     description: 'Development practices that reduce shipped defects: threat modelling, application hardening templates, securing the build chain and signing artefacts. Coverage: projects and pipelines concerned.',
     domain: 'applications',
-    position: 31,
+    position: 32,
   },
   {
     id: 'aaf4885d-f2c1-54a3-b050-653093eb0981',
@@ -275,7 +286,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Application Performance Monitoring',
     description: 'Monitoring of how applications run (errors, latencies, abnormal calls), which can reveal application abuse or compromise. Coverage: instrumented applications.',
     domain: 'applications',
-    position: 32,
+    position: 33,
   },
   {
     id: 'b1f14e3c-9406-5b90-bde2-22fd6262f98b',
@@ -283,7 +294,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Capacity and Infrastructure Monitoring',
     description: 'Monitoring of infrastructure availability and capacity headroom, which detects saturation or abnormal resource usage. Coverage: monitored infrastructure.',
     domain: 'applications',
-    position: 33,
+    position: 34,
   },
   {
     id: '23c2d8f6-fe50-51ab-8b72-c527dd60be67',
@@ -291,7 +302,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Cloud Posture and Detection (CNAPP)',
     description: 'Cloud-native application protection platform, posture and detection side: reads through connectors the configuration of cloud accounts, effective entitlements (CIEM) and Kubernetes posture (KSPM), fixes part of the deviations automatically, and analyses control plane activity to detect malicious use (CDR). Coverage: connected accounts and clusters.',
     domain: 'cloud',
-    position: 34,
+    position: 35,
   },
   {
     id: 'fee2672c-9e3c-5c69-82f1-66fc56558bc6',
@@ -299,7 +310,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Native Cloud Hardening',
     description: 'Native security settings of cloud and Kubernetes platforms: IAM, segmentation, storage protection, container runtime standards, native logging and the protection of these logs. Coverage: accounts, networks and clusters under a baseline.',
     domain: 'cloud',
-    position: 35,
+    position: 36,
   },
   {
     id: 'a56742b3-a566-5342-8354-c2c01a3bc826',
@@ -307,7 +318,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Cloud Workload and Container Protection',
     description: 'Runtime protection of virtual machines, containers and cloud workloads: admission control, detection and blocking of malicious behaviour. Coverage: protected workloads.',
     domain: 'cloud',
-    position: 36,
+    position: 37,
   },
   {
     id: 'd9d1969b-3111-50f8-8a4e-b491f2a7ec3b',
@@ -315,7 +326,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Data Loss Prevention',
     description: 'Detection and blocking of sensitive data transfers outside authorised channels (endpoint, web, email). Coverage: channels and users under a DLP policy.',
     domain: 'data',
-    position: 37,
+    position: 38,
   },
   {
     id: '6e7e276b-1bb0-5f36-aa08-f4da1630765a',
@@ -323,21 +334,13 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Information Classification and Protection',
     description: 'Discovery and classification of sensitive data, labelling and persistent protection of documents (encryption, usage rights). Coverage: scanned repositories and labelled documents.',
     domain: 'data',
-    position: 38,
+    position: 39,
   },
   {
     id: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10',
     externalId: 'KMS',
     name: 'Encryption at Rest and Key Management',
     description: 'Encryption of disks and stored data, key management (KMS, HSM) and a log of key usage, which make data unusable without the key. Coverage: managed volumes, databases and keys.',
-    domain: 'data',
-    position: 39,
-  },
-  {
-    id: '0b855a55-00f4-5cd3-a34d-301763adaf28',
-    externalId: 'PQC',
-    name: 'Post-Quantum Cryptography',
-    description: 'Key exchange and key protection that resist a quantum computer (ML-KEM, in hybrid mode with a classical algorithm), on network flows and on exported backups, so that encrypted data captured or stolen today stays unreadable beyond the quantum horizon. Coverage: flows and backups protected by a post-quantum mechanism.',
     domain: 'data',
     position: 40,
   },
@@ -358,12 +361,21 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     position: 42,
   },
   {
+    id: 'e5105f09-9e74-540a-a6c5-a63e8de1c438',
+    externalId: 'BKP-PQC',
+    parentId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b',
+    name: 'Post-Quantum Backup Key Protection',
+    description: 'Encryption of the backups and archives that leave their store (off-site copy, export to the cloud, tape) with keys themselves protected by a post-quantum mechanism (ML-KEM encapsulation, or an AES-256 key shared without a vulnerable public-key exchange), so that a copy stolen today stays unreadable once a quantum computer arrives. Coverage: exported backups and archives.',
+    domain: 'data',
+    position: 43,
+  },
+  {
     id: 'c5e07115-2587-56f3-b00d-f5a8e2410634',
     externalId: 'SIEM',
     name: 'Security Information and Event Management',
     description: 'Collection and correlation of security logs across the information system, detection rules and behavioural analytics (UEBA). Coverage: log sources received.',
     domain: 'detection_and_response',
-    position: 43,
+    position: 44,
   },
   {
     id: '0fd2e82a-d1bc-5b36-9cfd-b453720b22ee',
@@ -371,7 +383,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Security Operations Center',
     description: 'Internal team that triages alerts and hunts threats. Coverage: time slots staffed.',
     domain: 'detection_and_response',
-    position: 44,
+    position: 45,
   },
   {
     id: '1241b8a7-63c0-593c-b7bf-71ff6533c30c',
@@ -379,7 +391,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Managed Detection and Response',
     description: 'Provider handling detection, triage and first response on the customer\'s behalf; an alternative to an internal SOC. Coverage: scope entrusted by contract.',
     domain: 'detection_and_response',
-    position: 45,
+    position: 46,
   },
   {
     id: '788a8431-88ca-559f-8581-df1cbef2ceb5',
@@ -387,7 +399,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Security Awareness',
     description: 'Awareness and phishing simulation campaigns, reporting by users, an accepted acceptable-use policy and compliance training (data handling, authorised applications). Coverage: trained and exercised users.',
     domain: 'people_and_third_parties',
-    position: 46,
+    position: 47,
   },
   {
     id: 'fb1c1994-06e5-55b5-a0a2-ef0e56eb3c35',
@@ -395,7 +407,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Generative AI Guardrails (AI Gateway)',
     description: 'Filter placed in front of models and agents that blocks injections, jailbreaks and leaks in inputs and outputs, limits request volume and controls access to models; it logs prompts and decisions. Coverage: AI applications behind the gateway.',
     domain: 'ai',
-    position: 47,
+    position: 48,
   },
   {
     id: '9af1896e-53b3-5953-921c-a27079266217',
@@ -403,7 +415,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Enterprise Browser',
     description: 'Managed browser that protects sessions and data in the browser itself (device-bound cookies, controlled extensions, restricted copy and upload) on SaaS and internal web applications. Coverage: deployed managed browsers.',
     domain: 'network',
-    position: 48,
+    position: 49,
   },
   {
     id: 'e296fbf3-b93e-57fd-bd45-546201f078f2',
@@ -411,7 +423,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Native Application Configuration',
     description: 'Security settings of the application itself, federated or not: native authentication (password policy, lockout, native second factor), role model and least privilege, anti-automation, hardening at delivery (headers, cookies, input validation). Coverage: configured applications.',
     domain: 'applications',
-    position: 49,
+    position: 50,
   },
   {
     id: '638a6fd1-2a5a-5016-9523-36c2d125ff93',
@@ -419,7 +431,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Help Desk Identity Verification',
     description: 'Procedure, tooled or not, by which the help desk verifies a person\'s identity before resetting a password, re-enrolling a second factor or registering a device, which defeats account takeover through a help desk call. Coverage: requests going through the procedure.',
     domain: 'identities',
-    position: 50,
+    position: 51,
   },
   {
     id: 'db016e3b-6804-5dd4-9348-14350bcef1c7',
@@ -427,7 +439,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Payment Fraud Controls',
     description: 'Finance team procedure that submits every payment and every change of bank details to dual approval and to a call-back through a known channel, which defeats CEO fraud and payment diversion. Coverage: payment flows subject to the procedure.',
     domain: 'people_and_third_parties',
-    position: 51,
+    position: 52,
   },
   {
     id: '0608fa73-7ca5-5a04-abb8-189bdac9ce6c',
@@ -435,7 +447,7 @@ export const controlCapabilitiesData: Array<typeof controlCapabilities.$inferIns
     name: 'Enterprise Password Manager',
     description: 'Password vault distributed to users, with a browser extension and an application, that generates and stores a unique password per service and allows controlled sharing, so a password leaked on one service opens no other. Coverage: equipped users.',
     domain: 'identities',
-    position: 52,
+    position: 53,
   },
 ];
 
@@ -759,6 +771,26 @@ export const controlCapabilityStrengthRungLabelsData: Array<typeof controlCapabi
     capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a',
     rung: 'L3',
     label: 'Adds mutual authentication of internal peers, through mTLS (such as a service mesh) or IPsec between servers. Only authenticated peers can talk, and a relayed or tampered connection is refused.',
+  },
+  {
+    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
+    rung: 'L0',
+    label: 'Absent: flows negotiate their session keys by classical key exchange only. Traffic recorded today becomes readable once a quantum computer breaks that exchange.',
+  },
+  {
+    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
+    rung: 'L1',
+    label: 'Hybrid offered, classical fallback accepted: servers propose a hybrid post-quantum key exchange on TLS, SSH and IKE (ML-KEM with a classical algorithm, such as X25519MLKEM768) and still accept a classical fallback. Partial protection: clients that cannot do the hybrid exchange, such as scripts, older libraries and devices, negotiate classical sessions that stay recordable and decryptable later.',
+  },
+  {
+    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
+    rung: 'L2',
+    label: 'Hybrid offered, classical fallback limited to listed legacy clients: servers propose the hybrid exchange, and only the legacy clients listed as exceptions still negotiate classical sessions. Those sessions stay recordable and decryptable later; every other session uses the hybrid exchange.',
+  },
+  {
+    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
+    rung: 'L3',
+    label: 'Hybrid enforced: servers refuse classical key exchange, so every session uses the hybrid post-quantum exchange, at the cost of the clients that cannot do it. Traffic recorded today stays unreadable beyond the quantum horizon.',
   },
   {
     capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108',
@@ -1221,26 +1253,6 @@ export const controlCapabilityStrengthRungLabelsData: Array<typeof controlCapabi
     label: 'Adds non-exportable keys in an HSM or KMS with dual approval for deletion, separation between key and data administrators, alerts on mass decryption or key export, and application-level or client-side encryption for the most sensitive data. The storage operator cannot read the data and keys cannot be taken from a compromised host; a compromised application allowed to decrypt still reads what it can reach.',
   },
   {
-    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
-    rung: 'L0',
-    label: 'Absent: flows negotiate their session keys by classical key exchange only, and the keys of exported backups rest on classical public-key cryptography. Traffic recorded today and copies stolen today become readable once a quantum computer breaks that exchange.',
-  },
-  {
-    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
-    rung: 'L1',
-    label: 'Hybrid offered: servers propose a hybrid post-quantum key exchange on TLS, SSH and IKE (ML-KEM with a classical algorithm, such as X25519MLKEM768) and still accept a classical fallback. Partial protection: clients that cannot do the hybrid exchange, such as scripts, older libraries and devices, negotiate classical sessions that stay recordable and decryptable later.',
-  },
-  {
-    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
-    rung: 'L2',
-    label: 'Hybrid offered, and exported backups protected: adds post-quantum protection of the keys of backups and archives that leave their store. A copy stolen today stays unreadable beyond the quantum horizon; sessions that fall back to classical key exchange still do not.',
-  },
-  {
-    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
-    rung: 'L3',
-    label: 'Hybrid enforced: servers also refuse classical key exchange, so every session uses the hybrid post-quantum exchange, at the cost of the clients that cannot do it. Traffic recorded today and backups stolen today stay unreadable beyond the quantum horizon.',
-  },
-  {
     capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e',
     rung: 'L0',
     label: 'Database queries and connections are not recorded beyond the database\'s defaults.',
@@ -1279,6 +1291,26 @@ export const controlCapabilityStrengthRungLabelsData: Array<typeof controlCapabi
     capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b',
     rung: 'L3',
     label: 'Adds an offline or isolated copy that survives the compromise of the backup platform itself. Recovery holds even when the attacker owns the backup system.',
+  },
+  {
+    capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438',
+    rung: 'L0',
+    label: 'Absent: the keys of backups and archives that leave their store rest on classical public-key cryptography. A copy stolen today becomes readable once a quantum computer breaks it.',
+  },
+  {
+    capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438',
+    rung: 'L1',
+    label: 'Present on new exports: copies exported from now on carry keys protected by a post-quantum mechanism (ML-KEM encapsulation, or an AES-256 key shared without a vulnerable public-key exchange). Archives exported earlier still rest on classical keys and stay decryptable later.',
+  },
+  {
+    capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438',
+    rung: 'L2',
+    label: 'Earlier archives protected too: adds the re-encryption of the archives exported before, or the re-wrapping of their keys. A copy stolen today, recent or old, stays unreadable beyond the quantum horizon.',
+  },
+  {
+    capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438',
+    rung: 'L3',
+    label: 'Present and enforced: the backup software refuses to export a copy without post-quantum key protection. No new job or changed setting can send a copy out under classical keys only.',
   },
   {
     capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634',
@@ -5521,6 +5553,14 @@ export const controlCapabilityEdgesData: Array<typeof controlCapabilityEdges.$in
   { id: '4a7d896f-4c71-5639-b9c5-6510ed459834', capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a', mitreTechniqueId: 'b9b81efd-5293-5022-b7b1-7a7333dd6c12', techniqueExternalId: 'T1600', function: 'prevent' },
   { id: '259630ce-c91a-532e-9d61-f14aedd3eda9', capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a', mitreTechniqueId: '48a94a94-5b1a-55b8-914e-77dae98d8dfd', techniqueExternalId: 'T1600.001', function: 'prevent' },
   { id: '8a87b489-25e9-5b31-9d99-a7ecc0f70864', capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a', mitreTechniqueId: 'f159a0cb-8c35-5517-9ede-4a49517ab4df', techniqueExternalId: 'T1600.002', function: 'prevent' },
+  { id: 'bd1b3ef7-65f5-5080-b729-8bc25189ff4e', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'df32ba2b-fad9-5e59-87b3-03e474131cce', techniqueExternalId: 'T1020', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '1a472266-bafc-589d-a41e-ce9f47d90011', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '856d23a9-dd63-5d5b-afe7-5046bf81692b', techniqueExternalId: 'T1020.001', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: 'd3ad69d0-93fd-5048-a467-f29a4e189814', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '33d82c20-f0d5-5627-ac02-4323d1f67379', techniqueExternalId: 'T1040', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '23ca649c-f852-5cfa-904e-bef0fb7618f7', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'b8b27894-dec5-5074-9c24-9df96550559a', techniqueExternalId: 'T1557', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '483c7f82-5f21-532b-8360-3c55742e489d', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'fc0ccacd-e021-5b7b-b821-1fd247d02a18', techniqueExternalId: 'T1557.001', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: 'ee0cac7d-db85-5889-bdbe-9e78bd061eb0', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '3d0b268a-f391-5d77-ba81-d6542000b6da', techniqueExternalId: 'T1557.002', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '6a8e0f54-f869-5a74-a4c1-720fd96e29c7', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '85a7e79a-0154-5b61-a4cd-0efded1af77e', techniqueExternalId: 'T1557.003', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '3878a6ea-46fb-514d-98b9-a0b1df5f248b', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'be54ba70-a99c-58b1-b893-6e3a4d24a827', techniqueExternalId: 'T1557.004', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
   { id: '2175660c-205d-5b93-9a59-546de807a683', capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108', mitreTechniqueId: 'b3472d9a-2e97-50f0-bfc3-634be9b49acc', techniqueExternalId: 'T1016', function: 'prevent' },
   { id: '3b672443-1c7d-5c29-b44b-2b97f761b657', capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108', mitreTechniqueId: '84036c47-0de0-5e2c-849e-86c08db06f2c', techniqueExternalId: 'T1016.001', function: 'prevent' },
   { id: '33d92570-29b8-5d53-ba1e-a53b01b2041d', capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108', mitreTechniqueId: 'aeabd44f-3c3a-54fd-bf3b-0aae4db8ac90', techniqueExternalId: 'T1016.002', function: 'prevent' },
@@ -9041,18 +9081,6 @@ export const controlCapabilityEdgesData: Array<typeof controlCapabilityEdges.$in
   { id: '9f174d28-b28b-5b9d-9448-b41f3e4992ef', capabilityId: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10', mitreTechniqueId: '9bd42018-01d3-53ad-a693-9aa7d48ca55a', techniqueExternalId: 'T1578.001', function: 'prevent' },
   { id: '94a029c4-7035-54ff-a3ba-6d989bcf2c34', capabilityId: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10', mitreTechniqueId: 'c7102a39-6d45-581d-b118-36e61c4f56b7', techniqueExternalId: 'T1578.004', function: 'prevent' },
   { id: '91376255-e3b1-51b3-93f6-87e7548c75cf', capabilityId: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10', mitreTechniqueId: '64121493-03f9-5dfa-bcca-7c6b2c9b4308', techniqueExternalId: 'T1649', function: 'prevent' },
-  { id: '9b63d7de-eeb6-5f4d-8839-cf378a87eba2', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'df32ba2b-fad9-5e59-87b3-03e474131cce', techniqueExternalId: 'T1020', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '6c1d7886-49b7-5de2-94d5-f66c4d89a102', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '856d23a9-dd63-5d5b-afe7-5046bf81692b', techniqueExternalId: 'T1020.001', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '9333c9e2-451d-5c4d-94bf-21e67b21d317', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '33d82c20-f0d5-5627-ac02-4323d1f67379', techniqueExternalId: 'T1040', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '94f3a99e-7d95-5e0a-aa60-0e9bdd104409', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'f9b467b0-9203-5c71-98fc-0a506a0b66fc', techniqueExternalId: 'T1530', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '46f437ca-aecd-5b59-be76-4268d8e5e4ea', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'fd9f0d66-b11a-56ad-b8d8-e33b3929a97d', techniqueExternalId: 'T1537', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '52927fae-99cf-59df-b874-cbca2f08ce90', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'b8b27894-dec5-5074-9c24-9df96550559a', techniqueExternalId: 'T1557', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: 'c7472ebe-30e0-5ab3-8a2d-8268dac72f1d', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'fc0ccacd-e021-5b7b-b821-1fd247d02a18', techniqueExternalId: 'T1557.001', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '541a038f-7d47-508b-b093-e80947d776c8', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '3d0b268a-f391-5d77-ba81-d6542000b6da', techniqueExternalId: 'T1557.002', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '39c44bdf-4f11-5427-a261-fd09ceb493bf', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '85a7e79a-0154-5b61-a4cd-0efded1af77e', techniqueExternalId: 'T1557.003', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: 'd9581ba2-0d3e-5aa4-988d-bf413729674e', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: 'be54ba70-a99c-58b1-b893-6e3a4d24a827', techniqueExternalId: 'T1557.004', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '5ddcd6f9-e57e-5582-a386-c3a35dc32c78', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '275cbb0a-a613-57cc-862d-bf29b8758f0f', techniqueExternalId: 'T1567', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
-  { id: '6df56598-d41b-5365-95d0-2e5d20dabefa', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', mitreTechniqueId: '70681cf5-fea0-5525-8f23-d25fdd99e671', techniqueExternalId: 'T1567.002', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
   { id: '84402147-6208-5b7c-8979-33372530dd99', capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e', mitreTechniqueId: '414a3ce3-0099-59ec-b0ad-914aa2347012', techniqueExternalId: 'T1021', function: 'detect' },
   { id: '7f451767-9a4c-5fa7-9eca-5a596939d9c7', capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e', mitreTechniqueId: 'eafc25fc-e4a7-5561-9f83-64d610bfd3f5', techniqueExternalId: 'T1021.001', function: 'detect' },
   { id: '35c3cf06-2120-5e24-b6b7-a39eae6aa522', capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e', mitreTechniqueId: 'c15916dd-38b1-52b6-996b-d453dbac6cee', techniqueExternalId: 'T1021.002', function: 'detect' },
@@ -9161,6 +9189,10 @@ export const controlCapabilityEdgesData: Array<typeof controlCapabilityEdges.$in
   { id: 'cc8cd2f8-a537-5636-9893-d37d40a45573', capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b', mitreTechniqueId: 'c8bb50b1-0ec5-5f0e-a463-d7e6673b8b66', techniqueExternalId: 'T1578.003', function: 'detect' },
   { id: '50637a37-2113-5a39-b703-a948c4574585', capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b', mitreTechniqueId: 'c7102a39-6d45-581d-b118-36e61c4f56b7', techniqueExternalId: 'T1578.004', function: 'detect' },
   { id: '7ff49bfd-5136-511a-b40b-b17ea5545050', capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b', mitreTechniqueId: 'bfe1ea63-0e09-5633-a9af-5569e986e1c9', techniqueExternalId: 'T1578.005', function: 'detect' },
+  { id: '1540db46-c93e-5c59-9109-d8361287d7f2', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', mitreTechniqueId: 'f9b467b0-9203-5c71-98fc-0a506a0b66fc', techniqueExternalId: 'T1530', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '97c4585d-bf6c-551c-a642-bb05265344d1', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', mitreTechniqueId: 'fd9f0d66-b11a-56ad-b8d8-e33b3929a97d', techniqueExternalId: 'T1537', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: '6727a173-a9ce-54fe-a3f3-ff44c370788e', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', mitreTechniqueId: '275cbb0a-a613-57cc-862d-bf29b8758f0f', techniqueExternalId: 'T1567', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
+  { id: 'ff16433d-43e7-5492-b213-f5d6acc0e935', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', mitreTechniqueId: '70681cf5-fea0-5525-8f23-d25fdd99e671', techniqueExternalId: 'T1567.002', function: 'renders_unusable', unusableDuration: 'beyond_quantum_horizon' },
   { id: 'b7826420-e757-5950-a9ef-7ab8133542e7', capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634', mitreTechniqueId: '2974044c-d7ea-56d8-9b73-57b1fc294b7c', techniqueExternalId: 'T1001', function: 'detect' },
   { id: '19855c0a-ec33-5f14-9502-ff999d1b4084', capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634', mitreTechniqueId: 'd73e649e-94f2-51dc-9526-1996f3c8e9ef', techniqueExternalId: 'T1001.001', function: 'detect' },
   { id: '16776924-f946-5e52-bfcb-60bfbf53a3ea', capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634', mitreTechniqueId: '12c0276e-fb2e-59ec-a13b-09e5f744849b', techniqueExternalId: 'T1001.002', function: 'detect' },
@@ -11449,6 +11481,12 @@ export const controlCapabilityCrosswalkData: Array<typeof controlCapabilityCross
   { id: 'c0736f04-4df2-505a-8f3a-8403099b76c4', capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a', framework: 'nist_800_53', externalId: 'SC-23' },
   { id: 'f1feac06-49eb-5990-a641-27a8d165052b', capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a', framework: 'nist_800_53', externalId: 'SC-8' },
   { id: 'eb94e2e2-0b51-5b5b-8d25-88b1210e27aa', capabilityId: 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a', framework: 'nist_800_53', externalId: 'SC-8(1)' },
+  { id: 'a4f0a4a3-923a-5a2e-aff0-14d874197146', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'attack_mitigations', externalId: 'M1041' },
+  { id: '0f5754eb-112a-5040-a884-81c615e0dc94', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'csf_2_0', externalId: 'PR.DS-02' },
+  { id: 'cd79ef1f-98ac-595f-b61a-bc7ac67df6c5', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'd3fend', externalId: 'D3-ET' },
+  { id: 'fe51aa34-e68b-5adf-9f8f-0e9bbcccd101', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'd3fend', externalId: 'D3-MENCR' },
+  { id: '118b3a9d-b09d-5388-b907-e5d88bf36205', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'nist_800_53', externalId: 'SC-12' },
+  { id: '5ce827d4-7409-53db-8c00-6f99fe5f6736', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'nist_800_53', externalId: 'SC-13' },
   { id: '249e7194-1107-5b45-8abe-053ef14b7970', capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108', framework: 'attack_mitigations', externalId: 'M1026' },
   { id: '2da9a9ba-a4d7-59b8-a0ad-e05a9a7940de', capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108', framework: 'attack_mitigations', externalId: 'M1027' },
   { id: 'a38a51b7-ecc5-5c77-b45f-f9855f4dc1c6', capabilityId: '6d80cf25-7b78-5ed5-9cc8-c18490ac0108', framework: 'attack_mitigations', externalId: 'M1030' },
@@ -11968,15 +12006,6 @@ export const controlCapabilityCrosswalkData: Array<typeof controlCapabilityCross
   { id: 'c362796b-734c-5ef0-8b1f-2a2f5508823f', capabilityId: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10', framework: 'nist_800_53', externalId: 'SC-13' },
   { id: '23a3e23f-b334-5611-b87f-3deb83e15714', capabilityId: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10', framework: 'nist_800_53', externalId: 'SC-28' },
   { id: 'ccb22216-bc07-5e6b-8a5f-d9c90fd0876d', capabilityId: 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10', framework: 'nist_800_53', externalId: 'SC-28(1)' },
-  { id: 'e50663e3-f59e-5d1e-bc67-309c8b0e8b5b', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'attack_mitigations', externalId: 'M1041' },
-  { id: '682516e5-b55a-5c3c-8ff0-50e4a464bd9b', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'csf_2_0', externalId: 'PR.DS-02' },
-  { id: '4544bcc0-5292-5502-8edd-98667be0f2e5', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'csf_2_0', externalId: 'PR.DS-11' },
-  { id: '9d65d3b1-4856-59ee-beb0-6283cea149d2', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'd3fend', externalId: 'D3-DENCR' },
-  { id: 'e587d7da-5187-52d1-b286-694e9809c556', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'd3fend', externalId: 'D3-ET' },
-  { id: '5b4325a3-94a1-5f8c-bd9e-121900512b1c', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'd3fend', externalId: 'D3-FE' },
-  { id: '9ceb08c8-e571-5e39-82a2-5904be7daa2f', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'd3fend', externalId: 'D3-MENCR' },
-  { id: '2def3d20-1095-5e4b-9ddd-8515cd970529', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'nist_800_53', externalId: 'SC-12' },
-  { id: 'fe3cd055-cc47-5d54-9c00-72424b14d93d', capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', framework: 'nist_800_53', externalId: 'SC-13' },
   { id: '70c98293-352d-5ff6-93ce-078f87aaf079', capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e', framework: 'attack_mitigations', externalId: 'M1047' },
   { id: '4ab776d2-e433-52cd-aff9-05932fa03475', capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e', framework: 'attack_mitigations', externalId: 'M1057' },
   { id: 'c0e723b2-3a98-5b86-a531-5382eab0ce54', capabilityId: 'a8a6196b-bae9-505a-b6a7-565d3520dc1e', framework: 'csf_2_0', externalId: 'DE.AE-02' },
@@ -12019,6 +12048,12 @@ export const controlCapabilityCrosswalkData: Array<typeof controlCapabilityCross
   { id: 'f405d758-d917-54df-a8d0-b5ecca713c79', capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b', framework: 'nist_800_53', externalId: 'CP-9(7)' },
   { id: '93af53e1-16fe-5999-a7a1-43247fca8fa3', capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b', framework: 'nist_800_53', externalId: 'CP-9(8)' },
   { id: '2de007f0-7734-55a4-be3e-0c39994268f6', capabilityId: '1d301be1-6a8e-554c-abb7-2fb5b9521d7b', framework: 'nist_800_53', externalId: 'SC-28(2)' },
+  { id: '04d525b7-6baa-5a78-957e-078aac6fd963', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', framework: 'attack_mitigations', externalId: 'M1041' },
+  { id: 'fb9c6ed7-7f84-5bf4-bf46-a722ca8bcebf', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', framework: 'csf_2_0', externalId: 'PR.DS-11' },
+  { id: '175e9fa9-9add-524e-8982-bdc7fca41e2f', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', framework: 'd3fend', externalId: 'D3-DENCR' },
+  { id: '12654e75-8050-58c2-b225-14c613eabb61', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', framework: 'd3fend', externalId: 'D3-FE' },
+  { id: 'd3e70418-3f99-5f76-8994-8657bf547600', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', framework: 'nist_800_53', externalId: 'SC-12' },
+  { id: '4ab9783e-b1b4-51a3-8bee-2a088d5f6db2', capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', framework: 'nist_800_53', externalId: 'SC-13' },
   { id: 'af12c837-3ea1-5abc-9902-4a36a37d087f', capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634', framework: 'attack_mitigations', externalId: 'M1029' },
   { id: '4533f77f-6a33-5f7a-b33a-d6c0751ed6e6', capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634', framework: 'attack_mitigations', externalId: 'M1047' },
   { id: '22a689ea-f018-5300-94a0-43e7aeb184e5', capabilityId: 'c5e07115-2587-56f3-b00d-f5a8e2410634', framework: 'csf_2_0', externalId: 'DE.AE-02' },
@@ -12154,4 +12189,28 @@ export const controlCapabilityCrosswalkData: Array<typeof controlCapabilityCross
   { id: 'd9c56e17-977e-5220-af30-1c1969cd6b8a', capabilityId: '0608fa73-7ca5-5a04-abb8-189bdac9ce6c', framework: 'd3fend', externalId: 'D3-SPP' },
   { id: 'a7153a21-ef73-5c8a-8b24-fa52d6c431fa', capabilityId: '0608fa73-7ca5-5a04-abb8-189bdac9ce6c', framework: 'nist_800_53', externalId: 'IA-5(18)' },
   { id: '2a9fa4e9-5cb9-58ba-9ed5-6ce7a7286978', capabilityId: '0608fa73-7ca5-5a04-abb8-189bdac9ce6c', framework: 'nist_800_53', externalId: 'IA-5(8)' },
+];
+
+/**
+ * The current controls the catalogue cut into several: the layer whose `capabilityId` is the former
+ * row keeps its tenant data, and `rungs` carries each former strength rung onto each layer, a rung left
+ * out carrying nothing to that layer.
+ */
+export const controlCapabilitySplitsData: ReadonlyArray<{
+  readonly fromExternalId: string,
+  readonly capabilityId: string,
+  readonly layers: ReadonlyArray<{
+    readonly capabilityId: string,
+    readonly externalId: string,
+    readonly rungs: Readonly<Partial<Record<StrengthRung, StrengthRung>>>,
+  }>,
+}> = [
+  {
+    fromExternalId: 'PQC',
+    capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28',
+    layers: [
+      { capabilityId: '0b855a55-00f4-5cd3-a34d-301763adaf28', externalId: 'TLS-PQC', rungs: { L0: 'L0', L1: 'L1', L2: 'L1', L3: 'L3' } },
+      { capabilityId: 'e5105f09-9e74-540a-a6c5-a63e8de1c438', externalId: 'BKP-PQC', rungs: { L2: 'L2', L3: 'L2' } },
+    ],
+  },
 ];
