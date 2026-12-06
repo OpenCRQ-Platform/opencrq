@@ -1,5 +1,6 @@
 import { and, asc, eq, exists, isNotNull, sql } from 'drizzle-orm';
 import { LATERAL_ON } from '../../db/lateral';
+import { isNotLayer } from '../controls/capability/layer-reading';
 import { defineRepository } from '../../registry';
 import { latestRunOf } from '../crq-indicators/latest-run';
 
@@ -51,7 +52,7 @@ export const onboardingWizardsRepository = defineRepository({
   /**
    * How many capabilities the catalogue holds, and how many are assessed for the risk scope: the tenant assessed the
    * capability or the scope overrides it, whichever source wrote either (a declared level 0 counts). Both joins are
-   * unique per capability, so the row count is the catalogue's.
+   * unique per capability, so the row count is the catalogue's. A layer is part of its control, not one more to assess.
    */
   countCapabilityAssessments: async ({ db, views }, organizationId: string) => {
     const rows = await db
@@ -67,7 +68,8 @@ export const onboardingWizardsRepository = defineRepository({
           eq(views.controlCapabilityScopeOverrides.capabilityId, views.controlCapabilities.id),
           eq(views.controlCapabilityScopeOverrides.organizationId, organizationId),
         ),
-      );
+      )
+      .where(isNotLayer(views.controlCapabilities));
     return rows[0];
   },
 

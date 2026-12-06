@@ -168,9 +168,10 @@ function, `renders_unusable`: the attack takes the data, which stays unreadable 
 reader but the harvest run takes an edge through `readEdgeFunction` (`controls/capability/edge-reading.ts`,
 and its SQL twins in the repositories): a `classical` one reads as the `prevent` edge the catalogue
 recorded before it had the effect (TLS and WIFI on sniffing and interposition), and a
-`beyond_quantum_horizon` one, the post-quantum control's, is read by nobody, the run, the reach of
-`CATALOGUE_CONTESTED_FAMILIES`, the controls screens and the finding score alike: the post-quantum
-control lowers no other outcome. Encrypted Data Exfiltration records the data whether encryption leaves
+`beyond_quantum_horizon` one, a post-quantum layer's, is read by nobody, the run, the reach of
+`CATALOGUE_CONTESTED_FAMILIES`, the technique screens and the finding score alike: a post-quantum
+layer lowers no other outcome. Its control's Prevention lists it with a badge, and a tenant cannot
+remove it (`isTechniqueInCatalogue` finds no read edge to remove). Encrypted Data Exfiltration records the data whether encryption leaves
 it readable or not, so its capture reads no renders-unusable edge (`findAttackRunControlInputs` with
 `rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): TLS and WIFI on T1040 and T1557 block
 nothing there. The same read hands each control its renders-unusable edges on the repertoire's
@@ -652,8 +653,20 @@ and baskets are priced; a what-if on it replays every obstacle from the baseline
 of its techniques. No knockout applies: sabotage on the estate does not undo an encryption already
 recorded.
 
-With the strength rungs of the post-quantum control (`Hybrid offered` at `L1`, `Hybrid enforced` at
-`L3`) and its measured coverage, raising either lowers a harvest's likelihood in every world; a
+**The post-quantum key exchange is a layer of TLS.** A layer is a catalogue row with a parent control
+(`control_capabilities.parent_id`, one level only, `isLayer` in `controls/capability/layers.ts`). It
+keeps its own edges, rung labels, assessment, scope overrides and measured coverage, so the run reads
+it as any control, keyed by its own row and external id: `TLS-PQC` (layer of `TLS`, the row of the
+former `PQC` control) carries the traffic links, `BKP-PQC` (layer of `BKP`) the backup links (T1530,
+T1537, T1567), each at its own posture. Nothing here reads the parent yet: a layer's coverage is not
+capped by its control's, two layers of one control multiply like any two controls, and a knockout of
+a control leaves its layers standing. Lists and counts of controls leave layers out; every screen naming
+one beside other controls labels it with its control (`controlLabel`, "TLS · Post-Quantum Key
+Exchange").
+
+With the levels of `TLS-PQC` (`Hybrid offered, classical fallback accepted` at `L1`, `classical
+fallback limited to listed legacy clients` at `L2`, `Hybrid enforced` at `L3`, named by its rung
+labels) and its measured coverage, raising either lowers a harvest's likelihood in every world; a
 classical edge lowers it only in worlds that already price no loss, so the ALE never moves with it.
 
 **The loss of a harvest is all or nothing per world.** The run hands the engine `decryptLater`: the
@@ -665,7 +678,7 @@ its magnitude is set to 0, so the ALE, the what-ifs and the annual loss read it.
 the LEF count the decryptions the decrypt-later step leaves, whatever the arrival. The scenario's own lifetime and horizon fields of the
 earlier scaling are not read for this outcome. The run stores the share of its worlds that price the
 loss (`crq_indicator_runs.decrypted_while_sensitive_share`, null for any other outcome), which the
-scenario's overview shows beside the loss: the post-quantum control moves the likelihood, never
+scenario's overview shows beside the loss: the post-quantum layers move the likelihood, never
 that share.
 
 **The loss counts in the year of the capture, never again in the year of the decryption.** The loss
@@ -776,8 +789,8 @@ at 0 reads the declaration exactly, and a control at no coverage stays absent. T
 training's back-out reads the audited delivery efficacy too, so the declared simulation rate still
 comes back at the declared posture.
 
-**A measured control reads its coverage on the scenario's own assets.** For the post-quantum control
-(`PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
+**A measured control reads its coverage on the scenario's own assets.** For the post-quantum key
+exchange layer (`TLS-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
 assets with a role of `HARVEST_TARGET_LINK_ROLES` (supplier endpoints included), each at its latest
 non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
@@ -792,12 +805,12 @@ lifts a strength declared `L0` to `L1`. `withMeasuredCoverage` puts the counts o
 (`measured`), `controlWorldSpec` reads `c` in place of the bucket's coefficient, and a lever, plan or
 basket moving the bucket moves the untested assets only (`targetStateAt`). The counts enter the
 input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
-post-quantum control enters the run through its renders-unusable edges alone, which the decrypt-later
+post-quantum layer enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
 reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`) and
 the coefficient an untested one counts at (`declaredCoverage`), so the page spells out the
-computation; `crqIndicators.getMeasuredControlTests` gives the tenant-wide passed and tested counts the
-control's own page shows beside its declared level. It also serves three proposals in one list, which the scenario's
+computation; `crqIndicators.getMeasuredControlTests` gives the tenant-wide passed, failed and tested
+counts and the assets the check targeted, which the layer's row and drawer on its control's page show. It also serves three proposals in one list, which the scenario's
 Targets tab shows (the Controls tab only points there) and never acts on by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
 `crq-indicators/harvest-reach.ts`: those of unknown exposure, and every one not internet-facing when
 the full chain outside the perimeter reaches none), then the links of the scenario's primary assets
@@ -825,8 +838,8 @@ whose latest counted verdict passed has no share (`asset-passes`, `fixAssetShare
 key-exchange fact the lever moves, so its other misconfigurations change nothing of it.
 
 **A measured control above `L0` and below its top rung has a fifth lever, the top rung**: the control
-at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-quantum control, from
-`Hybrid offered` to `Hybrid enforced`. It is priced with the control's levers and stored in
+at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-quantum layer, to
+`Hybrid enforced`. It is priced with the control's levers and stored in
 `crq_top_rung_what_if_results`. `measuredLeversOf` reads both measured levers from the newest run
 owning the control's levers; `crqIndicators.getScenarioMeasuredLevers` serves them to the scenario's
 Controls tab and to its top controls, where a strength lever making the same step gives way to it.

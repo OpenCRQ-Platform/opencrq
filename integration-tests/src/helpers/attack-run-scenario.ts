@@ -285,8 +285,9 @@ export const seedAttackRunScenario = async (
   await recomputeAttackOutcomeMixtures(services, tenantId);
 
   if (options.posture !== false) {
-    const capabilities = await db.select({ id: controlCapabilities.id }).from(controlCapabilities);
-    for (const capability of capabilities.filter((_, index) => index % 2 === 0)) {
+    const capabilities = await db.select({ id: controlCapabilities.id, parentId: controlCapabilities.parentId }).from(controlCapabilities);
+    // A layer is left to the test reading it: declared here, it would contest every harvest.
+    for (const capability of capabilities.filter((_, index) => index % 2 === 0).filter((candidate) => candidate.parentId === null)) {
       await scoped.controlCapabilities.upsertAssessment(capability.id, 'L2', 'L2', 'Scenario posture');
     }
   }

@@ -83,7 +83,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
 
   it('should measure the post-quantum control on the carriers and propose the two unlinked tested assets', async () => {
     const [control] = (await scoped().crqIndicators.getScenarioMeasuredControls(RiskScenario_HndlCustomerData))!;
-    expect(control).toMatchObject({ capabilityExternalId: 'PQC', declaredStrengthRung: 'L1', declaredCoverageBucket: 'L2', passed: 1, failed: 4 });
+    expect(control).toMatchObject({ capabilityExternalId: 'TLS-PQC', declaredStrengthRung: 'L1', declaredCoverageBucket: 'L2', passed: 1, failed: 4 });
     expect(control.untested).toBe(2);
     expect(control.unlinkedCheckedAssets.map((asset) => asset.name).sort()).toEqual(['Corporate Website', 'Legacy Partner Portal']);
     const unlinked = await db.select({ id: supportingAssets.id }).from(supportingAssets)

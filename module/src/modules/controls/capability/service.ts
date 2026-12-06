@@ -79,6 +79,8 @@ export interface ScopePostureDeclaration {
 
 /** The tenant pair is null when the tenant never assessed the control; the date is null with no overlay row. */
 export interface ScopedCapabilityPosture extends ResolvedCapabilityPosture {
+  /** Set on a layer only: the control it is a layer of. */
+  parentId: string | null,
   comment: string | null,
   tenantStrengthRung: StrengthRung | null,
   tenantCoverageBucket: CoverageBucket | null,
@@ -815,8 +817,9 @@ export const controlCapabilityService = defineService(
     if (organizationId !== null) {
       await repo.validateOrganizationId(organizationId);
     }
-    const [capabilityIds, assessments, overrides] = await Promise.all([
+    const [capabilityIds, layerParents, assessments, overrides] = await Promise.all([
       repo.findCapabilityIds(),
+      repo.findLayerParents(),
       repo.findAssessments(tenantId),
       organizationId === null ? Promise.resolve([]) : repo.findScopeOverrides({ organizationId }),
     ]);
@@ -831,6 +834,7 @@ export const controlCapabilityService = defineService(
       const override = overrideByCapability.get(posture.capabilityId);
       return {
         ...posture,
+        parentId: layerParents.get(posture.capabilityId) ?? null,
         // The justification belongs to the level that is being read: a scope reading never falls back
         // on the tenant's, which argues for a value the scope has just contradicted.
         comment: organizationId === null ? tenant?.comment ?? null : override?.comment ?? null,

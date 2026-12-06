@@ -58,6 +58,8 @@ interface CapabilityListRow {
   description: string,
   domain: ControlDomain,
   position: number,
+  /** Set on a layer only: the control it is a layer of. */
+  parentId: string | null,
   assessment: AssessmentValue | null,
   lastAssessedAt: Date | null,
   lastAssessedBy: { userId: string, name: string | null } | null,
@@ -249,6 +251,7 @@ export const controlCapabilityRepository = defineRepository({
         description: views.controlCapabilities.description,
         domain: views.controlCapabilities.domain,
         position: views.controlCapabilities.position,
+        parentId: views.controlCapabilities.parentId,
         assessment: {
           strengthRung: views.controlCapabilityAssessments.strengthRung,
           coverageBucket: views.controlCapabilityAssessments.coverageBucket,
@@ -284,6 +287,7 @@ export const controlCapabilityRepository = defineRepository({
           description: row.description,
           domain: row.domain,
           position: row.position,
+          parentId: row.parentId,
           assessment: toAssessment(row.assessment),
           lastAssessedAt: provenance.at,
           lastAssessedBy: provenance.by,
@@ -308,6 +312,7 @@ export const controlCapabilityRepository = defineRepository({
         description: views.controlCapabilities.description,
         domain: views.controlCapabilities.domain,
         position: views.controlCapabilities.position,
+        parentId: views.controlCapabilities.parentId,
       })
       .from(views.controlCapabilities)
       .where(eq(views.controlCapabilities.id, id))
@@ -451,6 +456,40 @@ export const controlCapabilityRepository = defineRepository({
           (unusableDuration === null ? [] : [{ ...technique, unusableDuration }]))),
     ]);
 
+    const [parent, layers, layerLinks] = await Promise.all([
+      cap.parentId === null
+        ? Promise.resolve(null)
+        : db
+          .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+          .from(views.controlCapabilities)
+          .where(eq(views.controlCapabilities.id, cap.parentId))
+          .limit(1)
+          .then((rows) => rows.at(0) ?? null),
+      db
+        .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+        .from(views.controlCapabilities)
+        .where(eq(views.controlCapabilities.parentId, id))
+        .orderBy(asc(views.controlCapabilities.position)),
+      // The layers' links no reader but the harvest takes, which the control's Prevention lists with them.
+      db
+        .select({
+          layerId: views.controlCapabilities.id,
+          layerExternalId: views.controlCapabilities.externalId,
+          techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          techniqueExternalId: views.controlCapabilityEdges.techniqueExternalId,
+          techniqueName: views.mitreTechniques.name,
+        })
+        .from(views.controlCapabilityEdges)
+        .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.controlCapabilityEdges.capabilityId))
+        .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityEdges.mitreTechniqueId))
+        .where(and(
+          eq(views.controlCapabilities.parentId, id),
+          eq(views.controlCapabilityEdges.function, 'renders_unusable'),
+          eq(views.controlCapabilityEdges.unusableDuration, 'beyond_quantum_horizon'),
+        ))
+        .orderBy(asc(views.controlCapabilityEdges.techniqueExternalId), asc(views.controlCapabilities.position)),
+    ]);
+
     const techniqueMeta = new Map(
       [...catalogueEdges, ...overrides].map((row) => [
         row.techniqueId,
@@ -511,6 +550,9 @@ export const controlCapabilityRepository = defineRepository({
       securityPlatformFamilies,
       protectedFamilies: protectedFamilies.map((row) => row.categoryId),
       rendersUnusable,
+      parent,
+      layers,
+      layerLinks,
     };
   },
 
@@ -643,6 +685,13 @@ export const controlCapabilityRepository = defineRepository({
       .where(inArray(views.controlCapabilities.externalId, externalIds));
     return new Map(rows.map((row) => [row.externalId, row.id]));
   },
+
+  /** Each layer's parent, keyed by the layer: a control is no key of it. */
+  findLayerParents: async ({ db, views }) => new Map((await db
+    .select({ id: views.controlCapabilities.id, parentId: views.controlCapabilities.parentId })
+    .from(views.controlCapabilities)
+    .where(isNotNull(views.controlCapabilities.parentId)))
+    .flatMap((row) => (row.parentId === null ? [] : [[row.id, row.parentId] as const]))),
 
   findCapabilityIds: async ({ db, views }) =>
     (await db

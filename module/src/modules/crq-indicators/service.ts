@@ -1203,6 +1203,9 @@ export interface ScenarioMeasuredControl {
   capabilityId: string,
   capabilityExternalId: string,
   name: string,
+  /** Set when the control is a layer, whose rung labels then name its levels. */
+  parentId: string | null,
+  rungLabels: Array<{ rung: StrengthRung, label: string }>,
   checkName: OpenaevCheckName,
   declaredStrengthRung: StrengthRung,
   declaredCoverageBucket: CoverageBucket,
@@ -1244,11 +1247,16 @@ export interface MeasuredControlTests {
   /** The assets whose latest verdict is a pass or a fail. */
   tested: number,
   passed: number,
+  failed: number,
+  /** The assets the check ever targeted, those it could only skip included: the measure's scope. */
+  inScope: number,
   /** The rung the passing assets prove at least, absent while none passes. */
   provenStrengthRung: StrengthRung,
 }
 
 export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
+  /** Set when the control is a layer, whose rung labels then name its levels. */
+  parentId: string | null,
   rungLabels: Array<{ rung: StrengthRung, label: string }>,
   /**
    * The control's posture on the scenario's scope, read here because a control acting on no outcome
@@ -1854,6 +1862,8 @@ export const crqIndicatorsService = defineService(
           capabilityId: posture.id,
           capabilityExternalId,
           name: posture.name,
+          parentId: posture.parentId,
+          rungLabels: posture.rungLabels,
           checkName,
           declaredStrengthRung: posture.strengthRung,
           declaredCoverageBucket: posture.coverageBucket,
@@ -1885,11 +1895,13 @@ export const crqIndicatorsService = defineService(
     if (checkName === null) {
       return null;
     }
-    const { passed, failed } = await repo.countLatestCheckVerdicts(checkName);
+    const { passed, failed, targeted } = await repo.countLatestCheckVerdicts(checkName);
     return {
       checkName,
       tested: passed + failed,
       passed,
+      failed,
+      inScope: targeted,
       provenStrengthRung: measuredStrengthRung({ assets: passed + failed, passed, failed }, 'L0'),
     };
   },
@@ -2041,6 +2053,7 @@ export const crqIndicatorsService = defineService(
       const posture = postures.find((row) => row.id === entry.controlId);
       return posture === undefined ? [] : [{
         ...entry,
+        parentId: posture.parentId,
         rungLabels: posture.rungLabels,
         strengthRung: posture.strengthRung,
         coverageBucket: posture.coverageBucket,

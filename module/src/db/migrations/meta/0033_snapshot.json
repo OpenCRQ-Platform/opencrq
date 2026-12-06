@@ -1,5 +1,5 @@
 {
-  "id": "a9a2afa1-5f09-4cbc-9a28-75e6e40e099f",
+  "id": "968f3f12-d362-47d8-a921-6cf0232c418c",
   "prevId": "6973e139-64f3-4476-b776-447a729471ec",
   "version": "7",
   "dialect": "postgresql",
@@ -4753,10 +4753,46 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "control_capabilities_parent_idx": {
+          "name": "control_capabilities_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "control_capabilities_parent_id_control_capabilities_id_fk": {
+          "name": "control_capabilities_parent_id_control_capabilities_id_fk",
+          "tableFrom": "control_capabilities",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "control_capabilities_external_id_unique": {
@@ -4768,7 +4804,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "control_capabilities_parent_not_self_ck": {
+          "name": "control_capabilities_parent_not_self_ck",
+          "value": "\"control_capabilities\".\"parent_id\" <> \"control_capabilities\".\"id\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.control_capability_assessment_event_sources": {
@@ -11999,24 +12040,6 @@
         "decrypted_while_sensitive_share": {
           "name": "decrypted_while_sensitive_share",
           "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "loss_year_p10": {
-          "name": "loss_year_p10",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "loss_year_p50": {
-          "name": "loss_year_p50",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "loss_year_p90": {
-          "name": "loss_year_p90",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

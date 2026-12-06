@@ -57,9 +57,41 @@ const KIND_BY_STATUS: Record<string, MisconfigurationKind> = {
   'not checked': 'not_checked',
 };
 
+/**
+ * The exposures the injector reports as `cve` findings since injectors #599: the finding value is the
+ * exposure id alone, the endpoint staying out of it (OpenAEV's CVE output keeps `id` as the value).
+ */
+const KIND_BY_EXPOSURE_ID: Record<string, MisconfigurationKind> = {
+  'TLS-PQC-CLASSICAL-KEY-EXCHANGE': 'no_hybrid_key_exchange',
+  'TLS-PQC-LEGACY-PROTOCOL': 'legacy_protocol',
+};
+
+/**
+ * The injector's fixed wording of each finding line since injectors #599, tested in order on the
+ * line after its endpoint: `weakness` findings (a certificate weak today) and `text` notes carry the
+ * line alone, with no trailing kind. A weak certificate is tested before the transition floor, the
+ * injector never writing both for one certificate.
+ */
+const KIND_BY_WORDING: ReadonlyArray<readonly [RegExp, MisconfigurationKind]> = [
+  [/^TLS handshake failed\b/i, 'handshake_failed'],
+  [/^hybrid post-quantum key exchange \S+ not negotiated\b/i, 'no_hybrid_key_exchange'],
+  [/^legacy protocol \S+ accepted$/i, 'legacy_protocol'],
+  [/^TLS 1\.3 not supported$/i, 'no_tls13'],
+  [/^CA certificate '.*' uses an ECDSA P-256 key\b/i, 'ca_on_p256'],
+  [/^certificate '.*' is weak: /i, 'weak_certificate'],
+  [/^certificate '.*' key .* is below the .* transition floor$/i, 'key_below_transition_floor'],
+  [/^not checked \(/i, 'not_checked'],
+];
+
 const TRAILING_STATUS = /\s*\[([^[\]]+)\]\s*$/;
 // The injector names the endpoint first, an IPv6 host in brackets: `host:443: ...`, `[::1]:443: ...`.
 const LEADING_PORT = /^(?:\[[^\]]+\]|[^\s:[\]]+):(\d{1,5}):/;
+
+const portOf = (line: string): number | null => {
+  const portText = LEADING_PORT.exec(line)?.[1];
+  const port = portText === undefined ? null : Number(portText);
+  return port !== null && port >= 1 && port <= 65_535 ? port : null;
+};
 
 export interface TlsPqcDefect {
   kind: MisconfigurationKind,
@@ -69,23 +101,38 @@ export interface TlsPqcDefect {
 }
 
 /**
- * The defect a `tls-pqc` finding value names. The injector writes it `line [kind]`, the kind being
- * one of its fixed statuses; a value whose bracket names none of them is not one of its defects.
+ * The defect a `tls-pqc` finding names, from its value and its OpenAEV finding type. Three shapes:
+ * - an exposure, a `cve` finding whose value is one of the injector's exposure ids (no port: the
+ *   endpoint is not part of the value);
+ * - an older injector's `line [kind]`, the kind being one of its fixed statuses; a value whose
+ *   bracket names none of them (the ready line) is not one of its defects;
+ * - the current injector's `weakness` and `text` lines, `endpoint: sentence`, recognised from their
+ *   fixed wording.
+ * Any other value is not one of its defects.
  */
-export const parseTlsPqcFindingValue = (value: string | null | undefined): TlsPqcDefect | null => {
+export const parseTlsPqcFindingValue = (value: string | null | undefined, findingType?: string | null): TlsPqcDefect | null => {
   const trimmed = value?.trim() ?? '';
+  if (trimmed === '') {
+    return null;
+  }
+  const exposureKind = findingType?.toLowerCase() === 'cve' ? KIND_BY_EXPOSURE_ID[trimmed.toUpperCase()] : undefined;
+  if (exposureKind !== undefined) {
+    return { kind: exposureKind, port: null, line: trimmed };
+  }
   const status = TRAILING_STATUS.exec(trimmed);
-  if (!status) {
+  const statusKind = status ? KIND_BY_STATUS[status[1].trim().toLowerCase()] : undefined;
+  if (status && statusKind !== undefined) {
+    const line = trimmed.slice(0, status.index).trim();
+    return { kind: statusKind, port: portOf(line), line };
+  }
+  // The ready line of an older injector carries a bracket that names no defect.
+  if (status && /post-quantum ready/i.test(status[1])) {
     return null;
   }
-  const kind = KIND_BY_STATUS[status[1].trim().toLowerCase()];
-  if (kind === undefined) {
-    return null;
-  }
-  const line = trimmed.slice(0, status.index).trim();
-  const portText = LEADING_PORT.exec(line)?.[1];
-  const port = portText === undefined ? null : Number(portText);
-  return { kind, port: port !== null && port >= 1 && port <= 65_535 ? port : null, line };
+  const endpoint = LEADING_PORT.exec(trimmed);
+  const sentence = (endpoint === null ? trimmed : trimmed.slice(endpoint[0].length)).trim();
+  const kind = KIND_BY_WORDING.find(([wording]) => wording.test(sentence))?.[1];
+  return kind === undefined ? null : { kind, port: portOf(trimmed), line: trimmed };
 };
 
 /** One finished `tls-pqc` inject, with what it targeted and what it reported. */
@@ -270,7 +317,7 @@ export const tlsPqcVerdictOf = (
 ): TlsPqcAssetVerdict => {
   const kinds = run.findings
     .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
-    .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value)?.kind ?? []);
+    .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
   const untested = traces.some(isUntestedTrace);
   const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
   if (kinds.some((kind) => KEY_EXCHANGE_DEFECTS.has(kind))) {
@@ -325,7 +372,7 @@ export const buildTlsPqcEvidenceRows = (params: {
     if (!finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId)) {
       continue;
     }
-    const defect = parseTlsPqcFindingValue(finding.finding_value);
+    const defect = parseTlsPqcFindingValue(finding.finding_value, finding.finding_type);
     if (defect === null) {
       continue;
     }

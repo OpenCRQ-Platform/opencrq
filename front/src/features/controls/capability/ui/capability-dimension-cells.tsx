@@ -2,6 +2,7 @@ import type { CoverageBucket, StrengthRung } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactElement } from 'react';
 import { Text } from '@filigran/design-system';
+import type { NamedRungs } from '../utils/named-rungs-utils';
 import { cn } from '../../../../utils';
 import { computeSoloEffectiveness, formatEffectivenessPercent } from '../utils/capability-effectiveness';
 import { coverageLabel } from './coverage-label';
@@ -22,8 +23,8 @@ const NotAssessed = (): ReactElement => (
   <span className="text-default-secondary">{t`Not assessed`}</span>
 );
 
-export const StrengthCell: FunctionComponent<DimensionCellProps & { controlExternalId?: string }> = ({ reading, controlExternalId }) =>
-  (reading === null ? <NotAssessed /> : <span>{strengthLabel(reading.strengthRung, controlExternalId)}</span>);
+export const StrengthCell: FunctionComponent<DimensionCellProps & { named?: NamedRungs | null }> = ({ reading, named }) =>
+  (reading === null ? <NotAssessed /> : <span>{strengthLabel(reading.strengthRung, named)}</span>);
 
 export const CoverageCell: FunctionComponent<DimensionCellProps> = ({ reading }) =>
   (reading === null ? <NotAssessed /> : <span>{coverageLabel(reading.coverageBucket)}</span>);

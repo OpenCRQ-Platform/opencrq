@@ -9,16 +9,16 @@ const control = (capabilityExternalId: string, strengthRung: MeasurableControl['
 });
 
 describe('withMeasuredCoverage', () => {
-  it('counts the post-quantum control on the scenario\'s data carriers and lifts it off absent on a pass', async () => {
+  it('counts the post-quantum layer on the scenario\'s data carriers and lifts it off absent on a pass', async () => {
     const verdicts: Array<MeasuredAsset> = [
       { verdict: 'passed', supplierIds: [] },
       { verdict: 'failed', supplierIds: [] },
       { verdict: 'failed', supplierIds: ['supplier-a'] },
       { verdict: null, supplierIds: [] },
     ];
-    const [pqc, tls] = await withMeasuredCoverage([control('PQC'), control('TLS', 'L2')], () => Promise.resolve(verdicts));
+    const [pqc, tls] = await withMeasuredCoverage([control('TLS-PQC'), control('TLS', 'L2')], () => Promise.resolve(verdicts));
     expect(pqc).toEqual({
-      capabilityExternalId: 'PQC',
+      capabilityExternalId: 'TLS-PQC',
       strengthRung: 'L1',
       measured: { assets: 4, passed: 1, failed: 2, failedEndpoints: 1, failedBySupplier: [{ supplierId: 'supplier-a', failed: 1 }] },
     });
