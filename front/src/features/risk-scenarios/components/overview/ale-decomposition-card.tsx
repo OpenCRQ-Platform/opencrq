@@ -185,7 +185,7 @@ const lossDriverLines = (breakdown: LossDriverBreakdown | null | undefined): Arr
 
 const OUTCOME_DIGITS = 1;
 
-const FACTOR_HEADER_CLASS = 'row-span-3 grid grid-rows-subgrid gap-2 bg-[var(--bg-elevation-default-layer-3)] px-4 pt-4 pb-3';
+const factorHeaderClassName ='row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-2 bg-[var(--bg-elevation-default-layer-3)] px-4 pt-4 pb-3';
 
 /** Undefined lines draw their placeholder, null the empty value. */
 const Composition: FunctionComponent<{ lines: Array<CompositionLine> | null | undefined }> = ({ lines }) => {
@@ -204,7 +204,7 @@ const Composition: FunctionComponent<{ lines: Array<CompositionLine> | null | un
     <dl className="flex flex-col gap-1.5 px-4 py-3">
       {lines.map(({ key, label, value }) => (
         <div key={key} className="flex items-baseline justify-between gap-2">
-          <Text as="dt" variant="content-compact" className="min-w-0 truncate text-default-secondary">{label}</Text>
+          <Text as="dt" variant="content-compact" className="min-w-0 text-default-secondary">{label}</Text>
           <Text as="dd" variant="content-compact-bold" className="shrink-0">{value}</Text>
         </div>
       ))}
@@ -249,21 +249,17 @@ const FactorCard: FunctionComponent<FactorCardProps> = ({ tab, explainChanges, t
   );
   const setInLabel = tabLabel(setIn);
   return (
-    <Paper elevation={2} padding={0} className="row-span-5 grid grid-rows-subgrid gap-0 overflow-hidden">
+    <Paper elevation={2} padding={0} className="row-span-5 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-0 overflow-hidden">
       {explainChanges
-        ? (
-            <Link {...changesLink(tab)} className={cn(FACTOR_HEADER_CLASS, 'hover:bg-[var(--bg-elevation-hover-layer-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ring-focus')}>
-              {header}
-            </Link>
-          )
-        : <div className={FACTOR_HEADER_CLASS}>{header}</div>}
+        ? <Link {...changesLink(tab)} className={cn(factorHeaderClassName, 'hover:bg-[var(--bg-elevation-hover-layer-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ring-focus')}>{header}</Link>
+        : <div className={factorHeaderClassName}>{header}</div>}
       <Composition lines={composition} />
       <Link
         {...tabLink(setIn)}
         className="flex items-center justify-between gap-2 bg-[var(--bg-elevation-default-layer-1)] px-4 py-2.5 text-filigran-brand-primary hover:bg-[var(--bg-elevation-hover-layer-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ring-focus"
       >
-        <Text as="span" variant="content-compact-medium">{t`See the ${setInLabel} tab`}</Text>
-        <Icon name="chevron-right" size={16} />
+        <Text as="span" variant="content-compact-medium" className="min-w-0">{t`See the ${setInLabel} tab`}</Text>
+        <Icon name="chevron-right" size={16} className="shrink-0" />
       </Link>
     </Paper>
   );

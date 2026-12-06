@@ -175,14 +175,14 @@ export const outcomeSharesOf = (run: DecompositionRun | undefined): Array<Outcom
   return known.length === shares.length ? known : null;
 };
 
-export interface PricedLossEstimate {
+interface PricedLossEstimate {
   minValue: number | null,
   likelyValue: number | null,
   maxValue: number | null,
   lossDriver: { id: string, name: string },
 }
 
-export interface LossDriverCost {
+interface LossDriverCost {
   id: string,
   name: string,
   /** The PERT mean of the driver's estimate, per attack that lands. */
@@ -194,7 +194,7 @@ export interface LossDriverBreakdown {
   others: { count: number, total: number } | null,
 }
 
-export const HEAVIEST_LOSS_DRIVERS_SHOWN = 2;
+const HEAVIEST_LOSS_DRIVERS_SHOWN = 2;
 
 export const expectedCostOf = ({ minValue, likelyValue, maxValue }: PricedLossEstimate): number | null =>
   (minValue === null || likelyValue === null || maxValue === null ? null : computePert(minValue, likelyValue, maxValue));
