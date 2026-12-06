@@ -1267,6 +1267,98 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
+   * Where the latest passed or failed verdict of each asset came from: the control point whose
+   * simulation gave it, or no control point for a one-off test. An asset no such verdict reached has
+   * no row.
+   */
+  findCountedVerdictControlPoints: async (
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading,
+  ) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const verdicts = views.openaevCheckVerdicts;
+    const points = views.openaevControlPoints;
+    // bounded-by: one row per asset given, `DISTINCT ON` the asset
+    return db
+      .selectDistinctOn([verdicts.supportingAssetId], {
+        supportingAssetId: verdicts.supportingAssetId,
+        controlPointId: points.id,
+        controlPointName: points.name,
+      })
+      .from(verdicts)
+      .leftJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
+      .where(and(
+        inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
+        eq(verdicts.checkName, measure.checkName),
+        verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
+        ne(verdicts.verdict, 'skipped'),
+      ))
+      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id));
+  },
+
+  /** The OpenAEV scenarios attached to a control or layer, by name, with how each was attached. */
+  findControlPointsMeasuring: async ({ db, views }, capabilityExternalId: string) => {
+    const points = views.openaevControlPoints;
+    const attachments = views.controlPointAttachments;
+    // bounded-by: the control points attached to one control, a handful per control
+    return db
+      .select({
+        id: points.id,
+        name: points.name,
+        lastRunAt: points.lastRunAt,
+        goneAt: points.goneAt,
+        origin: attachments.origin,
+        ruleName: views.measurementRules.name,
+      })
+      .from(attachments)
+      .innerJoin(points, eq(points.id, attachments.controlPointId))
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, attachments.capabilityId))
+      .leftJoin(views.measurementRules, eq(views.measurementRules.id, attachments.ruleId))
+      .where(eq(views.controlCapabilities.externalId, capabilityExternalId))
+      .orderBy(asc(points.name), asc(points.id));
+  },
+
+  /** The techniques each control acts on, by every one of its catalogue edges, renders-unusable ones included. */
+  findTechniqueIdsOfCapabilities: async ({ db, views }, capabilityIds: ReadonlyArray<string>) => {
+    if (capabilityIds.length === 0) {
+      return [];
+    }
+    const edges = views.controlCapabilityEdges;
+    return db
+      .selectDistinct({ capabilityId: edges.capabilityId, mitreTechniqueId: edges.mitreTechniqueId })
+      .from(edges)
+      .where(inUuids(edges.capabilityId, [...capabilityIds]));
+  },
+
+  /**
+   * Per control, how many of the estate's assets an OpenAEV attack has a result on for one of its
+   * techniques: an edge on a technique reads the results on its sub-techniques too. A control no
+   * result reaches has no row.
+   */
+  countEstateAssetsTestedByControl: async ({ db, views }, estate: ResolvedEstate) => {
+    const edges = views.controlCapabilityEdges;
+    const observations = views.openaevAttackObservations;
+    const sources = views.supportingAssetSources;
+    // Each tested pair under its technique and its parent, so an edge on either joins on one equality.
+    const tested = db
+      .selectDistinct({
+        supportingAssetId: sources.supportingAssetId,
+        techniqueExternalId: sql<string>`unnest(array[${observations.attackPatternExternalId}, split_part(${observations.attackPatternExternalId}, '.', 1)])`.as('tested_technique_external_id'),
+      })
+      .from(observations)
+      .innerJoin(sources, and(eq(sources.connectorId, observations.connectorId), eq(sources.sourceAssetId, observations.sourceAssetId)))
+      .where(estateFilter({ db, views }, estate, sources.supportingAssetId))
+      .as('estate_tested_technique');
+    // bounded-by: one row per control of the catalogue
+    return db
+      .select({ capabilityId: edges.capabilityId, tested: countDistinct(tested.supportingAssetId) })
+      .from(edges)
+      .innerJoin(tested, eq(tested.techniqueExternalId, edges.techniqueExternalId))
+      .groupBy(edges.capabilityId);
+  },
+
+  /**
    * The OpenAEV asset each asset was first synchronised from, with its OpenAEV tenant; an asset no
    * OpenAEV connector registers has no row.
    */
