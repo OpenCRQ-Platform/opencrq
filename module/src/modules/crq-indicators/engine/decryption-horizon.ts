@@ -17,6 +17,12 @@
 /** The timeframes count from the year the experts answered in. */
 export const DECRYPTION_HORIZON_SURVEY_YEAR = 2025;
 
+/** The survey as a reader is told about it: its publisher and title, and its month of publication (ISO 8601). */
+export const DECRYPTION_HORIZON_SOURCE = {
+  label: 'Global Risk Institute, Quantum Threat Timeline Report 2025',
+  publishedOn: '2026-03',
+} as const;
+
 /**
  * The report's likelihood bins, least likely first, each with the cumulative probability its
  * optimistic and its pessimistic reading assign.
@@ -46,24 +52,39 @@ export interface SurveyAverage {
   readonly pessimistic: number,
 }
 
+const respondentsOf = (counts: ReadonlyArray<number>): number => counts.reduce((total, count) => total + count, 0);
+
+/** How many experts answered, every timeframe having the same respondents. */
+export const DECRYPTION_HORIZON_RESPONDENTS = respondentsOf(SURVEY_RESPONSES[0].counts);
+
 export const surveyAverages = (): Array<SurveyAverage> => SURVEY_RESPONSES.map(({ years, counts }) => {
-  const respondents = counts.reduce((total, count) => total + count, 0);
+  const respondents = respondentsOf(counts);
   const averageOf = (reading: 'optimistic' | 'pessimistic'): number =>
     counts.reduce((total, count, bin) => total + count * LIKELIHOOD_BINS[bin][reading], 0) / respondents;
   return { years, optimistic: averageOf('optimistic'), pessimistic: averageOf('pessimistic') };
 });
 
+/** The cumulative probability of an arrival as each reading gives it; the worlds draw from `middle`. */
+export interface DecryptionArrivalReadings {
+  readonly middle: number,
+  readonly pessimistic: number,
+  readonly optimistic: number,
+}
+
+export type DecryptionArrivalHorizon = DecryptionArrivalReadings & { readonly years: number };
+
 /**
- * The cumulative probability of an arrival within each number of years after the survey, linear
- * between two timeframes and starting at 0 on the survey year.
+ * The readings on the survey year and at each timeframe after it. Linear between two of them, a
+ * choice of OpenCRQ's: the report gives the timeframes only.
  */
-const CUMULATIVE: ReadonlyArray<{ readonly years: number, readonly probability: number }> = [
-  { years: 0, probability: 0 },
-  ...surveyAverages().map(({ years, optimistic, pessimistic }) => ({ years, probability: (optimistic + pessimistic) / 2 })),
+const CUMULATIVE: ReadonlyArray<DecryptionArrivalHorizon> = [
+  { years: 0, middle: 0, pessimistic: 0, optimistic: 0 },
+  ...surveyAverages().map(({ years, optimistic, pessimistic }) => ({ years, middle: (optimistic + pessimistic) / 2, pessimistic, optimistic })),
 ];
 
-/** The probability that the arrival falls within `years` of the survey. */
-export const decryptionArrivalProbability = (years: number): number => {
+export const decryptionArrivalCurve = (): ReadonlyArray<DecryptionArrivalHorizon> => CUMULATIVE;
+
+const readingAt = (years: number, reading: keyof DecryptionArrivalReadings): number => {
   if (years <= 0) {
     return 0;
   }
@@ -71,11 +92,21 @@ export const decryptionArrivalProbability = (years: number): number => {
     const upper = CUMULATIVE[index];
     if (years <= upper.years) {
       const lower = CUMULATIVE[index - 1];
-      return lower.probability + (upper.probability - lower.probability) * (years - lower.years) / (upper.years - lower.years);
+      return lower[reading] + (upper[reading] - lower[reading]) * (years - lower.years) / (upper.years - lower.years);
     }
   }
-  return CUMULATIVE[CUMULATIVE.length - 1].probability;
+  return CUMULATIVE[CUMULATIVE.length - 1][reading];
 };
+
+/** The three readings of an arrival within `years` of the survey; past the last timeframe, those of the last. */
+export const decryptionArrivalReadings = (years: number): DecryptionArrivalReadings => ({
+  middle: readingAt(years, 'middle'),
+  pessimistic: readingAt(years, 'pessimistic'),
+  optimistic: readingAt(years, 'optimistic'),
+});
+
+/** The probability that the arrival falls within `years` of the survey. */
+export const decryptionArrivalProbability = (years: number): number => readingAt(years, 'middle');
 
 /**
  * The arrival year a world whose uniform is `uniform` reads, as a fractional calendar year. Past
@@ -85,9 +116,9 @@ export const decryptionArrivalProbability = (years: number): number => {
 export const decryptionArrivalYear = (uniform: number): number => {
   for (let index = 1; index < CUMULATIVE.length; index += 1) {
     const upper = CUMULATIVE[index];
-    if (uniform <= upper.probability) {
+    if (uniform <= upper.middle) {
       const lower = CUMULATIVE[index - 1];
-      const years = lower.years + (upper.years - lower.years) * (uniform - lower.probability) / (upper.probability - lower.probability);
+      const years = lower.years + (upper.years - lower.years) * (uniform - lower.middle) / (upper.middle - lower.middle);
       return DECRYPTION_HORIZON_SURVEY_YEAR + years;
     }
   }

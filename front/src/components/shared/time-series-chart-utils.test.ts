@@ -41,6 +41,11 @@ describe('timeTicks', () => {
     expect(ticks).toEqual([Date.UTC(2026, 0, 1), Date.UTC(2026, 3, 1), Date.UTC(2026, 6, 1), Date.UTC(2026, 9, 1)]);
   });
 
+  it('should mark a window of decades by round years when a yearly month step does not fit', () => {
+    const ticks = timeTicks(Date.UTC(2025, 0, 1), Date.UTC(2055, 0, 1), 8);
+    expect(ticks).toEqual([2025, 2030, 2035, 2040, 2045, 2050, 2055].map((year) => Date.UTC(year, 0, 1)));
+  });
+
   it('should give no tick to an empty window', () => {
     expect(timeTicks(10, 10, 5)).toEqual([]);
   });

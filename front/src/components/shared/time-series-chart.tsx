@@ -45,6 +45,13 @@ export interface TimeSeriesRange {
   label?: ChartLabel,
 }
 
+/** A filled area between two values at each x, drawn under the series. */
+export interface TimeSeriesBand {
+  data: ReadonlyArray<{ x: number, low: number, high: number }>,
+  fill: string,
+  opacity: number,
+}
+
 /** A vertical rule at `x`, its label at the bottom of the plot, raised by `labelOffsetY`. */
 export interface TimeSeriesXLine {
   x: number,
@@ -100,6 +107,7 @@ interface TimeSeriesChartProps {
   /** Ticks of the time axis past this x are not written: the stretch right of it is not time. */
   xTicksUntil?: number,
   ranges?: ReadonlyArray<TimeSeriesRange>,
+  bands?: ReadonlyArray<TimeSeriesBand>,
   xLines?: ReadonlyArray<TimeSeriesXLine>,
   yLines?: ReadonlyArray<TimeSeriesYLine>,
   marks?: ReadonlyArray<TimeSeriesMark>,
@@ -138,7 +146,7 @@ const dataBounds = (series: ReadonlyArray<TimeSeries>, pick: (point: TimeSeriesP
  */
 export const TimeSeriesChart: FunctionComponent<TimeSeriesChartProps> = ({
   series, height, ariaLabel, yFormatter, xTickFormat, xMin, xMax, yMin, yAtLeast, xTicksUntil,
-  ranges, xLines, yLines, marks, legend, tooltip,
+  ranges, bands, xLines, yLines, marks, legend, tooltip,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -186,9 +194,10 @@ export const TimeSeriesChart: FunctionComponent<TimeSeriesChartProps> = ({
   const [, dataYMax] = dataBounds(series, (point) => point.y);
   const [dataYMin] = dataBounds(series, (point) => point.y);
   const markYs = (marks ?? []).map((mark) => mark.y);
+  const bandYs = (bands ?? []).flatMap((band) => band.data.flatMap((point) => [point.low, point.high]));
   const yTicks = niceTicks(
-    yMin ?? Math.min(dataYMin, ...markYs),
-    Math.max(dataYMax, yAtLeast ?? Number.NEGATIVE_INFINITY, ...markYs),
+    yMin ?? Math.min(dataYMin, ...markYs, ...bandYs),
+    Math.max(dataYMax, yAtLeast ?? Number.NEGATIVE_INFINITY, ...markYs, ...bandYs),
     Y_TICK_COUNT,
   );
   const domainYMin = yTicks[0];
@@ -269,6 +278,14 @@ export const TimeSeriesChart: FunctionComponent<TimeSeriesChartProps> = ({
               <text key={tick} x={x(tick)} y={top + plotHeight + 18} textAnchor="middle">{formatTimeTick(tick, locale, xTickFormat)}</text>
             ))}
           </g>
+          {(bands ?? []).map((band, index) => (
+            <polygon
+              key={index}
+              points={[...band.data.map((point) => `${x(point.x)},${y(point.high)}`), ...[...band.data].reverse().map((point) => `${x(point.x)},${y(point.low)}`)].join(' ')}
+              fill={band.fill}
+              fillOpacity={band.opacity}
+            />
+          ))}
           {bars.map((entry, barIndex) => (
             <g key={entry.name} fill={entry.color}>
               {entry.data.map((point) => {
