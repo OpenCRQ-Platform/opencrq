@@ -136,7 +136,6 @@ const settingsNode = (hasManageSecurity: boolean, hasPlatformAccess: boolean, pa
     id: 'settings-engine',
     label: t`Engine`,
     link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/settings/engine', params })),
-    visible: hasManageSecurity,
   },
   {
     id: 'settings-jobs',

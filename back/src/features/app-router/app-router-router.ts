@@ -12,7 +12,7 @@ import { aleChangeExplainRouter } from './ale-change-explain';
 import { attackOutcomesRouter } from './attack-outcomes';
 import { assetDependenciesRouter } from './asset-dependencies';
 import { capabilitiesRouter } from './capabilities';
-import { controlCapabilitiesRouter } from './controls';
+import { controlCapabilitiesRouter, measurementRulesRouter } from './controls';
 import { controlValidationRouter } from './control-validation';
 import { countriesRouter } from './countries';
 import { dashboardRouter } from './dashboard';
@@ -215,6 +215,7 @@ export const appRouter = (
     scenarioLossEstimates: scenarioLossEstimatesRouter(authProcedure, telemetry),
     mitreAttack: mitreAttackRouter(authProcedure),
     controlCapabilities: controlCapabilitiesRouter(authProcedure),
+    measurementRules: measurementRulesRouter(authProcedure, tenantSecurityProcedure),
     controlValidation: controlValidationRouter(authProcedure),
     primaryAssets: primaryAssetsRouter(authProcedure),
     supportingAssets: supportingAssetsRouter(authProcedure),

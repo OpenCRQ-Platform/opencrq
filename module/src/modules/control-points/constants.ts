@@ -14,6 +14,7 @@ export type MeasurementRuleType = (typeof MEASUREMENT_RULE_TYPES)[number];
 
 export const MEASUREMENT_RULE_NAME_MAX_LENGTH = 200;
 export const MEASUREMENT_RULE_PATTERN_MAX_LENGTH = 500;
+export const MEASUREMENT_RULE_PREVIEW_LIMIT = 50;
 
 /** The catalogue id every tenant's default rule derives its own from, with the tenant's id. */
 export const DEFAULT_MEASUREMENT_RULE_CATALOG_ID = '41b8ca13-93d2-40ef-8bbd-b73e4939144c';

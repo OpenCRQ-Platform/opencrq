@@ -360,6 +360,9 @@ msgstr "{affectedAssetCount, plural, one {Affected asset} other {Affected assets
 msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 msgstr "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 
+msgid "{alreadyManual, plural, one {# more already attached by hand is left as it is.} other {# more already attached by hand are left as they are.}}"
+msgstr "{alreadyManual, plural, one {# more already attached by hand is left as it is.} other {# more already attached by hand are left as they are.}}"
+
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 
@@ -1414,6 +1417,9 @@ msgstr "{share}% of the tenant · {scenarioCount, plural, one {# risk scenario} 
 msgid "{sharedTtpCount} TTP"
 msgstr "{sharedTtpCount} TTP"
 
+msgid "{shown, plural, one {The first # is shown.} other {The first # are shown.}}"
+msgstr "{shown, plural, one {The first # is shown.} other {The first # are shown.}}"
+
 msgid "{shown} of {total} assets, failing ones first."
 msgstr "{shown} of {total} assets, failing ones first."
 
@@ -1475,6 +1481,9 @@ msgstr "{supporting} supports {supported}"
 
 msgid "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgstr "{supportingAssetName} is not part of the risk scope {scopeName}."
+
+msgid "{suppressed, plural, one {# more a person detached is never attached again.} other {# more a person detached are never attached again.}}"
+msgstr "{suppressed, plural, one {# more a person detached is never attached again.} other {# more a person detached are never attached again.}}"
 
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
@@ -1560,6 +1569,12 @@ msgstr "{total, plural, one {# notification} other {# notifications}}"
 
 msgid "{total, plural, one {# pending change} other {# pending changes}}"
 msgstr "{total, plural, one {# pending change} other {# pending changes}}"
+
+msgid "{total, plural, one {Attaches # OpenAEV scenario.} other {Attaches # OpenAEV scenarios.}}"
+msgstr "{total, plural, one {Attaches # OpenAEV scenario.} other {Attaches # OpenAEV scenarios.}}"
+
+msgid "{total, plural, one {Counts # open finding against the target.} other {Counts # open findings against the target.}}"
+msgstr "{total, plural, one {Counts # open finding against the target.} other {Counts # open findings against the target.}}"
 
 msgid "{total, plural, one {Links # supporting asset.} other {Links # supporting assets.}}"
 msgstr "{total, plural, one {Links # supporting asset.} other {Links # supporting assets.}}"
@@ -1924,6 +1939,9 @@ msgstr "A budget review sets a fiscal year's security spend against the annual l
 msgid "A build line's work"
 msgstr "A build line's work"
 
+msgid "A built-in rule: only whether it is enabled can change."
+msgstr "A built-in rule: only whether it is enabled can change."
+
 msgid "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 msgstr "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 
@@ -1971,6 +1989,9 @@ msgstr "A detected attack costs three quarters of an undetected one, the rate th
 
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
+
+msgid "A finding counts when its source reported this kind."
+msgstr "A finding counts when its source reported this kind."
 
 msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 msgstr "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
@@ -2067,6 +2088,12 @@ msgstr "A risk scope with no simulated scenario is left out."
 
 msgid "A row groups every applicable finding of one CVE, or of one technique in prevention or in detection, over the scope's assets. Its score is that of its worst finding, which the row opens."
 msgstr "A row groups every applicable finding of one CVE, or of one technique in prevention or in detection, over the scope's assets. Its score is that of its worst finding, which the row opens."
+
+msgid "A rule attaches the OpenAEV scenarios matching its conditions to a control or layer they measure, or counts one kind of misconfiguration against it, now and at every sync. What a person attaches or detaches by hand always wins."
+msgstr "A rule attaches the OpenAEV scenarios matching its conditions to a control or layer they measure, or counts one kind of misconfiguration against it, now and at every sync. What a person attaches or detaches by hand always wins."
+
+msgid "A rule keeps its type."
+msgstr "A rule keeps its type."
 
 msgid "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
 msgstr "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
@@ -2382,6 +2409,9 @@ msgstr "Add a technique"
 
 msgid "Add at least one budget line before closing."
 msgstr "Add at least one budget line before closing."
+
+msgid "Add at least one condition: a rule without one would attach every OpenAEV scenario."
+msgstr "Add at least one condition: a rule without one would attach every OpenAEV scenario."
 
 msgid "Add at least one condition: a rule without one would link every supporting asset."
 msgstr "Add at least one condition: a rule without one would link every supporting asset."
@@ -2707,6 +2737,9 @@ msgstr "An error occurred while reading this threat's CVEs. Please try again."
 msgid "an identity no longer in the inventory, which gave {band}"
 msgstr "an identity no longer in the inventory, which gave {band}"
 
+msgid "An OpenAEV scenario matches when it meets every condition set here."
+msgstr "An OpenAEV scenario matches when it meets every condition set here."
+
 msgid "an unnamed producer"
 msgstr "an unnamed producer"
 
@@ -2856,6 +2889,9 @@ msgstr "Any data identifying people: customers, employees, patients, users, incl
 
 msgid "Any initial access"
 msgstr "Any initial access"
+
+msgid "Any injector"
+msgstr "Any injector"
 
 msgid "Any of"
 msgstr "Any of"
@@ -3247,6 +3283,9 @@ msgstr "ATT&CK techniques"
 
 msgid "Attach a CVE"
 msgstr "Attach a CVE"
+
+msgid "Attaches the scenarios matching its conditions as control points."
+msgstr "Attaches the scenarios matching its conditions as control points."
 
 msgid "Attack"
 msgstr "Attack"
@@ -3869,6 +3908,12 @@ msgstr "Checked on"
 msgid "Checking"
 msgstr "Checking"
 
+msgid "Choose a kind of misconfiguration"
+msgstr "Choose a kind of misconfiguration"
+
+msgid "Choose a kind of misconfiguration to see the findings this rule counts."
+msgstr "Choose a kind of misconfiguration to see the findings this rule counts."
+
 msgid "Choose a plan, or create a new one."
 msgstr "Choose a plan, or create a new one."
 
@@ -3880,6 +3925,9 @@ msgstr "Choose a relationship"
 
 msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 msgstr "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
+
+msgid "Choose the control or layer the rule measures"
+msgstr "Choose the control or layer the rule measures"
 
 msgid "Choose the controls"
 msgstr "Choose the controls"
@@ -4273,6 +4321,12 @@ msgstr "Containment time (MTTC)"
 msgid "contains"
 msgstr "contains"
 
+msgid "Contains an inject of {injectorType}"
+msgstr "Contains an inject of {injectorType}"
+
+msgid "Contains an inject of the injector"
+msgstr "Contains an inject of the injector"
+
 msgid "Contest"
 msgstr "Contest"
 
@@ -4296,6 +4350,9 @@ msgstr "Control aggregation"
 
 msgid "Control catalogue"
 msgstr "Control catalogue"
+
+msgid "Control or layer"
+msgstr "Control or layer"
 
 msgid "Control Response"
 msgstr "Control Response"
@@ -4481,6 +4538,9 @@ msgstr "Counts against harvest now, decrypt later only: the {layerExternalId} la
 msgid "Counts as"
 msgstr "Counts as"
 
+msgid "Counts one kind of misconfiguration against the target."
+msgstr "Counts one kind of misconfiguration against the target."
+
 msgid "Coverage"
 msgstr "Coverage"
 
@@ -4561,6 +4621,9 @@ msgstr "Create a budget review"
 
 msgid "Create a dependency rule"
 msgstr "Create a dependency rule"
+
+msgid "Create a measurement rule"
+msgstr "Create a measurement rule"
 
 msgid "Create a new group"
 msgstr "Create a new group"
@@ -5084,6 +5147,9 @@ msgstr "Delete treatment plan"
 msgid "Deleted country"
 msgstr "Deleted country"
 
+msgid "Deleted in OpenAEV"
+msgstr "Deleted in OpenAEV"
+
 msgid "deleted rule"
 msgstr "deleted rule"
 
@@ -5259,6 +5325,9 @@ msgstr "Disable"
 
 msgid "Disable {connectorName}"
 msgstr "Disable {connectorName}"
+
+msgid "Disable the rule {ruleName}"
+msgstr "Disable the rule {ruleName}"
 
 msgid "Disabled"
 msgstr "Disabled"
@@ -5512,6 +5581,9 @@ msgstr "Edit the layer {externalId}"
 msgid "Edit the link with {name}"
 msgstr "Edit the link with {name}"
 
+msgid "Edit the measurement rule"
+msgstr "Edit the measurement rule"
+
 msgid "Edit the risk scope threshold"
 msgstr "Edit the risk scope threshold"
 
@@ -5601,6 +5673,9 @@ msgstr "Employees"
 
 msgid "Enable"
 msgstr "Enable"
+
+msgid "Enable the rule {ruleName}"
+msgstr "Enable the rule {ruleName}"
 
 msgid "Enabled"
 msgstr "Enabled"
@@ -6400,6 +6475,9 @@ msgstr "Fix gain (share)"
 
 msgid "Fix the name pattern to see the matching assets."
 msgstr "Fix the name pattern to see the matching assets."
+
+msgid "Fix the name pattern to see the matching scenarios."
+msgstr "Fix the name pattern to see the matching scenarios."
 
 msgid "Fix your failing assets"
 msgstr "Fix your failing assets"
@@ -8070,8 +8148,17 @@ msgstr "Matched:"
 msgid "matches"
 msgstr "matches"
 
+msgid "Matches"
+msgstr "Matches"
+
 msgid "Matching assets"
 msgstr "Matching assets"
+
+msgid "Matching findings"
+msgstr "Matching findings"
+
+msgid "Matching OpenAEV scenarios"
+msgstr "Matching OpenAEV scenarios"
 
 msgid "Matching threats could not be loaded."
 msgstr "Matching threats could not be loaded."
@@ -8165,6 +8252,9 @@ msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-qua
 
 msgid "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
 msgstr "Measured: none of the {tested} tested assets negotiates a hybrid post-quantum key exchange. The declared level and coverage count only for the untested assets ({untested})."
+
+msgid "Measurement Rules"
+msgstr "Measurement Rules"
 
 msgid "Media device"
 msgstr "Media device"
@@ -8442,6 +8532,9 @@ msgstr "Name or email"
 
 msgid "Name or hostname"
 msgstr "Name or hostname"
+
+msgid "Name or pattern"
+msgstr "Name or pattern"
 
 msgid "Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure."
 msgstr "Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure."
@@ -8756,6 +8849,9 @@ msgstr "No control is overridden on this scope."
 msgid "No control of this scope moved during the period."
 msgstr "No control of this scope moved during the period."
 
+msgid "No control or layer found"
+msgstr "No control or layer found"
+
 msgid "No control protecting this asset's family stands against the techniques this finding puts in reach."
 msgstr "No control protecting this asset's family stands against the techniques this finding puts in reach."
 
@@ -8945,6 +9041,9 @@ msgstr "No ingested threat cites this CVE."
 msgid "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 msgstr "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 
+msgid "No injectors found"
+msgstr "No injectors found"
+
 msgid "No internet-facing asset carries this scenario's data"
 msgstr "No internet-facing asset carries this scenario's data"
 
@@ -9019,6 +9118,9 @@ msgstr "No matching business function"
 
 msgid "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
 msgstr "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
+
+msgid "No measurement rules yet"
+msgstr "No measurement rules yet"
 
 msgid "No month found"
 msgstr "No month found"
@@ -9867,6 +9969,9 @@ msgstr "Only"
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 
+msgid "Only the controls and layers an OpenAEV injector reads."
+msgstr "Only the controls and layers an OpenAEV injector reads."
+
 msgid "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 
@@ -9914,6 +10019,9 @@ msgstr "Open findings"
 
 msgid "Open findings at month end"
 msgstr "Open findings at month end"
+
+msgid "Open findings of this kind"
+msgstr "Open findings of this kind"
 
 #. js-lingui-explicit-id
 msgid "Open for more than {days} days"
@@ -10041,6 +10149,12 @@ msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, at least
 
 msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
 msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
+
+msgid "OpenAEV scenario"
+msgstr "OpenAEV scenario"
+
+msgid "OpenAEV scenarios its conditions match"
+msgstr "OpenAEV scenarios its conditions match"
 
 msgid "OpenAEV simulation"
 msgstr "OpenAEV simulation"
@@ -11179,6 +11293,12 @@ msgstr "Reading the claims behind this threat's relevance…"
 msgid "Reading the matching assets"
 msgstr "Reading the matching assets"
 
+msgid "Reading the matching findings"
+msgstr "Reading the matching findings"
+
+msgid "Reading the matching scenarios"
+msgstr "Reading the matching scenarios"
+
 msgctxt "a supporting asset ... a primary asset"
 msgid "reads"
 msgstr "reads"
@@ -11814,14 +11934,26 @@ msgctxt "why an actor counts toward harvest now, decrypt later"
 msgid "Rule"
 msgstr "Rule"
 
+msgid "Rule created. It applies now and at every sync."
+msgstr "Rule created. It applies now and at every sync."
+
 msgid "Rule created. Its links are written in the background."
 msgstr "Rule created. Its links are written in the background."
 
 msgid "Rule deleted. Its links are removed; links made by hand stay."
 msgstr "Rule deleted. Its links are removed; links made by hand stay."
 
+msgid "Rule deleted. What a person attached by hand stays."
+msgstr "Rule deleted. What a person attached by hand stays."
+
+msgid "Rule saved. It applies now and at every sync."
+msgstr "Rule saved. It applies now and at every sync."
+
 msgid "Rule saved. Its links are rewritten in the background."
 msgstr "Rule saved. Its links are rewritten in the background."
+
+msgid "Rule updated. It applies now and at every sync."
+msgstr "Rule updated. It applies now and at every sync."
 
 msgid "Rule updated. Its links are rewritten in the background."
 msgstr "Rule updated. Its links are rewritten in the background."
@@ -12388,8 +12520,14 @@ msgstr "Select a confidence level."
 msgid "Select a continent or a region"
 msgstr "Select a continent or a region"
 
+msgid "Select a control or layer"
+msgstr "Select a control or layer"
+
 msgid "Select a framework"
 msgstr "Select a framework"
+
+msgid "Select a kind"
+msgstr "Select a kind"
 
 msgid "Select a Live Stream"
 msgstr "Select a Live Stream"
@@ -15965,6 +16103,9 @@ msgstr "What this plan sets out to obtain, and why now."
 msgid "What this risk scope does, in one or two sentences."
 msgstr "What this risk scope does, in one or two sentences."
 
+msgid "What this rule attached is detached. What a person attached stays."
+msgstr "What this rule attached is detached. What a person attached stays."
+
 msgid "What this run rests on"
 msgstr "What this run rests on"
 
@@ -16313,6 +16454,9 @@ msgstr "You can now open {tenantName}."
 #. js-lingui-explicit-id
 msgid "You can now open the platform administration."
 msgstr "You can now open the platform administration."
+
+msgid "You can read these rules. Changing them takes the right to manage security."
+msgstr "You can read these rules. Changing them takes the right to manage security."
 
 msgid "You cannot read this threat."
 msgstr "You cannot read this threat."
