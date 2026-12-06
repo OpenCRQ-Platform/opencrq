@@ -29,6 +29,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
   let connectorId: string;
   let organizationId: string;
   let pqcId: string;
+  let tlsId: string;
 
   const scoped = () => services.withOrigin(adminOrigin);
 
@@ -99,6 +100,8 @@ describe('the measured post-quantum coverage of a scenario', () => {
     await scoped().organizations.createOrganizations([{ id: organizationId, name: 'Acme Industries' }]);
     const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
     pqcId = pqc.id;
+    const [tls] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS'));
+    tlsId = tls.id;
   });
 
   describe('on a scenario whose data travels through tested and untested assets', () => {
@@ -127,6 +130,24 @@ describe('the measured post-quantum coverage of a scenario', () => {
         verdict(unqualified, 'passed', hoursAgo(1)),
       ]);
       await scoped().controlCapabilities.upsertAssessment(pqcId, 'L0', 'L2', null);
+      await scoped().controlCapabilities.upsertAssessment(tlsId, 'L2', 'L3', null);
+    });
+
+    it('should count an untested asset at most at the coverage of TLS, and a passing one whatever TLS declares', async () => {
+      await scoped().controlCapabilities.upsertAssessment(tlsId, 'L2', 'L1', null);
+      const capped = await pqcOf(scenarioId);
+      expect(capped.declaredCoverage).toBeCloseTo(0.4, 12);
+      expect(capped.coverage).toBeCloseTo((1 + 0.4 * 2) / 4, 12);
+      expect(capped.cappedByControl).toEqual({ capabilityExternalId: 'TLS', controlCoverage: 0.4, layerCoverage: 0.7 });
+
+      await scoped().controlCapabilities.upsertAssessment(tlsId, 'L0', 'L0', null);
+      const overAbsent = await pqcOf(scenarioId);
+      expect(overAbsent.coverage).toBeCloseTo(1 / 4, 12);
+      expect(overAbsent.strengthRung).toBe('L1');
+    });
+
+    it('should say nothing of TLS when it covers at least what the layer declares', async () => {
+      expect((await pqcOf(scenarioId)).cappedByControl).toBeNull();
     });
 
     it('should count each asset transmitting or storing the data at its latest verdict, the untested ones at the declared coverage', async () => {

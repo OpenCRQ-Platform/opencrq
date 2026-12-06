@@ -64,6 +64,7 @@ import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
 import { coverageCoefficient } from '../controls/capability/constants';
+import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers';
 import { countMeasuredCarriers, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
@@ -1222,8 +1223,10 @@ export interface ScenarioMeasuredControl {
   /** Of `failed`, the suppliers' endpoints: theirs to fix, not the tenant's. */
   failingEndpoints: number,
   untested: number,
-  /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient. */
+  /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient, at most the layer's control's coverage. */
   declaredCoverage: number,
+  /** Present when the layer's control covers less than the layer declares, which then counts at its control's coverage. */
+  cappedByControl: { capabilityExternalId: string, controlCoverage: number, layerCoverage: number } | null,
   /** Every asset `assets` counts, with its latest verdict and the suppliers whose endpoint it is. */
   carriers: Array<MeasuredCarrier>,
   unlinkedCheckedAssets: Array<CheckedAssetRow>,
@@ -1848,8 +1851,15 @@ export const crqIndicatorsService = defineService(
       repo.findCapabilityPosturesByExternalIds(MEASURED_CONTROLS.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId),
       deps.crqIndicatorSettings.getCrqIndicatorSettings(),
     ]);
+    const parents = await repo.findCapabilityPosturesByExternalIds(
+      postures.flatMap((posture) => posture.parentExternalId ?? []),
+      tenantId,
+      scenario.organizationId,
+    );
     return Promise.all(MEASURED_CONTROLS.flatMap(({ capabilityExternalId, checkName }) => {
       const posture = postures.find((row) => row.externalId === capabilityExternalId);
+      const parent = parents.find((row) => row.externalId === posture?.parentExternalId);
+      const cap = parent === undefined ? undefined : layerCoverageCap(parent);
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
         const [carriers, unlinked, unqualified] = await Promise.all([
           repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }),
@@ -1870,13 +1880,16 @@ export const crqIndicatorsService = defineService(
           declaredCoverageBucket: posture.coverageBucket,
           strengthRung,
           strengthRungLabel: posture.rungLabels.find((row) => row.rung === strengthRung)?.label ?? null,
-          coverage: measuredCoverage(counts, posture.coverageBucket),
+          coverage: measuredCoverage(counts, posture.coverageBucket, cap),
           assets: counts.assets,
           passed: counts.passed,
           failed: counts.failed,
           failingEndpoints: counts.failedEndpoints ?? 0,
           untested: untestedAssets(counts),
-          declaredCoverage: coverageCoefficient(posture.coverageBucket),
+          declaredCoverage: cappedCoverage(posture.coverageBucket, cap ?? 1),
+          cappedByControl: parent === undefined || cap === undefined || cap >= coverageCoefficient(posture.coverageBucket)
+            ? null
+            : { capabilityExternalId: parent.externalId, controlCoverage: cap, layerCoverage: coverageCoefficient(posture.coverageBucket) },
           carriers: await measuredCarriersOf(repo, carriers, { capabilityExternalId, checkName }),
           unlinkedCheckedAssets: unlinked.rows,
           unlinkedCheckedAssetCount: unlinked.total,

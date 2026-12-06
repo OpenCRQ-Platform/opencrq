@@ -34,8 +34,8 @@ import {
   HNDL_CHECK_WAVES,
   HNDL_OPENAEV_SCENARIO,
   HNDL_OPENAEV_TENANT_ID,
-  HNDL_PQC_ASSESSMENT,
   HNDL_PRIMARY_ASSET_LIFETIME_YEARS,
+  HNDL_TLS_ASSESSMENTS,
   hndlOpenaevAssetId,
   LEDGERLINE_ORGANIZATION_STIX_ID,
 } from '../data/hndl-demo';
@@ -354,26 +354,26 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     }];
   }));
 
-  const pqcId = capabilityIdOf(HNDL_PQC_ASSESSMENT.externalId);
-  await db.insert(controlCapabilityAssessments).values({
-    id: hndlDemoAssessmentId(0),
-    capabilityId: pqcId,
+  const assessed = HNDL_TLS_ASSESSMENTS.map((assessment) => ({ assessment, capabilityId: capabilityIdOf(assessment.externalId) }));
+  await db.insert(controlCapabilityAssessments).values(assessed.map(({ assessment, capabilityId }, index) => ({
+    id: hndlDemoAssessmentId(index),
+    capabilityId,
     tenantId: Tenant_Acme,
-    strengthRung: HNDL_PQC_ASSESSMENT.strength,
-    coverageBucket: HNDL_PQC_ASSESSMENT.coverage,
-  });
-  await db.insert(controlCapabilityAssessmentEvents).values({
-    id: hndlDemoAssessmentEventId(0),
-    capabilityId: pqcId,
+    strengthRung: assessment.strength,
+    coverageBucket: assessment.coverage,
+  })));
+  await db.insert(controlCapabilityAssessmentEvents).values(assessed.map(({ assessment, capabilityId }, index) => ({
+    id: hndlDemoAssessmentEventId(index),
+    capabilityId,
     tenantId: Tenant_Acme,
     userId: User_Admin,
-    type: 'assessment_set',
+    type: 'assessment_set' as const,
     oldStrength: null,
-    newStrength: HNDL_PQC_ASSESSMENT.strength,
+    newStrength: assessment.strength,
     oldCoverage: null,
-    newCoverage: HNDL_PQC_ASSESSMENT.coverage,
-    createdAt: daysAgo(now, HNDL_PQC_ASSESSMENT.declaredDaysAgo),
-  });
+    newCoverage: assessment.coverage,
+    createdAt: daysAgo(now, assessment.declaredDaysAgo),
+  })));
 };
 
 /** The mirror rows as the live stream writes them, marked, then folded into threats by the rebuild the stream would wake. */
