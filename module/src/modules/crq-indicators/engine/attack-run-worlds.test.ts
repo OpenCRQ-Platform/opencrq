@@ -332,7 +332,8 @@ describe('the unproven share of a measured control, drawn per world', () => {
     const measured = { assets: 10, passed: 3, failed: 2, reach: 0.8 };
     const alone = worldsOf([declaration('DIT-PQC', { measured })]).controls[0];
     const crowded = worldsOf([declaration('EDR'), declaration('DIT-PQC', { measured })]).controls[1];
-    expect(crowded.measuredDraw).toEqual(alone.measuredDraw);
+    expect(crowded.measuredDraw?.untested).toEqual(alone.measuredDraw?.untested);
+    expect(crowded.measuredDraw?.beyondReach).toEqual(alone.measuredDraw?.beyondReach);
   });
 });
 

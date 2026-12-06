@@ -68,7 +68,7 @@ import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
 import { coverageCoefficient } from '../controls/capability/constants';
 import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers';
-import { isFreshVerdict, MEASURED_CONTROLS, measuredCoverage, measuredInjectorsOf, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
+import { isFreshVerdict, largestReach, MEASURED_CONTROLS, measuredCoverage, measuredInjectorsOf, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -2009,11 +2009,12 @@ export const crqIndicatorsService = defineService(
 
   /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
   getMeasuredControlTests: async ({ repo, deps }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
-    const [injector] = measuredInjectorsOf(capabilityExternalId);
-    if (injector === undefined) {
+    const injectors = measuredInjectorsOf(capabilityExternalId);
+    if (injectors.length === 0) {
       return null;
     }
-    const { checkName, reach } = injector;
+    const [{ checkName }] = injectors;
+    const reach = largestReach(injectors);
     const { measuredValidityDays } = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
     const { passed, failed, targeted } = await repo.countLatestCheckVerdicts(
       { capabilityExternalId, checkName },

@@ -4,6 +4,7 @@ import type { MeasuredAssetCounts } from '../../controls/capability/measured-cov
 import type { AttackRunControlState, AttackRunWorldDraw } from './attack-run-evaluation';
 import type { PhishingStageName } from './attack-run-constants';
 import type { AttackRunDeclaredKind } from './attack-run-law';
+import type { BinomialTables } from './binomial-quantile';
 import {
   COVERAGE_BUCKETS,
   coverageCoefficient,
@@ -19,7 +20,7 @@ import {
   untestedAssets,
 } from '../../controls/capability/measured-coverage';
 import { ATTACK_RUN_THETA_CAP, phishingStageAnchorOf } from './attack-run-constants';
-import { binomialQuantile } from './binomial-quantile';
+import { createBinomialTables } from './binomial-quantile';
 import { decryptionArrivalYear } from './decryption-horizon';
 import { createPrng, deriveSeed } from './prng';
 
@@ -84,6 +85,8 @@ export interface AttackRunControlWorldSpec {
 export interface MeasuredDraw {
   readonly untested: Float64Array,
   readonly beyondReach: Float64Array,
+  /** The run's binomial tables, shared by its measured controls. */
+  readonly binomial: BinomialTables,
 }
 
 export interface AttackRunControlDeclaration {
@@ -161,8 +164,8 @@ const drawnCoverage = (
   }
   return measuredCoverageOfWorld(
     measured,
-    binomialQuantile(untestedAssets(measured), declaredShare, draw.untested[world]),
-    binomialQuantile(measured.passed, declaredShare, draw.beyondReach[world]),
+    draw.binomial.quantile(untestedAssets(measured), declaredShare, draw.untested[world]),
+    draw.binomial.quantile(measured.passed, declaredShare, draw.beyondReach[world]),
   );
 };
 
@@ -260,29 +263,33 @@ export const buildAttackRunWorlds = ({
   cveIds: ReadonlyArray<string>,
   familyIds: ReadonlyArray<string>,
   declaredKinds?: ReadonlyArray<AttackRunDeclaredKind>,
-}): AttackRunWorlds => ({
-  worlds,
-  controls: controls.map((spec) => ({
-    ...spec,
-    knockout: Array.from({ length: obstacleCount }, (_, obstacleIndex) =>
-      uniformColumn(worlds, deriveSeed(seed, `knockout:${obstacleIndex}:${spec.parentCapabilityExternalId ?? spec.capabilityExternalId}`))),
-    strengthIsMaximal: spec.prevent.strength === spec.prevent.upgradedStrength
+}): AttackRunWorlds => {
+  const binomial = createBinomialTables();
+  return {
+    worlds,
+    controls: controls.map((spec) => ({
+      ...spec,
+      knockout: Array.from({ length: obstacleCount }, (_, obstacleIndex) =>
+        uniformColumn(worlds, deriveSeed(seed, `knockout:${obstacleIndex}:${spec.parentCapabilityExternalId ?? spec.capabilityExternalId}`))),
+      strengthIsMaximal: spec.prevent.strength === spec.prevent.upgradedStrength
       && spec.detect.strength === spec.detect.upgradedStrength,
-    coverageIsMaximal: spec.coverage === spec.upgradedCoverage,
-    ...(spec.measured === undefined || !isTested(spec.measured) ? {} : {
-      measuredDraw: {
-        untested: uniformColumn(worlds, deriveSeed(seed, `measured-untested:${spec.capabilityExternalId}`)),
-        beyondReach: uniformColumn(worlds, deriveSeed(seed, `measured-beyond-reach:${spec.capabilityExternalId}`)),
-      },
-    }),
-  })),
-  reactionTimeHours,
-  cveUniform: cveIds.map((cveId) => uniformColumn(worlds, deriveSeed(seed, `cve:${cveId}`))),
-  familyUniform: familyIds.map((familyId) => uniformColumn(worlds, deriveSeed(seed, `floor:${familyId}`))),
-  declaredKinds,
-  declaredUniform: declaredKinds.map((declared) => uniformColumn(worlds, deriveSeed(seed, `declared:${declared.kind}`))),
-  decryptionArrivalYear: uniformColumn(worlds, deriveSeed(seed, 'decryption-arrival')).map(decryptionArrivalYear),
-});
+      coverageIsMaximal: spec.coverage === spec.upgradedCoverage,
+      ...(spec.measured === undefined || !isTested(spec.measured) ? {} : {
+        measuredDraw: {
+          untested: uniformColumn(worlds, deriveSeed(seed, `measured-untested:${spec.capabilityExternalId}`)),
+          beyondReach: uniformColumn(worlds, deriveSeed(seed, `measured-beyond-reach:${spec.capabilityExternalId}`)),
+          binomial,
+        },
+      }),
+    })),
+    reactionTimeHours,
+    cveUniform: cveIds.map((cveId) => uniformColumn(worlds, deriveSeed(seed, `cve:${cveId}`))),
+    familyUniform: familyIds.map((familyId) => uniformColumn(worlds, deriveSeed(seed, `floor:${familyId}`))),
+    declaredKinds,
+    declaredUniform: declaredKinds.map((declared) => uniformColumn(worlds, deriveSeed(seed, `declared:${declared.kind}`))),
+    decryptionArrivalYear: uniformColumn(worlds, deriveSeed(seed, 'decryption-arrival')).map(decryptionArrivalYear),
+  };
+};
 
 export interface ControlLever {
   readonly strength: 'declared' | 'upgraded',

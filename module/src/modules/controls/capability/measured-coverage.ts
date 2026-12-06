@@ -34,6 +34,10 @@ export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName 
 export const measuredInjectorsOf = (capabilityExternalId: string): ReadonlyArray<MeasuredInjector> =>
   MEASURED_CONTROLS.filter((control) => control.capabilityExternalId === capabilityExternalId);
 
+/** What a pass proves on a control the non-empty `injectors` read: the largest of their reaches. */
+export const largestReach = (injectors: ReadonlyArray<MeasuredInjector>): number =>
+  Math.max(...injectors.map((injector) => injector.reach));
+
 /** What a reading of verdicts counts for: the control or layer, and the check its injector runs. */
 export interface MeasuredReading {
   readonly capabilityExternalId: string,

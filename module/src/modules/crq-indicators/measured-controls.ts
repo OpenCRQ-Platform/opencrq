@@ -1,8 +1,9 @@
 import type { StrengthRung } from '../controls/capability/constants';
-import type { InjectorCarrier, MeasuredAsset, MeasuredAssetCounts, MeasuredInjector, MeasuredReading } from '../controls/capability/measured-coverage';
+import type { InjectorCarrier, MeasuredAsset, MeasuredAssetCounts, MeasuredReading } from '../controls/capability/measured-coverage';
 import {
   carriersAcrossInjectors,
   countMeasuredCarriers,
+  largestReach,
   measuredInjectorsOf,
   measuredStrengthRung,
 } from '../controls/capability/measured-coverage';
@@ -21,7 +22,7 @@ export const readMeasuredCarriers = async (
   capabilityExternalId: string,
   readCarrierVerdicts: (reading: MeasuredReading) => Promise<ReadonlyArray<InjectorCarrier>>,
   isFresh: (checkedAt: Date | null) => boolean,
-): Promise<{ carriers: Array<MeasuredAsset & { supportingAssetId: string }>, counts: MeasuredAssetCounts, injectors: ReadonlyArray<MeasuredInjector> } | null> => {
+): Promise<{ carriers: Array<MeasuredAsset & { supportingAssetId: string }>, counts: MeasuredAssetCounts } | null> => {
   const injectors = measuredInjectorsOf(capabilityExternalId);
   if (injectors.length === 0) {
     return null;
@@ -31,7 +32,7 @@ export const readMeasuredCarriers = async (
     carriers: await readCarrierVerdicts({ capabilityExternalId, checkName: injector.checkName }),
   })));
   const carriers = carriersAcrossInjectors(readings, isFresh);
-  return { carriers, counts: countMeasuredCarriers(carriers, Math.max(...injectors.map((injector) => injector.reach))), injectors };
+  return { carriers, counts: countMeasuredCarriers(carriers, largestReach(injectors)) };
 };
 
 /**

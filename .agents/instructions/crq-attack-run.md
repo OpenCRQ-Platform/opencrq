@@ -871,7 +871,7 @@ control reads it.
 beyond its reach are not a fixed `d`: each world draws how many untested assets are protected,
 `Binomial(untested, d)`, and how many passing assets are protected beyond their reach,
 `Binomial(passed, d)`, each from a stratified column keyed by the control (`measured-untested:<id>`,
-`measured-beyond-reach:<id>`), read through the binomial's quantile (`binomialQuantile`):
+`measured-beyond-reach:<id>`), read through the binomial's quantile, its cumulative table built once per trials and probability and held by the run (`createBinomialTables`):
 
 ```
 c_world = (passed x r + (1 - r) x protectedBeyondReach + protectedUntested) / assets
@@ -879,7 +879,8 @@ c_world = (passed x r + (1 - r) x protectedBeyondReach + protectedUntested) / as
 
 Its mean over the worlds is `c`, and the p10 to p90 range of the scenario's figures widens as fewer
 assets are tested. A control no test reached draws nothing (`measuredDraw` absent), so a layer with
-no test returns the figures it had before. A lever, plan or basket moving the bucket moves `d` on
+no test returns the figures it had before. Its range is therefore narrower than with one tested asset,
+whose fellow untested assets are drawn: the draw starts with the first fresh verdict. A lever, plan or basket moving the bucket moves `d` on
 the same uniforms, never lowering a world's coverage, and a fix lever reads its fixed counts on them
 too (`controlStateAt` and `targetStateAt` with the world).
 
@@ -908,7 +909,7 @@ scenario's annual loss figure, which says so, and the engine's rule stays as it 
 
 **A measured control with a failing asset has a fourth lever, "fix every failing asset"**, the
 tenant's own: the control at the counts `withFailingFixed` gives for its own failing assets, a
-third party's endpoints left out (`ownFailingAssets`; the fixed assets passing at the same reach, the untested assets held at the declared bucket, a
+third party's endpoints left out (`ownFailingAssets`; a fixed asset passing at the passing assets' mean reach, `withFailingFixed`, the untested assets held at the declared bucket, a
 strength declared `L0` lifted as a pass lifts it), through `targetStateAt` with the counts on the
 target. A third party's endpoints are not the tenant's to fix: each third party with a failing endpoint
 carrying the data gets its own lever, "ask the third party", the same move on its endpoints alone
