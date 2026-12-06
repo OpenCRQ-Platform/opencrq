@@ -123,12 +123,6 @@ export const ControlPointDrawer: FunctionComponent<{ point: ControlPoint, onClos
           )}
           {scenarioHref !== null && point.goneAt === null && (
             <div className="flex flex-wrap gap-2">
-              <Button priority="secondary" asChild>
-                <a href={scenarioHref} target="_blank" rel="noopener noreferrer">
-                  {t`Open in OpenAEV`}
-                  <Icon name="external-link" size={16} />
-                </a>
-              </Button>
               <Button asChild>
                 <a href={scenarioHref} target="_blank" rel="noopener noreferrer">
                   {t`Rerun in OpenAEV`}

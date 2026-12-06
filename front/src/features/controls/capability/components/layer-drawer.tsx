@@ -1,3 +1,4 @@
+import { measuredCheckOf } from '@app/module/client';
 import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -150,9 +151,11 @@ export const LayerDrawer: FunctionComponent<{
             )}
         </Block>
 
-        <Block title={t`Control points`}>
-          <LayerControlPoints controlId={control.id} layerId={layer.id} />
-        </Block>
+        {measuredCheckOf(layer.externalId) !== null && (
+          <Block title={t`Control points`}>
+            <LayerControlPoints controlId={control.id} layerId={layer.id} />
+          </Block>
+        )}
       </div>
     </DisplayDrawer>
   );
