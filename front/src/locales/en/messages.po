@@ -7496,6 +7496,9 @@ msgstr "Its filter leaves out {relationships}, so {losses} will arrive. Widen it
 msgid "Its findings are not scored yet. The score appears once the next recompute has run."
 msgstr "Its findings are not scored yet. The score appears once the next recompute has run."
 
+msgid "Its latest test has expired"
+msgstr "Its latest test has expired"
+
 msgid "Its scenarios will be recalculated."
 msgstr "Its scenarios will be recalculated."
 

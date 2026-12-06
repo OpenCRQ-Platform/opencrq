@@ -63,15 +63,33 @@ const TestSawCard: FunctionComponent<TestSawCardProps> = ({ check, port, firstSe
   </DossierCard>
 );
 
-/** What the misconfiguration does on its asset to the control or layer it counts against. */
-const EffectChip: FunctionComponent<{ target: MisconfigurationTarget, dismissed: boolean, assetPasses: boolean }> = ({ target, dismissed, assetPasses }) => {
+/** The asset's latest test of a measured control or layer decides it, whatever state a person set the finding to. */
+const MeasuredEffectChip: FunctionComponent<{ supportingAssetId: string, target: MisconfigurationTarget }> = ({ supportingAssetId, target }) => {
+  const trpc = useTRPC();
+  const { data: verdict } = useQuery(trpc.crqIndicators.getAssetControlVerdict.queryOptions({
+    supportingAssetId,
+    capabilityExternalId: target.capability.externalId,
+  }));
   const isLayer = target.control !== null;
-  if (target.measured) {
-    // The test's verdict decides a measured target, whatever state a person set the finding to.
-    if (assetPasses) {
+  switch (verdict) {
+    case undefined:
+      return null;
+    case 'failed':
+      return <Chip severity="critical" label={isLayer ? t`Fails the layer` : t`Fails the control`} />;
+    case 'passed':
       return <Chip severity="low" label={isLayer ? t`Passes the layer` : t`Passes the control`} />;
-    }
-    return <Chip severity="critical" label={isLayer ? t`Fails the layer` : t`Fails the control`} />;
+    case 'expired':
+      return <Chip label={t`Its latest test has expired`} />;
+    case 'untested':
+    case null:
+      return <Chip label={t`Not tested`} />;
+  }
+};
+
+/** What the misconfiguration does on its asset to the control or layer it counts against. */
+const EffectChip: FunctionComponent<{ supportingAssetId: string, target: MisconfigurationTarget, dismissed: boolean }> = ({ supportingAssetId, target, dismissed }) => {
+  if (target.measured) {
+    return <MeasuredEffectChip supportingAssetId={supportingAssetId} target={target} />;
   }
   return dismissed
     ? <Chip label={t`Counts for nothing while set aside`} />
@@ -80,46 +98,49 @@ const EffectChip: FunctionComponent<{ target: MisconfigurationTarget, dismissed:
 
 const CountsAgainstCard: FunctionComponent<{
   tenantId: string,
+  supportingAssetId: string,
   targets: Array<MisconfigurationTarget> | undefined,
   dismissed: boolean,
-  assetPasses: boolean,
-}> = ({ tenantId, targets, dismissed, assetPasses }) => {
-  const [target, ...others] = targets ?? [];
+}> = ({ tenantId, supportingAssetId, targets, dismissed }) => {
+  const label = t`What it counts against`;
+  if (targets === undefined) {
+    return <DossierCard label={label} className="h-full">{null}</DossierCard>;
+  }
+  const [target, ...others] = targets;
+  if (target === undefined) {
+    return (
+      <DossierCard label={label} className="h-full">
+        <Text variant="content-compact" className="text-default-secondary">
+          <Trans>Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure.</Trans>
+        </Text>
+        <CardFooterLink>
+          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={linkClassName}>
+            <Trans>See the measurement rules</Trans>
+          </Link>
+        </CardFooterLink>
+      </DossierCard>
+    );
+  }
   return (
-    <DossierCard label={t`What it counts against`} className="h-full">
-      {targets === undefined ? null : target === undefined ? (
-        <>
-          <Text variant="content-compact" className="text-default-secondary">
-            <Trans>Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure.</Trans>
-          </Text>
-          <CardFooterLink>
-            <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={linkClassName}>
-              <Trans>See the measurement rules</Trans>
-            </Link>
-          </CardFooterLink>
-        </>
-      ) : (
-        <>
-          <FieldGrid>
-            {target.control !== null && (
-              <DossierField label={t`Layer`}><Chip label={capabilityChipLabel(target.capability)} /></DossierField>
-            )}
-            <DossierField label={t`Control`}><Chip label={capabilityChipLabel(target.control ?? target.capability)} /></DossierField>
-            <DossierField label={t`Measurement rule`}><Chip label={target.ruleName} /></DossierField>
-            <DossierField label={t`On this asset`}><EffectChip target={target} dismissed={dismissed} assetPasses={assetPasses} /></DossierField>
-            {others.length > 0 && (
-              <DossierField label={t`Also counts against`} className="col-span-2">
-                {others.map((other) => <Chip key={other.capability.id} label={capabilityChipLabel(other.capability)} />)}
-              </DossierField>
-            )}
-          </FieldGrid>
-          <CardFooterLink>
-            <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={linkClassName}>
-              {target.control === null ? <Trans>See the control</Trans> : <Trans>See the layer</Trans>}
-            </Link>
-          </CardFooterLink>
-        </>
-      )}
+    <DossierCard label={label} className="h-full">
+      <FieldGrid>
+        {target.control !== null && (
+          <DossierField label={t`Layer`}><Chip label={capabilityChipLabel(target.capability)} /></DossierField>
+        )}
+        <DossierField label={t`Control`}><Chip label={capabilityChipLabel(target.control ?? target.capability)} /></DossierField>
+        <DossierField label={t`Measurement rule`}><Chip label={target.ruleName} /></DossierField>
+        <DossierField label={t`On this asset`}><EffectChip supportingAssetId={supportingAssetId} target={target} dismissed={dismissed} /></DossierField>
+        {others.length > 0 && (
+          <DossierField label={t`Also counts against`} className="col-span-2">
+            {others.map((other) => <Chip key={other.capability.id} label={capabilityChipLabel(other.capability)} />)}
+          </DossierField>
+        )}
+      </FieldGrid>
+      <CardFooterLink>
+        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={linkClassName}>
+          {target.control === null ? <Trans>See the control</Trans> : <Trans>See the layer</Trans>}
+        </Link>
+      </CardFooterLink>
     </DossierCard>
   );
 };
@@ -136,10 +157,6 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
   const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
-  const { data: gains } = useQuery(trpc.crqIndicators.getFixAssetGains.queryOptions(
-    { supportingAssetId: finding?.supportingAssetId ?? '', checkName: check, kind },
-    { enabled: finding !== undefined && finding !== null },
-  ));
 
   if (!finding) {
     return null;
@@ -172,9 +189,9 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
         />
         <CountsAgainstCard
           tenantId={tenantId}
+          supportingAssetId={finding.supportingAssetId}
           targets={targets}
           dismissed={finding.currentState === 'dismissed'}
-          assetPasses={gains?.some((row) => row.gain.state === 'asset-passes') ?? false}
         />
       </div>
       <div id={FIX_GAINS_ANCHOR} className="scroll-mt-4">

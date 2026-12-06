@@ -94,15 +94,75 @@ describe('MisconfigurationOverview', () => {
   });
 
   it('should name the layer with its control, the rule and what it does on the asset, and open the layer', async () => {
-    renderOverview({ 'measurementRules.getMisconfigurationTargets': [LAYER_TARGET] });
+    const { calls } = renderOverview({
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'crqIndicators.getAssetControlVerdict': 'failed',
+    });
 
-    expect(await screen.findByText('DIT-PQC Post-quantum key exchange')).toBeTruthy();
+    expect(await screen.findByText('Fails the layer')).toBeTruthy();
+    expect(screen.getByText('DIT-PQC Post-quantum key exchange')).toBeTruthy();
     expect(screen.getByText('DIT Data in Transit Encryption')).toBeTruthy();
     expect(screen.getByText('No hybrid key exchange')).toBeTruthy();
-    expect(screen.getByText('Fails the layer')).toBeTruthy();
+    expect(calls).toContainEqual(expect.objectContaining({
+      path: 'crqIndicators.getAssetControlVerdict',
+      input: { supportingAssetId: FINDING.supportingAssetId, capabilityExternalId: 'DIT-PQC' },
+    }));
     const link = screen.getByText('See the layer').closest('a');
     expect(link?.dataset.to).toBe('/$tenantId/{-$organizationId}/controls/$controlId');
     expect(JSON.parse(link?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: LAYER_ID });
+  });
+
+  it('should say the asset passes the layer when its latest test passed, with no scenario carrying it', async () => {
+    renderOverview({
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'crqIndicators.getAssetControlVerdict': 'passed',
+      'crqIndicators.getFixAssetGains': [],
+    });
+
+    expect(await screen.findByText('Passes the layer')).toBeTruthy();
+    expect(screen.queryByText('Fails the layer')).toBeNull();
+  });
+
+  it('should claim neither a pass nor a failure when no test of the layer reached the asset', async () => {
+    renderOverview({
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'crqIndicators.getAssetControlVerdict': 'untested',
+    });
+
+    expect(await screen.findByText('Not tested')).toBeTruthy();
+    expect(screen.queryByText(/^(Fails|Passes) the layer$/)).toBeNull();
+  });
+
+  it('should say an expired test decides nothing', async () => {
+    renderOverview({
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'crqIndicators.getAssetControlVerdict': 'expired',
+    });
+
+    expect(await screen.findByText('Its latest test has expired')).toBeTruthy();
+  });
+
+  it('should keep the test\'s verdict on a measured layer for a finding set aside', async () => {
+    renderOverview({
+      'supportingAssets.getEvidenceDetail': { ...FINDING, currentState: 'dismissed' },
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'crqIndicators.getAssetControlVerdict': 'failed',
+    });
+
+    expect(await screen.findByText('Fails the layer')).toBeTruthy();
+    expect(screen.queryByText('Counts for nothing while set aside')).toBeNull();
+  });
+
+  it('should say a set-aside finding counts for nothing against a control no check measures', async () => {
+    const { calls } = renderOverview({
+      'supportingAssets.getEvidenceDetail': { ...FINDING, currentState: 'dismissed' },
+      'measurementRules.getMisconfigurationTargets': [{
+        ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
+      }],
+    });
+
+    expect(await screen.findByText('Counts for nothing while set aside')).toBeTruthy();
+    expect(calls.map((call) => call.path)).not.toContain('crqIndicators.getAssetControlVerdict');
   });
 
   it('should say a misconfiguration a control does not measure lowers its tested efficacy', async () => {
