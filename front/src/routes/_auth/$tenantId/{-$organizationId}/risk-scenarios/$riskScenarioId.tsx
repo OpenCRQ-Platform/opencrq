@@ -126,7 +126,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/risk-s
     return (
       <DetailPageLayout
         title={scenario.name}
-        subtitle={<ScenarioFramingSummary scenario={scenario} />}
+        titleMeta={<ScenarioFramingSummary scenario={scenario} />}
         actions={
           <div className="flex items-center gap-2">
             <RiskScenarioSimulateAction riskScenarioId={scenario.id} />

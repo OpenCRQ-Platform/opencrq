@@ -1,9 +1,10 @@
-import { Chip, Text } from '@filigran/design-system';
+import { Chip } from '@filigran/design-system';
 import type { ScenarioEntryPath, ScenarioFraming, ScenarioProposal } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useTRPC } from '../../../lib';
+import { InfoTooltip } from '../../../components/shared/info-tooltip';
 import { entryPathLabel, scenarioFramingNames } from './scenario-entry-names';
 
 const framingQuestion = (framing: ScenarioFraming): string => {
@@ -24,7 +25,10 @@ interface ScenarioFramingSummaryProps {
   },
 }
 
-/** A scenario's framing and entry path with the question its figures answer, for an outcome proposing the framing. */
+/**
+ * A scenario's framing and entry path, for an outcome proposing the framing: chips for the title
+ * row, the question the figures answer in the Framing chip's tooltip, so the header gains no row.
+ */
 export const ScenarioFramingSummary: FunctionComponent<ScenarioFramingSummaryProps> = ({ scenario }) => {
   const trpc = useTRPC();
   const proposesFraming = scenario.scenarioProposals.includes('framing');
@@ -41,12 +45,14 @@ export const ScenarioFramingSummary: FunctionComponent<ScenarioFramingSummaryPro
     ? t`Not used, the capture is given`
     : entryPathLabel(scenario, techniques);
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip label={t`Framing: ${framing}`} />
-        {proposesEntryPath && <Chip label={t`Entry path: ${entryPath}`} />}
-      </div>
-      <Text variant="content-compact" className="text-default-secondary">{framingQuestion(scenario.framing)}</Text>
-    </div>
+    <>
+      <span className="flex shrink-0 items-center gap-1">
+        <Chip className="max-w-[240px]" label={t`Framing: ${framing}`} />
+        <InfoTooltip label={t`What this framing answers`} side="bottom">
+          {framingQuestion(scenario.framing)}
+        </InfoTooltip>
+      </span>
+      {proposesEntryPath && <Chip className="max-w-[320px] shrink-0" label={t`Entry path: ${entryPath}`} />}
+    </>
   );
 };

@@ -9,12 +9,13 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import type { SupplierPostQuantum } from './supplier-post-quantum';
 import type { Supplier, SupplierEndpoint as Endpoint } from './supplier-types';
 import { AssetName } from '../../../components/shared/asset-name';
-import { SectionCard } from '../../../components/shared';
+import { CutText, SectionCard, TooltipHintProvider } from '../../../components/shared';
+import { BadgeGroup } from '../../../components/ui/badge-group';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
-import { LinkRoleChips } from '../../asset-dependencies/components/link-role-display';
+import { getLinkRoleLabel } from '../../asset-dependencies/link-role-labels';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations/components/connectors-list';
 import { endpointSourceLinks } from '../endpoint-source-utils';
 import { SupplierEndpointsDrawer } from './supplier-endpoints-drawer';
@@ -63,6 +64,33 @@ interface EndpointsCardProps {
   onManage: () => void,
 }
 
+/**
+ * The column widths of a supplier's Endpoints card. The table is laid out fixed
+ * (`DataPageLayout` `fixedColumnWidths`) and these widths add up to the card at a 1080 px screen
+ * (796 px), so it never scrolls sideways (Design standards s.3); wider screens share the room out.
+ * The verdict column is sized to its whole header ("Post-quantum TLS check"): the DataTable header
+ * label wrapper does not shrink, so a header wider than its column is clipped, not cut with an ellipsis.
+ * The misconfigurations and data headers therefore draw a short label that fits its column at 1080 in
+ * every locale, the full wording in the header tooltip.
+ */
+const ENDPOINT_COLUMN_SIZES = { name: 116, category: 90, verdict: 180, misconfigurations: 168, data: 148, source: 94 } as const;
+
+/** The data an endpoint carries on two lines at most: the names cut on one line, the roles as one badge group. */
+const EndpointDataCell: FunctionComponent<{ dataLinks: Endpoint['dataLinks'] }> = ({ dataLinks }) => {
+  if (dataLinks.length === 0) {
+    return <EmptyValue />;
+  }
+  const names = dataLinks.map((link) => link.primaryAssetName).join(', ');
+  const roles = [...new Set(dataLinks.flatMap((link) => link.roles))];
+  const detail = dataLinks.map((link) => `${link.primaryAssetName}: ${link.roles.map(getLinkRoleLabel).join(', ')}`).join('; ');
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <CutText value={detail}>{names}</CutText>
+      {roles.length > 0 && <BadgeGroup items={roles.map((role) => ({ title: getLinkRoleLabel(role) }))} chipClassName="max-w-[110px]" />}
+    </div>
+  );
+};
+
 const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoading, postQuantum, openaevUrl, onManage }) => {
   const navigate = useNavigate();
   const count = endpoints?.length ?? 0;
@@ -71,53 +99,43 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
     {
       id: 'name',
       header: t`Endpoint`,
-      size: 260,
+      size: ENDPOINT_COLUMN_SIZES.name,
       accessorFn: (row) => row.name ?? row.derivedName ?? '',
       cell: ({ row }): ReactElement => <AssetName name={row.original.name} derivedName={row.original.derivedName} className="font-medium" />,
     },
     {
       id: 'category',
       header: t`Category`,
-      size: 160,
+      size: ENDPOINT_COLUMN_SIZES.category,
       accessorFn: (row) => getAssetCategoryLabel(row.categoryId),
+      cell: ({ row }): ReactElement => <CutText value={getAssetCategoryLabel(row.original.categoryId)} />,
     },
     {
       id: 'postQuantumVerdict',
-      header: t`Post-quantum TLS check`,
-      size: 200,
+      header: () => <CutText value={t`Post-quantum TLS check`} />,
+      size: ENDPOINT_COLUMN_SIZES.verdict,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointVerdictCell endpoint={postQuantumById.get(row.original.id)} />,
     },
     {
       id: 'misconfigurations',
-      header: t`Open misconfigurations`,
-      size: 300,
+      header: () => <CutText value={t`Open misconfigurations`}>{t({ message: 'Open misconfigurations', context: 'short column header' })}</CutText>,
+      size: ENDPOINT_COLUMN_SIZES.misconfigurations,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointMisconfigurationsCell endpoint={postQuantumById.get(row.original.id)} />,
     },
     {
       id: 'data',
-      header: t`Data it transmits or stores`,
-      size: 420,
+      header: () => <CutText value={t`Data it transmits or stores`}>{t({ message: 'Data it carries', context: 'short column header' })}</CutText>,
+      size: ENDPOINT_COLUMN_SIZES.data,
       enableSorting: false,
       accessorFn: (row) => row.dataLinks.map((link) => link.primaryAssetName).join(', '),
-      cell: ({ row }): ReactElement => (row.original.dataLinks.length === 0
-        ? <EmptyValue />
-        : (
-          <ul className="flex flex-col gap-1">
-            {row.original.dataLinks.map((link) => (
-              <li key={link.primaryAssetId} className="flex flex-wrap items-center gap-2">
-                <span>{link.primaryAssetName}</span>
-                <LinkRoleChips roles={link.roles} />
-              </li>
-            ))}
-          </ul>
-        )),
+      cell: ({ row }): ReactElement => <EndpointDataCell dataLinks={row.original.dataLinks} />,
     },
     {
       id: 'source',
       header: t`Source`,
-      size: 170,
+      size: ENDPOINT_COLUMN_SIZES.source,
       enableSorting: false,
       cell: ({ row }): ReactElement => <EndpointSourceCell openaevUrl={openaevUrl} endpoint={postQuantumById.get(row.original.id)} />,
     },
@@ -129,24 +147,27 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
       titleVariant="inside"
       headerAction={<Button priority="secondary" size="sm" onClick={onManage}><Trans>Manage endpoints</Trans></Button>}
     >
-      <DataPageLayout
-        data={endpoints ?? []}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="supplierEndpoints"
-        hidePagination
-        onClickRow={(row) => {
-          void navigate({
-            to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
-            params: (prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, supportingAssetId: row.original.id }),
-          });
-        }}
-        emptyState={(
-          <Text variant="content-base" className="text-default-secondary">
-            <Trans>No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV.</Trans>
-          </Text>
-        )}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={endpoints ?? []}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="supplierEndpoints"
+          hidePagination
+          fixedColumnWidths
+          onClickRow={(row) => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
+              params: (prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, supportingAssetId: row.original.id }),
+            });
+          }}
+          emptyState={(
+            <Text variant="content-base" className="text-default-secondary">
+              <Trans>No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV.</Trans>
+            </Text>
+          )}
+        />
+      </TooltipHintProvider>
     </SectionCard>
   );
 };

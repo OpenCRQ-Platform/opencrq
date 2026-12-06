@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { formatDate } from '../../../utils';
 import { TlsPqcVerdictCard } from './tls-pqc-verdict-card';
@@ -36,7 +36,7 @@ describe('TlsPqcVerdictCard', () => {
     expect(screen.getByText('Reported by the check for this asset')).toBeTruthy();
   });
 
-  it('lists the history it is given, one row per inject in the order given', () => {
+  it('lists the history it is given, one row per test in the order given, never the raw test id', () => {
     const history = [
       { verdict: 'passed' as const, source: 'trace' as const, checkedAt: CHECKED_AT, ...test('inject-2') },
       { verdict: 'failed' as const, source: 'deduction' as const, checkedAt: '2026-11-20T10:00:00.000Z', ...test('inject-1', { injectGone: true }) },
@@ -44,11 +44,14 @@ describe('TlsPqcVerdictCard', () => {
     render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={history[0]} history={history} openaevUrl={OPENAEV_URL} /></I18nProvider>);
 
     expect(screen.getByText('History')).toBeTruthy();
-    expect(screen.getAllByText(/^inject-\d$/).map((cell) => cell.textContent)).toEqual(['inject-2', 'inject-1']);
+    const table = within(screen.getByRole('table'));
+    expect(table.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      'https://openaev.example.com/oa-tenant-1/admin/atomic_testings/inject-2/findings',
+      'https://openaev.example.com/oa-tenant-1/admin/assets/endpoints/asset-a',
+    ]);
+    expect(table.queryByText(/^inject-\d$/)).toBeNull();
     expect(screen.getByText(formatDate('2026-11-20T10:00:00.000Z'))).toBeTruthy();
     expect(screen.getByText('Failed')).toBeTruthy();
-    expect(screen.getByText('inject-2').closest('a')?.getAttribute('href')).toBe('https://openaev.example.com/oa-tenant-1/admin/atomic_testings/inject-2/findings');
-    expect(screen.getByText('inject-1').closest('a')?.getAttribute('href')).toBe('https://openaev.example.com/oa-tenant-1/admin/assets/endpoints/asset-a');
   });
 
   it('links the verdict to the test that produced it, in the OpenAEV tenant it came from', () => {

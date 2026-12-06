@@ -10,12 +10,11 @@ import type { MisconfigurationCheck } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { InfoTooltip, SectionCard } from '../../../components/shared';
+import { InfoTooltip, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, formatDollar, formatDollarChange } from '../../../utils';
 import { AleReductionFigure } from '../../risk-scenarios/components/ale-reduction-figure';
 import { leverOfShare } from '../../risk-scenarios/measured-controls-utils';
-import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 
 type FixAssetScenarioRow = inferRouterOutputs<TRPCRouter>['crqIndicators']['getFixAssetGains'][number];
 
@@ -47,16 +46,28 @@ const shareCaption = (gain: { failingAssets: number, mean: number }, controlName
 const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.`;
 
 const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
-  const { gain, controlName, supplier, aleMean: baselineAle } = row;
+  const { gain, controlName, supplier, aleMean: baselineAle, olderThanHeadline, computedAt } = row;
+  const computedOn = computedAt === null ? null : formatDateTime(computedAt);
   switch (gain.state) {
     case 'asset-passes':
       return <Text variant="content-caption" className="text-default-secondary">{ASSET_PASSES_LINE()}</Text>;
     case 'amount': {
       const share = shareCaption(gain, controlName, supplier);
       return (
-        <div className="flex flex-col items-start">
-          <AleReductionFigure mean={gain.mean} p10={gain.p10} p90={gain.p90} baselineAle={baselineAle} />
-          <Text variant="content-caption" className="text-default-secondary">{share}</Text>
+        <div className="flex min-w-0 flex-col items-start">
+          <AleReductionFigure
+            mean={gain.mean}
+            p10={gain.p10}
+            p90={gain.p90}
+            baselineAle={baselineAle}
+            oneLine
+            hintExtra={olderThanHeadline
+              ? <span>{computedOn === null ? t`Older than the ALE` : t`Older than the ALE, computed on ${computedOn}`}</span>
+              : undefined}
+          />
+          <TooltipHint hint={share}>
+            <span className="block min-w-0 max-w-full truncate text-xs text-default-secondary">{share}</span>
+          </TooltipHint>
         </div>
       );
     }
@@ -98,19 +109,7 @@ const gainColumn = (): ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown> 
   accessorFn: (row) => (row.gain.state === 'amount' ? row.gain.mean : null),
   header: t`Fix gain (share)`,
   size: COLUMN_SIZES.gain,
-  cell: ({ row }): ReactElement => {
-    const { olderThanHeadline, computedAt } = row.original;
-    const computedOn = computedAt === null ? null : formatDateTime(computedAt);
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <FixAssetGainCell row={row.original} />
-        {olderThanHeadline && <OlderThanAleChip />}
-        {olderThanHeadline && computedOn !== null && (
-          <Text variant="content-caption" className="text-default-secondary"><Trans>Computed on {computedOn}</Trans></Text>
-        )}
-      </div>
-    );
-  },
+  cell: ({ row }): ReactElement => <FixAssetGainCell row={row.original} />,
 });
 
 const scenarioColumns = (withGain: boolean): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown>> => [
@@ -180,13 +179,15 @@ export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ s
               ? ASSET_PASSES_LINE()
               : <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>}
           </Text>
-          <DataPageLayout
-            data={data}
-            columns={scenarioColumns(!assetPasses)}
-            storageKey="fix-asset-gains"
-            enableSorting={false}
-            hideToolbar
-          />
+          <TooltipHintProvider>
+            <DataPageLayout
+              data={data}
+              columns={scenarioColumns(!assetPasses)}
+              storageKey="fix-asset-gains"
+              enableSorting={false}
+              hideToolbar
+            />
+          </TooltipHintProvider>
         </div>
       )}
     </SectionCard>
