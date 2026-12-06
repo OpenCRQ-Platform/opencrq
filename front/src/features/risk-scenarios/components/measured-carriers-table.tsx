@@ -48,12 +48,12 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
       header: t`Supporting Asset`,
       size: CARRIER_COLUMN_SIZES.asset,
       cell: ({ row }): ReactElement => {
-        const supplierNames = row.original.suppliers.map((supplier) => supplier.name).join(', ');
+        const thirdPartyNames = row.original.thirdParties.map((thirdParty) => thirdParty.name).join(', ');
         return (
           <div className="flex min-w-0 flex-col items-start gap-0.5">
             <AssetName name={row.original.name} derivedName={row.original.derivedName} className="font-medium" />
-            {supplierNames !== '' && (
-              <CutText value={t`Endpoint of ${supplierNames}`} className="max-w-full text-xs text-default-secondary" />
+            {thirdPartyNames !== '' && (
+              <CutText value={t`Endpoint of ${thirdPartyNames}`} className="max-w-full text-xs text-default-secondary" />
             )}
           </div>
         );

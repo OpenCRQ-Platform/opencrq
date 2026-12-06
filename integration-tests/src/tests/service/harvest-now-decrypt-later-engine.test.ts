@@ -112,7 +112,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
     expect(exposed.paths.withoutInitialAccess).toBe(1);
   });
 
-  it('should record the traffic to a supplier endpoint receiving the data outside the perimeter', async () => {
+  it('should record the traffic to a third-party endpoint receiving the data outside the perimeter', async () => {
     const scoped = services.withOrigin(adminOrigin);
     const serviceAccountId = uuidv7();
     await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'OpenAEV bot' });
@@ -127,9 +127,9 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
       properties: { family: 'machine', hostname: 'api.payroll.example' },
     }]);
     const endpointId = idMap.get('oaev-payroll-api')!;
-    const supplierId = uuidv7();
-    await scoped.suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
-    await scoped.suppliers.setSupplierEndpoints(supplierId, [endpointId]);
+    const thirdPartyId = uuidv7();
+    await scoped.thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped.thirdParties.setThirdPartyEndpoints(thirdPartyId, [endpointId]);
     await setScenario({ entryPath: 'outside_perimeter' });
     expect((await run()).vulnerability.mean).toBe(0);
 

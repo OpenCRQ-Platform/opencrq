@@ -62,26 +62,26 @@ describe('withFailingFixed', () => {
 });
 
 describe('countMeasuredCarriers', () => {
-  it('sets a supplier\'s failing endpoints apart from the tenant\'s own failing assets', () => {
+  it('sets a third party\'s failing endpoints apart from the tenant\'s own failing assets', () => {
     const counts = countMeasuredCarriers([
-      { verdict: 'failed', supplierIds: [] },
-      { verdict: 'failed', supplierIds: ['supplier-b', 'supplier-a'] },
-      { verdict: 'failed', supplierIds: ['supplier-b'] },
-      { verdict: 'passed', supplierIds: ['supplier-a'] },
-      { verdict: null, supplierIds: ['supplier-c'] },
+      { verdict: 'failed', thirdPartyIds: [] },
+      { verdict: 'failed', thirdPartyIds: ['third-party-b', 'third-party-a'] },
+      { verdict: 'failed', thirdPartyIds: ['third-party-b'] },
+      { verdict: 'passed', thirdPartyIds: ['third-party-a'] },
+      { verdict: null, thirdPartyIds: ['third-party-c'] },
     ]);
     expect(counts).toEqual({
       assets: 5,
       passed: 1,
       failed: 3,
       failedEndpoints: 2,
-      failedBySupplier: [{ supplierId: 'supplier-a', failed: 1 }, { supplierId: 'supplier-b', failed: 2 }],
+      failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 1 }, { thirdPartyId: 'third-party-b', failed: 2 }],
     });
     expect(ownFailingAssets(counts)).toBe(1);
   });
 
-  it('counts like the verdicts alone when no failing asset is a supplier\'s', () => {
-    expect(countMeasuredCarriers([{ verdict: 'failed', supplierIds: [] }, { verdict: 'passed', supplierIds: ['supplier-a'] }]))
+  it('counts like the verdicts alone when no failing asset is a third party\'s', () => {
+    expect(countMeasuredCarriers([{ verdict: 'failed', thirdPartyIds: [] }, { verdict: 'passed', thirdPartyIds: ['third-party-a'] }]))
       .toEqual(countMeasuredAssets(['failed', 'passed']));
   });
 });

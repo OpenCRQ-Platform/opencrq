@@ -47,16 +47,16 @@ describe('FindingsSummaryCard', () => {
   });
 
   it('should count the misconfigurations to fix first of a harvest scenario with no vulnerability finding', async () => {
-    renderWith(EMPTY_SCENARIO, { aleMean: null, findings: [{}, {}, {}], suppliers: [{}] });
+    renderWith(EMPTY_SCENARIO, { aleMean: null, findings: [{}, {}, {}], thirdParties: [{}] });
 
     expect(await screen.findByText('No vulnerability finding affects the assets in this scenario\'s blast radius.')).toBeTruthy();
-    expect(screen.getByText('3 misconfigurations on your assets carrying its data are to fix first. 1 supplier has endpoints carrying it that fail the check.')).toBeTruthy();
+    expect(screen.getByText('3 misconfigurations on your assets carrying its data are to fix first. 1 third party has endpoints carrying it that fail the check.')).toBeTruthy();
     expect(screen.getByText('View the misconfigurations to fix first')).toBeTruthy();
     expect(screen.queryByText('No finding affects the assets in this scenario\'s blast radius.')).toBeNull();
   });
 
   it('should call a harvest scenario with nothing to fix on its data carriers clean', async () => {
-    renderWith(EMPTY_SCENARIO, { aleMean: null, findings: [], suppliers: [] });
+    renderWith(EMPTY_SCENARIO, { aleMean: null, findings: [], thirdParties: [] });
 
     expect(await screen.findByText('No finding affects the assets in this scenario\'s blast radius.')).toBeTruthy();
   });

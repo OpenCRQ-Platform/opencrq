@@ -76,7 +76,7 @@ type HistoryRow = TlsPqcVerdictReading & { id: string };
  * The column widths of the History table. It sits in the asset's half-width card (365 px at a
  * 1080 px screen), laid out fixed (`DataPageLayout` `fixedColumnWidths`), so the widths add up to
  * it and it never scrolls sideways (Design standards s.3). The source of a verdict is in the
- * question mark beside its chip, as on the supplier's endpoints.
+ * question mark beside its chip, as on the third party's endpoints.
  */
 const HISTORY_COLUMN_SIZES = { checkedAt: 120, verdict: 124, test: 120 } as const;
 

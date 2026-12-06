@@ -34,4 +34,4 @@ export * from './financial-profiles';
 export * from './declared-estate';
 export * from './scope-events';
 export * from './feature-flags';
-export * from './suppliers';
+export * from './third-parties';

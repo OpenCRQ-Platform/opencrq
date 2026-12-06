@@ -27,32 +27,32 @@ const NotComputed: FunctionComponent<{ label: string, reason: ReactElement }> = 
   </div>
 );
 
-const shareCaption = (gain: { failingAssets: number, mean: number }, controlName: string, supplier: FixAssetScenarioRow['supplier']): string => {
+const shareCaption = (gain: { failingAssets: number, mean: number }, controlName: string, thirdParty: FixAssetScenarioRow['thirdParty']): string => {
   const { failingAssets } = gain;
   const total = formatDollarChange(-leverOfShare(gain).mean);
-  if (supplier === null) {
+  if (thirdParty === null) {
     return plural(failingAssets, {
       one: `The whole lever of ${controlName}: this is its only failing asset.`,
       other: `≈1/# of ${total}, fixing all # failing assets`,
     });
   }
-  const supplierName = supplier.name;
+  const thirdPartyName = thirdParty.name;
   return plural(failingAssets, {
-    one: `Ask ${supplierName}: this is its only endpoint failing ${controlName}.`,
-    other: `Ask ${supplierName}: ≈1/# of ${total}, the gain if it fixes all # failing endpoints`,
+    one: `Ask ${thirdPartyName}: this is its only endpoint failing ${controlName}.`,
+    other: `Ask ${thirdPartyName}: ≈1/# of ${total}, the gain if it fixes all # failing endpoints`,
   });
 };
 
 const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.`;
 
 const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
-  const { gain, controlName, supplier, aleMean: baselineAle, olderThanHeadline, computedAt } = row;
+  const { gain, controlName, thirdParty, aleMean: baselineAle, olderThanHeadline, computedAt } = row;
   const computedOn = computedAt === null ? null : formatDateTime(computedAt);
   switch (gain.state) {
     case 'asset-passes':
       return <Text variant="content-caption" className="text-default-secondary">{ASSET_PASSES_LINE()}</Text>;
     case 'amount': {
-      const share = shareCaption(gain, controlName, supplier);
+      const share = shareCaption(gain, controlName, thirdParty);
       return (
         <div className="flex min-w-0 flex-col items-start">
           <AleReductionFigure
@@ -145,7 +145,7 @@ const FixAssetGainsInfoTooltip: FunctionComponent = () => (
   <InfoTooltip label={t`How these gains are computed`} side="bottom">
     <span><Trans>This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset.</Trans></span>
     <span><Trans>The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries.</Trans></span>
-    <span><Trans>A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever.</Trans></span>
+    <span><Trans>A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever.</Trans></span>
   </InfoTooltip>
 );
 

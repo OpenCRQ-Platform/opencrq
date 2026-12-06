@@ -34,7 +34,7 @@ describe('harvestEntryOf', () => {
       .toEqual([]);
   });
 
-  it('counts the supplier endpoints receiving the data on the path outside the perimeter alone', () => {
+  it('counts the third-party endpoints receiving the data on the path outside the perimeter alone', () => {
     expect(harvestEntryOf({ entryPath: 'outside_perimeter', framing: 'full_chain', initialAccessTechniqueExternalId: null }, HARVEST, 2)).toEqual({
       ...OUTSIDE,
       withoutInitialAccess: { key: 'outside_perimeter', share: 1, techniqueExternalIds: HARVEST, mode: 'uncontested', endpointsOutsideEstate: 2 },

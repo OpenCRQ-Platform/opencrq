@@ -22,7 +22,7 @@ const LEVERS: MeasuredLevers = {
   controlName: 'TLS · Post-Quantum Key Exchange',
   parentId: '0193a000-0000-7000-8000-000000000002',
   lever: { state: 'amount', failingAssets: 2, mean: 400_000, p10: null, p90: null },
-  supplierLevers: [],
+  thirdPartyLevers: [],
   topRung: { state: 'amount', currentStrength: 'L1', upgradedStrength: 'L3', mean: 900_000, p10: null, p90: null },
   computedAt: null,
   olderThanHeadline: false,
@@ -53,7 +53,7 @@ const step = (values: Partial<WhatIfEntry>): WhatIfEntry => ({
 
 const renderLevers = (steps: ReadonlyArray<WhatIfEntry>) => render(
   <I18nProvider i18n={i18n}>
-    <MeasuredControlLevers levers={LEVERS} ownFailed={2} supplierFailed={0} strengthRung="L1" steps={steps} />
+    <MeasuredControlLevers levers={LEVERS} ownFailed={2} thirdPartyFailed={0} strengthRung="L1" steps={steps} />
   </I18nProvider>,
 );
 

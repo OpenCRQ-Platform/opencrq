@@ -12,6 +12,6 @@ export {
   Organization_AcmeRetailNetwork,
   RiskScenario_HndlCustomerData,
   RiskScenario_HndlCustomerTrafficAssumed,
-  RiskScenario_HndlQuantResearchSupplier,
-  Supplier_LedgerlineAnalytics,
+  RiskScenario_HndlQuantResearchThirdParty,
+  ThirdParty_LedgerlineAnalytics,
 } from './platform-seed/data/ids';

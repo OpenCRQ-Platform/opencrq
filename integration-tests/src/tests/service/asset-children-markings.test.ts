@@ -425,24 +425,24 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
   });
 
-  describe('the endpoints of a supplier', () => {
-    let supplierId: string;
+  describe('the endpoints of a third party', () => {
+    let thirdPartyId: string;
 
     beforeEach(async () => {
-      supplierId = uuidv7();
-      const scoped = services.withOrigin(admin).suppliers;
-      await scoped.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
-      await scoped.setSupplierEndpoints(supplierId, [open, red]);
+      thirdPartyId = uuidv7();
+      const scoped = services.withOrigin(admin).thirdParties;
+      await scoped.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+      await scoped.setThirdPartyEndpoints(thirdPartyId, [open, red]);
     });
 
     const endpointIds = async (origin: EventOrigin) =>
-      (await services.withOrigin(origin).suppliers.getSupplierEndpoints(supplierId)).map((endpoint) => endpoint.id);
+      (await services.withOrigin(origin).thirdParties.getThirdPartyEndpoints(thirdPartyId)).map((endpoint) => endpoint.id);
 
-    it('should list the endpoints of a supplier without the hidden one, and count it', async () => {
+    it('should list the endpoints of a third party without the hidden one, and count it', async () => {
       const read = async (origin: EventOrigin) => ({
         listed: await endpointIds(origin),
-        counted: (await services.withOrigin(origin).suppliers.getSuppliers())[0].endpointCount,
-        hidden: (await services.withOrigin(origin).suppliers.getSupplier(supplierId))!.hiddenEndpointCount,
+        counted: (await services.withOrigin(origin).thirdParties.getThirdParties())[0].endpointCount,
+        hidden: (await services.withOrigin(origin).thirdParties.getThirdParty(thirdPartyId))!.hiddenEndpointCount,
       });
       const { cleared, uncleared } = await asBoth(read);
 
@@ -451,7 +451,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
 
     it('should keep the hidden endpoint through a member\'s save of the ones it lists', async () => {
-      await services.withOrigin(member).suppliers.setSupplierEndpoints(supplierId, [openToo]);
+      await services.withOrigin(member).thirdParties.setThirdPartyEndpoints(thirdPartyId, [openToo]);
 
       expect(await endpointIds(admin)).toEqual([openToo, red]);
     });

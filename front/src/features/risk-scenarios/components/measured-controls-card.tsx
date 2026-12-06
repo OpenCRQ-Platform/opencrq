@@ -101,7 +101,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
         <MeasuredControlLevers
           levers={levers}
           ownFailed={control.failed - control.failingEndpoints}
-          supplierFailed={control.failingEndpoints}
+          thirdPartyFailed={control.failingEndpoints}
           strengthRung={control.strengthRung}
           steps={steps ?? []}
         />

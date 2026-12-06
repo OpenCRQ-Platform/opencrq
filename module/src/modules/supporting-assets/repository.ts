@@ -1204,7 +1204,7 @@ export const supportingAssetsRepository = defineRepository({
       ['openaev_scan_measurements', 'supporting_asset_id', ['connector_id', 'scenario_id']],
       ['openaev_check_verdicts', 'supporting_asset_id', []],
       ['organization_assets', 'supporting_asset_id', ['organization_id']],
-      ['supplier_endpoints', 'supporting_asset_id', ['supplier_id']],
+      ['third_party_assets', 'supporting_asset_id', ['third_party_id']],
     ];
     for (const [table, column, key] of moves) {
       const twin = key.length === 0 || table === 'supporting_asset_sources' || table === 'openaev_check_verdicts'
