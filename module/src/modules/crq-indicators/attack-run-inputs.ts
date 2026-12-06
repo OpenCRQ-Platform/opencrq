@@ -4,6 +4,7 @@ import type { EngineRunActor, EngineRunBasket, EngineRunBasketDifference, Engine
 import type { DecryptLaterLoss } from './engine/decrypt-later';
 import type { AttackRunRendersUnusableLink, AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { LayerParentPosture } from '../controls/capability/layers';
 import type { MeasuredAssetCounts } from '../controls/capability/measured-coverage';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
@@ -15,9 +16,10 @@ import { compareCodePoints } from '@app/utils';
 import { ACTOR_CLASS_VALUES } from '../threat-analyses/actor-classes';
 import { mitreTacticsData, mitreTechniquesData } from '../mitre-attack/data';
 import { CONTROL_FAMILY_PROTECTION } from '../controls/capability/data/control-family-protection';
-import { measuredCoverage } from '../controls/capability/measured-coverage';
+import { layerCoverageCap } from '../controls/capability/layers';
 import { readEdgeFunction } from '../controls/capability/edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from '../controls/capability/data/capabilities.generated';
+import { coverageAt } from './engine/attack-run-worlds';
 import { ATTACK_WALK_TABLES_RELEASE } from './engine/attack-walk';
 import { POPULATION_SCOPED_TECHNIQUE_EXTERNAL_IDS } from './engine/population-scoped-techniques';
 import { actorClassKnobs, ATTACK_RUN_CONSTANTS } from './engine/attack-run-constants';
@@ -162,6 +164,8 @@ export interface AttackRunInputsSource {
     readonly measured?: MeasuredAssetCounts,
     /** The links the decrypt-later step of a harvest reads; absent for any other outcome. */
     readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
+    /** A layer's control on the scenario's scope; absent for a control that is no layer. */
+    readonly parent?: LayerParentPosture,
   }>,
   readonly estate: {
     readonly counts: ReadonlyArray<EstateCountRow>,
@@ -360,12 +364,14 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
       ...(tested.length === 0 ? {} : { tested }),
       ...(control.measured === undefined ? {} : { measured: control.measured }),
       ...(control.rendersUnusable === undefined || control.rendersUnusable.length === 0 ? {} : { rendersUnusable: control.rendersUnusable }),
+      ...(control.parent === undefined ? {} : { parent: control.parent }),
     };
   });
 
   const declaredFamiliesByTechnique = new Map<string, Set<AssetCategory>>();
   for (const control of source.controls) {
-    const absent = control.measured === undefined ? control.coverageBucket === 'L0' : measuredCoverage(control.measured, control.coverageBucket) === 0;
+    const cap = control.parent === undefined ? undefined : layerCoverageCap(control.parent);
+    const absent = coverageAt(control.coverageBucket, control.measured, cap) === 0;
     if (control.strengthRung === 'L0' || absent) {
       continue;
     }

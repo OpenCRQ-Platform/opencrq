@@ -21,6 +21,7 @@ import type { DoorEstate } from './attack-run-door';
 import type { DecryptLaterLoss } from './decrypt-later';
 import { newError } from '@app/utils';
 import { STRENGTH_RUNGS } from '../../controls/capability/constants';
+import { layerCoverageCap } from '../../controls/capability/layers';
 import { measuredStrengthRung, ownFailingAssets, withFailingFixed } from '../../controls/capability/measured-coverage';
 import { buildObstacles } from './attack-run-obstacles';
 import { compileAttackRunLaw, phishingStageNameOf } from './attack-run-law';
@@ -629,16 +630,40 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
    * overtaken has become, read as written. A basket is priced the same way, after the plans.
    */
   const postures = [...plans, ...baskets];
-  const planPasses: ReadonlyArray<ReadonlyArray<PlanMovePass>> = postures.map((posture) => posture.moves.flatMap((move) => {
-    const controlIndex = controlIndexById.get(move.controlId);
-    if (controlIndex === undefined) {
-      return [];
-    }
-    const control = inputs.controls[controlIndex];
-    const strengthRung = move.targetStrengthRung ?? control.strengthRung;
-    const coverageBucket = move.targetCoverageBucket ?? control.coverageBucket;
-    return [{ controlIndex, target: { strengthRung, coverageBucket } }];
-  }));
+  /*
+   * A layer counts within its control's coverage inside the plan too, so a plan moving the control
+   * moves the cap of each of its layers, moved by the plan or held at its declaration. A control
+   * no move names keeps the cap the run read.
+   */
+  const planPasses: ReadonlyArray<ReadonlyArray<PlanMovePass>> = postures.map((posture) => {
+    const moveOf = new Map(posture.moves.map((move) => [move.controlId, move]));
+    const capOf = (control: EngineRunControl): { coverageCap?: number } => {
+      const parentMove = control.parent === undefined ? undefined : moveOf.get(control.parent.controlId);
+      return control.parent === undefined || parentMove === undefined ? {} : {
+        coverageCap: layerCoverageCap({
+          strengthRung: parentMove.targetStrengthRung ?? control.parent.strengthRung,
+          coverageBucket: parentMove.targetCoverageBucket ?? control.parent.coverageBucket,
+        }),
+      };
+    };
+    const moved = posture.moves.flatMap((move) => {
+      const controlIndex = controlIndexById.get(move.controlId);
+      if (controlIndex === undefined) {
+        return [];
+      }
+      const control = inputs.controls[controlIndex];
+      const strengthRung = move.targetStrengthRung ?? control.strengthRung;
+      const coverageBucket = move.targetCoverageBucket ?? control.coverageBucket;
+      return [{ controlIndex, target: { strengthRung, coverageBucket, ...capOf(control) } }];
+    });
+    const recapped = inputs.controls.flatMap((control, controlIndex) => {
+      const cap = capOf(control);
+      return moveOf.has(control.controlId) || cap.coverageCap === undefined
+        ? []
+        : [{ controlIndex, target: { strengthRung: control.strengthRung, coverageBucket: control.coverageBucket, ...cap } }];
+    });
+    return [...moved, ...recapped];
+  });
 
   const controlSpecs = inputs.controls.map((control) => controlWorldSpec(control, {
     phishingStage: phishingStageNameOf(control.preventTechniqueExternalIds),
