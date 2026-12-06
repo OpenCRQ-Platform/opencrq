@@ -9,7 +9,7 @@ const TAB_ROUTES = {
   'xtm-one': '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId/xtm-one',
 } as const;
 
-/** Links to the pages' former address keep working for one release. */
+/** Redirects from the loader: thrown from `beforeLoad` on a first load, it left the next link click changing the URL but not the page. */
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/suppliers/$')({
   loader: ({ params: { _splat, tenantId, organizationId } }) => {
     const { thirdPartyId, tab } = formerThirdPartyAddress(_splat);

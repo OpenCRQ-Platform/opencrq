@@ -7,10 +7,7 @@ type ThirdPartyTab = typeof THIRD_PARTY_TABS[number];
 
 const isThirdPartyTab = (segment: string): segment is ThirdPartyTab => (THIRD_PARTY_TABS as ReadonlyArray<string>).includes(segment);
 
-/**
- * Reads what follows `/suppliers/` in a link to the pages' former address: a third party's id, then
- * one of its tabs. A tab this page does not have opens the third party itself.
- */
+/** `<id>/<tab>` gives the third party and its tab, `<id>` or an unknown tab the third party alone, nothing the list. */
 export const formerThirdPartyAddress = (splat: string | undefined): { thirdPartyId: string | null, tab: ThirdPartyTab | null } => {
   const [thirdPartyId = '', tab = ''] = (splat ?? '').split('/').filter((segment) => segment !== '');
   return { thirdPartyId: thirdPartyId === '' ? null : thirdPartyId, tab: isThirdPartyTab(tab) ? tab : null };

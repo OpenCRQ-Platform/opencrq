@@ -2,6 +2,7 @@ ALTER TABLE "suppliers" RENAME TO "third_parties";--> statement-breakpoint
 ALTER TABLE "supplier_endpoints" RENAME TO "third_party_assets";--> statement-breakpoint
 ALTER TABLE "crq_failing_fix_what_if_results" RENAME COLUMN "supplier_id" TO "third_party_id";--> statement-breakpoint
 ALTER TABLE "third_party_assets" RENAME COLUMN "supplier_id" TO "third_party_id";--> statement-breakpoint
+ALTER TABLE "third_parties" RENAME CONSTRAINT "suppliers_pkey" TO "third_parties_pkey";--> statement-breakpoint
 ALTER TABLE "third_parties" RENAME CONSTRAINT "suppliers_id_tenant_id_uq" TO "third_parties_id_tenant_id_uq";--> statement-breakpoint
 ALTER TABLE "third_parties" RENAME CONSTRAINT "suppliers_tenant_id_tenants_id_fk" TO "third_parties_tenant_id_tenants_id_fk";--> statement-breakpoint
 ALTER TABLE "third_party_assets" RENAME CONSTRAINT "supplier_endpoints_pk" TO "third_party_assets_pk";--> statement-breakpoint
