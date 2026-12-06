@@ -9,6 +9,7 @@ import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-err
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { firstRuleByNamePerPair } from '../asset-dependencies/rule-matching';
+import { TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
 import { isMeasurableCapability } from './constants';
 import { CapabilityNotFoundError, CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
 import { controlPointsRepository } from './repository';
@@ -58,26 +59,32 @@ const assertMeasurable = async (repo: Repo, capabilityId: string): Promise<void>
   }
 };
 
-/** Runs the conditions once, so that a pattern Postgres refuses is a refusal of the rule. */
-const checkRuleInput = async (repo: Repo, input: MeasurementRuleInput): Promise<MeasurementRuleConditions> => {
+/** The scenarios the conditions match, a pattern Postgres refuses being a refusal of the rule. */
+const matchesOf = async (repo: Repo, input: MeasurementRuleConditions) => {
   const conditions = conditionsOf(input);
   if (conditions.namePattern === null && conditions.tag === null && conditions.injectorType === null) {
     throw new MeasurementRuleRefusedError('A rule needs at least one condition');
   }
-  if (input.name.trim() === '') {
-    throw new MeasurementRuleRefusedError('A rule needs a name');
-  }
-  await assertMeasurable(repo, input.capabilityId);
   try {
-    await repo.findMeasurementRuleMatchIds(conditions);
+    return { conditions, matches: await repo.findMeasurementRuleMatches(conditions) };
   } catch (error) {
     if (isInvalidRegularExpression(error)) {
       throw new MeasurementRuleRefusedError('The name pattern is not a valid regular expression');
     }
     throw error;
   }
+};
+
+const checkRuleInput = async (repo: Repo, input: MeasurementRuleInput): Promise<MeasurementRuleConditions> => {
+  const { conditions } = await matchesOf(repo, input);
+  if (input.name.trim() === '') {
+    throw new MeasurementRuleRefusedError('A rule needs a name');
+  }
+  await assertMeasurable(repo, input.capabilityId);
   return conditions;
 };
+
+const misconfigurationKey = (check: string, kind: string) => `${check}:${kind}`;
 
 /** Any control or layer: a misconfiguration lowers what is declared, so no injector has to read it. */
 const checkMisconfigurationRuleInput = async (repo: Repo, input: MisconfigurationRuleInput): Promise<void> => {
@@ -220,6 +227,85 @@ export const controlPointsService = defineService(
   /** The tenant's measurement rules, by name, the order in which the first matching one wins. */
   listMeasurementRules: async ({ repo }): Promise<Array<MeasurementRuleRow>> => repo.listMeasurementRules(),
 
+  /**
+   * Each rule with what it matches now: the OpenAEV scenarios its conditions match, enabled or not,
+   * or the applicable findings of its kind.
+   */
+  listMeasurementRulesWithMatches: async ({ repo }): Promise<Array<MeasurementRuleRow & { matchCount: number }>> => {
+    const rules = await repo.listMeasurementRules();
+    const findings = new Map((await repo.countApplicableMisconfigurations()).map((row) => [misconfigurationKey(row.check, row.kind), row.findings]));
+    const rows: Array<MeasurementRuleRow & { matchCount: number }> = [];
+    for (const rule of rules) {
+      const matchCount = rule.type === 'openaev_scenario'
+        ? (await repo.findMeasurementRuleMatchIds(rule)).length
+        : findings.get(misconfigurationKey(rule.misconfigurationCheck ?? '', rule.misconfigurationKind ?? '')) ?? 0;
+      rows.push({ ...rule, matchCount });
+    }
+    return rows;
+  },
+
+  /**
+   * What a rule may name. The targets of each type come in the catalogue's order: an OpenAEV scenario
+   * rule only a control or layer an injector reads, a misconfiguration rule any of them. The tags and
+   * injector types are those of the scenarios read so far, the `tls-pqc` injector always among them.
+   */
+  getMeasurementRuleOptions: async ({ repo }) => {
+    const capabilities = await repo.findCapabilities();
+    const names = new Map(capabilities.map((capability) => [capability.id, capability.name]));
+    const targets = capabilities.map(({ parentId, ...capability }) => ({ ...capability, parentName: parentId === null ? null : names.get(parentId) ?? null }));
+    const scenarios = await repo.findScenarioTagsAndInjectors();
+    const sorted = (values: Iterable<string>) => [...new Set(values)].sort((one, other) => one.localeCompare(other));
+    return {
+      targets: {
+        openaevScenario: targets.filter((target) => isMeasurableCapability(target.externalId)),
+        misconfiguration: targets,
+      },
+      tags: sorted(scenarios.flatMap((scenario) => scenario.tags)),
+      injectorTypes: sorted([TLS_PQC_INJECTOR_TYPE, ...scenarios.flatMap((scenario) => scenario.injectorTypes)]),
+    };
+  },
+
+  /**
+   * The OpenAEV scenarios a rule would attach to `capabilityId` if saved now, by name: the pairs a
+   * person attached or detached are counted apart, since no rule touches them.
+   */
+  previewMeasurementRule: async ({ repo }, input: MeasurementRuleConditions & { capabilityId: string | null }, limit: number) => {
+    const { matches } = await matchesOf(repo, input);
+    const byHand = input.capabilityId === null
+      ? { manual: new Set<string>(), suppressed: new Set<string>() }
+      : {
+        manual: new Set((await repo.findAllAttachments())
+          .filter((row) => row.origin === 'manual' && row.capabilityId === input.capabilityId).map((row) => row.controlPointId)),
+        suppressed: new Set((await repo.findAllSuppressions())
+          .filter((row) => row.capabilityId === input.capabilityId).map((row) => row.controlPointId)),
+      };
+    const attached = matches.filter((match) => !byHand.manual.has(match.id) && !byHand.suppressed.has(match.id));
+    return {
+      total: attached.length,
+      alreadyManual: matches.filter((match) => byHand.manual.has(match.id)).length,
+      suppressed: matches.filter((match) => byHand.suppressed.has(match.id)).length,
+      scenarios: attached.slice(0, limit),
+    };
+  },
+
+  /** The applicable findings a misconfiguration rule of this kind counts, the first `limit` by asset. */
+  previewMisconfigurationRule: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }, limit: number) => {
+    const total = (await repo.countApplicableMisconfigurations())
+      .find((row) => row.check === input.check && row.kind === input.kind)?.findings ?? 0;
+    return { total, findings: total === 0 ? [] : await repo.findApplicableMisconfigurations(input.check, input.kind, limit) };
+  },
+
+  /** Any rule, a default one included. A scenario rule's attachments follow at once. */
+  setMeasurementRuleEnabled: async ({ atomic, eventOrigin }, id: string, enabled: boolean): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await atomic(async ({ repo }) => {
+      if (!(await repo.updateMeasurementRule(id, { enabled }))) {
+        throw new MeasurementRuleNotFoundError(id);
+      }
+      await applyRules(repo, tenantId);
+    });
+  },
+
   /** The enabled misconfiguration rules: which kind of which source counts against which control or layer. */
   listMisconfigurationRuleTargets: async ({ repo }): Promise<Array<MisconfigurationRuleTarget>> =>
     (await repo.listMeasurementRules()).flatMap((rule) => (rule.enabled && rule.type === 'misconfiguration'
@@ -227,7 +313,6 @@ export const controlPointsService = defineService(
       ? [{ check: rule.misconfigurationCheck, kind: rule.misconfigurationKind, capabilityId: rule.capabilityId, capabilityExternalId: rule.capabilityExternalId }]
       : [])),
 
-  // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
   createMeasurementRule: async ({ atomic, eventOrigin }, input: MeasurementRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
     const id = uuidv7();
@@ -261,7 +346,6 @@ export const controlPointsService = defineService(
    * measured layer's verdicts from the next sync, any other control's tested efficacy from the next
    * run of each scenario.
    */
-  // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
   createMisconfigurationRule: async ({ atomic, eventOrigin }, input: MisconfigurationRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
     const id = uuidv7();
@@ -282,7 +366,6 @@ export const controlPointsService = defineService(
   },
 
   /** A default rule keeps its name, kind and target; only whether it is enabled changes. */
-  // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
   updateMisconfigurationRule: async ({ atomic }, id: string, input: MisconfigurationRuleInput): Promise<void> => {
     await atomic(async ({ repo }) => {
       const rule = await ruleOfType(repo, id, 'misconfiguration');
