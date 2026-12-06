@@ -1,11 +1,10 @@
 import { newError } from '@app/utils';
 import type { SQL } from 'drizzle-orm';
 import { and, asc, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
-import type { CvssSeverityBucket } from '../cve/severity';
 import type { SeverityBand } from '../finding-score/bands';
 import type { RiskTolerance } from '../organizations/constants';
 import type { ReachWaysIn } from './finding-ways-in';
-import type { ScenarioFindingSeverities, ScenarioFindingsSummary } from './scenario-findings';
+import type { ScenarioFindingsSummary } from './scenario-findings';
 import type { ScenarioFindingsQuery } from './scenario-lists';
 import type { ScenarioLifelinePoint } from './lifeline';
 import type { TefMode } from './schema';
@@ -18,15 +17,12 @@ import { isReadEdge } from '../controls/capability/edge-reading';
 import { parentExternalIdSql } from '../controls/capability/layer-reading';
 import { controlLabel } from '../controls/capability/layers';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
-import { cvssSeverityBucketSql } from '../cve/severity';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
 import { latestRunOf } from '../crq-indicators/latest-run';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { LIFELINE_SAMPLES } from './lifeline';
 import { inputFreshnessOf, noMappedAssetOf } from './readiness-probes';
 import {
-  applicableFinding,
-  NO_SCENARIO_FINDING_SEVERITIES,
   NO_SCENARIO_FINDINGS,
   scenarioFindingColumns,
   scenarioFindings,
@@ -669,38 +665,6 @@ export const riskScenariosRepository = defineRepository({
       .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds))
       .groupBy(views.assetEvidenceSources.assetEvidenceId);
-  },
-
-  countScenarioFindingSeverities: async ({ db, views }, primaryAssetIds: Array<string>): Promise<ScenarioFindingSeverities> => {
-    const findings = scenarioFindings({ db, views }, primaryAssetIds);
-    const applicable = applicableFinding(findings);
-    const bucket = cvssSeverityBucketSql(findings.cvss);
-    const inBucket = (severity: CvssSeverityBucket) => sql<number>`(count(*) filter (where ${applicable} and ${bucket} = ${severity}))::int`;
-    const [row] = await db
-      .select({
-        critical: inBucket('critical'),
-        high: inBucket('high'),
-        medium: inBucket('medium'),
-        low: inBucket('low'),
-        none: inBucket('none'),
-        unscored: inBucket('unscored'),
-        kev: sql<number>`(count(*) filter (where ${applicable} and ${findings.kev}))::int`,
-        dismissed: sql<number>`(count(*) filter (where not (${applicable})))::int`,
-        total: sql<number>`count(*)::int`,
-      })
-      .from(findings);
-    return row ?? NO_SCENARIO_FINDING_SEVERITIES;
-  },
-
-  /** The applicable findings to look at first: known exploited, then by CVSS, then by EPSS. */
-  findTopScenarioFindings: async ({ db, views }, primaryAssetIds: Array<string>, limit: number) => {
-    const findings = scenarioFindings({ db, views }, primaryAssetIds);
-    return db
-      .select(scenarioFindingColumns(findings))
-      .from(findings)
-      .where(applicableFinding(findings))
-      .orderBy(desc(findings.kev), sql`${findings.cvss} desc nulls last`, sql`${findings.epss} desc nulls last`, asc(findings.id))
-      .limit(limit);
   },
 
   findRiskScenariosByAttackOutcomeIds: async ({ db, views }, attackOutcomeIds: Array<string>, organizationId?: string) => {

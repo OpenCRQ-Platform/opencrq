@@ -1,6 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
-import type { CvssSeverityBucket } from '../cve/severity';
 import type { SeverityBand } from '../finding-score/bands';
 import type { ScenarioFindingSortKey, ScenarioFindingsQuery } from './scenario-lists';
 import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -21,17 +20,6 @@ export interface ScenarioFindingsSummary extends Record<SeverityBand | 'unscored
 
 export const NO_SCENARIO_FINDINGS: ScenarioFindingsSummary = {
   critical: 0, high: 0, medium: 0, low: 0, unscored: 0, dismissed: 0, total: 0, unfiltered: 0,
-};
-
-/** Counted over the applicable findings alone, but `dismissed` and `total`. */
-export interface ScenarioFindingSeverities extends Record<CvssSeverityBucket, number> {
-  kev: number,
-  dismissed: number,
-  total: number,
-}
-
-export const NO_SCENARIO_FINDING_SEVERITIES: ScenarioFindingSeverities = {
-  critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0, kev: 0, dismissed: 0, total: 0,
 };
 
 /**
@@ -114,7 +102,7 @@ export const scenarioFindingColumns = (findings: ScenarioFindings) => ({
   dismissalType: findings.dismissalType,
 });
 
-export const applicableFinding = (findings: ScenarioFindings) => sql`${findings.currentState} <> 'dismissed'`;
+const applicableFinding = (findings: ScenarioFindings) => sql`${findings.currentState} <> 'dismissed'`;
 
 /** On the finding's score row, which a `findings` read left-joins: a finding no score reached has no band. */
 export const scenarioFindingsWhere = (

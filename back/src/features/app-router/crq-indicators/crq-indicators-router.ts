@@ -17,7 +17,6 @@ import {
   MISCONFIGURATION_KIND_VALUES,
   OPENAEV_CHECK_NAMES,
   REVENUE_BAND_VALUES,
-  SECURITY_NEED_LEVELS,
   STRENGTH_RUNGS,
   techniquesRunProfile,
   TEF_FALLBACK_REASONS,
@@ -457,37 +456,6 @@ const ScenarioRetentionWhatIfSchema = z.object({
   }),
 });
 
-const ScenarioPriorityMisconfigurationsSchema = z.object({
-  aleMean: z.number().nullable(),
-  findings: z.array(z.object({
-    id: z.uuid(),
-    supportingAssetId: z.uuid(),
-    name: z.string().nullable(),
-    derivedName: z.string().nullable(),
-    check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-    kind: z.enum(MISCONFIGURATION_KIND_VALUES),
-    port: z.number().int().nullable(),
-    controlName: z.string().nullable(),
-    gain: FixAssetGainSchema,
-    dataValue: z.object({
-      confidentiality: z.enum(SECURITY_NEED_LEVELS).nullable(),
-      sensitivityLifetimeYears: z.number().int().nullable(),
-      scenarioCount: z.number().int(),
-    }),
-    computedAt: z.date().nullable(),
-    olderThanHeadline: z.boolean(),
-  })),
-  thirdParties: z.array(z.object({
-    thirdPartyId: z.uuid(),
-    thirdPartyName: z.string(),
-    controlName: z.string(),
-    endpoints: z.array(z.object({ supportingAssetId: z.uuid(), name: z.string().nullable(), derivedName: z.string().nullable() })),
-    lever: FailingFixLeverSchema,
-    computedAt: z.date().nullable(),
-    olderThanHeadline: z.boolean(),
-  })),
-});
-
 const CheckedAssetSchema = z.object({
   supportingAssetId: z.uuid(),
   name: z.string().nullable(),
@@ -611,12 +579,6 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(ScenarioRetentionWhatIfSchema.nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getScenarioRetentionWhatIf(input.riskScenarioId)),
-  // bounded-by: the misconfiguration findings on the assets carrying one scenario's data
-  getScenarioPriorityMisconfigurations: procedure
-    .input(z.object({ riskScenarioId: z.uuid() }))
-    .output(ScenarioPriorityMisconfigurationsSchema.nullable())
-    .query(async ({ input, ctx: { services, origin } }) =>
-      await services.withOrigin(origin).crqIndicators.getScenarioPriorityMisconfigurations(input.riskScenarioId)),
   // The run in flight, if any. Read from the server so every Run control of the scenario agrees on
   // it — a second window, a reload and the page's two buttons included.
   getActiveSimulation: procedure

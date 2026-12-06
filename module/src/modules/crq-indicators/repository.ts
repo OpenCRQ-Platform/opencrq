@@ -1162,41 +1162,6 @@ export const crqIndicatorsRepository = defineRepository({
     }));
   },
 
-  /**
-   * The misconfiguration findings not dismissed on the assets carrying a scenario's data, as
-   * `findScenarioDataCarrierVerdicts` counts them. A check keys one finding per asset, defect and port.
-   */
-  findScenarioCarrierMisconfigurations: async ({ db, views }, riskScenarioId: string) => {
-    const links = views.supportToPrimaryLinks;
-    const evidence = views.assetEvidence;
-    const carriers = db
-      .selectDistinct({ supportingAssetId: links.supportingAssetId })
-      .from(views.riskScenarioPrimaryAssets)
-      .innerJoin(links, eq(links.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId))
-      .where(and(
-        eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId),
-        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
-      ));
-    const rows = await db
-      .select({
-        id: evidence.id,
-        supportingAssetId: evidence.supportingAssetId,
-        name: views.supportingAssets.name,
-        derivedName: views.supportingAssets.derivedName,
-        check: evidence.misconfigurationCheck,
-        kind: evidence.misconfigurationKind,
-        port: evidence.misconfigurationPort,
-      })
-      .from(evidence)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
-      .where(and(
-        inArray(evidence.supportingAssetId, carriers),
-        isNotNull(evidence.misconfigurationKind),
-        ne(evidence.currentState, 'dismissed'),
-      ));
-    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
-  },
-
   findThirdPartiesByIds: async ({ db, views }, thirdPartyIds: ReadonlyArray<string>) => {
     if (thirdPartyIds.length === 0) {
       return [];
@@ -1331,7 +1296,7 @@ export const crqIndicatorsRepository = defineRepository({
       .orderBy(sources.supportingAssetId, asc(sources.firstSeenAt), asc(sources.id));
   },
 
-  /** The misconfiguration findings not dismissed on the assets, as `findScenarioCarrierMisconfigurations` reads them. */
+  /** The misconfiguration findings not dismissed on the assets, a check keying one finding per asset, defect and port. */
   findOpenMisconfigurationsOfAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
       return [];
@@ -1641,47 +1606,6 @@ export const crqIndicatorsRepository = defineRepository({
       rows: rows.map((row) => ({ ...row, verdict: row.verdict === null || row.verdict === 'skipped' ? null : row.verdict })),
       total: counted?.total ?? 0,
     };
-  },
-
-  /**
-   * What the data an asset transmits or stores is worth keeping secret, read from the primary assets
-   * it is linked to that way: one row per such primary asset.
-   */
-  findCarriedPrimaryAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
-    if (supportingAssetIds.length === 0) {
-      return [];
-    }
-    const links = views.supportToPrimaryLinks;
-    return db
-      .select({
-        supportingAssetId: links.supportingAssetId,
-        primaryAssetId: views.primaryAssets.id,
-        confidentiality: views.primaryAssets.confidentiality,
-        sensitivityLifetimeYears: views.primaryAssets.sensitivityLifetimeYears,
-      })
-      .from(links)
-      .innerJoin(views.primaryAssets, eq(views.primaryAssets.id, links.primaryAssetId))
-      .where(and(inUuids(links.supportingAssetId, [...supportingAssetIds]), arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES])));
-  },
-
-  /** How many harvest now, decrypt later scenarios each asset carries the data of, as `findHarvestScenariosCarriedByAssets` counts them. */
-  countHarvestScenariosCarriedByAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
-    if (supportingAssetIds.length === 0) {
-      return [];
-    }
-    const links = views.supportToPrimaryLinks;
-    return db
-      .select({ supportingAssetId: links.supportingAssetId, scenarios: countDistinct(views.riskScenarios.id) })
-      .from(links)
-      .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
-      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
-      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
-      .where(and(
-        inUuids(links.supportingAssetId, [...supportingAssetIds]),
-        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
-        eq(views.attackOutcomes.terminalTactic, HARVEST_STEP),
-      ))
-      .groupBy(links.supportingAssetId);
   },
 
   /** The scope's resolved posture of the capabilities given by catalogue id, with their name and the catalogue's label of each rung. */

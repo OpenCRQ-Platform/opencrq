@@ -192,67 +192,13 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     });
   });
 
-  describe('priority findings', () => {
-    it('should say a scenario whose assets carry no misconfiguration has none', async () => {
-      expect(await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId)).toEqual({ aleMean: null, findings: [], thirdParties: [] });
-    });
-
-    it('should list the tenant\'s own misconfigurations with their share of its lever, each failing asset an equal share', async () => {
-      const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
-      const onSecond = await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
-      await misconfiguration(scenario.assetIdByName.get('Workstation 1')!, 'no_hybrid_key_exchange');
-      const dismissed = await misconfiguration(crownJewel(1), 'legacy_protocol');
-      await db.update(assetEvidence).set({ currentState: 'dismissed' }).where(eq(assetEvidence.id, dismissed));
-      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
-
-      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
-      expect(priority.findings.map((finding) => finding.id).toSorted()).toEqual([onFirst, onSecond].toSorted());
-      const [first, second] = priority.findings;
-      expect(first).toMatchObject({ kind: 'no_hybrid_key_exchange', port: 443, gain: { state: 'amount', failingAssets: 2 } });
-      expect(second.gain).toEqual(first.gain);
-      const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
-      expect(first.gain.state === 'amount' && first.gain.mean).toBeCloseTo(levers.lever.state === 'amount' ? levers.lever.mean / 2 : Number.NaN, 6);
-    });
-
-    it('should list a misconfiguration counting against a control no check measures after the priced ones, naming that control, with no share', async () => {
-      const onPassing = await misconfiguration(crownJewel(3), 'legacy_protocol');
-      const onFailing = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
-      const uncounted = await misconfiguration(crownJewel(2), 'weak_certificate');
-      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
-
-      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
-      expect(priority.findings.map((finding) => finding.id)).toEqual([onFailing, onPassing, uncounted]);
-      expect(priority.findings[0].gain).toMatchObject({ state: 'amount', failingAssets: 2 });
-      expect(priority.findings[1]).toMatchObject({ gain: { state: 'not-measured' }, controlName: 'Data in Transit Encryption' });
-      expect(priority.findings[2]).toMatchObject({ gain: { state: 'no-rule' }, controlName: null });
-    });
-
-    it('should order two equal shares by the confidentiality of the data each asset carries, and say why', async () => {
-      const secretsId = uuidv7();
-      await scoped().primaryAssets.createPrimaryAsset({
-        id: secretsId, organizationId: scenario.organizationId, name: 'Trade secrets', description: null, ownerId: null, businessValueCategoryIds: [],
-      });
-      await db.update(primaryAssets).set({ confidentiality: 'very_high', sensitivityLifetimeYears: 30 }).where(eq(primaryAssets.id, secretsId));
-      await db.update(primaryAssets).set({ confidentiality: 'medium' }).where(eq(primaryAssets.id, scenario.primaryAssetId));
-      await scoped().assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId: crownJewel(2), primaryAssetId: secretsId, roles: ['stores'] }]);
-      const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
-      const onSecond = await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
-      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
-
-      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
-      expect(priority.findings.map((finding) => finding.id)).toEqual([onSecond, onFirst]);
-      expect(priority.findings.map((finding) => finding.dataValue)).toEqual([
-        { confidentiality: 'very_high', sensitivityLifetimeYears: 30, scenarioCount: 1 },
-        { confidentiality: 'medium', sensitivityLifetimeYears: 10, scenarioCount: 1 },
-      ]);
-    });
-
-    it('should take a third party\'s failing endpoint out of the tenant\'s lever and list it under its own "ask the third party" lever', async () => {
+  describe('third party levers', () => {
+    it('should take a third party\'s failing endpoint out of the tenant\'s lever and price it under its own "ask the third party" lever', async () => {
       const thirdPartyId = uuidv7();
       await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
       // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
       await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
-      const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+      await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
       await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
@@ -261,16 +207,6 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
       expect(levers.lever).toMatchObject({ state: 'amount', failingAssets: 1 });
       expect(levers.thirdPartyLevers).toEqual([{ thirdPartyId, thirdPartyName: 'Payroll Cloud', lever: expect.objectContaining({ state: 'amount', failingAssets: 1 }) }]);
-
-      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
-      expect(priority.findings.map((finding) => finding.id)).toEqual([onFirst]);
-      expect(priority.findings[0].gain).toEqual(levers.lever);
-      expect(priority.thirdParties).toEqual([expect.objectContaining({
-        thirdPartyId,
-        thirdPartyName: 'Payroll Cloud',
-        endpoints: [expect.objectContaining({ supportingAssetId: crownJewel(2) })],
-        lever: levers.thirdPartyLevers[0].lever,
-      })]);
     });
   });
 
@@ -390,7 +326,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
 
       expect(await scoped().crqIndicators.getScenarioMeasuredLevers(ransomware.riskScenarioId)).toEqual([]);
       expect(await scoped().crqIndicators.getScenarioRetentionWhatIf(ransomware.riskScenarioId)).toBeNull();
-      expect(await scoped().crqIndicators.getScenarioPriorityMisconfigurations(ransomware.riskScenarioId)).toBeNull();
+      expect(await scoped().crqIndicators.getScenarioFixLevers(ransomware.riskScenarioId)).toBeNull();
       expect(await db.select().from(crqTopRungWhatIfResults)).toEqual([]);
       expect(await db.select().from(crqRetentionWhatIfResults)).toEqual([]);
     });

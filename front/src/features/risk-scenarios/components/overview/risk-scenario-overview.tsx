@@ -2,25 +2,21 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../../components/shared';
+import type { ScenarioFramingScenario } from '../use-scenario-framing';
 import { DEFAULT_PERIOD_WINDOW, periodWindowDays } from '../../../../components/shared';
 import { useTRPC } from '../../../../lib';
-import { formatDateTime } from '../../../../utils';
 import { useScenarioControlRows } from '../../use-scenario-control-rows';
 import { ScenarioConfigurationAccordion } from '../scenario-configuration-accordion';
 import { useMissingDataItems } from '../use-missing-data-items';
 import { AleDecompositionCard } from './ale-decomposition-card';
-import { DescriptionCard } from './description-card';
-import { FindingsSummaryCard } from './findings-summary-card';
 import { HarvestLossOddsCard } from './harvest-loss-odds-card';
 import { HarvestLossYear } from './harvest-loss-year';
-import { MostActiveThreatsCard } from './most-active-threats-card';
 import { OutsideHarvestReachNotice } from './outside-harvest-reach-notice';
+import { ScenarioCard } from './scenario-card';
 import { ScenarioLossExceedanceCard } from './scenario-loss-exceedance-card';
-import { TechniqueCoverageCard } from './technique-coverage-card';
-import { TopControlsCard } from './top-controls-card';
 
 interface RiskScenarioOverviewProps {
-  riskScenario: {
+  riskScenario: ScenarioFramingScenario & {
     id: string,
     organizationId: string,
     description: string | null,
@@ -32,7 +28,7 @@ interface RiskScenarioOverviewProps {
 
 export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> = ({ riskScenario }) => {
   const trpc = useTRPC();
-  const { topControlsToImprove, hasTopControls, isWhatIfStale, isMixturePending, isLoading: isLoadingControls, latestRun } = useScenarioControlRows({
+  const { isWhatIfStale } = useScenarioControlRows({
     riskScenarioId: riskScenario.id,
     organizationId: riskScenario.organizationId,
     attackOutcomeId: riskScenario.attackOutcome?.id ?? '',
@@ -55,53 +51,33 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
     { placeholderData: keepPreviousData },
   ));
 
-  const currentRun = noMappedAsset ? null : latestRun;
-  const techniqueCount = currentRun?.techniqueCount ?? null;
-  const coveredTechniqueCount = currentRun?.coveredTechniqueCount ?? null;
-
   return (
     <div className="flex flex-col gap-4">
       <ScenarioConfigurationAccordion items={missingDataItems} />
-      <AleDecompositionCard
-        timeline={timeline}
-        unavailable={noMappedAsset || timeline?.latest.length === 0}
-        pending={isPlaceholderData}
-        windowId={windowId}
-        onWindowChange={setWindowId}
-        notice={noMappedAsset ? undefined : (
-          <>
-            <HarvestLossYear riskScenarioId={riskScenario.id} />
-            <OutsideHarvestReachNotice riskScenarioId={riskScenario.id} />
-          </>
-        )}
-      />
-      {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
-      {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}
-      <DescriptionCard
-        description={riskScenario.description}
-        primaryAssets={riskScenario.primaryAssets}
-        attackOutcome={riskScenario.attackOutcome}
-        owner={riskScenario.owner}
-      />
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-        <MostActiveThreatsCard riskScenarioId={riskScenario.id} />
-        <TechniqueCoverageCard
-          pending={currentRun === undefined}
-          techniqueCount={techniqueCount}
-          coveredTechniqueCount={coveredTechniqueCount}
-          runDate={currentRun ? formatDateTime(currentRun.createdAt) : null}
-        />
+      <div className="@container">
+        <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+          <aside className="@4xl:w-[22.5rem] @4xl:shrink-0">
+            <ScenarioCard scenario={riskScenario} riskScopeName={scope?.name} />
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <AleDecompositionCard
+              timeline={timeline}
+              unavailable={noMappedAsset || timeline?.latest.length === 0}
+              pending={isPlaceholderData}
+              windowId={windowId}
+              onWindowChange={setWindowId}
+              notice={noMappedAsset ? undefined : (
+                <>
+                  <HarvestLossYear riskScenarioId={riskScenario.id} />
+                  <OutsideHarvestReachNotice riskScenarioId={riskScenario.id} />
+                </>
+              )}
+            />
+            {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
+            {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}
+          </div>
+        </div>
       </div>
-
-      <TopControlsCard
-        topControlsToImprove={topControlsToImprove}
-        isLoading={isLoadingControls}
-        hasWhatIfData={hasTopControls && !noMappedAsset}
-        isMixturePending={isMixturePending}
-      />
-
-      <FindingsSummaryCard riskScenarioId={riskScenario.id} />
     </div>
   );
 };

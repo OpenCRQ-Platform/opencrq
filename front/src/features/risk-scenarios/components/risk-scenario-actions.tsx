@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import type { RiskScenarioEditFocus } from './risk-scenario-edit-context';
 import { CardField, DrawerForm, DrawerFormActions, FormDrawer, MultiSelectField, NullableTextarea, OwnerSelect, useFormDrawerContext } from '../../../components/shared';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useTRPC } from '../../../lib';
@@ -38,8 +39,6 @@ interface RiskScenario {
   initialAccessTechniqueExternalId: string | null,
   scenarioProposals: ReadonlyArray<ScenarioProposal>,
 }
-
-export type RiskScenarioEditFocus = 'name' | 'primaryAssetIds';
 
 interface RiskScenarioActionsProps {
   riskScenario: RiskScenario,
