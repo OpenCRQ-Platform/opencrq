@@ -2,6 +2,7 @@ const DAY_MS = 86_400_000;
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
 const DAY_STEPS = [1, 2, 3, 7, 14];
 const MONTH_STEPS = [1, 2, 3, 6, 12];
+const YEAR_STEPS = [1, 2, 5, 10, 20, 50];
 /** Below this span the axis is marked by days, above it by month starts. */
 const DAY_TICKS_MAX_SPAN_MS = 62 * DAY_MS;
 
@@ -29,7 +30,8 @@ const utcMonthStart = (timestamp: number): Date => {
 
 /**
  * Ticks of a UTC time axis between `min` and `max`, at most `maxCount` of them: whole days on a
- * window of two months or less, month starts beyond it, the step widened until they fit.
+ * window of two months or less, month starts beyond it, the step widened until they fit, then
+ * round years when even a yearly month step does not.
  */
 export const timeTicks = (min: number, max: number, maxCount: number): Array<number> => {
   if (!(max > min) || maxCount < 1) {
@@ -51,8 +53,13 @@ export const timeTicks = (min: number, max: number, maxCount: number): Array<num
     }
     months.push(tick);
   }
-  const step = MONTH_STEPS.find((candidate) => Math.ceil(months.length / candidate) <= maxCount) ?? Math.ceil(months.length / maxCount);
-  return months.filter((_, index) => index % step === 0);
+  const step = MONTH_STEPS.find((candidate) => Math.ceil(months.length / candidate) <= maxCount);
+  if (step !== undefined) {
+    return months.filter((_, index) => index % step === 0);
+  }
+  const januaries = months.filter((tick) => new Date(tick).getUTCMonth() === 0);
+  const yearStep = YEAR_STEPS.find((candidate) => Math.ceil(januaries.length / candidate) <= maxCount) ?? Math.ceil(januaries.length / maxCount);
+  return januaries.filter((tick) => new Date(tick).getUTCFullYear() % yearStep === 0);
 };
 
 /** A UTC timestamp written in `locale`, so the axis names its months in the application language. */

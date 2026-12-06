@@ -1188,6 +1188,9 @@ msgstr "{names} are not measured: their figures come from every country."
 msgid "{names} is not measured: its figure comes from every country."
 msgstr "{names} is not measured: its figure comes from every country."
 
+msgid "{never} of the worlds: never, or after {lastYear}"
+msgstr "{never} of the worlds: never, or after {lastYear}"
+
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 
@@ -1271,11 +1274,11 @@ msgstr "{pendingCount, plural, one {Show pending changes · #} other {Show pendi
 msgid "{percent}%"
 msgstr "{percent}%"
 
-msgid "{percent}% of the worlds"
-msgstr "{percent}% of the worlds"
-
 msgid "{percent}% ready"
 msgstr "{percent}% ready"
+
+msgid "{point} ({pessimistic} to {optimistic})"
+msgstr "{point} ({pessimistic} to {optimistic})"
 
 #. js-lingui-explicit-id
 msgid "{points} pts"
@@ -2195,6 +2198,18 @@ msgstr "About {cardLabel}"
 #. js-lingui-explicit-id
 msgid "About {lossDriverName}"
 msgstr "About {lossDriverName}"
+
+msgid "About {worlds} simulated worlds in 10 see the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "About {worlds} simulated worlds in 10 see the quantum computer arrive before {year}, the end of the data's sensitivity."
+
+msgid "About {worlds} simulated worlds in 10 see the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "About {worlds} simulated worlds in 10 see the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+
+msgid "About 1 simulated world in {worlds} sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "About 1 simulated world in {worlds} sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+
+msgid "About 1 simulated world in {worlds} sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "About 1 simulated world in {worlds} sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
 
 msgid "About attested levels"
 msgstr "About attested levels"
@@ -4709,6 +4724,12 @@ msgstr "CTEM Command Center"
 msgid "Ctrl or Cmd and the wheel zoom the graph"
 msgstr "Ctrl or Cmd and the wheel zoom the graph"
 
+msgid "Cumulative arrival curve of a quantum computer from {firstYear} to {lastYear}"
+msgstr "Cumulative arrival curve of a quantum computer from {firstYear} to {lastYear}"
+
+msgid "Cumulative arrival curve of a quantum computer from {firstYear} to {lastYear}, read at {point} in {atYear}"
+msgstr "Cumulative arrival curve of a quantum computer from {firstYear} to {lastYear}, read at {point} in {atYear}"
+
 msgid "Curated claim"
 msgstr "Curated claim"
 
@@ -5432,8 +5453,8 @@ msgstr "Each score is the share of the latest OpenAEV results that held, out of 
 msgid "Each upgrade is simulated across this outcome's scenarios. Controls that remove the most annual loss appear first."
 msgstr "Each upgrade is simulated across this outcome's scenarios. Controls that remove the most annual loss appear first."
 
-msgid "Each world draws the year such a computer arrives from public expert surveys, never in some worlds. A world whose arrival comes before the harvest year plus the lifetime counts."
-msgstr "Each world draws the year such a computer arrives from public expert surveys, never in some worlds. A world whose arrival comes before the harvest year plus the lifetime counts."
+msgid "Each world draws the year such a computer arrives from the survey cited on this card: {respondents} experts give the probability of an arrival within {horizons} years, and the curve is the middle of their pessimistic and optimistic readings. Between two of those timeframes the curve is a straight line, a choice made by OpenCRQ, not by the report. Past the last one, no arrival comes. A world whose arrival comes before the harvest year plus the lifetime counts."
+msgstr "Each world draws the year such a computer arrives from the survey cited on this card: {respondents} experts give the probability of an arrival within {horizons} years, and the curve is the middle of their pessimistic and optimistic readings. Between two of those timeframes the curve is a straight line, a choice made by OpenCRQ, not by the report. Past the last one, no arrival comes. A world whose arrival comes before the harvest year plus the lifetime counts."
 
 msgid "Earlier run"
 msgstr "Earlier run"
@@ -5596,6 +5617,15 @@ msgstr "Enabled: links matching assets now and at every sync"
 
 msgid "End of life"
 msgstr "End of life"
+
+msgid "End of sensitivity"
+msgstr "End of sensitivity"
+
+msgid "End of sensitivity: {endYear}"
+msgstr "End of sensitivity: {endYear}"
+
+msgid "End of sensitivity: {endYear}, past the survey"
+msgstr "End of sensitivity: {endYear}, past the survey"
 
 msgid "End of the date window"
 msgstr "End of the date window"
@@ -6460,6 +6490,9 @@ msgstr "from {previous}"
 msgid "from the employee count"
 msgstr "from the employee count"
 
+msgid "From the most pessimistic to the most optimistic reading of the experts"
+msgstr "From the most pessimistic to the most optimistic reading of the experts"
+
 msgid "from the revenue band"
 msgstr "from the revenue band"
 
@@ -6666,6 +6699,9 @@ msgstr "Hacktivist"
 
 msgid "Hands out network addresses to devices"
 msgstr "Hands out network addresses to devices"
+
+msgid "Harvest year"
+msgstr "Harvest year"
 
 msgid "Has evidence"
 msgstr "Has evidence"
@@ -8324,6 +8360,12 @@ msgstr "Most Likely must be ≥ Min"
 msgid "Most likely value"
 msgstr "Most likely value"
 
+msgid "Most optimistic reading"
+msgstr "Most optimistic reading"
+
+msgid "Most pessimistic reading"
+msgstr "Most pessimistic reading"
+
 msgid "Mostly deferred"
 msgstr "Mostly deferred"
 
@@ -8402,6 +8444,12 @@ msgstr "Nature"
 
 msgid "NDR"
 msgstr "NDR"
+
+msgid "Nearly every simulated world sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "Nearly every simulated world sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+
+msgid "Nearly every simulated world sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "Nearly every simulated world sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
 
 msgid "Needs {missingInputs}"
 msgstr "Needs {missingInputs}"
@@ -9138,6 +9186,12 @@ msgstr "No sign of life for {seconds} s"
 
 msgid "No simulated scenario carries an annual loss exposure yet."
 msgstr "No simulated scenario carries an annual loss exposure yet."
+
+msgid "No simulated world sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "No simulated world sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+
+msgid "No simulated world sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "No simulated world sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
 
 msgid "No simulation has been run yet. Click \"Run Simulation\" to compute CRQ indicators."
 msgstr "No simulation has been run yet. Click \"Run Simulation\" to compute CRQ indicators."
@@ -10772,6 +10826,9 @@ msgstr "Probability of exceeding at the fiscal year end"
 msgid "Probability of exceeding today"
 msgstr "Probability of exceeding today"
 
+msgid "Probability that a quantum computer breaks RSA-2048 in under 24 hours, year after year"
+msgstr "Probability that a quantum computer breaks RSA-2048 in under 24 hours, year after year"
+
 msgid "Probability that the year's loss exceeds each amount"
 msgstr "Probability that the year's loss exceeds each amount"
 
@@ -10934,6 +10991,9 @@ msgstr "Range"
 msgctxt "a number of assets between two bounds"
 msgid "Range"
 msgstr "Range"
+
+msgid "Range at the end of sensitivity"
+msgstr "Range at the end of sensitivity"
 
 msgid "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
 msgstr "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
@@ -11482,6 +11542,9 @@ msgstr "Resync with connector"
 
 msgid "Resync with connectors"
 msgstr "Resync with connectors"
+
+msgid "Retained estimate"
+msgstr "Retained estimate"
 
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Retrieval pipeline that feeds documents to an LLM"
@@ -12842,6 +12905,9 @@ msgstr "Source finding ID"
 msgid "Source inject ID"
 msgstr "Source inject ID"
 
+msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
+msgstr "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
+
 msgid "Source: All sources"
 msgstr "Source: All sources"
 
@@ -14192,6 +14258,12 @@ msgstr "The security criteria of the primary asset the supporting asset takes on
 
 msgid "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
 msgstr "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
+
+msgid "The sensitivity lifetime changed since the last run (now {yearsToday} years): run a CRQ simulation to update this probability."
+msgstr "The sensitivity lifetime changed since the last run (now {yearsToday} years): run a CRQ simulation to update this probability."
+
+msgid "The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability."
+msgstr "The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability."
 
 msgid "The server has internal issues."
 msgstr "The server has internal issues."
