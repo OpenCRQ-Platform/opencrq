@@ -897,26 +897,6 @@ describe('Risk Scenarios Service', () => {
       expect(await assetNames(true)).toEqual(['Zèbre', 'eden', 'école', 'Ecole', 'abc']);
     });
 
-    it('should sum the applicable findings by CVSS severity and put the known exploited first', async () => {
-      const paId = await createPrimaryAsset('PA Summary');
-      const saId = await createSupportingAsset('SA Summary');
-      await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId: saId, primaryAssetId: paId }]);
-      await attachEvidence(saId, await insertCve('CVE-2024-1001', { cvss: 9.8 }));
-      await attachEvidence(saId, await insertCve('CVE-2024-1002', { cvss: 5.0, kev: true }));
-      await attachEvidence(saId, await insertCve('CVE-2024-1003'));
-      const dismissed = await attachEvidence(saId, await insertCve('CVE-2024-1004', { cvss: 7.5 }));
-      await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
-        evidenceId: dismissed, dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminUserId,
-      });
-
-      const scenarioId = await createScenario([paId]);
-      await recomputePrimaryAssetReach(services, adminTenantId);
-      const { counts, top } = await services.withOrigin(adminOrigin).riskScenarios.getFindingsSummaryForRiskScenario(scenarioId, 2);
-
-      expect(counts).toEqual({ critical: 1, high: 0, medium: 1, low: 0, none: 0, unscored: 1, kev: 1, dismissed: 1, total: 4 });
-      expect(top.map((row) => row.cveId)).toEqual(['CVE-2024-1002', 'CVE-2024-1001']);
-    });
-
     it('should not return findings for another tenant scenario', async () => {
       const paId = await createPrimaryAsset('PA Isolated');
       const saId = await createSupportingAsset('SA Isolated');

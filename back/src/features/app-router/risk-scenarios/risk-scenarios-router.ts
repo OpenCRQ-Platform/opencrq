@@ -493,20 +493,6 @@ const ScenarioFindingsSummarySchema = z.object({
   unfiltered: z.number().int(),
 });
 
-const ScenarioFindingSeveritiesSchema = z.object({
-  critical: z.number().int(),
-  high: z.number().int(),
-  medium: z.number().int(),
-  low: z.number().int(),
-  none: z.number().int(),
-  unscored: z.number().int(),
-  kev: z.number().int(),
-  dismissed: z.number().int(),
-  total: z.number().int(),
-});
-
-const TOP_FINDINGS_CAP = 20;
-
 /**
  * Harvest now, decrypt later: a data sensitivity lifetime and a decryption horizon, in years. Set
  * together (both numbers) or cleared together (both null); the database refuses one without the other.
@@ -840,13 +826,5 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
         mixturePending: source.mixturePending,
         withLevers: levers !== null,
       };
-    }),
-  getFindingsSummaryForRiskScenario: procedure
-    .input(z.object({ riskScenarioId: z.uuid(), topLimit: z.number().int().min(1).max(TOP_FINDINGS_CAP).default(5) }))
-    .output(z.object({ counts: ScenarioFindingSeveritiesSchema, top: z.array(RiskScenarioFindingSchema) }))
-    .query(async ({ input, ctx: { services, origin } }) => {
-      const scoped = services.withOrigin(origin);
-      const { counts, top } = await scoped.riskScenarios.getFindingsSummaryForRiskScenario(input.riskScenarioId, input.topLimit);
-      return { counts, top: await withScoreAndThreats(scoped, input.riskScenarioId, top) };
     }),
 });

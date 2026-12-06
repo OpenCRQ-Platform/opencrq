@@ -216,12 +216,4 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
     expect(res.json.result.data).toMatchObject({ items: [], total: 0 });
   });
 
-  it('should name the threats exploiting the findings the overview puts first', async () => {
-    const res = await client.query('riskScenarios.getFindingsSummaryForRiskScenario', { riskScenarioId }, { tenantId });
-
-    expect(res.status).toBe(200);
-    expect(res.json.result.data.counts.total).toBe(1);
-    expect(res.json.result.data.top[0].exploitedBy.map((threat: { name: string }) => threat.name))
-      .toEqual(['Focused Actor', 'Broad Actor']);
-  });
 });

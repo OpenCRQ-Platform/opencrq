@@ -28,7 +28,7 @@ import { computeAssetImpacts, shareOfAttackTransmitted, wholePercent } from './i
 import { placeFindingRows } from './finding-ways-in';
 import { computeScenarioReadiness } from './readiness';
 import { riskScenariosRepository } from './repository';
-import { NO_SCENARIO_FINDING_SEVERITIES, NO_SCENARIO_FINDINGS } from './scenario-findings';
+import { NO_SCENARIO_FINDINGS } from './scenario-findings';
 import { assertProposedEntry, entryChanged, entryPathColumns } from './scenario-entry';
 
 type Repo = InferRepository<typeof riskScenariosRepository>;
@@ -783,21 +783,6 @@ export const riskScenariosService = defineService(
       repo.reachesThirdPartyAsset(primaryAssetIds),
     ]);
     return { items: await describeFindingRows(repo, scenario.primaryAssets, rows), summary, reachesThirdPartyAsset };
-  },
-
-  /** The applicable findings by CVSS severity, the ones set aside, and the `topLimit` to look at first. */
-  getFindingsSummaryForRiskScenario: async ({ repo }, riskScenarioId: string, topLimit: number) => {
-    const scenario = await repo.findRiskScenarioById(riskScenarioId);
-    if (!scenario || scenario.primaryAssets.length === 0) {
-      return { counts: NO_SCENARIO_FINDING_SEVERITIES, top: [] };
-    }
-    const primaryAssetIds = scenario.primaryAssets.map((asset) => asset.id);
-    const [counts, top] = await Promise.all([
-      repo.countScenarioFindingSeverities(primaryAssetIds),
-      repo.findTopScenarioFindings(primaryAssetIds, topLimit),
-    ]);
-    const described = await describeFindingRows(repo, scenario.primaryAssets, top.map((row) => ({ ...row, assetCategoryId: null })));
-    return { counts, top: described };
   },
 
   findRiskScenariosByAttackOutcomeIds: async ({ repo }, attackOutcomeIds: Array<string>, organizationId?: string) =>

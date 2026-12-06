@@ -286,7 +286,7 @@ const NoPrimaryAssetCard: FunctionComponent = () => {
         <Trans>This scenario targets no primary asset</Trans>
       </Text>
       {openEdit && (
-        <Button priority="secondary" onClick={openEdit}>
+        <Button priority="secondary" onClick={() => openEdit('primaryAssetIds')}>
           <Trans>Target a primary asset</Trans>
         </Button>
       )}

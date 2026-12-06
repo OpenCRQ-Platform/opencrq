@@ -7,7 +7,7 @@ import { namedRungsOf } from '../controls/capability/utils/named-rungs-utils';
 import { isControlDeployed } from './risk-scenario-utils';
 import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
-export type { TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
+export type { WhatIfEntry } from './scenario-control-rows-utils';
 
 export interface ControlRow {
   id: string,
