@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import type { MisconfigurationKind } from '../supporting-assets/constants';
+import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { integrationSettings } from '../integration-settings/schema';
 import { MISCONFIGURATION_KIND_VALUES } from '../supporting-assets/constants';
 import { supportingAssets } from '../supporting-assets/schema';

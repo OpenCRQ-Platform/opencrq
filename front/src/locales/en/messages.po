@@ -2532,6 +2532,10 @@ msgstr "Alive {seconds} s ago"
 msgid "All"
 msgstr "All"
 
+msgctxt "control asset verdict filter"
+msgid "All"
+msgstr "All"
+
 msgid "All assessment statuses"
 msgstr "All assessment statuses"
 
@@ -3080,6 +3084,9 @@ msgstr "Asset"
 msgid "Asset detail"
 msgstr "Asset detail"
 
+msgid "Asset in OpenAEV"
+msgstr "Asset in OpenAEV"
+
 msgid "Asset linked to the scenario's data."
 msgstr "Asset linked to the scenario's data."
 
@@ -3095,6 +3102,10 @@ msgstr "Asset type"
 msgid "Asset unavailable"
 msgstr "Asset unavailable"
 
+msgid "Assets"
+msgstr "Assets"
+
+msgctxt "control tab"
 msgid "Assets"
 msgstr "Assets"
 
@@ -3751,6 +3762,9 @@ msgstr "Carried over from the control the catalogue split into layers."
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Carried over when the catalogue moved this layer under another control."
+
+msgid "Carries the data of"
+msgstr "Carries the data of"
 
 msgid "Carries the data, exposure unknown"
 msgstr "Carries the data, exposure unknown"
@@ -5922,6 +5936,10 @@ msgstr "Expected loss event frequency over the selected window"
 msgid "Expired"
 msgstr "Expired"
 
+msgctxt "control asset verdict"
+msgid "Expired"
+msgstr "Expired"
+
 msgid "Expires"
 msgstr "Expires"
 
@@ -6038,6 +6056,10 @@ msgid "Failed"
 msgstr "Failed"
 
 msgctxt "assets whose post-quantum TLS check failed"
+msgid "Failed"
+msgstr "Failed"
+
+msgctxt "control asset verdict"
 msgid "Failed"
 msgstr "Failed"
 
@@ -6176,6 +6198,9 @@ msgstr "Filter by technique"
 
 msgid "Filter by type"
 msgstr "Filter by type"
+
+msgid "Filter by verdict"
+msgstr "Filter by verdict"
 
 msgid "Filter detection by result"
 msgstr "Filter detection by result"
@@ -8236,6 +8261,9 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Misconfiguration"
 
+msgid "Misconfigurations"
+msgstr "Misconfigurations"
+
 msgctxt "XTM One CTEM case state"
 msgid "Mitigated, watched"
 msgstr "Mitigated, watched"
@@ -9004,6 +9032,9 @@ msgstr "No one found"
 msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 msgstr "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 
+msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+msgstr "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
 
@@ -9593,6 +9624,9 @@ msgstr "Not recognized"
 msgid "Not recommended for this scenario"
 msgstr "Not recommended for this scenario"
 
+msgid "Not recorded for this run"
+msgstr "Not recorded for this run"
+
 msgid "Not running"
 msgstr "Not running"
 
@@ -9821,6 +9855,9 @@ msgstr "One shade per subcategory, the most frequent first"
 msgid "One-off cost"
 msgstr "One-off cost"
 
+msgid "One-off test"
+msgstr "One-off test"
+
 msgid "One-year return"
 msgstr "One-year return"
 
@@ -9853,6 +9890,9 @@ msgstr "Open {cveId} in OpenCTI"
 #. js-lingui-explicit-id
 msgid "Open {label} findings at the end of each month"
 msgstr "Open {label} findings at the end of each month"
+
+msgid "Open {name} in OpenAEV"
+msgstr "Open {name} in OpenAEV"
 
 msgid "Open {primaryAssetName}"
 msgstr "Open {primaryAssetName}"
@@ -9931,11 +9971,17 @@ msgstr "Open the control"
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
 
+msgid "Open the endpoint in OpenAEV"
+msgstr "Open the endpoint in OpenAEV"
+
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
 
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
+
+msgid "Open the test of {label} in OpenAEV"
+msgstr "Open the test of {label} in OpenAEV"
 
 msgid "Open the threat page"
 msgstr "Open the threat page"
@@ -9995,6 +10041,9 @@ msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, at least
 
 msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
 msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
+
+msgid "OpenAEV simulation"
+msgstr "OpenAEV simulation"
 
 msgid "OpenAEV test id: {testId}"
 msgstr "OpenAEV test id: {testId}"
@@ -10397,6 +10446,10 @@ msgid "Passed"
 msgstr "Passed"
 
 msgctxt "assets whose post-quantum TLS check passed"
+msgid "Passed"
+msgstr "Passed"
+
+msgctxt "control asset verdict"
 msgid "Passed"
 msgstr "Passed"
 
@@ -13237,6 +13290,9 @@ msgstr "Supporting"
 msgid "Supporting {named}"
 msgstr "Supporting {named}"
 
+msgid "Supporting asset"
+msgstr "Supporting asset"
+
 msgid "Supporting Asset"
 msgstr "Supporting Asset"
 
@@ -13530,6 +13586,9 @@ msgstr "Tested"
 msgid "Tested assets"
 msgstr "Tested assets"
 
+msgid "Tested by"
+msgstr "Tested by"
+
 msgid "tested here"
 msgstr "tested here"
 
@@ -13620,6 +13679,9 @@ msgstr "The assets carrying the most, and the most serious, open findings."
 
 msgid "The assets of the scope per category, largest first, each bar cut into its subcategories."
 msgstr "The assets of the scope per category, largest first, each bar cut into its subcategories."
+
+msgid "The assets of this control could not be read. Reload the page to try again."
+msgstr "The assets of this control could not be read. Reload the page to try again."
 
 msgid "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 msgstr "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
@@ -14862,6 +14924,9 @@ msgstr "This user has been deleted or is no longer accessible."
 msgid "This vector"
 msgstr "This vector"
 
+msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+msgstr "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+
 msgid "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 msgstr "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 
@@ -15413,6 +15478,10 @@ msgstr "Unscored"
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
 
+msgid "Untested"
+msgstr "Untested"
+
+msgctxt "control asset verdict"
 msgid "Untested"
 msgstr "Untested"
 
@@ -16078,6 +16147,9 @@ msgstr "Why this move has no figure"
 
 msgid "Why this step?"
 msgstr "Why this step?"
+
+msgid "Why this verdict expired"
+msgstr "Why this verdict expired"
 
 msgid "Wildcard (* and ?)"
 msgstr "Wildcard (* and ?)"
