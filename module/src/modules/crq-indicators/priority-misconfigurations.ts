@@ -60,7 +60,11 @@ const passesRank = (gain: FixAssetGain): number => {
       return 2;
     case 'not-measured':
       return 1;
-    default:
+    case 'amount':
+    case 'zero':
+    case 'none-failing':
+    case 'no-ale':
+    case 'not-computed':
       return 0;
   }
 };

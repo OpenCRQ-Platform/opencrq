@@ -177,7 +177,11 @@ const sharedLineOf = (rows: ReadonlyArray<FixAssetScenarioRow>): string | null =
       return NO_RULE_LINE();
     case 'not-measured':
       return notMeasuredLine(first.controlName ?? '');
-    default:
+    case 'amount':
+    case 'zero':
+    case 'none-failing':
+    case 'no-ale':
+    case 'not-computed':
       return null;
   }
 };
