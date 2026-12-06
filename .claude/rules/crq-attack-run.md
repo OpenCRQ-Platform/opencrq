@@ -825,6 +825,22 @@ at 0 reads the declaration exactly, and a control at no coverage stays absent. T
 training's back-out reads the audited delivery efficacy too, so the declared simulation rate still
 comes back at the declared posture.
 
+**A misconfiguration counts against a control through a rule.** A `misconfiguration` measurement
+rule (`control-points` module) says that one kind a source reports (`tls-pqc` today) counts against
+one control or layer; every tenant gets five enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`): no
+hybrid key exchange against `TLS-PQC`, legacy protocol and no TLS 1.3 against `TLS`, CA on P-256 and
+key below the transition floor against `PKI`. A failed handshake has none and reads as untested, as a
+port not checked does, and a kind no rule names moves no figure. For the measured layer the rules
+decide the verdict at sync (`tlsPqcVerdictOf`): failed on a counted kind, so a rule change reaches the
+verdicts of the runs read after it. For any other control, the run counts the estate's assets of the
+families the control protects carrying an applicable misconfiguration of a counted kind
+(`findMisconfiguredAssetCounts`, `withMisconfigurations`), and reads them as that many failed tests
+over all the estate's assets of those families, `misconfigured = { rate: 0, n, N }`: the same ceiling
+as a tested technique, `D x (1 - n / N)`, applied on every technique and function the control acts
+on, on its phishing stage and on its decrypt-later links, the weaker of the two where a technique's
+own result also speaks (`auditedEfficacy`). It enters the input fingerprint; with none, every
+product reads the declaration to the bit.
+
 **A measured control reads its coverage on the scenario's own assets.** For the post-quantum key
 exchange layer (`TLS-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary

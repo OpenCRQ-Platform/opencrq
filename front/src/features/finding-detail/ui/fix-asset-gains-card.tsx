@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import type { MisconfigurationCheck } from '@app/module/client';
+import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -45,14 +45,23 @@ const shareCaption = (gain: { failingAssets: number, mean: number }, controlName
 
 const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.`;
 
+const NO_RULE_LINE = (): string => t`No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure.`;
+
+const notMeasuredLine = (controlName: string): string =>
+  t`This misconfiguration counts against ${controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset.`;
+
 const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
   const { gain, controlName, thirdParty, aleMean: baselineAle, olderThanHeadline, computedAt } = row;
   const computedOn = computedAt === null ? null : formatDateTime(computedAt);
   switch (gain.state) {
     case 'asset-passes':
       return <Text variant="content-caption" className="text-default-secondary">{ASSET_PASSES_LINE()}</Text>;
+    case 'no-rule':
+      return <Text variant="content-caption" className="text-default-secondary">{NO_RULE_LINE()}</Text>;
+    case 'not-measured':
+      return <Text variant="content-caption" className="text-default-secondary">{notMeasuredLine(controlName ?? '')}</Text>;
     case 'amount': {
-      const share = shareCaption(gain, controlName, thirdParty);
+      const share = shareCaption(gain, controlName ?? '', thirdParty);
       return (
         <div className="flex min-w-0 flex-col items-start">
           <AleReductionFigure
@@ -143,7 +152,7 @@ const scenarioColumns = (withGain: boolean): Array<ColumnDefWithOptionsHeader<Fi
 
 const FixAssetGainsInfoTooltip: FunctionComponent = () => (
   <InfoTooltip label={t`How these gains are computed`} side="bottom">
-    <span><Trans>This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset.</Trans></span>
+    <span><Trans>This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset.</Trans></span>
     <span><Trans>The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries.</Trans></span>
     <span><Trans>A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever.</Trans></span>
   </InfoTooltip>
@@ -152,13 +161,36 @@ const FixAssetGainsInfoTooltip: FunctionComponent = () => (
 interface FixAssetGainsCardProps {
   supportingAssetId: string,
   checkName: MisconfigurationCheck,
+  kind: MisconfigurationKind,
 }
 
+/** The line above the scenarios when every row says the same thing and the gain column has nothing to add, null otherwise. */
+const sharedLineOf = (rows: ReadonlyArray<FixAssetScenarioRow>): string | null => {
+  const first = rows.at(0);
+  if (first === undefined || rows.some((row) => row.gain.state !== first.gain.state)) {
+    return null;
+  }
+  switch (first.gain.state) {
+    case 'asset-passes':
+      return ASSET_PASSES_LINE();
+    case 'no-rule':
+      return NO_RULE_LINE();
+    case 'not-measured':
+      return notMeasuredLine(first.controlName ?? '');
+    case 'amount':
+    case 'zero':
+    case 'none-failing':
+    case 'no-ale':
+    case 'not-computed':
+      return null;
+  }
+};
+
 /** What fixing a misconfiguration is worth in each harvest now, decrypt later scenario whose data its asset carries. */
-export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ supportingAssetId, checkName }) => {
+export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ supportingAssetId, checkName, kind }) => {
   const trpc = useTRPC();
-  const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getFixAssetGains.queryOptions({ supportingAssetId, checkName }));
-  const assetPasses = data !== undefined && data.length > 0 && data.every((row) => row.gain.state === 'asset-passes');
+  const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getFixAssetGains.queryOptions({ supportingAssetId, checkName, kind }));
+  const sharedLine = data === undefined ? null : sharedLineOf(data);
 
   return (
     <SectionCard title={t`What fixing it is worth`} headerAction={<FixAssetGainsInfoTooltip />}>
@@ -175,14 +207,12 @@ export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ s
       ) : (
         <div className="flex flex-col gap-2">
           <Text variant="content-compact">
-            {assetPasses
-              ? ASSET_PASSES_LINE()
-              : <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>}
+            {sharedLine ?? <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>}
           </Text>
           <TooltipHintProvider>
             <DataPageLayout
               data={data}
-              columns={scenarioColumns(!assetPasses)}
+              columns={scenarioColumns(sharedLine === null)}
               storageKey="fix-asset-gains"
               enableSorting={false}
               hideToolbar

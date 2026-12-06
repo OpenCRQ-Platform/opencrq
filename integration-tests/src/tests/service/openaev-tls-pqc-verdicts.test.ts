@@ -240,7 +240,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
     expect(await latest(portalId)).toMatchObject({ verdict: 'skipped', source: 'trace' });
   });
 
-  it('fails an asset on a key exchange defect even when its trace says it was not tested', async () => {
+  it('fails an asset with no hybrid key exchange even when its trace says it was not tested, and reads a failed handshake as untested', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal', 'oaev-backoffice'] }, [
       finding(['oaev-portal']),
       finding(['oaev-backoffice'], HANDSHAKE_FAILED),
@@ -250,7 +250,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
     })]));
 
     expect(await latest(portalId)).toMatchObject({ verdict: 'failed', source: 'trace' });
-    expect(await latest(backofficeId)).toMatchObject({ verdict: 'failed', source: 'trace' });
+    expect(await latest(backofficeId)).toMatchObject({ verdict: 'skipped', source: 'trace' });
   });
 
   it('skips an asset its trace says was checked when a port of it was not, never reading it protected', async () => {

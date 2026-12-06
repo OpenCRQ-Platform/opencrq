@@ -3,12 +3,14 @@ import { uuidv7 } from 'uuidv7';
 import type { InferRepository } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
+import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MisconfigurationRuleTarget } from './misconfiguration-rules';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { firstRuleByNamePerPair } from '../asset-dependencies/rule-matching';
 import { isMeasurableCapability } from './constants';
-import { CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
+import { CapabilityNotFoundError, CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
 import { controlPointsRepository } from './repository';
 
 type Repo = InferRepository<typeof controlPointsRepository>;
@@ -23,7 +25,17 @@ export interface MeasurementRuleInput {
   injectorType: string | null,
 }
 
+/** A misconfiguration rule: one kind its source reports counts against the control or layer. */
+export interface MisconfigurationRuleInput {
+  name: string,
+  capabilityId: string,
+  enabled: boolean,
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+}
+
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
+const MISCONFIGURATION_RULE_UNIQUE = 'measurement_rules_misconfiguration_idx';
 
 const pairOf = (controlPointId: string, capabilityId: string) => `${controlPointId}:${capabilityId}`;
 
@@ -67,6 +79,16 @@ const checkRuleInput = async (repo: Repo, input: MeasurementRuleInput): Promise<
   return conditions;
 };
 
+/** Any control or layer: a misconfiguration lowers what is declared, so no injector has to read it. */
+const checkMisconfigurationRuleInput = async (repo: Repo, input: MisconfigurationRuleInput): Promise<void> => {
+  if (input.name.trim() === '') {
+    throw new MeasurementRuleRefusedError('A rule needs a name');
+  }
+  if ((await repo.findCapabilityExternalId(input.capabilityId)) === null) {
+    throw new CapabilityNotFoundError(input.capabilityId);
+  }
+};
+
 const writeRule = async <T>(write: () => Promise<T>): Promise<T> => {
   try {
     return await write();
@@ -74,8 +96,23 @@ const writeRule = async <T>(write: () => Promise<T>): Promise<T> => {
     if (isUniqueViolationOf(error, MEASUREMENT_RULE_NAME_UNIQUE)) {
       throw new MeasurementRuleRefusedError('A rule with this name already exists');
     }
+    if (isUniqueViolationOf(error, MISCONFIGURATION_RULE_UNIQUE)) {
+      throw new MeasurementRuleRefusedError('A rule already counts this misconfiguration against this control');
+    }
     throw error;
   }
+};
+
+/** The rule, refused when it is of another type than the write expects. */
+const ruleOfType = async (repo: Repo, id: string, type: MeasurementRuleRow['type']) => {
+  const rule = await repo.findMeasurementRule(id);
+  if (rule === null) {
+    throw new MeasurementRuleNotFoundError(id);
+  }
+  if (rule.type !== type) {
+    throw new MeasurementRuleRefusedError('A rule keeps its type');
+  }
+  return rule;
 };
 
 /**
@@ -183,6 +220,13 @@ export const controlPointsService = defineService(
   /** The tenant's measurement rules, by name, the order in which the first matching one wins. */
   listMeasurementRules: async ({ repo }): Promise<Array<MeasurementRuleRow>> => repo.listMeasurementRules(),
 
+  /** The enabled misconfiguration rules: which kind of which source counts against which control or layer. */
+  listMisconfigurationRuleTargets: async ({ repo }): Promise<Array<MisconfigurationRuleTarget>> =>
+    (await repo.listMeasurementRules()).flatMap((rule) => (rule.enabled && rule.type === 'misconfiguration'
+      && rule.misconfigurationCheck !== null && rule.misconfigurationKind !== null
+      ? [{ check: rule.misconfigurationCheck, kind: rule.misconfigurationKind, capabilityId: rule.capabilityId, capabilityExternalId: rule.capabilityExternalId }]
+      : [])),
+
   // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
   createMeasurementRule: async ({ atomic, eventOrigin }, input: MeasurementRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
@@ -201,10 +245,7 @@ export const controlPointsService = defineService(
   updateMeasurementRule: async ({ atomic, eventOrigin }, id: string, input: MeasurementRuleInput): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
-      const rule = await repo.findMeasurementRule(id);
-      if (rule === null) {
-        throw new MeasurementRuleNotFoundError(id);
-      }
+      const rule = await ruleOfType(repo, id, 'openaev_scenario');
       if (rule.isDefault) {
         await repo.updateMeasurementRule(id, { enabled: input.enabled });
       } else {
@@ -215,7 +256,52 @@ export const controlPointsService = defineService(
     });
   },
 
-  /** The attachments a rule made go with it; the default rule is never removed. */
+  /**
+   * A kind its source reports counts against the control or layer from the next reading on: a
+   * measured layer's verdicts from the next sync, any other control's tested efficacy from the next
+   * run of each scenario.
+   */
+  // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
+  createMisconfigurationRule: async ({ atomic, eventOrigin }, input: MisconfigurationRuleInput): Promise<{ id: string }> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const id = uuidv7();
+    return atomic(async ({ repo }) => {
+      await checkMisconfigurationRuleInput(repo, input);
+      await writeRule(() => repo.insertMeasurementRule({
+        id,
+        tenantId,
+        name: input.name.trim(),
+        type: 'misconfiguration',
+        capabilityId: input.capabilityId,
+        enabled: input.enabled,
+        misconfigurationCheck: input.check,
+        misconfigurationKind: input.kind,
+      }));
+      return { id };
+    });
+  },
+
+  /** A default rule keeps its name, kind and target; only whether it is enabled changes. */
+  // eslint-disable-next-line app/no-unused-service-method -- the measurement rules router comes with their settings screen
+  updateMisconfigurationRule: async ({ atomic }, id: string, input: MisconfigurationRuleInput): Promise<void> => {
+    await atomic(async ({ repo }) => {
+      const rule = await ruleOfType(repo, id, 'misconfiguration');
+      if (rule.isDefault) {
+        await repo.updateMeasurementRule(id, { enabled: input.enabled });
+        return;
+      }
+      await checkMisconfigurationRuleInput(repo, input);
+      await writeRule(() => repo.updateMeasurementRule(id, {
+        name: input.name.trim(),
+        capabilityId: input.capabilityId,
+        enabled: input.enabled,
+        misconfigurationCheck: input.check,
+        misconfigurationKind: input.kind,
+      }));
+    });
+  },
+
+  /** The attachments a rule made go with it; the default rules are never removed. */
   deleteMeasurementRules: async ({ atomic, eventOrigin }, ids: ReadonlyArray<string>): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
