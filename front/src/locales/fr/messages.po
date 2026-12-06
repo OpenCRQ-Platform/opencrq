@@ -12459,6 +12459,9 @@ msgstr "Sélectionne par {keys}, et ne nomme aucun type."
 msgid "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 msgstr "Envoyez-lui plutôt ce lien d'invitation : il lui permet de créer son compte XTM One, puis ouvre OpenCRQ."
 
+msgid "Sensitive forever"
+msgstr "Sensible pour toujours"
+
 msgid "Sensitive records"
 msgstr "Enregistrements sensibles"
 
