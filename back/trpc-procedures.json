@@ -3420,6 +3420,28 @@
       }
     },
     {
+      "path": "crqIndicators.getControlAssets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "capabilityId"
+        ]
+      }
+    },
+    {
       "path": "crqIndicators.getCrqSummaryForOutcome",
       "type": "query",
       "input": {
@@ -3673,23 +3695,6 @@
     },
     {
       "path": "crqIndicators.getScenarioOutsideHarvestReach",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getScenarioPriorityMisconfigurations",
       "type": "query",
       "input": {
         "type": "object",
@@ -9649,29 +9654,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500
-          }
-        },
-        "required": [
-          "riskScenarioId"
-        ]
-      }
-    },
-    {
-      "path": "riskScenarios.getFindingsSummaryForRiskScenario",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "riskScenarioId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "topLimit": {
-            "default": 5,
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20
           }
         },
         "required": [

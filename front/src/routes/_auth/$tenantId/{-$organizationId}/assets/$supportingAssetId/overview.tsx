@@ -132,7 +132,6 @@ const SupportingAssetOverviewPage = () => {
           lines={postureHistory}
           isError={postureHistoryFailed}
         />
-        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} history={tlsPqcVerdictHistory} openaevUrl={openaevUrl} />}
         <AssetPropertyCards properties={properties} manualProperties={supportingAsset.manualProperties} />
         {supportingAsset.relations.length > 0 && (
           <SectionCard title={t`Relations`}>
@@ -141,6 +140,12 @@ const SupportingAssetOverviewPage = () => {
         )}
         {sourcesBesidePosture && sourcesCard}
       </div>
+
+      {tlsPqcVerdict && (
+        <div className="lg:col-span-2">
+          <TlsPqcVerdictCard reading={tlsPqcVerdict} history={tlsPqcVerdictHistory} openaevUrl={openaevUrl} />
+        </div>
+      )}
     </div>
   );
 };

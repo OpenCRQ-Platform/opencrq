@@ -67,9 +67,12 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       supportingAssetId: openaevCheckVerdicts.supportingAssetId,
       verdict: openaevCheckVerdicts.verdict,
       source: openaevCheckVerdicts.source,
+      misconfigurationKinds: openaevCheckVerdicts.misconfigurationKinds,
     }).from(openaevCheckVerdicts).where(eq(openaevCheckVerdicts.tenantId, tenantId));
     const count = (predicate: (row: typeof verdicts[number]) => boolean) => verdicts.filter(predicate).length;
     expect(verdicts).toHaveLength(13);
+    expect(count((row) => row.misconfigurationKinds === null)).toBe(0);
+    expect(count((row) => row.verdict === 'failed' && (row.misconfigurationKinds ?? []).includes('no_hybrid_key_exchange'))).toBe(6);
     expect(new Set(verdicts.map((row) => row.supportingAssetId)).size).toBe(10);
     expect(count((row) => row.verdict === 'skipped')).toBe(1);
     expect(count((row) => row.source === 'deduction')).toBe(1);
@@ -156,7 +159,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(runs.every((run) => run.aleMean !== null && run.aleMean > 0)).toBe(true);
   });
 
-  it('should fill the levers, the retention what-if, the priority findings and the fix-this-asset gains', async () => {
+  it('should fill the levers, the retention what-if, the fix levers and the fix-this-asset gains', async () => {
     for (const riskScenarioId of HNDL_SCENARIO_IDS) {
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(riskScenarioId))!;
       // A scenario whose failing carriers are all a third party's endpoints prices only the third party's lever.
@@ -165,11 +168,10 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       const retention = (await scoped().crqIndicators.getScenarioRetentionWhatIf(riskScenarioId))!;
       expect(retention.levels.length).toBeGreaterThan(0);
     }
-    const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(RiskScenario_HndlCustomerData))!;
-    expect(priority.findings.length).toBeGreaterThanOrEqual(3);
-    expect(priority.findings.filter((finding) => finding.kind === 'no_hybrid_key_exchange').every((finding) => finding.gain.state === 'amount')).toBe(true);
-    expect(priority.findings.filter((finding) => finding.kind !== 'no_hybrid_key_exchange').every((finding) => finding.gain.state === 'not-measured')).toBe(true);
-    expect(priority.thirdParties).toEqual([expect.objectContaining({ thirdPartyId: ThirdParty_LedgerlineAnalytics, lever: expect.objectContaining({ state: 'amount' }) })]);
+    const fixes = (await scoped().crqIndicators.getScenarioFixLevers(RiskScenario_HndlCustomerData))!;
+    expect(fixes.filter((fix) => fix.thirdParty !== null)).toEqual([
+      expect.objectContaining({ thirdParty: expect.objectContaining({ id: ThirdParty_LedgerlineAnalytics }), lever: expect.objectContaining({ state: 'amount' }) }),
+    ]);
 
     const [gateway] = await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.name, 'Customer API Gateway'));
     const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' });

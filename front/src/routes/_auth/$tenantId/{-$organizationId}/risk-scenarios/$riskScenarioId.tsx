@@ -140,7 +140,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/risk-s
         }
       >
         <RouteTabs tabs={tabs} />
-        <RiskScenarioEditContext value={() => setEdit('primaryAssetIds')}>
+        <RiskScenarioEditContext value={setEdit}>
           <Outlet />
         </RiskScenarioEditContext>
       </DetailPageLayout>

@@ -249,10 +249,6 @@ msgstr "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
 
-#. placeholder {0}: control.measured.failingAssets
-msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
-msgstr "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
-
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
@@ -1075,9 +1071,6 @@ msgstr "{mirroredObjectCount} objects imported so far"
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} on {assetName}"
 
-msgid "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
-msgstr "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
-
 msgid "{missed, plural, one {# not detected} other {# not detected}}"
 msgstr "{missed, plural, one {# not detected} other {# not detected}}"
 
@@ -1549,9 +1542,6 @@ msgstr "{tests, plural, one {The declaration, {declared}, drops because OpenAEV 
 #. js-lingui-explicit-id
 msgid "{text}, name deduced from the asset's properties"
 msgstr "{text}, name deduced from the asset's properties"
-
-msgid "{thirdParties, plural, one {# third party has endpoints carrying it that fail the check.} other {# third parties have endpoints carrying it that fail the check.}}"
-msgstr "{thirdParties, plural, one {# third party has endpoints carrying it that fail the check.} other {# third parties have endpoints carrying it that fail the check.}}"
 
 msgid "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
 msgstr "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
@@ -2584,6 +2574,10 @@ msgstr "Alive {seconds} s ago"
 msgid "All"
 msgstr "All"
 
+msgctxt "control asset verdict filter"
+msgid "All"
+msgstr "All"
+
 msgid "All assessment statuses"
 msgstr "All assessment statuses"
 
@@ -3135,6 +3129,9 @@ msgstr "Asset"
 msgid "Asset detail"
 msgstr "Asset detail"
 
+msgid "Asset in OpenAEV"
+msgstr "Asset in OpenAEV"
+
 msgid "Asset linked to the scenario's data."
 msgstr "Asset linked to the scenario's data."
 
@@ -3150,6 +3147,10 @@ msgstr "Asset type"
 msgid "Asset unavailable"
 msgstr "Asset unavailable"
 
+msgid "Assets"
+msgstr "Assets"
+
+msgctxt "control tab"
 msgid "Assets"
 msgstr "Assets"
 
@@ -3812,6 +3813,9 @@ msgstr "Carried over from the control the catalogue split into layers."
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Carried over when the catalogue moved this layer under another control."
+
+msgid "Carries the data of"
+msgstr "Carries the data of"
 
 msgid "Carries the data, exposure unknown"
 msgstr "Carries the data, exposure unknown"
@@ -4623,9 +4627,6 @@ msgstr "Covered · confirmed by the tests"
 
 msgid "Covered · lowered by the tests"
 msgstr "Covered · lowered by the tests"
-
-msgid "Covered by controls"
-msgstr "Covered by controls"
 
 msgid "Create"
 msgstr "Create"
@@ -5920,9 +5921,6 @@ msgstr "Every day at {time} ({timeZone})"
 msgid "Every error this run recorded, one row per failed attempt."
 msgstr "Every error this run recorded, one row per failed attempt."
 
-msgid "Every finding in this scenario's blast radius is set aside or no longer reported."
-msgstr "Every finding in this scenario's blast radius is set aside or no longer reported."
-
 msgid "Every finding is low, and the breadth is not enough to leave the band."
 msgstr "Every finding is low, and the breadth is not enough to leave the band."
 
@@ -6022,6 +6020,10 @@ msgstr "Expected annual loss exposure over the selected window"
 msgid "Expected loss event frequency over the selected window"
 msgstr "Expected loss event frequency over the selected window"
 
+msgid "Expired"
+msgstr "Expired"
+
+msgctxt "control asset verdict"
 msgid "Expired"
 msgstr "Expired"
 
@@ -6145,6 +6147,10 @@ msgid "Failed"
 msgstr "Failed"
 
 msgctxt "assets whose post-quantum TLS check failed"
+msgid "Failed"
+msgstr "Failed"
+
+msgctxt "control asset verdict"
 msgid "Failed"
 msgstr "Failed"
 
@@ -6284,6 +6290,9 @@ msgstr "Filter by technique"
 msgid "Filter by type"
 msgstr "Filter by type"
 
+msgid "Filter by verdict"
+msgstr "Filter by verdict"
+
 msgid "Filter detection by result"
 msgstr "Filter detection by result"
 
@@ -6392,9 +6401,6 @@ msgstr "Findings backlog, triage and exposed estate"
 
 msgid "Findings could not be loaded"
 msgstr "Findings could not be loaded"
-
-msgid "Findings could not be loaded, so this is not a clean scenario."
-msgstr "Findings could not be loaded, so this is not a clean scenario."
 
 msgid "Findings created"
 msgstr "Findings created"
@@ -7470,9 +7476,6 @@ msgstr "KEV / EPSS"
 msgid "KEV catalogue"
 msgstr "KEV catalogue"
 
-msgid "KEV: {kev}"
-msgstr "KEV: {kev}"
-
 msgid "Key below the transition floor"
 msgstr "Key below the transition floor"
 
@@ -8356,6 +8359,9 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Misconfiguration"
 
+msgid "Misconfigurations"
+msgstr "Misconfigurations"
+
 msgctxt "XTM One CTEM case state"
 msgid "Mitigated, watched"
 msgstr "Mitigated, watched"
@@ -8446,9 +8452,6 @@ msgstr "Most a detection takes off"
 
 msgid "Most active threats"
 msgstr "Most active threats"
-
-msgid "Most Active Threats"
-msgstr "Most Active Threats"
 
 msgid "Most Likely"
 msgstr "Most Likely"
@@ -9142,6 +9145,9 @@ msgstr "No one found"
 msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 msgstr "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 
+msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+msgstr "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
 
@@ -9211,14 +9217,8 @@ msgstr "No reading over the last 12 months."
 msgid "No reference has been ingested for this CVE."
 msgstr "No reference has been ingested for this CVE."
 
-msgid "No relevant threat has a dated activity yet."
-msgstr "No relevant threat has a dated activity yet."
-
 msgid "No relevant threats found"
 msgstr "No relevant threats found"
-
-msgid "No relevant threats identified yet."
-msgstr "No relevant threats identified yet."
 
 msgid "No report you may read in OpenCTI names this organization."
 msgstr "No report you may read in OpenCTI names this organization."
@@ -9475,9 +9475,6 @@ msgstr "No vector"
 msgid "No version range has been published for this CVE."
 msgstr "No version range has been published for this CVE."
 
-msgid "No vulnerability finding affects the assets in this scenario's blast radius."
-msgstr "No vulnerability finding affects the assets in this scenario's blast radius."
-
 msgid "No worker is answering. Queued runs will not advance."
 msgstr "No worker is answering. Queued runs will not advance."
 
@@ -9532,9 +9529,6 @@ msgstr "none published"
 
 msgid "None recorded"
 msgstr "None recorded"
-
-msgid "None: {none}"
-msgstr "None: {none}"
 
 msgid "None."
 msgstr "None."
@@ -9730,6 +9724,9 @@ msgstr "Not recognized"
 
 msgid "Not recommended for this scenario"
 msgstr "Not recommended for this scenario"
+
+msgid "Not recorded for this run"
+msgstr "Not recorded for this run"
 
 msgid "Not running"
 msgstr "Not running"
@@ -9998,6 +9995,9 @@ msgstr "Open {cveId} in OpenCTI"
 msgid "Open {label} findings at the end of each month"
 msgstr "Open {label} findings at the end of each month"
 
+msgid "Open {name} in OpenAEV"
+msgstr "Open {name} in OpenAEV"
+
 msgid "Open {primaryAssetName}"
 msgstr "Open {primaryAssetName}"
 
@@ -10078,11 +10078,17 @@ msgstr "Open the control"
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
 
+msgid "Open the endpoint in OpenAEV"
+msgstr "Open the endpoint in OpenAEV"
+
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
 
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
+
+msgid "Open the test of {label} in OpenAEV"
+msgstr "Open the test of {label} in OpenAEV"
 
 msgid "Open the threat page"
 msgstr "Open the threat page"
@@ -10148,6 +10154,9 @@ msgstr "OpenAEV scenario"
 
 msgid "OpenAEV scenarios its conditions match"
 msgstr "OpenAEV scenarios its conditions match"
+
+msgid "OpenAEV simulation"
+msgstr "OpenAEV simulation"
 
 msgid "OpenAEV test id: {testId}"
 msgstr "OpenAEV test id: {testId}"
@@ -10554,6 +10563,10 @@ msgid "Passed"
 msgstr "Passed"
 
 msgctxt "assets whose post-quantum TLS check passed"
+msgid "Passed"
+msgstr "Passed"
+
+msgctxt "control asset verdict"
 msgid "Passed"
 msgstr "Passed"
 
@@ -11983,9 +11996,6 @@ msgstr "Run CRQ"
 msgid "Run date"
 msgstr "Run date"
 
-msgid "Run date: {runDate}"
-msgstr "Run date: {runDate}"
-
 msgid "Run history could not be loaded, so this curve is incomplete."
 msgstr "Run history could not be loaded, so this curve is incomplete."
 
@@ -12069,6 +12079,10 @@ msgstr "SCADA historian"
 msgid "Scaling variable"
 msgstr "Scaling variable"
 
+msgid "Scenario"
+msgstr "Scenario"
+
+msgctxt "overview card title"
 msgid "Scenario"
 msgstr "Scenario"
 
@@ -13418,6 +13432,9 @@ msgstr "Supporting"
 msgid "Supporting {named}"
 msgstr "Supporting {named}"
 
+msgid "Supporting asset"
+msgstr "Supporting asset"
+
 msgid "Supporting Asset"
 msgstr "Supporting Asset"
 
@@ -13576,9 +13593,6 @@ msgstr "Technique chokepoint"
 msgid "Technique coverage"
 msgstr "Technique coverage"
 
-msgid "Technique Coverage"
-msgstr "Technique Coverage"
-
 msgid "Technique linked successfully."
 msgstr "Technique linked successfully."
 
@@ -13711,6 +13725,9 @@ msgstr "Tested"
 msgid "Tested assets"
 msgstr "Tested assets"
 
+msgid "Tested by"
+msgstr "Tested by"
+
 msgid "tested here"
 msgstr "tested here"
 
@@ -13801,6 +13818,9 @@ msgstr "The assets carrying the most, and the most serious, open findings."
 
 msgid "The assets of the scope per category, largest first, each bar cut into its subcategories."
 msgstr "The assets of the scope per category, largest first, each bar cut into its subcategories."
+
+msgid "The assets of this control could not be read. Reload the page to try again."
+msgstr "The assets of this control could not be read. Reload the page to try again."
 
 msgid "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 msgstr "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
@@ -15043,6 +15063,9 @@ msgstr "This user has been deleted or is no longer accessible."
 msgid "This vector"
 msgstr "This vector"
 
+msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+msgstr "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+
 msgid "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 msgstr "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 
@@ -15323,12 +15346,6 @@ msgstr "Tolerance"
 msgid "Too many to draw"
 msgstr "Too many to draw"
 
-msgid "Top Controls to Improve"
-msgstr "Top Controls to Improve"
-
-msgid "Top Findings"
-msgstr "Top Findings"
-
 msgid "Top matching threats"
 msgstr "Top matching threats"
 
@@ -15352,9 +15369,6 @@ msgstr "Total <0>{total}</0>"
 
 msgid "Total number of operations"
 msgstr "Total number of operations"
-
-msgid "Total techniques"
-msgstr "Total techniques"
 
 msgid "trace"
 msgstr "trace"
@@ -15486,9 +15500,6 @@ msgstr "Unchanged"
 msgid "Unclassified actor"
 msgstr "Unclassified actor"
 
-msgid "Uncovered"
-msgstr "Uncovered"
-
 msgid "Undo a merge into “{name}”"
 msgstr "Undo a merge into “{name}”"
 
@@ -15594,6 +15605,10 @@ msgstr "Unscored"
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
 
+msgid "Untested"
+msgstr "Untested"
+
+msgctxt "control asset verdict"
 msgid "Untested"
 msgstr "Untested"
 
@@ -15806,14 +15821,8 @@ msgstr "View events"
 msgid "View filter"
 msgstr "View filter"
 
-msgid "View findings"
-msgstr "View findings"
-
 msgid "View profile"
 msgstr "View profile"
-
-msgid "View them in the findings list"
-msgstr "View them in the findings list"
 
 msgid "Virtual machine"
 msgstr "Virtual machine"
@@ -16265,6 +16274,9 @@ msgstr "Why this move has no figure"
 
 msgid "Why this step?"
 msgstr "Why this step?"
+
+msgid "Why this verdict expired"
+msgstr "Why this verdict expired"
 
 msgid "Wildcard (* and ?)"
 msgstr "Wildcard (* and ?)"

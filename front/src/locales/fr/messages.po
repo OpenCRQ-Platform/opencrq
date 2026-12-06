@@ -249,10 +249,6 @@ msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'ac
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
-#. placeholder {0}: control.measured.failingAssets
-msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
-msgstr "{0, plural, one {Corriger # actif en échec} other {Corriger # actifs en échec}}"
-
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {S'il corrige son point d'accès en échec} other {S'il corrige ses # points d'accès en échec}}"
@@ -1075,9 +1071,6 @@ msgstr "{mirroredObjectCount} objets importés pour le moment"
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} sur {assetName}"
 
-msgid "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
-msgstr "{misconfigurations, plural, one {# mauvaise configuration sur vos actifs portant ses données est à corriger en priorité.} other {# mauvaises configurations sur vos actifs portant ses données sont à corriger en priorité.}}"
-
 msgid "{missed, plural, one {# not detected} other {# not detected}}"
 msgstr "{missed, plural, one {# non détectée} other {# non détectées}}"
 
@@ -1549,9 +1542,6 @@ msgstr "{tests, plural, one {Le déclaré, {declared}, baisse parce qu'OpenAEV a
 #. js-lingui-explicit-id
 msgid "{text}, name deduced from the asset's properties"
 msgstr "{text}, nom déduit des propriétés de l'actif"
-
-msgid "{thirdParties, plural, one {# third party has endpoints carrying it that fail the check.} other {# third parties have endpoints carrying it that fail the check.}}"
-msgstr "{thirdParties, plural, one {# tiers a des points d'accès qui les portent et échouent au contrôle.} other {# tiers ont des points d'accès qui les portent et échouent au contrôle.}}"
 
 msgid "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
 msgstr "{thirdPartyFailed, plural, one {# point d’accès de tiers sous Demander au tiers} other {# points d’accès de tiers sous Demander au tiers}}"
@@ -2584,6 +2574,10 @@ msgstr "En vie il y a {seconds} s"
 msgid "All"
 msgstr "Tout"
 
+msgctxt "control asset verdict filter"
+msgid "All"
+msgstr "Tous"
+
 msgid "All assessment statuses"
 msgstr "Tous les statuts d'évaluation"
 
@@ -3135,6 +3129,9 @@ msgstr "Actif"
 msgid "Asset detail"
 msgstr "Détail de l'actif"
 
+msgid "Asset in OpenAEV"
+msgstr "Actif dans OpenAEV"
+
 msgid "Asset linked to the scenario's data."
 msgstr "Actif lié aux données du scénario."
 
@@ -3150,6 +3147,10 @@ msgstr "Type d'actif"
 msgid "Asset unavailable"
 msgstr "Actif indisponible"
 
+msgid "Assets"
+msgstr "Actifs"
+
+msgctxt "control tab"
 msgid "Assets"
 msgstr "Actifs"
 
@@ -3812,6 +3813,9 @@ msgstr "Reprise du contrôle que le catalogue a scindé en couches."
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Reprise quand le catalogue a rattaché cette couche à un autre contrôle."
+
+msgid "Carries the data of"
+msgstr "Porte les données de"
 
 msgid "Carries the data, exposure unknown"
 msgstr "Porte les données, exposition inconnue"
@@ -4623,9 +4627,6 @@ msgstr "Couverte · confirmée par les tests"
 
 msgid "Covered · lowered by the tests"
 msgstr "Couverte · abaissée par les tests"
-
-msgid "Covered by controls"
-msgstr "Couverts par des contrôles"
 
 msgid "Create"
 msgstr "Créer"
@@ -5920,9 +5921,6 @@ msgstr "Tous les jours à {time} ({timeZone})"
 msgid "Every error this run recorded, one row per failed attempt."
 msgstr "Toutes les erreurs enregistrées par cette exécution, une ligne par tentative échouée."
 
-msgid "Every finding in this scenario's blast radius is set aside or no longer reported."
-msgstr "Tous les findings dans le rayon d'impact de ce scénario sont mis de côté ou ne sont plus signalés."
-
 msgid "Every finding is low, and the breadth is not enough to leave the band."
 msgstr "Tous les findings sont faibles, et la largeur ne suffit pas à en sortir."
 
@@ -6024,6 +6022,10 @@ msgstr "Fréquence attendue des événements de perte sur la fenêtre sélection
 
 msgid "Expired"
 msgstr "Expirée"
+
+msgctxt "control asset verdict"
+msgid "Expired"
+msgstr "Périmé"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Expired (counts as untested)"
@@ -6147,6 +6149,10 @@ msgstr "Échouée"
 msgctxt "assets whose post-quantum TLS check failed"
 msgid "Failed"
 msgstr "En échec"
+
+msgctxt "control asset verdict"
+msgid "Failed"
+msgstr "Échoué"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
@@ -6284,6 +6290,9 @@ msgstr "Filtrer par technique"
 msgid "Filter by type"
 msgstr "Filtrer par type"
 
+msgid "Filter by verdict"
+msgstr "Filtrer par verdict"
+
 msgid "Filter detection by result"
 msgstr "Filtrer la détection par résultat"
 
@@ -6392,9 +6401,6 @@ msgstr "Backlog des findings, triage et parc exposé"
 
 msgid "Findings could not be loaded"
 msgstr "Impossible de charger les findings"
-
-msgid "Findings could not be loaded, so this is not a clean scenario."
-msgstr "Les findings n'ont pas pu être chargés : ce scénario n'est pas pour autant sans finding."
 
 msgid "Findings created"
 msgstr "Findings créés"
@@ -7470,9 +7476,6 @@ msgstr "KEV / EPSS"
 msgid "KEV catalogue"
 msgstr "Catalogue KEV"
 
-msgid "KEV: {kev}"
-msgstr "KEV : {kev}"
-
 msgid "Key below the transition floor"
 msgstr "Clé sous le seuil de transition"
 
@@ -8356,6 +8359,9 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Mauvaise configuration"
 
+msgid "Misconfigurations"
+msgstr "Misconfigurations"
+
 msgctxt "XTM One CTEM case state"
 msgid "Mitigated, watched"
 msgstr "Atténué, sous surveillance"
@@ -8445,9 +8451,6 @@ msgid "Most a detection takes off"
 msgstr "Part maximale retirée par une détection"
 
 msgid "Most active threats"
-msgstr "Menaces les plus actives"
-
-msgid "Most Active Threats"
 msgstr "Menaces les plus actives"
 
 msgid "Most Likely"
@@ -9142,6 +9145,9 @@ msgstr "Aucune personne trouvée"
 msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 msgstr "Aucun contrôle OpenAEV ne mesure cette couche : son niveau et sa couverture déclarés valent pour chaque actif."
 
+msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+msgstr "Aucun test OpenAEV n'a atteint d'actif pour ce contrôle, et aucun scénario harvest now, decrypt later ne fait porter ses données par un actif."
+
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "Aucun test OpenAEV n’a encore atteint l’un de vos actifs."
 
@@ -9211,14 +9217,8 @@ msgstr "Aucune valeur sur les 12 derniers mois."
 msgid "No reference has been ingested for this CVE."
 msgstr "Aucune référence n'a été ingérée pour cette CVE."
 
-msgid "No relevant threat has a dated activity yet."
-msgstr "Aucune menace pertinente n'a encore d'activité datée."
-
 msgid "No relevant threats found"
 msgstr "Aucune menace pertinente trouvée"
-
-msgid "No relevant threats identified yet."
-msgstr "Aucune menace pertinente identifiée pour le moment."
 
 msgid "No report you may read in OpenCTI names this organization."
 msgstr "Aucun rapport que vous pouvez lire dans OpenCTI ne cite cette organisation."
@@ -9475,9 +9475,6 @@ msgstr "Sans vecteur"
 msgid "No version range has been published for this CVE."
 msgstr "Aucune plage de version n'a été publiée pour cette CVE."
 
-msgid "No vulnerability finding affects the assets in this scenario's blast radius."
-msgstr "Aucun finding de vulnérabilité n'affecte les actifs dans le rayon d'impact de ce scénario."
-
 msgid "No worker is answering. Queued runs will not advance."
 msgstr "Aucun worker ne répond. Les exécutions en file d'attente n'avanceront pas."
 
@@ -9532,9 +9529,6 @@ msgstr "rien de publié"
 
 msgid "None recorded"
 msgstr "Aucune enregistrée"
-
-msgid "None: {none}"
-msgstr "Aucune : {none}"
 
 msgid "None."
 msgstr "Aucune."
@@ -9730,6 +9724,9 @@ msgstr "Non reconnu"
 
 msgid "Not recommended for this scenario"
 msgstr "Non recommandés pour ce scénario"
+
+msgid "Not recorded for this run"
+msgstr "Non enregistré pour cette exécution"
 
 msgid "Not running"
 msgstr "À l'arrêt"
@@ -9998,6 +9995,9 @@ msgstr "Ouvrir {cveId} dans OpenCTI"
 msgid "Open {label} findings at the end of each month"
 msgstr "Findings {label} ouverts à la fin de chaque mois"
 
+msgid "Open {name} in OpenAEV"
+msgstr "Ouvrir {name} dans OpenAEV"
+
 msgid "Open {primaryAssetName}"
 msgstr "Ouvrir {primaryAssetName}"
 
@@ -10078,11 +10078,17 @@ msgstr "Ouvrir le contrôle"
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
 
+msgid "Open the endpoint in OpenAEV"
+msgstr "Ouvrir l'endpoint dans OpenAEV"
+
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Ouvrir le scénario OpenAEV de {threatName}"
 
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"
+
+msgid "Open the test of {label} in OpenAEV"
+msgstr "Ouvrir le test de {label} dans OpenAEV"
 
 msgid "Open the threat page"
 msgstr "Ouvrir la page de la menace"
@@ -10148,6 +10154,9 @@ msgstr "Scénario OpenAEV"
 
 msgid "OpenAEV scenarios its conditions match"
 msgstr "Scénarios OpenAEV qui remplissent ses conditions"
+
+msgid "OpenAEV simulation"
+msgstr "Simulation OpenAEV"
 
 msgid "OpenAEV test id: {testId}"
 msgstr "Identifiant du test OpenAEV : {testId}"
@@ -10556,6 +10565,10 @@ msgstr "Réussis"
 msgctxt "assets whose post-quantum TLS check passed"
 msgid "Passed"
 msgstr "Réussis"
+
+msgctxt "control asset verdict"
+msgid "Passed"
+msgstr "Réussi"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
@@ -11983,9 +11996,6 @@ msgstr "Lancer CRQ"
 msgid "Run date"
 msgstr "Date de simulation"
 
-msgid "Run date: {runDate}"
-msgstr "Date de simulation : {runDate}"
-
 msgid "Run history could not be loaded, so this curve is incomplete."
 msgstr "L'historique des simulations n'a pas pu être chargé, cette courbe est donc incomplète."
 
@@ -12071,6 +12081,10 @@ msgstr "Variable d'échelle"
 
 msgid "Scenario"
 msgstr "Scénario"
+
+msgctxt "overview card title"
+msgid "Scenario"
+msgstr "Le scénario"
 
 msgid "Scenario Configuration"
 msgstr "Configuration du scénario"
@@ -13418,6 +13432,9 @@ msgstr "Supporte"
 msgid "Supporting {named}"
 msgstr "Supporte {named}"
 
+msgid "Supporting asset"
+msgstr "Actif support"
+
 msgid "Supporting Asset"
 msgstr "Actif support"
 
@@ -13576,9 +13593,6 @@ msgstr "Point de passage technique"
 msgid "Technique coverage"
 msgstr "Couverture des techniques"
 
-msgid "Technique Coverage"
-msgstr "Couverture des techniques"
-
 msgid "Technique linked successfully."
 msgstr "Technique liée avec succès."
 
@@ -13711,6 +13725,9 @@ msgstr "Testés"
 msgid "Tested assets"
 msgstr "Actifs testés"
 
+msgid "Tested by"
+msgstr "Testé par"
+
 msgid "tested here"
 msgstr "testés ici"
 
@@ -13801,6 +13818,9 @@ msgstr "Les actifs qui portent le plus de findings ouverts, et les plus graves."
 
 msgid "The assets of the scope per category, largest first, each bar cut into its subcategories."
 msgstr "Les actifs du périmètre par catégorie, la plus grande d'abord, chaque barre découpée en sous-catégories."
+
+msgid "The assets of this control could not be read. Reload the page to try again."
+msgstr "Les actifs de ce contrôle n'ont pas pu être lus. Rechargez la page pour réessayer."
 
 msgid "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 msgstr "Les actifs que la liste des actifs affiche sur le même périmètre, sous la catégorie et la sous-catégorie qu'elle leur donne. Les actifs encore à classer sont comptés à part."
@@ -15043,6 +15063,9 @@ msgstr "Cet utilisateur a été supprimé ou n'est plus accessible."
 msgid "This vector"
 msgstr "Ce vecteur"
 
+msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+msgstr "Ce verdict est plus ancien que la validité d'un résultat de test fixée dans les paramètres ({validityDays} jours)."
+
 msgid "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 msgstr "Cette version de XTM One annonce l'Enterprise Edition sans la licence Filigran signée qui la prouve. Mettez XTM One à jour vers une version qui la transmet."
 
@@ -15323,12 +15346,6 @@ msgstr "Tolérance"
 msgid "Too many to draw"
 msgstr "Trop nombreux pour être dessinés"
 
-msgid "Top Controls to Improve"
-msgstr "Principaux contrôles à améliorer"
-
-msgid "Top Findings"
-msgstr "Principaux findings"
-
 msgid "Top matching threats"
 msgstr "Menaces les plus correspondantes"
 
@@ -15352,9 +15369,6 @@ msgstr "Total <0>{total}</0>"
 
 msgid "Total number of operations"
 msgstr "Nombre total d'opérations"
-
-msgid "Total techniques"
-msgstr "Total de techniques"
 
 msgid "trace"
 msgstr "trace"
@@ -15486,9 +15500,6 @@ msgstr "Inchangé"
 msgid "Unclassified actor"
 msgstr "Acteur non classé"
 
-msgid "Uncovered"
-msgstr "Non couvertes"
-
 msgid "Undo a merge into “{name}”"
 msgstr "Annuler une fusion dans « {name} »"
 
@@ -15596,6 +15607,10 @@ msgstr "Non scorées : {unscored}"
 
 msgid "Untested"
 msgstr "Non testés"
+
+msgctxt "control asset verdict"
+msgid "Untested"
+msgstr "Non testé"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Untested"
@@ -15806,14 +15821,8 @@ msgstr "Voir les événements"
 msgid "View filter"
 msgstr "Voir le filtre"
 
-msgid "View findings"
-msgstr "Voir les findings"
-
 msgid "View profile"
 msgstr "Voir le profil"
-
-msgid "View them in the findings list"
-msgstr "Les voir dans la liste des findings"
 
 msgid "Virtual machine"
 msgstr "Machine virtuelle"
@@ -16265,6 +16274,9 @@ msgstr "Pourquoi cette mesure n'a pas de montant"
 
 msgid "Why this step?"
 msgstr "Pourquoi cette étape ?"
+
+msgid "Why this verdict expired"
+msgstr "Pourquoi ce verdict est périmé"
 
 msgid "Wildcard (* and ?)"
 msgstr "Jokers (* et ?)"

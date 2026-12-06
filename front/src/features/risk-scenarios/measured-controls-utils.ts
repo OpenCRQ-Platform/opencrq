@@ -71,21 +71,3 @@ export const retentionReading = (whatIf: RetentionWhatIfInput, enteredYears: num
   }
   return { state: 'amount', mean: level.mean, p10: level.p10, p90: level.p90, riskLeft: Math.max(0, whatIf.aleMean - level.mean) };
 };
-
-export interface CarrierMisconfigurationCounts {
-  misconfigurations: number,
-  thirdParties: number,
-}
-
-/**
- * What a harvest now, decrypt later scenario lists to fix first on the assets carrying its data, which
- * its vulnerability findings do not count; null for a scenario of another outcome, or with nothing to fix.
- */
-export const carrierMisconfigurationCounts = (
-  priority: { findings: ReadonlyArray<unknown>, thirdParties: ReadonlyArray<unknown> } | null | undefined,
-): CarrierMisconfigurationCounts | null => {
-  if (priority == null || (priority.findings.length === 0 && priority.thirdParties.length === 0)) {
-    return null;
-  }
-  return { misconfigurations: priority.findings.length, thirdParties: priority.thirdParties.length };
-};

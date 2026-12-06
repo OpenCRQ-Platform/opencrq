@@ -41,14 +41,15 @@ import type { ControlPointAttachmentOrigin } from '../control-points/constants';
 import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
-import type { CarriedDataValue } from './priority-misconfigurations';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import type { DecryptionArrivalHorizon, DecryptionArrivalReadings } from './engine/decryption-horizon';
 import type { DecryptLaterLoss } from './engine/decrypt-later';
+import type { ControlAsset, ControlAssets, ControlAssetTest } from './control-assets';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
+import { OPEN_ESTATE } from '../organizations/estate-filter';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { ATTACK_OUTCOMES, attackOutcomesService, borrowedFrequencyOf, frequencyCatalogOutcomeId, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
@@ -69,7 +70,10 @@ import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
 import { coverageCoefficient } from '../controls/capability/constants';
 import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers';
-import { isFreshVerdict, largestReach, MEASURED_CONTROLS, measuredCoverage, measuredCoverageRange, measuredInjectorsOf, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
+import {
+  isFreshVerdict, largestReach, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredCoverageRange, measuredInjectorsOf, measuredStrengthRung, untestedAssets,
+} from '../controls/capability/measured-coverage';
+import { compareControlAssets, controlAssetVerdictOf, misconfigurationsCountedAgainst } from './control-assets';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -92,7 +96,6 @@ import { cveGainState } from './cve-gain-state';
 import { failingFixAmount, failingFixLever, fixAssetShare } from './failing-fix-lever';
 import { compareFixRanks, leverRank } from './scenario-fixes';
 import { topRungLever } from './top-rung-lever';
-import { carriedDataValueOf, comparePriorityMisconfigurations } from './priority-misconfigurations';
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
 import { fingerprintOf } from './run-fingerprint';
 import { resultFingerprintOf } from './result-fingerprint';
@@ -267,6 +270,8 @@ const cveIdsPricedAtTheDoor = (
   .filter(({ techniqueExternalId, ...asset }) =>
     entryTechniqueApplies(foldToParentTechnique(techniqueExternalId), { ...asset, identityEnabled: true }, unknownExposureCountsAs))
   .map((opening) => opening.cveId))];
+
+const stripAssetId = ({ supportingAssetId: _supportingAssetId, ...test }: ControlAssetTest & { supportingAssetId: string }): ControlAssetTest => test;
 
 const DAY_MS = 86_400_000;
 
@@ -1434,24 +1439,6 @@ const decryptionArrivalOf = (run: ArrivalRunSource | undefined, lifetimeToday: n
   return { ...base, harvestYear, sensitivityLifetimeYears, sensitivityEndYear: end.endYear, atSensitivityEnd: end.readings, lifetimeChangedSinceRun };
 };
 
-export interface ScenarioPriorityMisconfiguration {
-  id: string,
-  supportingAssetId: string,
-  name: string | null,
-  derivedName: string | null,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
-  port: number | null,
-  /** The control the misconfiguration's kind counts against, null when no rule counts it. */
-  controlName: string | null,
-  /** The asset's share of that control's "fix every failing asset" lever, `asset-passes` when the asset passes its check. */
-  gain: FixAssetGain,
-  /** What breaks the tie between two equal shares. */
-  dataValue: CarriedDataValue,
-  computedAt: Date | null,
-  olderThanHeadline: boolean,
-}
-
 /** A third party with endpoints failing a measured control's check: its "ask the third party" lever and the endpoints it fixes. */
 export interface ThirdPartyEndpointCheck {
   checkName: OpenaevCheckName,
@@ -1508,16 +1495,6 @@ export interface ThirdPartyScenarioLever {
 export interface ThirdPartyPostQuantum {
   endpoints: Array<ThirdPartyPostQuantumEndpoint>,
   scenarios: Array<ThirdPartyScenarioLever>,
-}
-
-export interface ScenarioThirdPartyFix {
-  thirdPartyId: string,
-  thirdPartyName: string,
-  controlName: string,
-  endpoints: Array<{ supportingAssetId: string, name: string | null, derivedName: string | null }>,
-  lever: FailingFixLever,
-  computedAt: Date | null,
-  olderThanHeadline: boolean,
 }
 
 interface EngineDeps {
@@ -2099,6 +2076,78 @@ export const crqIndicatorsService = defineService(
     };
   },
 
+  /**
+   * Every asset a control's measure covers, through the measured layers of the control and the
+   * control itself: those its control points and one-off tests reached, and the assets carrying the
+   * data of a harvest now, decrypt later scenario whose harvest techniques the control or a layer
+   * acts on. Given `organizationId`, only the assets of that scope's estate and its scenarios. Each
+   * comes with its verdict, the test behind it, the misconfigurations counted against the control or
+   * its layers, and the scenarios whose data it carries. Null for a control or a scope the caller
+   * cannot read; `measured` is false and the list empty for a control no injector reads.
+   */
+  getControlAssets: async ({ repo, deps, eventOrigin }, capabilityId: string, organizationId: string | null): Promise<ControlAssets | null> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const members = await repo.findControlAndLayers(capabilityId);
+    if (members.length === 0) {
+      return null;
+    }
+    const estate = organizationId === null ? OPEN_ESTATE : await deps.organizations.resolveEstate(organizationId);
+    if (estate === undefined) {
+      return null;
+    }
+    const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+    const policy = { measuredValidityDays: settings.measuredValidityDays };
+    const readings = members.flatMap(({ externalId }) => {
+      const checkName = measuredCheckOf(externalId);
+      return checkName === null ? [] : [{ capabilityExternalId: externalId, checkName }];
+    });
+    if (readings.length === 0) {
+      return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
+    }
+    const [tests, allCarriers, actedOn, rules] = await Promise.all([
+      Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate))),
+      repo.findHarvestScenarioCarriers(organizationId, estate),
+      repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
+      repo.findMisconfigurationRuleTargets(),
+    ]);
+    const actedOnTechniques = new Set(actedOn);
+    const carriers = allCarriers.filter((carrier) =>
+      harvestTechniquesOfOutcome(outcomeCatalogId(tenantId, carrier.attackOutcomeId)).some((technique) => actedOnTechniques.has(technique)));
+    const assetIds = [...new Set([
+      ...tests.flatMap(({ latest }) => latest.map((test) => test.supportingAssetId)),
+      ...carriers.map((carrier) => carrier.supportingAssetId),
+    ])];
+    const [summaries, misconfigurations, openaevAssets] = await Promise.all([
+      repo.findAssetSummaries(assetIds),
+      repo.findOpenMisconfigurationsOfAssets(assetIds),
+      repo.findOpenaevAssetsOfAssets(assetIds),
+    ]);
+    const memberIds = members.map((member) => member.externalId);
+    const scenariosByAsset = Map.groupBy(carriers, (carrier) => carrier.supportingAssetId);
+    const misconfigurationsByAsset = Map.groupBy(misconfigurations, (row) => row.supportingAssetId);
+    const endpointByAsset = new Map(openaevAssets.flatMap((row) => (row.isEndpoint ? [[row.supportingAssetId, row] as const] : [])));
+    const testsOf = (pick: 'latest' | 'counted', supportingAssetId: string) =>
+      tests.flatMap((reading) => reading[pick].filter((test) => test.supportingAssetId === supportingAssetId));
+    const now = new Date();
+    const assets = summaries.map((summary): ControlAsset => {
+      const { verdict, test } = controlAssetVerdictOf(testsOf('latest', summary.id), testsOf('counted', summary.id), policy, now);
+      const endpoint = endpointByAsset.get(summary.id);
+      return {
+        supportingAssetId: summary.id,
+        name: summary.name,
+        derivedName: summary.derivedName,
+        verdict,
+        test: test === null ? null : stripAssetId(test),
+        misconfigurations: misconfigurationsCountedAgainst(misconfigurationsByAsset.get(summary.id) ?? [], summary.categoryId, rules, memberIds),
+        scenarios: (scenariosByAsset.get(summary.id) ?? [])
+          .map(({ id, name, organizationId: scope }) => ({ id, name, organizationId: scope }))
+          .sort((one, other) => one.name.localeCompare(other.name) || one.id.localeCompare(other.id)),
+        openaevEndpoint: endpoint === undefined ? null : { assetId: endpoint.assetId, openaevTenantId: endpoint.openaevTenantId },
+      };
+    });
+    return { measured: true, measuredValidityDays: policy.measuredValidityDays, assets: assets.sort(compareControlAssets) };
+  },
+
   /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
   getMeasuredControlTests: async ({ repo, deps }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
     const injectors = measuredInjectorsOf(capabilityExternalId);
@@ -2328,88 +2377,6 @@ export const crqIndicatorsService = defineService(
       computedAt: source?.createdAt ?? null,
       levels,
       arrival: decryptionArrivalOf(source, lifetimeYears),
-    };
-  },
-
-  /**
-   * The misconfiguration findings to fix first for a harvest now, decrypt later scenario: those on the
-   * tenant's own assets carrying its data, each with its asset's share of the "fix every failing asset"
-   * lever of the control its check measures, largest first, the value of the data carried breaking a
-   * tie. Beside them, the third parties whose endpoints carrying the data fail a measured control's check,
-   * each with its "ask the third party" lever. Null for a scenario of another outcome or one the caller
-   * cannot read.
-   */
-  getScenarioPriorityMisconfigurations: async (
-    { repo, deps }, riskScenarioId: string,
-  ): Promise<{ aleMean: number | null, findings: Array<ScenarioPriorityMisconfiguration>, thirdParties: Array<ScenarioThirdPartyFix> } | null> => {
-    const scenario = await harvestScenarioOf(deps, riskScenarioId);
-    if (scenario === 'unreadable' || scenario === 'other-outcome') {
-      return null;
-    }
-    const [carrierFindings, levers, carriersByCheck, rules] = await Promise.all([
-      repo.findScenarioCarrierMisconfigurations(riskScenarioId),
-      measuredLeversOf(repo, [riskScenarioId]),
-      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, checkName, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }) }))),
-      repo.findMisconfigurationRuleTargets(),
-    ]);
-    const passingByControl = new Map<string, Set<string>>(carriersByCheck.map(({ capabilityExternalId, carriers }) =>
-      [capabilityExternalId, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
-    const endpoints = await repo.findThirdPartiesOfEndpoints([...new Set([
-      ...carrierFindings.map((finding) => finding.supportingAssetId),
-      ...carriersByCheck.flatMap(({ carriers }) => carriers.map((carrier) => carrier.supportingAssetId)),
-    ])]);
-    const endpointIds = new Set(endpoints.map((endpoint) => endpoint.supportingAssetId));
-    const findings = carrierFindings.filter((finding) => !endpointIds.has(finding.supportingAssetId));
-    const assetIds = [...new Set(findings.map((finding) => finding.supportingAssetId))];
-    const [carried, scenarioCounts] = await Promise.all([
-      repo.findCarriedPrimaryAssets(assetIds),
-      repo.countHarvestScenariosCarriedByAssets(assetIds),
-    ]);
-    const carriedByAssetId = Map.groupBy(carried, (row) => row.supportingAssetId);
-    const scenarioCountByAssetId = new Map(scenarioCounts.map((row) => [row.supportingAssetId, row.scenarios]));
-    const leverByControl = new Map(levers.map((entry) => [entry.capabilityExternalId, entry]));
-    const thirdPartiesByAssetId = Map.groupBy(endpoints, (endpoint) => endpoint.supportingAssetId);
-    const thirdPartyFixes = carriersByCheck.flatMap(({ capabilityExternalId, carriers }): Array<ScenarioThirdPartyFix> => {
-      const entry = levers.find((lever) => lever.capabilityExternalId === capabilityExternalId);
-      if (entry === undefined) {
-        return [];
-      }
-      const failing = carriers.filter((carrier) => carrier.verdict === 'failed');
-      const byThirdParty = Map.groupBy(
-        failing.flatMap((carrier) => (thirdPartiesByAssetId.get(carrier.supportingAssetId) ?? []).map((thirdParty) => ({ thirdParty, carrier }))),
-        ({ thirdParty }) => thirdParty.thirdPartyId,
-      );
-      return [...byThirdParty.values()].map((rows) => ({
-        thirdPartyId: rows[0].thirdParty.thirdPartyId,
-        thirdPartyName: rows[0].thirdParty.thirdPartyName,
-        controlName: entry.controlName,
-        endpoints: rows.map(({ carrier }) => ({ supportingAssetId: carrier.supportingAssetId, name: carrier.name, derivedName: carrier.derivedName })),
-        lever: thirdPartyLeverOf(entry, rows[0].thirdParty.thirdPartyId),
-        computedAt: entry.computedAt,
-        olderThanHeadline: entry.olderThanHeadline,
-      }));
-    });
-    return {
-      aleMean: levers.at(0)?.aleMean ?? null,
-      findings: findings.map((finding): ScenarioPriorityMisconfiguration => {
-        const dataValue = carriedDataValueOf(carriedByAssetId.get(finding.supportingAssetId) ?? [], scenarioCountByAssetId.get(finding.supportingAssetId) ?? 0);
-        const counting = misconfigurationCountingOf(rules, finding.check, finding.kind);
-        if (counting.state !== 'measured') {
-          const controlName = counting.state === 'not-measured' ? counting.controlName : null;
-          return { ...finding, controlName, gain: { state: counting.state }, dataValue, computedAt: null, olderThanHeadline: false };
-        }
-        const lever = leverByControl.get(counting.capabilityExternalId);
-        return {
-          ...finding,
-          controlName: lever?.controlName ?? counting.controlName,
-          gain: fixAssetShare(lever?.lever ?? { state: 'not-computed' }, passingByControl.get(counting.capabilityExternalId)?.has(finding.supportingAssetId) === true),
-          dataValue,
-          computedAt: lever?.computedAt ?? null,
-          olderThanHeadline: lever?.olderThanHeadline ?? false,
-        };
-      }).sort(comparePriorityMisconfigurations),
-      thirdParties: thirdPartyFixes.sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.thirdPartyName.localeCompare(other.thirdPartyName)),
     };
   },
 

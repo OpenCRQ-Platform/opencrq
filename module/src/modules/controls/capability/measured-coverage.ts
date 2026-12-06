@@ -1,5 +1,6 @@
 import type { OpenaevCheckName } from '../../openaev-connector/schema';
 import type { CoverageBucket, StrengthRung } from './constants';
+import { isWithinValidity } from '../../crq-indicator-settings/test-result-validity';
 import { coverageCoefficient } from './constants';
 
 /** What the injector contract of a `tls-pqc` inject names as its injector. */
@@ -63,14 +64,12 @@ export interface InjectorCarrier {
   readonly thirdPartyIds: ReadonlyArray<string>,
 }
 
-const DAY_MS = 86_400_000;
-
 /**
  * Whether a verdict still counts at `now`: within the tenant's validity of a test result, the rule
  * OpenAEV expectations follow (`isFreshMeasurement`). Null days never expire one.
  */
 export const isFreshVerdict = (checkedAt: Date | null, validityDays: number | null, now: Date): boolean =>
-  validityDays === null || (checkedAt !== null && (now.getTime() - checkedAt.getTime()) / DAY_MS <= validityDays);
+  (checkedAt === null ? validityDays === null : isWithinValidity(checkedAt, { measuredValidityDays: validityDays }, now));
 
 /**
  * One verdict per data carrier across the injectors reading a control, from the latest verdict of

@@ -25,6 +25,7 @@ import {
   EXPECTATION_TYPE_VALUES,
   INTEGRATION_SOURCES,
   InvalidAssetClassificationError,
+  MISCONFIGURATION_KIND_VALUES,
   RiskScopeNotFoundError,
   SupportingAssetNotFoundError,
   TagMergeRefusedError,
@@ -44,7 +45,24 @@ import { router } from '../../../trpc';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
 
 /** How many of an asset's post-quantum check verdicts its page shows. */
-const TLS_PQC_VERDICT_HISTORY_LIMIT = 10;
+const TLS_PQC_VERDICT_HISTORY_LIMIT = 50;
+
+// One run of the post-quantum check on an asset, with the control point it ran from, none for a
+// one-off test, and the defects it reported there, null when they were not kept.
+const TLS_PQC_VERDICT_SCHEMA = z.object({
+  verdict: z.enum(CHECK_VERDICTS),
+  source: z.enum(CHECK_VERDICT_SOURCES),
+  checkedAt: z.date(),
+  injectId: z.string(),
+  simulationId: z.string().nullable(),
+  openaevAssetId: z.string(),
+  openaevTenantId: z.string().nullable(),
+  openaevAssetIsEndpoint: z.boolean(),
+  injectGone: z.boolean(),
+  openaevScenarioId: z.string().nullable(),
+  controlPoint: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  misconfigurationKinds: z.array(z.enum(MISCONFIGURATION_KIND_VALUES)).nullable(),
+});
 
 const SUPPORTING_ASSET_SOURCE_SCHEMA = z.object({
   supportingAssetId: z.uuid(),
@@ -274,33 +292,13 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
    */
   getTlsPqcVerdict: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))
-    .output(z.object({
-      verdict: z.enum(CHECK_VERDICTS),
-      source: z.enum(CHECK_VERDICT_SOURCES),
-      checkedAt: z.date(),
-      injectId: z.string(),
-      simulationId: z.string().nullable(),
-      openaevAssetId: z.string(),
-      openaevTenantId: z.string().nullable(),
-      openaevAssetIsEndpoint: z.boolean(),
-      injectGone: z.boolean(),
-    }).nullable())
+    .output(TLS_PQC_VERDICT_SCHEMA.nullable())
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .openaevConnector.getLatestCheckVerdict(input.supportingAssetId, 'tls-pqc')),
   // bounded-by: TLS_PQC_VERDICT_HISTORY_LIMIT verdicts of one asset
   getTlsPqcVerdictHistory: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))
-    .output(z.array(z.object({
-      verdict: z.enum(CHECK_VERDICTS),
-      source: z.enum(CHECK_VERDICT_SOURCES),
-      checkedAt: z.date(),
-      injectId: z.string(),
-      simulationId: z.string().nullable(),
-      openaevAssetId: z.string(),
-      openaevTenantId: z.string().nullable(),
-      openaevAssetIsEndpoint: z.boolean(),
-      injectGone: z.boolean(),
-    })).max(TLS_PQC_VERDICT_HISTORY_LIMIT))
+    .output(z.array(TLS_PQC_VERDICT_SCHEMA).max(TLS_PQC_VERDICT_HISTORY_LIMIT))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .openaevConnector.getCheckVerdictHistory(input.supportingAssetId, 'tls-pqc', TLS_PQC_VERDICT_HISTORY_LIMIT)),
   /**

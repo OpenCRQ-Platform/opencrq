@@ -10,7 +10,7 @@ import {
   bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isWhatIfStale, measuredPostureSteps, measuredTopControls, selectTopControls,
 } from './scenario-control-rows-utils';
 
-export type { TopControlToImprove, WhatIfEntry } from './scenario-control-rows-utils';
+export type { WhatIfEntry } from './scenario-control-rows-utils';
 
 export interface ControlRow {
   id: string,
