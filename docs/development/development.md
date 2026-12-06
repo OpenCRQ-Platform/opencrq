@@ -474,8 +474,8 @@ A second profile, off by default, adds to the Acme tenant a risk scope, `Acme Ba
 shows every surface of the harvest now, decrypt later scenario: two primary assets with a sensitivity
 lifetime, the assets carrying their data with OpenAEV `tls-pqc` verdicts over two checks a few weeks
 apart and the misconfiguration findings of the failing ones, a supplier matched to a threat
-intelligence organization, the actors of the threat intelligence mirror, the post-quantum control
-declared, and three scenarios already priced by a full run each.
+intelligence organization, the actors of the threat intelligence mirror, the post-quantum key exchange
+layer of TLS declared, and three scenarios already priced by a full run each.
 
 ```jsonc
 "platform_seed": {
