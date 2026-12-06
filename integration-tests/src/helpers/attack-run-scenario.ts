@@ -1,6 +1,6 @@
 import type { AssetCriticality, CrqRunProfile, EventOrigin, ParsedThreatInput } from '@app/module';
 import { AttackOutcome_Ransomware, BusinessValueCategory_PersonalData, controlCapabilities, cve, deriveSeedId, LossDriver_ForensicsIncidentManagement, LossDriver_LostMarginFromDowntime, organizations, originUserId, PRICE_RUN_PROFILE, supportingAssets } from '@app/module';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
 import { db } from '../setup/db';
@@ -285,7 +285,8 @@ export const seedAttackRunScenario = async (
   await recomputeAttackOutcomeMixtures(services, tenantId);
 
   if (options.posture !== false) {
-    const capabilities = await db.select({ id: controlCapabilities.id, parentId: controlCapabilities.parentId }).from(controlCapabilities);
+    const capabilities = await db.select({ id: controlCapabilities.id, parentId: controlCapabilities.parentId }).from(controlCapabilities)
+      .orderBy(asc(controlCapabilities.position), asc(controlCapabilities.id));
     // A layer is left to the test reading it: declared here, it would contest every harvest.
     for (const capability of capabilities.filter((_, index) => index % 2 === 0).filter((candidate) => candidate.parentId === null)) {
       await scoped.controlCapabilities.upsertAssessment(capability.id, 'L2', 'L2', 'Scenario posture');
