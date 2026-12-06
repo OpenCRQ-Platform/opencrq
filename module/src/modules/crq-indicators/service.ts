@@ -2145,7 +2145,8 @@ export const crqIndicatorsService = defineService(
   /**
    * What a declared control's figure is counted over on a scenario: the assets of its scope's estate,
    * and per control how many of them an OpenAEV attack has a result on for one of its techniques. A
-   * control no result reaches is left out. Null for a scenario the caller cannot read.
+   * control no result reaches is left out. Null for a scenario the caller cannot read; a scope with
+   * no estate to resolve counts none.
    */
   getScenarioControlsMeasuredOn: async (
     { repo, deps, eventOrigin }, riskScenarioId: string,
@@ -2157,7 +2158,7 @@ export const crqIndicatorsService = defineService(
     }
     const estate = await deps.organizations.resolveEstate(scenario.organizationId);
     if (estate === undefined) {
-      return null;
+      return { estateAssets: 0, tested: [] };
     }
     const [byCategory, tested] = await Promise.all([
       repo.findEstateAssetCountsByCategory(tenantId, estate),
