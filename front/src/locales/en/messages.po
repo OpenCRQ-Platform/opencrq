@@ -3758,6 +3758,9 @@ msgstr "carried by the category, no finding and no test here"
 msgid "Carried over from the control the catalogue split into layers."
 msgstr "Carried over from the control the catalogue split into layers."
 
+msgid "Carried over when the catalogue moved this layer under another control."
+msgstr "Carried over when the catalogue moved this layer under another control."
+
 msgid "Carries the data, exposure unknown"
 msgstr "Carries the data, exposure unknown"
 

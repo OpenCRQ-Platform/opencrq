@@ -12,7 +12,7 @@ export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
  * declared coverage, which a test can lower and never raise (`tested-efficacy.ts`).
  */
 export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName, readonly injectorType: string }> = [
-  { capabilityExternalId: 'TLS-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE },
+  { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE },
 ];
 
 export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName | null =>
