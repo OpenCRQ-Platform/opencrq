@@ -134,6 +134,7 @@ msgstr "{0, plural, one {# event} other {# events}}"
 msgid "{0, plural, one {# exposed} other {# exposed}}"
 msgstr "{0, plural, one {# exposed} other {# exposed}}"
 
+#. placeholder {0}: result.failed
 #. placeholder {0}: row.original.failed
 #. placeholder {0}: tests.failed
 msgid "{0, plural, one {# failed} other {# failed}}"
@@ -184,6 +185,7 @@ msgstr "{0, plural, one {# other reference} other {# other references}}"
 msgid "{0, plural, one {# other scenario} other {# other scenarios}}"
 msgstr "{0, plural, one {# other scenario} other {# other scenarios}}"
 
+#. placeholder {0}: result.passed
 #. placeholder {0}: row.original.passed
 #. placeholder {0}: tests.passed
 msgid "{0, plural, one {# passed} other {# passed}}"
@@ -224,6 +226,10 @@ msgstr "{0, plural, one {# scope below 0%} other {# scopes below 0%}}"
 #. placeholder {0}: data.simulatedCount
 msgid "{0, plural, one {# simulated scenario} other {# simulated scenarios}}"
 msgstr "{0, plural, one {# simulated scenario} other {# simulated scenarios}}"
+
+#. placeholder {0}: result.skipped
+msgid "{0, plural, one {# skipped} other {# skipped}}"
+msgstr "{0, plural, one {# skipped} other {# skipped}}"
 
 #. placeholder {0}: sources.length
 msgid "{0, plural, one {# source} other {# sources}}"
@@ -929,6 +935,12 @@ msgstr "{hoverChange} since the previous run"
 
 msgid "{impacted} of {total}"
 msgstr "{impacted} of {total}"
+
+msgid "{injectors}, last run on {lastRun}"
+msgstr "{injectors}, last run on {lastRun}"
+
+msgid "{injectors}, never run"
+msgstr "{injectors}, never run"
 
 msgid "{inScopeCount, plural, one {{readyCount} of # in-scope requirement ready} other {{readyCount} of # in-scope requirements ready}}"
 msgstr "{inScopeCount, plural, one {{readyCount} of # in-scope requirement ready} other {{readyCount} of # in-scope requirements ready}}"
@@ -3266,6 +3278,12 @@ msgstr "At the fiscal year end"
 msgid "At the next run"
 msgstr "At the next run"
 
+msgid "Atomic testing"
+msgstr "Atomic testing"
+
+msgid "Atomic testings run in OpenAEV outside any scenario. Each counts once, until its result expires."
+msgstr "Atomic testings run in OpenAEV outside any scenario. Each counts once, until its result expires."
+
 msgid "ATT&CK release of the dataset"
 msgstr "ATT&CK release of the dataset"
 
@@ -3275,8 +3293,14 @@ msgstr "ATT&CK release of this OpenCRQ"
 msgid "ATT&CK techniques"
 msgstr "ATT&CK techniques"
 
+msgid "Attach"
+msgstr "Attach"
+
 msgid "Attach a CVE"
 msgstr "Attach a CVE"
+
+msgid "Attach an OpenAEV scenario"
+msgstr "Attach an OpenAEV scenario"
 
 msgid "Attaches the scenarios matching its conditions as control points."
 msgstr "Attaches the scenarios matching its conditions as control points."
@@ -3914,8 +3938,14 @@ msgstr "Choose a primary asset to see the assets this rule links."
 msgid "Choose a relationship"
 msgstr "Choose a relationship"
 
+msgid "Choose an OpenAEV scenario"
+msgstr "Choose an OpenAEV scenario"
+
 msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 msgstr "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
+
+msgid "Choose the control or layer it measures"
+msgstr "Choose the control or layer it measures"
 
 msgid "Choose the control or layer the rule measures"
 msgstr "Choose the control or layer the rule measures"
@@ -4541,6 +4571,9 @@ msgstr "Country: {matchedCountry}"
 msgid "Country: no match (scenario: {organizationCountry})"
 msgstr "Country: no match (scenario: {organizationCountry})"
 
+msgid "Counts against"
+msgstr "Counts against"
+
 msgid "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
 msgstr "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
 
@@ -5060,6 +5093,10 @@ msgstr "Decrypted while still sensitive"
 msgid "Deduced from the check's targets and findings"
 msgstr "Deduced from the check's targets and findings"
 
+msgctxt "measurement rule"
+msgid "Default"
+msgstr "Default"
+
 msgid "Default language"
 msgstr "Default language"
 
@@ -5244,6 +5281,12 @@ msgstr "Destroyed device count"
 
 msgid "Destructive attack"
 msgstr "Destructive attack"
+
+msgid "Detach"
+msgstr "Detach"
+
+msgid "Detach “{detachingName}”?"
+msgstr "Detach “{detachingName}”?"
 
 msgid "Details"
 msgstr "Details"
@@ -6138,6 +6181,10 @@ msgctxt "assets whose post-quantum TLS check failed"
 msgid "Failed"
 msgstr "Failed"
 
+msgctxt "check verdict"
+msgid "Failed"
+msgstr "Failed"
+
 msgctxt "control asset verdict"
 msgid "Failed"
 msgstr "Failed"
@@ -6735,6 +6782,10 @@ msgstr "Go to Threat"
 msgid "Goals"
 msgstr "Goals"
 
+msgctxt "openaev scenario"
+msgid "Gone"
+msgstr "Gone"
+
 msgid "Google Cloud"
 msgstr "Google Cloud"
 
@@ -7141,6 +7192,9 @@ msgstr "In “{heldName}”"
 msgid "In brief"
 msgstr "In brief"
 
+msgid "In OpenAEV"
+msgstr "In OpenAEV"
+
 msgid "In progress runs ({count})"
 msgstr "In progress runs ({count})"
 
@@ -7227,6 +7281,9 @@ msgstr "Initial access technique"
 
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Initial import from the OpenCTI Live Stream"
+
+msgid "Injectors"
+msgstr "Injectors"
 
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
@@ -7420,6 +7477,12 @@ msgstr "Its findings are not scored yet. The score appears once the next recompu
 msgid "Its scenarios will be recalculated."
 msgstr "Its scenarios will be recalculated."
 
+msgid "Its simulations measure the control from now on, whatever the measurement rules say."
+msgstr "Its simulations measure the control from now on, whatever the measurement rules say."
+
+msgid "Its simulations stop measuring {detachingFrom}, and no measurement rule attaches it again until a person does."
+msgstr "Its simulations stop measuring {detachingFrom}, and no measurement rule attaches it again until a person does."
+
 msgid "Its strength target, {strength}, is kept."
 msgstr "Its strength target, {strength}, is kept."
 
@@ -7565,8 +7628,17 @@ msgstr "Last observation"
 msgid "Last read {lastRead}"
 msgstr "Last read {lastRead}"
 
+msgid "Last result"
+msgstr "Last result"
+
 msgid "Last run"
 msgstr "Last run"
+
+msgid "Last run on {lastRun}"
+msgstr "Last run on {lastRun}"
+
+msgid "Last run, asset by asset"
+msgstr "Last run, asset by asset"
 
 msgid "Last seen"
 msgstr "Last seen"
@@ -8246,6 +8318,12 @@ msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-qua
 msgid "Measurement Rules"
 msgstr "Measurement Rules"
 
+msgid "Measures"
+msgstr "Measures"
+
+msgid "Measures {capabilityName}"
+msgstr "Measures {capabilityName}"
+
 msgid "Media device"
 msgstr "Media device"
 
@@ -8343,6 +8421,9 @@ msgstr "Misconfiguration"
 
 msgid "Misconfigurations"
 msgstr "Misconfigurations"
+
+msgid "Misconfigurations counted against this control"
+msgstr "Misconfigurations counted against this control"
 
 msgctxt "XTM One CTEM case state"
 msgid "Mitigated, watched"
@@ -8595,6 +8676,9 @@ msgstr "Never ran"
 
 msgid "Never reflected by a simulation. Run one to price this scenario."
 msgstr "Never reflected by a simulation. Run one to price this scenario."
+
+msgid "Never run"
+msgstr "Never run"
 
 msgid "Never signed in"
 msgstr "Never signed in"
@@ -9115,6 +9199,9 @@ msgstr "No measurement rule counts this kind of misconfiguration against a contr
 msgid "No measurement rules yet"
 msgstr "No measurement rules yet"
 
+msgid "No misconfiguration kind counts against this control."
+msgstr "No misconfiguration kind counts against this control."
+
 msgid "No month found"
 msgstr "No month found"
 
@@ -9124,8 +9211,20 @@ msgstr "No new notifications"
 msgid "No one found"
 msgstr "No one found"
 
+msgid "No one-off test, an OpenAEV atomic testing, has measured this control."
+msgstr "No one-off test, an OpenAEV atomic testing, has measured this control."
+
 msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 msgstr "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
+
+msgid "No OpenAEV scenario left to attach: the connector knows only the scenarios a sync has read."
+msgstr "No OpenAEV scenario left to attach: the connector knows only the scenarios a sync has read."
+
+msgid "No OpenAEV scenario measures this control. Attach one here, or add a measurement rule under Settings, Engine."
+msgstr "No OpenAEV scenario measures this control. Attach one here, or add a measurement rule under Settings, Engine."
+
+msgid "No OpenAEV scenario measures this layer."
+msgstr "No OpenAEV scenario measures this layer."
 
 msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
 msgstr "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
@@ -9315,6 +9414,9 @@ msgstr "No simulation has produced evidence for this control yet."
 
 msgid "No simulation of the scope has priced a technique yet."
 msgstr "No simulation of the scope has priced a technique yet."
+
+msgid "No simulation of this scenario has run a check yet."
+msgstr "No simulation of this scenario has run a check yet."
 
 msgid "No simulation of this scope's scenarios falls within this period."
 msgstr "No simulation of this scope's scenarios falls within this period."
@@ -9941,11 +10043,17 @@ msgstr "One-off cost"
 msgid "One-off test"
 msgstr "One-off test"
 
+msgid "One-off tests"
+msgstr "One-off tests"
+
 msgid "One-year return"
 msgstr "One-year return"
 
 msgid "Only"
 msgstr "Only"
+
+msgid "Only a control or layer an OpenAEV injector can read."
+msgstr "Only a control or layer an OpenAEV injector can read."
 
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
@@ -10051,6 +10159,9 @@ msgstr "Open the asset"
 msgid "Open the asset in OpenAEV"
 msgstr "Open the asset in OpenAEV"
 
+msgid "Open the atomic testing in OpenAEV"
+msgstr "Open the atomic testing in OpenAEV"
+
 msgid "Open the connector"
 msgstr "Open the connector"
 
@@ -10069,8 +10180,17 @@ msgstr "Open the OpenAEV scenario of {threatName}"
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
 
+msgid "Open the simulation of {label} in OpenAEV"
+msgstr "Open the simulation of {label} in OpenAEV"
+
 msgid "Open the test of {label} in OpenAEV"
 msgstr "Open the test of {label} in OpenAEV"
+
+msgid "Open the test of {name} in OpenAEV"
+msgstr "Open the test of {name} in OpenAEV"
+
+msgid "Open the tested asset in OpenAEV"
+msgstr "Open the tested asset in OpenAEV"
 
 msgid "Open the threat page"
 msgstr "Open the threat page"
@@ -10094,11 +10214,17 @@ msgstr "OpenAEV {rate}"
 msgid "OpenAEV assets found"
 msgstr "OpenAEV assets found"
 
+msgid "OpenAEV control point"
+msgstr "OpenAEV control point"
+
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 
 msgid "OpenAEV measurement"
 msgstr "OpenAEV measurement"
+
+msgid "OpenAEV no longer has this scenario: its verdicts keep counting until they expire."
+msgstr "OpenAEV no longer has this scenario: its verdicts keep counting until they expire."
 
 msgid "OpenAEV posture"
 msgstr "OpenAEV posture"
@@ -10112,6 +10238,9 @@ msgstr "OpenAEV Posture score: {score} out of 100, {word}"
 
 msgid "OpenAEV Posture: nothing validated yet"
 msgstr "OpenAEV Posture: nothing validated yet"
+
+msgid "OpenAEV relaunched this atomic testing under a new id. Its assets keep their results on the Assets tab."
+msgstr "OpenAEV relaunched this atomic testing under a new id. Its assets keep their results on the Assets tab."
 
 msgid "OpenAEV result"
 msgstr "OpenAEV result"
@@ -10133,6 +10262,15 @@ msgstr "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts
 
 msgid "OpenAEV scenario"
 msgstr "OpenAEV scenario"
+
+msgid "OpenAEV scenario attached."
+msgstr "OpenAEV scenario attached."
+
+msgid "OpenAEV scenario detached. No rule attaches it again."
+msgstr "OpenAEV scenario detached. No rule attaches it again."
+
+msgid "OpenAEV scenarios"
+msgstr "OpenAEV scenarios"
 
 msgid "OpenAEV scenarios its conditions match"
 msgstr "OpenAEV scenarios its conditions match"
@@ -10545,6 +10683,10 @@ msgid "Passed"
 msgstr "Passed"
 
 msgctxt "assets whose post-quantum TLS check passed"
+msgid "Passed"
+msgstr "Passed"
+
+msgctxt "check verdict"
 msgid "Passed"
 msgstr "Passed"
 
@@ -11437,6 +11579,9 @@ msgstr "Relationship"
 msgid "Relationships"
 msgstr "Relationships"
 
+msgid "Relaunched"
+msgstr "Relaunched"
+
 msgid "Relays traffic on behalf of clients"
 msgstr "Relays traffic on behalf of clients"
 
@@ -11594,6 +11739,9 @@ msgstr "Requirement {code}"
 
 msgid "Requirements"
 msgstr "Requirements"
+
+msgid "Rerun in OpenAEV"
+msgstr "Rerun in OpenAEV"
 
 msgid "Reset"
 msgstr "Reset"
@@ -11912,6 +12060,9 @@ msgstr "RTO"
 msgid "RTU"
 msgstr "RTU"
 
+msgid "Rule"
+msgstr "Rule"
+
 msgctxt "why an actor counts toward harvest now, decrypt later"
 msgid "Rule"
 msgstr "Rule"
@@ -12158,6 +12309,9 @@ msgstr "Search a loss driver"
 msgid "Search a risk scope..."
 msgstr "Search a risk scope..."
 
+msgid "Search a scenario by name"
+msgstr "Search a scenario by name"
+
 msgid "Search an asset..."
 msgstr "Search an asset..."
 
@@ -12298,6 +12452,9 @@ msgstr "Search weaknesses..."
 
 msgid "Searching the assets…"
 msgstr "Searching the assets…"
+
+msgid "Searching the OpenAEV scenarios…"
+msgstr "Searching the OpenAEV scenarios…"
 
 msgid "Searching the threat intelligence…"
 msgstr "Searching the threat intelligence…"
@@ -12969,6 +13126,10 @@ msgstr "Size not published by the surveys: the figure for {sizeClass} is extende
 msgid "Size not set"
 msgstr "Size not set"
 
+msgctxt "check verdict"
+msgid "Skipped"
+msgstr "Skipped"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Skipped"
 msgstr "Skipped"
@@ -13530,6 +13691,9 @@ msgstr "Target coverage for {controlName}"
 msgid "Target strength for {controlName}"
 msgstr "Target strength for {controlName}"
 
+msgid "Targeted assets"
+msgstr "Targeted assets"
+
 msgid "Targeted countries"
 msgstr "Targeted countries"
 
@@ -13700,6 +13864,9 @@ msgstr "Test of {testedOn}"
 
 msgid "Tested"
 msgstr "Tested"
+
+msgid "Tested asset"
+msgstr "Tested asset"
 
 msgid "Tested assets"
 msgstr "Tested assets"
@@ -13907,6 +14074,12 @@ msgstr "The control moves that would buy the most annual loss reduction, one per
 msgid "The control moves that would cut this scenario's annual loss exposure most, one per control."
 msgstr "The control moves that would cut this scenario's annual loss exposure most, one per control."
 
+msgid "The control points of this control could not be read. Reload the page to try again."
+msgstr "The control points of this control could not be read. Reload the page to try again."
+
+msgid "The control points of this layer could not be read."
+msgstr "The control points of this layer could not be read."
+
 msgid "The control upgrades that would take the most annual loss off the table."
 msgstr "The control upgrades that would take the most annual loss off the table."
 
@@ -14092,6 +14265,9 @@ msgstr "The last export failed inside OpenCRQ, not because of the collector. The
 
 msgid "The last run landed in the dead-letter queue."
 msgstr "The last run landed in the dead-letter queue."
+
+msgid "The last run reached no asset OpenCRQ knows."
+msgstr "The last run reached no asset OpenCRQ knows."
 
 msgid "The last run went through, or was cancelled deliberately."
 msgstr "The last run went through, or was cancelled deliberately."
@@ -14360,6 +14536,9 @@ msgstr "The rule “{pendingRuleName}” wrote this dependency. Once you delete 
 
 msgid "The run it answers"
 msgstr "The run it answers"
+
+msgid "The runs of this control point could not be read. Close the drawer and open it again to try again."
+msgstr "The runs of this control point could not be read. Close the drawer and open it again to try again."
 
 msgid "The scenario is re-evaluated on the same simulated worlds, once with the technique still played but never succeeding, once with its detection fully covered by the controls. The amount adds the two levers, and each technique shows them apart."
 msgstr "The scenario is re-evaluated on the same simulated worlds, once with the technique still played but never succeeding, once with its detection fully covered by the controls. The amount adds the two levers, and each technique shows them apart."
