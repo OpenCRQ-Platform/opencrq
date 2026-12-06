@@ -77,7 +77,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
 
   const pqcOf = async (riskScenarioId: string) => {
     const measured = await measure(riskScenarioId);
-    const pqc = measured?.find((control) => control.capabilityExternalId === 'PQC');
+    const pqc = measured?.find((control) => control.capabilityExternalId === 'TLS-PQC');
     if (pqc === undefined) {
       throw new Error('the post-quantum control is not measured on the scenario');
     }
@@ -96,7 +96,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
     organizationId = uuidv7();
     await scoped().organizations.createOrganizations([{ id: organizationId, name: 'Acme Industries' }]);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
     pqcId = pqc.id;
   });
 
@@ -148,10 +148,12 @@ describe('the measured post-quantum coverage of a scenario', () => {
     });
 
     it('should count the tenant\'s tested assets by their latest verdict, whatever scenario carries them', async () => {
-      expect(await scoped().crqIndicators.getMeasuredControlTests('PQC')).toEqual({
+      expect(await scoped().crqIndicators.getMeasuredControlTests('TLS-PQC')).toEqual({
         checkName: 'tls-pqc',
         tested: 3,
         passed: 2,
+        failed: 1,
+        inScope: 4,
         provenStrengthRung: 'L1',
       });
       expect(await scoped().crqIndicators.getMeasuredControlTests('EDR')).toBeNull();
@@ -166,7 +168,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     it('should lift a control declared absent to hybrid offered once one asset passes', async () => {
       const pqc = await pqcOf(scenarioId);
       expect(pqc.strengthRung).toBe('L1');
-      expect(pqc.strengthRungLabel).toMatch(/^Hybrid offered:/);
+      expect(pqc.strengthRungLabel).toMatch(/^Hybrid offered, classical fallback accepted:/);
     });
 
     it('should recompute the coverage when a new verdict reaches one of the assets', async () => {
