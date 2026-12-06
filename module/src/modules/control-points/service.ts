@@ -4,7 +4,7 @@ import type { InferRepository } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
-import type { MisconfigurationRuleTarget } from './misconfiguration-rules';
+import type { MisconfigurationRuleTarget, MisconfigurationTarget } from './misconfiguration-rules';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -424,6 +424,30 @@ export const controlPointsService = defineService(
       && rule.misconfigurationCheck !== null && rule.misconfigurationKind !== null
       ? [{ check: rule.misconfigurationCheck, kind: rule.misconfigurationKind, capabilityId: rule.capabilityId, capabilityExternalId: rule.capabilityExternalId }]
       : [])),
+
+  /**
+   * What one kind of `check` counts against: the control or layer of each enabled rule naming it, a
+   * layer with its control, the target the check measures first. Empty when no rule attaches the kind.
+   */
+  getMisconfigurationTargets: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }): Promise<Array<MisconfigurationTarget>> => {
+    const [rules, capabilities] = await Promise.all([repo.listMeasurementRules(), repo.findCapabilities()]);
+    const capabilityById = new Map(capabilities.map((capability) => [capability.id, capability]));
+    const refOf = ({ id, externalId, name }: { id: string, externalId: string, name: string }) => ({ id, externalId, name });
+    return rules.flatMap((rule): Array<MisconfigurationTarget> => {
+      const capability = capabilityById.get(rule.capabilityId);
+      if (!rule.enabled || rule.type !== 'misconfiguration' || rule.misconfigurationCheck !== input.check
+        || rule.misconfigurationKind !== input.kind || capability === undefined) {
+        return [];
+      }
+      const control = capability.parentId === null ? undefined : capabilityById.get(capability.parentId);
+      return [{
+        ruleName: rule.name,
+        capability: refOf(capability),
+        control: control === undefined ? null : refOf(control),
+        measured: measuredCheckOf(capability.externalId) === input.check,
+      }];
+    }).sort((one, other) => Number(other.measured) - Number(one.measured));
+  },
 
   createMeasurementRule: async ({ atomic, eventOrigin }, input: MeasurementRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);

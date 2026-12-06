@@ -86,16 +86,18 @@ export interface ControlAsset {
   toComplete: ControlAssetToComplete | null,
 }
 
-const latestFirst = (one: ControlAssetTest, other: ControlAssetTest): number => other.checkedAt.getTime() - one.checkedAt.getTime();
+type VerdictReading = Pick<ControlAssetTest, 'verdict' | 'checkedAt'>;
 
-const latestOf = <Test extends ControlAssetTest>(tests: ReadonlyArray<Test>): Test | undefined => [...tests].sort(latestFirst).at(0);
+const latestFirst = (one: VerdictReading, other: VerdictReading): number => other.checkedAt.getTime() - one.checkedAt.getTime();
+
+const latestOf = <Test extends VerdictReading>(tests: ReadonlyArray<Test>): Test | undefined => [...tests].sort(latestFirst).at(0);
 
 /**
  * The verdict of one asset across the control's measured readings. A fresh failure on any of them
  * fails it, since one harvestable flow is enough; then a fresh pass; then a pass or failure older
  * than the validity, which has expired; then a reading that reached it without testing it, untested.
  */
-export const controlAssetVerdictOf = <Test extends ControlAssetTest>(
+export const controlAssetVerdictOf = <Test extends VerdictReading>(
   latest: ReadonlyArray<Test>,
   counted: ReadonlyArray<Test>,
   validity: TestResultValidity,
