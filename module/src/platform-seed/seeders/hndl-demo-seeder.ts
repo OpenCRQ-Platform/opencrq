@@ -61,9 +61,9 @@ import {
   PrimaryAsset_QuantResearchModels,
   RiskScenario_HndlCustomerData,
   RiskScenario_HndlCustomerTrafficAssumed,
-  RiskScenario_HndlQuantResearchSupplier,
-  Supplier_LedgerlineAnalytics,
+  RiskScenario_HndlQuantResearchThirdParty,
   Tenant_Acme,
+  ThirdParty_LedgerlineAnalytics,
   User_Admin,
   User_Alice,
   User_Bob,
@@ -408,15 +408,15 @@ const seedThreatIntelligence = async ({ db, services, now }: Pick<SeedContext, '
   }
 
   const admin = services.withOrigin(acmeAdminOrigin);
-  await admin.suppliers.createSupplier({
-    id: Supplier_LedgerlineAnalytics,
+  await admin.thirdParties.createThirdParty({
+    id: ThirdParty_LedgerlineAnalytics,
     name: 'Ledgerline Analytics',
     description: 'Benchmarks the bank\'s credit and pricing models against anonymised market cohorts; receives model inputs daily.',
     openctiOrganizationStixId: LEDGERLINE_ORGANIZATION_STIX_ID,
   });
-  await admin.suppliers.setSupplierEndpoints(
-    Supplier_LedgerlineAnalytics,
-    HNDL_ASSET_SPECS.flatMap((spec, index) => (spec.supplierEndpoint === true ? [hndlDemoAssetId(index)] : [])),
+  await admin.thirdParties.setThirdPartyEndpoints(
+    ThirdParty_LedgerlineAnalytics,
+    HNDL_ASSET_SPECS.flatMap((spec, index) => (spec.thirdPartyEndpoint === true ? [hndlDemoAssetId(index)] : [])),
   );
 };
 
@@ -445,7 +445,7 @@ const seedScenarios = async ({ db, services, now }: Pick<SeedContext, 'db' | 'se
     framing: 'access_assumed',
   });
   await admin.riskScenarios.createRiskScenario({
-    id: RiskScenario_HndlQuantResearchSupplier,
+    id: RiskScenario_HndlQuantResearchThirdParty,
     organizationId: Organization_AcmeDigital,
     ownerId: User_Bob,
     name: 'Encrypted Data Exfiltration on Quantitative Research Models via Ledgerline',

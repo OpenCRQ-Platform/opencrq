@@ -1020,12 +1020,12 @@ export const crqIndicatorsRepository = defineRepository({
 
   /**
    * The supporting assets carrying the scenario's data, those linked to one of its primary assets as
-   * transmitting or storing it, supplier endpoints included with their suppliers, one row each with
+   * transmitting or storing it, third-party endpoints included with their third parties, one row each with
    * its exposure and its latest verdict of the check. A skipped verdict did not reach the asset and is not one.
    */
   findScenarioDataCarrierVerdicts: async (
     { db, views }, riskScenarioId: string, measure: MeasuredReading,
-  ): Promise<Array<CheckedAssetRow & { supplierIds: Array<string>, exposure: SupportingAssetExposure }>> => {
+  ): Promise<Array<CheckedAssetRow & { thirdPartyIds: Array<string>, exposure: SupportingAssetExposure }>> => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
       .selectDistinct({
@@ -1062,24 +1062,24 @@ export const crqIndicatorsRepository = defineRepository({
         ))
         .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)),
       db
-        .select({ supportingAssetId: views.supplierEndpoints.supportingAssetId, supplierId: views.supplierEndpoints.supplierId })
-        .from(views.supplierEndpoints)
-        .where(inUuids(views.supplierEndpoints.supportingAssetId, carrierIds)),
+        .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, thirdPartyId: views.thirdPartyAssets.thirdPartyId })
+        .from(views.thirdPartyAssets)
+        .where(inUuids(views.thirdPartyAssets.supportingAssetId, carrierIds)),
     ]);
     const latestByAsset = new Map(latest.map((row) => [row.supportingAssetId, row]));
-    const suppliersByAsset = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+    const thirdPartiesByAsset = Map.groupBy(endpoints, (row) => row.supportingAssetId);
     return carriers.map((carrier) => {
       const reading = latestByAsset.get(carrier.supportingAssetId);
       return {
         ...carrier,
         verdict: reading === undefined || reading.verdict === 'skipped' ? null : reading.verdict,
         checkedAt: reading?.checkedAt ?? null,
-        supplierIds: (suppliersByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.supplierId),
+        thirdPartyIds: (thirdPartiesByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.thirdPartyId),
       };
     });
   },
 
-  /** The exposure of each asset carrying the scenario's data, as `findScenarioDataCarrierVerdicts` counts them, with its suppliers. */
+  /** The exposure of each asset carrying the scenario's data, as `findScenarioDataCarrierVerdicts` counts them, with its third parties. */
   findScenarioDataCarrierExposures: async ({ db, views }, riskScenarioId: string) => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
@@ -1095,13 +1095,13 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     const endpoints = await db
-      .select({ supportingAssetId: views.supplierEndpoints.supportingAssetId, supplierId: views.supplierEndpoints.supplierId })
-      .from(views.supplierEndpoints)
-      .where(inUuids(views.supplierEndpoints.supportingAssetId, carriers.map((row) => row.supportingAssetId)));
-    const suppliersByAsset = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+      .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, thirdPartyId: views.thirdPartyAssets.thirdPartyId })
+      .from(views.thirdPartyAssets)
+      .where(inUuids(views.thirdPartyAssets.supportingAssetId, carriers.map((row) => row.supportingAssetId)));
+    const thirdPartiesByAsset = Map.groupBy(endpoints, (row) => row.supportingAssetId);
     return carriers.map((carrier) => ({
       ...carrier,
-      supplierIds: (suppliersByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.supplierId),
+      thirdPartyIds: (thirdPartiesByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.thirdPartyId),
     }));
   },
 
@@ -1140,27 +1140,27 @@ export const crqIndicatorsRepository = defineRepository({
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
 
-  findSuppliersByIds: async ({ db, views }, supplierIds: ReadonlyArray<string>) => {
-    if (supplierIds.length === 0) {
+  findThirdPartiesByIds: async ({ db, views }, thirdPartyIds: ReadonlyArray<string>) => {
+    if (thirdPartyIds.length === 0) {
       return [];
     }
     return db
-      .select({ id: views.suppliers.id, name: views.suppliers.name })
-      .from(views.suppliers)
-      .where(inUuids(views.suppliers.id, [...supplierIds]));
+      .select({ id: views.thirdParties.id, name: views.thirdParties.name })
+      .from(views.thirdParties)
+      .where(inUuids(views.thirdParties.id, [...thirdPartyIds]));
   },
 
-  /** The suppliers whose endpoints the assets are, by asset. */
-  findSuppliersOfEndpoints: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
+  /** The third parties whose endpoints the assets are, by asset. */
+  findThirdPartiesOfEndpoints: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
     return db
-      .select({ supportingAssetId: views.supplierEndpoints.supportingAssetId, supplierId: views.suppliers.id, supplierName: views.suppliers.name })
-      .from(views.supplierEndpoints)
-      .innerJoin(views.suppliers, eq(views.suppliers.id, views.supplierEndpoints.supplierId))
-      .where(inUuids(views.supplierEndpoints.supportingAssetId, [...supportingAssetIds]))
-      .orderBy(...orderByFolded(views.suppliers.nameFolded, views.suppliers.name, false), asc(views.suppliers.id));
+      .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, thirdPartyId: views.thirdParties.id, thirdPartyName: views.thirdParties.name })
+      .from(views.thirdPartyAssets)
+      .innerJoin(views.thirdParties, eq(views.thirdParties.id, views.thirdPartyAssets.thirdPartyId))
+      .where(inUuids(views.thirdPartyAssets.supportingAssetId, [...supportingAssetIds]))
+      .orderBy(...orderByFolded(views.thirdParties.nameFolded, views.thirdParties.name, false), asc(views.thirdParties.id));
   },
 
   /**
@@ -1739,7 +1739,7 @@ export const crqIndicatorsRepository = defineRepository({
       .select({
         runId: rows.runId,
         controlId: rows.controlId,
-        supplierId: rows.supplierId,
+        thirdPartyId: rows.thirdPartyId,
         failingAssets: rows.failingAssets,
         mean: rows.aleReductionMean,
         p10: rows.aleReductionP10,

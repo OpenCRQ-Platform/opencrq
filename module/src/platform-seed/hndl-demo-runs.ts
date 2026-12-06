@@ -1,10 +1,10 @@
 import type { PlatformSeedServices } from './platform-seed-registry';
-import { RiskScenario_HndlCustomerData, RiskScenario_HndlCustomerTrafficAssumed, RiskScenario_HndlQuantResearchSupplier, Tenant_Acme } from './data/ids';
+import { RiskScenario_HndlCustomerData, RiskScenario_HndlCustomerTrafficAssumed, RiskScenario_HndlQuantResearchThirdParty, Tenant_Acme } from './data/ids';
 
 const HNDL_DEMO_SCENARIO_IDS = [
   RiskScenario_HndlCustomerData,
   RiskScenario_HndlCustomerTrafficAssumed,
-  RiskScenario_HndlQuantResearchSupplier,
+  RiskScenario_HndlQuantResearchThirdParty,
 ] as const;
 
 /**

@@ -75,7 +75,7 @@ export interface AttackRunWithoutInitialAccess {
   /** `one_attempt` when absent. */
   readonly mode?: AroundDoorMode,
   /**
-   * Assets outside the estate the path records the data on, a supplier's endpoints: an `uncontested`
+   * Assets outside the estate the path records the data on, a third party's endpoints: an `uncontested`
    * path clears on them as on an eligible group of the estate. None when absent.
    */
   readonly endpointsOutsideEstate?: number,
@@ -679,7 +679,7 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
    * The step reads a capture by the technique that took it, at the share its obstacle chooses it, and
    * a link whatever the families its control protects: the coverage of a measured control is already
    * counted on the scenario's own data carriers, and a capture with no group of the estate to play on,
-   * given or taken on a supplier's endpoint, still has a technique.
+   * given or taken on a third party's endpoint, still has a technique.
    */
   const decryptLater = ((): CompiledDecryptLater | null => {
     if (!harvest) {
