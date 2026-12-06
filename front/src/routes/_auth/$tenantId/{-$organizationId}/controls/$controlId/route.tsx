@@ -8,6 +8,7 @@ import { readByAddress, trpcClient } from '../../../../../../lib';
 import { CapabilityAssessmentEditDrawer } from '../../../../../../features/controls/capability/components/capability-assessment-edit-drawer';
 import { useCapabilityValidation } from '../../../../../../features/controls/capability/hooks/use-capability-validation';
 import { isSimulationReachable } from '../../../../../../features/controls/capability/utils/function-posture-utils';
+import { isMeasuredControl } from '../../../../../../features/controls/capability/utils/control-assets-utils';
 
 const ControlNotFound = () => (
   <EntityUnavailable
@@ -64,6 +65,13 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/contro
           key: 'validation',
           linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'validation' }),
           label: t`Validation`,
+        }]
+        : []),
+      ...(isMeasuredControl(capability)
+        ? [{
+          key: 'assets',
+          linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'assets' }),
+          label: t({ message: 'Assets', context: 'control tab' }),
         }]
         : []),
       {

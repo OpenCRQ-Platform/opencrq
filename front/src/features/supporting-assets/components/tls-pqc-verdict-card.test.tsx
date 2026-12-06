@@ -3,6 +3,7 @@ import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { MisconfigurationKind } from '@app/module/client';
 import { formatDate } from '../../../utils';
 import { TlsPqcVerdictCard } from './tls-pqc-verdict-card';
 
@@ -18,13 +19,25 @@ afterEach(() => {
 const CHECKED_AT = '2026-12-04T10:00:00.000Z';
 const OPENAEV_URL = 'https://openaev.example.com';
 
-const test = (injectId: string, overrides: { simulationId?: string | null, injectGone?: boolean, openaevAssetIsEndpoint?: boolean } = {}) => ({
+interface TestOverrides {
+  simulationId?: string | null,
+  injectGone?: boolean,
+  openaevAssetIsEndpoint?: boolean,
+  openaevScenarioId?: string | null,
+  controlPoint?: { id: string, name: string } | null,
+  misconfigurationKinds?: Array<MisconfigurationKind> | null,
+}
+
+const test = (injectId: string, overrides: TestOverrides = {}) => ({
   injectId,
   simulationId: overrides.simulationId ?? null,
   openaevAssetId: 'asset-a',
   openaevTenantId: 'oa-tenant-1',
   openaevAssetIsEndpoint: overrides.openaevAssetIsEndpoint ?? true,
   injectGone: overrides.injectGone ?? false,
+  openaevScenarioId: overrides.openaevScenarioId ?? null,
+  controlPoint: overrides.controlPoint ?? null,
+  misconfigurationKinds: overrides.misconfigurationKinds === undefined ? [] : overrides.misconfigurationKinds,
 });
 
 describe('TlsPqcVerdictCard', () => {
@@ -66,6 +79,34 @@ describe('TlsPqcVerdictCard', () => {
 
     expect(screen.getByText('This test was relaunched since and no longer exists in OpenAEV.')).toBeTruthy();
     expect(screen.getByText('Open the asset in OpenAEV').closest('a')?.getAttribute('href')).toBe('https://openaev.example.com/oa-tenant-1/admin/assets/endpoints/asset-a');
+  });
+
+  it('names the control point or the one-off test behind each run, with the misconfigurations it found', () => {
+    const history = [
+      {
+        verdict: 'failed' as const, source: 'trace' as const, checkedAt: CHECKED_AT,
+        ...test('inject-2', { simulationId: 'simulation-1', openaevScenarioId: 'scenario-1', controlPoint: { id: 'point-1', name: 'Weekly check' }, misconfigurationKinds: ['legacy_protocol', 'no_hybrid_key_exchange'] }),
+      },
+      { verdict: 'passed' as const, source: 'trace' as const, checkedAt: '2026-11-20T10:00:00.000Z', ...test('inject-1') },
+      { verdict: 'passed' as const, source: 'trace' as const, checkedAt: '2026-11-10T10:00:00.000Z', ...test('inject-0', { misconfigurationKinds: null }) },
+    ];
+    render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={history[0]} history={history} openaevUrl={OPENAEV_URL} /></I18nProvider>);
+
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('Weekly check')).toBeTruthy();
+    expect(within(rows[0]).getByText(': Legacy TLS protocol accepted, No hybrid post-quantum key exchange')).toBeTruthy();
+    expect(within(rows[1]).getByText('One-off test')).toBeTruthy();
+    expect(within(rows[1]).getByText('0')).toBeTruthy();
+    expect(within(rows[2]).getByText('-')).toBeTruthy();
+  });
+
+  it('links the asset to its endpoint in OpenAEV, and only an endpoint', () => {
+    const { unmount } = render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={{ verdict: 'passed', source: 'trace', checkedAt: CHECKED_AT, ...test('inject-1') }} openaevUrl={OPENAEV_URL} /></I18nProvider>);
+    expect(screen.getByText('Open the endpoint in OpenAEV').closest('a')?.getAttribute('href')).toBe('https://openaev.example.com/oa-tenant-1/admin/assets/endpoints/asset-a');
+    unmount();
+
+    render(<I18nProvider i18n={i18n}><TlsPqcVerdictCard reading={{ verdict: 'passed', source: 'trace', checkedAt: CHECKED_AT, ...test('inject-1', { openaevAssetIsEndpoint: false }) }} openaevUrl={OPENAEV_URL} /></I18nProvider>);
+    expect(screen.queryByText('Open the endpoint in OpenAEV')).toBeNull();
   });
 
   it('shows no history without one', () => {

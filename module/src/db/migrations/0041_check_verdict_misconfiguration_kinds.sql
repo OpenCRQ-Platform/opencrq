@@ -1,0 +1,2 @@
+ALTER TABLE "openaev_check_verdicts" ADD COLUMN "misconfiguration_kinds" text[];--> statement-breakpoint
+ALTER TABLE "openaev_check_verdicts" ADD CONSTRAINT "openaev_check_verdicts_misconfiguration_kinds_ck" CHECK ("openaev_check_verdicts"."misconfiguration_kinds" <@ ARRAY['handshake_failed', 'no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'ca_on_p256', 'key_below_transition_floor', 'weak_certificate', 'not_checked']::text[]);

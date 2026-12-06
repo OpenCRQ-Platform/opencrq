@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from
 import { uuidv7 } from 'uuidv7';
 import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName, OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import type { RepositoryContext } from '../../registry';
+import type { MisconfigurationKind } from '../supporting-assets/constants';
 import { defineRepository } from '../../registry';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import {
@@ -102,6 +103,8 @@ export interface CheckVerdictInput {
   verdict: CheckVerdict,
   source: CheckVerdictSource,
   checkedAt: Date,
+  /** The defects the run reported on the asset; left out by a reading that does not know them, which keeps those stored. */
+  misconfigurationKinds?: ReadonlyArray<MisconfigurationKind>,
 }
 
 /**
@@ -119,6 +122,12 @@ export interface LatestCheckVerdict {
   openaevTenantId: string | null,
   openaevAssetIsEndpoint: boolean,
   injectGone: boolean,
+  /** Null for a one-off test, an atomic testing. */
+  openaevScenarioId: string | null,
+  /** The control point the scenario is, null while no sync recorded it as one. */
+  controlPoint: { id: string, name: string } | null,
+  /** The defects the run reported on the asset, null when the reading that stored it did not keep them. */
+  misconfigurationKinds: Array<MisconfigurationKind> | null,
 }
 
 const streamKeyMatches = (key: StreamKey) => and(
@@ -144,6 +153,7 @@ const chunked = <T>(items: ReadonlyArray<T>, size: number): Array<Array<T>> => {
 const selectCheckVerdicts = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, supportingAssetId: string, checkName: OpenaevCheckName) => {
   const verdicts = views.openaevCheckVerdicts;
   const assets = views.openaevAssets;
+  const points = views.openaevControlPoints;
   return db
     .select({
       verdict: verdicts.verdict,
@@ -155,21 +165,27 @@ const selectCheckVerdicts = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
       openaevTenantId: assets.openaevTenantId,
       openaevAssetIsEndpoint: assets.isEndpoint,
       injectGoneAt: verdicts.injectGoneAt,
+      openaevScenarioId: verdicts.openaevScenarioId,
+      controlPointId: points.id,
+      controlPointName: points.name,
+      misconfigurationKinds: verdicts.misconfigurationKinds,
     })
     .from(verdicts)
     .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
+    .leftJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
     .where(and(eq(verdicts.supportingAssetId, supportingAssetId), eq(verdicts.checkName, checkName)))
     .orderBy(desc(verdicts.checkedAt), desc(verdicts.id))
     .$dynamic();
 };
 
 const toLatestCheckVerdict = (
-  { openaevTenantId, openaevAssetIsEndpoint, injectGoneAt, ...row }: Awaited<ReturnType<typeof selectCheckVerdicts>>[number],
+  { openaevTenantId, openaevAssetIsEndpoint, injectGoneAt, controlPointId, controlPointName, ...row }: Awaited<ReturnType<typeof selectCheckVerdicts>>[number],
 ): LatestCheckVerdict => ({
   ...row,
   openaevTenantId,
   openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
   injectGone: injectGoneAt !== null,
+  controlPoint: controlPointId === null || controlPointName === null ? null : { id: controlPointId, name: controlPointName },
 });
 
 const STREAM_CONFLICT_TARGET = [openaevSyncStreams.connectorId, openaevSyncStreams.openaevTenantId, openaevSyncStreams.stream];
@@ -558,10 +574,17 @@ export const openaevConnectorRepository = defineRepository({
       verdict: sql`excluded.verdict`,
       source: sql`excluded.source`,
       checkedAt: sql`excluded.checked_at`,
+      misconfigurationKinds: sql`coalesce(excluded.misconfiguration_kinds, ${openaevCheckVerdicts.misconfigurationKinds})`,
     };
     for (const chunk of chunked([...byKey.values()], UPSERT_CHUNK_SIZE)) {
       await db.insert(openaevCheckVerdicts)
-        .values(chunk.map((row) => ({ ...row, id: uuidv7(), tenantId, connectorId })))
+        .values(chunk.map(({ misconfigurationKinds, ...row }) => ({
+          ...row,
+          id: uuidv7(),
+          tenantId,
+          connectorId,
+          misconfigurationKinds: misconfigurationKinds === undefined ? null : [...new Set(misconfigurationKinds)].sort(),
+        })))
         .onConflictDoUpdate({
           target: [openaevCheckVerdicts.connectorId, openaevCheckVerdicts.openaevAssetId, openaevCheckVerdicts.checkName, openaevCheckVerdicts.injectId],
           set: { ...set, updatedAt: updatedAtOnDataChange(openaevCheckVerdicts, set) },
