@@ -128,6 +128,8 @@ export * from './budget-reviews';
 export * from './compliance-assessments';
 export * from './global-search';
 export * from './third-parties';
+// controls and finding-score each export an isTested: the barrel names the technique verdict's, as client.ts does.
+export { isTested } from './finding-score';
 export * as schema from './schema';
 
 export const allServiceDefinitions = [

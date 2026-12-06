@@ -47,6 +47,7 @@ export const LayerDrawer: FunctionComponent<{
   const controlName = control.name;
   const crosswalk = groupCrosswalkByFramework(layer.crosswalk);
   const families = layer.protectedFamilies.map(getAssetCategoryLabel).join(', ');
+  const reach = Math.round((tests?.reach ?? 0) * 100);
 
   return (
     <DisplayDrawer
@@ -133,11 +134,17 @@ export const LayerDrawer: FunctionComponent<{
           {tests === null || tests === undefined
             ? <Text variant="content-compact" className="text-default-secondary"><Trans>No OpenAEV check measures this layer: its declared level and coverage count for every asset.</Trans></Text>
             : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <CardField title={t`Tested`}><Text as="p" variant="title-md" className="tabular-nums">{testedOfInScope(tests)}</Text></CardField>
-                <CardField title={t`Passed`}><Text as="p" variant="title-md" className="tabular-nums">{formatNumber(tests.passed)}</Text></CardField>
-                <CardField title={t`Failed`}><Text as="p" variant="title-md" className="tabular-nums">{formatNumber(tests.failed)}</Text></CardField>
-                <CardField title={t`Not tested`}><Text as="p" variant="title-md" className="tabular-nums">{formatNumber(tests.inScope - tests.tested)}</Text></CardField>
+              <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+                  <CardField title={t`Tested`}><Text as="p" variant="title-md" className="tabular-nums">{testedOfInScope(tests)}</Text></CardField>
+                  <CardField title={t`Passed`}><Text as="p" variant="title-md" className="tabular-nums">{formatNumber(tests.passed)}</Text></CardField>
+                  <CardField title={t`Failed`}><Text as="p" variant="title-md" className="tabular-nums">{formatNumber(tests.failed)}</Text></CardField>
+                  <CardField title={t`Not tested`}><Text as="p" variant="title-md" className="tabular-nums">{formatNumber(tests.inScope - tests.tested)}</Text></CardField>
+                  <CardField title={t`Reach of a pass`}><Text as="p" variant="title-md" className="tabular-nums">{t`${reach}%`}</Text></CardField>
+                </div>
+                <Text variant="content-compact" className="text-default-secondary">
+                  {t`A passing test counts for the ${reach}% of an asset its check reaches, the rest of the asset at the declared coverage: the check sees the asset's TLS services, not its SSH or IKE flows. A failing asset counts as not protected, and an asset no test reached, or whose result is older than the validity of a test result, at the declared coverage.`}
+                </Text>
               </div>
             )}
         </Block>

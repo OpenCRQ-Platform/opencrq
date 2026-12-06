@@ -137,12 +137,12 @@ describe('the measured post-quantum coverage of a scenario', () => {
       await scoped().controlCapabilities.upsertAssessment(tlsId, 'L2', 'L1', null);
       const capped = await pqcOf(scenarioId);
       expect(capped.declaredCoverage).toBeCloseTo(0.4, 12);
-      expect(capped.coverage).toBeCloseTo((1 + 0.4 * 2) / 4, 12);
+      expect(capped.coverage).toBeCloseTo((0.8 + 0.2 * 0.4 + 0.4 * 2) / 4, 12);
       expect(capped.cappedByControl).toEqual({ capabilityExternalId: 'DIT', controlCoverage: 0.4, layerCoverage: 0.7 });
 
       await scoped().controlCapabilities.upsertAssessment(tlsId, 'L0', 'L0', null);
       const overAbsent = await pqcOf(scenarioId);
-      expect(overAbsent.coverage).toBeCloseTo(1 / 4, 12);
+      expect(overAbsent.coverage).toBeCloseTo(0.8 / 4, 12);
       expect(overAbsent.strengthRung).toBe('L1');
     });
 
@@ -150,11 +150,24 @@ describe('the measured post-quantum coverage of a scenario', () => {
       expect((await pqcOf(scenarioId)).cappedByControl).toBeNull();
     });
 
-    it('should count each asset transmitting or storing the data at its latest verdict, the untested ones at the declared coverage', async () => {
+    it('should count each asset transmitting or storing the data at its latest verdict, a pass at the reach of its check, the untested ones at the declared coverage', async () => {
       const pqc = await pqcOf(scenarioId);
 
-      expect(pqc).toMatchObject({ assets: 4, passed: 1, failed: 1, untested: 2, declaredCoverageBucket: 'L2' });
-      expect(pqc.coverage).toBeCloseTo((1 + 0.7 * 2) / 4, 12);
+      expect(pqc).toMatchObject({ assets: 4, passed: 1, failed: 1, untested: 2, declaredCoverageBucket: 'L2', reach: 0.8 });
+      expect(pqc.coverage).toBeCloseTo((0.8 + 0.2 * 0.7 + 0.7 * 2) / 4, 12);
+    });
+
+    it('should count a verdict older than the validity of a test result at the declared coverage', async () => {
+      const archive = (await pqcOf(scenarioId)).carriers.find((carrier) => carrier.name === 'archive')!.supportingAssetId;
+      await record([verdict(archive, 'passed', hoursAgo(72))]);
+      expect(await pqcOf(scenarioId)).toMatchObject({ passed: 2, failed: 1, untested: 1 });
+
+      await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 1 });
+      const stale = await pqcOf(scenarioId);
+      expect(stale).toMatchObject({ assets: 4, passed: 1, failed: 1, untested: 2 });
+      expect(stale.coverage).toBeCloseTo((0.8 + 0.2 * 0.7 + 0.7 * 2) / 4, 12);
+      expect(stale.carriers.find((carrier) => carrier.name === 'archive')).toMatchObject({ verdict: null, stale: true, skipped: false });
+      expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 3, passed: 2, failed: 1 });
     });
 
     it('should list every asset carrying the data, failing then passing then untested, with the coverage an untested one counts at', async () => {
@@ -177,6 +190,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
         failed: 1,
         inScope: 4,
         provenStrengthRung: 'L1',
+        reach: 0.8,
       });
       expect(await scoped().crqIndicators.getMeasuredControlTests('EDR')).toBeNull();
     });
@@ -184,7 +198,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     it('should count an untested asset as not protected when nothing is declared', async () => {
       await scoped().controlCapabilities.upsertAssessment(pqcId, 'L0', 'L0', null);
 
-      expect((await pqcOf(scenarioId)).coverage).toBeCloseTo(1 / 4, 12);
+      expect((await pqcOf(scenarioId)).coverage).toBeCloseTo(0.8 / 4, 12);
     });
 
     it('should lift a control declared absent to hybrid offered once one asset passes', async () => {

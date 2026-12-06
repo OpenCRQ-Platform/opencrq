@@ -38,13 +38,14 @@ const PQC: Control = {
   declaredCoverageBucket: 'L2',
   strengthRung: 'L1',
   strengthRungLabel: 'Hybrid offered: servers propose a hybrid post-quantum key exchange',
-  coverage: 0.58,
+  coverage: 0.562,
   assets: 10,
   passed: 3,
   failed: 3,
   failingEndpoints: 0,
   untested: 4,
   declaredCoverage: 0.7,
+  reach: 0.8,
   cappedByControl: null,
   carriers: [],
   unlinkedCheckedAssets: [],
@@ -61,7 +62,7 @@ describe('MeasuredControlCard', () => {
   it('shows the measured coverage, the strength in the catalogue\'s words and the counts behind it', () => {
     renderCard(PQC);
 
-    expect(screen.getByText('58%')).toBeTruthy();
+    expect(screen.getByText('56%')).toBeTruthy();
     expect(screen.getAllByText('Hybrid offered')).toHaveLength(2);
     expect(screen.getByText(/^Out of 10 supporting assets transmitting or storing the data\./)).toBeTruthy();
     expect(screen.getAllByText('3')).toHaveLength(2);
@@ -71,20 +72,20 @@ describe('MeasuredControlCard', () => {
   it('spells out the coverage it computes and what the tests measured beside the declared level', () => {
     renderCard(PQC);
 
-    expect(screen.getByText(/3 passed \+ 70% declared on 4 untested, over 10, is 58%\./)).toBeTruthy();
+    expect(screen.getByText(/3 passed at 80% \+ 20% x 70%, and 70% declared on 4 untested, over 10, is 56%\./)).toBeTruthy();
     expect(screen.getByText(/^Declared: Absent, 70% coverage\. Measured: 3 of 6 tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least Hybrid offered on those\./)).toBeTruthy();
-    expect(screen.getByText(/count only for the untested assets \(4\)/)).toBeTruthy();
+    expect(screen.getByText(/count for the untested assets \(4\) and for the part of a passed asset its test does not reach/)).toBeTruthy();
   });
 
   it('says the declared coverage counts at its control\'s when the control covers less', () => {
     renderCard({
       ...PQC,
-      coverage: 0.46,
+      coverage: 0.418,
       declaredCoverage: 0.4,
       cappedByControl: { capabilityExternalId: 'DIT', controlCoverage: 0.4, layerCoverage: 0.7 },
     });
 
-    expect(screen.getByText(/3 passed \+ 40% declared on 4 untested, over 10, is 46%\./)).toBeTruthy();
+    expect(screen.getByText(/3 passed at 80% \+ 20% x 40%, and 40% declared on 4 untested, over 10, is 42%\./)).toBeTruthy();
     expect(screen.getByText(/^Declared: Absent, 70% coverage, counted at 40%: a layer counts at most at the coverage of its control, DIT\./)).toBeTruthy();
   });
 
@@ -101,19 +102,21 @@ describe('MeasuredControlCard', () => {
     renderCard({
       ...PQC,
       carriers: [
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], skipped: false },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], skipped: false },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], skipped: false },
-        { supportingAssetId: '0193a000-0000-7000-8000-000000000024', name: 'Branch VPN', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], skipped: true },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], skipped: false, stale: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], skipped: false, stale: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], skipped: false, stale: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000024', name: 'Branch VPN', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], skipped: true, stale: false },
+        { supportingAssetId: '0193a000-0000-7000-8000-000000000025', name: 'Old Gateway', derivedName: null, verdict: null, checkedAt: '2026-01-02T10:00:00Z', thirdParties: [], skipped: false, stale: true },
       ],
     });
 
     expect(screen.getByText('Assets carrying the data')).toBeTruthy();
     expect(screen.getByText('Corporate Website')).toBeTruthy();
-    expect(screen.getByText('Protected, by its OpenAEV test')).toBeTruthy();
+    expect(screen.getByText('80% by its OpenAEV test, the rest at 70%')).toBeTruthy();
     expect(screen.getByText('Endpoint of Ledgerline')).toBeTruthy();
-    expect(screen.getAllByText('70% protected, the declared coverage')).toHaveLength(2);
+    expect(screen.getAllByText('70% protected, the declared coverage')).toHaveLength(3);
     expect(screen.getByText('Skipped (counts as untested)')).toBeTruthy();
+    expect(screen.getByText('Expired (counts as untested)')).toBeTruthy();
   });
 
   it('reads the control as absent when the scenario links no asset carrying its data', () => {
