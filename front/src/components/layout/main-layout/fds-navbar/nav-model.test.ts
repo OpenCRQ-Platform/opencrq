@@ -131,7 +131,7 @@ describe('getScopeNavigationNodes', () => {
       'budget-reviews': 'scale',
       organizations: 'building-2',
       assets: 'server',
-      thirdParties: 'briefcase-business',
+      'third-parties': 'briefcase-business',
       findings: 'custom/binocular',
       threats: 'custom/threat-actor-individual',
       controls: 'shield-check',
