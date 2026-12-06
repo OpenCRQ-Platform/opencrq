@@ -1281,9 +1281,6 @@ msgstr "{pricedCount} of {totalCount} priced."
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 
-msgid "{primaryAssetName}, role unknown"
-msgstr "{primaryAssetName}, role unknown"
-
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
 
@@ -1299,9 +1296,6 @@ msgstr "{probability} today"
 
 msgid "{probability} without the build work"
 msgstr "{probability} without the build work"
-
-msgid "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
-msgstr "{proposed, plural, one {# asset may carry this scenario's data without counting in its coverage.} other {# assets may carry this scenario's data without counting in its coverage.}}"
 
 msgid "{proven}% by its test, the rest at {declared}%"
 msgstr "{proven}% by its test, the rest at {declared}%"
@@ -1429,9 +1423,6 @@ msgstr "{sharedTtpCount} TTP"
 msgid "{shown, plural, one {The first # is shown.} other {The first # are shown.}}"
 msgstr "{shown, plural, one {The first # is shown.} other {The first # are shown.}}"
 
-msgid "{shown} of {total} assets, failing ones first."
-msgstr "{shown} of {total} assets, failing ones first."
-
 msgid "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
 msgstr "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
 
@@ -1554,6 +1545,9 @@ msgstr "{threatName} targets {name}."
 
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} targets the {name} sector."
+
+msgid "{toCompleteCount, plural, one {# asset this control reaches misses a link, a role or an exposure to count in this scope's harvest scenarios.} other {# assets this control reaches miss a link, a role or an exposure to count in this scope's harvest scenarios.}}"
+msgstr "{toCompleteCount, plural, one {# asset this control reaches misses a link, a role or an exposure to count in this scope's harvest scenarios.} other {# assets this control reaches miss a link, a role or an exposure to count in this scope's harvest scenarios.}}"
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
@@ -2722,12 +2716,6 @@ msgstr "An assessment rates your organization against a framework, requirement b
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 
-msgid "An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure."
-msgstr "An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure."
-
-msgid "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
-msgstr "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
-
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "An attempt is an attack carried out, whether it succeeds or not."
 
@@ -3132,8 +3120,8 @@ msgstr "Asset detail"
 msgid "Asset in OpenAEV"
 msgstr "Asset in OpenAEV"
 
-msgid "Asset linked to the scenario's data."
-msgstr "Asset linked to the scenario's data."
+msgid "Asset linked to the data."
+msgstr "Asset linked to the data."
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Asset resynced with its connectors successfully."
@@ -3186,9 +3174,6 @@ msgstr "Assets removed"
 
 msgid "Assets skipped"
 msgstr "Assets skipped"
-
-msgid "Assets to link or qualify"
-msgstr "Assets to link or qualify"
 
 msgid "Assets to sync"
 msgstr "Assets to sync"
@@ -3817,12 +3802,6 @@ msgstr "Carried over when the catalogue moved this layer under another control."
 msgid "Carries the data of"
 msgstr "Carries the data of"
 
-msgid "Carries the data, exposure unknown"
-msgstr "Carries the data, exposure unknown"
-
-msgid "Carries the data, not internet-facing"
-msgstr "Carries the data, not internet-facing"
-
 msgid "Case"
 msgstr "Case"
 
@@ -3946,6 +3925,12 @@ msgstr "Choose the controls"
 
 msgid "Choose the primary asset the rule links to"
 msgstr "Choose the primary asset the rule links to"
+
+msgid "Choose the role"
+msgstr "Choose the role"
+
+msgid "Choose the role of {name}"
+msgstr "Choose the role of {name}"
 
 msgid "Chronology"
 msgstr "Chronology"
@@ -4157,6 +4142,9 @@ msgstr "complete"
 
 msgid "Complete {label}"
 msgstr "Complete {label}"
+
+msgid "Complete them on the control's Assets tab"
+msgstr "Complete them on the control's Assets tab"
 
 msgid "Completed"
 msgstr "Completed"
@@ -7722,6 +7710,9 @@ msgstr "Link"
 msgid "Link {name}"
 msgstr "Link {name}"
 
+msgid "Link {name} to the data"
+msgstr "Link {name} to the data"
+
 msgid "Link a technique"
 msgstr "Link a technique"
 
@@ -7731,17 +7722,8 @@ msgstr "Link assets"
 msgid "Link every asset on this page"
 msgstr "Link every asset on this page"
 
-msgid "Link or qualify them on the Targets tab"
-msgstr "Link or qualify them on the Targets tab"
-
 msgid "Link to the data"
 msgstr "Link to the data"
-
-msgid "Link to the scenario's data"
-msgstr "Link to the scenario's data"
-
-msgid "Link to this scenario's data"
-msgstr "Link to this scenario's data"
 
 msgid "Linked"
 msgstr "Linked"
@@ -11097,9 +11079,6 @@ msgstr "published on {publishedOn}"
 
 msgid "published on {publishedOn} by {publishedBy}"
 msgstr "published on {publishedOn} by {publishedBy}"
-
-msgid "Qualify the role"
-msgstr "Qualify the role"
 
 msgid "Quantify risk"
 msgstr "Quantify risk"
@@ -14703,8 +14682,11 @@ msgstr "This asset carries the data of none of your encrypted data exfiltration 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
 
-msgid "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
-msgstr "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
+msgid "This asset is linked to {primaryAssetName} with no role, so no harvest scenario can tell whether it carries the data. Say how it does."
+msgstr "This asset is linked to {primaryAssetName} with no role, so no harvest scenario can tell whether it carries the data. Say how it does."
+
+msgid "This asset is linked to each of these primary assets with no role."
+msgstr "This asset is linked to each of these primary assets with no role."
 
 msgid "This asset was created by hand."
 msgstr "This asset was created by hand."
@@ -15300,6 +15282,14 @@ msgstr "To"
 
 msgid "To classify"
 msgstr "To classify"
+
+msgctxt "control asset column"
+msgid "To complete"
+msgstr "To complete"
+
+msgctxt "control asset filter"
+msgid "To complete"
+msgstr "To complete"
 
 msgid "To complete later"
 msgstr "To complete later"

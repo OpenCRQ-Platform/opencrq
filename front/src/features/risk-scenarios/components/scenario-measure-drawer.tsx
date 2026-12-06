@@ -18,7 +18,6 @@ import { namedRungsOf } from '../../controls/capability/utils/named-rungs-utils'
 import { coveragePercent } from '../measured-controls-utils';
 import { MeasuredCarriersTable } from './measured-carriers-table';
 import { MeasuredControlLevers } from './measured-control-levers';
-import { proposedDataCarrierCount } from './proposed-data-carriers';
 
 export type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
 type ControlPointRow = MeasuredControl['controlPoints'][number];
@@ -94,6 +93,30 @@ const ControlPointsTable: FunctionComponent<{ points: ReadonlyArray<ControlPoint
   );
 };
 
+const AssetsToComplete: FunctionComponent<{ toComplete: MeasuredControl['assetsToComplete'] }> = ({ toComplete }) => {
+  const toCompleteCount = toComplete.count;
+  return toCompleteCount === 0
+    ? null
+    : (
+      <Text variant="content-compact" className="text-default-secondary">
+        {plural(toCompleteCount, {
+          one: "# asset this control reaches misses a link, a role or an exposure to count in this scope's harvest scenarios.",
+          other: "# assets this control reaches miss a link, a role or an exposure to count in this scope's harvest scenarios.",
+        })}
+        {' '}
+        <Link asChild size="compact">
+          <RouterLink
+            to="/$tenantId/{-$organizationId}/controls/$controlId/assets"
+            params={(prev) => ({ tenantId: prev.tenantId!, organizationId: toComplete.organizationId, controlId: toComplete.controlId })}
+            search={{ verdict: 'to_complete' }}
+          >
+            <Trans>Complete them on the control's Assets tab</Trans>
+          </RouterLink>
+        </Link>
+      </Text>
+    );
+};
+
 interface ScenarioMeasureDrawerProps {
   control: MeasuredControl,
   levers: MeasuredLevers | undefined,
@@ -108,7 +131,7 @@ interface ScenarioMeasureDrawerProps {
 export const ScenarioMeasureDrawer: FunctionComponent<ScenarioMeasureDrawerProps> = ({ control, levers, onClose }) => {
   const named = namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels });
   const absent = control.assets === 0;
-  const proposed = proposedDataCarrierCount(control);
+  const toComplete = control.assetsToComplete;
   const assets = formatNumber(control.assets);
   const passed = formatNumber(control.passed);
   const untested = formatNumber(control.untested);
@@ -148,9 +171,12 @@ export const ScenarioMeasureDrawer: FunctionComponent<ScenarioMeasureDrawerProps
 
         {absent
           ? (
-            <Text variant="content-compact" className="text-default-secondary">
-              <Trans>No supporting asset transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer.</Trans>
-            </Text>
+            <>
+              <Text variant="content-compact" className="text-default-secondary">
+                <Trans>No supporting asset transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer.</Trans>
+              </Text>
+              <AssetsToComplete toComplete={toComplete} />
+            </>
           )
           : (
             <>
@@ -185,6 +211,7 @@ export const ScenarioMeasureDrawer: FunctionComponent<ScenarioMeasureDrawerProps
               </Section>
 
               <MeasuredCarriersTable carriers={control.carriers} declaredCoverage={control.declaredCoverage} reach={control.reach} />
+              <AssetsToComplete toComplete={toComplete} />
 
               {levers !== undefined && (
                 <MeasuredControlLevers levers={levers} ownFailed={control.failed - control.failingEndpoints} thirdPartyFailed={control.failingEndpoints} />
@@ -192,20 +219,6 @@ export const ScenarioMeasureDrawer: FunctionComponent<ScenarioMeasureDrawerProps
             </>
           )}
 
-        {proposed > 0 && (
-          <Text variant="content-compact" className="text-default-secondary">
-            {plural(proposed, {
-              one: "# asset may carry this scenario's data without counting in its coverage.",
-              other: "# assets may carry this scenario's data without counting in its coverage.",
-            })}
-            {' '}
-            <Link asChild size="compact">
-              <RouterLink from="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId" to="targets">
-                <Trans>Link or qualify them on the Targets tab</Trans>
-              </RouterLink>
-            </Link>
-          </Text>
-        )}
       </div>
     </DisplayDrawer>
   );

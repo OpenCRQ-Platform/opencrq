@@ -429,6 +429,11 @@ const ControlAssetSchema = z.object({
   })),
   scenarios: z.array(z.object({ id: z.uuid(), name: z.string(), organizationId: z.uuid() })),
   openaevEndpoint: z.object({ assetId: z.string(), openaevTenantId: z.string() }).nullable(),
+  toComplete: z.discriminatedUnion('action', [
+    z.object({ action: z.literal('link') }),
+    z.object({ action: z.literal('role'), links: z.array(z.object({ id: z.uuid(), primaryAssetName: z.string() })) }),
+    z.object({ action: z.literal('exposure') }),
+  ]).nullable(),
 });
 
 const DecryptionArrivalReadingsSchema = z.object({ middle: z.number(), pessimistic: z.number(), optimistic: z.number() });
@@ -505,11 +510,7 @@ const ScenarioMeasuredControlSchema = z.object({
     controlPoint: z.object({ id: z.uuid(), name: z.string() }).nullable(),
     oneOffTest: z.boolean(),
   })),
-  unlinkedCheckedAssets: z.array(CheckedAssetSchema),
-  unlinkedCheckedAssetCount: z.number().int(),
-  unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
-  unqualifiedLinkCount: z.number().int(),
-  carriersToExpose: z.array(CheckedAssetSchema.extend({ exposure: z.enum(['internet_facing', 'internal', 'unknown']) })),
+  assetsToComplete: z.object({ controlId: z.uuid(), organizationId: z.uuid(), count: z.number().int() }),
 });
 
 export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
@@ -547,7 +548,7 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return { jobId };
     }),
-  // bounded-by: the catalogue's measured controls, one entry each, their unlinked assets capped, their carriers those of one scenario
+  // bounded-by: the catalogue's measured controls, one entry each, their carriers those of one scenario
   getScenarioMeasuredControls: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(z.array(ScenarioMeasuredControlSchema))

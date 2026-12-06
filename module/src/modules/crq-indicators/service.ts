@@ -38,7 +38,7 @@ import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/c
 import type { MeasuredReading } from '../controls/capability/measured-coverage';
 import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName } from '../openaev-connector/schema';
 import type { ControlPointAttachmentOrigin } from '../control-points/constants';
-import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
+import type { CheckedAssetRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
@@ -73,7 +73,7 @@ import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers'
 import {
   isFreshVerdict, largestReach, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredCoverageRange, measuredInjectorsOf, measuredStrengthRung, untestedAssets,
 } from '../controls/capability/measured-coverage';
-import { compareControlAssets, controlAssetVerdictOf, misconfigurationsCountedAgainst } from './control-assets';
+import { compareControlAssets, controlAssetToComplete, controlAssetVerdictOf, misconfigurationsCountedAgainst } from './control-assets';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -1187,9 +1187,6 @@ export interface FixAssetScenarioGain {
   olderThanHeadline: boolean,
 }
 
-/** How many internet-facing assets nothing links to a scenario lists, the rest being counted. */
-export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
-
 export interface MeasuredCarrier extends CheckedAssetRow {
   thirdParties: Array<{ id: string, name: string }>,
   /** No passed or failed verdict, and the latest run of the check skipped the asset. */
@@ -1308,13 +1305,11 @@ export interface ScenarioMeasuredControl {
   cappedByControl: { capabilityExternalId: string, controlCoverage: number, layerCoverage: number } | null,
   /** Every asset `assets` counts, with its latest verdict and the third parties whose endpoint it is. */
   carriers: Array<MeasuredCarrier>,
-  unlinkedCheckedAssets: Array<CheckedAssetRow>,
-  unlinkedCheckedAssetCount: number,
-  /** The scenario's links nobody gave a role, which carry its data or not: the reader qualifies them. */
-  unqualifiedLinks: Array<UnqualifiedLinkRow>,
-  unqualifiedLinkCount: number,
-  /** The tenant's own assets carrying the data whose exposure the reader should set, see `carriersToExpose`. */
-  carriersToExpose: Array<CheckedAssetRow & { exposure: SupportingAssetExposure }>,
+  /**
+   * The assets the Assets tab of the control, a layer's own control, has to complete in the scenario's
+   * scope, as `getControlAssets` reads them: the measure drawer linking there shows the same count.
+   */
+  assetsToComplete: { controlId: string, organizationId: string, count: number },
 }
 
 export interface ScenarioControlsMeasuredOn {
@@ -1509,6 +1504,102 @@ interface EngineDeps {
   declaredEstate: ExtractPublicFromDef<typeof declaredEstateService>,
   thirdParties: ExtractPublicFromDef<typeof thirdPartiesService>,
 }
+
+const readControlAssets = async (
+  repo: CrqRepo,
+  deps: Pick<EngineDeps, 'organizations' | 'crqIndicatorSettings'>,
+  tenantId: string,
+  capabilityId: string,
+  organizationId: string | null,
+): Promise<ControlAssets | null> => {
+  const members = await repo.findControlAndLayers(capabilityId);
+  if (members.length === 0) {
+    return null;
+  }
+  const estate = organizationId === null ? OPEN_ESTATE : await deps.organizations.resolveEstate(organizationId);
+  if (estate === undefined) {
+    return null;
+  }
+  const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+  const policy = { measuredValidityDays: settings.measuredValidityDays };
+  const readings = members.flatMap(({ externalId }) => {
+    const checkName = measuredCheckOf(externalId);
+    return checkName === null ? [] : [{ capabilityExternalId: externalId, checkName }];
+  });
+  if (readings.length === 0) {
+    return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
+  }
+  const [tests, allCarriers, allUnqualifiedLinks, actedOn, rules] = await Promise.all([
+    Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate))),
+    repo.findHarvestScenarioCarriers(organizationId, estate),
+    repo.findHarvestScenarioUnqualifiedLinks(organizationId, estate),
+    repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
+    repo.findMisconfigurationRuleTargets(),
+  ]);
+  const actedOnTechniques = new Set(actedOn);
+  const playsIn = (attackOutcomeId: string) =>
+    harvestTechniquesOfOutcome(outcomeCatalogId(tenantId, attackOutcomeId)).some((technique) => actedOnTechniques.has(technique));
+  const carriers = allCarriers.filter((carrier) => playsIn(carrier.attackOutcomeId));
+  const carriedPairs = new Set(allCarriers.map((carrier) => `${carrier.supportingAssetId}:${carrier.id}`));
+  const unqualifiedLinks = allUnqualifiedLinks.filter((link) =>
+    playsIn(link.attackOutcomeId) && !carriedPairs.has(`${link.supportingAssetId}:${link.riskScenarioId}`));
+  const assetIds = [...new Set([
+    ...tests.flatMap(({ latest }) => latest.map((test) => test.supportingAssetId)),
+    ...carriers.map((carrier) => carrier.supportingAssetId),
+    ...unqualifiedLinks.map((link) => link.supportingAssetId),
+  ])];
+  const carrierIds = [...new Set(carriers.map((carrier) => carrier.supportingAssetId))];
+  const [summaries, misconfigurations, openaevAssets, linkedToData, carrierEndpoints] = await Promise.all([
+    repo.findAssetSummaries(assetIds),
+    repo.findOpenMisconfigurationsOfAssets(assetIds),
+    repo.findOpenaevAssetsOfAssets(assetIds),
+    repo.findAssetsLinkedToData(assetIds),
+    repo.findThirdPartiesOfEndpoints(carrierIds),
+  ]);
+  const memberIds = members.map((member) => member.externalId);
+  const scenariosByAsset = Map.groupBy(carriers, (carrier) => carrier.supportingAssetId);
+  const misconfigurationsByAsset = Map.groupBy(misconfigurations, (row) => row.supportingAssetId);
+  const endpointByAsset = new Map(openaevAssets.flatMap((row) => (row.isEndpoint ? [[row.supportingAssetId, row] as const] : [])));
+  const unqualifiedLinksByAsset = Map.groupBy(unqualifiedLinks, (link) => link.supportingAssetId);
+  const linked = new Set(linkedToData);
+  const thirdPartiesByCarrier = Map.groupBy(carrierEndpoints, (row) => row.supportingAssetId);
+  const exposureToSet = new Set(carriersToExpose(
+    summaries
+      .filter((summary) => scenariosByAsset.has(summary.id))
+      .map((summary) => ({ id: summary.id, exposure: summary.exposure, thirdPartyIds: (thirdPartiesByCarrier.get(summary.id) ?? []).map((row) => row.thirdPartyId) })),
+    false,
+  ).map((carrier) => carrier.id));
+  const testsOf = (pick: 'latest' | 'counted', supportingAssetId: string) =>
+    tests.flatMap((reading) => reading[pick].filter((test) => test.supportingAssetId === supportingAssetId));
+  const now = new Date();
+  const assets = summaries.map((summary): ControlAsset => {
+    const counted = testsOf('counted', summary.id);
+    const { verdict, test } = controlAssetVerdictOf(testsOf('latest', summary.id), counted, policy, now);
+    const endpoint = endpointByAsset.get(summary.id);
+    return {
+      supportingAssetId: summary.id,
+      name: summary.name,
+      derivedName: summary.derivedName,
+      verdict,
+      test: test === null ? null : stripAssetId(test),
+      misconfigurations: misconfigurationsCountedAgainst(misconfigurationsByAsset.get(summary.id) ?? [], summary.categoryId, rules, memberIds),
+      scenarios: (scenariosByAsset.get(summary.id) ?? [])
+        .map(({ id, name, organizationId: scope }) => ({ id, name, organizationId: scope }))
+        .sort((one, other) => one.name.localeCompare(other.name) || one.id.localeCompare(other.id)),
+      openaevEndpoint: endpoint === undefined ? null : { assetId: endpoint.assetId, openaevTenantId: endpoint.openaevTenantId },
+      toComplete: controlAssetToComplete({
+        tested: counted.length > 0,
+        internetFacing: summary.exposure === 'internet_facing',
+        linkedToData: linked.has(summary.id),
+        unqualifiedLinks: [...new Map((unqualifiedLinksByAsset.get(summary.id) ?? []).map((link) => [link.id, link])).values()]
+          .map(({ id, primaryAssetName }) => ({ id, primaryAssetName }))
+          .sort((one, other) => one.primaryAssetName.localeCompare(other.primaryAssetName) || one.id.localeCompare(other.id)),
+        exposureToSet: exposureToSet.has(summary.id),
+      }),
+    };
+  });
+  return { measured: true, measuredValidityDays: policy.measuredValidityDays, assets: assets.sort(compareControlAssets) };
+};
 
 const harvestScenarioOf = async (
   deps: Pick<EngineDeps, 'riskScenarios' | 'attackOutcomes'>, riskScenarioId: string,
@@ -1954,8 +2045,9 @@ export const crqIndicatorsService = defineService(
 ]).implement({
   /**
    * The controls whose coverage a harvest now, decrypt later scenario measures on the assets carrying
-   * its data, each with the counts behind it and the internet-facing assets its check reached that no
-   * primary asset is linked to. Empty for a scenario of another outcome, null for one the caller cannot read.
+   * its data, each with the counts behind it and how many assets its control's Assets tab, read in the
+   * scenario's scope, has to complete. Empty for a scenario of another outcome, null for one the caller
+   * cannot read.
    */
   getScenarioMeasuredControls: async (
     { repo, deps, eventOrigin }, riskScenarioId: string,
@@ -1980,16 +2072,24 @@ export const crqIndicatorsService = defineService(
     const now = new Date();
     const isFresh = (checkedAt: Date | null) => isFreshVerdict(checkedAt, settings.measuredValidityDays, now);
     const capabilityExternalIds = [...new Set(MEASURED_CONTROLS.map((control) => control.capabilityExternalId))];
+    const toCompleteOf = new Map<string, Promise<number>>();
+    const countToComplete = (controlId: string): Promise<number> => {
+      const pending = toCompleteOf.get(controlId)
+        ?? readControlAssets(repo, deps, tenantId, controlId, scenario.organizationId)
+          .then((read) => (read?.assets ?? []).filter((asset) => asset.toComplete !== null).length);
+      toCompleteOf.set(controlId, pending);
+      return pending;
+    };
     return Promise.all(capabilityExternalIds.flatMap((capabilityExternalId) => {
       const { checkName } = measuredInjectorsOf(capabilityExternalId)[0];
       const posture = postures.find((row) => row.externalId === capabilityExternalId);
       const parent = parents.find((row) => row.externalId === posture?.parentExternalId);
       const cap = parent === undefined ? undefined : layerCoverageCap(parent);
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
-        const [carriers, unlinked, unqualified, points, techniques] = await Promise.all([
+        const assetsControlId = posture.parentId ?? posture.id;
+        const [carriers, toComplete, points, techniques] = await Promise.all([
           repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }),
-          repo.findUnlinkedCheckedAssets({ capabilityExternalId, checkName }, UNLINKED_CHECKED_ASSETS_LIMIT),
-          repo.findScenarioUnqualifiedLinks(riskScenarioId, { capabilityExternalId, checkName }, UNLINKED_CHECKED_ASSETS_LIMIT),
+          countToComplete(assetsControlId),
           repo.findControlPointsMeasuring(capabilityExternalId),
           repo.findTechniqueIdsOfCapabilities([posture.id]),
         ]);
@@ -2004,7 +2104,6 @@ export const crqIndicatorsService = defineService(
         const { counts } = read;
         const verdictOf = new Map(read.carriers.map((carrier) => [carrier.supportingAssetId, carrier.verdict]));
         const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
-        const reachesNoCarrier = outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs);
         const measuredCarriers = await measuredCarriersOf(repo, carriers.map((carrier) => {
           const verdict = verdictOf.get(carrier.supportingAssetId) ?? null;
           return { ...carrier, verdict, stale: carrier.verdict !== null && verdict === null };
@@ -2037,13 +2136,7 @@ export const crqIndicatorsService = defineService(
             ? null
             : { capabilityExternalId: parent.externalId, controlCoverage: cap, layerCoverage: coverageCoefficient(posture.coverageBucket) },
           carriers: measuredCarriers,
-          unlinkedCheckedAssets: unlinked.rows,
-          unlinkedCheckedAssetCount: unlinked.total,
-          unqualifiedLinks: unqualified.rows,
-          unqualifiedLinkCount: unqualified.total,
-          carriersToExpose: carriersToExpose(carriers, reachesNoCarrier)
-            .map(({ thirdPartyIds: _thirdPartyIds, ...carrier }) => carrier)
-            .sort((left, right) => (left.name ?? left.derivedName ?? '').localeCompare(right.name ?? right.derivedName ?? '') || left.supportingAssetId.localeCompare(right.supportingAssetId)),
+          assetsToComplete: { controlId: assetsControlId, organizationId: scenario.organizationId, count: toComplete },
         };
       })()];
     }));
@@ -2080,73 +2173,14 @@ export const crqIndicatorsService = defineService(
    * Every asset a control's measure covers, through the measured layers of the control and the
    * control itself: those its control points and one-off tests reached, and the assets carrying the
    * data of a harvest now, decrypt later scenario whose harvest techniques the control or a layer
-   * acts on. Given `organizationId`, only the assets of that scope's estate and its scenarios. Each
-   * comes with its verdict, the test behind it, the misconfigurations counted against the control or
-   * its layers, and the scenarios whose data it carries. Null for a control or a scope the caller
-   * cannot read; `measured` is false and the list empty for a control no injector reads.
+   * acts on, or linked to it with no role. Given `organizationId`, only the assets of that scope's
+   * estate and its scenarios. Each comes with its verdict, the test behind it, the misconfigurations
+   * counted against the control or its layers, the scenarios whose data it carries, and what it
+   * misses to count in them. Null for a control or a scope the caller cannot read; `measured` is
+   * false and the list empty for a control no injector reads.
    */
-  getControlAssets: async ({ repo, deps, eventOrigin }, capabilityId: string, organizationId: string | null): Promise<ControlAssets | null> => {
-    const tenantId = requireTenantId(eventOrigin);
-    const members = await repo.findControlAndLayers(capabilityId);
-    if (members.length === 0) {
-      return null;
-    }
-    const estate = organizationId === null ? OPEN_ESTATE : await deps.organizations.resolveEstate(organizationId);
-    if (estate === undefined) {
-      return null;
-    }
-    const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
-    const policy = { measuredValidityDays: settings.measuredValidityDays };
-    const readings = members.flatMap(({ externalId }) => {
-      const checkName = measuredCheckOf(externalId);
-      return checkName === null ? [] : [{ capabilityExternalId: externalId, checkName }];
-    });
-    if (readings.length === 0) {
-      return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
-    }
-    const [tests, allCarriers, actedOn, rules] = await Promise.all([
-      Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate))),
-      repo.findHarvestScenarioCarriers(organizationId, estate),
-      repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
-      repo.findMisconfigurationRuleTargets(),
-    ]);
-    const actedOnTechniques = new Set(actedOn);
-    const carriers = allCarriers.filter((carrier) =>
-      harvestTechniquesOfOutcome(outcomeCatalogId(tenantId, carrier.attackOutcomeId)).some((technique) => actedOnTechniques.has(technique)));
-    const assetIds = [...new Set([
-      ...tests.flatMap(({ latest }) => latest.map((test) => test.supportingAssetId)),
-      ...carriers.map((carrier) => carrier.supportingAssetId),
-    ])];
-    const [summaries, misconfigurations, openaevAssets] = await Promise.all([
-      repo.findAssetSummaries(assetIds),
-      repo.findOpenMisconfigurationsOfAssets(assetIds),
-      repo.findOpenaevAssetsOfAssets(assetIds),
-    ]);
-    const memberIds = members.map((member) => member.externalId);
-    const scenariosByAsset = Map.groupBy(carriers, (carrier) => carrier.supportingAssetId);
-    const misconfigurationsByAsset = Map.groupBy(misconfigurations, (row) => row.supportingAssetId);
-    const endpointByAsset = new Map(openaevAssets.flatMap((row) => (row.isEndpoint ? [[row.supportingAssetId, row] as const] : [])));
-    const testsOf = (pick: 'latest' | 'counted', supportingAssetId: string) =>
-      tests.flatMap((reading) => reading[pick].filter((test) => test.supportingAssetId === supportingAssetId));
-    const now = new Date();
-    const assets = summaries.map((summary): ControlAsset => {
-      const { verdict, test } = controlAssetVerdictOf(testsOf('latest', summary.id), testsOf('counted', summary.id), policy, now);
-      const endpoint = endpointByAsset.get(summary.id);
-      return {
-        supportingAssetId: summary.id,
-        name: summary.name,
-        derivedName: summary.derivedName,
-        verdict,
-        test: test === null ? null : stripAssetId(test),
-        misconfigurations: misconfigurationsCountedAgainst(misconfigurationsByAsset.get(summary.id) ?? [], summary.categoryId, rules, memberIds),
-        scenarios: (scenariosByAsset.get(summary.id) ?? [])
-          .map(({ id, name, organizationId: scope }) => ({ id, name, organizationId: scope }))
-          .sort((one, other) => one.name.localeCompare(other.name) || one.id.localeCompare(other.id)),
-        openaevEndpoint: endpoint === undefined ? null : { assetId: endpoint.assetId, openaevTenantId: endpoint.openaevTenantId },
-      };
-    });
-    return { measured: true, measuredValidityDays: policy.measuredValidityDays, assets: assets.sort(compareControlAssets) };
-  },
+  getControlAssets: async ({ repo, deps, eventOrigin }, capabilityId: string, organizationId: string | null): Promise<ControlAssets | null> =>
+    readControlAssets(repo, deps, requireTenantId(eventOrigin), capabilityId, organizationId),
 
   /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
   getMeasuredControlTests: async ({ repo, deps }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
