@@ -150,8 +150,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
     terminalStep: {
       harvestTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
     },
-    name: 'Harvest Now, Decrypt Later',
-    description: 'Encrypted data recorded today, to be read once a quantum computer can break the key exchange that protects it.',
+    name: 'Encrypted Data Exfiltration',
+    description: 'Data taken while encrypted, which nobody can read today: the loss comes only if it becomes readable, for instance once a quantum computer breaks its key exchange, while it is still sensitive.',
     referenceDwellDays: 122,
     criteriaReached: { availability: 'none', integrity: 'none', confidentiality: 'full', traceability: 'none' },
     signatureTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039'],

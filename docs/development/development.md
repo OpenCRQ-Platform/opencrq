@@ -471,8 +471,8 @@ tenth of the park in seconds when the shape is what you need rather than the vol
 ### The harvest now, decrypt later demonstration
 
 A second profile, off by default, adds to the Acme tenant a risk scope, `Acme Bank Digital`, that
-shows every surface of the harvest now, decrypt later scenario: two primary assets with a sensitivity
-lifetime, the assets carrying their data with OpenAEV `tls-pqc` verdicts over two checks a few weeks
+shows every surface of the encrypted data exfiltration scenario, priced on the harvest now, decrypt
+later method: two primary assets with a sensitivity lifetime, the assets carrying their data with OpenAEV `tls-pqc` verdicts over two checks a few weeks
 apart and the misconfiguration findings of the failing ones, a supplier matched to a threat
 intelligence organization, the actors of the threat intelligence mirror, the post-quantum control
 declared, and three scenarios already priced by a full run each.
