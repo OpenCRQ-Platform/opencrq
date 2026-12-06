@@ -283,7 +283,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     it('should offer the tenant\'s failing assets as one fix before any run priced it, opening the page listing the control', async () => {
       expect(await scoped().crqIndicators.getScenarioFixLevers(scenario.riskScenarioId)).toEqual([{
         controlId: await pageControlId(),
-        controlName: 'TLS · Post-Quantum Key Exchange',
+        controlName: 'DIT · Post-Quantum Key Exchange',
         thirdParty: null,
         lever: { state: 'not-computed' },
         affectedAssets: 2,

@@ -205,8 +205,8 @@ describe('RiskScenarioFindings, by fix', () => {
     search.current = { view: 'fixes' };
     renderTab({
       'riskScenarios.listFixesForRiskScenario': fixes([
-        { kind: 'misconfiguration', key: 'tp', controlId: CONTROL_ID, controlName: 'TLS · Post-quantum key exchange', thirdParty: { id: THIRD_PARTY_ID, name: 'Ledgerline Analytics' }, gain: LEVER, affectedAssets: 2, olderThanHeadline: false },
-        { kind: 'misconfiguration', key: 'own', controlId: CONTROL_ID, controlName: 'TLS · Post-quantum key exchange', thirdParty: null, gain: { state: 'not-computed' }, affectedAssets: 4, olderThanHeadline: false },
+        { kind: 'misconfiguration', key: 'tp', controlId: CONTROL_ID, controlName: 'DIT · Post-Quantum Key Exchange', thirdParty: { id: THIRD_PARTY_ID, name: 'Ledgerline Analytics' }, gain: LEVER, affectedAssets: 2, olderThanHeadline: false },
+        { kind: 'misconfiguration', key: 'own', controlId: CONTROL_ID, controlName: 'DIT · Post-Quantum Key Exchange', thirdParty: null, gain: { state: 'not-computed' }, affectedAssets: 4, olderThanHeadline: false },
         { kind: 'vulnerability', key: 'cve', cveId: 'CVE-2023-4966', cveTitle: 'Citrix Bleed', gain: { state: 'not-priced' }, affectedAssets: 3 },
       ], true),
     });
@@ -225,8 +225,8 @@ describe('RiskScenarioFindings, by fix', () => {
     search.current = { view: 'fixes' };
     renderTab({
       'riskScenarios.listFixesForRiskScenario': fixes([
-        { kind: 'misconfiguration', key: 'tp', controlId: CONTROL_ID, controlName: 'TLS', thirdParty: { id: THIRD_PARTY_ID, name: 'Ledgerline Analytics' }, gain: LEVER, affectedAssets: 2, olderThanHeadline: false },
-        { kind: 'misconfiguration', key: 'own', controlId: CONTROL_ID, controlName: 'TLS', thirdParty: null, gain: LEVER, affectedAssets: 4, olderThanHeadline: false },
+        { kind: 'misconfiguration', key: 'tp', controlId: CONTROL_ID, controlName: 'DIT · Post-Quantum Key Exchange', thirdParty: { id: THIRD_PARTY_ID, name: 'Ledgerline Analytics' }, gain: LEVER, affectedAssets: 2, olderThanHeadline: false },
+        { kind: 'misconfiguration', key: 'own', controlId: CONTROL_ID, controlName: 'DIT · Post-Quantum Key Exchange', thirdParty: null, gain: LEVER, affectedAssets: 4, olderThanHeadline: false },
         { kind: 'vulnerability', key: 'cve', cveId: 'CVE-2023-4966', cveTitle: null, gain: { state: 'not-priced' }, affectedAssets: 3 },
       ], true),
     });
