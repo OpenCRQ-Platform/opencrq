@@ -198,6 +198,28 @@ describe('OpenAEV tls-pqc verdicts', () => {
     expect(misconfigurations.map(({ kind }) => kind).sort()).toEqual(['ca_on_p256', 'key_below_transition_floor', 'legacy_protocol']);
   });
 
+  it('imports the current injector shape: a classical exposure fails, the weakness and the notes are misconfigurations', async () => {
+    const typed = (assetIds: Array<string>, findingType: string, value: string): OpenaevInjectFinding => ({
+      ...finding(assetIds, value), finding_type: findingType,
+    });
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal', 'oaev-backoffice'] }, [
+      typed(['oaev-portal'], 'cve', 'TLS-PQC-CLASSICAL-KEY-EXCHANGE'),
+      typed(['oaev-portal'], 'weakness', 'portal.example:443: certificate \'CN=portal\' is weak: signed with sha1WithRSAEncryption'),
+      typed(['oaev-portal'], 'text', 'portal.example:443: TLS 1.3 not supported'),
+      typed(['oaev-backoffice'], 'text', 'backoffice.example:443: certificate \'backoffice.example\' key RSA 2048 bits is below the RSA 3072 transition floor'),
+      typed(['oaev-backoffice'], 'text', 'backoffice.example:443: CA certificate \'WE2\' uses an ECDSA P-256 key, distrusted by Chrome from 2027-03-15'),
+    ])]));
+
+    expect(await latest(portalId)).toMatchObject({ verdict: 'failed', source: 'deduction' });
+    expect(await latest(backofficeId)).toMatchObject({ verdict: 'passed', source: 'deduction' });
+    const kindsOf = async (supportingAssetId: string) => (await db.select({ kind: assetEvidence.misconfigurationKind })
+      .from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), isNotNull(assetEvidence.misconfigurationKind))))
+      .map(({ kind }) => kind).sort();
+    expect(await kindsOf(portalId)).toEqual(['no_hybrid_key_exchange', 'no_tls13', 'weak_certificate']);
+    expect(await kindsOf(backofficeId)).toEqual(['ca_on_p256', 'key_below_transition_floor']);
+  });
+
   it('deduces from the targeting that an asset with no trace was checked, failed on a key exchange defect only', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { groups: ['edge'] }, [
       finding(['oaev-portal']),
