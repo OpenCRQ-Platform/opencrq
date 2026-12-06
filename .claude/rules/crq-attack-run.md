@@ -667,7 +667,7 @@ classical edge lowers it only in worlds that already price no loss, so the ALE n
 harvest year, the UTC year of the run, and the scenario's sensitivity lifetime, the longest of its
 primary assets', none (sensitive forever) when one of them sets none or it names none. A world whose
 drawn arrival comes before the harvest year plus that lifetime (`decryptedWhileSensitive`) prices its
-loss, discounted as below; any other world, and a world whose arrival never comes, prices 0:
+loss in full; any other world, and a world whose arrival never comes, prices 0:
 its magnitude is set to 0, so the ALE, the what-ifs and the annual loss read it. The vulnerability and
 the LEF count the decryptions the decrypt-later step leaves, whatever the arrival. The scenario's own lifetime and horizon fields of the
 earlier scaling are not read for this outcome. The run stores the share of its worlds that price the
@@ -675,14 +675,15 @@ loss (`crq_indicator_runs.decrypted_while_sensitive_share`, null for any other o
 scenario's overview shows beside the loss: the post-quantum control moves the likelihood, never
 that share.
 
-**A loss decrypted later is discounted to the harvest year.** It lands in the calendar year the data
-becomes readable, so a priced world multiplies its magnitude by `(1 + DECRYPT_LATER_DISCOUNT_RATE) ^
--(floor(arrival) - harvest year)` (`decryptLaterDiscountFactor`, `decrypt-later.ts`), at 8 %, about a
-company's cost of capital, the rate any delayed cash flow is discounted at. An arrival within the
-harvest year, or before it, is not discounted. The factor reads only the world's arrival, so the
-likelihood, the LEF and the share of worlds pricing the loss do not move; the magnitude, the ALE,
-the levers, the plans, the retention what-if and the annual loss all read the discounted loss. The
-scenario's loss lines on the Financial Impact page stay undiscounted. No other outcome is discounted.
+**The loss counts in the year of the capture, never again in the year of the decryption.** The loss
+event of Encrypted Data Exfiltration is this year's capture that will be decrypted while the data is
+still sensitive. Its loss belongs to the year of the capture, whenever it materializes, and is not
+discounted: an annual loss exposure is not a cash flow. The decryption year counts no loss of its own,
+or one capture would be priced twice. When that loss is expected is told beside the amount, which it
+never moves: over the worlds pricing the loss, the run stores the calendar year of the arrival at its
+10th, 50th and 90th percentiles (`lossYear` of the result, `crq_indicator_runs.loss_year_p10`, `_p50`
+and `_p90`, null for any other outcome and when no world prices the loss), and the overview shows it
+under the scenario's annual loss exposure as "Loss expected around 2039 (2034 to 2045)".
 
 **One attempt, "at least one exposed asset falls", and the door's exposure rule.** The TEF counts
 campaigns and a campaign has no door to retry, so this obstacle is one attempt and clears like the
@@ -1197,7 +1198,6 @@ OpenCRQ's calibration chose it and a security officer is entitled to hear it nam
 | `PHISHING_CONSTANTS.defaultSusceptibility` (`DEFAULT_PHISHING_SUSCEPTIBILITY`, `attack-surfaces/phishing.ts`, shared with the TTP cell) | 0.07 | Judgment, read as untrained: a middle value across click rates, whose lures move it from 2 % to 22 % |
 | `PHISHING_CONSTANTS.credentialShare` | 0.7 | Judgment: the share of phishing that harvests credentials, the rest delivering a payload |
 | `HARVEST_LABEL_PROBABILITY` (`threat-analyses/harvest-admission.ts`) | 0.9 | Judgment, revisable: the Encrypted Data Exfiltration probability of an actor an analyst labelled `HARVEST_LABEL`, a provisional name |
-| `DECRYPT_LATER_DISCOUNT_RATE` (`crq-indicators/engine/decrypt-later.ts`) | 0.08 | Judgment: about a company's cost of capital, the yearly rate an Encrypted Data Exfiltration loss is discounted at from its decryption arrival back to the harvest year |
 | `PHISHING_CONSTANTS.clientExploitShare` (κ) | 0.2 | Judgment: the share of the payload branch that needs a client-side flaw on the person's device, so it bounds what such flaws add to phishing |
 | `PHISHING_STAGE_ANCHORS` | SEG at delivery L1 0.89 / L2 0.97 / L3 0.98; IDP at the credential stage L1 0.76 / L2 0.90 / L3 0.99 | Judgment per rung, not fitted: replace the rung scale at that stage only, uncapped by `ATTACK_RUN_THETA_CAP` |
 | `PHISHING_CAMPAIGN_BY_CLASS` | state, default, hacktivist 10 recipients; ransomware 30 % of the workforce, at least 10; opportunistic 1 %, at least 1 | Judgment, weak on the shares; the hacktivist row reads the state values as a stated assumption |

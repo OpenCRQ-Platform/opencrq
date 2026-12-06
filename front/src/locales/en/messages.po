@@ -7712,6 +7712,9 @@ msgstr "Loss events per year"
 msgid "Loss exceedance curve"
 msgstr "Loss exceedance curve"
 
+msgid "Loss expected around {median} ({low} to {high})"
+msgstr "Loss expected around {median} ({low} to {high})"
+
 msgid "Loss magnitude"
 msgstr "Loss magnitude"
 
@@ -13818,8 +13821,8 @@ msgstr "The line is the expected value on each sampled date: every scenario's mo
 msgid "The links this rule wrote are removed. Links a person made stay."
 msgstr "The links this rule wrote are removed. Links a person made stay."
 
-msgid "The loss counts in the worlds where that computer arrives in time, discounted to today at 8 % a year over the years until it does, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
-msgstr "The loss counts in the worlds where that computer arrives in time, discounted to today at 8 % a year over the years until it does, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
+msgid "The loss counts in full in the worlds where that computer arrives in time, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
+msgstr "The loss counts in full in the worlds where that computer arrives in time, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
 
 msgid "The loss exceedance curve could not be read."
 msgstr "The loss exceedance curve could not be read."

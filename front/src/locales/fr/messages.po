@@ -7712,6 +7712,9 @@ msgstr "Événements de perte par an"
 msgid "Loss exceedance curve"
 msgstr "Courbe de dépassement des pertes"
 
+msgid "Loss expected around {median} ({low} to {high})"
+msgstr "Perte attendue vers {median} ({low} à {high})"
+
 msgid "Loss magnitude"
 msgstr "Magnitude de la perte"
 
@@ -13818,8 +13821,8 @@ msgstr "La ligne est la valeur attendue à chaque date échantillonnée : la moy
 msgid "The links this rule wrote are removed. Links a person made stay."
 msgstr "Les liens écrits par cette règle sont retirés. Les liens créés par une personne restent."
 
-msgid "The loss counts in the worlds where that computer arrives in time, discounted to today at 8 % a year over the years until it does, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
-msgstr "La perte compte dans les mondes où cet ordinateur arrive à temps, actualisée à aujourd'hui à 8 % par an sur les années qui précèdent son arrivée, et pas du tout dans les autres : l'exposition annuelle aux pertes est la moyenne sur tous. Le contrôle post-quantique réduit la probabilité qu'une collecte soit déchiffrée, pas ce montant."
+msgid "The loss counts in full in the worlds where that computer arrives in time, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
+msgstr "La perte compte en entier dans les mondes où cet ordinateur arrive à temps, et pas du tout dans les autres : l'exposition annuelle aux pertes est la moyenne sur tous. Le contrôle post-quantique réduit la probabilité qu'une collecte soit déchiffrée, pas ce montant."
 
 msgid "The loss exceedance curve could not be read."
 msgstr "La courbe de dépassement des pertes n'a pas pu être lue."

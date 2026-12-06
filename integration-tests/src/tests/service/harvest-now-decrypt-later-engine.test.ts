@@ -163,18 +163,28 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
     expect(throughPublicApplications.vulnerability.mean).toBe(0);
   });
 
-  it('should discount the loss of a world to today over the years until its decrypting computer arrives', async () => {
+  it('should store the year the loss is expected in, read over the worlds that price it', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
     await exposeCrownJewels();
+    const harvestYear = new Date().getUTCFullYear();
+    const readLossYear = async () => (await services.withOrigin(adminOrigin).crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))?.lossYear;
+
     await setLifetime(null);
     const forever = await run();
+    expect(forever.lossYear).not.toBeNull();
+    expect(await readLossYear()).toEqual(forever.lossYear);
+    const { p10, p50, p90 } = forever.lossYear!;
+    expect(p10).toBeLessThanOrEqual(p50);
+    expect(p50).toBeLessThanOrEqual(p90);
+    // The survey's last timeframe is 30 years after 2025; later arrivals never come and price nothing.
+    expect(p90).toBeLessThanOrEqual(2055);
 
-    // The seeded loss lines, forensics (50k, 200k, 800k) and lost margin (100k, 600k, 3M), average this
-    // per loss event undiscounted; most drawn arrivals come a decade or more after the harvest.
-    const undiscountedMean = (50_000 + 4 * 200_000 + 800_000) / 6 + (100_000 + 4 * 600_000 + 3_000_000) / 6;
-    const pricedMagnitudeMean = forever.magnitude.mean / forever.decryptedWhileSensitiveShare!;
-    expect(pricedMagnitudeMean).toBeGreaterThan(undiscountedMean * 1.08 ** -30);
-    expect(pricedMagnitudeMean).toBeLessThan(undiscountedMean * 0.8);
+    await setLifetime(2);
+    const twoYears = await run();
+    expect(await readLossYear()).toEqual(twoYears.lossYear);
+    if (twoYears.lossYear !== null) {
+      expect(twoYears.lossYear.p90).toBeLessThan(harvestYear + 2);
+    }
   });
 
   it('should cost a harvest in the worlds where decryption comes while the data is still sensitive, and nothing elsewhere', async () => {
@@ -280,7 +290,7 @@ describe('the post-quantum control on another outcome', () => {
 describe('the decrypt-later loss on every other outcome', () => {
   const others = ATTACK_OUTCOMES.filter((outcome) => outcome.id !== AttackOutcome_HarvestNowDecryptLater);
 
-  it.each(others.map((outcome) => [outcome.name, outcome.id]))('should leave %s undiscounted and deaf to the data lifetime', async (_name, outcomeId) => {
+  it.each(others.map((outcome) => [outcome.name, outcome.id]))('should leave %s without a decrypt-later loss and deaf to the data lifetime', async (_name, outcomeId) => {
     await truncateAllTables(db);
     const { origin, tenantId } = await createTenantWithAdmin(services);
     const seeded = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: outcomeId });
@@ -299,6 +309,7 @@ describe('the decrypt-later loss on every other outcome', () => {
     const oneYear = await run();
 
     expect(forever.decryptedWhileSensitiveShare).toBeNull();
+    expect(forever.lossYear).toBeNull();
     expect(oneYear.magnitude).toEqual(forever.magnitude);
     expect(oneYear.ale).toEqual(forever.ale);
     expect(oneYear.vulnerability).toEqual(forever.vulnerability);

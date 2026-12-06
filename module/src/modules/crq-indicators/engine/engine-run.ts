@@ -40,7 +40,7 @@ import { ANNUAL_LOSS_YEARS_PER_WORLD, sampleAnnualLosses } from './annual-loss';
 import { pertQuantile } from './distributions';
 import { pricedFraction } from './priced-fraction';
 import { createPrng, deriveSeed } from './prng';
-import { decryptedWhileSensitive, decryptLaterDiscountFactor, retentionSavingsOf, shorterLifetimesOf } from './decrypt-later';
+import { decryptedWhileSensitive, retentionSavingsOf, shorterLifetimesOf } from './decrypt-later';
 
 /**
  * Relative band around zero where a flaw's what-if counts for exactly 0. The flaw's own law sums
@@ -118,9 +118,8 @@ export interface EngineRunInputs {
   readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
   /**
    * When the data an attack lands is read only once a quantum computer can decrypt it. A world then
-   * prices its loss, discounted from the arrival year back to the harvest year, when its drawn
-   * arrival comes before the end of the data's sensitivity, counted from the year of the harvest, and
-   * nothing otherwise. Absent, every world prices its loss.
+   * prices its loss in full when its drawn arrival comes before the end of the data's sensitivity,
+   * counted from the year of the harvest, and nothing otherwise. Absent, every world prices its loss.
    * The decrypt-later step weighs each renders-unusable link against the same lifetime.
    */
   readonly decryptLater?: DecryptLaterLoss,
@@ -209,6 +208,12 @@ export interface EngineRunBasketDifference {
   readonly key: string,
   readonly minuendBasketId: string | null,
   readonly subtrahendBasketId: string | null,
+}
+
+export interface AttackRunLossYear {
+  readonly p10: number,
+  readonly p50: number,
+  readonly p90: number,
 }
 
 export interface AttackRunSpread {
@@ -383,6 +388,12 @@ export interface EngineRunResult {
    * sensitive, the only worlds pricing its loss; null for any other outcome.
    */
   readonly decryptedWhileSensitiveShare: number | null,
+  /**
+   * For a harvest with at least one world pricing its loss, the calendar year its decrypting computer
+   * arrives in over those worlds alone; null otherwise. It dates when the loss materializes, which
+   * still counts in the year of the harvest.
+   */
+  readonly lossYear: AttackRunLossYear | null,
   /** One per measured control of `controlValues` above `L0` and below the top rung. */
   readonly topRungValues: ReadonlyArray<AttackRunTopRungValue>,
   /** One per lifetime `shorterLifetimesOf` gives, for a priced harvest; none otherwise. */
@@ -464,6 +475,14 @@ export const spreadOf = (values: Float64Array): AttackRunSpread => {
     p90: sorted[Math.floor(0.9 * sorted.length)],
     p95: sorted[Math.floor(0.95 * sorted.length)],
   };
+};
+
+const lossYearOf = (years: ReadonlyArray<number>): AttackRunLossYear | null => {
+  if (years.length === 0) {
+    return null;
+  }
+  const { p10, p50, p90 } = spreadOf(Float64Array.from(years));
+  return { p10, p50, p90 };
 };
 
 const stratifiedPert = (range: PertRange | null, worlds: number, seed: number): Float64Array => {
@@ -711,12 +730,13 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
   });
   const { decryptLater } = inputs;
   let decryptedWhileSensitiveWorlds = 0;
+  const lossYears: Array<number> = [];
   if (decryptLater !== undefined) {
     for (let world = 0; world < worldCount; world += 1) {
       const arrivalYear = columns.decryptionArrivalYear[world];
       if (decryptedWhileSensitive(decryptLater, arrivalYear)) {
         decryptedWhileSensitiveWorlds += 1;
-        magnitudeColumn[world] *= decryptLaterDiscountFactor(decryptLater, arrivalYear);
+        lossYears.push(Math.floor(arrivalYear));
       } else {
         magnitudeColumn[world] = 0;
       }
@@ -1057,6 +1077,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
         }))
         : [])),
       decryptedWhileSensitiveShare: decryptLater === undefined ? null : decryptedWhileSensitiveWorlds / worldCount,
+      lossYear: lossYearOf(lossYears),
       topRungValues: inputs.controls.flatMap((control, controlIndex) => {
         const series = topRungSeries[controlIndex];
         return leverPriced[controlIndex] && series !== null
