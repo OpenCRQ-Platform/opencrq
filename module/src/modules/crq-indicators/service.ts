@@ -40,7 +40,6 @@ import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName } from '../open
 import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
-import type { CarriedDataValue } from './priority-misconfigurations';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import type { DecryptionArrivalHorizon, DecryptionArrivalReadings } from './engine/decryption-horizon';
 import type { DecryptLaterLoss } from './engine/decrypt-later';
@@ -91,7 +90,6 @@ import { cveGainState } from './cve-gain-state';
 import { failingFixAmount, failingFixLever, fixAssetShare } from './failing-fix-lever';
 import { compareFixRanks, leverRank } from './scenario-fixes';
 import { topRungLever } from './top-rung-lever';
-import { carriedDataValueOf, comparePriorityMisconfigurations } from './priority-misconfigurations';
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
 import { fingerprintOf } from './run-fingerprint';
 import { resultFingerprintOf } from './result-fingerprint';
@@ -1370,24 +1368,6 @@ const decryptionArrivalOf = (run: ArrivalRunSource | undefined, lifetimeToday: n
   return { ...base, harvestYear, sensitivityLifetimeYears, sensitivityEndYear: end.endYear, atSensitivityEnd: end.readings, lifetimeChangedSinceRun };
 };
 
-export interface ScenarioPriorityMisconfiguration {
-  id: string,
-  supportingAssetId: string,
-  name: string | null,
-  derivedName: string | null,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
-  port: number | null,
-  /** The control the misconfiguration's kind counts against, null when no rule counts it. */
-  controlName: string | null,
-  /** The asset's share of that control's "fix every failing asset" lever, `asset-passes` when the asset passes its check. */
-  gain: FixAssetGain,
-  /** What breaks the tie between two equal shares. */
-  dataValue: CarriedDataValue,
-  computedAt: Date | null,
-  olderThanHeadline: boolean,
-}
-
 /** A third party with endpoints failing a measured control's check: its "ask the third party" lever and the endpoints it fixes. */
 export interface ThirdPartyEndpointCheck {
   checkName: OpenaevCheckName,
@@ -1444,16 +1424,6 @@ export interface ThirdPartyScenarioLever {
 export interface ThirdPartyPostQuantum {
   endpoints: Array<ThirdPartyPostQuantumEndpoint>,
   scenarios: Array<ThirdPartyScenarioLever>,
-}
-
-export interface ScenarioThirdPartyFix {
-  thirdPartyId: string,
-  thirdPartyName: string,
-  controlName: string,
-  endpoints: Array<{ supportingAssetId: string, name: string | null, derivedName: string | null }>,
-  lever: FailingFixLever,
-  computedAt: Date | null,
-  olderThanHeadline: boolean,
 }
 
 interface EngineDeps {
@@ -2201,88 +2171,6 @@ export const crqIndicatorsService = defineService(
       computedAt: source?.createdAt ?? null,
       levels,
       arrival: decryptionArrivalOf(source, lifetimeYears),
-    };
-  },
-
-  /**
-   * The misconfiguration findings to fix first for a harvest now, decrypt later scenario: those on the
-   * tenant's own assets carrying its data, each with its asset's share of the "fix every failing asset"
-   * lever of the control its check measures, largest first, the value of the data carried breaking a
-   * tie. Beside them, the third parties whose endpoints carrying the data fail a measured control's check,
-   * each with its "ask the third party" lever. Null for a scenario of another outcome or one the caller
-   * cannot read.
-   */
-  getScenarioPriorityMisconfigurations: async (
-    { repo, deps }, riskScenarioId: string,
-  ): Promise<{ aleMean: number | null, findings: Array<ScenarioPriorityMisconfiguration>, thirdParties: Array<ScenarioThirdPartyFix> } | null> => {
-    const scenario = await harvestScenarioOf(deps, riskScenarioId);
-    if (scenario === 'unreadable' || scenario === 'other-outcome') {
-      return null;
-    }
-    const [carrierFindings, levers, carriersByCheck, rules] = await Promise.all([
-      repo.findScenarioCarrierMisconfigurations(riskScenarioId),
-      measuredLeversOf(repo, [riskScenarioId]),
-      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, checkName, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }) }))),
-      repo.findMisconfigurationRuleTargets(),
-    ]);
-    const passingByControl = new Map<string, Set<string>>(carriersByCheck.map(({ capabilityExternalId, carriers }) =>
-      [capabilityExternalId, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
-    const endpoints = await repo.findThirdPartiesOfEndpoints([...new Set([
-      ...carrierFindings.map((finding) => finding.supportingAssetId),
-      ...carriersByCheck.flatMap(({ carriers }) => carriers.map((carrier) => carrier.supportingAssetId)),
-    ])]);
-    const endpointIds = new Set(endpoints.map((endpoint) => endpoint.supportingAssetId));
-    const findings = carrierFindings.filter((finding) => !endpointIds.has(finding.supportingAssetId));
-    const assetIds = [...new Set(findings.map((finding) => finding.supportingAssetId))];
-    const [carried, scenarioCounts] = await Promise.all([
-      repo.findCarriedPrimaryAssets(assetIds),
-      repo.countHarvestScenariosCarriedByAssets(assetIds),
-    ]);
-    const carriedByAssetId = Map.groupBy(carried, (row) => row.supportingAssetId);
-    const scenarioCountByAssetId = new Map(scenarioCounts.map((row) => [row.supportingAssetId, row.scenarios]));
-    const leverByControl = new Map(levers.map((entry) => [entry.capabilityExternalId, entry]));
-    const thirdPartiesByAssetId = Map.groupBy(endpoints, (endpoint) => endpoint.supportingAssetId);
-    const thirdPartyFixes = carriersByCheck.flatMap(({ capabilityExternalId, carriers }): Array<ScenarioThirdPartyFix> => {
-      const entry = levers.find((lever) => lever.capabilityExternalId === capabilityExternalId);
-      if (entry === undefined) {
-        return [];
-      }
-      const failing = carriers.filter((carrier) => carrier.verdict === 'failed');
-      const byThirdParty = Map.groupBy(
-        failing.flatMap((carrier) => (thirdPartiesByAssetId.get(carrier.supportingAssetId) ?? []).map((thirdParty) => ({ thirdParty, carrier }))),
-        ({ thirdParty }) => thirdParty.thirdPartyId,
-      );
-      return [...byThirdParty.values()].map((rows) => ({
-        thirdPartyId: rows[0].thirdParty.thirdPartyId,
-        thirdPartyName: rows[0].thirdParty.thirdPartyName,
-        controlName: entry.controlName,
-        endpoints: rows.map(({ carrier }) => ({ supportingAssetId: carrier.supportingAssetId, name: carrier.name, derivedName: carrier.derivedName })),
-        lever: thirdPartyLeverOf(entry, rows[0].thirdParty.thirdPartyId),
-        computedAt: entry.computedAt,
-        olderThanHeadline: entry.olderThanHeadline,
-      }));
-    });
-    return {
-      aleMean: levers.at(0)?.aleMean ?? null,
-      findings: findings.map((finding): ScenarioPriorityMisconfiguration => {
-        const dataValue = carriedDataValueOf(carriedByAssetId.get(finding.supportingAssetId) ?? [], scenarioCountByAssetId.get(finding.supportingAssetId) ?? 0);
-        const counting = misconfigurationCountingOf(rules, finding.check, finding.kind);
-        if (counting.state !== 'measured') {
-          const controlName = counting.state === 'not-measured' ? counting.controlName : null;
-          return { ...finding, controlName, gain: { state: counting.state }, dataValue, computedAt: null, olderThanHeadline: false };
-        }
-        const lever = leverByControl.get(counting.capabilityExternalId);
-        return {
-          ...finding,
-          controlName: lever?.controlName ?? counting.controlName,
-          gain: fixAssetShare(lever?.lever ?? { state: 'not-computed' }, passingByControl.get(counting.capabilityExternalId)?.has(finding.supportingAssetId) === true),
-          dataValue,
-          computedAt: lever?.computedAt ?? null,
-          olderThanHeadline: lever?.olderThanHeadline ?? false,
-        };
-      }).sort(comparePriorityMisconfigurations),
-      thirdParties: thirdPartyFixes.sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.thirdPartyName.localeCompare(other.thirdPartyName)),
     };
   },
 
