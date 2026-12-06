@@ -116,7 +116,7 @@ describe('Asset protecting controls', () => {
 
       expect(inScope).toBe(true);
       expect(controls.filter((entry) => entry.protectsAssetCategory).map((entry) => entry.externalId))
-        .toEqual(['APM', 'APPH', 'DDOS', 'IDP', 'IPS', 'PAM', 'PATCH', 'RASP', 'SIEM', 'SOC', 'SSDLC', 'WAF', 'ZTNA']);
+        .toEqual(['APM', 'APPH', 'DDOS', 'DIT', 'IDP', 'IPS', 'PAM', 'PATCH', 'RASP', 'SIEM', 'SOC', 'SSDLC', 'WAF', 'ZTNA']);
     });
 
     // Every control protecting a web application stands on one of its techniques, so the case needs an identity.
