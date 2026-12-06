@@ -80,7 +80,7 @@ CREATE INDEX "control_point_attachments_rule_idx" ON "control_point_attachments"
 CREATE INDEX "control_point_suppressions_capability_idx" ON "control_point_suppressions" USING btree ("capability_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "measurement_rules_tenant_default_idx" ON "measurement_rules" USING btree ("tenant_id") WHERE "measurement_rules"."is_default";--> statement-breakpoint
 CREATE INDEX "measurement_rules_capability_idx" ON "measurement_rules" USING btree ("capability_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "openaev_control_points_scenario_idx" ON "openaev_control_points" USING btree ("tenant_id","connector_id","openaev_scenario_id");--> statement-breakpoint--> statement-breakpoint
+CREATE UNIQUE INDEX "openaev_control_points_scenario_idx" ON "openaev_control_points" USING btree ("tenant_id","connector_id","openaev_scenario_id");--> statement-breakpoint
 CREATE TRIGGER openaev_control_points_notify_data_changed
   AFTER INSERT OR UPDATE OR DELETE ON openaev_control_points
   FOR EACH ROW EXECUTE FUNCTION notify_data_changed_tenant();--> statement-breakpoint

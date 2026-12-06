@@ -421,14 +421,14 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
       );
     }),
 
-  // eslint-disable-next-line app/no-unbounded-list-query, app/no-unused-router-endpoint -- a handful of OpenAEV scenarios per control; read by the control page's Control points tab
+  // eslint-disable-next-line app/no-unbounded-list-query, app/no-unused-router-endpoint -- a handful of OpenAEV scenarios per control; read by the control page
   getControlPoints: authProcedure
     .input(z.object({ capabilityId: z.uuid() }))
     .output(z.array(ControlPointSchema))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .controlPoints.getControlPointsOfCapability(input.capabilityId)),
 
-  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page's Control points tab
+  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page
   attachControlPoint: authProcedure
     .use(userSessionOnly)
     .input(ControlPointAttachmentSchema)
@@ -439,7 +439,7 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
           services.withOrigin(origin).controlPoints.attachControlPoint(input)));
     }),
 
-  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page's Control points tab
+  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page
   detachControlPoint: authProcedure
     .use(userSessionOnly)
     .input(ControlPointAttachmentSchema)

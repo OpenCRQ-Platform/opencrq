@@ -3,6 +3,7 @@ import {
   CapabilityNotMeasurableError,
   controlCapabilities,
   controlPointAttachments,
+  ControlPointNotFoundError,
   MeasurementRuleRefusedError,
   openaevCheckVerdicts,
   openaevControlPoints,
@@ -26,6 +27,18 @@ const page = <T>(content: Array<T>) => ({ content, last: true, totalElements: co
 const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
 
 const WEEKLY_CHECK: FakeScenario = { id: 'scenario-weekly', name: 'Weekly post-quantum check', tags: ['post-quantum'], injectorTypes: ['openaev_tls_pqc', 'openaev_nmap'] };
+
+const WEEKLY_CHECK_INPUT = {
+  openaevScenarioId: WEEKLY_CHECK.id,
+  name: WEEKLY_CHECK.name,
+  tags: ['post-quantum'],
+  injectorTypes: ['openaev_tls_pqc'],
+  recurrence: null,
+  recurrenceStart: null,
+  recurrenceEnd: null,
+  lastSimulationId: null,
+  lastRunAt: null,
+};
 
 interface FakeInject {
   inject: OpenaevInjectDetail,
@@ -220,6 +233,27 @@ describe('OpenAEV control points', () => {
 
     await admin().controlPoints.deleteMeasurementRules([(await defaultRule()).id]);
     expect(await defaultRule()).toBeDefined();
+  });
+
+  it('keeps a tenant\'s control points out of another tenant\'s reach, its connector included', async () => {
+    await sync();
+    const controlPointId = await weeklyCheckId();
+    const other = services.withOrigin((await createTenantWithAdmin(services)).origin).controlPoints;
+
+    expect(await other.getControlPointsOfCapability(layerId)).toEqual([]);
+    expect(await other.listMeasurementRules()).toEqual([expect.objectContaining({ isDefault: true })]);
+    expect(await other.listLiveControlPointScenarios({ connectorId, openaevTenantId: 'oaev-tenant' })).toEqual([]);
+    await expect(other.attachControlPoint({ controlPointId, capabilityId: layerId })).rejects.toThrow(ControlPointNotFoundError);
+    await expect(other.detachControlPoint({ controlPointId, capabilityId: layerId })).rejects.toThrow(ControlPointNotFoundError);
+    await expect(other.recordControlPoints({
+      connectorId,
+      openaevTenantId: 'oaev-tenant',
+      controlPoints: [{ ...WEEKLY_CHECK_INPUT, openaevScenarioId: 'scenario-of-the-other-tenant' }],
+      goneScenarioIds: [WEEKLY_CHECK.id],
+    })).rejects.toThrow('Access Denied');
+
+    expect(await controlPoint()).toMatchObject({ openaevScenarioId: WEEKLY_CHECK.id, goneAt: null, origin: 'rule' });
+    expect(await db.select({ openaevScenarioId: openaevControlPoints.openaevScenarioId }).from(openaevControlPoints)).toEqual([{ openaevScenarioId: WEEKLY_CHECK.id }]);
   });
 
   it('marks gone a scenario deleted in OpenAEV at the next sync, its verdicts still counting', async () => {
