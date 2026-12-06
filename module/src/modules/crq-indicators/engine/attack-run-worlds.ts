@@ -11,8 +11,15 @@ import {
   STRENGTH_RUNGS,
 } from '../../controls/capability/constants';
 import { cappedCoverage, layerCoverageCap } from '../../controls/capability/layers';
-import { measuredCoverage } from '../../controls/capability/measured-coverage';
+import {
+  isTested,
+  measuredCoverage,
+  measuredCoverageOfWorld,
+  measuredDeclaredShare,
+  untestedAssets,
+} from '../../controls/capability/measured-coverage';
 import { ATTACK_RUN_THETA_CAP, phishingStageAnchorOf } from './attack-run-constants';
+import { binomialQuantile } from './binomial-quantile';
 import { decryptionArrivalYear } from './decryption-horizon';
 import { createPrng, deriveSeed } from './prng';
 
@@ -22,8 +29,9 @@ import { createPrng, deriveSeed } from './prng';
  *
  * A control is read at its declared strength and coverage in every world. What a
  * world draws is what holds for the year: which CVE exploits circulate, which families hold an
- * unknown flaw, the uniforms the sabotage knockouts are decided against, and the year a quantum
- * computer able to decrypt today's key exchange arrives. Each drawn quantity
+ * unknown flaw, the uniforms the sabotage knockouts are decided against, the year a quantum
+ * computer able to decrypt today's key exchange arrives, and, for a measured control a test
+ * reached, how much of what its tests did not prove is protected. Each drawn quantity
  * owns a **shuffled permutation of the unit interval's `N` cells**, keyed by a stable identity, and
  * world `i` reads cell `i` of it. Two consequences the engine cannot do without:
  *
@@ -65,6 +73,17 @@ export interface AttackRunControlWorldSpec {
   readonly phishingStage?: AttackRunStageStrength,
   /** Present for a control whose coverage the scenario measures, so a target bucket reaches its untested assets only. */
   readonly measured?: MeasuredAssetCounts,
+  /** With `measured`, the declared share of an asset at the declaration and one bucket up, which a world draws the unproven share at. */
+  readonly measuredShare?: { readonly declared: number, readonly upgraded: number },
+}
+
+/**
+ * The uniforms a measured control's unproven share is drawn from, one per world: how many of its
+ * untested assets, and how many of its passing ones beyond their test's reach, the world protects.
+ */
+export interface MeasuredDraw {
+  readonly untested: Float64Array,
+  readonly beyondReach: Float64Array,
 }
 
 export interface AttackRunControlDeclaration {
@@ -84,6 +103,8 @@ export interface ControlWorldColumns extends AttackRunControlWorldSpec {
   readonly strengthIsMaximal: boolean,
   /** The coverage lever has nowhere to go: the control already declares full coverage. */
   readonly coverageIsMaximal: boolean,
+  /** Present for a measured control a test reached; without it the control reads its mean coverage in every world. */
+  readonly measuredDraw?: MeasuredDraw,
 }
 
 export interface AttackRunWorlds {
@@ -117,12 +138,32 @@ export const nextStrengthRung = (rung: StrengthRung): StrengthRung =>
 export const nextCoverageBucket = (bucket: CoverageBucket): CoverageBucket =>
   COVERAGE_BUCKETS[Math.min(COVERAGE_BUCKETS.indexOf(bucket) + 1, COVERAGE_BUCKETS.length - 1)];
 
-/** A declared bucket's coverage, which a measured control applies to its untested assets alone, and a layer at most at its control's. */
+/** A declared bucket's coverage, which a measured control applies to what its tests did not prove, and a layer at most at its control's. */
 export const coverageAt = (bucket: CoverageBucket, measured: MeasuredAssetCounts | undefined, cap: number | undefined): number => {
   if (measured !== undefined) {
     return measuredCoverage(measured, bucket, cap);
   }
   return cap === undefined ? coverageCoefficient(bucket) : cappedCoverage(bucket, cap);
+};
+
+/**
+ * A measured control's coverage in one world, its unproven share drawn at `declaredShare`; null
+ * where nothing is drawn, with no world given or no test reaching the control's assets.
+ */
+const drawnCoverage = (
+  draw: MeasuredDraw | undefined,
+  measured: MeasuredAssetCounts | undefined,
+  declaredShare: number,
+  world: number | undefined,
+): number | null => {
+  if (draw === undefined || measured === undefined || world === undefined || !isTested(measured)) {
+    return null;
+  }
+  return measuredCoverageOfWorld(
+    measured,
+    binomialQuantile(untestedAssets(measured), declaredShare, draw.untested[world]),
+    binomialQuantile(measured.passed, declaredShare, draw.beyondReach[world]),
+  );
 };
 
 /**
@@ -160,7 +201,13 @@ export const controlWorldSpec = (
     upgradedCoverage: coverageAt(nextCoverageBucket(declaration.coverageBucket), declaration.measured, coverageCap),
     prevent: axis,
     detect: axis,
-    ...(declaration.measured === undefined ? {} : { measured: declaration.measured }),
+    ...(declaration.measured === undefined ? {} : {
+      measured: declaration.measured,
+      measuredShare: {
+        declared: measuredDeclaredShare(declaration.coverageBucket, coverageCap),
+        upgraded: measuredDeclaredShare(nextCoverageBucket(declaration.coverageBucket), coverageCap),
+      },
+    }),
     ...(anchor === null ? {} : {
       phishingStage: {
         strength: anchoredStrength(anchor, declaration.strengthRung),
@@ -222,6 +269,12 @@ export const buildAttackRunWorlds = ({
     strengthIsMaximal: spec.prevent.strength === spec.prevent.upgradedStrength
       && spec.detect.strength === spec.detect.upgradedStrength,
     coverageIsMaximal: spec.coverage === spec.upgradedCoverage,
+    ...(spec.measured === undefined || !isTested(spec.measured) ? {} : {
+      measuredDraw: {
+        untested: uniformColumn(worlds, deriveSeed(seed, `measured-untested:${spec.capabilityExternalId}`)),
+        beyondReach: uniformColumn(worlds, deriveSeed(seed, `measured-beyond-reach:${spec.capabilityExternalId}`)),
+      },
+    }),
   })),
   reactionTimeHours,
   cveUniform: cveIds.map((cveId) => uniformColumn(worlds, deriveSeed(seed, `cve:${cveId}`))),
@@ -258,12 +311,26 @@ const stageEfficacy = (spec: AttackRunControlWorldSpec, lever: ControlLever): nu
     ? undefined
     : (lever.strength === 'declared' ? spec.phishingStage.strength : spec.phishingStage.upgradedStrength));
 
-export const controlStateAt = (spec: AttackRunControlWorldSpec, lever: ControlLever): AttackRunControlState => stateOf(
-  lever.coverage === 'declared' ? spec.coverage : spec.upgradedCoverage,
-  axisEfficacy(spec.prevent, lever),
-  axisEfficacy(spec.detect, lever),
-  stageEfficacy(spec, lever),
-);
+/**
+ * A control at a lever, in world `world` when given: a measured control a test reached then reads
+ * that world's draw of its unproven share, any other control, and every control without a world,
+ * its mean coverage.
+ */
+export const controlStateAt = (
+  spec: AttackRunControlWorldSpec & { readonly measuredDraw?: MeasuredDraw },
+  lever: ControlLever,
+  world?: number,
+): AttackRunControlState => {
+  const declared = lever.coverage === 'declared';
+  const share = declared ? spec.measuredShare?.declared : spec.measuredShare?.upgraded;
+  return stateOf(
+    (share === undefined ? null : drawnCoverage(spec.measuredDraw, spec.measured, share, world))
+      ?? (declared ? spec.coverage : spec.upgradedCoverage),
+    axisEfficacy(spec.prevent, lever),
+    axisEfficacy(spec.detect, lever),
+    stageEfficacy(spec, lever),
+  );
+};
 
 /**
  * What a control prevents in every world at its declaration, which the law reads to price what the
@@ -287,26 +354,34 @@ export interface ControlTarget {
  * `ControlLever`: that union is read by ternaries, which would route an unknown value to the
  * upgraded arm in silence.
  */
-export const targetStateAt = (columns: ControlWorldColumns, target: ControlTarget): AttackRunControlState => stateOf(
-  coverageAt(target.coverageBucket, target.measured ?? columns.measured, target.coverageCap ?? columns.coverageCap),
-  declaredStrength(target.strengthRung),
-  declaredStrength(target.strengthRung),
-  columns.phishingStage === undefined
-    ? undefined
-    : anchoredStrength(columns.phishingStage.byRung, target.strengthRung),
-);
+export const targetStateAt = (columns: ControlWorldColumns, target: ControlTarget, world?: number): AttackRunControlState => {
+  const measured = target.measured ?? columns.measured;
+  const cap = target.coverageCap ?? columns.coverageCap;
+  return stateOf(
+    drawnCoverage(columns.measuredDraw, measured, measuredDeclaredShare(target.coverageBucket, cap), world)
+      ?? coverageAt(target.coverageBucket, measured, cap),
+    declaredStrength(target.strengthRung),
+    declaredStrength(target.strengthRung),
+    columns.phishingStage === undefined
+      ? undefined
+      : anchoredStrength(columns.phishingStage.byRung, target.strengthRung),
+  );
+};
 
-export const worldDrawAt = (worlds: AttackRunWorlds, world: number): AttackRunWorldDraw => ({
-  deployed: worlds.controls.map((columns) => controlStateAt(columns, DECLARED_LEVER).deployed),
-  preventEfficacy: worlds.controls.map((columns) => controlStateAt(columns, DECLARED_LEVER).preventEfficacy),
-  detectEfficacy: worlds.controls.map((columns) => controlStateAt(columns, DECLARED_LEVER).detectEfficacy),
-  phishingStageEfficacy: worlds.controls.map((columns) => controlStateAt(columns, DECLARED_LEVER).phishingStageEfficacy),
-  knockoutUniform: worlds.controls.map((columns) => columns.knockout.map((column) => column[world])),
-  reactionTimeHours: worlds.reactionTimeHours,
-  cveUniform: Float64Array.from(worlds.cveUniform, (column) => column[world]),
-  familyUniform: Float64Array.from(worlds.familyUniform, (column) => column[world]),
-  ...(worlds.declaredKinds.length === 0 ? {} : {
-    declaredCount: Float64Array.from(worlds.declaredKinds, (declared, index) => declaredVirtualCount(declared, worlds.declaredUniform[index][world])),
-  }),
-  decryptionArrivalYear: worlds.decryptionArrivalYear[world],
-});
+export const worldDrawAt = (worlds: AttackRunWorlds, world: number): AttackRunWorldDraw => {
+  const states = worlds.controls.map((columns) => controlStateAt(columns, DECLARED_LEVER, world));
+  return {
+    deployed: states.map((state) => state.deployed),
+    preventEfficacy: states.map((state) => state.preventEfficacy),
+    detectEfficacy: states.map((state) => state.detectEfficacy),
+    phishingStageEfficacy: states.map((state) => state.phishingStageEfficacy),
+    knockoutUniform: worlds.controls.map((columns) => columns.knockout.map((column) => column[world])),
+    reactionTimeHours: worlds.reactionTimeHours,
+    cveUniform: Float64Array.from(worlds.cveUniform, (column) => column[world]),
+    familyUniform: Float64Array.from(worlds.familyUniform, (column) => column[world]),
+    ...(worlds.declaredKinds.length === 0 ? {} : {
+      declaredCount: Float64Array.from(worlds.declaredKinds, (declared, index) => declaredVirtualCount(declared, worlds.declaredUniform[index][world])),
+    }),
+    decryptionArrivalYear: worlds.decryptionArrivalYear[world],
+  };
+};

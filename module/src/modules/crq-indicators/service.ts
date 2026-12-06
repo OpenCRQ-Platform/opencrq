@@ -68,7 +68,7 @@ import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
 import { coverageCoefficient } from '../controls/capability/constants';
 import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers';
-import { countMeasuredCarriers, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
+import { isFreshVerdict, MEASURED_CONTROLS, measuredCoverage, measuredInjectorsOf, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -98,7 +98,7 @@ import { resultFingerprintOf } from './result-fingerprint';
 import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
-import { withMeasuredCoverage } from './measured-controls';
+import { readMeasuredCarriers, withMeasuredCoverage } from './measured-controls';
 import { withMisconfigurations } from './misconfigured-controls';
 import { misconfigurationCountingOf } from './misconfiguration-counting';
 
@@ -1188,23 +1188,25 @@ export interface MeasuredCarrier extends CheckedAssetRow {
   thirdParties: Array<{ id: string, name: string }>,
   /** No passed or failed verdict, and the latest run of the check skipped the asset. */
   skipped: boolean,
+  /** The latest verdict is older than the tenant's validity of a test result: `verdict` is null and the asset counts as untested. */
+  stale: boolean,
 }
 
 /** Failing first, then passing, then untested, each by name, the order a reader acts on them. */
 const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
 
 const measuredCarriersOf = async (
-  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { thirdPartyIds: ReadonlyArray<string> }>, reading: MeasuredReading,
+  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { thirdPartyIds: ReadonlyArray<string>, stale: boolean }>, reading: MeasuredReading,
 ): Promise<Array<MeasuredCarrier>> => {
   const [endpoints, untestedReadings] = await Promise.all([
     repo.findThirdPartiesOfEndpoints(carriers.filter((carrier) => carrier.thirdPartyIds.length > 0).map((carrier) => carrier.supportingAssetId)),
-    repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null).map((carrier) => carrier.supportingAssetId), reading),
+    repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null && !carrier.stale).map((carrier) => carrier.supportingAssetId), reading),
   ]);
   const thirdPartiesOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
   const skipped = new Set(untestedReadings.filter((row) => row.verdict === 'skipped').map((row) => row.supportingAssetId));
   const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
   return carriers
-    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt }) => ({
+    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt, stale }) => ({
       supportingAssetId,
       name,
       derivedName,
@@ -1212,6 +1214,7 @@ const measuredCarriersOf = async (
       checkedAt,
       thirdParties: (thirdPartiesOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.thirdPartyId, name: row.thirdPartyName })),
       skipped: verdict === null && skipped.has(supportingAssetId),
+      stale,
     }))
     .sort((one, other) => VERDICT_ORDER[one.verdict ?? 'untested'] - VERDICT_ORDER[other.verdict ?? 'untested']
       || nameOf(one).localeCompare(nameOf(other))
@@ -1242,6 +1245,8 @@ export interface ScenarioMeasuredControl {
   untested: number,
   /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient, at most the layer's control's coverage. */
   declaredCoverage: number,
+  /** The share of a passing asset its test proves, the rest of it counting at `declaredCoverage`. */
+  reach: number,
   /** Present when the layer's control covers less than the layer declares, which then counts at its control's coverage. */
   cappedByControl: { capabilityExternalId: string, controlCoverage: number, layerCoverage: number } | null,
   /** Every asset `assets` counts, with its latest verdict and the third parties whose endpoint it is. */
@@ -1265,7 +1270,7 @@ export interface ScenarioOutsideHarvestReach {
 /** What a measured control's check found across the tenant's assets, whatever scenario carries them. */
 export interface MeasuredControlTests {
   checkName: OpenaevCheckName,
-  /** The assets whose latest verdict is a pass or a fail. */
+  /** The assets whose latest verdict is a pass or a fail within the validity of a test result. */
   tested: number,
   passed: number,
   failed: number,
@@ -1273,6 +1278,8 @@ export interface MeasuredControlTests {
   inScope: number,
   /** The rung the passing assets prove at least, absent while none passes. */
   provenStrengthRung: StrengthRung,
+  /** The share of an asset a pass proves, a catalogue constant of the injector. */
+  reach: number,
 }
 
 export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
@@ -1721,7 +1728,11 @@ const runAttackRunEngine = async (
   const auditedControls = withMisconfigurations(declaredControls, misconfiguredAssets, estateAssets);
   const controls = harvestTechniqueExternalIds === null
     ? auditedControls
-    : await withMeasuredCoverage(auditedControls, (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading));
+    : await withMeasuredCoverage(
+      auditedControls,
+      (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading),
+      (checkedAt) => isFreshVerdict(checkedAt, settings.measuredValidityDays, readAt),
+    );
 
   const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
   const cvesByAnalysisId = new Map<string, Set<string>>();
@@ -1932,7 +1943,11 @@ export const crqIndicatorsService = defineService(
       tenantId,
       scenario.organizationId,
     );
-    return Promise.all(MEASURED_CONTROLS.flatMap(({ capabilityExternalId, checkName }) => {
+    const now = new Date();
+    const isFresh = (checkedAt: Date | null) => isFreshVerdict(checkedAt, settings.measuredValidityDays, now);
+    const capabilityExternalIds = [...new Set(MEASURED_CONTROLS.map((control) => control.capabilityExternalId))];
+    return Promise.all(capabilityExternalIds.flatMap((capabilityExternalId) => {
+      const { checkName } = measuredInjectorsOf(capabilityExternalId)[0];
       const posture = postures.find((row) => row.externalId === capabilityExternalId);
       const parent = parents.find((row) => row.externalId === posture?.parentExternalId);
       const cap = parent === undefined ? undefined : layerCoverageCap(parent);
@@ -1942,7 +1957,16 @@ export const crqIndicatorsService = defineService(
           repo.findUnlinkedCheckedAssets({ capabilityExternalId, checkName }, UNLINKED_CHECKED_ASSETS_LIMIT),
           repo.findScenarioUnqualifiedLinks(riskScenarioId, { capabilityExternalId, checkName }, UNLINKED_CHECKED_ASSETS_LIMIT),
         ]);
-        const counts = countMeasuredCarriers(carriers);
+        const read = await readMeasuredCarriers(
+          capabilityExternalId,
+          (reading) => (reading.checkName === checkName ? Promise.resolve(carriers) : repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading)),
+          isFresh,
+        );
+        if (read === null) {
+          throw newError('A measured control has no injector', { capabilityExternalId });
+        }
+        const { counts } = read;
+        const verdictOf = new Map(read.carriers.map((carrier) => [carrier.supportingAssetId, carrier.verdict]));
         const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
         const reachesNoCarrier = outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs);
         return {
@@ -1963,10 +1987,14 @@ export const crqIndicatorsService = defineService(
           failingEndpoints: counts.failedEndpoints ?? 0,
           untested: untestedAssets(counts),
           declaredCoverage: cappedCoverage(posture.coverageBucket, cap ?? 1),
+          reach: counts.reach,
           cappedByControl: parent === undefined || cap === undefined || cap >= coverageCoefficient(posture.coverageBucket)
             ? null
             : { capabilityExternalId: parent.externalId, controlCoverage: cap, layerCoverage: coverageCoefficient(posture.coverageBucket) },
-          carriers: await measuredCarriersOf(repo, carriers, { capabilityExternalId, checkName }),
+          carriers: await measuredCarriersOf(repo, carriers.map((carrier) => {
+            const verdict = verdictOf.get(carrier.supportingAssetId) ?? null;
+            return { ...carrier, verdict, stale: carrier.verdict !== null && verdict === null };
+          }), { capabilityExternalId, checkName }),
           unlinkedCheckedAssets: unlinked.rows,
           unlinkedCheckedAssetCount: unlinked.total,
           unqualifiedLinks: unqualified.rows,
@@ -1980,12 +2008,17 @@ export const crqIndicatorsService = defineService(
   },
 
   /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
-  getMeasuredControlTests: async ({ repo }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
-    const checkName = measuredCheckOf(capabilityExternalId);
-    if (checkName === null) {
+  getMeasuredControlTests: async ({ repo, deps }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
+    const [injector] = measuredInjectorsOf(capabilityExternalId);
+    if (injector === undefined) {
       return null;
     }
-    const { passed, failed, targeted } = await repo.countLatestCheckVerdicts({ capabilityExternalId, checkName });
+    const { checkName, reach } = injector;
+    const { measuredValidityDays } = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+    const { passed, failed, targeted } = await repo.countLatestCheckVerdicts(
+      { capabilityExternalId, checkName },
+      measuredValidityDays === null ? undefined : new Date(Date.now() - measuredValidityDays * DAY_MS),
+    );
     return {
       checkName,
       tested: passed + failed,
@@ -1993,6 +2026,7 @@ export const crqIndicatorsService = defineService(
       failed,
       inScope: targeted,
       provenStrengthRung: measuredStrengthRung({ assets: passed + failed, passed, failed }, 'L0'),
+      reach,
     };
   },
 
