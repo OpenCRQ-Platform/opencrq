@@ -88,13 +88,21 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(findings.filter((finding) => finding.state === 'dismissed')).toEqual([{ kind: 'legacy_protocol', state: 'dismissed' }]);
   });
 
-  it('should measure the post-quantum control on the carriers and propose the two unlinked tested assets', async () => {
+  it('should measure the post-quantum control on the carriers and count the two unlinked tested assets its control\'s Assets tab completes', async () => {
     const [control] = (await scoped().crqIndicators.getScenarioMeasuredControls(RiskScenario_HndlCustomerData))!;
     expect(control).toMatchObject({ capabilityExternalId: 'DIT-PQC', declaredStrengthRung: 'L1', declaredCoverageBucket: 'L2', passed: 1, failed: 4 });
     // DIT is declared on every flow, so the layer counts at its own declared coverage.
     expect(control).toMatchObject({ declaredCoverage: 0.7, cappedByControl: null });
     expect(control.untested).toBe(2);
-    expect(control.unlinkedCheckedAssets.map((asset) => asset.name).sort()).toEqual(['Corporate Website', 'Legacy Partner Portal']);
+    const { controlId, organizationId, count: toComplete } = control.assetsToComplete;
+    expect(controlId).toBe(control.parentId);
+    const tab = (await scoped().crqIndicators.getControlAssets(controlId, organizationId))!;
+    const tabToComplete = tab.assets.filter((asset) => asset.toComplete !== null);
+    expect(tabToComplete.map((asset) => [asset.name, asset.toComplete])).toEqual([
+      ['Legacy Partner Portal', { action: 'link' }],
+      ['Corporate Website', { action: 'link' }],
+    ]);
+    expect(toComplete).toBe(tabToComplete.length);
     const unlinked = await db.select({ id: supportingAssets.id }).from(supportingAssets)
       .where(inArray(supportingAssets.name, ['Corporate Website', 'Legacy Partner Portal']));
     expect(await db.select().from(supportToPrimaryLinks).where(inArray(supportToPrimaryLinks.supportingAssetId, unlinked.map((row) => row.id)))).toEqual([]);

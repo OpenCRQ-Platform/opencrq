@@ -8,7 +8,15 @@ import { MeasuredControlCard } from './measured-controls-card';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<object>(),
-  Link: ({ to, children }: { to: string, children: ReactNode }) => <a data-to={to}>{children}</a>,
+  Link: ({ to, params, search, children }: {
+    to: string,
+    params?: (prev: { tenantId: string }) => { controlId: string, organizationId: string },
+    search?: { verdict: string },
+    children: ReactNode,
+  }) => {
+    const resolved = params?.({ tenantId: 'tenant' });
+    return <a data-to={to} data-control={resolved?.controlId} data-scope={resolved?.organizationId} data-verdict={search?.verdict}>{children}</a>;
+  },
 }));
 
 beforeAll(() => {
@@ -48,11 +56,7 @@ const PQC: Control = {
   reach: 0.8,
   cappedByControl: null,
   carriers: [],
-  unlinkedCheckedAssets: [],
-  unlinkedCheckedAssetCount: 0,
-  unqualifiedLinks: [],
-  unqualifiedLinkCount: 0,
-  carriersToExpose: [],
+  assetsToComplete: { controlId: '0193a000-0000-7000-8000-000000000002', organizationId: '0193a000-0000-7000-8000-0000000000f1', count: 0 },
 };
 
 const renderCard = (control: Control) =>
@@ -126,26 +130,20 @@ describe('MeasuredControlCard', () => {
     expect(screen.queryByText('0%')).toBeNull();
   });
 
-  it('points to the Targets tab for the assets to link or qualify rather than list them', () => {
-    renderCard({
-      ...PQC,
-      unqualifiedLinks: [{
-        linkId: '0193a000-0000-7000-8000-000000000010',
-        supportingAssetId: '0193a000-0000-7000-8000-000000000011',
-        name: 'VPN gateway',
-        derivedName: null,
-        primaryAssetId: '0193a000-0000-7000-8000-000000000012',
-        primaryAssetName: 'Customer records',
-        verdict: 'failed',
-        checkedAt: null,
-      }],
-      unqualifiedLinkCount: 1,
-      unlinkedCheckedAssets: [{ supportingAssetId: '0193a000-0000-7000-8000-000000000013', name: 'CDN edge', derivedName: null, verdict: 'passed', checkedAt: null }],
-      unlinkedCheckedAssetCount: 1,
-    });
+  it("points to the assets to complete on the control's Assets tab, in the scenario's scope", () => {
+    renderCard({ ...PQC, assetsToComplete: { ...PQC.assetsToComplete, count: 2 } });
 
-    expect(screen.queryByText('Assets to link or qualify')).toBeNull();
-    expect(screen.getByText(/^2 assets may carry this scenario's data without counting in its coverage\./)).toBeTruthy();
-    expect(screen.getByText('Link or qualify them on the Targets tab').closest('a')?.dataset.to).toBe('targets');
+    expect(screen.getByText(/^2 assets this control reaches miss a link, a role or an exposure/)).toBeTruthy();
+    const link = screen.getByText("Complete them on the control's Assets tab").closest('a');
+    expect(link?.dataset.to).toBe('/$tenantId/{-$organizationId}/controls/$controlId/assets');
+    expect(link?.dataset.verdict).toBe('to_complete');
+    expect(link?.dataset.control).toBe(PQC.assetsToComplete.controlId);
+    expect(link?.dataset.scope).toBe(PQC.assetsToComplete.organizationId);
+  });
+
+  it('says nothing of assets to complete when the control has none', () => {
+    renderCard(PQC);
+
+    expect(screen.queryByText("Complete them on the control's Assets tab")).toBeNull();
   });
 });
