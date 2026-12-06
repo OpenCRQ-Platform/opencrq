@@ -25,8 +25,8 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 
 const services = createTestServices(db);
 
-const CELL_COUNT = 38;
-const ACTIVATION_COUNT = 263;
+const CELL_COUNT = 39;
+const ACTIVATION_COUNT = 265;
 
 /** Counts the tenant's activation rows and the distinct pairs they cover, of one outcome when named. */
 const activationShape = async (tenantId: string, attackOutcomeId?: string) => {
@@ -49,15 +49,15 @@ describe('Loss activation matrix seeding', () => {
     tenantId = setup.tenantId;
   });
 
-  it('should provision 263 activation rows over 38 pairs with the tenant', async () => {
+  it('should provision 265 activation rows over 39 pairs with the tenant', async () => {
     // Tenant creation is the first of the two paths that build these rows. A regression in the
     // module import order would leave this path intact and break the boot re-seed below, so both
     // are asserted.
     expect(await activationShape(tenantId)).toEqual({ rows: ACTIVATION_COUNT, pairs: CELL_COUNT });
-    expect(await activationShape(tenantId, deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))).toEqual({ rows: 8, pairs: 3 });
+    expect(await activationShape(tenantId, deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))).toEqual({ rows: 10, pairs: 4 });
   });
 
-  it('should hold the same 263 rows after a boot re-seed', async () => {
+  it('should hold the same 265 rows after a boot re-seed', async () => {
     await seedLossDrivers(db);
 
     expect(await activationShape(tenantId)).toEqual({ rows: ACTIVATION_COUNT, pairs: CELL_COUNT });
@@ -287,7 +287,7 @@ describe('Loss driver activation grid read', () => {
     tenantId = setup.tenantId;
   });
 
-  it('should flag the destructive-attack pairings that replace equipment against all 38 compatible cells', async () => {
+  it('should flag the destructive-attack pairings that replace equipment against all 39 compatible cells', async () => {
     const cells = await services.withOrigin(adminOrigin)
       .lossDrivers.getLossDriverActivations(deriveSeedId(tenantId, LossDriver_HardwareReplacement));
 
@@ -309,7 +309,7 @@ describe('Loss driver activation grid read', () => {
     // and an encrypted exfiltration, read years later off the estate, leaves nothing to respond to.
     const missing = cells.filter((cell) => !cell.applies);
     const regulated = missing.filter((cell) => cell.businessValueCategoryCode === 'regulated-function-or-data');
-    expect(regulated).toHaveLength(7);
+    expect(regulated).toHaveLength(8);
     expect(missing.filter((cell) => !regulated.includes(cell)).map((cell) => cell.attackOutcomeName))
       .toEqual(['Encrypted Data Exfiltration', 'Encrypted Data Exfiltration', 'Encrypted Data Exfiltration']);
   });
