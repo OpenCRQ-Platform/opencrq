@@ -639,10 +639,11 @@ a world when its protection lasts beyond the end of the data's sensitivity (`out
 `crq-indicators/engine/decrypt-later.ts`): a `classical` one holds until the world's drawn arrival, so
 it counts only where `decryptedWhileSensitive` is false (the data's value ends first, or the arrival
 never comes), a `beyond_quantum_horizon` one in every world. The step is contested like any step, each
-counted edge leaving `1 - θ x c` of what its technique took readable:
+counted defense leaving `1 - θ x c` of what its technique took readable, a control and its layers
+being one defense on a technique (below):
 
 ```
-decrypted = 1 - SUM_t share_t x (1 - PROD_{edges on t counted in the world} (1 - θ x c))
+decrypted = 1 - SUM_t share_t x (1 - PROD_{defenses d on t} (1 - MAX_{edges of d on t counted in the world} θ x c))
 ```
 
 `share_t` is the capture's choice of technique `t`: the obstacle's techniques at the class's
@@ -665,16 +666,44 @@ recorded.
 keeps its own edges, rung labels, assessment, scope overrides and measured coverage, so the run reads
 it as any control, keyed by its own row and external id: `TLS-PQC` (layer of `TLS`, the row of the
 former `PQC` control) carries the traffic links, `BKP-PQC` (layer of `BKP`) the backup links (T1530,
-T1537, T1567), each at its own posture. Nothing here reads the parent yet: a layer's coverage is not
-capped by its control's, two layers of one control multiply like any two controls, and a knockout of
-a control leaves its layers standing. Lists and counts of controls leave layers out; every screen naming
-one beside other controls labels it with its control (`controlLabel`, "TLS · Post-Quantum Key
+T1537, T1567), each at its own posture. Lists and counts of controls leave layers out; every screen
+naming one beside other controls labels it with its control (`controlLabel`, "TLS · Post-Quantum Key
 Exchange").
+
+**A layer reads within its control.** A layer is a part of its control's device, not a device of its
+own, so three rules tie it to its control. They read `parent_id` alone, never a layer's id:
+`findAttackRunControlInputs` hands every layer of the run its control's scope posture (`parent`),
+whether or not the run reads the control.
+
+- **Its declared coverage counts at most at its control's.** A hybrid key exchange only exists inside
+  a TLS session, so the layer's declared part reads `min(c_layer, c_control)`, and a control at `L0`
+  or at coverage 0 closes it (`layerCoverageCap`, `controls/capability/layers.ts`). The cap is on
+  coverage, never on strength. A measured pass still counts as protected: the check saw the session,
+  hence the control, on that asset. For a measured layer the cap therefore reaches its untested assets
+  alone, `c = (passed + min(coefficient(bucket), cap) x untested) / assets`, and
+  `getScenarioMeasuredControls` serves that coefficient as `declaredCoverage`, with `cappedByControl`
+  when the cap binds. A lever on the layer stops at the cap (its coverage lever there reads
+  `already-maximal`); a lever on the control leaves the layer's cap where it was, since a lever moves
+  one control; a plan or a basket moving the control moves its layers' cap to the control's target,
+  moved layer or not (`planPasses`, `engine-run.ts`).
+- **A control and its layers on one technique are one defense.** On one asset the classical and the
+  hybrid exchange are the same session, so where the decrypt-later step counts links of both on a
+  technique in a world, it reads the best of them, `1 - max(θ x c)`, never their product. The links of
+  distinct controls still multiply, and a layer whose control the run does not read stands alone.
+- **A knockout of a control takes its layers down in the same world.** A layer is impaired by every
+  technique that takes its control down and reads its control's knockout draw
+  (`knockout:<obstacle>:<control>`), so its knockout is never less likely than its control's, on the
+  same uniform: whenever the control falls, the layer falls. No figure moves through it today: the
+  post-quantum layers act in the decrypt-later step alone, where no knockout applies.
+
+A run whose controls carry no `parent` reads exactly as before, the same inputs, draws and figures, so
+an outcome where no layer plays never moves with these rules.
 
 With the levels of `TLS-PQC` (`Hybrid offered, classical fallback accepted` at `L1`, `classical
 fallback limited to listed legacy clients` at `L2`, `Hybrid enforced` at `L3`, named by its rung
-labels) and its measured coverage, raising either lowers a harvest's likelihood in every world; a
-classical edge lowers it only in worlds that already price no loss, so the ALE never moves with it.
+labels) and its measured coverage, raising either lowers a harvest's likelihood in every world, up to
+the coverage `TLS` declares. A classical edge lowers it only in worlds that already price no loss, so a
+lever on `TLS` never moves the ALE, while the declaration of `TLS` does, through the cap of its layer.
 
 **The loss of a harvest is all or nothing per world.** The run hands the engine `decryptLater`: the
 harvest year, the UTC year of the run, and the scenario's sensitivity lifetime, the longest of its
@@ -801,10 +830,11 @@ exchange layer (`TLS-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capab
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
 assets with a role of `HARVEST_TARGET_LINK_ROLES` (supplier endpoints included), each at its latest
 non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
-is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient.
+is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient,
+at most its control's coverage (above).
 
 ```
-c = (passed + coefficient(bucket) x untested) / assets          0 when the scenario links no asset
+c = (passed + min(coefficient(bucket), cap) x untested) / assets          0 when the scenario links no asset
 ```
 
 This reverses the audit ceiling for that control alone: a passing test is the value, and a pass
@@ -1338,6 +1368,12 @@ observed estates, postures and incident outcomes, is still to come.
 - **What nobody declared widens nothing.** An estate where nearly every asset has an unknown
   exposure or criticality reads the tenant setting for all of them at once, in every world, so its
   ALE spread is as narrow as a fully classified estate's.
+- **A control and its layers are one defense in the decrypt-later step only.** A layer that blocked
+  or detected a technique of the attack itself would multiply with its control in the obstacle
+  products, as two controls do. No layer carries such an edge today.
+- **A layer's cap reads the control's declared coverage as a share of the same assets.** The control's
+  coverage is declared over the scope, the layer's measured on the scenario's data carriers, and the
+  cap takes one for the other.
 
 Two more: a finding with no usable CVSS vector opens nothing at the door; and
 the door saturates under "at least one" (section 2).
