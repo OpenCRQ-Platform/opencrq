@@ -203,6 +203,13 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
   lossYearP50: integer('loss_year_p50'),
   lossYearP90: integer('loss_year_p90'),
   /**
+   * For a harvest, the sensitivity lifetime the run priced: `sensitiveForever` true for data
+   * sensitive forever, false with its whole years in `sensitivityLifetimeYears`. Both null for any
+   * other outcome and on a run older than these columns.
+   */
+  sensitivityLifetimeYears: integer('sensitivity_lifetime_years'),
+  sensitiveForever: boolean('sensitive_forever'),
+  /**
    * What the run computed beyond its baseline, as `runProfileTokens` writes it. A family is read
    * from the latest run that computed it, never from the latest run.
    */
