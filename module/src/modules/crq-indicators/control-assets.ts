@@ -21,14 +21,6 @@ export interface ControlAssetTest {
   controlPoint: { id: string, name: string } | null,
 }
 
-/** What the tests of one measured control or layer said of the assets they reached. */
-export interface ReadingTests {
-  /** The latest verdict of each asset, a skip included. */
-  latest: ReadonlyArray<ControlAssetTest & { supportingAssetId: string }>,
-  /** The latest passed or failed verdict of each asset. */
-  counted: ReadonlyArray<ControlAssetTest & { supportingAssetId: string }>,
-}
-
 export interface ControlAssetMisconfiguration {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
