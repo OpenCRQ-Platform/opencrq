@@ -205,12 +205,8 @@ describe('getScopeNavigationNodes', () => {
     expect(jobs ? [linkTarget(jobs), jobs.exact] : []).toEqual(['/$tenantId/{-$organizationId}/settings/jobs', undefined]);
   });
 
-  it('hides Settings > Security, Engine and Jobs from a reader with neither capability', () => {
-    expect(groupEntries('settings', { hasManageSecurity: false })).toEqual(['settings-parameters', 'settings-file-storage', 'settings-taxonomies']);
-  });
-
-  it('does not offer Settings > Engine to a platform administrator with no tenant manage-security capability', () => {
-    expect(groupEntries('settings', { hasManageSecurity: false, hasPlatformAccess: true })).not.toContain('settings-engine');
+  it('hides Settings > Security and Jobs from a reader with neither capability, and keeps Engine for its measurement rules', () => {
+    expect(groupEntries('settings', { hasManageSecurity: false })).toEqual(['settings-parameters', 'settings-file-storage', 'settings-taxonomies', 'settings-engine']);
   });
 
   it('offers Settings > Engine to a tenant security manager', () => {

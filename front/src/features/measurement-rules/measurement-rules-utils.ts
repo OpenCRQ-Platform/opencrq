@@ -1,0 +1,85 @@
+import type { TRPCRouter } from '@app/back/src/types/trpc-router';
+import type { DependencyRuleNamePatternKind, MeasurementRuleType, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import type { inferRouterOutputs } from '@trpc/server';
+
+type RouterOutputs = inferRouterOutputs<TRPCRouter>;
+export type MeasurementRule = RouterOutputs['measurementRules']['listMeasurementRules'][number];
+export type MeasurementRuleOptions = RouterOutputs['measurementRules']['getMeasurementRuleOptions'];
+export type MeasurementRuleTarget = MeasurementRuleOptions['targets']['openaevScenario'][number];
+
+/** A layer reads after the control it belongs to, so two layers of the same name stay apart. */
+export const targetLabel = (target: { name: string, parentName: string | null }): string =>
+  (target.parentName === null ? target.name : `${target.parentName} · ${target.name}`);
+
+/** The editor's draft of a rule, every field of both types held so that switching type loses nothing. */
+export interface MeasurementRuleDraft {
+  name: string,
+  type: MeasurementRuleType,
+  capabilityId: string | null,
+  enabled: boolean,
+  namePattern: string,
+  namePatternKind: DependencyRuleNamePatternKind,
+  tag: string | null,
+  injectorType: string | null,
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind | null,
+}
+
+export const draftOf = (rule: MeasurementRule | null): MeasurementRuleDraft => ({
+  name: rule?.name ?? '',
+  type: rule?.type ?? 'openaev_scenario',
+  capabilityId: rule?.capabilityId ?? null,
+  enabled: rule?.enabled ?? true,
+  namePattern: rule?.namePattern ?? '',
+  namePatternKind: rule?.namePatternKind ?? 'glob',
+  tag: rule?.tag ?? null,
+  injectorType: rule?.injectorType ?? null,
+  check: rule?.misconfigurationCheck ?? 'tls-pqc',
+  kind: rule?.misconfigurationKind ?? null,
+});
+
+/** The scenario conditions as the API takes them: an empty pattern is no pattern, and then has no kind. */
+export const toScenarioConditions = (draft: Pick<MeasurementRuleDraft, 'namePattern' | 'namePatternKind' | 'tag' | 'injectorType'>) => {
+  const namePattern = draft.namePattern.trim();
+  return {
+    namePattern: namePattern === '' ? null : namePattern,
+    namePatternKind: namePattern === '' ? null : draft.namePatternKind,
+    tag: draft.tag,
+    injectorType: draft.injectorType,
+  };
+};
+
+/** A scenario rule with no condition would attach every scenario: the API refuses it, the editor says so first. */
+export const hasScenarioCondition = (draft: Pick<MeasurementRuleDraft, 'namePattern' | 'namePatternKind' | 'tag' | 'injectorType'>): boolean => {
+  const conditions = toScenarioConditions(draft);
+  return [conditions.namePattern, conditions.tag, conditions.injectorType].some((value) => value !== null);
+};
+
+export const targetsFor = (options: MeasurementRuleOptions | undefined, type: MeasurementRuleType): Array<MeasurementRuleTarget> => {
+  if (options === undefined) {
+    return [];
+  }
+  return type === 'openaev_scenario' ? options.targets.openaevScenario : options.targets.misconfiguration;
+};
+
+export interface MeasurementRuleConditionLabels {
+  glob: (pattern: string) => string,
+  regex: (pattern: string) => string,
+  tag: (name: string) => string,
+  injector: (injectorType: string) => string,
+  misconfiguration: (check: MisconfigurationCheck, kind: MisconfigurationKind) => string,
+}
+
+/** One short line per condition a rule carries, in the order the editor shows them. */
+export const conditionSummaries = (rule: MeasurementRule, labels: MeasurementRuleConditionLabels): Array<string> => {
+  if (rule.type === 'misconfiguration') {
+    return rule.misconfigurationCheck === null || rule.misconfigurationKind === null
+      ? []
+      : [labels.misconfiguration(rule.misconfigurationCheck, rule.misconfigurationKind)];
+  }
+  return [
+    ...(rule.namePattern === null ? [] : [rule.namePatternKind === 'regex' ? labels.regex(rule.namePattern) : labels.glob(rule.namePattern)]),
+    ...(rule.tag === null ? [] : [labels.tag(rule.tag)]),
+    ...(rule.injectorType === null ? [] : [labels.injector(rule.injectorType)]),
+  ];
+};
