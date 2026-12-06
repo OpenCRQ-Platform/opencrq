@@ -255,6 +255,10 @@ msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'ac
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
+#. placeholder {0}: total.scenarios
+msgid "{0, plural, one {Fix gain, # scenario} other {Fix gain, # scenarios}}"
+msgstr "{0, plural, one {Gain de la correction, # scénario} other {Gain de la correction, # scénarios}}"
+
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {S'il corrige son point d'accès en échec} other {S'il corrige ses # points d'accès en échec}}"
@@ -383,6 +387,9 @@ msgstr "{amount, plural, one {Environ une fois tous les # mois} other {Environ u
 
 msgid "{amount, plural, one {About once every # year} other {About once every # years}}"
 msgstr "{amount, plural, one {Environ une fois tous les # an} other {Environ une fois tous les # ans}}"
+
+msgid "{amount} per year"
+msgstr "{amount} par an"
 
 msgid "{amount}, {probability} at most · scenario"
 msgstr "{amount}, {probability} au plus · scénario"
@@ -1083,6 +1090,9 @@ msgstr "Il y a {minutes}m"
 msgid "{mirroredObjectCount} objects imported so far"
 msgstr "{mirroredObjectCount} objets importés pour le moment"
 
+msgid "{misconfiguration} <0>on</0> <1/>"
+msgstr "{misconfiguration} <0>sur</0> <1/>"
+
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} sur {assetName}"
 
@@ -1346,6 +1356,9 @@ msgstr "{reach} %"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Son seul actif primaire} other {Somme de ses # actifs primaires}}"
+
+msgid "{reading} (port {port})"
+msgstr "{reading} (port {port})"
 
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Preuves Drata · # prêt sur {supportCount}} other {Preuves Drata · # prêts sur {supportCount}}}"
@@ -2704,6 +2717,9 @@ msgstr "Également programmée une fois par jour, même si rien n'a changé."
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Aussi citée comme {revokedIds}, {revokedCount, plural, one {un identifiant ATT&CK révoqué} other {des identifiants ATT&CK révoqués}}"
 
+msgid "Also counts against"
+msgstr "Compte aussi contre"
+
 msgid "amortized {percent}"
 msgstr "amorti {percent}"
 
@@ -3908,9 +3924,6 @@ msgstr "modifiée"
 msgid "Changes by category"
 msgstr "Changements par catégorie"
 
-msgid "Check"
-msgstr "Contrôle"
-
 msgid "Check now"
 msgstr "Vérifier maintenant"
 
@@ -4585,6 +4598,9 @@ msgstr "Comptée comme"
 
 msgid "Counts for"
 msgstr "Compte pour"
+
+msgid "Counts for nothing while set aside"
+msgstr "Ne compte pour rien tant qu'elle est mise de côté"
 
 msgid "Counts one kind of misconfiguration against the target."
 msgstr "Compte un type de mauvaise configuration contre la cible."
@@ -6214,6 +6230,12 @@ msgstr "En échec"
 msgid "Failing endpoints carrying its data"
 msgstr "Points d'accès en échec portant ses données"
 
+msgid "Fails the control"
+msgstr "En échec pour le contrôle"
+
+msgid "Fails the layer"
+msgstr "En échec pour la couche"
+
 msgid "fails the post-quantum TLS check"
 msgstr "échoue au contrôle TLS post-quantique"
 
@@ -7477,6 +7499,9 @@ msgstr "Son filtre laisse de côté {relationships} : {losses} n'arriveront pas.
 msgid "Its findings are not scored yet. The score appears once the next recompute has run."
 msgstr "Ses findings ne sont pas encore scorés. Le score apparaît après le prochain recalcul."
 
+msgid "Its latest test has expired"
+msgstr "Son dernier test a expiré"
+
 msgid "Its scenarios will be recalculated."
 msgstr "Ses scénarios seront recalculés."
 
@@ -8007,6 +8032,9 @@ msgctxt "technique filter"
 msgid "Lowered by the tests"
 msgstr "Abaissé par les tests"
 
+msgid "Lowers its tested efficacy"
+msgstr "Abaisse son efficacité testée"
+
 msgid "Lowers the loss"
 msgstr "Fait baisser la perte"
 
@@ -8317,6 +8345,9 @@ msgstr "Mesuré sur les actifs mappés ci-dessous. Le choix d'une filiale ou d'u
 
 msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
 msgstr "Mesuré : {passed} des {tested} actifs testés négocient un échange de clés hybride post-quantique, les tests confirment donc au moins {proven} sur ceux-là."
+
+msgid "Measurement rule"
+msgstr "Règle de mesure"
 
 msgid "Measurement Rules"
 msgstr "Règles de mesure"
@@ -9875,6 +9906,9 @@ msgstr "Inutilisé quand l’accès au trafic est supposé : la capture est acqu
 msgid "Not used, the capture is given"
 msgstr "Inutilisé, la capture est acquise"
 
+msgid "Nothing"
+msgstr "Rien"
+
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Rien n'a encore été importé. Lancez une synchronisation."
 
@@ -9904,6 +9938,9 @@ msgstr "Rien n'a été daté sur cette CVE sur la fenêtre affichée. La citatio
 
 msgid "Nothing you can do here. Ask an administrator to add the credentials."
 msgstr "Rien à faire de votre côté. Demandez à un administrateur d'ajouter les identifiants."
+
+msgid "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
+msgstr "Rien : aucune règle de mesure ne compte ce type de mauvaise configuration contre un contrôle, elle ne change donc aucun chiffre de risque."
 
 msgid "Notifications"
 msgstr "Notifications"
@@ -10188,6 +10225,9 @@ msgstr "Ouvrir le périmètre de risque"
 
 msgid "Open the simulation of {label} in OpenAEV"
 msgstr "Ouvrir la simulation du {label} dans OpenAEV"
+
+msgid "Open the test in OpenAEV"
+msgstr "Ouvrir le test dans OpenAEV"
 
 msgid "Open the test of {label} in OpenAEV"
 msgstr "Ouvrir le test de {label} dans OpenAEV"
@@ -10703,6 +10743,12 @@ msgstr "Réussi"
 msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
 msgstr "Réussi"
+
+msgid "Passes the control"
+msgstr "Réussi pour le contrôle"
+
+msgid "Passes the layer"
+msgstr "Réussi pour la couche"
 
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Les simulations passées gardent le nom des menaces qu'elles ont utilisées. Réactiver le connecteur recharge les menaces."
@@ -12615,11 +12661,20 @@ msgstr "Voir dans la fréquence des événements de menace"
 msgid "See the {setInLabel} tab"
 msgstr "Voir l'onglet {setInLabel}"
 
+msgid "See the control"
+msgstr "Voir le contrôle"
+
 msgid "See the documentation"
 msgstr "Voir la documentation"
 
 msgid "See the gap to tolerance"
 msgstr "Voir l'écart à la tolérance"
+
+msgid "See the layer"
+msgstr "Voir la couche"
+
+msgid "See the measurement rules"
+msgstr "Voir les règles de mesure"
 
 msgid "See the reports, relationships and context of this object in OpenCTI."
 msgstr "Voir les rapports, les relations et le contexte de cet objet dans OpenCTI."
@@ -13873,6 +13928,9 @@ msgstr "Test dans OpenAEV, lien indisponible"
 
 msgid "Test of {testedOn}"
 msgstr "Test du {testedOn}"
+
+msgid "Test reading"
+msgstr "Lecture du test"
 
 msgid "Tested"
 msgstr "Testés"
@@ -16174,6 +16232,9 @@ msgstr "Quel est ce périmètre ?"
 msgid "what it costs once it lands"
 msgstr "ce que ça coûte une fois abouti"
 
+msgid "What it counts against"
+msgstr "Contre quoi elle compte"
+
 msgid "What it means and how it is computed"
 msgstr "Ce que cela signifie et comment c'est calculé"
 
@@ -16242,6 +16303,9 @@ msgstr "Ce qu'est la tolérance au risque"
 
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "Ce que l'actif support fait de l'actif primaire. Un lien peut porter plusieurs rôles."
+
+msgid "What the test saw"
+msgstr "Ce que le test a vu"
 
 msgid "What the third party does for you, and which data it receives."
 msgstr "Ce que le tiers fait pour vous, et quelles données il reçoit."

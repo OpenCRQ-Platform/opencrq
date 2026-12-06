@@ -696,6 +696,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
         scopeOrganizationId: input.organizationId,
       });
     }),
+  /** Null for a control or layer no check measures. */
+  getAssetControlVerdict: procedure
+    .input(z.object({ supportingAssetId: z.uuid(), capabilityExternalId: z.string().min(1) }))
+    .output(z.enum(CONTROL_ASSET_VERDICTS).nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getAssetControlVerdict(input)),
   // bounded-by: the harvest scenarios whose data one asset carries, once per control its check measures
   getFixAssetGains: procedure
     .input(z.object({ supportingAssetId: z.uuid(), checkName: z.enum(OPENAEV_CHECK_NAMES), kind: z.enum(MISCONFIGURATION_KIND_VALUES) }))
