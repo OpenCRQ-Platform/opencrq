@@ -63,10 +63,49 @@ describe('parseTlsPqcFindingValue', () => {
   it.each([
     ['CVE-2024-1234 [open]'],
     ['example.com:443: post-quantum ready [post-quantum ready]'],
+    ['example.com:443: post-quantum ready (X25519MLKEM768 negotiated, TLSv1.3 only, chain passes)'],
     ['no bracket at all'],
     [''],
   ])('reads no defect of the check in %j', (value) => {
     expect(parseTlsPqcFindingValue(value)).toBeNull();
+  });
+
+  // The injector since injectors #599: exposures are `cve` findings named by an id, weaknesses and
+  // notes carry the line alone (live on ctem.oaev 6 Dec 2026: `text` values with no bracket).
+  it.each([
+    ['TLS-PQC-CLASSICAL-KEY-EXCHANGE', 'no_hybrid_key_exchange'],
+    ['TLS-PQC-LEGACY-PROTOCOL', 'legacy_protocol'],
+    ['tls-pqc-classical-key-exchange', 'no_hybrid_key_exchange'],
+  ])('reads the exposure %s of a cve finding, with no port', (value, kind) => {
+    expect(parseTlsPqcFindingValue(value, 'cve')).toEqual({ kind, port: null, line: value });
+    expect(parseTlsPqcFindingValue(value, 'CVE')?.kind).toBe(kind);
+  });
+
+  it('reads an exposure id only from a cve finding', () => {
+    expect(parseTlsPqcFindingValue('TLS-PQC-CLASSICAL-KEY-EXCHANGE', 'text')).toBeNull();
+    expect(parseTlsPqcFindingValue('CVE-2024-1234', 'cve')).toBeNull();
+  });
+
+  it.each([
+    ['www.filigran.io:443: certificate \'www.filigran.io\' key RSA 2048 bits is below the RSA 3072 transition floor', 'text', 'key_below_transition_floor', 443],
+    ['api.example.com:8443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption', 'weakness', 'weak_certificate', 8443],
+    ['api.example.com:443: certificate \'CN=api\' is weak: expired on 2026-01-01, RSA 1024 bits', 'weakness', 'weak_certificate', 443],
+    ['example.com:443: TLS 1.3 not supported', 'text', 'no_tls13', 443],
+    ['example.com:443: CA certificate \'WE2\' uses an ECDSA P-256 key, distrusted by Chrome from 2027-03-15', 'text', 'ca_on_p256', 443],
+    ['[2001:db8::1]:993: not checked (scan time limit reached)', 'text', 'not_checked', 993],
+    ['example.com:443: TLS handshake failed (no answer)', 'text', 'handshake_failed', 443],
+    ['example.com:443: legacy protocol TLSv1.1 accepted', 'text', 'legacy_protocol', 443],
+    ['example.com:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group x25519): traffic is exposed to harvest now, decrypt later', 'text', 'no_hybrid_key_exchange', 443],
+  ])('reads the line %s of a %s finding by its wording', (value, findingType, kind, port) => {
+    expect(parseTlsPqcFindingValue(value, findingType)).toEqual({ kind, port, line: value });
+  });
+
+  it('reads a weakness with the same wording whatever the finding type says', () => {
+    expect(parseTlsPqcFindingValue('a.example:443: certificate \'a\' is weak: signed with md5WithRSAEncryption')?.kind).toBe('weak_certificate');
+  });
+
+  it('reads no defect from a line of another wording', () => {
+    expect(parseTlsPqcFindingValue('example.com:443: something else entirely', 'text')).toBeNull();
   });
 });
 
@@ -237,6 +276,21 @@ describe('buildTlsPqcEvidenceRows', () => {
     expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort])).toEqual([['legacy_protocol', 443], ['legacy_protocol', 8443]]);
   });
 
+  it('writes the weakness, the notes and the exposures of the current injector', () => {
+    const rows = build([
+      { finding_id: 'w-1', finding_type: 'weakness', finding_value: 'api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption', finding_assets: [{ asset_id: 'asset-a' }] },
+      { finding_id: 'n-1', finding_type: 'text', finding_value: 'api.example.com:443: certificate \'CN=api\' key RSA 2048 bits is below the RSA 3072 transition floor', finding_assets: [{ asset_id: 'asset-a' }] },
+      { finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_assets: [{ asset_id: 'asset-a' }] },
+    ]);
+
+    expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort, row.externalReference])).toEqual([
+      ['weak_certificate', 443, 'w-1'],
+      ['key_below_transition_floor', 443, 'n-1'],
+      ['legacy_protocol', null, 'e-1'],
+    ]);
+    expect(rows[0].reason).toBe('api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption');
+  });
+
   it('leaves out the findings of another asset and those naming no defect of the check', () => {
     expect(build([
       finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-b']),
@@ -300,6 +354,18 @@ describe('tlsPqcVerdictOf', () => {
   it('deduces skipped from a not checked finding, unless another port of the asset has a key exchange defect', () => {
     expect(tlsPqcVerdictOf(run({ findings: [notChecked] }), 'asset-a', [])).toEqual({ verdict: 'skipped', source: 'deduction' });
     expect(tlsPqcVerdictOf(run({ findings: [notChecked, noHybrid] }), 'asset-a', [])).toEqual({ verdict: 'failed', source: 'deduction' });
+  });
+
+  it('reads failed on a classical key exchange exposure of the current injector, a cve finding with no bracket', () => {
+    const exposure: OpenaevInjectFinding = { finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_assets: [{ asset_id: 'asset-a' }] };
+    const note: OpenaevInjectFinding = { finding_id: 'n-1', finding_type: 'text', finding_value: 'a.example:443: TLS 1.3 not supported', finding_assets: [{ asset_id: 'asset-a' }] };
+    expect(tlsPqcVerdictOf(run({ findings: [exposure, note] }), 'asset-a', [notReady])).toEqual({ verdict: 'failed', source: 'trace' });
+    expect(tlsPqcVerdictOf(run({ findings: [note] }), 'asset-a', [])).toEqual({ verdict: 'passed', source: 'deduction' });
+  });
+
+  it('reads skipped from a not checked note of the current injector', () => {
+    const note: OpenaevInjectFinding = { finding_id: 'n-2', finding_type: 'text', finding_value: 'a.example:993: not checked (scan time limit reached)', finding_assets: [{ asset_id: 'asset-a' }] };
+    expect(tlsPqcVerdictOf(run({ findings: [note] }), 'asset-a', [])).toEqual({ verdict: 'skipped', source: 'deduction' });
   });
 
   it('reads an inject-level trace as no word on the asset', () => {

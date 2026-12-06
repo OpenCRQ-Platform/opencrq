@@ -9,6 +9,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'no_tls13': return t`TLS 1.3 not supported`;
     case 'ca_on_p256': return t`Certificate authority on P-256`;
     case 'key_below_transition_floor': return t`Key below the transition floor`;
+    case 'weak_certificate': return t`Weak certificate`;
     case 'not_checked': return t`Not checked`;
     default: return kind satisfies never;
   }

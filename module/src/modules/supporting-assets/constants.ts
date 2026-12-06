@@ -204,6 +204,8 @@ export const MISCONFIGURATION_KIND_VALUES = [
   'no_tls13',
   'ca_on_p256',
   'key_below_transition_floor',
+  /** A certificate weak today (expired, SHA-1 or MD5 signature, RSA or DSA under 2048 bits, a curve under 256 bits): an OpenAEV weakness. */
+  'weak_certificate',
   'not_checked',
 ] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
