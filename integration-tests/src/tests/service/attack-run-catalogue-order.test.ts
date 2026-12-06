@@ -1,6 +1,6 @@
-import { controlCapabilities, controlCapabilityAssessments, controlCapabilityEdges } from '@app/module';
+import { controlCapabilities, controlCapabilityAssessments, controlCapabilityEdges, seed } from '@app/module';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
@@ -15,6 +15,17 @@ const figuresOf = (result: Awaited<ReturnType<typeof runAttackRun>>['result']) =
   outcomes: result.outcomes,
   paths: result.paths,
 });
+
+/** The reference tables a catalogue row's deletion cascades into. */
+const CATALOGUE_TABLES = [
+  'control_capabilities',
+  'control_capability_crosswalk',
+  'control_capability_edges',
+  'control_capability_protected_families',
+  'control_capability_strength_rung_labels',
+  'compliance_requirement_controls',
+  'security_platform_family_controls',
+];
 
 const catalogue = () => db
   .select({ id: controlCapabilities.id, parentId: controlCapabilities.parentId })
@@ -32,6 +43,15 @@ const moveInStorage = async () => {
 describe('the attack run over a catalogue stored in another order', () => {
   beforeEach(async () => {
     await truncateAllTables(db);
+  });
+
+  // Every later file of the worker reads the catalogue. Its rows go back to the seed's storage order
+  // only when seeded again into tables emptied of them, the vacuum releasing the deleted rows' space.
+  afterAll(async () => {
+    await truncateAllTables(db);
+    await db.delete(controlCapabilities);
+    await db.execute(sql.raw(`VACUUM ${CATALOGUE_TABLES.join(', ')}`));
+    await seed(db);
   });
 
   it('should price the same figures once catalogue rows moved in storage', async () => {
