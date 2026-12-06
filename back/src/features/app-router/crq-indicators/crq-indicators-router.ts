@@ -3,6 +3,7 @@ import {
   BORROWED_FREQUENCY_REASONS,
   CHECK_VERDICT_SOURCES,
   CHECK_VERDICTS,
+  CONTROL_POINT_ATTACHMENT_ORIGINS,
   COVERAGE_BUCKETS,
   crqControlWhatIfResults,
   crqIndicatorGroupScores,
@@ -478,6 +479,19 @@ const ScenarioMeasuredControlSchema = z.object({
   strengthRung: z.enum(STRENGTH_RUNGS),
   strengthRungLabel: z.string().nullable(),
   coverage: z.number(),
+  coverageP10: z.number(),
+  coverageP90: z.number(),
+  mitreTechniqueIds: z.array(z.uuid()),
+  controlPoints: z.array(z.object({
+    id: z.uuid(),
+    name: z.string(),
+    origin: z.enum(CONTROL_POINT_ATTACHMENT_ORIGINS),
+    ruleName: z.string().nullable(),
+    lastRunAt: z.date().nullable(),
+    gone: z.boolean(),
+    passed: z.number().int(),
+    failed: z.number().int(),
+  })),
   assets: z.number().int(),
   passed: z.number().int(),
   failed: z.number().int(),
@@ -486,7 +500,13 @@ const ScenarioMeasuredControlSchema = z.object({
   declaredCoverage: z.number(),
   reach: z.number(),
   cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
-  carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean(), stale: z.boolean() })),
+  carriers: z.array(CheckedAssetSchema.extend({
+    thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    skipped: z.boolean(),
+    stale: z.boolean(),
+    controlPoint: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    oneOffTest: z.boolean(),
+  })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
@@ -539,6 +559,20 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
       return measured;
+    }),
+  // bounded-by: one entry per control of the catalogue an OpenAEV result reaches
+  getScenarioControlsMeasuredOn: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.object({
+      estateAssets: z.number().int(),
+      tested: z.array(z.object({ capabilityId: z.uuid(), tested: z.number().int() })),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const measuredOn = await services.withOrigin(origin).crqIndicators.getScenarioControlsMeasuredOn(input.riskScenarioId);
+      if (measuredOn === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return measuredOn;
     }),
   // bounded-by: the catalogue's measured controls, one entry each
   getScenarioMeasuredLevers: procedure

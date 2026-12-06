@@ -8,6 +8,7 @@ import {
   measuredCheckOf,
   measuredCoverage,
   measuredCoverageOfWorld,
+  measuredCoverageRange,
   measuredInjectorsOf,
   measuredStrengthRung,
   ownFailingAssets,
@@ -69,6 +70,43 @@ describe('measuredCoverageOfWorld', () => {
 
   it('is the mean coverage when the world draws the declared share of each', () => {
     expect(measuredCoverageOfWorld(counts, 2 * 0.7, 2 * 0.7)).toBeCloseTo(measuredCoverage(counts, 'L2'), 12);
+  });
+});
+
+describe('measuredCoverageRange', () => {
+  it('reads 4 passes at 80% and 3 failures, at 70% declared, from 51% to 57% around a 54% mean', () => {
+    const counts = countMeasuredAssets(['passed', 'passed', 'passed', 'passed', 'failed', 'failed', 'failed'], 0.8);
+
+    const range = measuredCoverageRange(counts, 'L2');
+
+    expect(measuredCoverage(counts, 'L2')).toBeCloseTo(3.76 / 7, 12);
+    expect(range.p10).toBeCloseTo(3.6 / 7, 12);
+    expect(range.p90).toBeCloseTo(4 / 7, 12);
+  });
+
+  it('widens when fewer assets are tested', () => {
+    const fewTested = measuredCoverageRange(countMeasuredAssets(['passed', null, null, null, null, null], 0.8), 'L2');
+    const allTested = measuredCoverageRange(countMeasuredAssets(['passed', 'passed', 'passed', 'passed', 'passed', 'failed'], 0.8), 'L2');
+
+    expect(fewTested.p90 - fewTested.p10).toBeGreaterThan(allTested.p90 - allTested.p10);
+  });
+
+  it('is the mean at both ends when no test reached an asset, which nothing draws', () => {
+    const counts = countMeasuredAssets([null, null, null], 0.8);
+
+    expect(measuredCoverageRange(counts, 'L2')).toEqual({ p10: measuredCoverage(counts, 'L2'), p90: measuredCoverage(counts, 'L2') });
+  });
+
+  it('draws nothing at a declared share of none or of all', () => {
+    const counts = countMeasuredAssets(['passed', 'failed', null], 0.8);
+
+    const none = measuredCoverageRange(counts, 'L0');
+    const all = measuredCoverageRange(counts, 'L3');
+
+    expect(none.p10).toBeCloseTo(0.8 / 3, 12);
+    expect(none.p90).toBeCloseTo(0.8 / 3, 12);
+    expect(all.p10).toBeCloseTo(2 / 3, 12);
+    expect(all.p90).toBeCloseTo(2 / 3, 12);
   });
 });
 
