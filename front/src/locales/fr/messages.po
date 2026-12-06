@@ -673,6 +673,9 @@ msgstr "{count, plural, one {Alimente # contrôle} other {Alimente # contrôles}
 msgid "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgstr "{count, plural, one {Masquer son contrôle} other {Masquer ses # contrôles}}"
 
+msgid "{count, plural, one {other impacted asset} other {other impacted assets}}"
+msgstr "{count, plural, one {autre actif impacté} other {autres actifs impactés}}"
+
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Afficher son contrôle} other {Afficher ses # contrôles}}"
 
@@ -1516,6 +1519,9 @@ msgstr "{suppressed, plural, one {# autre, détaché par une personne, n'est jam
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus jamais lié.} other {# autres, déliés par une personne, ne sont plus jamais liés.}}"
 
+msgid "{technique} <0>on</0> <1/>"
+msgstr "{technique} <0>sur</0> <1/>"
+
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} sur les actifs de type {family} peut désormais être contestée par une capacité du catalogue"
 
@@ -1630,6 +1636,9 @@ msgstr "{totalLabel} : {actorsLabel}, {intrusionSetsLabel}, {campaignsLabel}"
 
 msgid "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
 msgstr "{totalLength, plural, one {{dataLength} sur # entité} other {{dataLength} sur # entités}}"
+
+msgid "{typeLabel}, {measuredOn}"
+msgstr "{typeLabel}, {measuredOn}"
 
 #. js-lingui-explicit-id
 msgid "{unansweredCount} of {totalCount} kinds"
@@ -2341,6 +2350,9 @@ msgstr "Compte actif"
 msgid "Account name"
 msgstr "Nom du compte"
 
+msgid "Across the estate"
+msgstr "Sur le parc"
+
 msgid "Across the XTM Platform"
 msgstr "Sur la plateforme XTM"
 
@@ -2719,6 +2731,9 @@ msgstr "Aussi citée comme {revokedIds}, {revokedCount, plural, one {un identifi
 
 msgid "Also counts against"
 msgstr "Compte aussi contre"
+
+msgid "Also read into"
+msgstr "Lu aussi dans"
 
 msgid "amortized {percent}"
 msgstr "amorti {percent}"
@@ -5340,6 +5355,15 @@ msgstr "Détection et réponse"
 msgid "Detection error"
 msgstr "Erreur de détection"
 
+msgid "Detection expected: no test has spoken yet"
+msgstr "Détection attendue : aucun test ne s'est encore prononcé"
+
+msgid "Detection expected: the execution was detected"
+msgstr "Détection attendue : l'exécution a été détectée"
+
+msgid "Detection expected: the execution was not detected"
+msgstr "Détection attendue : l'exécution n'a pas été détectée"
+
 msgid "Detection results"
 msgstr "Résultats de détection"
 
@@ -5420,6 +5444,9 @@ msgstr "Détenez-vous des données personnelles au-delà de vos propres employé
 
 msgid "Documented for this CVE in the curated CVE-to-ATT&CK corpus."
 msgstr "Documentée pour cette CVE dans le corpus de correspondances CVE vers ATT&CK établi par des analystes."
+
+msgid "Does not cover this technique"
+msgstr "Ne couvre pas cette technique"
 
 msgid "Domain"
 msgstr "Domaine"
@@ -6437,9 +6464,6 @@ msgstr "Finding mis de côté par un utilisateur."
 
 msgid "Finding state heatmap"
 msgstr "Carte thermique de l'état du finding"
-
-msgid "Finding state over the last year"
-msgstr "État du finding sur la dernière année"
 
 msgid "Finding state updated successfully."
 msgstr "État du finding mis à jour avec succès."
@@ -8966,6 +8990,9 @@ msgstr "Aucun contrôle protégeant la famille de cet actif ne se dresse contre 
 msgid "No control recommendation yet. Run simulations to compute what-if reductions."
 msgstr "Aucune recommandation de contrôle pour l'instant. Lancez des simulations pour calculer les réductions potentielles."
 
+msgid "No control this platform is read into covers this technique for this expectation, so the result changes no risk figure."
+msgstr "Aucun contrôle dans lequel cette plateforme est lue ne couvre cette technique pour cette attente : le résultat ne change aucun chiffre de risque."
+
 msgid "No country found"
 msgstr "Aucun pays trouvé"
 
@@ -9941,6 +9968,12 @@ msgstr "Rien à faire de votre côté. Demandez à un administrateur d'ajouter l
 
 msgid "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
 msgstr "Rien : aucune règle de mesure ne compte ce type de mauvaise configuration contre un contrôle, elle ne change donc aucun chiffre de risque."
+
+msgid "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
+msgstr "Rien : la plateforme de sécurité {securityPlatformType} n'est lue dans aucun contrôle, ce résultat ne change donc aucun chiffre de risque."
+
+msgid "Nothing: the test named no security platform, so its result is read into no control and changes no risk figure."
+msgstr "Rien : le test ne nomme aucune plateforme de sécurité, son résultat n'est donc lu dans aucun contrôle et ne change aucun chiffre de risque."
 
 msgid "Notifications"
 msgstr "Notifications"
@@ -11041,6 +11074,15 @@ msgstr "Bloqué, {rate} de réussite"
 
 msgid "Prevention"
 msgstr "Prévention"
+
+msgid "Prevention expected: no test has spoken yet"
+msgstr "Prévention attendue : aucun test ne s'est encore prononcé"
+
+msgid "Prevention expected: the execution was not prevented"
+msgstr "Prévention attendue : l'exécution n'a pas été bloquée"
+
+msgid "Prevention expected: the execution was prevented"
+msgstr "Prévention attendue : l'exécution a été bloquée"
 
 msgid "prevention lets through"
 msgstr "ce que la prévention laisse passer"
@@ -12274,9 +12316,6 @@ msgstr "Le scénario"
 msgid "Scenario Configuration"
 msgstr "Configuration du scénario"
 
-msgid "Scenario ID"
-msgstr "ID de scénario"
-
 msgid "Scenario's own threshold"
 msgstr "Seuil propre au scénario"
 
@@ -13156,9 +13195,6 @@ msgstr "La simulation a échoué. Veuillez réessayer."
 msgid "Simulation History"
 msgstr "Historique des simulations"
 
-msgid "Simulation ID"
-msgstr "Id de simulation"
-
 msgid "Simulation results: detection and prevention outcomes per MITRE technique and security platform, landed as findings on your assets."
 msgstr "Résultats de simulation : détection et prévention par technique MITRE et par plateforme de sécurité, versés en findings sur vos actifs."
 
@@ -13283,12 +13319,6 @@ msgstr "Code source"
 msgid "Source finding"
 msgstr "Finding source"
 
-msgid "Source finding ID"
-msgstr "ID du finding source"
-
-msgid "Source inject ID"
-msgstr "ID de stimulus source"
-
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source : {sourceLabel}, {respondents} experts interrogés, publié en {publishedOn}."
 
@@ -13390,9 +13420,6 @@ msgstr "État passé à applicable."
 
 msgid "State changed to not exposed."
 msgstr "État passé à non exposé."
-
-msgid "State evolution"
-msgstr "Évolution de l'état"
 
 msgid "State over the last 12 months"
 msgstr "État sur les 12 derniers mois"
@@ -13802,6 +13829,9 @@ msgstr "Point de passage technique"
 
 msgid "Technique coverage"
 msgstr "Couverture des techniques"
+
+msgid "Technique finding"
+msgstr "Finding de technique"
 
 msgid "Technique linked successfully."
 msgstr "Technique liée avec succès."
@@ -14769,6 +14799,9 @@ msgstr "TEF désormais lue dans la version {to} du catalogue, auparavant {from}"
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "Les dernières évaluations de conformité du tenant, avec leur maturité moyenne et leur avancement. Un référentiel évalué dans Drata montre à la place combien de ses exigences dans le périmètre sont prêtes."
 
+msgid "The test's expectations"
+msgstr "Les attentes du test"
+
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "Les points d'accès du tiers sont à lui de corriger, pas à vous. Chaque gain est la perte annuelle que le scénario perdrait si le tiers corrigeait chacun de ses points d'accès en échec au contrôle TLS post-quantique. La demande liste ces points d'accès et leurs défauts, sans aucun de vos chiffres, à coller dans un e-mail."
 
@@ -15029,6 +15062,9 @@ msgstr "Ce filtre n'admet pas tout ce que le connecteur lit. Il laisse de côté
 
 msgid "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
 msgstr "Ce filtre utilise des conditions que cette plateforme n'évalue pas : elle ne peut donc pas dire si le flux porte des acteurs. Lisez le filtre et décidez."
+
+msgid "This finding"
+msgstr "Ce finding"
 
 msgid "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
 msgstr "Ce finding ne porte pas de risque propre : le risque vient du contrôle contre lequel une règle de mesure compte son type. Chaque gain est une part du levier de ce contrôle, pas une évaluation exacte de cet actif."
@@ -15483,6 +15519,9 @@ msgstr "Seuil appliqué"
 msgid "Through"
 msgstr "Par"
 
+msgid "Through its platform"
+msgstr "Par sa plateforme"
+
 msgid "Through XTM One"
 msgstr "Via XTM One"
 
@@ -15884,6 +15923,9 @@ msgstr "Mis à jour le"
 
 msgid "Upgrading this control does not reduce the simulated annual loss: the techniques it covers are already held by other controls on the same assets."
 msgstr "Améliorer ce contrôle ne réduit pas la perte annuelle simulée : les techniques qu'il couvre sont déjà tenues par d'autres contrôles sur les mêmes actifs."
+
+msgid "Upholds its tested efficacy"
+msgstr "Confirme son efficacité testée"
 
 msgid "Upload a bundle"
 msgstr "Importer un bundle"
