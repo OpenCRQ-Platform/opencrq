@@ -264,13 +264,13 @@ export interface AttackRunControlValue {
 /**
  * A measured control's fix lever: the run's own worlds with the failing assets of one owner passing,
  * the untested ones held at the declared bucket. The tenant's own lever, "fix every failing asset",
- * leaves the suppliers' endpoints out; each supplier with a failing endpoint has its own, "ask the
- * supplier", which fixes that supplier's endpoints alone.
+ * leaves the third parties' endpoints out; each third party with a failing endpoint has its own, "ask the
+ * third party", which fixes that third party's endpoints alone.
  */
 export interface AttackRunFailingFixValue {
   readonly controlId: string,
-  /** The supplier whose endpoints the lever fixes, null for the tenant's own failing assets. */
-  readonly supplierId: string | null,
+  /** The third party whose endpoints the lever fixes, null for the tenant's own failing assets. */
+  readonly thirdPartyId: string | null,
   /** The failing assets the lever fixes, which a share of it per asset divides by. */
   readonly failingAssets: number,
   readonly aleReduction: AttackRunSpread,
@@ -382,7 +382,7 @@ export interface EngineRunResult {
   readonly annualLoss: AnnualLossDistribution,
   readonly actors: ReadonlyArray<AttackRunActorResult>,
   readonly controlValues: ReadonlyArray<AttackRunControlValue>,
-  /** Per measured control of `controlValues`, one for its own failing assets and one per supplier with a failing endpoint. */
+  /** Per measured control of `controlValues`, one for its own failing assets and one per third party with a failing endpoint. */
   readonly failingFixValues: ReadonlyArray<AttackRunFailingFixValue>,
   /**
    * For a harvest, the share of the worlds whose decrypting computer arrives while the data is still
@@ -770,14 +770,14 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
 
   const controlLevers = inputs.controls.map(offeredLevers);
   const leverPriced = inputs.controls.map((control) => whatIfs.leverControlIds === 'all' || whatIfs.leverControlIds.has(control.controlId));
-  const failingFixTargets = inputs.controls.map((control): Array<{ supplierId: string | null, failingAssets: number, target: ControlTarget }> => {
+  const failingFixTargets = inputs.controls.map((control): Array<{ thirdPartyId: string | null, failingAssets: number, target: ControlTarget }> => {
     const { measured } = control;
     if (measured === undefined) {
       return [];
     }
     const owners = [
-      { supplierId: null, failingAssets: ownFailingAssets(measured) },
-      ...(measured.failedBySupplier ?? []).map((supplier) => ({ supplierId: supplier.supplierId, failingAssets: supplier.failed })),
+      { thirdPartyId: null, failingAssets: ownFailingAssets(measured) },
+      ...(measured.failedByThirdParty ?? []).map((thirdParty) => ({ thirdPartyId: thirdParty.thirdPartyId, failingAssets: thirdParty.failed })),
     ];
     return owners.filter((owner) => owner.failingAssets > 0).map((owner) => {
       const fixed = withFailingFixed(measured, owner.failingAssets);
@@ -1096,7 +1096,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       failingFixValues: inputs.controls.flatMap((control, controlIndex) => (leverPriced[controlIndex]
         ? failingFixTargets[controlIndex].map((failingFix, fixIndex) => ({
           controlId: control.controlId,
-          supplierId: failingFix.supplierId,
+          thirdPartyId: failingFix.thirdPartyId,
           failingAssets: failingFix.failingAssets,
           aleReduction: spreadOf(failingFixSeries[controlIndex][fixIndex]),
         }))

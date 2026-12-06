@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { carrierMisconfigurationCounts, commonLeverOf, coveragePercent, leverOfShare, retentionReading, riskLeft } from './measured-controls-utils';
 
 describe('carrierMisconfigurationCounts', () => {
-  it('should count the misconfigurations and the suppliers to ask of a harvest scenario', () => {
-    expect(carrierMisconfigurationCounts({ findings: [{}, {}], suppliers: [{}] })).toEqual({ misconfigurations: 2, suppliers: 1 });
-    expect(carrierMisconfigurationCounts({ findings: [], suppliers: [{}] })).toEqual({ misconfigurations: 0, suppliers: 1 });
+  it('should count the misconfigurations and the third parties to ask of a harvest scenario', () => {
+    expect(carrierMisconfigurationCounts({ findings: [{}, {}], thirdParties: [{}] })).toEqual({ misconfigurations: 2, thirdParties: 1 });
+    expect(carrierMisconfigurationCounts({ findings: [], thirdParties: [{}] })).toEqual({ misconfigurations: 0, thirdParties: 1 });
   });
 
   it('should count nothing for a scenario of another outcome or with nothing to fix', () => {
     expect(carrierMisconfigurationCounts(null)).toBeNull();
     expect(carrierMisconfigurationCounts(undefined)).toBeNull();
-    expect(carrierMisconfigurationCounts({ findings: [], suppliers: [] })).toBeNull();
+    expect(carrierMisconfigurationCounts({ findings: [], thirdParties: [] })).toBeNull();
   });
 });
 

@@ -17,14 +17,14 @@ export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName 
 /** A data carrier's latest verdict a check reached it with, null while none did. */
 export type MeasuredAssetVerdict = 'passed' | 'failed' | null;
 
-/** A data carrier's latest verdict, with the suppliers whose endpoint it is, none for the tenant's own asset. */
+/** A data carrier's latest verdict, with the third parties whose endpoint it is, none for the tenant's own asset. */
 export interface MeasuredAsset {
   readonly verdict: MeasuredAssetVerdict,
-  readonly supplierIds: ReadonlyArray<string>,
+  readonly thirdPartyIds: ReadonlyArray<string>,
 }
 
-export interface SupplierFailures {
-  readonly supplierId: string,
+export interface ThirdPartyFailures {
+  readonly thirdPartyId: string,
   readonly failed: number,
 }
 
@@ -33,10 +33,10 @@ export interface MeasuredAssetCounts {
   readonly assets: number,
   readonly passed: number,
   readonly failed: number,
-  /** Of `failed`, the assets that are a supplier's endpoint, the supplier's to fix; absent when none is. */
+  /** Of `failed`, the assets that are a third party's endpoint, the third party's to fix; absent when none is. */
   readonly failedEndpoints?: number,
-  /** The failing endpoints per supplier, by supplier id: an endpoint of two suppliers counts for each. */
-  readonly failedBySupplier?: ReadonlyArray<SupplierFailures>,
+  /** The failing endpoints per third party, by third party id: an endpoint of two third parties counts for each. */
+  readonly failedByThirdParty?: ReadonlyArray<ThirdPartyFailures>,
 }
 
 export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict>): MeasuredAssetCounts => ({
@@ -47,24 +47,24 @@ export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict
 
 export const countMeasuredCarriers = (carriers: ReadonlyArray<MeasuredAsset>): MeasuredAssetCounts => {
   const counts = countMeasuredAssets(carriers.map((carrier) => carrier.verdict));
-  const failingEndpoints = carriers.filter((carrier) => carrier.verdict === 'failed' && carrier.supplierIds.length > 0);
+  const failingEndpoints = carriers.filter((carrier) => carrier.verdict === 'failed' && carrier.thirdPartyIds.length > 0);
   if (failingEndpoints.length === 0) {
     return counts;
   }
-  const bySupplier = new Map<string, number>();
-  for (const supplierId of failingEndpoints.flatMap((carrier) => [...new Set(carrier.supplierIds)])) {
-    bySupplier.set(supplierId, (bySupplier.get(supplierId) ?? 0) + 1);
+  const byThirdParty = new Map<string, number>();
+  for (const thirdPartyId of failingEndpoints.flatMap((carrier) => [...new Set(carrier.thirdPartyIds)])) {
+    byThirdParty.set(thirdPartyId, (byThirdParty.get(thirdPartyId) ?? 0) + 1);
   }
   return {
     ...counts,
     failedEndpoints: failingEndpoints.length,
-    failedBySupplier: [...bySupplier].sort(([one], [other]) => (one < other ? -1 : Number(one > other))).map(([supplierId, failed]) => ({ supplierId, failed })),
+    failedByThirdParty: [...byThirdParty].sort(([one], [other]) => (one < other ? -1 : Number(one > other))).map(([thirdPartyId, failed]) => ({ thirdPartyId, failed })),
   };
 };
 
 export const untestedAssets = (counts: MeasuredAssetCounts): number => counts.assets - counts.passed - counts.failed;
 
-/** The failing assets that are the tenant's own to fix, a supplier's endpoints left out. */
+/** The failing assets that are the tenant's own to fix, a third party's endpoints left out. */
 export const ownFailingAssets = (counts: MeasuredAssetCounts): number => counts.failed - (counts.failedEndpoints ?? 0);
 
 /** The same assets with `fixed` of the failing ones passing, the untested ones held, which a fix lever prices. */

@@ -6,8 +6,8 @@ import {
   crqFailingFixWhatIfResults,
   deriveSeedId,
   PRICE_RUN_PROFILE,
-  supplierEndpoints,
   supportToPrimaryLinks,
+  thirdPartyAssets,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
 import { and, eq } from 'drizzle-orm';
@@ -100,7 +100,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
     expect(gain.gain).toMatchObject({ state: 'amount', failingAssets: 2 });
     expect(gain.gain.state === 'amount' && gain.gain.mean).toBeCloseTo(stored.aleReductionMean! / 2, 6);
     expect(gain.aleMean).toBeGreaterThan(0);
-    expect(gain.supplier).toBeNull();
+    expect(gain.thirdParty).toBeNull();
   });
 
   it('should give no share to an asset whose latest verdict passed, whatever the lever', async () => {
@@ -110,18 +110,18 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
     expect(gain).toMatchObject({ lever: { state: 'amount', failingAssets: 2 }, gain: { state: 'asset-passes' } });
   });
 
-  it('should give a supplier\'s endpoint its share of asking the supplier, never of the tenant\'s own lever', async () => {
-    const supplierId = uuidv7();
-    await scoped().suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+  it('should give a third party\'s endpoint its share of asking the third party, never of the tenant\'s own lever', async () => {
+    const thirdPartyId = uuidv7();
+    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
     // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
-    await db.insert(supplierEndpoints).values({ tenantId, supplierId, supportingAssetId: crownJewel(2) });
+    await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
     await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
     const [own] = await gainsOf(crownJewel(1));
-    expect(own).toMatchObject({ supplier: null, lever: { state: 'amount', failingAssets: 1 }, gain: { state: 'amount', failingAssets: 1 } });
+    expect(own).toMatchObject({ thirdParty: null, lever: { state: 'amount', failingAssets: 1 }, gain: { state: 'amount', failingAssets: 1 } });
     const [supplied] = await gainsOf(crownJewel(2));
-    expect(supplied).toMatchObject({ supplier: { id: supplierId, name: 'Payroll Cloud' }, lever: { state: 'amount', failingAssets: 1 } });
-    const [stored] = await db.select().from(crqFailingFixWhatIfResults).where(eq(crqFailingFixWhatIfResults.supplierId, supplierId));
+    expect(supplied).toMatchObject({ thirdParty: { id: thirdPartyId, name: 'Payroll Cloud' }, lever: { state: 'amount', failingAssets: 1 } });
+    const [stored] = await db.select().from(crqFailingFixWhatIfResults).where(eq(crqFailingFixWhatIfResults.thirdPartyId, thirdPartyId));
     expect(supplied.gain).toMatchObject({ state: 'amount', mean: stored.aleReductionMean });
   });
 

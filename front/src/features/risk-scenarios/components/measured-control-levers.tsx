@@ -52,27 +52,27 @@ const fixLeverRow = (id: string, label: string, lever: FailingFixLever): LeverRo
 const fixedCount = (lever: FailingFixLever, fallback: number): number =>
   (lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : fallback);
 
-const fixFailingRow = (levers: MeasuredLevers, ownFailed: number, supplierFailed: number): LeverRow => {
+const fixFailingRow = (levers: MeasuredLevers, ownFailed: number, thirdPartyFailed: number): LeverRow => {
   const fixed = fixedCount(levers.lever, ownFailed);
   const row = fixLeverRow('fix-failing', plural(fixed, {
     one: 'Fix the failing asset',
     other: 'Fix every failing asset (#)',
   }), levers.lever);
-  if (supplierFailed === 0) {
+  if (thirdPartyFailed === 0) {
     return row;
   }
   const own = formatNumber(fixed);
-  const endpoints = plural(supplierFailed, {
-    one: '# supplier endpoint under Ask the supplier',
-    other: '# supplier endpoints under Ask the supplier',
+  const endpoints = plural(thirdPartyFailed, {
+    one: '# third-party endpoint under Ask the third party',
+    other: '# third-party endpoints under Ask the third party',
   });
   return { ...row, caption: t`${own} of your own, ${endpoints}` };
 };
 
-const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['supplierLevers'][number]): LeverRow =>
-  fixLeverRow(`ask-supplier-${supplierId}`, plural(fixedCount(lever, 0), {
-    one: `Ask ${supplierName} to fix its failing endpoint`,
-    other: `Ask ${supplierName} to fix its failing endpoints (#)`,
+const askThirdPartyRow = ({ thirdPartyId, thirdPartyName, lever }: MeasuredLevers['thirdPartyLevers'][number]): LeverRow =>
+  fixLeverRow(`ask-third-party-${thirdPartyId}`, plural(fixedCount(lever, 0), {
+    one: `Ask ${thirdPartyName} to fix its failing endpoint`,
+    other: `Ask ${thirdPartyName} to fix its failing endpoints (#)`,
   }), lever);
 
 const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRow => {
@@ -132,10 +132,10 @@ const stepRows = (steps: ReadonlyArray<WhatIfEntry>, named: NamedRungs | null): 
 
 interface MeasuredControlLeversProps {
   levers: MeasuredLevers,
-  /** The tenant's own failing assets the control counts today, its suppliers' endpoints left out, named while no run priced the fix. */
+  /** The tenant's own failing assets the control counts today, its third parties' endpoints left out, named while no run priced the fix. */
   ownFailed: number,
-  /** The failing assets that are a supplier's endpoint, priced under asking that supplier. */
-  supplierFailed: number,
+  /** The failing assets that are a third party's endpoint, priced under asking that third party. */
+  thirdPartyFailed: number,
   strengthRung: StrengthRung,
   /** The run's one-notch moves of this control, the ones the Top Controls card ranks with these levers. */
   steps: ReadonlyArray<WhatIfEntry>,
@@ -143,13 +143,13 @@ interface MeasuredControlLeversProps {
 
 /**
  * Every lever of a measured control, each with the annual loss it removes and the one it leaves:
- * fixing the tenant's own failing assets, asking each supplier to fix its failing endpoints, the
+ * fixing the tenant's own failing assets, asking each third party to fix its failing endpoints, the
  * one-notch moves every control gets, and the top strength rung.
  */
-export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, supplierFailed, strengthRung, steps }) => {
+export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps> = ({ levers, ownFailed, thirdPartyFailed, strengthRung, steps }) => {
   const rows = [
-    ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed, supplierFailed)] : []),
-    ...levers.supplierLevers.map(askSupplierRow),
+    ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed, thirdPartyFailed)] : []),
+    ...levers.thirdPartyLevers.map(askThirdPartyRow),
     ...stepRows(steps, namedRungsOf({ parentId: levers.parentId, rungs: levers.rungLabels })),
     topRungRow(levers, strengthRung),
   ];
@@ -204,7 +204,7 @@ export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps
         {levers.olderThanHeadline && <OlderThanAleChip />}
       </div>
       <Text variant="content-compact" className="text-default-secondary">
-        <Trans>Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A supplier's endpoints are theirs to fix: asking the supplier is a lever of its own, out of fixing your failing assets.</Trans>
+        <Trans>Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A third party's endpoints are theirs to fix: asking the third party is a lever of its own, out of fixing your failing assets.</Trans>
       </Text>
       <DataPageLayout data={rows} columns={columns} isLoading={false} storageKey="riskScenarioMeasuredControlLevers" enableSorting={false} hideToolbar />
     </div>

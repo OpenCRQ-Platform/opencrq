@@ -160,7 +160,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
       const pqc = await pqcOf(scenarioId);
 
       expect(pqc.declaredCoverage).toBeCloseTo(0.7, 12);
-      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.checkedAt !== null, carrier.suppliers])).toEqual([
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.checkedAt !== null, carrier.thirdParties])).toEqual([
         ['storage', 'failed', true, []],
         ['portal', 'passed', true, []],
         ['archive', null, false, []],

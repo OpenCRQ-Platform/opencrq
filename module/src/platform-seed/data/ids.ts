@@ -412,8 +412,8 @@ export const declaredEstateEventId = (index: number): string => seededRowId('004
 export const PrimaryAsset_QuantResearchModels = '019edb28-0050-7000-8000-000000000001';
 export const RiskScenario_HndlCustomerData = '019edb28-0050-7000-8000-000000000002';
 export const RiskScenario_HndlCustomerTrafficAssumed = '019edb28-0050-7000-8000-000000000003';
-export const RiskScenario_HndlQuantResearchSupplier = '019edb28-0050-7000-8000-000000000004';
-export const Supplier_LedgerlineAnalytics = '019edb28-0050-7000-8000-000000000005';
+export const RiskScenario_HndlQuantResearchThirdParty = '019edb28-0050-7000-8000-000000000004';
+export const ThirdParty_LedgerlineAnalytics = '019edb28-0050-7000-8000-000000000005';
 export const hndlDemoAssetId = (specIndex: number): string => seededRowId('0051', specIndex);
 export const hndlDemoAssetSourceId = (specIndex: number): string => seededRowId('0052', specIndex);
 export const hndlDemoPrimaryLinkId = (linkIndex: number): string => seededRowId('0053', linkIndex);

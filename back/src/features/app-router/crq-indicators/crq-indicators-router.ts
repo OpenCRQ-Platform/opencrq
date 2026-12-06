@@ -315,14 +315,14 @@ const FixAssetScenarioGainSchema = z.object({
   organizationId: z.uuid(),
   aleMean: z.number().nullable(),
   controlName: z.string(),
-  supplier: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  thirdParty: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   lever: FailingFixLeverSchema,
   gain: FixAssetGainSchema,
   computedAt: z.date().nullable(),
   olderThanHeadline: z.boolean(),
 });
 
-const SupplierPostQuantumSchema = z.object({
+const ThirdPartyPostQuantumSchema = z.object({
   endpoints: z.array(z.object({
     id: z.uuid(),
     name: z.string().nullable(),
@@ -382,7 +382,7 @@ const ScenarioMeasuredLeversSchema = z.object({
   capabilityExternalId: z.string(),
   controlName: z.string(),
   lever: FailingFixLeverSchema,
-  supplierLevers: z.array(z.object({ supplierId: z.uuid(), supplierName: z.string(), lever: FailingFixLeverSchema })),
+  thirdPartyLevers: z.array(z.object({ thirdPartyId: z.uuid(), thirdPartyName: z.string(), lever: FailingFixLeverSchema })),
   topRung: TopRungLeverSchema,
   computedAt: z.date().nullable(),
   olderThanHeadline: z.boolean(),
@@ -436,9 +436,9 @@ const ScenarioPriorityMisconfigurationsSchema = z.object({
     computedAt: z.date().nullable(),
     olderThanHeadline: z.boolean(),
   })),
-  suppliers: z.array(z.object({
-    supplierId: z.uuid(),
-    supplierName: z.string(),
+  thirdParties: z.array(z.object({
+    thirdPartyId: z.uuid(),
+    thirdPartyName: z.string(),
     controlName: z.string(),
     endpoints: z.array(z.object({ supportingAssetId: z.uuid(), name: z.string().nullable(), derivedName: z.string().nullable() })),
     lever: FailingFixLeverSchema,
@@ -474,7 +474,7 @@ const ScenarioMeasuredControlSchema = z.object({
   untested: z.number().int(),
   declaredCoverage: z.number(),
   cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
-  carriers: z.array(CheckedAssetSchema.extend({ suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
+  carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
@@ -647,12 +647,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.array(FixAssetScenarioGainSchema))
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),
-  // bounded-by: the endpoints users pick for one supplier, and the harvest scenarios whose data they carry
-  getSupplierPostQuantum: procedure
-    .input(z.object({ supplierId: z.uuid() }))
-    .output(SupplierPostQuantumSchema.nullable())
+  // bounded-by: the endpoints users pick for one third party, and the harvest scenarios whose data they carry
+  getThirdPartyPostQuantum: procedure
+    .input(z.object({ thirdPartyId: z.uuid() }))
+    .output(ThirdPartyPostQuantumSchema.nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
-      await services.withOrigin(origin).crqIndicators.getSupplierPostQuantum(input.supplierId)),
+      await services.withOrigin(origin).crqIndicators.getThirdPartyPostQuantum(input.thirdPartyId)),
   getFigureFamilyDates: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(FigureFamilyDatesSchema.nullable())

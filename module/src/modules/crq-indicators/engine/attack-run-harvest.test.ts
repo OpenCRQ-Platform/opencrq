@@ -172,13 +172,13 @@ describe('the paths around the door', () => {
   });
 
   it('records the traffic to the endpoints outside the estate receiving the data, with no data holder exposed', () => {
-    const toSupplier = (endpointsOutsideEstate: number) => law({
+    const toThirdParty = (endpointsOutsideEstate: number) => law({
       door: CLOSED_DOOR,
       withoutInitialAccess: { key: 'outside_perimeter', share: 1, techniqueExternalIds: HARVEST, mode: 'uncontested', endpointsOutsideEstate },
     });
-    expect(evaluate(toSupplier(1)).outcomes.impactUndetected).toBe(1);
-    expect(compileAttackRunLaw(toSupplier(1)).unplayableObstacleKeys).toEqual([]);
-    expect(impact(evaluate(toSupplier(0)))).toBe(0);
+    expect(evaluate(toThirdParty(1)).outcomes.impactUndetected).toBe(1);
+    expect(compileAttackRunLaw(toThirdParty(1)).unplayableObstacleKeys).toEqual([]);
+    expect(impact(evaluate(toThirdParty(0)))).toBe(0);
   });
 
   it('takes the capture as given with the access to the traffic assumed, whatever the estate holds', () => {
@@ -503,21 +503,21 @@ describe('the decrypt-later step', () => {
     expect(failing.failingFixValues[0].aleReduction.mean).toBeCloseTo(failing.ale.mean - fixed.ale.mean, 6);
   });
 
-  it('prices a supplier\'s failing endpoints in a lever of their own, out of the tenant\'s', () => {
-    const measured = { assets: 5, passed: 1, failed: 3, failedEndpoints: 2, failedBySupplier: [{ supplierId: 'supplier-a', failed: 2 }] };
+  it('prices a third party\'s failing endpoints in a lever of their own, out of the tenant\'s', () => {
+    const measured = { assets: 5, passed: 1, failed: 3, failedEndpoints: 2, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 2 }] };
     const failing = run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]);
     const ownFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 2, failed: 2 } }]);
-    const supplierFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 3, failed: 1 } }]);
+    const thirdPartyFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 3, failed: 1 } }]);
 
-    expect(failing.failingFixValues.map((value) => [value.supplierId, value.failingAssets])).toEqual([[null, 1], ['supplier-a', 2]]);
-    const [own, supplier] = failing.failingFixValues;
+    expect(failing.failingFixValues.map((value) => [value.thirdPartyId, value.failingAssets])).toEqual([[null, 1], ['third-party-a', 2]]);
+    const [own, thirdParty] = failing.failingFixValues;
     expect(own.aleReduction.mean).toBeCloseTo(failing.ale.mean - ownFixed.ale.mean, 6);
-    expect(supplier.aleReduction.mean).toBeCloseTo(failing.ale.mean - supplierFixed.ale.mean, 6);
+    expect(thirdParty.aleReduction.mean).toBeCloseTo(failing.ale.mean - thirdPartyFixed.ale.mean, 6);
   });
 
-  it('leaves the tenant no lever of its own when every failing asset is a supplier\'s endpoint', () => {
-    const measured = { assets: 2, passed: 0, failed: 1, failedEndpoints: 1, failedBySupplier: [{ supplierId: 'supplier-a', failed: 1 }] };
-    expect(run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]).failingFixValues.map((value) => value.supplierId)).toEqual(['supplier-a']);
+  it('leaves the tenant no lever of its own when every failing asset is a third party\'s endpoint', () => {
+    const measured = { assets: 2, passed: 0, failed: 1, failedEndpoints: 1, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 1 }] };
+    expect(run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]).failingFixValues.map((value) => value.thirdPartyId)).toEqual(['third-party-a']);
   });
 
   it('counts the worlds whose computer arrives while the data is sensitive, the only ones pricing a loss', () => {

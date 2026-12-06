@@ -40,14 +40,14 @@ export const TRAFFIC_CAPTURE_TECHNIQUES: ReadonlyArray<string> = ['T1040', 'T155
 /**
  * How the attacks of a scenario ending on a harvest reach it. With the access to the traffic assumed,
  * the capture is given whatever the entry path. Outside the perimeter, traffic is recorded on the wire,
- * to the estate's exposed data holders and to the supplier endpoints receiving the data alike, and
+ * to the estate's exposed data holders and to the third-party endpoints receiving the data alike, and
  * nothing of the estate contests it. Through the door or already inside, the attacker starts from a
  * foothold and captures traffic alone.
  */
 export const harvestEntryOf = (
   choice: HarvestEntryChoice,
   harvestTechniqueExternalIds: ReadonlyArray<string>,
-  supplierEndpoints = 0,
+  thirdPartyEndpoints = 0,
 ): HarvestEntry => {
   const inside: HarvestStep = {
     techniqueExternalIds: harvestTechniqueExternalIds.filter((externalId) => TRAFFIC_CAPTURE_TECHNIQUES.includes(externalId)),
@@ -61,7 +61,7 @@ export const harvestEntryOf = (
       share: 1,
       techniqueExternalIds: step.techniqueExternalIds,
       mode,
-      ...(mode === 'uncontested' && supplierEndpoints > 0 ? { endpointsOutsideEstate: supplierEndpoints } : {}),
+      ...(mode === 'uncontested' && thirdPartyEndpoints > 0 ? { endpointsOutsideEstate: thirdPartyEndpoints } : {}),
     },
   });
   if (choice.framing === 'access_assumed') {

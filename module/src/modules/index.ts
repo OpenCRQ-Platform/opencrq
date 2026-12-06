@@ -61,7 +61,7 @@ import { treatmentPlansService } from './treatment-plans';
 import { budgetReviewsService } from './budget-reviews';
 import { complianceAssessmentsService } from './compliance-assessments';
 import { globalSearchService } from './global-search';
-import { suppliersService } from './suppliers';
+import { thirdPartiesService } from './third-parties';
 
 export * from './attack-outcomes';
 export * from './asset-dependencies';
@@ -125,7 +125,7 @@ export * from './treatment-plans';
 export * from './budget-reviews';
 export * from './compliance-assessments';
 export * from './global-search';
-export * from './suppliers';
+export * from './third-parties';
 export * as schema from './schema';
 
 export const allServiceDefinitions = [
@@ -189,5 +189,5 @@ export const allServiceDefinitions = [
   budgetReviewsService,
   complianceAssessmentsService,
   globalSearchService,
-  suppliersService,
+  thirdPartiesService,
 ] as const;

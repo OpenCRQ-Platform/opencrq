@@ -6,7 +6,7 @@ import { deriveSeedId } from '../../seed-ids';
 
 /**
  * The harvest now, decrypt later demonstration estate of the Acme tenant: the assets carrying two
- * primary assets' data, what OpenAEV's post-quantum TLS check said of them over two waves, a supplier
+ * primary assets' data, what OpenAEV's post-quantum TLS check said of them over two waves, a third party
  * the threat intelligence names as a victim, and the actors that intelligence describes.
  */
 
@@ -46,7 +46,7 @@ export interface HndlAssetSpec {
   links: Array<{ primaryAsset: HndlPrimaryAsset, roles: Array<SupportToPrimaryLinkRole> }>,
   /** Oldest first. An asset no check reached is untested. */
   checks: Array<HndlCheck>,
-  supplierEndpoint?: true,
+  thirdPartyEndpoint?: true,
 }
 
 const noHybrid = (hostname: string, port: number): HndlDefect => ({
@@ -198,7 +198,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
       source: 'trace',
       defects: [noHybrid('ingest.ledgerline-analytics.example', 443), legacyProtocol('ingest.ledgerline-analytics.example', 443)],
     }],
-    supplierEndpoint: true,
+    thirdPartyEndpoint: true,
   },
   {
     name: 'Ledgerline Secure File Drop',
@@ -210,7 +210,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     criticality: 'medium',
     links: [{ primaryAsset: 'research', roles: ['transmits'] }],
     checks: [{ wave: 1, verdict: 'passed', source: 'trace', defects: [] }],
-    supplierEndpoint: true,
+    thirdPartyEndpoint: true,
   },
   {
     name: 'Corporate Website',
@@ -318,8 +318,8 @@ interface MirrorActorSpec {
   otherSectors: Array<string>,
   firstSeenDaysAgo: number,
   techniques: Array<{ ext: string, days: number, confidence: number }>,
-  /** Whether the actor names the supplier's organization among its victims. */
-  targetsSupplier: boolean,
+  /** Whether the actor names the third party's organization among its victims. */
+  targetsThirdParty: boolean,
 }
 
 const MIRROR_ACTORS: ReadonlyArray<MirrorActorSpec> = [
@@ -341,7 +341,7 @@ const MIRROR_ACTORS: ReadonlyArray<MirrorActorSpec> = [
       { ext: 'T1133', days: 35, confidence: 70 },
       { ext: 'T1078', days: 48, confidence: 70 },
     ],
-    targetsSupplier: true,
+    targetsThirdParty: true,
   },
   {
     stixId: COBALT_MERIDIAN_STIX_ID,
@@ -363,7 +363,7 @@ const MIRROR_ACTORS: ReadonlyArray<MirrorActorSpec> = [
       { ext: 'T1560', days: 55, confidence: 70 },
       { ext: 'T1041', days: 63, confidence: 70 },
     ],
-    targetsSupplier: true,
+    targetsThirdParty: true,
   },
   {
     stixId: BRASS_FERRET_STIX_ID,
@@ -383,7 +383,7 @@ const MIRROR_ACTORS: ReadonlyArray<MirrorActorSpec> = [
       { ext: 'T1657', days: 27, confidence: 80 },
       { ext: 'T1078', days: 44, confidence: 70 },
     ],
-    targetsSupplier: false,
+    targetsThirdParty: false,
   },
 ];
 
@@ -392,7 +392,7 @@ const iso = (date: Date): string => date.toISOString();
 
 /**
  * The STIX objects the threat intelligence mirror holds for the demonstration, as OpenCTI's live
- * stream delivers them: the actors, what they use and target, and the supplier's organization.
+ * stream delivers them: the actors, what they use and target, and the third party's organization.
  */
 export const buildHndlMirrorObjects = (now: Date): Array<StixObject> => {
   const stamped = iso(daysAgo(now, 60));
@@ -447,7 +447,7 @@ export const buildHndlMirrorObjects = (now: Date): Array<StixObject> => {
       objects.push(relationship(actor, `sector-${index + 1}`, 'targets', sectorStixId, 18, 80));
     });
     objects.push(relationship(actor, 'country', 'targets', USA_STIX_ID, 21, 75));
-    if (actor.targetsSupplier) {
+    if (actor.targetsThirdParty) {
       objects.push(relationship(actor, 'victim', 'targets', LEDGERLINE_ORGANIZATION_STIX_ID, actor.techniques[0].days + 3, 70));
     }
     const held = new Set(actor.techniques.map((technique) => technique.ext));

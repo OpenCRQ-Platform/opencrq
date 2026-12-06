@@ -23,7 +23,7 @@ import { AleReductionFigure } from './ale-reduction-figure';
 
 type PriorityMisconfigurations = NonNullable<inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioPriorityMisconfigurations']>;
 type PriorityMisconfiguration = PriorityMisconfigurations['findings'][number];
-type SupplierFix = PriorityMisconfigurations['suppliers'][number] & { id: string };
+type ThirdPartyFix = PriorityMisconfigurations['thirdParties'][number] & { id: string };
 type FixAssetGain = PriorityMisconfiguration['gain'];
 type FailingFixLever = Exclude<FixAssetGain, { state: 'asset-passes' }>;
 
@@ -113,7 +113,7 @@ const DataValueCell: FunctionComponent<{ dataValue: PriorityMisconfiguration['da
   );
 };
 
-const SupplierGainCell: FunctionComponent<{ fix: SupplierFix, aleMean: number | null }> = ({ fix, aleMean }) => {
+const ThirdPartyGainCell: FunctionComponent<{ fix: ThirdPartyFix, aleMean: number | null }> = ({ fix, aleMean }) => {
   const { lever, olderThanHeadline } = fix;
   if (lever.state !== 'amount') {
     return <UnpricedGain gain={lever} />;
@@ -126,15 +126,15 @@ const SupplierGainCell: FunctionComponent<{ fix: SupplierFix, aleMean: number | 
   );
 };
 
-/** Per supplier, its endpoints carrying the scenario's data that fail the check, and what the scenario gains if it fixed them all. */
-const AskTheSupplier: FunctionComponent<{ suppliers: Array<SupplierFix>, aleMean: number | null }> = ({ suppliers, aleMean }) => {
+/** Per third party, its endpoints carrying the scenario's data that fail the check, and what the scenario gains if it fixed them all. */
+const AskTheThirdParty: FunctionComponent<{ thirdParties: Array<ThirdPartyFix>, aleMean: number | null }> = ({ thirdParties, aleMean }) => {
   const unnamedAsset = t`Unnamed asset`;
-  const columns: Array<ColumnDefWithOptionsHeader<SupplierFix, unknown>> = [
+  const columns: Array<ColumnDefWithOptionsHeader<ThirdPartyFix, unknown>> = [
     {
-      id: 'supplier',
-      header: t`Supplier`,
+      id: 'thirdParty',
+      header: t`Third party`,
       size: 220,
-      cell: ({ row }): ReactElement => <span className="font-medium">{row.original.supplierName}</span>,
+      cell: ({ row }): ReactElement => <span className="font-medium">{row.original.thirdPartyName}</span>,
     },
     {
       id: 'endpoints',
@@ -146,25 +146,25 @@ const AskTheSupplier: FunctionComponent<{ suppliers: Array<SupplierFix>, aleMean
     },
     {
       id: 'gain',
-      header: t`Gain if the supplier fixes them`,
+      header: t`Gain if the third party fixes them`,
       size: 260,
-      cell: ({ row }): ReactElement => <SupplierGainCell fix={row.original} aleMean={aleMean} />,
+      cell: ({ row }): ReactElement => <ThirdPartyGainCell fix={row.original} aleMean={aleMean} />,
     },
   ];
   return (
     <div className="flex flex-col gap-2">
-      <Text as="h3" variant="title-xs"><Trans>Ask the supplier</Trans></Text>
+      <Text as="h3" variant="title-xs"><Trans>Ask the third party</Trans></Text>
       <Text variant="content-compact" className="text-default-secondary">
-        <Trans>A supplier's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that supplier fixed every one of its endpoints failing the check.</Trans>
+        <Trans>A third party's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that third party fixed every one of its endpoints failing the check.</Trans>
       </Text>
-      <DataPageLayout data={suppliers} columns={columns} isLoading={false} storageKey="riskScenarioAskTheSupplier" enableSorting={false} hideToolbar />
+      <DataPageLayout data={thirdParties} columns={columns} isLoading={false} storageKey="riskScenarioAskTheThirdParty" enableSorting={false} hideToolbar />
     </div>
   );
 };
 
 /**
  * The misconfigurations on the tenant's own assets carrying a harvest now, decrypt later scenario's
- * data, largest "fix this asset" gain first, then the suppliers to ask. Nothing for a scenario of
+ * data, largest "fix this asset" gain first, then the third parties to ask. Nothing for a scenario of
  * another outcome.
  */
 export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: string }> = ({ riskScenarioId }) => {
@@ -202,14 +202,14 @@ export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: 
     },
   ];
 
-  const suppliers: Array<SupplierFix> = (data?.suppliers ?? []).map((fix) => ({ ...fix, id: fix.supplierId }));
+  const thirdParties: Array<ThirdPartyFix> = (data?.thirdParties ?? []).map((fix) => ({ ...fix, id: fix.thirdPartyId }));
 
   return (
     <SectionCard
       title={t`Misconfigurations to fix first`}
       headerAction={(
         <InfoTooltip label={t`How these findings are ordered`} side="bottom">
-          <span><Trans>The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart.</Trans></span>
+          <span><Trans>The misconfigurations on your own assets transmitting or storing this scenario's data. A third party's endpoints are theirs to fix and are listed apart.</Trans></span>
           <span><Trans>Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each.</Trans></span>
           <span><Trans>Between equal gains, the asset carrying the most valuable data comes first: the highest confidentiality need of the primary assets it transmits or stores, then their longest sensitivity lifetime, then the number of harvest scenarios it counts in.</Trans></span>
           <span><Trans>A misconfiguration of an asset that already negotiates hybrid post-quantum key exchange comes last, with no gain: the check's verdict is what the risk reads, and fixing it does not change it.</Trans></span>
@@ -246,7 +246,7 @@ export const PriorityMisconfigurationsCard: FunctionComponent<{ riskScenarioId: 
               />
             </>
           )}
-          {suppliers.length > 0 && <AskTheSupplier suppliers={suppliers} aleMean={data.aleMean} />}
+          {thirdParties.length > 0 && <AskTheThirdParty thirdParties={thirdParties} aleMean={data.aleMean} />}
         </>
       )}
     </SectionCard>

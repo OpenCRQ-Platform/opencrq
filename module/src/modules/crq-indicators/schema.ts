@@ -475,9 +475,9 @@ defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy
 
 /**
  * A measured control's fix lever on one run: the euros the run's own `ale_mean` drops by when the
- * failing assets of one owner pass, the untested ones held. `supplier_id` null is the tenant's own
- * "fix every failing asset", its suppliers' endpoints left out; a supplier's id is "ask the supplier",
- * that supplier's failing endpoints alone. Written by a run computing the control's levers, one row
+ * failing assets of one owner pass, the untested ones held. `third_party_id` null is the tenant's own
+ * "fix every failing asset", its third parties' endpoints left out; a third party's id is "ask the third party",
+ * that third party's failing endpoints alone. Written by a run computing the control's levers, one row
  * per owner with a failing asset.
  *
  * `failing_assets` is the count the lever fixed, so a share of it per asset divides by the run's
@@ -493,11 +493,11 @@ export const crqFailingFixWhatIfResults = pgTable('crq_failing_fix_what_if_resul
   aleReductionP90: doublePrecision('ale_reduction_p90'),
   /**
    * No foreign key, as for an attacker's threat id: the run is a dated snapshot, and deleting the
-   * supplier must not rewrite it. A reader drops a supplier it no longer finds.
+   * third party must not rewrite it. A reader drops a third party it no longer finds.
    */
-  supplierId: uuid('supplier_id'),
+  thirdPartyId: uuid('third_party_id'),
 }, (table) => [
-  unique('crq_failing_fix_what_if_results_run_control_supplier_uniq').on(table.runId, table.controlId, table.supplierId).nullsNotDistinct(),
+  unique('crq_failing_fix_what_if_results_run_control_third_party_uniq').on(table.runId, table.controlId, table.thirdPartyId).nullsNotDistinct(),
   index('crq_failing_fix_what_if_results_control_idx').on(table.controlId),
   check('crq_failing_fix_what_if_results_failing_ck', sql`${table.failingAssets} > 0`),
 ]);
