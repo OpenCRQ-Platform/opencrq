@@ -151,6 +151,8 @@ export interface AttackRunControl {
    * worlds carry the efficacy every evaluation reads.
    */
   readonly declaredPreventEfficacy?: number,
+  /** Present for a layer: whatever takes its control down takes it down, and on one technique the two are one defense. */
+  readonly parent?: { readonly capabilityExternalId: string },
 }
 
 export interface AttackRunActorClass {
@@ -340,7 +342,11 @@ interface CompiledControl {
 /** One technique a capture plays: its share of the captures, and the links that could keep what it takes unreadable. */
 export interface CompiledDecryptShare {
   readonly share: number,
-  readonly links: ReadonlyArray<{ readonly control: number, readonly duration: UnusableDuration }>,
+  /**
+   * Ordered by `defense`, the control a link's control is a layer of when the run reads that
+   * control, else its own: a control and its layers on one technique are one defense.
+   */
+  readonly links: ReadonlyArray<{ readonly control: number, readonly defense: number, readonly duration: UnusableDuration }>,
 }
 
 /** The decrypt-later step that follows the capture of a harvest. */
@@ -679,9 +685,13 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
     if (!harvest) {
       return null;
     }
+    const controlIndexOf = new Map(inputs.controls.map((control, controlIndex) => [control.capabilityExternalId, controlIndex]));
+    const defenseOf = (control: AttackRunControl, controlIndex: number): number =>
+      (control.parent === undefined ? controlIndex : controlIndexOf.get(control.parent.capabilityExternalId) ?? controlIndex);
     const linksOf = (technique: number): CompiledDecryptShare['links'] => inputs.controls.flatMap((control, controlIndex) => (control.rendersUnusable ?? [])
       .filter((link) => link.techniqueExternalId === inputs.repertoire[technique].externalId)
-      .map((link) => ({ control: controlIndex, duration: link.duration })));
+      .map((link) => ({ control: controlIndex, defense: defenseOf(control, controlIndex), duration: link.duration })))
+      .sort((first, second) => first.defense - second.defense);
     const sharesOf = (played: ReadonlyArray<number>, admitted: ReadonlyArray<number>): Array<CompiledDecryptShare> => {
       const held = admitted.filter((index) => (inputs.repertoire[index].prevalence ?? 1) > 0);
       const captured = played.length > 0 ? played : (held.length > 0 ? held : admitted);
@@ -762,8 +772,11 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       familyMask: familyIndexes.reduce((mask, familyIndex) => mask | (1 << familyIndex), 0),
       preventTechniques,
       detectTechniques,
-      impairedBy: positionsOf(functions.sabotage.techniques, (index) =>
-        capabilitiesTakenDownBy(inputs.repertoire[index].externalId).includes(control.capabilityExternalId)),
+      impairedBy: positionsOf(functions.sabotage.techniques, (index) => {
+        const takenDown = capabilitiesTakenDownBy(inputs.repertoire[index].externalId);
+        return takenDown.includes(control.capabilityExternalId)
+          || (control.parent !== undefined && takenDown.includes(control.parent.capabilityExternalId));
+      }),
       phishingStage,
       testedPrevent: testedTechniques(tested, 'prevent', preventTechniques),
       testedDetect: testedTechniques(tested, 'detect', detectTechniques),

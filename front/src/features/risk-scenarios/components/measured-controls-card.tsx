@@ -44,7 +44,12 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
   const tested = formatNumber(control.passed + control.failed);
   const declaredStrength = strengthLabel(control.declaredStrengthRung, named);
   const proven = strengthLabel(PROVEN_BY_A_PASS, named);
-  const declaredLine = t`Declared: ${declaredStrength}, ${declared}% coverage.`;
+  const capped = control.cappedByControl;
+  const layerDeclared = capped === null ? declared : coveragePercent(capped.layerCoverage);
+  const parentControl = capped?.capabilityExternalId ?? '';
+  const declaredLine = capped === null
+    ? t`Declared: ${declaredStrength}, ${declared}% coverage.`
+    : t`Declared: ${declaredStrength}, ${layerDeclared}% coverage, counted at ${declared}%: a layer counts at most at the coverage of its control, ${parentControl}.`;
   const measuredLine = control.passed + control.failed === 0
     ? t`No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them.`
     : control.passed === 0

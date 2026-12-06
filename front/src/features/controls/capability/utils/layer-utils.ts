@@ -8,7 +8,8 @@ interface DeclaredPosture {
 
 /**
  * Why a layer's declaration cannot hold as it stands: it is a part of its control, so it cannot be
- * present where the control is absent, nor cover more than the control does. Shown, never priced.
+ * present where the control is absent, nor cover more than the control does, and the engine counts
+ * it within its control whatever it declares.
  */
 export type LayerWarning = 'control-absent' | 'above-control-coverage';
 

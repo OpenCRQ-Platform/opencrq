@@ -1320,20 +1320,29 @@ const resumeAt = (world: PreparedWorld, interdiction: TechniqueInterdiction | un
 
 /**
  * The share of the captures the decrypt-later step reads while the data is still sensitive: each
- * link outlasting it in this world leaves `1 - theta x c` of what its technique took readable. A
- * technique no link contests leaves its share whole, so a step with nothing to read answers 1 exactly.
+ * defense outlasting it in this world leaves `1 - theta x c` of what its technique took readable, a
+ * control and its layers counting once, at the best of their links the world counts. A technique no
+ * link contests leaves its share whole, so a step with nothing to read answers 1 exactly.
  */
 const decryptedShareOf = (world: PreparedWorld, shares: ReadonlyArray<CompiledDecryptShare>, loss: DecryptLaterLoss | null): number => {
   const arrivalYear = world.draw.decryptionArrivalYear ?? Number.POSITIVE_INFINITY;
   let unreadable = 0;
   for (const { share, links } of shares) {
     let readable = 1;
+    let defense = -1;
+    let best = 0;
     for (const link of links) {
+      if (link.defense !== defense) {
+        readable *= 1 - best;
+        defense = link.defense;
+        best = 0;
+      }
       const state = world.controlStates[link.control];
       if (state.deployed && outlastsSensitivity(link.duration, loss, arrivalYear)) {
-        readable *= 1 - state.preventEfficacy;
+        best = Math.max(best, state.preventEfficacy);
       }
     }
+    readable *= 1 - best;
     unreadable += share * (1 - readable);
   }
   return 1 - unreadable;

@@ -236,6 +236,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
   });
 
   it('should lower the likelihood as the post-quantum control widens its coverage or enforces the exchange', async () => {
+    await declare('TLS', 'L2', 'L3');
     for (const framing of ['full_chain', 'access_assumed'] as const) {
       await setScenario({ framing });
       await declare('TLS-PQC', 'L0', 'L0');
@@ -268,22 +269,62 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
     expect(encrypted.vulnerability.mean).toBeLessThan(clear.vulnerability.mean);
     expect(encrypted.ale.mean).toBeCloseTo(clear.ale.mean, 2);
   });
+
+  it('should count the post-quantum layer at most at the coverage of TLS, and nothing over an absent TLS', async () => {
+    await setScenario({ framing: 'access_assumed' });
+    await declare('TLS', 'L0', 'L0');
+    await declare('TLS-PQC', 'L0', 'L0');
+    const none = await run();
+    await declare('TLS-PQC', 'L3', 'L3');
+    const overAbsent = await run();
+    expect(overAbsent.vulnerability).toEqual(none.vulnerability);
+    expect(overAbsent.ale).toEqual(none.ale);
+
+    await declare('TLS', 'L2', 'L1');
+    const wider = await run();
+    await declare('TLS-PQC', 'L3', 'L1');
+    const atControl = await run();
+    expect(wider.vulnerability).toEqual(atControl.vulnerability);
+    expect(wider.ale).toEqual(atControl.ale);
+    expect(atControl.vulnerability.mean).toBeLessThan(none.vulnerability.mean);
+  }, 120_000);
+
+  it('should read TLS and its post-quantum layer on one connection as one barrier, the stronger of the two', async () => {
+    await setScenario({ framing: 'access_assumed' });
+    // Sensitive for a year, so TLS counts in nearly every world, where it stands beside the layer.
+    await setLifetime(1);
+    await declare('TLS-PQC', 'L3', 'L3');
+    await declare('TLS', 'L1', 'L3');
+    const weakTls = await run();
+    await declare('TLS', 'L2', 'L3');
+    const strongerTls = await run();
+
+    // Two independent barriers would let the stronger TLS lower the likelihood further.
+    expect(strongerTls.vulnerability.mean).toBe(weakTls.vulnerability.mean);
+  });
 });
 
 describe('the post-quantum control on another outcome', () => {
-  it('should lower none of its figures', async () => {
+  it('should lower none of its figures, declared within TLS or above it', async () => {
     await truncateAllTables(db);
     const { origin, tenantId } = await createTenantWithAdmin(services);
     const ransomware = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
     const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId)).result;
 
+    await declarePosture(origin, 'TLS', 'L2', 'L1');
     await declarePosture(origin, 'TLS-PQC', 'L0', 'L0');
     const without = await run();
+    await declarePosture(origin, 'TLS-PQC', 'L3', 'L1');
+    const within = await run();
     await declarePosture(origin, 'TLS-PQC', 'L3', 'L3');
-    const enforced = await run();
+    const above = await run();
 
-    expect(enforced.ale).toEqual(without.ale);
-    expect(enforced.vulnerability).toEqual(without.vulnerability);
+    for (const declared of [within, above]) {
+      expect(declared.ale).toEqual(without.ale);
+      expect(declared.lef).toEqual(without.lef);
+      expect(declared.vulnerability).toEqual(without.vulnerability);
+      expect(declared.controlValues).toEqual(without.controlValues);
+    }
   });
 });
 

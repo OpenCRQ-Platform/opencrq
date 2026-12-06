@@ -8,6 +8,7 @@ import type { CrqRunFamily } from './run-profile';
 import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
+import type { LayerParentPosture } from '../controls/capability/layers';
 import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
 import { MEASURED_CONTROLS } from '../controls/capability/measured-coverage';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
@@ -856,7 +857,7 @@ export const crqIndicatorsRepository = defineRepository({
           eq(views.controlCapabilityTechniqueOverrides.tenantId, tenantId),
         )),
       db
-        .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId })
+        .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, parentId: views.controlCapabilities.parentId })
         .from(views.controlCapabilities),
       rendersUnusableBlocks
         ? Promise.resolve([])
@@ -888,6 +889,12 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     const capabilityIds = [...new Set([...edges, ...unusableLinks].map((edge) => edge.capabilityId))];
+    const capabilityById = new Map(capabilityRows.map((row) => [row.id, row]));
+    // A layer reads its control's posture whether or not the run reads the control itself.
+    const postureIds = [...new Set([
+      ...capabilityIds,
+      ...capabilityIds.flatMap((capabilityId) => capabilityById.get(capabilityId)?.parentId ?? []),
+    ])];
     const [assessmentRows, scopeOverrideRows, testedRows] = await Promise.all([
       db
         .select({
@@ -897,7 +904,7 @@ export const crqIndicatorsRepository = defineRepository({
         })
         .from(views.controlCapabilityAssessments)
         .where(and(
-          inArray(views.controlCapabilityAssessments.capabilityId, capabilityIds),
+          inArray(views.controlCapabilityAssessments.capabilityId, postureIds),
           eq(views.controlCapabilityAssessments.tenantId, tenantId),
         )),
       db
@@ -908,7 +915,7 @@ export const crqIndicatorsRepository = defineRepository({
         })
         .from(views.controlCapabilityScopeOverrides)
         .where(and(
-          inArray(views.controlCapabilityScopeOverrides.capabilityId, capabilityIds),
+          inArray(views.controlCapabilityScopeOverrides.capabilityId, postureIds),
           eq(views.controlCapabilityScopeOverrides.organizationId, organizationId),
         )),
       db
@@ -948,17 +955,27 @@ export const crqIndicatorsRepository = defineRepository({
       }
     }
 
-    const externalIdByCapabilityId = new Map(capabilityRows.map((row) => [row.id, row.externalId]));
     const assessmentByCapability = new Map(assessmentRows.map((row) => [row.capabilityId, row]));
     const overrideByCapability = new Map(scopeOverrideRows.map((row) => [row.capabilityId, row]));
     const testedByCapability = Map.groupBy(testedRows, (row) => row.capabilityId);
+    const postureOf = (capabilityId: string) =>
+      resolveScopePosture(assessmentByCapability.get(capabilityId), overrideByCapability.get(capabilityId));
+    const parentOf = (parentId: string | null): LayerParentPosture | undefined => {
+      const parent = parentId === null ? undefined : capabilityById.get(parentId);
+      if (parent === undefined) {
+        return undefined;
+      }
+      const { strengthRung, coverageBucket } = postureOf(parent.id);
+      return { controlId: parent.id, capabilityExternalId: parent.externalId, strengthRung, coverageBucket };
+    };
     return capabilityIds.flatMap((capabilityId) => {
-      const capabilityExternalId = externalIdByCapabilityId.get(capabilityId);
-      if (capabilityExternalId === undefined) {
+      const capability = capabilityById.get(capabilityId);
+      if (capability === undefined) {
         return [];
       }
-      const assessment = assessmentByCapability.get(capabilityId);
-      const posture = resolveScopePosture(assessment, overrideByCapability.get(capabilityId));
+      const capabilityExternalId = capability.externalId;
+      const posture = postureOf(capabilityId);
+      const parent = parentOf(capability.parentId);
       const covered = (capabilityFunction: 'prevent' | 'detect'): Array<string> => [...new Set(edges
         .filter((edge) => edge.capabilityId === capabilityId && edge.function === capabilityFunction)
         .flatMap((edge) => {
@@ -980,6 +997,7 @@ export const crqIndicatorsRepository = defineRepository({
         detectTechniqueExternalIds: covered('detect'),
         tested: (testedByCapability.get(capabilityId) ?? []).map(({ capabilityId: _capabilityId, ...cell }) => cell),
         ...(rendersUnusable.length === 0 ? {} : { rendersUnusable }),
+        ...(parent === undefined ? {} : { parent }),
       }];
     });
   },
@@ -1497,7 +1515,7 @@ export const crqIndicatorsRepository = defineRepository({
       })
       .from(views.controlCapabilities)
       .where(inArray(views.controlCapabilities.externalId, [...externalIds]))
-      .then((rows) => rows.map(({ parentExternalId, ...row }) => ({ ...row, name: controlLabel({ name: row.name, parentExternalId }) })));
+      .then((rows) => rows.map((row) => ({ ...row, name: controlLabel(row) })));
     if (capabilities.length === 0) {
       return [];
     }

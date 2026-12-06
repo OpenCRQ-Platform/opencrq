@@ -45,6 +45,7 @@ const PQC: Control = {
   failingEndpoints: 0,
   untested: 4,
   declaredCoverage: 0.7,
+  cappedByControl: null,
   carriers: [],
   unlinkedCheckedAssets: [],
   unlinkedCheckedAssetCount: 0,
@@ -73,6 +74,18 @@ describe('MeasuredControlCard', () => {
     expect(screen.getByText(/3 passed \+ 70% declared on 4 untested, over 10, is 58%\./)).toBeTruthy();
     expect(screen.getByText(/^Declared: Absent, 70% coverage\. Measured: 3 of 6 tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least Hybrid offered on those\./)).toBeTruthy();
     expect(screen.getByText(/count only for the untested assets \(4\)/)).toBeTruthy();
+  });
+
+  it('says the declared coverage counts at its control\'s when the control covers less', () => {
+    renderCard({
+      ...PQC,
+      coverage: 0.46,
+      declaredCoverage: 0.4,
+      cappedByControl: { capabilityExternalId: 'TLS', controlCoverage: 0.4, layerCoverage: 0.7 },
+    });
+
+    expect(screen.getByText(/3 passed \+ 40% declared on 4 untested, over 10, is 46%\./)).toBeTruthy();
+    expect(screen.getByText(/^Declared: Absent, 70% coverage, counted at 40%: a layer counts at most at the coverage of its control, TLS\./)).toBeTruthy();
   });
 
   it('shows the control\'s levels as one scale, the declared one marked', () => {

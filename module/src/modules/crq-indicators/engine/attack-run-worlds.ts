@@ -1,4 +1,5 @@
 import type { CoverageBucket, StrengthReferenceRung, StrengthRung } from '../../controls/capability/constants';
+import type { LayerParentPosture } from '../../controls/capability/layers';
 import type { MeasuredAssetCounts } from '../../controls/capability/measured-coverage';
 import type { AttackRunControlState, AttackRunWorldDraw } from './attack-run-evaluation';
 import type { PhishingStageName } from './attack-run-constants';
@@ -9,6 +10,7 @@ import {
   STRENGTH_BY_RUNG,
   STRENGTH_RUNGS,
 } from '../../controls/capability/constants';
+import { cappedCoverage, layerCoverageCap } from '../../controls/capability/layers';
 import { measuredCoverage } from '../../controls/capability/measured-coverage';
 import { ATTACK_RUN_THETA_CAP, phishingStageAnchorOf } from './attack-run-constants';
 import { decryptionArrivalYear } from './decryption-horizon';
@@ -51,6 +53,10 @@ export interface AttackRunStageStrength {
 
 export interface AttackRunControlWorldSpec {
   readonly capabilityExternalId: string,
+  /** A layer's control: the layer reads its knockout draw, so whatever takes the control down takes the layer down in the same world. */
+  readonly parentCapabilityExternalId?: string,
+  /** A layer's control's coverage, which the layer's declared coverage counts at most at; absent for a control that is no layer. */
+  readonly coverageCap?: number,
   readonly coverage: number,
   readonly upgradedCoverage: number,
   readonly prevent: AttackRunAxisValues,
@@ -67,6 +73,8 @@ export interface AttackRunControlDeclaration {
   readonly coverageBucket: CoverageBucket,
   /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
   readonly measured?: MeasuredAssetCounts,
+  /** Present for a layer: its control on the run's scope, whether or not the run reads the control. */
+  readonly parent?: LayerParentPosture,
 }
 
 export interface ControlWorldColumns extends AttackRunControlWorldSpec {
@@ -109,9 +117,13 @@ export const nextStrengthRung = (rung: StrengthRung): StrengthRung =>
 export const nextCoverageBucket = (bucket: CoverageBucket): CoverageBucket =>
   COVERAGE_BUCKETS[Math.min(COVERAGE_BUCKETS.indexOf(bucket) + 1, COVERAGE_BUCKETS.length - 1)];
 
-/** A declared bucket's coverage, which a measured control applies to its untested assets alone. */
-const coverageAt = (bucket: CoverageBucket, measured: MeasuredAssetCounts | undefined): number =>
-  (measured === undefined ? coverageCoefficient(bucket) : measuredCoverage(measured, bucket));
+/** A declared bucket's coverage, which a measured control applies to its untested assets alone, and a layer at most at its control's. */
+export const coverageAt = (bucket: CoverageBucket, measured: MeasuredAssetCounts | undefined, cap: number | undefined): number => {
+  if (measured !== undefined) {
+    return measuredCoverage(measured, bucket, cap);
+  }
+  return cap === undefined ? coverageCoefficient(bucket) : cappedCoverage(bucket, cap);
+};
 
 /**
  * A control's strength: the shared rung ladder the finding score also reads. `L0` instantiates no
@@ -139,10 +151,13 @@ export const controlWorldSpec = (
     upgradedStrength: declaredStrength(nextStrengthRung(declaration.strengthRung)),
   };
   const anchor = phishingStageAnchorOf(declaration.capabilityExternalId, phishingStage);
+  const { parent } = declaration;
+  const coverageCap = parent === undefined ? undefined : layerCoverageCap(parent);
   return {
     capabilityExternalId: declaration.capabilityExternalId,
-    coverage: coverageAt(declaration.coverageBucket, declaration.measured),
-    upgradedCoverage: coverageAt(nextCoverageBucket(declaration.coverageBucket), declaration.measured),
+    ...(parent === undefined ? {} : { parentCapabilityExternalId: parent.capabilityExternalId, coverageCap }),
+    coverage: coverageAt(declaration.coverageBucket, declaration.measured, coverageCap),
+    upgradedCoverage: coverageAt(nextCoverageBucket(declaration.coverageBucket), declaration.measured, coverageCap),
     prevent: axis,
     detect: axis,
     ...(declaration.measured === undefined ? {} : { measured: declaration.measured }),
@@ -203,7 +218,7 @@ export const buildAttackRunWorlds = ({
   controls: controls.map((spec) => ({
     ...spec,
     knockout: Array.from({ length: obstacleCount }, (_, obstacleIndex) =>
-      uniformColumn(worlds, deriveSeed(seed, `knockout:${obstacleIndex}:${spec.capabilityExternalId}`))),
+      uniformColumn(worlds, deriveSeed(seed, `knockout:${obstacleIndex}:${spec.parentCapabilityExternalId ?? spec.capabilityExternalId}`))),
     strengthIsMaximal: spec.prevent.strength === spec.prevent.upgradedStrength
       && spec.detect.strength === spec.detect.upgradedStrength,
     coverageIsMaximal: spec.coverage === spec.upgradedCoverage,
@@ -263,6 +278,8 @@ export interface ControlTarget {
   readonly coverageBucket: CoverageBucket,
   /** Other verdicts for a measured control's assets than the run read, the bucket still reaching the untested ones. */
   readonly measured?: MeasuredAssetCounts,
+  /** A layer's cap at its control's target posture, for a plan moving the control; absent, the cap the run read. */
+  readonly coverageCap?: number,
 }
 
 /**
@@ -271,7 +288,7 @@ export interface ControlTarget {
  * upgraded arm in silence.
  */
 export const targetStateAt = (columns: ControlWorldColumns, target: ControlTarget): AttackRunControlState => stateOf(
-  coverageAt(target.coverageBucket, target.measured ?? columns.measured),
+  coverageAt(target.coverageBucket, target.measured ?? columns.measured, target.coverageCap ?? columns.coverageCap),
   declaredStrength(target.strengthRung),
   declaredStrength(target.strengthRung),
   columns.phishingStage === undefined

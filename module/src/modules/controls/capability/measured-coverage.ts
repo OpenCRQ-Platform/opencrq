@@ -73,10 +73,11 @@ export const withFailingFixed = (counts: MeasuredAssetCounts, fixed: number): Me
 
 /**
  * A passing asset counts as protected and a failing one as not, whatever is declared, and an untested one
- * counts at the declared bucket's coefficient. With no asset to protect the control is absent.
+ * counts at the declared bucket's coefficient, at most `cap` (a layer's control's coverage,
+ * `layerCoverageCap`). With no asset to protect the control is absent.
  */
-export const measuredCoverage = (counts: MeasuredAssetCounts, bucket: CoverageBucket): number =>
-  (counts.assets === 0 ? 0 : (counts.passed + coverageCoefficient(bucket) * untestedAssets(counts)) / counts.assets);
+export const measuredCoverage = (counts: MeasuredAssetCounts, bucket: CoverageBucket, cap = 1): number =>
+  (counts.assets === 0 ? 0 : (counts.passed + Math.min(coverageCoefficient(bucket), cap) * untestedAssets(counts)) / counts.assets);
 
 /** A passing check proves the lowest rung above absent, so a control declared absent reads that rung once one asset passes. */
 export const measuredStrengthRung = (counts: MeasuredAssetCounts, declared: StrengthRung): StrengthRung =>
