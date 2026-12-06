@@ -361,31 +361,112 @@ describe('the decrypt-later step', () => {
     expect(evaluate({ ...exfiltration, controls: [postQuantum] }, 0.6).outcomes).toEqual(evaluate(exfiltration).outcomes);
   });
 
+  const runInputs = (controls: ReadonlyArray<EngineRunControl>, decryptLater: DecryptLaterLoss = tenYears): EngineRunInputs => ({
+    terminalTacticExternalId: HARVEST_STEP,
+    terminalTechniqueExternalIds: HARVEST,
+    decryptLater,
+    controls,
+    actors: [{ key: 'state', name: null, actorClass: 'state_sponsored', knobs: STATE_SPONSORED, share: 1, repertoire: REPERTOIRE, groups: [DATA_HOLDERS, OTHERS] }],
+    tef: { min: 0.5, likely: 1, max: 3 },
+    lossDrivers: [{ min: 100000, likely: 400000, max: 2000000 }],
+    reactionTimeHours: { min: 0.5, likely: 8, max: 96 },
+    constants: CONSTANTS,
+    door: OPEN_DOOR,
+    phishing: { declaredSusceptibility: null },
+    unknownExposureCountsAs: 'internal',
+    unknownCriticalityCountsAs: 'low',
+    worlds: 200,
+    seed: 'decrypt-later',
+  });
   const run = (controls: ReadonlyArray<EngineRunControl>, decryptLater: DecryptLaterLoss = tenYears): EngineRunResult => {
-    const engine = createEngineRun({
-      terminalTacticExternalId: HARVEST_STEP,
-      terminalTechniqueExternalIds: HARVEST,
-      decryptLater,
-      controls,
-      actors: [{ key: 'state', name: null, actorClass: 'state_sponsored', knobs: STATE_SPONSORED, share: 1, repertoire: REPERTOIRE, groups: [DATA_HOLDERS, OTHERS] }],
-      tef: { min: 0.5, likely: 1, max: 3 },
-      lossDrivers: [{ min: 100000, likely: 400000, max: 2000000 }],
-      reactionTimeHours: { min: 0.5, likely: 8, max: 96 },
-      constants: CONSTANTS,
-      door: OPEN_DOOR,
-      phishing: { declaredSusceptibility: null },
-      unknownExposureCountsAs: 'internal',
-      unknownCriticalityCountsAs: 'low',
-      worlds: 200,
-      seed: 'decrypt-later',
-    });
+    const engine = createEngineRun(runInputs(controls, decryptLater));
     while (!engine.done()) {
       engine.advance(8);
     }
     return engine.result();
   };
-  const declared = (control: AttackRunControl, strengthRung: EngineRunControl['strengthRung'], coverageBucket: EngineRunControl['coverageBucket']): EngineRunControl =>
+  const declared = ({ parent: _parent, ...control }: AttackRunControl, strengthRung: EngineRunControl['strengthRung'], coverageBucket: EngineRunControl['coverageBucket']): EngineRunControl =>
     ({ ...control, controlId: control.capabilityExternalId, strengthRung, coverageBucket });
+  const layerOf = (
+    control: AttackRunControl,
+    strengthRung: EngineRunControl['strengthRung'],
+    coverageBucket: EngineRunControl['coverageBucket'],
+    parent: Pick<NonNullable<EngineRunControl['parent']>, 'strengthRung' | 'coverageBucket'>,
+  ): EngineRunControl => ({ ...declared(control, strengthRung, coverageBucket), parent: { controlId: 'TLS', capabilityExternalId: 'TLS', ...parent } });
+
+  it('counts a layer declared wider than its control at its control\'s coverage, and nothing over an absent control', () => {
+    const atControl = run([layerOf(postQuantum, 'L3', 'L1', { strengthRung: 'L2', coverageBucket: 'L1' })]);
+    const wider = run([layerOf(postQuantum, 'L3', 'L3', { strengthRung: 'L2', coverageBucket: 'L1' })]);
+    expect(wider.ale).toEqual(atControl.ale);
+    expect(wider.vulnerability).toEqual(atControl.vulnerability);
+    expect(wider.vulnerability.mean).toBeGreaterThan(run([declared(postQuantum, 'L3', 'L3')]).vulnerability.mean);
+
+    const none = run([]);
+    const overAbsent = run([layerOf(postQuantum, 'L3', 'L3', { strengthRung: 'L0', coverageBucket: 'L0' })]);
+    expect(overAbsent.ale).toEqual(none.ale);
+    expect(overAbsent.vulnerability).toEqual(none.vulnerability);
+  });
+
+  it('counts the measured passes of a layer whose control is declared absent, and only them', () => {
+    const measured = { assets: 4, passed: 2, failed: 1 };
+    const overAbsent = run([{ ...layerOf(postQuantum, 'L1', 'L3', { strengthRung: 'L0', coverageBucket: 'L0' }), measured }]);
+    const passesOnly = run([{ ...declared(postQuantum, 'L1', 'L0'), measured }]);
+    expect(overAbsent.vulnerability.mean).toBeLessThan(run([]).vulnerability.mean);
+    expect(overAbsent.ale).toEqual(passesOnly.ale);
+  });
+
+  it('lifts a layer\'s cap in a plan moving its control, and only there', () => {
+    const layer = layerOf(postQuantum, 'L3', 'L3', { strengthRung: 'L2', coverageBucket: 'L1' });
+    const engine = (plans: EngineRunInputs['plans']) => {
+      const created = createEngineRun({ ...runInputs([layer]), plans });
+      while (!created.done()) {
+        created.advance(8);
+      }
+      return created.result();
+    };
+    const result = engine([{ planId: 'deploy-tls', moves: [{ controlId: 'TLS', targetStrengthRung: null, targetCoverageBucket: 'L3' }] }]);
+    const uncapped = run([layerOf(postQuantum, 'L3', 'L3', { strengthRung: 'L2', coverageBucket: 'L3' })]);
+    expect(result.planValues[0].aleReduction.mean).toBeCloseTo(result.ale.mean - uncapped.ale.mean, 6);
+    expect(result.planValues[0].aleReduction.mean).toBeGreaterThan(0);
+
+    const atCap = run([layerOf(postQuantum, 'L3', 'L1', { strengthRung: 'L2', coverageBucket: 'L1' })]);
+    expect(atCap.controlValues[0].levers.find((lever) => lever.dimension === 'coverage')?.zeroReason).toBe('already-maximal');
+  });
+
+  it('counts a control and its layer on one technique as one defense, at the better of the two', () => {
+    const tls = 0.3;
+    const layer = 0.5;
+    const capturedShare = (controls: ReadonlyArray<AttackRunControl>): number => {
+      const compiled = compileAttackRunLaw(law({ controls, decryptLater: tenYears }));
+      return impact(evaluateAttackRun(prepareWorld(compiled, {
+        deployed: [true, true],
+        preventEfficacy: [tls, layer],
+        detectEfficacy: [0, 0],
+        knockoutUniform: compiled.controls.map(() => compiled.obstacles.map(() => 1)),
+        reactionTimeHours: { min: 8, likely: 8, max: 8 },
+        cveUniform: new Float64Array(OPEN_DOOR.cves.length).fill(0),
+        familyUniform: new Float64Array(OPEN_DOOR.families.length).fill(1),
+        decryptionArrivalYear: Number.POSITIVE_INFINITY,
+      })));
+    };
+    const captured = impact(evaluate(law({ decryptLater: tenYears })));
+
+    expect(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'TLS' } }])).toBeCloseTo(captured * (1 - layer), 12);
+    expect(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'BKP' } }])).toBeCloseTo(captured * (1 - tls) * (1 - layer), 12);
+    expect(capturedShare([classical, postQuantum])).toBe(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'BKP' } }]));
+  });
+
+  it('takes a layer down with whatever takes its control down', () => {
+    const impairing = technique('T1600', ['TA0112']);
+    const compiled = compileAttackRunLaw(law({
+      repertoire: [...REPERTOIRE, impairing],
+      controls: [classical, { ...postQuantum, parent: { capabilityExternalId: 'TLS' } }, postQuantum],
+    }));
+    const [control, layer, alone] = compiled.controls;
+    expect(control.impairedBy.length).toBeGreaterThan(0);
+    expect(layer.impairedBy).toEqual(control.impairedBy);
+    expect(alone.impairedBy).toEqual([]);
+  });
 
   it('lowers the likelihood as the post-quantum control widens its coverage or enforces the exchange', () => {
     const none = run([]);
