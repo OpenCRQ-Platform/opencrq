@@ -307,6 +307,13 @@
       "when": 1797115350613,
       "tag": "0043_third_parties",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797115604539,
+      "tag": "0044_misconfiguration_rules",
+      "breakpoints": true
     }
   ],
   "version": "7",

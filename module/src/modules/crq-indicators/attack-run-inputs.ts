@@ -6,6 +6,7 @@ import type { AttackRunRendersUnusableLink, AttackRunTechnique, AttackRunTestedC
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { LayerParentPosture } from '../controls/capability/layers';
 import type { MeasuredAssetCounts } from '../controls/capability/measured-coverage';
+import type { TestedResult } from '../controls/capability/tested-efficacy';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
 import type { DoorCountRow, EntryOpeningRow, PrimaryUserRow } from './attack-run-door-estate';
@@ -160,6 +161,8 @@ export interface AttackRunInputsSource {
     readonly detectTechniqueExternalIds: ReadonlyArray<string>,
     /** What OpenAEV observed of the control on the scenario's risk scope. */
     readonly tested?: ReadonlyArray<AttackRunTestedCell>,
+    /** The scope's assets carrying a misconfiguration a rule counts against the control, as failed tests. */
+    readonly misconfigured?: TestedResult,
     /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
     readonly measured?: MeasuredAssetCounts,
     /** The links the decrypt-later step of a harvest reads; absent for any other outcome. */
@@ -362,6 +365,7 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
       preventTechniqueExternalIds: control.preventTechniqueExternalIds,
       detectTechniqueExternalIds: control.detectTechniqueExternalIds,
       ...(tested.length === 0 ? {} : { tested }),
+      ...(control.misconfigured === undefined ? {} : { misconfigured: control.misconfigured }),
       ...(control.measured === undefined ? {} : { measured: control.measured }),
       ...(control.rendersUnusable === undefined || control.rendersUnusable.length === 0 ? {} : { rendersUnusable: control.rendersUnusable }),
       ...(control.parent === undefined ? {} : { parent: control.parent }),

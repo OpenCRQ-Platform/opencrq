@@ -36,6 +36,13 @@ export const testedEfficacy = (declared: number, tested: TestedResult | undefine
   return declared - testedCoverage(tested) * Math.max(0, declared - tested.rate);
 };
 
+/**
+ * The declaration audited by a technique's result and by the misconfigurations counted against the
+ * control, the weaker of the two: exactly `testedEfficacy(declared, tested)` with no misconfiguration.
+ */
+export const auditedEfficacy = (declared: number, tested: TestedResult | undefined, misconfigured: TestedResult | undefined): number =>
+  (misconfigured === undefined ? testedEfficacy(declared, tested) : Math.min(testedEfficacy(declared, tested), testedEfficacy(declared, misconfigured)));
+
 /** The weakest of the efficacies several results audit one declaration at; the declaration itself with none. */
 export const lowestTestedEfficacy = (declared: number, tested: ReadonlyArray<TestedResult>): number =>
   Math.min(declared, ...tested.map((result) => testedEfficacy(declared, result)));

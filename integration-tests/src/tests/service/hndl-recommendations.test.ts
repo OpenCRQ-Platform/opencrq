@@ -175,15 +175,17 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       expect(first.gain.state === 'amount' && first.gain.mean).toBeCloseTo(levers.lever.state === 'amount' ? levers.lever.mean / 2 : Number.NaN, 6);
     });
 
-    it('should list a misconfiguration of an asset passing the check last, with no share', async () => {
+    it('should list a misconfiguration counting against a control no check measures after the priced ones, naming that control, with no share', async () => {
       const onPassing = await misconfiguration(crownJewel(3), 'legacy_protocol');
       const onFailing = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+      const uncounted = await misconfiguration(crownJewel(2), 'weak_certificate');
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
       const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
-      expect(priority.findings.map((finding) => finding.id)).toEqual([onFailing, onPassing]);
+      expect(priority.findings.map((finding) => finding.id)).toEqual([onFailing, onPassing, uncounted]);
       expect(priority.findings[0].gain).toMatchObject({ state: 'amount', failingAssets: 2 });
-      expect(priority.findings[1].gain).toEqual({ state: 'asset-passes' });
+      expect(priority.findings[1]).toMatchObject({ gain: { state: 'not-measured' }, controlName: 'Internal Traffic Encryption' });
+      expect(priority.findings[2]).toMatchObject({ gain: { state: 'no-rule' }, controlName: null });
     });
 
     it('should order two equal shares by the confidentiality of the data each asset carries, and say why', async () => {

@@ -35,7 +35,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
 
   const scoped = () => services.withOrigin(adminOrigin);
   const crownJewel = (index: number) => scenario.assetIdByName.get(`Crown jewel ${index}`)!;
-  const gainsOf = (supportingAssetId: string) => scoped().crqIndicators.getFixAssetGains({ supportingAssetId, checkName: 'tls-pqc' });
+  const gainsOf = (supportingAssetId: string) => scoped().crqIndicators.getFixAssetGains({ supportingAssetId, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' });
 
   let connectorOrigin: EventOrigin;
   let connectorId: string;

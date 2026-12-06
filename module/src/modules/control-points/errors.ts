@@ -31,6 +31,16 @@ export class MeasurementRuleRefusedError extends StructuredError {
   }
 }
 
+export class CapabilityNotFoundError extends StructuredError {
+  override readonly name: string = 'CapabilityNotFoundError';
+
+  override readonly reason: string = 'CAPABILITY_NOT_FOUND';
+
+  constructor(capabilityId: string) {
+    super('No control or layer has this id', { data: { capabilityId } });
+  }
+}
+
 export class MeasurementRuleNotFoundError extends StructuredError {
   override readonly name: string = 'MeasurementRuleNotFoundError';
 

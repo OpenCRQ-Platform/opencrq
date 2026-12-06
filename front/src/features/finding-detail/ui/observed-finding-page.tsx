@@ -267,8 +267,8 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
           </SectionCard>
 
           {/* Only a measured control's check has a lever to fix: an OpenAEV weakness measures none. */}
-          {misconfigurationCheck === 'tls-pqc' && (
-            <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} />
+          {misconfigurationCheck === 'tls-pqc' && misconfigurationKind !== null && (
+            <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} kind={misconfigurationKind} />
           )}
 
           <SectionCard title={t`State evolution`}>

@@ -1,5 +1,5 @@
-import type { CheckVerdictInput } from '@app/module';
-import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
+import type { CheckVerdictInput, MisconfigurationKind, MisconfigurationRuleTarget } from '@app/module';
+import { kindsCountedAgainst, MEASURED_CONTROLS, TLS_PQC_INJECTOR_TYPE } from '@app/module';
 import type { MisconfigurationEvidenceRow, OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { ControlPointsPhaseServices } from './openaev-control-points-phase';
@@ -28,6 +28,9 @@ const RETIREMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc chec
 
 /** The service methods the phase calls, as plain functions so a test can hand them over as `vi.fn()`. */
 export interface TlsPqcPhaseServices extends ControlPointsPhaseServices {
+  controlPoints: ControlPointsPhaseServices['controlPoints'] & {
+    listMisconfigurationRuleTargets: () => Promise<Array<MisconfigurationRuleTarget>>,
+  },
   openaevConnector: {
     getTlsPqcCursor: (connectorId: string, openaevTenantId: string) => Promise<string | null>,
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
@@ -192,8 +195,9 @@ const tlsPqcVerdictsOf = (params: {
   tracesByInject: ReadonlyMap<string, TracesByAsset>,
   assetIdMap: ReadonlyMap<string, string>,
   scenarioOfSimulation: ReadonlyMap<string, string | null>,
+  countedKinds: ReadonlySet<MisconfigurationKind>,
 }): Array<CheckVerdictInput> => {
-  const { runs, checkedByInject, tracesByInject, assetIdMap, scenarioOfSimulation } = params;
+  const { runs, checkedByInject, tracesByInject, assetIdMap, scenarioOfSimulation, countedKinds } = params;
   return runs.flatMap((run) => [...(checkedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
     if (supportingAssetId === undefined) {
@@ -207,7 +211,7 @@ const tlsPqcVerdictsOf = (params: {
       simulationId: run.simulationId,
       openaevScenarioId: run.simulationId === null ? null : scenarioOfSimulation.get(run.simulationId) ?? null,
       checkedAt: run.finishedAt,
-      ...tlsPqcVerdictOf(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? []),
+      ...tlsPqcVerdictOf(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? [], countedKinds),
     }];
   }));
 };
@@ -328,7 +332,12 @@ export const syncTlsPqcChecks = async (params: {
       reason: RETIREMENT_REASON,
     });
   }
-  const verdicts = tlsPqcVerdictsOf({ runs, checkedByInject, tracesByInject, assetIdMap, scenarioOfSimulation });
+  const countedKinds = kindsCountedAgainst(
+    await svc.controlPoints.listMisconfigurationRuleTargets(),
+    'tls-pqc',
+    MEASURED_CONTROLS.filter((control) => control.checkName === 'tls-pqc').map((control) => control.capabilityExternalId),
+  );
+  const verdicts = tlsPqcVerdictsOf({ runs, checkedByInject, tracesByInject, assetIdMap, scenarioOfSimulation, countedKinds });
   await svc.openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });

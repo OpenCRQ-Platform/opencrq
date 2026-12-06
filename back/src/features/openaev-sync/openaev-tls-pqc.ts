@@ -273,8 +273,8 @@ const INFO_TRACE_STATUS = 'INFO';
 // `<asset>: not scanned, <reason> (target property <property>)`. A tested asset's trace never says it.
 const SKIPPED_TRACE_MESSAGE = /: not scanned, /;
 
-// A failed handshake leaves the key exchange unconfirmed, which the control cannot count as protected.
-const KEY_EXCHANGE_DEFECTS: ReadonlySet<MisconfigurationKind> = new Set(['no_hybrid_key_exchange', 'handshake_failed']);
+// The check could not see the key exchange on a port: the asset reads as untested unless a rule counts the kind.
+const KEY_EXCHANGE_UNSEEN: ReadonlySet<MisconfigurationKind> = new Set(['handshake_failed', 'not_checked']);
 
 const traceStatus = (trace: OpenaevExecutionTrace): string => trace.execution_status?.toUpperCase() ?? '';
 
@@ -298,12 +298,13 @@ export interface TlsPqcAssetVerdict {
 }
 
 /**
- * The verdict of the post-quantum control for one run on one OpenAEV asset it reached, `traces`
- * being the run's traces on that asset. Failed when the run reports a key exchange defect on the
- * asset on any port, whatever its traces. Otherwise skipped when a trace says the asset was not
- * tested or the run reports a port of it not checked, an unchecked port never reading protected.
- * Passed otherwise. Its other defects (legacy protocol, no TLS 1.3, CA on P-256, key below the
- * transition floor) are misconfigurations that leave the verdict alone.
+ * The verdict of the measured layer for one run on one OpenAEV asset it reached, `traces` being the
+ * run's traces on that asset and `countedKinds` the kinds the misconfiguration rules count against
+ * the layer. Failed when the run reports a counted kind on the asset on any port, whatever its
+ * traces. Otherwise skipped when a trace says the asset was not tested, or when the run reports a
+ * port of it not checked or whose handshake failed: the check did not see that port's key exchange,
+ * which never reads protected. Passed otherwise: a kind no rule counts against the layer leaves the
+ * verdict alone.
  *
  * The source is the trace when the check left one on the asset, the deduction from the run's
  * targets and findings otherwise.
@@ -312,16 +313,17 @@ export const tlsPqcVerdictOf = (
   run: TlsPqcInjectRun,
   openaevAssetId: string,
   traces: ReadonlyArray<OpenaevExecutionTrace>,
+  countedKinds: ReadonlySet<MisconfigurationKind>,
 ): TlsPqcAssetVerdict => {
   const kinds = run.findings
     .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
     .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
   const untested = traces.some(isUntestedTrace);
   const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
-  if (kinds.some((kind) => KEY_EXCHANGE_DEFECTS.has(kind))) {
+  if (kinds.some((kind) => countedKinds.has(kind))) {
     return { verdict: 'failed', source };
   }
-  if (untested || kinds.includes('not_checked')) {
+  if (untested || kinds.some((kind) => KEY_EXCHANGE_UNSEEN.has(kind))) {
     return { verdict: 'skipped', source };
   }
   return { verdict: 'passed', source };

@@ -25,7 +25,7 @@ type PriorityMisconfigurations = NonNullable<inferRouterOutputs<TRPCRouter>['crq
 type PriorityMisconfiguration = PriorityMisconfigurations['findings'][number];
 type ThirdPartyFix = PriorityMisconfigurations['thirdParties'][number] & { id: string };
 type FixAssetGain = PriorityMisconfiguration['gain'];
-type FailingFixLever = Exclude<FixAssetGain, { state: 'asset-passes' }>;
+type FailingFixLever = Exclude<FixAssetGain, { state: 'asset-passes' | 'not-measured' | 'no-rule' }>;
 
 const notPriced = (gain: FailingFixLever): ReactElement | null => {
   switch (gain.state) {
@@ -58,6 +58,21 @@ const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: 
     return (
       <Text variant="content-caption" className="text-default-secondary">
         <Trans>This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.</Trans>
+      </Text>
+    );
+  }
+  if (gain.state === 'no-rule') {
+    return (
+      <Text variant="content-caption" className="text-default-secondary">
+        <Trans>No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure.</Trans>
+      </Text>
+    );
+  }
+  if (gain.state === 'not-measured') {
+    const counted = controlName ?? '';
+    return (
+      <Text variant="content-caption" className="text-default-secondary">
+        <Trans>Counts against {counted}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset.</Trans>
       </Text>
     );
   }

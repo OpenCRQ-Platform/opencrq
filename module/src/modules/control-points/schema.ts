@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointAttachmentOrigin, MeasurementRuleType } from './constants';
+import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
+import { MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_KIND_VALUES } from '../supporting-assets/constants';
 import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
 import { tenants } from '../tenants';
@@ -50,10 +52,11 @@ export const openaevControlPoints = pgTable('openaev_control_points', {
 defineSecurityPolicies(openaevControlPoints, tenantIsolationPolicy);
 
 /**
- * A rule attaches every OpenAEV scenario matching all its set conditions to one control or layer,
- * which an injector must be able to read. The attachments it makes carry its id, and the first rule
- * by name holds a pair several rules match. `isDefault` marks the tenant's built-in rule, which can
- * be disabled and not removed.
+ * An `openaev_scenario` rule attaches every OpenAEV scenario matching all its set conditions to one
+ * control or layer, which an injector must be able to read. The attachments it makes carry its id,
+ * and the first rule by name holds a pair several rules match. A `misconfiguration` rule makes one
+ * kind its source reports count against any control or layer. `isDefault` marks the tenant's
+ * built-in rules, which can be disabled and not removed.
  */
 export const measurementRules = pgTable('measurement_rules', {
   id: uuid('id').primaryKey(),
@@ -70,17 +73,30 @@ export const measurementRules = pgTable('measurement_rules', {
   tag: text('tag'),
   /** An injector type one of the scenario's injects runs. */
   injectorType: text('injector_type'),
+  /** The source reporting the misconfiguration, a check today. */
+  misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
+  misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   unique('measurement_rules_id_tenant_id_uq').on(table.id, table.tenantId),
   unique('measurement_rules_tenant_name_uq').on(table.tenantId, table.name),
-  uniqueIndex('measurement_rules_tenant_default_idx').on(table.tenantId).where(sql`${table.isDefault}`),
+  uniqueIndex('measurement_rules_tenant_default_idx').on(table.tenantId).where(sql`${table.isDefault} AND ${table.type} = 'openaev_scenario'`),
+  uniqueIndex('measurement_rules_misconfiguration_idx')
+    .on(table.tenantId, table.misconfigurationCheck, table.misconfigurationKind, table.capabilityId)
+    .where(sql`${table.type} = 'misconfiguration'`),
   index('measurement_rules_capability_idx').on(table.capabilityId),
   check('measurement_rules_type_ck', sql`${table.type} IN (${literals(MEASUREMENT_RULE_TYPES)})`),
   check('measurement_rules_pattern_pair_ck', sql`(${table.namePattern} IS NULL) = (${table.namePatternKind} IS NULL)`),
   check('measurement_rules_pattern_kind_ck', sql`${table.namePatternKind} IN ('glob', 'regex')`),
-  check('measurement_rules_condition_ck', sql`num_nonnulls(${table.namePattern}, ${table.tag}, ${table.injectorType}) > 0`),
+  check('measurement_rules_misconfiguration_check_ck', sql`${table.misconfigurationCheck} IN (${literals(MISCONFIGURATION_CHECK_VALUES)})`),
+  check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_KIND_VALUES)})`),
+  check('measurement_rules_condition_ck', sql`CASE ${table.type}
+    WHEN 'openaev_scenario' THEN num_nonnulls(${table.namePattern}, ${table.tag}, ${table.injectorType}) > 0
+      AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = 0
+    ELSE num_nonnulls(${table.namePattern}, ${table.tag}, ${table.injectorType}) = 0
+      AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = 2
+  END`),
 ]);
 
 defineSecurityPolicies(measurementRules, tenantIsolationPolicy);
