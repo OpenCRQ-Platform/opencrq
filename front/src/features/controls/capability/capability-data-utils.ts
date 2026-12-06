@@ -1,8 +1,7 @@
+import { isLayer } from '@app/module/client';
 import { includesFolded } from '@app/utils/text-fold';
 import type { ListedCapability } from './types/capability';
 import { isScopeDeclared } from './utils/scope-posture-utils';
-
-// Flat catalogue of control capabilities: no parent/child hierarchy.
 
 export type AssessmentFilter = 'all' | 'unassessed' | 'forced';
 
@@ -31,7 +30,8 @@ export const buildCapabilitiesView = (data: Array<ListedCapability> | undefined,
   const processedData = !data
     ? []
     : data.filter((item) => {
-      if (!matchesAssessment(item, filters.assessment)) {
+      // A layer is listed on its control's page, not as one more control.
+      if (isLayer(item) || !matchesAssessment(item, filters.assessment)) {
         return false;
       }
       return (

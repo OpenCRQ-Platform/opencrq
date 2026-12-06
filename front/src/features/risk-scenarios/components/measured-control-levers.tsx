@@ -7,6 +7,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import type { StrengthRung } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { WhatIfEntry } from '../scenario-control-rows-utils';
+import type { NamedRungs } from '../../controls/capability/utils/named-rungs-utils';
 import { InfoTooltip } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -14,6 +15,7 @@ import { formatDollar } from '../../../utils';
 import { formatNumber } from '../../../utils/format-number';
 import { coverageLabel } from '../../controls/capability/ui/coverage-label';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
+import { namedRungsOf } from '../../controls/capability/utils/named-rungs-utils';
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 import { isMaximalStep } from '../scenario-control-rows-utils';
 import { riskLeft } from '../measured-controls-utils';
@@ -75,7 +77,8 @@ const askSupplierRow = ({ supplierId, supplierName, lever }: MeasuredLevers['sup
 
 const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRow => {
   const { topRung } = levers;
-  const titleOf = (rung: StrengthRung): string => strengthLabel(rung, levers.capabilityExternalId);
+  const named = namedRungsOf({ parentId: levers.parentId, rungs: levers.rungLabels });
+  const titleOf = (rung: StrengthRung): string => strengthLabel(rung, named);
   const current = topRung.state === 'amount' || topRung.state === 'zero' ? topRung.currentStrength : strengthRung;
   const from = titleOf(current);
   const to = titleOf(TOP_STRENGTH_RUNG);
@@ -89,8 +92,8 @@ const topRungRow = (levers: MeasuredLevers, strengthRung: StrengthRung): LeverRo
   }
 };
 
-const stepLabel = (step: WhatIfEntry, capabilityExternalId: string): string => {
-  const strengthOf = (rung: StrengthRung): string => strengthLabel(rung, capabilityExternalId);
+const stepLabel = (step: WhatIfEntry, named: NamedRungs | null): string => {
+  const strengthOf = (rung: StrengthRung): string => strengthLabel(rung, named);
   switch (step.dimension) {
     case 'strength': {
       const from = strengthOf(step.currentStrength);
@@ -114,11 +117,11 @@ const stepLabel = (step: WhatIfEntry, capabilityExternalId: string): string => {
  * The one-notch moves every control gets, as the Top Controls card reads them. A strength step to
  * the top rung is the top rung row already, and a maximal step moves nothing.
  */
-const stepRows = (steps: ReadonlyArray<WhatIfEntry>, capabilityExternalId: string): Array<LeverRow> => steps
+const stepRows = (steps: ReadonlyArray<WhatIfEntry>, named: NamedRungs | null): Array<LeverRow> => steps
   .filter((step) => !isMaximalStep(step) && !(step.dimension === 'strength' && step.upgradedStrength === TOP_STRENGTH_RUNG))
   .map((step) => {
     const id = `step-${step.dimension}`;
-    const label = stepLabel(step, capabilityExternalId);
+    const label = stepLabel(step, named);
     if (step.aleReductionMean === null) {
       return { id, label, gain: null, reason: NO_ALE };
     }
@@ -147,7 +150,7 @@ export const MeasuredControlLevers: FunctionComponent<MeasuredControlLeversProps
   const rows = [
     ...(ownFailed > 0 || levers.lever.state === 'amount' || levers.lever.state === 'zero' ? [fixFailingRow(levers, ownFailed, supplierFailed)] : []),
     ...levers.supplierLevers.map(askSupplierRow),
-    ...stepRows(steps, levers.capabilityExternalId),
+    ...stepRows(steps, namedRungsOf({ parentId: levers.parentId, rungs: levers.rungLabels })),
     topRungRow(levers, strengthRung),
   ];
   const { aleMean } = levers;

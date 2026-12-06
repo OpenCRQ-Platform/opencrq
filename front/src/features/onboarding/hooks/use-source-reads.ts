@@ -1,5 +1,5 @@
 import type { ConnectorSource, FinancialProfileProgress, ThreatSourceKind } from '@app/module/client';
-import { computeProgress, DECLARED_ESTATE_KIND_VALUES, EMPTY_FINANCIAL_PROFILE_ANSWERS } from '@app/module/client';
+import { computeProgress, DECLARED_ESTATE_KIND_VALUES, EMPTY_FINANCIAL_PROFILE_ANSWERS, isLayer } from '@app/module/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { OnboardingStepKey } from '../onboarding-steps';
 import type { OnboardingWizard, StepProgressCount, StepSyncReads, StepSyncSource } from '../onboarding-utils';
@@ -34,11 +34,11 @@ export const useDeclaredEstateKindCount = (organizationId: string, enabled = tru
   return data?.filter((row) => row.bounds !== null).length;
 };
 
-/** The control catalogue with the tenant's assessment of each control; undefined while it loads. */
+/** The control catalogue with the tenant's assessment of each control, layers left out; undefined while it loads. */
 export const useControlCapabilities = (enabled = true) => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.controlCapabilities.getControlCapabilities.queryOptions(undefined, { enabled }));
-  return data;
+  return data?.filter((capability) => !isLayer(capability));
 };
 
 /** How many questions of the scope's financial profile are answered; undefined while it loads. */
