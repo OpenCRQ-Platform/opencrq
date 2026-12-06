@@ -622,6 +622,9 @@ msgstr "{count, plural, one {# moyenne} other {# moyennes}}"
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# membre} other {# membres}}"
 
+msgid "{count, plural, one {# other driver} other {# other drivers}}"
+msgstr "{count, plural, one {# autre inducteur} other {# autres inducteurs}}"
+
 msgid "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 msgstr "{count, plural, one {# actif primaire dans ce périmètre} other {# actifs primaires dans ce périmètre}}"
 
@@ -9998,6 +10001,9 @@ msgstr "Occupation sur les 6 derniers mois"
 msgid "of {total} findings"
 msgstr "sur {total} findings"
 
+msgid "Of strong relevance"
+msgstr "De pertinence forte"
+
 msgid "of which {buildSpent} build, {runSpent} run"
 msgstr "dont {buildSpent} de travaux, {runSpent} de fonctionnement"
 
@@ -11884,6 +11890,9 @@ msgstr "Resynchroniser avec les connecteurs"
 msgid "Retained estimate"
 msgstr "Estimation retenue"
 
+msgid "Retained threats"
+msgstr "Menaces retenues"
+
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Pipeline de recherche qui fournit des documents à un LLM"
 
@@ -12652,6 +12661,9 @@ msgstr "Voir les évaluations"
 
 msgid "See it in the threat event frequency"
 msgstr "Voir dans la fréquence des événements de menace"
+
+msgid "See the {setInLabel} tab"
+msgstr "Voir l'onglet {setInLabel}"
 
 msgid "See the control"
 msgstr "Voir le contrôle"

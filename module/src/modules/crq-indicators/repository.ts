@@ -88,6 +88,7 @@ const timelineColumns = (runs: RepositoryContext['views']['crqIndicatorRuns']) =
   tefMin: runs.tefMin,
   tefLikely: runs.tefLikely,
   tefMax: runs.tefMax,
+  outcomeBlocked: runs.outcomeBlocked,
   outcomeEvicted: runs.outcomeEvicted,
   outcomeImpactDetected: runs.outcomeImpactDetected,
   outcomeImpactUndetected: runs.outcomeImpactUndetected,
