@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DECRYPTION_HORIZON_RESPONDENTS,
+  DECRYPTION_HORIZON_SOURCE,
   DECRYPTION_HORIZON_SURVEY_YEAR,
+  decryptionArrivalCurve,
   decryptionArrivalProbability,
+  decryptionArrivalReadings,
   decryptionArrivalYear,
   surveyAverages,
 } from './decryption-horizon';
@@ -35,6 +39,38 @@ describe('decryptionArrivalProbability', () => {
   it('should stay below 1 past the last timeframe, the experts who answer "if ever" included', () => {
     expect(decryptionArrivalProbability(100)).toBe(decryptionArrivalProbability(30));
     expect(decryptionArrivalProbability(100)).toBeLessThan(1);
+  });
+});
+
+describe('decryptionArrivalReadings', () => {
+  it('should read the two averages and their middle at each timeframe', () => {
+    for (const { years, optimistic, pessimistic } of surveyAverages()) {
+      expect(decryptionArrivalReadings(years)).toEqual({ middle: (optimistic + pessimistic) / 2, pessimistic, optimistic });
+    }
+  });
+
+  it('should keep the middle between the two readings', () => {
+    for (let years = 0; years <= 40; years += 1) {
+      const { middle, pessimistic, optimistic } = decryptionArrivalReadings(years);
+      expect(pessimistic).toBeLessThanOrEqual(middle);
+      expect(middle).toBeLessThanOrEqual(optimistic);
+      expect(middle).toBe(decryptionArrivalProbability(years));
+    }
+  });
+});
+
+describe('decryptionArrivalCurve', () => {
+  it('should start at 0 on the survey year and end on the last timeframe', () => {
+    const curve = decryptionArrivalCurve();
+    expect(curve.map((horizon) => horizon.years)).toEqual([0, 5, 10, 15, 20, 30]);
+    expect(curve[0]).toEqual({ years: 0, middle: 0, pessimistic: 0, optimistic: 0 });
+  });
+});
+
+describe('the survey cited', () => {
+  it('should count the experts who answered', () => {
+    expect(DECRYPTION_HORIZON_RESPONDENTS).toBe(26);
+    expect(DECRYPTION_HORIZON_SOURCE.publishedOn).toBe('2026-03');
   });
 });
 

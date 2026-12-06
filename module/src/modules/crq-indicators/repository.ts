@@ -1957,6 +1957,7 @@ export const crqIndicatorsRepository = defineRepository({
       .select({
         runId: views.crqIndicatorRuns.id,
         createdAt: views.crqIndicatorRuns.createdAt,
+        readAt: views.crqIndicatorRuns.readAt,
         aleMean: views.crqIndicatorRuns.aleMean,
         decryptedWhileSensitiveShare: views.crqIndicatorRuns.decryptedWhileSensitiveShare,
         lossYearP10: views.crqIndicatorRuns.lossYearP10,

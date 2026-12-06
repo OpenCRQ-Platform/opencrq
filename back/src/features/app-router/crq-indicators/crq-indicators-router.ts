@@ -407,6 +407,8 @@ const MeasuredControlTestsSchema = z.object({
   provenStrengthRung: z.enum(STRENGTH_RUNGS),
 });
 
+const DecryptionArrivalReadingsSchema = z.object({ middle: z.number(), pessimistic: z.number(), optimistic: z.number() });
+
 const ScenarioRetentionWhatIfSchema = z.object({
   lifetimeYears: z.number().int().nullable(),
   aleMean: z.number().nullable(),
@@ -419,6 +421,14 @@ const ScenarioRetentionWhatIfSchema = z.object({
     p10: z.number().nullable(),
     p90: z.number().nullable(),
   })),
+  arrival: z.object({
+    source: z.object({ label: z.string(), publishedOn: z.string(), respondents: z.number().int() }),
+    surveyYear: z.number().int(),
+    curve: z.array(DecryptionArrivalReadingsSchema.extend({ years: z.number().int() })),
+    harvestYear: z.number().int().nullable(),
+    sensitivityEndYear: z.number().int().nullable(),
+    atSensitivityEnd: DecryptionArrivalReadingsSchema.nullable(),
+  }),
 });
 
 const ScenarioPriorityMisconfigurationsSchema = z.object({

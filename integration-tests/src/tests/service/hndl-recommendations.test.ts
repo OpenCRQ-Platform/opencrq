@@ -144,6 +144,21 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       expect(retention.decryptedWhileSensitiveShare).toBeLessThan(1);
     });
 
+    it('should read the share on the survey\'s arrival curve at the end of the data\'s sensitivity, with the survey cited', async () => {
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const { arrival, decryptedWhileSensitiveShare } = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      const harvestYear = new Date().getUTCFullYear();
+      expect(arrival.harvestYear).toBe(harvestYear);
+      expect(arrival.sensitivityEndYear).toBe(harvestYear + 10);
+      expect(arrival.curve.map((horizon) => horizon.years)).toEqual([0, 5, 10, 15, 20, 30]);
+      expect(arrival.source).toEqual({ label: 'Global Risk Institute, Quantum Threat Timeline Report 2025', publishedOn: '2026-03', respondents: 26 });
+      const { middle, pessimistic, optimistic } = arrival.atSensitivityEnd!;
+      expect(pessimistic).toBeLessThan(middle);
+      expect(middle).toBeLessThan(optimistic);
+      expect(Math.abs(middle - decryptedWhileSensitiveShare!)).toBeLessThan(0.01);
+    });
+
     it('should leave the primary asset as it is', async () => {
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
       await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId);

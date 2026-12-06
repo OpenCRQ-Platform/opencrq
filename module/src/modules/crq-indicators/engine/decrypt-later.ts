@@ -1,5 +1,7 @@
 import type { UnusableDuration } from '../../controls/capability/constants';
 import type { AttackRunOutcomes } from './attack-run-evaluation';
+import type { DecryptionArrivalReadings } from './decryption-horizon';
+import { DECRYPTION_HORIZON_SURVEY_YEAR, decryptionArrivalReadings } from './decryption-horizon';
 
 /**
  * The decrypt-later step of a harvest: what was captured is read once a quantum computer can break
@@ -13,6 +15,19 @@ export interface DecryptLaterLoss {
   /** Whole years the data stays sensitive after its harvest; null when it stays sensitive forever. */
   readonly sensitivityLifetimeYears: number | null,
 }
+
+/**
+ * The arrival readings at the end of the data's sensitivity, the probability that the data is
+ * decrypted while still sensitive, with the year it ends in; data sensitive forever reads the
+ * survey's last timeframe and has no end year.
+ */
+export const readingsAtSensitivityEnd = (decryptLater: DecryptLaterLoss): { endYear: number | null, readings: DecryptionArrivalReadings } => {
+  const endYear = decryptLater.sensitivityLifetimeYears === null ? null : decryptLater.harvestYear + decryptLater.sensitivityLifetimeYears;
+  return {
+    endYear,
+    readings: decryptionArrivalReadings(endYear === null ? Number.POSITIVE_INFINITY : endYear - DECRYPTION_HORIZON_SURVEY_YEAR),
+  };
+};
 
 /** Whether a world whose decrypting quantum computer arrives in `arrivalYear` reads the harvested data while it is still sensitive. */
 export const decryptedWhileSensitive = (decryptLater: DecryptLaterLoss, arrivalYear: number): boolean =>
