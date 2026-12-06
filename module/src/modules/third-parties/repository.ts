@@ -15,7 +15,7 @@ const dbNow = () => sql`now()` as unknown as Date;
 export const thirdPartiesRepository = defineRepository({
   insertThirdParty: ({ db }, values: typeof thirdParties.$inferInsert) =>
     db.insert(thirdParties).values([values]),
-  updateThirdParty: ({ db }, id: string, values: Partial<Pick<typeof thirdParties.$inferInsert, 'name' | 'description' | 'openctiOrganizationStixId'>>) =>
+  updateThirdParty: ({ db }, id: string, values: Partial<Pick<typeof thirdParties.$inferInsert, 'name' | 'description' | 'relationship' | 'domains' | 'openctiOrganizationStixId'>>) =>
     db.update(thirdParties).set({ ...values, updatedAt: dbNow() }).where(eq(thirdParties.id, id)),
   deleteThirdParties: ({ db }, ids: Array<string>) =>
     db.delete(thirdParties).where(inArray(thirdParties.id, ids)),
@@ -25,6 +25,8 @@ export const thirdPartiesRepository = defineRepository({
       id: views.thirdParties.id,
       name: views.thirdParties.name,
       description: views.thirdParties.description,
+      relationship: views.thirdParties.relationship,
+      domains: views.thirdParties.domains,
       openctiOrganizationStixId: views.thirdParties.openctiOrganizationStixId,
     }).from(views.thirdParties).where(eq(views.thirdParties.id, id)).limit(1)).at(0),
   findThirdParties: ({ db, views }) =>
@@ -32,6 +34,8 @@ export const thirdPartiesRepository = defineRepository({
       id: views.thirdParties.id,
       name: views.thirdParties.name,
       description: views.thirdParties.description,
+      relationship: views.thirdParties.relationship,
+      domains: views.thirdParties.domains,
       openctiOrganizationStixId: views.thirdParties.openctiOrganizationStixId,
     }).from(views.thirdParties)
       .orderBy(...orderByFolded(views.thirdParties.nameFolded, views.thirdParties.name, false), asc(views.thirdParties.id)),
