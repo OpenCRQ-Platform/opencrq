@@ -1,6 +1,6 @@
 import { Button } from '@filigran/design-system';
 import { useState } from 'react';
-import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound, Outlet, redirect } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { EntityUnavailable } from '../../../../../../components/layout';
 import { ControlIdPill, DetailPageLayout, RouteTabs } from '../../../../../../components/shared';
@@ -23,6 +23,14 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/contro
     const capability = await readByAddress(trpcClient.controlCapabilities.getControlCapability.query({ id: params.controlId }));
     if (!capability) {
       throw notFound();
+    }
+    // A layer has no page of its own: its control's overview opens on its drawer.
+    if (capability.parentId !== null) {
+      throw redirect({
+        to: '/$tenantId/{-$organizationId}/controls/$controlId/overview',
+        params: { tenantId: params.tenantId, organizationId: params.organizationId, controlId: capability.parentId },
+        search: { layer: capability.id },
+      });
     }
     return { capability, crumb: `${capability.externalId} - ${capability.name}` };
   },
@@ -51,13 +59,6 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/contro
         linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'detection' }),
         label: t`Detection`,
       },
-      ...(capability.rendersUnusable.length > 0
-        ? [{
-          key: 'renders-unusable',
-          linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'renders-unusable' }),
-          label: t`Renders unusable`,
-        }]
-        : []),
       ...(isValidationVisible
         ? [{
           key: 'validation',

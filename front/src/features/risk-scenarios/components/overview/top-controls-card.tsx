@@ -40,7 +40,7 @@ const ControlRow: FunctionComponent<{ control: TopControlToImprove }> = ({ contr
             upgradedStrength={control.upgradedStrength}
             currentCoverage={control.currentCoverage}
             upgradedCoverage={control.upgradedCoverage}
-            controlExternalId={control.externalId}
+            named={control.named}
           />
         )}
       <Text as="span" variant="content-compact" className="whitespace-nowrap text-feedback-success-primary">

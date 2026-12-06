@@ -1,6 +1,7 @@
 import { Chip } from '@filigran/design-system';
 import type { StrengthRung } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import type { NamedRungs } from '../utils/named-rungs-utils';
 import { strengthLabel } from './strength-label';
 
 const STRENGTH_SEVERITY: Record<StrengthRung, 'neutral' | 'critical' | 'high' | 'low'> = {
@@ -12,10 +13,10 @@ const STRENGTH_SEVERITY: Record<StrengthRung, 'neutral' | 'critical' | 'high' | 
 
 interface StrengthBadgeProps {
   value: StrengthRung,
-  /** Names the rung by the control's own rung names when it has them. */
-  controlExternalId?: string | null,
+  /** A layer's own level names, which name the rung in place of the generic ones. */
+  named?: NamedRungs | null,
 }
 
-export const StrengthBadge: FunctionComponent<StrengthBadgeProps> = ({ value, controlExternalId }) => (
-  <Chip severity={STRENGTH_SEVERITY[value]} label={strengthLabel(value, controlExternalId)} />
+export const StrengthBadge: FunctionComponent<StrengthBadgeProps> = ({ value, named }) => (
+  <Chip severity={STRENGTH_SEVERITY[value]} label={strengthLabel(value, named)} />
 );

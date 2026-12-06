@@ -19,6 +19,8 @@ import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
 import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
+import { parentExternalIdSql } from '../controls/capability/layer-reading';
+import { controlLabel } from '../controls/capability/layers';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
@@ -1281,15 +1283,21 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     return db
-      .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+      .select({
+        id: views.controlCapabilities.id,
+        externalId: views.controlCapabilities.externalId,
+        name: views.controlCapabilities.name,
+        parentExternalId: parentExternalIdSql(views.controlCapabilities),
+      })
       .from(views.controlCapabilities)
-      .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
+      .where(inArray(views.controlCapabilities.externalId, [...externalIds]))
+      .then((rows) => rows.map(({ parentExternalId, ...row }) => ({ ...row, name: controlLabel({ name: row.name, parentExternalId }) })));
   },
 
   /** How many of the tenant's assets a check reached, by their latest verdict, a skipped one reaching none. */
   countLatestCheckVerdicts: async (
     { db, views }, checkName: OpenaevCheckName,
-  ): Promise<{ passed: number, failed: number }> => {
+  ): Promise<{ passed: number, failed: number, targeted: number }> => {
     const verdicts = views.openaevCheckVerdicts;
     // bounded-by: the tenant view, one row per asset the check reached
     const latest = db
@@ -1298,9 +1306,12 @@ export const crqIndicatorsRepository = defineRepository({
       .where(and(eq(verdicts.checkName, checkName), ne(verdicts.verdict, 'skipped')))
       .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
       .as('latest_check_verdict');
-    const rows = await db.select({ verdict: latest.verdict, total: count() }).from(latest).groupBy(latest.verdict);
+    const [rows, [targeted]] = await Promise.all([
+      db.select({ verdict: latest.verdict, total: count() }).from(latest).groupBy(latest.verdict),
+      db.select({ total: countDistinct(verdicts.supportingAssetId) }).from(verdicts).where(eq(verdicts.checkName, checkName)),
+    ]);
     const totalOf = (verdict: 'passed' | 'failed') => rows.find((row) => row.verdict === verdict)?.total ?? 0;
-    return { passed: totalOf('passed'), failed: totalOf('failed') };
+    return { passed: totalOf('passed'), failed: totalOf('failed'), targeted: targeted?.total ?? 0 };
   },
 
   /**
@@ -1471,9 +1482,16 @@ export const crqIndicatorsRepository = defineRepository({
       return [];
     }
     const capabilities = await db
-      .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+      .select({
+        id: views.controlCapabilities.id,
+        externalId: views.controlCapabilities.externalId,
+        name: views.controlCapabilities.name,
+        parentId: views.controlCapabilities.parentId,
+        parentExternalId: parentExternalIdSql(views.controlCapabilities),
+      })
       .from(views.controlCapabilities)
-      .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
+      .where(inArray(views.controlCapabilities.externalId, [...externalIds]))
+      .then((rows) => rows.map(({ parentExternalId, ...row }) => ({ ...row, name: controlLabel({ name: row.name, parentExternalId }) })));
     if (capabilities.length === 0) {
       return [];
     }
@@ -1964,6 +1982,7 @@ export const crqIndicatorsRepository = defineRepository({
         riskScenarioId: views.crqIndicatorRuns.riskScenarioId,
         controlId: views.crqControlWhatIfResults.controlId,
         controlName: views.controlCapabilities.name,
+        controlParentExternalId: parentExternalIdSql(views.controlCapabilities),
         controlExternalId: views.controlCapabilities.externalId,
         dimension: views.crqControlWhatIfResults.dimension,
         aleReduction: views.crqControlWhatIfResults.aleReductionMean,
@@ -1974,6 +1993,10 @@ export const crqIndicatorsRepository = defineRepository({
       .where(inArray(views.crqControlWhatIfResults.runId, runIds))
       // `aggregateTopControls` elects a control's suggested dimension on strict `>`, so an
       // unordered read would let two equal dimensions swap between identical calls.
-      .orderBy(asc(views.crqControlWhatIfResults.controlId), asc(views.crqControlWhatIfResults.dimension));
+      .orderBy(asc(views.crqControlWhatIfResults.controlId), asc(views.crqControlWhatIfResults.dimension))
+      .then((rows) => rows.map(({ controlParentExternalId, ...row }) => ({
+        ...row,
+        controlName: controlLabel({ name: row.controlName, parentExternalId: controlParentExternalId }),
+      })));
   },
 });

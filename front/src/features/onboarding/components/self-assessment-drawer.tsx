@@ -64,7 +64,7 @@ const AxisChoices = <T extends string>({ question, infoLabel, info, values, labe
 const StrengthRungInfo: FunctionComponent<{ capabilityId: string }> = ({ capabilityId }) => {
   const trpc = useTRPC();
   const { data: capability } = useQuery(trpc.controlCapabilities.getControlCapability.queryOptions({ id: capabilityId }));
-  return capability ? strengthInfo(capability.rungs, capability.externalId) : <Trans>Each level includes the ones below it.</Trans>;
+  return capability ? strengthInfo(capability.rungs, null) : <Trans>Each level includes the ones below it.</Trans>;
 };
 
 const NO_LEVELS: AxisLevels = { strengthRung: null, coverageBucket: null };
@@ -103,7 +103,7 @@ const CapabilityRow: FunctionComponent<{ capability: Capabilities[number] }> = (
           infoLabel={t`What each strength rung demands`}
           info={<StrengthRungInfo capabilityId={capability.id} />}
           values={STRENGTH_RUNGS}
-          labelOf={strengthLabelOf(capability.externalId)}
+          labelOf={strengthLabelOf(null)}
           value={strength}
           derived={assessment?.strengthMode === 'auto'}
           onPick={(rung) => pick({ axis: 'strength', rung })}

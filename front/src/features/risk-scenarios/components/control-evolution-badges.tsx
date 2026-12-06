@@ -2,6 +2,7 @@ import type { FunctionComponent } from 'react';
 import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { CoverageBucket, CrqControlWhatIfDimension, StrengthRung } from '@app/module/client';
+import type { NamedRungs } from '../../controls/capability/utils/named-rungs-utils';
 import { StrengthBadge } from '../../controls/capability/ui/strength-badge';
 import { CoverageBadge } from '../../controls/capability/ui/coverage-badge';
 
@@ -11,8 +12,8 @@ interface ControlEvolutionBadgesProps {
   upgradedStrength: StrengthRung,
   currentCoverage: CoverageBucket,
   upgradedCoverage: CoverageBucket,
-  /** Names the strength rungs by the control's own rung names when it has them. */
-  controlExternalId?: string,
+  /** A layer's own level names, which name its strength rungs. */
+  named?: NamedRungs | null,
 }
 
 /**
@@ -27,14 +28,14 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
   upgradedStrength,
   currentCoverage,
   upgradedCoverage,
-  controlExternalId,
+  named,
 }) => {
   if (dimension === 'deploy') {
     return (
       <div className="flex items-center gap-x-2">
         <Chip label={t`Not deployed`} />
         <Icon name="arrow-right" size={16} className="text-default-secondary" />
-        <StrengthBadge value={upgradedStrength} controlExternalId={controlExternalId} />
+        <StrengthBadge value={upgradedStrength} named={named} />
         <CoverageBadge value={upgradedCoverage} />
       </div>
     );
@@ -52,9 +53,9 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
 
   return (
     <div className="flex items-center gap-x-2">
-      <StrengthBadge value={currentStrength} controlExternalId={controlExternalId} />
+      <StrengthBadge value={currentStrength} named={named} />
       <Icon name="arrow-right" size={16} className="text-default-secondary" />
-      <StrengthBadge value={upgradedStrength} controlExternalId={controlExternalId} />
+      <StrengthBadge value={upgradedStrength} named={named} />
     </div>
   );
 };

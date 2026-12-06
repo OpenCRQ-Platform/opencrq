@@ -14,6 +14,7 @@ import { useTRPC } from '../../../lib';
 import { formatNumber } from '../../../utils/format-number';
 import { NamedRungScale } from '../../controls/capability/ui/named-rung-scale';
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
+import { namedRungsOf } from '../../controls/capability/utils/named-rungs-utils';
 import { coveragePercent } from '../measured-controls-utils';
 import { MeasuredCarriersTable } from './measured-carriers-table';
 import { MeasuredControlLevers } from './measured-control-levers';
@@ -34,14 +35,15 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
   const absent = control.assets === 0;
   const proposed = proposedDataCarrierCount(control);
   const percent = coveragePercent(control.coverage);
-  const strength = strengthLabel(control.strengthRung, control.capabilityExternalId);
+  const named = namedRungsOf({ parentId: control.parentId, rungs: control.rungLabels });
+  const strength = strengthLabel(control.strengthRung, named);
   const assets = formatNumber(control.assets);
   const passed = formatNumber(control.passed);
   const untested = formatNumber(control.untested);
   const declared = coveragePercent(control.declaredCoverage);
   const tested = formatNumber(control.passed + control.failed);
-  const declaredStrength = strengthLabel(control.declaredStrengthRung, control.capabilityExternalId);
-  const proven = strengthLabel(PROVEN_BY_A_PASS, control.capabilityExternalId);
+  const declaredStrength = strengthLabel(control.declaredStrengthRung, named);
+  const proven = strengthLabel(PROVEN_BY_A_PASS, named);
   const declaredLine = t`Declared: ${declaredStrength}, ${declared}% coverage.`;
   const measuredLine = control.passed + control.failed === 0
     ? t`No asset carrying the data has been tested yet, so the declared level and coverage count for every one of them.`
@@ -85,7 +87,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
             </Text>
             <Text variant="content-compact" className="col-span-5">{declaredVersusMeasured}</Text>
             <div className="col-span-5">
-              <NamedRungScale controlExternalId={control.capabilityExternalId} declared={control.declaredStrengthRung} />
+              <NamedRungScale named={named} declared={control.declaredStrengthRung} />
             </div>
           </div>
         )}

@@ -69,7 +69,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
       eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
     ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
     pqcId = pqc.id;
     await scoped().controlCapabilities.upsertAssessment(pqcId, 'L1', 'L1', null);
     const serviceAccountId = uuidv7();

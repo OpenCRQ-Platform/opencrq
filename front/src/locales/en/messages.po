@@ -92,6 +92,10 @@ msgstr "(this concerns you)"
 msgid "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 
+#. placeholder {0}: tests.inScope
+msgid "{0, plural, one {{tested} asset tested of #} other {{tested} assets tested of {inScope}}}"
+msgstr "{0, plural, one {{tested} asset tested of #} other {{tested} assets tested of {inScope}}}"
+
 #. placeholder {0}: merged.assetCount
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 msgstr "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
@@ -129,6 +133,10 @@ msgstr "{0, plural, one {# event} other {# events}}"
 #. placeholder {0}: highlights.exposed.length
 msgid "{0, plural, one {# exposed} other {# exposed}}"
 msgstr "{0, plural, one {# exposed} other {# exposed}}"
+
+#. placeholder {0}: tests.failed
+msgid "{0, plural, one {# failed} other {# failed}}"
+msgstr "{0, plural, one {# failed} other {# failed}}"
 
 #. placeholder {0}: manualFields.length
 msgid "{0, plural, one {# field edited by hand — {fieldsList} — goes back to what the sources report, and the next sync is free to update it again. This cannot be undone.} other {# fields edited by hand — {fieldsList} — go back to what the sources report, and the next sync is free to update it again. This cannot be undone.}}"
@@ -174,6 +182,10 @@ msgstr "{0, plural, one {# other reference} other {# other references}}"
 #. placeholder {0}: node.foldedCount
 msgid "{0, plural, one {# other scenario} other {# other scenarios}}"
 msgstr "{0, plural, one {# other scenario} other {# other scenarios}}"
+
+#. placeholder {0}: tests.passed
+msgid "{0, plural, one {# passed} other {# passed}}"
+msgstr "{0, plural, one {# passed} other {# passed}}"
 
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# pending change} other {# pending changes}}"
@@ -294,10 +306,6 @@ msgstr "{0, plural, one {Saving measures this scope over # asset.} other {Saving
 #. placeholder {0}: covered.length
 msgid "{0, plural, one {technique covered} other {techniques covered}}"
 msgstr "{0, plural, one {technique covered} other {techniques covered}}"
-
-#. placeholder {0}: links.length
-msgid "{0, plural, one {technique whose data stays unreadable} other {techniques whose data stays unreadable}}"
-msgstr "{0, plural, one {technique whose data stays unreadable} other {techniques whose data stays unreadable}}"
 
 #. placeholder {0}: split.worstAssetCount
 msgid "{0, plural, one {The asset at the worst level carries almost all of it.} other {The # assets at the worst level carry almost all of it.}}"
@@ -966,6 +974,12 @@ msgstr "{label}: {measured} measured"
 msgid "{label}: {valueLabel}"
 msgstr "{label}: {valueLabel}"
 
+msgid "{layerName} is declared in place while {controlName}, the control it is a layer of, is declared absent. Check both declarations: the figures read them as they stand."
+msgstr "{layerName} is declared in place while {controlName}, the control it is a layer of, is declared absent. Check both declarations: the figures read them as they stand."
+
+msgid "{layerName} is declared on more of your estate than {controlName}, the control it is a layer of, which it cannot exceed. Check both declarations: the figures read them as they stand."
+msgstr "{layerName} is declared on more of your estate than {controlName}, the control it is a layer of, which it cannot exceed. Check both declarations: the figures read them as they stand."
+
 msgid "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 msgstr "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 
@@ -1491,6 +1505,9 @@ msgstr "{technique} on {family} assets is no longer contested by any control of 
 
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} on {family} assets is now contested by a control of the estate"
+
+msgid "{testedCount} of {inScopeCount}"
+msgstr "{testedCount} of {inScopeCount}"
 
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
@@ -2203,10 +2220,6 @@ msgstr "About this schedule"
 msgid "About this source"
 msgstr "About this source"
 
-msgctxt "post-quantum cryptography rung"
-msgid "Absent"
-msgstr "Absent"
-
 msgid "Absorbed an ask"
 msgstr "Absorbed an ask"
 
@@ -2451,6 +2464,9 @@ msgstr "Affected record count"
 
 msgid "After"
 msgstr "After"
+
+msgid "Against harvest now, decrypt later only: the data taken stays unreadable beyond the day a quantum computer can decrypt."
+msgstr "Against harvest now, decrypt later only: the data taken stays unreadable beyond the day a quantum computer can decrypt."
 
 msgid "Age"
 msgstr "Age"
@@ -2938,9 +2954,6 @@ msgstr "ARM64"
 
 msgid "Artificial intelligence"
 msgstr "Artificial intelligence"
-
-msgid "As offered, with the keys of exported backups protected too: sessions that fall back to classical still stay recordable."
-msgstr "As offered, with the keys of exported backups protected too: sessions that fall back to classical still stay recordable."
 
 msgid "As reported by Drata"
 msgstr "As reported by Drata"
@@ -3718,6 +3731,9 @@ msgstr "Cards view"
 msgid "carried by the category, no finding and no test here"
 msgstr "carried by the category, no finding and no test here"
 
+msgid "Carried over from the control the catalogue split into layers."
+msgstr "Carried over from the control the catalogue split into layers."
+
 msgid "Carries the data, exposure unknown"
 msgstr "Carries the data, exposure unknown"
 
@@ -3892,12 +3908,6 @@ msgstr "Claims {from} to {to} of {total}"
 
 msgid "Claims per page"
 msgstr "Claims per page"
-
-msgid "Classical key exchange is refused, so every session uses the hybrid exchange."
-msgstr "Classical key exchange is refused, so every session uses the hybrid exchange."
-
-msgid "Classical key exchange only: every session recorded today becomes readable once a quantum computer breaks it."
-msgstr "Classical key exchange only: every session recorded today becomes readable once a quantum computer breaks it."
 
 msgid "Clear all"
 msgstr "Clear all"
@@ -4433,6 +4443,9 @@ msgstr "Country: {matchedCountry}"
 msgid "Country: no match (scenario: {organizationCountry})"
 msgstr "Country: no match (scenario: {organizationCountry})"
 
+msgid "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
+msgstr "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
+
 msgid "Counts as"
 msgstr "Counts as"
 
@@ -4876,6 +4889,9 @@ msgstr "Declared {when} by {author}"
 msgid "Declared {when} by a deleted user"
 msgstr "Declared {when} by a deleted user"
 
+msgid "Declared above its control"
+msgstr "Declared above its control"
+
 msgid "Declared assets per category"
 msgstr "Declared assets per category"
 
@@ -4884,6 +4900,9 @@ msgstr "Declared at no coverage"
 
 msgid "Declared by {author}"
 msgstr "Declared by {author}"
+
+msgid "Declared by {declaredBy}"
+msgstr "Declared by {declaredBy}"
 
 msgid "Declared by a deleted user"
 msgstr "Declared by a deleted user"
@@ -4905,6 +4924,12 @@ msgstr "Declared intent"
 
 msgid "declared Low"
 msgstr "declared Low"
+
+msgid "Declared on {declaredAt}"
+msgstr "Declared on {declaredAt}"
+
+msgid "Declared on {declaredAt} by {declaredBy}"
+msgstr "Declared on {declaredAt} by {declaredBy}"
 
 msgid "Declared posture"
 msgstr "Declared posture"
@@ -5442,6 +5467,9 @@ msgstr "Edit the cost"
 msgid "Edit the dependency rule"
 msgstr "Edit the dependency rule"
 
+msgid "Edit the layer {externalId}"
+msgstr "Edit the layer {externalId}"
+
 msgid "Edit the link with {name}"
 msgstr "Edit the link with {name}"
 
@@ -5476,6 +5504,9 @@ msgstr "EE"
 
 msgid "Effect"
 msgstr "Effect"
+
+msgid "Effect at this level"
+msgstr "Effect at this level"
 
 msgid "Effective Permissions"
 msgstr "Effective Permissions"
@@ -6338,9 +6369,6 @@ msgstr "Follow in Integrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 
-msgid "For every other outcome, a link that holds until a quantum computer can decrypt counts as a block, so Prevention lists it too."
-msgstr "For every other outcome, a link that holds until a quantum computer can decrypt counts as a block, so Prevention lists it too."
-
 msgid "Forever"
 msgstr "Forever"
 
@@ -6854,15 +6882,6 @@ msgstr "Human identity"
 msgid "Human-machine interface that operators use to run a process"
 msgstr "Human-machine interface that operators use to run a process"
 
-msgid "Hybrid enforced"
-msgstr "Hybrid enforced"
-
-msgid "Hybrid offered"
-msgstr "Hybrid offered"
-
-msgid "Hybrid offered, and exported backups protected"
-msgstr "Hybrid offered, and exported backups protected"
-
 msgid "hypervisor"
 msgstr "hypervisor"
 
@@ -7221,9 +7240,6 @@ msgstr "It reads as none whenever the boost separated nothing: no primary asset,
 msgid "It refuses connections until someone restarts it in OpenCTI, so nothing this connector does can take effect."
 msgstr "It refuses connections until someone restarts it in OpenCTI, so nothing this connector does can take effect."
 
-msgid "It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques."
-msgstr "It renders the data an attack takes unusable instead: the Renders unusable tab lists those techniques."
-
 msgid "It says how far the asset can be compromised, not what it is worth: neither the asset criticality nor the flaws' impact plays a part."
 msgstr "It says how far the asset can be compromised, not what it is worth: neither the asset criticality nor the flaws' impact plays a part."
 
@@ -7444,6 +7460,18 @@ msgstr "Later run"
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
 
+msgid "Layer"
+msgstr "Layer"
+
+msgid "Layer level updated successfully."
+msgstr "Layer level updated successfully."
+
+msgid "Layer of {controlName}"
+msgstr "Layer of {controlName}"
+
+msgid "Layers"
+msgstr "Layers"
+
 msgid "Leads to"
 msgstr "Leads to"
 
@@ -7488,6 +7516,9 @@ msgstr "Legal Entity Name"
 
 msgid "Less"
 msgstr "Less"
+
+msgid "Level"
+msgstr "Level"
 
 msgid "Levels"
 msgstr "Levels"
@@ -8903,6 +8934,9 @@ msgstr "No new notifications"
 msgid "No one found"
 msgstr "No one found"
 
+msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
+msgstr "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
+
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
 
@@ -9437,6 +9471,9 @@ msgstr "Not listed"
 msgid "Not matched:"
 msgstr "Not matched:"
 
+msgid "Not measured"
+msgstr "Not measured"
+
 msgid "Not monitored"
 msgstr "Not monitored"
 
@@ -9660,6 +9697,9 @@ msgstr "On {checkedOn}"
 msgid "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 msgstr "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 
+msgid "On the asset families: {families}."
+msgstr "On the asset families: {families}."
+
 msgid "On this asset"
 msgstr "On this asset"
 
@@ -9800,9 +9840,6 @@ msgstr "Open Parameters"
 msgid "Open prevention"
 msgstr "Open prevention"
 
-msgid "Open renders unusable"
-msgstr "Open renders unusable"
-
 msgid "Open risk scenarios"
 msgstr "Open risk scenarios"
 
@@ -9854,6 +9891,9 @@ msgstr "OpenAEV assets found"
 
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
+
+msgid "OpenAEV measurement"
+msgstr "OpenAEV measurement"
 
 msgid "OpenAEV posture"
 msgstr "OpenAEV posture"
@@ -10276,6 +10316,9 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "partly reached"
 
+msgid "Passed"
+msgstr "Passed"
+
 msgctxt "assets whose post-quantum TLS check passed"
 msgid "Passed"
 msgstr "Passed"
@@ -10497,6 +10540,9 @@ msgstr "Portable computer used by one person"
 
 msgid "possibly true (40)"
 msgstr "possibly true (40)"
+
+msgid "Post-quantum · {layerExternalId}"
+msgstr "Post-quantum · {layerExternalId}"
 
 msgid "Post-quantum TLS check"
 msgstr "Post-quantum TLS check"
@@ -13399,6 +13445,9 @@ msgstr "Test in OpenAEV, link unavailable"
 msgid "Test of {testedOn}"
 msgstr "Test of {testedOn}"
 
+msgid "Tested"
+msgstr "Tested"
+
 msgid "Tested assets"
 msgstr "Tested assets"
 
@@ -13516,9 +13565,6 @@ msgstr "The attack starts through the one initial access technique you choose."
 
 msgid "The attack starts through whichever initial access the threat actors use."
 msgstr "The attack starts through whichever initial access the threat actors use."
-
-msgid "The attack still takes the data, but what it takes stays unreadable for as long as the encryption holds. Harvest now, decrypt later weighs that duration against how long the data stays sensitive."
-msgstr "The attack still takes the data, but what it takes stays unreadable for as long as the encryption holds. Harvest now, decrypt later weighs that duration against how long the data stays sensitive."
 
 msgid "The attacker groups that target your sector and your country, and their techniques, drive the simulated attacks. Without a threat source, no scenario can be computed."
 msgstr "The attacker groups that target your sector and your country, and their techniques, drive the simulated attacks. Without a threat source, no scenario can be computed."
@@ -13760,9 +13806,6 @@ msgstr "The highest probability of a year's loss exceeding an amount the organis
 
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
-
-msgid "The hybrid exchange is accepted but classical is still allowed, so the sessions that fall back to it stay recordable."
-msgstr "The hybrid exchange is accepted but classical is still allowed, so the sessions that fall back to it stay recordable."
 
 msgid "The integration runs as an account the tenant already has."
 msgstr "The integration runs as an account the tenant already has."
@@ -14487,6 +14530,9 @@ msgstr "This job has been deleted or is no longer accessible."
 
 msgid "This job has never run."
 msgstr "This job has never run."
+
+msgid "This layer was never declared: say how much of its perimeter it covers, once. Only its level is asked afterwards."
+msgstr "This layer was never declared: say how much of its perimeter it covers, once. Only its level is asked afterwards."
 
 msgid "This Live Stream no longer exists in OpenCTI"
 msgstr "This Live Stream no longer exists in OpenCTI"
@@ -15245,9 +15291,6 @@ msgstr "Unreachable since {since} ({ago})."
 
 msgid "Unread"
 msgstr "Unread"
-
-msgid "Unreadable"
-msgstr "Unreadable"
 
 msgid "Unreadable answer"
 msgstr "Unreadable answer"

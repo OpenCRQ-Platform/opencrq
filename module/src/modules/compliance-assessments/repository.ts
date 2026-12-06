@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { defineRepository } from '../../registry';
+import { parentExternalIdSql } from '../controls/capability/layer-reading';
+import { controlLabel } from '../controls/capability/layers';
 import { orderByFolded } from '../../db/fold-text';
 import { complianceAssessmentAnswers, complianceAssessments } from './schema';
 
@@ -30,12 +32,14 @@ export const complianceAssessmentsRepository = defineRepository({
       capabilityId: views.controlCapabilities.id,
       externalId: views.controlCapabilities.externalId,
       name: views.controlCapabilities.name,
+      parentExternalId: parentExternalIdSql(views.controlCapabilities),
     })
       .from(views.complianceRequirementControls)
       .innerJoin(views.complianceFrameworkNodes, eq(views.complianceRequirementControls.requirementId, views.complianceFrameworkNodes.id))
       .innerJoin(views.controlCapabilities, eq(views.complianceRequirementControls.capabilityId, views.controlCapabilities.id))
       .where(eq(views.complianceFrameworkNodes.frameworkId, frameworkId))
-      .orderBy(asc(views.controlCapabilities.externalId)),
+      .orderBy(asc(views.controlCapabilities.externalId))
+      .then((rows) => rows.map(({ parentExternalId, ...row }) => ({ ...row, name: controlLabel({ name: row.name, parentExternalId }) }))),
 
   /** Every typed link of every bundled framework, with the key the framework is listed under as a source. */
   findAllControlLinks: ({ db, views }) =>

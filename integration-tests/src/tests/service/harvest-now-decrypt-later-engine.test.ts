@@ -203,7 +203,7 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     const linksOf = (controls: Awaited<ReturnType<typeof read>>, capabilityExternalId: string) =>
       controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.rendersUnusable ?? [];
     expect(linksOf(harvesting, 'TLS')).toContainEqual({ techniqueExternalId: 'T1040', duration: 'classical' });
-    expect(linksOf(harvesting, 'PQC')).toEqual(expect.arrayContaining([
+    expect(linksOf(harvesting, 'TLS-PQC')).toEqual(expect.arrayContaining([
       { techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' },
       { techniqueExternalId: 'T1557', duration: 'beyond_quantum_horizon' },
     ]));
@@ -213,13 +213,13 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
   it('should lower the likelihood as the post-quantum control widens its coverage or enforces the exchange', async () => {
     for (const framing of ['full_chain', 'access_assumed'] as const) {
       await setScenario({ framing });
-      await declare('PQC', 'L0', 'L0');
+      await declare('TLS-PQC', 'L0', 'L0');
       const absent = await run();
-      await declare('PQC', 'L1', 'L1');
+      await declare('TLS-PQC', 'L1', 'L1');
       const offeredOnFew = await run();
-      await declare('PQC', 'L1', 'L3');
+      await declare('TLS-PQC', 'L1', 'L3');
       const offeredOnAll = await run();
-      await declare('PQC', 'L3', 'L3');
+      await declare('TLS-PQC', 'L3', 'L3');
       const enforcedOnAll = await run();
 
       expect(offeredOnFew.vulnerability.mean).toBeLessThan(absent.vulnerability.mean);
@@ -232,7 +232,7 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
   it('should lower the likelihood by classical encryption only where the data stops being sensitive before the arrival', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
     await exposeCrownJewels();
-    await declare('PQC', 'L0', 'L0');
+    await declare('TLS-PQC', 'L0', 'L0');
     await declare('TLS', 'L0', 'L0');
     await declare('WIFI', 'L0', 'L0');
     await setLifetime(1);
@@ -252,9 +252,9 @@ describe('the post-quantum control on another outcome', () => {
     const ransomware = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
     const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId)).result;
 
-    await declarePosture(origin, 'PQC', 'L0', 'L0');
+    await declarePosture(origin, 'TLS-PQC', 'L0', 'L0');
     const without = await run();
-    await declarePosture(origin, 'PQC', 'L3', 'L3');
+    await declarePosture(origin, 'TLS-PQC', 'L3', 'L3');
     const enforced = await run();
 
     expect(enforced.ale).toEqual(without.ale);

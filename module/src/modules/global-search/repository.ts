@@ -84,7 +84,12 @@ export const globalSearchRepository = defineRepository({
   },
 
   findControlCapabilities: ({ db, views }, search: string, limit: number) =>
-    db.select({ id: views.controlCapabilities.id, name: views.controlCapabilities.name, externalId: views.controlCapabilities.externalId })
+    db.select({
+      id: views.controlCapabilities.id,
+      name: views.controlCapabilities.name,
+      externalId: views.controlCapabilities.externalId,
+      parentId: views.controlCapabilities.parentId,
+    })
       .from(views.controlCapabilities)
       .where(ilike(views.controlCapabilities.name, `%${escapeLikePattern(search)}%`))
       .orderBy(asc(views.controlCapabilities.position), asc(views.controlCapabilities.id))

@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { ASSESSMENT_AXES } from '@app/module/client';
 import type { AssessmentAxis, AssessmentMode } from '@app/module/client';
 import type { CapabilityEvent } from '../types/capability';
+import type { NamedRungs } from './named-rungs-utils';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthLabelOf } from '../ui/strength-label';
 
@@ -143,6 +144,9 @@ const sentenceOf = (event: EventSentenceFields, withValues: boolean, rungName: R
       ? t`Derivation sources updated.`
       : t`Re-attached to its sources.`;
   }
+  if (event.type === 'catalogue_split') {
+    return t`Carried over from the control the catalogue split into layers.`;
+  }
   if (event.type === 'assessment_cleared') {
     if (event.newStrength === null && event.newCoverage === null) {
       return t`Assessment cleared: no source feeds it any more.`;
@@ -155,9 +159,9 @@ const sentenceOf = (event: EventSentenceFields, withValues: boolean, rungName: R
 };
 
 /** The sentence an event of the assessment journal reads as, on the lifeline and as the title of its detail. */
-export const capabilityEventSentence = (event: EventSentenceFields, controlExternalId?: string | null): string =>
-  sentenceOf(event, true, strengthLabelOf(controlExternalId));
+export const capabilityEventSentence = (event: EventSentenceFields, named?: NamedRungs | null): string =>
+  sentenceOf(event, true, strengthLabelOf(named));
 
 /** The same sentence without the values, for a line that shows each axis's move beside it. */
-export const capabilityEventHeadline = (event: EventSentenceFields, controlExternalId?: string | null): string =>
-  sentenceOf(event, false, strengthLabelOf(controlExternalId));
+export const capabilityEventHeadline = (event: EventSentenceFields, named?: NamedRungs | null): string =>
+  sentenceOf(event, false, strengthLabelOf(named));

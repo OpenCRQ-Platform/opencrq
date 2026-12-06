@@ -7,6 +7,8 @@ import type { FindingCreationBucket, FindingTransitionBucket, PaceBandKey, TimeO
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, min, not, sql } from 'drizzle-orm';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
+import { parentExternalIdSql } from '../controls/capability/layer-reading';
+import { controlLabel } from '../controls/capability/layers';
 import { cisaListedSql } from '../cve/cisa-listing';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { familyRunsQuery } from '../crq-indicators/family-runs';
@@ -883,6 +885,7 @@ export const dashboardRepository = defineRepository({
         riskScenarioId: views.crqIndicatorRuns.riskScenarioId,
         controlId: views.crqControlWhatIfResults.controlId,
         controlName: views.controlCapabilities.name,
+        controlParentExternalId: parentExternalIdSql(views.controlCapabilities),
         controlExternalId: views.controlCapabilities.externalId,
         dimension: views.crqControlWhatIfResults.dimension,
         currentStrength: views.crqControlWhatIfResults.currentStrength,
@@ -894,6 +897,10 @@ export const dashboardRepository = defineRepository({
       .from(views.crqControlWhatIfResults)
       .innerJoin(views.crqIndicatorRuns, eq(views.crqControlWhatIfResults.runId, views.crqIndicatorRuns.id))
       .innerJoin(views.controlCapabilities, eq(views.crqControlWhatIfResults.controlId, views.controlCapabilities.id))
-      .where(inArray(views.crqControlWhatIfResults.runId, runIds));
+      .where(inArray(views.crqControlWhatIfResults.runId, runIds))
+      .then((rows) => rows.map(({ controlParentExternalId, ...row }) => ({
+        ...row,
+        controlName: controlLabel({ name: row.controlName, parentExternalId: controlParentExternalId }),
+      })));
   },
 });

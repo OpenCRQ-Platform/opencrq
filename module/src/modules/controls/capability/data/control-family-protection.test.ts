@@ -40,7 +40,7 @@ const FORBIDDEN_PAIRS: ReadonlyArray<readonly [string, AssetCategory]> = [
   ['KMS', 'network_device'],
 ];
 
-const PROTECTION_PAIR_COUNT = 172;
+const PROTECTION_PAIR_COUNT = 174;
 
 const externalIds = Object.keys(PROTECTION_BY_EXTERNAL_ID);
 const allEntries = Object.values(PROTECTION_BY_EXTERNAL_ID).flat();

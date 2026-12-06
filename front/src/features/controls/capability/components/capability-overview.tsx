@@ -11,12 +11,13 @@ import { useFunctionPostures } from '../hooks/use-function-postures';
 import { useLifelineGuide } from '../hooks/use-lifeline-guide';
 import { ControlTypeBadge } from '../ui/control-type-badge';
 import { deriveControlType } from '../utils/control-type';
+import { useControlLayers } from '../hooks/use-control-layers';
 import { CapabilityAssessmentEvidence } from './capability-assessment-evidence';
 import { CapabilityAssessmentSection } from './capability-assessment-section';
 import { CapabilityDrataEvidence } from './capability-drata-evidence';
 import { CapabilityFunctionSection } from './capability-function-section';
 import { CrosswalkSection } from './crosswalk-section';
-import { RendersUnusableSection } from './renders-unusable-section';
+import { CapabilityLayersSection } from './capability-layers-section';
 
 // The catalogue definition runs past two thousand characters and its closing sentences say where
 // the control stops applying, so it opens the page clamped rather than truncated for good.
@@ -24,13 +25,20 @@ const DEFINITION_LINE_CLAMP = 8;
 
 type LifelineSource = 'assessment' | 'prevent' | 'detect';
 
-export const CapabilityOverviewContent: FunctionComponent<{ capability: CapabilityDetail }> = ({ capability }) => {
+interface CapabilityOverviewContentProps {
+  capability: CapabilityDetail,
+  /** The layer whose drawer is open, from the page's address. */
+  openLayerId?: string,
+  onOpenLayer?: (layerId: string | undefined) => void,
+}
+
+export const CapabilityOverviewContent: FunctionComponent<CapabilityOverviewContentProps> = ({ capability, openLayerId, onOpenLayer }) => {
   const controlType = deriveControlType(capability.edges);
   const { postureOf, notDeployedOnScope } = useFunctionPostures(capability);
   const guideFor = useLifelineGuide<LifelineSource>();
   const preventionLink = linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'prevention' });
   const detectionLink = linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'detection' });
-  const rendersUnusableLink = linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'renders-unusable' });
+  const layers = useControlLayers(capability.layers);
 
   return (
     <div className="flex flex-col gap-y-4">
@@ -102,12 +110,12 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
             <Link {...detectionLink} className="text-filigran-brand-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open detection</Trans></Text></Link>
           )}
         />
-        {capability.rendersUnusable.length > 0 && (
-          <RendersUnusableSection
-            links={capability.rendersUnusable}
-            action={(
-              <Link {...rendersUnusableLink} className="text-filigran-brand-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open renders unusable</Trans></Text></Link>
-            )}
+        {layers.length > 0 && (
+          <CapabilityLayersSection
+            capability={capability}
+            layers={layers}
+            openLayerId={openLayerId}
+            onOpenLayer={(layerId) => onOpenLayer?.(layerId)}
           />
         )}
       </div>

@@ -32,7 +32,7 @@ const EVIDENCE_PAIR_COUNT = 69;
  * Controls the catalogue gained after the mapping was last judged. Absent is not judged empty: the
  * connector derives nothing for them until a regeneration judges them and this list empties.
  */
-const NOT_YET_JUDGED = ['PQC'];
+const NOT_YET_JUDGED = ['TLS-PQC', 'BKP-PQC'];
 
 const ATTESTED_LEVELS = ['L1', 'L2', 'L3'];
 
