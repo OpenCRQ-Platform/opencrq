@@ -408,7 +408,7 @@ describe('the decrypt-later step', () => {
   });
 
   it('counts the measured passes of a layer whose control is declared absent, and only them', () => {
-    const measured = { assets: 4, passed: 2, failed: 1 };
+    const measured = { assets: 4, passed: 2, failed: 1, reach: 1 };
     const overAbsent = run([{ ...layerOf(postQuantum, 'L1', 'L3', { strengthRung: 'L0', coverageBucket: 'L0' }), measured }]);
     const passesOnly = run([{ ...declared(postQuantum, 'L1', 'L0'), measured }]);
     expect(overAbsent.vulnerability.mean).toBeLessThan(run([]).vulnerability.mean);
@@ -484,8 +484,8 @@ describe('the decrypt-later step', () => {
   });
 
   it('prices fixing every failing asset of a measured control as a run with those assets passing', () => {
-    const failing = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 1, failed: 2 } }]);
-    const fixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 3, failed: 0 } }]);
+    const failing = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 1, failed: 2, reach: 1 } }]);
+    const fixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 3, failed: 0, reach: 1 } }]);
 
     expect(failing.failingFixValues).toHaveLength(1);
     const [lever] = failing.failingFixValues;
@@ -496,18 +496,18 @@ describe('the decrypt-later step', () => {
   });
 
   it('lifts a control declared absent to its first rung when the fix gives it its first passing asset', () => {
-    const failing = run([{ ...declared(postQuantum, 'L0', 'L0'), measured: { assets: 2, passed: 0, failed: 2 } }]);
-    const fixed = run([{ ...declared(postQuantum, 'L1', 'L0'), measured: { assets: 2, passed: 2, failed: 0 } }]);
+    const failing = run([{ ...declared(postQuantum, 'L0', 'L0'), measured: { assets: 2, passed: 0, failed: 2, reach: 1 } }]);
+    const fixed = run([{ ...declared(postQuantum, 'L1', 'L0'), measured: { assets: 2, passed: 2, failed: 0, reach: 1 } }]);
 
     expect(failing.failingFixValues[0].aleReduction.mean).toBeGreaterThan(0);
     expect(failing.failingFixValues[0].aleReduction.mean).toBeCloseTo(failing.ale.mean - fixed.ale.mean, 6);
   });
 
   it('prices a third party\'s failing endpoints in a lever of their own, out of the tenant\'s', () => {
-    const measured = { assets: 5, passed: 1, failed: 3, failedEndpoints: 2, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 2 }] };
+    const measured = { assets: 5, passed: 1, failed: 3, reach: 1, failedEndpoints: 2, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 2 }] };
     const failing = run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]);
-    const ownFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 2, failed: 2 } }]);
-    const thirdPartyFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 3, failed: 1 } }]);
+    const ownFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 2, failed: 2, reach: 1 } }]);
+    const thirdPartyFixed = run([{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 5, passed: 3, failed: 1, reach: 1 } }]);
 
     expect(failing.failingFixValues.map((value) => [value.thirdPartyId, value.failingAssets])).toEqual([[null, 1], ['third-party-a', 2]]);
     const [own, thirdParty] = failing.failingFixValues;
@@ -516,7 +516,7 @@ describe('the decrypt-later step', () => {
   });
 
   it('leaves the tenant no lever of its own when every failing asset is a third party\'s endpoint', () => {
-    const measured = { assets: 2, passed: 0, failed: 1, failedEndpoints: 1, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 1 }] };
+    const measured = { assets: 2, passed: 0, failed: 1, reach: 1, failedEndpoints: 1, failedByThirdParty: [{ thirdPartyId: 'third-party-a', failed: 1 }] };
     expect(run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]).failingFixValues.map((value) => value.thirdPartyId)).toEqual(['third-party-a']);
   });
 
@@ -536,7 +536,7 @@ describe('the decrypt-later step', () => {
   });
 
   it('prices enforcing the exchange of a measured control as a run at its top rung, the verdicts held', () => {
-    const measured = { assets: 4, passed: 1, failed: 2 };
+    const measured = { assets: 4, passed: 1, failed: 2, reach: 1 };
     const offered = run([{ ...declared(postQuantum, 'L1', 'L1'), measured }]);
     const enforced = run([{ ...declared(postQuantum, 'L3', 'L1'), measured }]);
 
@@ -550,11 +550,31 @@ describe('the decrypt-later step', () => {
 
   it('offers the top rung neither to a control no check measures nor to one declared absent', () => {
     expect(run([declared(postQuantum, 'L1', 'L1')]).topRungValues).toEqual([]);
-    expect(run([{ ...declared(postQuantum, 'L0', 'L1'), measured: { assets: 2, passed: 0, failed: 2 } }]).topRungValues).toEqual([]);
+    expect(run([{ ...declared(postQuantum, 'L0', 'L1'), measured: { assets: 2, passed: 0, failed: 2, reach: 1 } }]).topRungValues).toEqual([]);
+  });
+
+  it('counts a pass at the reach of its test, so every asset passing still leaves a harvest a share', () => {
+    const fullReach = run([{ ...declared(postQuantum, 'L3', 'L0'), measured: { assets: 4, passed: 4, failed: 0, reach: 1 } }]);
+    const tlsReach = run([{ ...declared(postQuantum, 'L3', 'L0'), measured: { assets: 4, passed: 4, failed: 0, reach: 0.8 } }]);
+    expect(tlsReach.vulnerability.mean).toBeGreaterThan(fullReach.vulnerability.mean);
+  });
+
+  it('returns the declared figures for a layer no test reached', () => {
+    const untested = run([{ ...declared(postQuantum, 'L1', 'L2'), measured: { assets: 4, passed: 0, failed: 0, reach: 0.8 } }]);
+    const declaredOnly = run([declared(postQuantum, 'L1', 'L2')]);
+    expect(untested.ale).toEqual(declaredOnly.ale);
+    expect(untested.vulnerability).toEqual(declaredOnly.vulnerability);
+  });
+
+  it('widens the likelihood\'s range as fewer of the carriers are tested', () => {
+    const spread = ({ vulnerability }: EngineRunResult) => vulnerability.p95 - vulnerability.p5;
+    const fewTested = run([{ ...declared(postQuantum, 'L3', 'L1'), measured: { assets: 10, passed: 2, failed: 0, reach: 0.8 } }]);
+    const mostTested = run([{ ...declared(postQuantum, 'L3', 'L1'), measured: { assets: 10, passed: 8, failed: 0, reach: 0.8 } }]);
+    expect(spread(fewTested)).toBeGreaterThan(spread(mostTested));
   });
 
   it('prices each shorter lifetime as a run with that lifetime, every control held', () => {
-    const controls = [{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 1, failed: 2 } }];
+    const controls = [{ ...declared(postQuantum, 'L1', 'L1'), measured: { assets: 4, passed: 1, failed: 2, reach: 1 } }];
     const current = run(controls, tenYears);
 
     expect(current.retentionValues.map((value) => value.lifetimeYears)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
