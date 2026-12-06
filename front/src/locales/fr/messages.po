@@ -247,10 +247,6 @@ msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'ac
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
-#. placeholder {0}: control.measured.failingAssets
-msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
-msgstr "{0, plural, one {Corriger # actif en échec} other {Corriger # actifs en échec}}"
-
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {Fixing the failing asset: {total}. Every row is a misconfiguration of that one asset, which one fix covers.} other {Fixing all # failing assets: {total}. Each fix is about 1/# of that, and the shares do not add up exactly.}}"
 msgstr "{0, plural, one {Corriger l’actif en échec : {total}. Chaque ligne est une mauvaise configuration de ce seul actif, qu’une seule correction couvre.} other {Corriger les # actifs en échec : {total}. Chaque correction en vaut environ 1/#, et les parts ne s’additionnent pas exactement.}}"
@@ -4545,9 +4541,6 @@ msgstr "Couverte · confirmée par les tests"
 msgid "Covered · lowered by the tests"
 msgstr "Couverte · abaissée par les tests"
 
-msgid "Covered by controls"
-msgstr "Couverts par des contrôles"
-
 msgid "Create"
 msgstr "Créer"
 
@@ -5838,9 +5831,6 @@ msgstr "Tous les jours à {time} ({timeZone})"
 msgid "Every error this run recorded, one row per failed attempt."
 msgstr "Toutes les erreurs enregistrées par cette exécution, une ligne par tentative échouée."
 
-msgid "Every finding in this scenario's blast radius is set aside or no longer reported."
-msgstr "Tous les findings dans le rayon d'impact de ce scénario sont mis de côté ou ne sont plus signalés."
-
 msgid "Every finding is low, and the breadth is not enough to leave the band."
 msgstr "Tous les findings sont faibles, et la largeur ne suffit pas à en sortir."
 
@@ -6309,9 +6299,6 @@ msgstr "Backlog des findings, triage et parc exposé"
 
 msgid "Findings could not be loaded"
 msgstr "Impossible de charger les findings"
-
-msgid "Findings could not be loaded, so this is not a clean scenario."
-msgstr "Les findings n'ont pas pu être chargés : ce scénario n'est pas pour autant sans finding."
 
 msgid "Findings created"
 msgstr "Findings créés"
@@ -7372,9 +7359,6 @@ msgstr "KEV / EPSS"
 msgid "KEV catalogue"
 msgstr "Catalogue KEV"
 
-msgid "KEV: {kev}"
-msgstr "KEV : {kev}"
-
 msgid "Key below the transition floor"
 msgstr "Clé sous le seuil de transition"
 
@@ -8342,9 +8326,6 @@ msgstr "Part maximale retirée par une détection"
 msgid "Most active threats"
 msgstr "Menaces les plus actives"
 
-msgid "Most Active Threats"
-msgstr "Menaces les plus actives"
-
 msgid "Most Likely"
 msgstr "Plus Probable"
 
@@ -9085,14 +9066,8 @@ msgstr "Aucune valeur sur les 12 derniers mois."
 msgid "No reference has been ingested for this CVE."
 msgstr "Aucune référence n'a été ingérée pour cette CVE."
 
-msgid "No relevant threat has a dated activity yet."
-msgstr "Aucune menace pertinente n'a encore d'activité datée."
-
 msgid "No relevant threats found"
 msgstr "Aucune menace pertinente trouvée"
-
-msgid "No relevant threats identified yet."
-msgstr "Aucune menace pertinente identifiée pour le moment."
 
 msgid "No report you may read in OpenCTI names this organization."
 msgstr "Aucun rapport que vous pouvez lire dans OpenCTI ne cite cette organisation."
@@ -9412,9 +9387,6 @@ msgstr "rien de publié"
 
 msgid "None recorded"
 msgstr "Aucune enregistrée"
-
-msgid "None: {none}"
-msgstr "Aucune : {none}"
 
 msgid "None."
 msgstr "Aucune."
@@ -11823,9 +11795,6 @@ msgstr "Lancer CRQ"
 msgid "Run date"
 msgstr "Date de simulation"
 
-msgid "Run date: {runDate}"
-msgstr "Date de simulation : {runDate}"
-
 msgid "Run history could not be loaded, so this curve is incomplete."
 msgstr "L'historique des simulations n'a pas pu être chargé, cette courbe est donc incomplète."
 
@@ -11911,6 +11880,10 @@ msgstr "Variable d'échelle"
 
 msgid "Scenario"
 msgstr "Scénario"
+
+msgctxt "overview card title"
+msgid "Scenario"
+msgstr "Le scénario"
 
 msgid "Scenario Configuration"
 msgstr "Configuration du scénario"
@@ -13411,9 +13384,6 @@ msgid "Technique chokepoint"
 msgstr "Point de passage technique"
 
 msgid "Technique coverage"
-msgstr "Couverture des techniques"
-
-msgid "Technique Coverage"
 msgstr "Couverture des techniques"
 
 msgid "Technique linked successfully."
@@ -15166,12 +15136,6 @@ msgstr "Tolérance"
 msgid "Too many to draw"
 msgstr "Trop nombreux pour être dessinés"
 
-msgid "Top Controls to Improve"
-msgstr "Principaux contrôles à améliorer"
-
-msgid "Top Findings"
-msgstr "Principaux findings"
-
 msgid "Top matching threats"
 msgstr "Menaces les plus correspondantes"
 
@@ -15195,9 +15159,6 @@ msgstr "Total <0>{total}</0>"
 
 msgid "Total number of operations"
 msgstr "Nombre total d'opérations"
-
-msgid "Total techniques"
-msgstr "Total de techniques"
 
 msgid "trace"
 msgstr "trace"
@@ -15328,9 +15289,6 @@ msgstr "Inchangé"
 
 msgid "Unclassified actor"
 msgstr "Acteur non classé"
-
-msgid "Uncovered"
-msgstr "Non couvertes"
 
 msgid "Undo a merge into “{name}”"
 msgstr "Annuler une fusion dans « {name} »"
@@ -15646,14 +15604,8 @@ msgstr "Voir les événements"
 msgid "View filter"
 msgstr "Voir le filtre"
 
-msgid "View findings"
-msgstr "Voir les findings"
-
 msgid "View profile"
 msgstr "Voir le profil"
-
-msgid "View the misconfigurations to fix first"
-msgstr "Voir les mauvaises configurations à corriger en priorité"
 
 msgid "Virtual machine"
 msgstr "Machine virtuelle"
