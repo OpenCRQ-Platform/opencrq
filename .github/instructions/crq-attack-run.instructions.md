@@ -167,17 +167,17 @@ function, `renders_unusable`: the attack takes the data, which stays unreadable 
 `unusableDuration`. An attacker who uses the data at once is stopped by any encryption, so every
 reader but the harvest run takes an edge through `readEdgeFunction` (`controls/capability/edge-reading.ts`,
 and its SQL twins in the repositories): a `classical` one reads as the `prevent` edge the catalogue
-recorded before it had the effect (TLS and WIFI on sniffing and interposition), and a
+recorded before it had the effect (DIT and WIFI on sniffing and interposition, DAR on a stored copy taken without its key), and a
 `beyond_quantum_horizon` one, a post-quantum layer's, is read by nobody, the run, the reach of
 `CATALOGUE_CONTESTED_FAMILIES`, the technique screens and the finding score alike: a post-quantum
 layer lowers no other outcome. Its control's Prevention lists it with a badge, and a tenant cannot
 remove it (`isTechniqueInCatalogue` finds no read edge to remove). Encrypted Data Exfiltration records the data whether encryption leaves
 it readable or not, so its capture reads no renders-unusable edge (`findAttackRunControlInputs` with
-`rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): TLS and WIFI on T1040 and T1557 block
+`rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): DIT and WIFI on T1040 and T1557, DAR on T1530, block
 nothing there. The same read hands each control its renders-unusable edges on the repertoire's
 techniques with their duration (`rendersUnusable`), which only the decrypt-later step reads (section 4);
 a tenant's removal of a classical edge, shown everywhere else as a block, removes it there too. A
-`prevent` edge the catalogue records beside them stays a block: TLS's on T1557 is the parent fold of
+`prevent` edge the catalogue records beside them stays a block: DIT's on T1557 is the parent fold of
 its T1557.001 block, relay prevented by signing, which is no encryption link.
 
 **The obstacles** are derived, not written down: the walk table (`attack-walk.ts`) is walked from
@@ -654,14 +654,17 @@ and baskets are priced; a what-if on it replays every obstacle from the baseline
 of its techniques. No knockout applies: sabotage on the estate does not undo an encryption already
 recorded.
 
-**The post-quantum key exchange is a layer of TLS.** A layer is a catalogue row with a parent control
-(`control_capabilities.parent_id`, one level only, `isLayer` in `controls/capability/layers.ts`). It
-keeps its own edges, rung labels, assessment, scope overrides and measured coverage, so the run reads
-it as any control, keyed by its own row and external id: `TLS-PQC` (layer of `TLS`, the row of the
-former `PQC` control) carries the traffic links, `BKP-PQC` (layer of `BKP`) the backup links (T1530,
-T1537, T1567), each at its own posture. Lists and counts of controls leave layers out; every screen
-naming one beside other controls labels it with its control (`controlLabel`, "TLS · Post-Quantum Key
-Exchange").
+**Encryption is two controls, each with its post-quantum layer.** A layer is a catalogue row with a
+parent control (`control_capabilities.parent_id`, one level only, `isLayer` in
+`controls/capability/layers.ts`). It keeps its own edges, rung labels, assessment, scope overrides and
+measured coverage, so the run reads it as any control, keyed by its own row and external id:
+`DIT-PQC` (layer of `DIT`, data in transit encryption) carries the traffic links, `DAR-PQC` (layer of
+`DAR`, data at rest encryption) the links of a stored copy taken without its key (T1530, T1537 and
+T1578 on storage, databases and compute, T1567 on exported backups), each at its own posture. `DAR`
+itself renders that copy unusable for a classical duration on T1530, T1537 and T1578, and keeps its
+blocks where the attacker acts on the live system, which decrypts for him. Lists and counts of
+controls leave layers out; every screen naming one beside other controls labels it with its control
+(`controlLabel`, "DIT · Post-Quantum Key Exchange").
 
 **A layer reads within its control.** A layer is a part of its control's device, not a device of its
 own, so three rules tie it to its control. They read `parent_id` alone, never a layer's id:
@@ -692,11 +695,11 @@ whether or not the run reads the control.
 A run whose controls carry no `parent` reads exactly as before, the same inputs, draws and figures, so
 an outcome where no layer plays never moves with these rules.
 
-With the levels of `TLS-PQC` (`Hybrid offered, classical fallback accepted` at `L1`, `classical
+With the levels of `DIT-PQC` (`Hybrid offered, classical fallback accepted` at `L1`, `classical
 fallback limited to listed legacy clients` at `L2`, `Hybrid enforced` at `L3`, named by its rung
 labels) and its measured coverage, raising either lowers a harvest's likelihood in every world, up to
-the coverage `TLS` declares. A classical edge lowers it only in worlds that already price no loss, so a
-lever on `TLS` never moves the ALE, while the declaration of `TLS` does, through the cap of its layer.
+the coverage `DIT` declares. A classical edge lowers it only in worlds that already price no loss, so a
+lever on `DIT` never moves the ALE, while the declaration of `DIT` does, through the cap of its layer.
 
 **The loss of a harvest is all or nothing per world.** The run hands the engine `decryptLater`: the
 harvest year, the UTC year of the run, and the scenario's sensitivity lifetime, the longest of its
@@ -821,7 +824,7 @@ comes back at the declared posture.
 **A misconfiguration counts against a control through a rule.** A `misconfiguration` measurement
 rule (`control-points` module) says that one kind a source reports (`tls-pqc` today) counts against
 one control or layer; every tenant gets five enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`): no
-hybrid key exchange against `TLS-PQC`, legacy protocol and no TLS 1.3 against `TLS`, CA on P-256 and
+hybrid key exchange against `DIT-PQC`, legacy protocol and no TLS 1.3 against `DIT`, CA on P-256 and
 key below the transition floor against `PKI`. A failed handshake has none and reads as untested, as a
 port not checked does, and a kind no rule names moves no figure. For the measured layer the rules
 decide the verdict at sync (`tlsPqcVerdictOf`): failed on a counted kind, so a rule change reaches the
@@ -835,7 +838,7 @@ own result also speaks (`auditedEfficacy`). It enters the input fingerprint; wit
 product reads the declaration to the bit.
 
 **A measured control reads its coverage on the scenario's own assets.** For the post-quantum key
-exchange layer (`TLS-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
+exchange layer (`DIT-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
 assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its latest
 non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
@@ -905,7 +908,17 @@ Every failing asset has the same share, so the value of the
 data the asset carries breaks the tie, for the order only (`carriedDataValueOf`): the highest
 confidentiality need of the primary assets it transmits or stores, then their longest sensitivity
 lifetime (none reading as forever), then the harvest scenarios it counts in. Beside them it lists the
-third parties to ask, each with its failing endpoints and its "ask the third party" lever.
+third parties to ask, each with its failing endpoints and its "ask the third party" lever. The
+scenario's overview counts them.
+
+The Findings tab of a scenario reads them otherwise. Its findings list holds the misconfiguration
+findings on the assets the scenario reaches beside the CVE findings, unscored, each with the third
+parties operating its asset (`riskScenarios.listFindingsForRiskScenario`). Its "By fix" view ranks
+every fix by gain in one table (`riskScenarios.listFixesForRiskScenario`): the CVEs of the risk scope,
+and per measured control the tenant's failing carriers and each third party's failing endpoints, with
+the "fix every failing asset" or "ask the third party" lever (`crqIndicators.getScenarioFixLevers`).
+The levers, a handful, are placed among the CVEs a page reads without reading every CVE
+(`pageOfFixes`). The gains are separate what-ifs and never add up.
 
 **A shorter retention is read off the baseline, with no evaluation.** A world that a shorter lifetime
 still prices reads decrypted while sensitive under the run's lifetime too, and the decrypt-later step

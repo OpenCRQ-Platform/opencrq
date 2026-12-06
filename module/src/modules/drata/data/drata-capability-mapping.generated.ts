@@ -53,8 +53,18 @@ export const DRATA_DCF_CAPABILITY_EVIDENCE = {
   'CPS': [],
   'CWPP': [],
   'DAM': [],
+  'DAR': [
+    { code: 'DCF-52', levels: ['L1'], reach: 'slice' },
+    { code: 'DCF-54', levels: ['L1'], reach: 'org_wide' },
+    { code: 'DCF-98', levels: ['L1'], reach: 'slice' },
+    { code: 'DCF-149', levels: ['L1'], reach: 'slice' },
+    { code: 'DCF-265', levels: ['L1'], reach: 'org_wide' },
+  ],
   'DDOS': [],
   'DECEP': [],
+  'DIT': [
+    { code: 'DCF-55', levels: ['L2'], reach: 'org_wide' },
+  ],
   'DLP': [
     { code: 'DCF-150', levels: ['L1'], reach: 'slice' },
   ],
@@ -96,13 +106,6 @@ export const DRATA_DCF_CAPABILITY_EVIDENCE = {
     { code: 'DCF-83', levels: ['L1'], reach: 'slice' },
     { code: 'DCF-84', levels: ['L1'], reach: 'slice' },
     { code: 'DCF-86', levels: ['L1'], reach: 'slice' },
-  ],
-  'KMS': [
-    { code: 'DCF-52', levels: ['L1'], reach: 'slice' },
-    { code: 'DCF-54', levels: ['L1'], reach: 'org_wide' },
-    { code: 'DCF-98', levels: ['L1'], reach: 'slice' },
-    { code: 'DCF-149', levels: ['L1'], reach: 'slice' },
-    { code: 'DCF-265', levels: ['L1'], reach: 'org_wide' },
   ],
   'MDR': [],
   'MSEG': [],
@@ -162,9 +165,6 @@ export const DRATA_DCF_CAPABILITY_EVIDENCE = {
   'SSPM': [],
   'SWG': [
     { code: 'DCF-780', levels: ['L1'] },
-  ],
-  'TLS': [
-    { code: 'DCF-55', levels: ['L2'], reach: 'org_wide' },
   ],
   'UEM': [
     { code: 'DCF-574', levels: ['L1'], reach: 'org_wide' },

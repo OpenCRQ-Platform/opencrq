@@ -19,22 +19,6 @@ export interface SharedLever {
 
 export const leverOfShare = (share: FixShare): SharedLever => ({ failingAssets: share.failingAssets, mean: share.mean * share.failingAssets });
 
-/**
- * The lever every share of a list divides, so a list can name it once; null when two shares divide
- * different levers, or none is priced. Two shares of one lever differ only by rounding.
- */
-export const commonLeverOf = (shares: ReadonlyArray<FixShare & { controlName: string | null }>): SharedLever | null => {
-  const [first, ...rest] = shares;
-  if (first === undefined) {
-    return null;
-  }
-  const lever = leverOfShare(first);
-  const sameLever = rest.every((share) => share.controlName === first.controlName
-    && share.failingAssets === first.failingAssets
-    && Math.abs(leverOfShare(share).mean - lever.mean) <= Math.max(1, Math.abs(lever.mean) * 1e-9));
-  return sameLever ? lever : null;
-};
-
 export interface RetentionWhatIfInput {
   lifetimeYears: number | null,
   aleMean: number | null,
@@ -74,22 +58,4 @@ export const retentionReading = (whatIf: RetentionWhatIfInput, enteredYears: num
     return { state: 'not-computed' };
   }
   return { state: 'amount', mean: level.mean, p10: level.p10, p90: level.p90, riskLeft: Math.max(0, whatIf.aleMean - level.mean) };
-};
-
-export interface CarrierMisconfigurationCounts {
-  misconfigurations: number,
-  thirdParties: number,
-}
-
-/**
- * What a harvest now, decrypt later scenario lists to fix first on the assets carrying its data, which
- * its vulnerability findings do not count; null for a scenario of another outcome, or with nothing to fix.
- */
-export const carrierMisconfigurationCounts = (
-  priority: { findings: ReadonlyArray<unknown>, thirdParties: ReadonlyArray<unknown> } | null | undefined,
-): CarrierMisconfigurationCounts | null => {
-  if (priority == null || (priority.findings.length === 0 && priority.thirdParties.length === 0)) {
-    return null;
-  }
-  return { misconfigurations: priority.findings.length, thirdParties: priority.thirdParties.length };
 };

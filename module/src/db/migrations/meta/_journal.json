@@ -279,6 +279,13 @@
       "when": 1796575485747,
       "tag": "0039_run_sensitivity_lifetime",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796576559140,
+      "tag": "0040_encryption_controls",
+      "breakpoints": true
     }
   ],
   "version": "7",
