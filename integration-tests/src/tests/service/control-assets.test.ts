@@ -206,6 +206,19 @@ describe('the assets a control covers', () => {
       expect(reread.misconfigurationKinds).toEqual(['legacy_protocol', 'no_hybrid_key_exchange']);
     });
 
+    it('keeps, for a scope with a closed estate, only the assets it maps and its scenarios\' carriers', async () => {
+      await scoped().organizations.updateOrganization(organizationId, { estateMode: 'closed', mapping: { added: [portal, untestedCarrier], removed: [] } });
+      const { assets } = await assetsOf(adminOrigin, ditId, organizationId);
+      expect(assets.map((asset) => asset.name)).toEqual(['portal', 'vault']);
+      const other = uuidv7();
+      await scoped().organizations.createOrganizations([{ id: other, name: 'Another scope' }]);
+      expect((await assetsOf(adminOrigin, ditId, other)).assets.map((asset) => asset.name)).toEqual(['portal', 'archive', 'gateway']);
+    });
+
+    it('answers null for a scope that does not exist', async () => {
+      expect(await scoped().crqIndicators.getControlAssets(ditId, uuidv7())).toBeNull();
+    });
+
     it('shows another tenant none of these assets', async () => {
       const other = await createTenantWithAdmin(services);
       const { assets } = await assetsOf(other.origin);

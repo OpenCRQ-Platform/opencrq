@@ -2,6 +2,8 @@ import type { AssetCategory, MisconfigurationCheck, MisconfigurationKind } from 
 import type { CheckVerdict, CheckVerdictSource } from '../openaev-connector/schema';
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type { ControlAssetVerdict } from './control-asset-verdicts';
+import type { TestResultValidity } from '../crq-indicator-settings/test-result-validity';
+import { isWithinValidity } from '../crq-indicator-settings/test-result-validity';
 import { CONTROL_ASSET_VERDICTS } from './control-asset-verdicts';
 import { protectedFamilies } from './misconfigured-controls';
 
@@ -49,16 +51,6 @@ export interface ControlAsset {
   openaevEndpoint: { assetId: string, openaevTenantId: string } | null,
 }
 
-const DAY_MS = 86_400_000;
-
-/** The tenant's test result validity, in days; null keeps a verdict of any age. */
-export interface TestResultValidity {
-  measuredValidityDays: number | null,
-}
-
-const isFresh = (checkedAt: Date, validity: TestResultValidity, now: Date): boolean =>
-  validity.measuredValidityDays === null || (now.getTime() - checkedAt.getTime()) / DAY_MS <= validity.measuredValidityDays;
-
 const latestFirst = (one: ControlAssetTest, other: ControlAssetTest): number => other.checkedAt.getTime() - one.checkedAt.getTime();
 
 const latestOf = <Test extends ControlAssetTest>(tests: ReadonlyArray<Test>): Test | undefined => [...tests].sort(latestFirst).at(0);
@@ -74,7 +66,7 @@ export const controlAssetVerdictOf = <Test extends ControlAssetTest>(
   validity: TestResultValidity,
   now: Date,
 ): { verdict: ControlAssetVerdict, test: Test | null } => {
-  const fresh = counted.filter((test) => isFresh(test.checkedAt, validity, now));
+  const fresh = counted.filter((test) => isWithinValidity(test.checkedAt, validity, now));
   const failed = latestOf(fresh.filter((test) => test.verdict === 'failed'));
   if (failed !== undefined) {
     return { verdict: 'failed', test: failed };

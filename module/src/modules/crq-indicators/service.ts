@@ -49,6 +49,7 @@ import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../ris
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
+import { OPEN_ESTATE } from '../organizations/estate-filter';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { ATTACK_OUTCOMES, attackOutcomesService, borrowedFrequencyOf, frequencyCatalogOutcomeId, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
@@ -1986,14 +1987,20 @@ export const crqIndicatorsService = defineService(
   /**
    * Every asset a control's measure covers, through the measured layers of the control and the
    * control itself: those its control points and one-off tests reached, and the assets carrying the
-   * data of a harvest now, decrypt later scenario, of one scope when `organizationId` is given. Each
+   * data of a harvest now, decrypt later scenario whose harvest techniques the control or a layer
+   * acts on. Given `organizationId`, only the assets of that scope's estate and its scenarios. Each
    * comes with its verdict, the test behind it, the misconfigurations counted against the control or
-   * its layers, and the scenarios whose data it carries. Null for a control the caller cannot read;
-   * `measured` is false and the list empty for a control no injector reads.
+   * its layers, and the scenarios whose data it carries. Null for a control or a scope the caller
+   * cannot read; `measured` is false and the list empty for a control no injector reads.
    */
-  getControlAssets: async ({ repo, deps }, capabilityId: string, organizationId: string | null): Promise<ControlAssets | null> => {
+  getControlAssets: async ({ repo, deps, eventOrigin }, capabilityId: string, organizationId: string | null): Promise<ControlAssets | null> => {
+    const tenantId = requireTenantId(eventOrigin);
     const members = await repo.findControlAndLayers(capabilityId);
     if (members.length === 0) {
+      return null;
+    }
+    const estate = organizationId === null ? OPEN_ESTATE : await deps.organizations.resolveEstate(organizationId);
+    if (estate === undefined) {
       return null;
     }
     const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
@@ -2005,11 +2012,15 @@ export const crqIndicatorsService = defineService(
     if (readings.length === 0) {
       return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
     }
-    const [tests, carriers, rules] = await Promise.all([
-      Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading))),
-      repo.findHarvestScenarioCarriers(organizationId),
+    const [tests, allCarriers, actedOn, rules] = await Promise.all([
+      Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate))),
+      repo.findHarvestScenarioCarriers(organizationId, estate),
+      repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
       repo.findMisconfigurationRuleTargets(),
     ]);
+    const actedOnTechniques = new Set(actedOn);
+    const carriers = allCarriers.filter((carrier) =>
+      harvestTechniquesOfOutcome(outcomeCatalogId(tenantId, carrier.attackOutcomeId)).some((technique) => actedOnTechniques.has(technique)));
     const assetIds = [...new Set([
       ...tests.flatMap(({ latest }) => latest.map((test) => test.supportingAssetId)),
       ...carriers.map((carrier) => carrier.supportingAssetId),
