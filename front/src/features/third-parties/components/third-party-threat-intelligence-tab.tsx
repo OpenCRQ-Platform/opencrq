@@ -9,7 +9,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ThirdParty, ThirdPartyReport, ThirdPartyTargetingThreat } from './third-party-types';
-import { SectionCard } from '../../../components/shared';
+import { CutText, SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
@@ -39,7 +39,16 @@ const threatTypeLabel = (type: string | null): string | null => {
   return type === 'malware' ? t`Malware` : type;
 };
 
-const DateCell: FunctionComponent<{ at: string | null }> = ({ at }) => (at === null ? <EmptyValue /> : <>{formatDate(at)}</>);
+/**
+ * The two tables are laid out fixed (`DataPageLayout` `fixedColumnWidths`), their widths adding up
+ * to the card at a 1080 px screen (796 px), so they never scroll sideways (Design standards s.3).
+ */
+const THREAT_COLUMN_SIZES = { threat: 220, type: 130, startAt: 120, author: 186, source: 140 } as const;
+const REPORT_COLUMN_SIZES = { title: 236, publishedAt: 134, author: 136, citedThreats: 150, source: 140 } as const;
+
+const NameCell: FunctionComponent<{ value: string | null }> = ({ value }) => (value === null ? <EmptyValue /> : <CutText value={value} />);
+
+const DateCell:FunctionComponent<{ at: string | null }> = ({ at }) => (at === null ? <EmptyValue /> : <>{formatDate(at)}</>);
 
 const OrganizationCard: FunctionComponent<{ thirdParty: ThirdParty, stixId: string, openctiUrl: string | null }> = ({ thirdParty, stixId, openctiUrl }) => {
   const href = buildOpenCtiObjectLink(openctiUrl, stixId);
@@ -88,23 +97,23 @@ const TargetingThreatsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl
       accessorFn: (row) => row.threatName ?? undefined,
       sortUndefined: 'last',
       header: t`Threat`,
-      size: 240,
-      cell: ({ row }): ReactElement => (row.original.threatName === null ? <EmptyValue /> : <>{row.original.threatName}</>),
+      size: THREAT_COLUMN_SIZES.threat,
+      cell: ({ row }): ReactElement => <NameCell value={row.original.threatName} />,
     },
     {
       id: 'type',
       accessorFn: (row) => threatTypeLabel(row.threatType) ?? undefined,
       sortUndefined: 'last',
       header: t`Type`,
-      size: 160,
-      cell: ({ row }): ReactElement => <>{threatTypeLabel(row.original.threatType) ?? <EmptyValue />}</>,
+      size: THREAT_COLUMN_SIZES.type,
+      cell: ({ row }): ReactElement => <NameCell value={threatTypeLabel(row.original.threatType)} />,
     },
     {
       id: 'startAt',
       accessorFn: (row) => row.startAt ?? undefined,
       sortUndefined: 'last',
       header: t`Since`,
-      size: 140,
+      size: THREAT_COLUMN_SIZES.startAt,
       cell: ({ row }): ReactElement => <DateCell at={row.original.startAt} />,
     },
     {
@@ -112,13 +121,13 @@ const TargetingThreatsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl
       accessorFn: (row) => row.authorName ?? undefined,
       sortUndefined: 'last',
       header: t`Author`,
-      size: 200,
-      cell: ({ row }): ReactElement => (row.original.authorName === null ? <EmptyValue /> : <>{row.original.authorName}</>),
+      size: THREAT_COLUMN_SIZES.author,
+      cell: ({ row }): ReactElement => <NameCell value={row.original.authorName} />,
     },
     {
       id: 'source',
       header: t`Source`,
-      size: 150,
+      size: THREAT_COLUMN_SIZES.source,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
         <SourceLink source={OPENCTI} href={buildOpenCtiObjectLink(openctiUrl, row.original.relationshipStixId)} label={t`Relationship`} />
@@ -128,24 +137,27 @@ const TargetingThreatsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl
 
   return (
     <SectionCard title={t`Threats that target it`} titleVariant="inside" titleAdornment={<HiddenThreatsHint />}>
-      <DataPageLayout
-        data={(data ?? []).map((threat) => ({ ...threat, id: threat.relationshipStixId }))}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="thirdPartyTargetingThreats"
-        initialSorting={[{ id: 'startAt', desc: true }]}
-        hidePagination
-        onClickRow={({ original: { threatId } }) => {
-          if (threatId !== null) {
-            void navigate({ to: '/$tenantId/{-$organizationId}/threat-center/threats/$threatId', params: (prev) => ({ ...prev, tenantId: prev.tenantId ?? '', threatId }) });
-          }
-        }}
-        emptyState={(
-          <Text variant="content-base" className="text-default-secondary">
-            <Trans>The threat intelligence names no threat that targets this organization.</Trans>
-          </Text>
-        )}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={(data ?? []).map((threat) => ({ ...threat, id: threat.relationshipStixId }))}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="thirdPartyTargetingThreats"
+          initialSorting={[{ id: 'startAt', desc: true }]}
+          hidePagination
+          fixedColumnWidths
+          onClickRow={({ original: { threatId } }) => {
+            if (threatId !== null) {
+              void navigate({ to: '/$tenantId/{-$organizationId}/threat-center/threats/$threatId', params: (prev) => ({ ...prev, tenantId: prev.tenantId ?? '', threatId }) });
+            }
+          }}
+          emptyState={(
+            <Text variant="content-base" className="text-default-secondary">
+              <Trans>The threat intelligence names no threat that targets this organization.</Trans>
+            </Text>
+          )}
+        />
+      </TooltipHintProvider>
     </SectionCard>
   );
 };
@@ -169,13 +181,19 @@ const ReportsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl: string 
   const trpc = useTRPC();
   const { data, isLoading, isError } = useQuery(trpc.thirdParties.getThirdPartyReports.queryOptions({ thirdPartyId }));
   const columns: Array<ColumnDefWithOptionsHeader<ReportRow, unknown>> = [
-    { id: 'title', accessorKey: 'title', header: t`Report`, size: 320 },
+    {
+      id: 'title',
+      accessorKey: 'title',
+      header: t`Report`,
+      size: REPORT_COLUMN_SIZES.title,
+      cell: ({ row }): ReactElement => <CutText value={row.original.title} />,
+    },
     {
       id: 'publishedAt',
       accessorFn: (row) => row.publishedAt ?? undefined,
       sortUndefined: 'last',
       header: t`Published on`,
-      size: 140,
+      size: REPORT_COLUMN_SIZES.publishedAt,
       cell: ({ row }): ReactElement => <DateCell at={row.original.publishedAt} />,
     },
     {
@@ -183,22 +201,22 @@ const ReportsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl: string 
       accessorFn: (row) => row.authorName ?? undefined,
       sortUndefined: 'last',
       header: t`Author`,
-      size: 200,
-      cell: ({ row }): ReactElement => (row.original.authorName === null ? <EmptyValue /> : <>{row.original.authorName}</>),
+      size: REPORT_COLUMN_SIZES.author,
+      cell: ({ row }): ReactElement => <NameCell value={row.original.authorName} />,
     },
     {
       id: 'citedThreats',
       header: t`Cited threats`,
-      size: 240,
+      size: REPORT_COLUMN_SIZES.citedThreats,
       enableSorting: false,
-      cell: ({ row }): ReactElement => (row.original.citedThreats.length === 0
-        ? <EmptyValue />
-        : <>{row.original.citedThreats.map((threat) => threat.name).join(', ')}</>),
+      cell: ({ row }): ReactElement => (
+        <NameCell value={row.original.citedThreats.length === 0 ? null : row.original.citedThreats.map((threat) => threat.name).join(', ')} />
+      ),
     },
     {
       id: 'source',
       header: t`Source`,
-      size: 150,
+      size: REPORT_COLUMN_SIZES.source,
       enableSorting: false,
       cell: ({ row }): ReactElement => <SourceLink source={OPENCTI} href={buildOpenCtiObjectLink(openctiUrl, row.original.stixId)} label={t`Report`} />,
     },
@@ -211,19 +229,22 @@ const ReportsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl: string 
         : (
           <>
             {data?.truncated === true && <TruncatedReportsNotice count={data.reports.length} />}
-            <DataPageLayout
-              data={(data?.reports ?? []).map((report) => ({ ...report, id: report.stixId }))}
-              columns={columns}
-              isLoading={isLoading}
-              storageKey="thirdPartyReports"
-              initialSorting={[{ id: 'publishedAt', desc: true }]}
-              hidePagination
-              emptyState={(
-                <Text variant="content-base" className="text-default-secondary">
-                  <Trans>No report you may read in OpenCTI names this organization.</Trans>
-                </Text>
-              )}
-            />
+            <TooltipHintProvider>
+              <DataPageLayout
+                data={(data?.reports ?? []).map((report) => ({ ...report, id: report.stixId }))}
+                columns={columns}
+                isLoading={isLoading}
+                storageKey="thirdPartyReports"
+                initialSorting={[{ id: 'publishedAt', desc: true }]}
+                hidePagination
+                fixedColumnWidths
+                emptyState={(
+                  <Text variant="content-base" className="text-default-secondary">
+                    <Trans>No report you may read in OpenCTI names this organization.</Trans>
+                  </Text>
+                )}
+              />
+            </TooltipHintProvider>
           </>
         )}
     </SectionCard>

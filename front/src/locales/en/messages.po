@@ -4956,6 +4956,10 @@ msgstr "Dashboards"
 msgid "Data"
 msgstr "Data"
 
+msgctxt "short column header"
+msgid "Data"
+msgstr "Data"
+
 msgid "Data breach and resale"
 msgstr "Data breach and resale"
 
@@ -4964,10 +4968,6 @@ msgstr "Data change"
 
 msgid "Data entrusted by others"
 msgstr "Data entrusted by others"
-
-msgctxt "short column header"
-msgid "Data it carries"
-msgstr "Data it carries"
 
 msgid "Data it receives or stores"
 msgstr "Data it receives or stores"
@@ -6224,6 +6224,10 @@ msgstr "Failed to load the dependency graph"
 msgid "Failing"
 msgstr "Failing"
 
+msgctxt "short column header"
+msgid "Failing endpoints"
+msgstr "Failing endpoints"
+
 msgid "Failing endpoints carrying its data"
 msgstr "Failing endpoints carrying its data"
 
@@ -7454,6 +7458,9 @@ msgstr "It appears here once {name} holds the same threat, by its STIX id."
 msgid "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
 msgstr "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
 
+msgid "It appears here once it is matched to an organization of {name}."
+msgstr "It appears here once it is matched to an organization of {name}."
+
 msgid "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
 msgstr "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
 
@@ -8450,6 +8457,10 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Misconfiguration"
 
+msgid "Misconfigurations"
+msgstr "Misconfigurations"
+
+msgctxt "short column header"
 msgid "Misconfigurations"
 msgstr "Misconfigurations"
 
@@ -10017,9 +10028,6 @@ msgstr "Older than the ALE: priced before the scenario's latest simulation."
 msgid "Ollama"
 msgstr "Ollama"
 
-msgid "On {checkedOn}"
-msgstr "On {checkedOn}"
-
 msgid "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 msgstr "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 
@@ -10171,10 +10179,6 @@ msgstr "Open in OpenCTI"
 msgid "Open its page"
 msgstr "Open its page"
 
-msgid "Open misconfigurations"
-msgstr "Open misconfigurations"
-
-msgctxt "short column header"
 msgid "Open misconfigurations"
 msgstr "Open misconfigurations"
 
@@ -13914,9 +13918,6 @@ msgstr "Test"
 msgid "Test in OpenAEV, link unavailable"
 msgstr "Test in OpenAEV, link unavailable"
 
-msgid "Test of {testedOn}"
-msgstr "Test of {testedOn}"
-
 msgid "Test reading"
 msgstr "Test reading"
 
@@ -15507,6 +15508,10 @@ msgstr "TLS 1.3 not supported"
 
 msgid "TLS and post-quantum readiness (tls-pqc)"
 msgstr "TLS and post-quantum readiness (tls-pqc)"
+
+msgctxt "short column header"
+msgid "TLS check"
+msgstr "TLS check"
 
 msgid "TLS handshake failed"
 msgstr "TLS handshake failed"
