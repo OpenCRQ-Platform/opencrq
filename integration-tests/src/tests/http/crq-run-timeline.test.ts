@@ -41,7 +41,17 @@ describe('CRQ run timeline (HTTP/tRPC)', () => {
     const bareRun = { riskScenarioId, iterations: 1, vulnerabilityP5: 0, vulnerabilityP50: 0, vulnerabilityP95: 0, techniqueCount: 0, coveredTechniqueCount: 0 };
     await db.insert(crqIndicatorRuns).values([
       { ...bareRun, id: olderRunId, createdAt: new Date(now - 30 * DAY_MS), aleMean: 400_000, magnitudeMean: 200_000 },
-      { ...bareRun, id: latestRunId, createdAt: new Date(now - DAY_MS), aleMean: 500_000, magnitudeMean: 250_000 },
+      {
+        ...bareRun,
+        id: latestRunId,
+        createdAt: new Date(now - DAY_MS),
+        aleMean: 500_000,
+        magnitudeMean: 250_000,
+        outcomeBlocked: 0.4,
+        outcomeEvicted: 0.2,
+        outcomeImpactDetected: 0.3,
+        outcomeImpactUndetected: 0.1,
+      },
     ]);
   });
 
@@ -54,6 +64,7 @@ describe('CRQ run timeline (HTTP/tRPC)', () => {
     expect(timeline.points.map((run) => run.aleMean)).toEqual([400_000, 500_000]);
     expect(timeline.points[1]).toMatchObject({ magnitudeMean: 250_000, createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) });
     expect(timeline.points[1]).not.toHaveProperty('techniqueCount');
+    expect(timeline.latest[0]).toMatchObject({ outcomeBlocked: 0.4, outcomeEvicted: 0.2, outcomeImpactDetected: 0.3, outcomeImpactUndetected: 0.1 });
     expect(new Date(timeline.until).getTime()).toBeGreaterThan(Date.now() - DAY_MS);
   });
 
