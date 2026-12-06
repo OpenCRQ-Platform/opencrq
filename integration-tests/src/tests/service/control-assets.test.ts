@@ -216,6 +216,24 @@ describe('the assets a control covers', () => {
       expect((await assetsOf(adminOrigin, ditId, other)).assets.map((asset) => asset.name)).toEqual(['portal', 'archive', 'gateway']);
     });
 
+    it('gives one asset the verdict its row shows, for the layer a finding page names', async () => {
+      await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
+      const verdictOf = (supportingAssetId: string, capabilityExternalId = 'DIT-PQC') =>
+        scoped().crqIndicators.getAssetControlVerdict({ supportingAssetId, capabilityExternalId });
+
+      const { assets } = await assetsOf();
+      for (const asset of assets) {
+        expect(await verdictOf(asset.supportingAssetId)).toBe(asset.verdict);
+      }
+      expect(await verdictOf(portal)).toBe('failed');
+      expect(await verdictOf(gateway)).toBe('passed');
+      expect(await verdictOf(archive)).toBe('expired');
+      expect(await verdictOf(untestedCarrier)).toBe('untested');
+      expect(await verdictOf(portal, 'DIT')).toBeNull();
+      expect(await services.withOrigin((await createTenantWithAdmin(services)).origin).crqIndicators
+        .getAssetControlVerdict({ supportingAssetId: portal, capabilityExternalId: 'DIT-PQC' })).toBe('untested');
+    });
+
     it('answers null for a scope that does not exist', async () => {
       expect(await scoped().crqIndicators.getControlAssets(ditId, uuidv7())).toBeNull();
     });

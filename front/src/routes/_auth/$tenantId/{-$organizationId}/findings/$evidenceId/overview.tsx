@@ -8,13 +8,14 @@ import {
   FindingInstanceCard,
   FindingScoreHistoryCard,
   groupAttackRows,
+  MisconfigurationOverview,
   VulnerabilityRecordCard,
 } from '../../../../../../features/finding-detail';
 import { stateDurationLabel } from '../../../../../../features/finding-score';
 import { buildLinks } from '../../../../../../features/supporting-assets/connectors-utils';
 import { useTRPC } from '../../../../../../lib';
 
-const FindingOverviewTab = () => {
+const CveOverviewTab = () => {
   const trpc = useTRPC();
   const { evidenceId, tenantId } = Route.useParams();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
@@ -95,6 +96,16 @@ const FindingOverviewTab = () => {
       {remediation !== undefined && <CveReferencesCard references={remediation.references} />}
     </div>
   );
+};
+
+const FindingOverviewTab = () => {
+  const trpc = useTRPC();
+  const { evidenceId, tenantId } = Route.useParams();
+  const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
+  if (finding?.misconfigurationCheck != null && finding.misconfigurationKind !== null) {
+    return <MisconfigurationOverview evidenceId={evidenceId} tenantId={tenantId} check={finding.misconfigurationCheck} kind={finding.misconfigurationKind} />;
+  }
+  return <CveOverviewTab />;
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/overview')({

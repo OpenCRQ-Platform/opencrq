@@ -1,5 +1,9 @@
 import { t } from '@lingui/core/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import type { FlawKind } from './dismissal-vocabulary';
+
+/** A misconfiguration is reported only while present, as a CVE is: never "not exposed". */
+export const MISCONFIGURATION_FLAW_KIND: FlawKind = 'cve';
 
 export const misconfigurationKindLabel = (kind: MisconfigurationKind): string => {
   switch (kind) {

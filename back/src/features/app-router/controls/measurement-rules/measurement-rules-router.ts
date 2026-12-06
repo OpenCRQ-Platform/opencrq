@@ -87,6 +87,17 @@ const SCENARIO_PREVIEW_SCHEMA = z.object({
   })),
 });
 
+const CAPABILITY_REF_SCHEMA = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
+
+const MISCONFIGURATION_TARGET_SCHEMA = z.object({
+  ruleName: z.string(),
+  capability: CAPABILITY_REF_SCHEMA,
+  /** Set on a layer: the control it belongs to. */
+  control: CAPABILITY_REF_SCHEMA.nullable(),
+  /** The kind's own check measures the target, which the misconfiguration then fails on the asset. */
+  measured: z.boolean(),
+});
+
 const MISCONFIGURATION_PREVIEW_SCHEMA = z.object({
   total: z.number().int(),
   findings: z.array(z.object({
@@ -125,6 +136,12 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .output(MISCONFIGURATION_PREVIEW_SCHEMA)
     .query(({ input: { limit, ...kind }, ctx: { services, origin } }) =>
       services.withOrigin(origin).controlPoints.previewMisconfigurationRule(kind, limit)),
+
+  // bounded-by: one enabled rule per control or layer for a kind, so at most the catalogue's controls
+  getMisconfigurationTargets: procedure
+    .input(MISCONFIGURATION_INPUT)
+    .output(z.array(MISCONFIGURATION_TARGET_SCHEMA))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTargets(input)),
 
   createScenarioRule: securityProcedure
     .input(RULE_INPUT.and(SCENARIO_CONDITIONS_INPUT))

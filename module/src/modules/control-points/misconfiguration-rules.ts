@@ -8,6 +8,22 @@ export interface MisconfigurationRuleTarget {
   readonly capabilityExternalId: string,
 }
 
+interface CapabilityRef {
+  readonly id: string,
+  readonly externalId: string,
+  readonly name: string,
+}
+
+/** A control or layer one kind of misconfiguration counts against, through the rule naming it. */
+export interface MisconfigurationTarget {
+  readonly ruleName: string,
+  readonly capability: CapabilityRef,
+  /** The control a layer belongs to, null when the target is itself a control. */
+  readonly control: CapabilityRef | null,
+  /** The kind's own check measures the target, so the misconfiguration fails the asset for it rather than lowering its declaration. */
+  readonly measured: boolean,
+}
+
 /** The kinds of `check` the rules count against any of the controls or layers named. */
 export const kindsCountedAgainst = (
   rules: ReadonlyArray<MisconfigurationRuleTarget>,

@@ -3459,6 +3459,28 @@
       }
     },
     {
+      "path": "crqIndicators.getAssetControlVerdict",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "supportingAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "capabilityExternalId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "supportingAssetId",
+          "capabilityExternalId"
+        ]
+      }
+    },
+    {
       "path": "crqIndicators.getAutoTefEstimate",
       "type": "query",
       "input": {
@@ -7403,6 +7425,38 @@
       "path": "measurementRules.getMeasurementRuleOptions",
       "type": "query",
       "input": null
+    },
+    {
+      "path": "measurementRules.getMisconfigurationTargets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "kind"
+        ]
+      }
     },
     {
       "path": "measurementRules.listMeasurementRules",

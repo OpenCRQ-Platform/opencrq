@@ -105,7 +105,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       lastEvaluatedAt: finishedAt,
     })]);
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(items[0].evidenceId);
-    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationPort: 443, misconfigurationCheck: 'tls-pqc', sourceInjectId: 'inject-1' });
+    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationPort: 443, misconfigurationCheck: 'tls-pqc', sourceInjectId: 'inject-1', assetCategoryId: 'host' });
     expect(detail!.sources[0].reason).toBe('portal.example:443: TLS 1.3 not supported');
   });
 

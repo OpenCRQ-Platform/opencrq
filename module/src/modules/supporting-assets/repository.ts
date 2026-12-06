@@ -1846,6 +1846,7 @@ export const supportingAssetsRepository = defineRepository({
         userName: views.users.name,
         assetName: asset.name,
         assetDerivedName: asset.derivedName,
+        assetCategoryId: asset.categoryId,
       })
       .from(views.assetEvidence)
       .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
