@@ -37,6 +37,39 @@ export interface ControlAssetScenario {
   organizationId: string,
 }
 
+/** A link of the asset to a primary asset of a harvest scenario's data, which nobody gave a role. */
+export interface UnqualifiedLink {
+  id: string,
+  primaryAssetName: string,
+}
+
+/** The one action that brings an asset a harvest scenario leaves out into its figure. */
+export type ControlAssetToComplete =
+  | { action: 'link' }
+  | { action: 'role', links: Array<UnqualifiedLink> }
+  | { action: 'exposure' };
+
+/**
+ * What an asset misses to count in the harvest scenarios: a tested internet-facing asset linked to no
+ * data is linked first, then a link with no role is given one, which may make the asset a carrier,
+ * and only then does a carrier of the tenant's own with an unknown exposure have it set.
+ */
+export const controlAssetToComplete = (asset: {
+  tested: boolean,
+  internetFacing: boolean,
+  linkedToData: boolean,
+  unqualifiedLinks: ReadonlyArray<UnqualifiedLink>,
+  exposureToSet: boolean,
+}): ControlAssetToComplete | null => {
+  if (asset.tested && asset.internetFacing && !asset.linkedToData) {
+    return { action: 'link' };
+  }
+  if (asset.unqualifiedLinks.length > 0) {
+    return { action: 'role', links: [...asset.unqualifiedLinks] };
+  }
+  return asset.exposureToSet ? { action: 'exposure' } : null;
+};
+
 export interface ControlAsset {
   supportingAssetId: string,
   name: string | null,
@@ -49,6 +82,8 @@ export interface ControlAsset {
   scenarios: Array<ControlAssetScenario>,
   /** The OpenAEV endpoint the asset was synchronised from, null when OpenAEV does not know it as one. */
   openaevEndpoint: { assetId: string, openaevTenantId: string } | null,
+  /** Null when the asset misses nothing to count in the harvest scenarios the control plays in. */
+  toComplete: ControlAssetToComplete | null,
 }
 
 const latestFirst = (one: ControlAssetTest, other: ControlAssetTest): number => other.checkedAt.getTime() - one.checkedAt.getTime();

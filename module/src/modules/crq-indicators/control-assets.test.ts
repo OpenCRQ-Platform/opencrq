@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlAsset, ControlAssetTest } from './control-assets';
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
-import { compareControlAssets, controlAssetVerdictOf, misconfigurationsCountedAgainst } from './control-assets';
+import { compareControlAssets, controlAssetToComplete, controlAssetVerdictOf, misconfigurationsCountedAgainst } from './control-assets';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
 const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * 86_400_000);
@@ -88,11 +88,38 @@ describe('compareControlAssets', () => {
     misconfigurations: [],
     scenarios: [],
     openaevEndpoint: null,
+    toComplete: null,
   });
 
   it('lists the failing assets first, then the expired, untested and passing ones, each by name', () => {
     const sorted = [asset('1', 'passed', 'a'), asset('2', 'untested', 'b'), asset('3', 'failed', 'z'), asset('4', 'failed', 'c'), asset('5', 'expired', 'd')]
       .sort(compareControlAssets);
     expect(sorted.map((row) => row.supportingAssetId)).toEqual(['4', '3', '5', '2', '1']);
+  });
+});
+
+describe('controlAssetToComplete', () => {
+  const LINK = { id: 'link', primaryAssetName: 'Customer records' };
+  const nothingMissing = { tested: true, internetFacing: true, linkedToData: true, unqualifiedLinks: [], exposureToSet: false };
+
+  it('links a tested internet-facing asset linked to no data', () => {
+    expect(controlAssetToComplete({ ...nothingMissing, linkedToData: false })).toEqual({ action: 'link' });
+  });
+
+  it('proposes no link for an untested or not internet-facing asset linked to no data', () => {
+    expect(controlAssetToComplete({ ...nothingMissing, linkedToData: false, tested: false })).toBeNull();
+    expect(controlAssetToComplete({ ...nothingMissing, linkedToData: false, internetFacing: false })).toBeNull();
+  });
+
+  it('chooses the role of a link with none before setting the exposure', () => {
+    expect(controlAssetToComplete({ ...nothingMissing, unqualifiedLinks: [LINK], exposureToSet: true })).toEqual({ action: 'role', links: [LINK] });
+  });
+
+  it('sets the exposure of a carrier whose exposure is to set', () => {
+    expect(controlAssetToComplete({ ...nothingMissing, exposureToSet: true })).toEqual({ action: 'exposure' });
+  });
+
+  it('leaves an asset that misses nothing', () => {
+    expect(controlAssetToComplete(nothingMissing)).toBeNull();
   });
 });

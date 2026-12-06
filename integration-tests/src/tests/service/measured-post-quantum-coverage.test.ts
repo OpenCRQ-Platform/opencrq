@@ -86,6 +86,12 @@ describe('the measured post-quantum coverage of a scenario', () => {
     return pqc;
   };
 
+  /** The count the control's Assets tab shows under To complete, in the scope the card links to. */
+  const tabToComplete = async ({ assetsToComplete }: { assetsToComplete: { controlId: string, organizationId: string } }) => {
+    const read = await scoped().crqIndicators.getControlAssets(assetsToComplete.controlId, assetsToComplete.organizationId);
+    return (read?.assets ?? []).filter((asset) => asset.toComplete !== null).length;
+  };
+
   beforeEach(async () => {
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
@@ -237,7 +243,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     expect(await measure(await createScenario(records, AttackOutcome_Ransomware))).toEqual([]);
   });
 
-  it('should list the tested internet-facing assets that no primary asset is linked to, failing ones first', async () => {
+  it('should count the tested internet-facing assets that no primary asset is linked to as the control\'s Assets tab does', async () => {
     const records = await createPrimaryAsset('Customer records');
     const scenarioId = await createScenario(records);
     const linked = await createAsset('linked');
@@ -255,12 +261,11 @@ describe('the measured post-quantum coverage of a scenario', () => {
     ]);
 
     const pqc = await pqcOf(scenarioId);
-    expect(pqc.unlinkedCheckedAssets.map((asset) => [asset.supportingAssetId, asset.verdict])).toEqual([[vpn, 'failed'], [cdn, 'passed']]);
-    expect(pqc.unlinkedCheckedAssets[0]?.checkedAt).toBeInstanceOf(Date);
-    expect(pqc.unlinkedCheckedAssetCount).toBe(2);
+    expect(pqc.assetsToComplete).toEqual({ controlId: pqc.parentId, organizationId, count: 2 });
+    expect(await tabToComplete(pqc)).toBe(2);
   });
 
-  it('should propose to set the exposure of the carriers nobody exposed, and say a harvest outside the perimeter reaches none', async () => {
+  it('should count the carriers of unknown exposure to complete, and say a harvest outside the perimeter reaches none', async () => {
     const records = await createPrimaryAsset('Customer records');
     const scenarioId = await createScenario(records);
     const synced = await createAsset('synced front', 'unknown');
@@ -269,17 +274,19 @@ describe('the measured post-quantum coverage of a scenario', () => {
     await link(internal, records, ['stores']);
     await record([verdict(synced, 'passed', hoursAgo(1))]);
 
-    expect((await pqcOf(scenarioId)).carriersToExpose.map((asset) => [asset.supportingAssetId, asset.exposure])).toEqual([[synced, 'unknown']]);
+    expect((await pqcOf(scenarioId)).assetsToComplete.count).toBe(1);
     expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: false, unknownExposureCarriers: 1 });
 
     await db.update(riskScenarios).set({ entryPath: 'outside_perimeter', framing: 'full_chain' }).where(eq(riskScenarios.id, scenarioId));
 
-    expect((await pqcOf(scenarioId)).carriersToExpose.map((asset) => asset.supportingAssetId).sort()).toEqual([internal, synced].sort());
+    const outside = await pqcOf(scenarioId);
+    expect(outside.assetsToComplete.count).toBe(1);
+    expect(await tabToComplete(outside)).toBe(1);
     expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: true, unknownExposureCarriers: 1 });
 
     await scoped().supportingAssets.updateSupportingAsset(synced, { exposure: 'internet_facing' });
 
-    expect((await pqcOf(scenarioId)).carriersToExpose).toEqual([]);
+    expect((await pqcOf(scenarioId)).assetsToComplete.count).toBe(0);
     expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: false, unknownExposureCarriers: 0 });
   });
 

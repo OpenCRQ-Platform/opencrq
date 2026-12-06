@@ -6,6 +6,7 @@ import {
   BusinessValueCategory_PersonalData,
   controlCapabilities,
   deriveSeedId,
+  thirdPartyAssets,
 } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -223,6 +224,86 @@ describe('the assets a control covers', () => {
       const other = await createTenantWithAdmin(services);
       const { assets } = await assetsOf(other.origin);
       expect(assets).toEqual([]);
+    });
+  });
+
+  describe('on a tenant whose harvest scenarios leave tested or linked assets out of their figure', () => {
+    let primaryAssetId: string;
+    let edge: string;
+    let relay: string;
+    let vault: string;
+    let relayLink: string;
+
+    const createPrimaryAsset = async (name: string): Promise<string> => {
+      const id = uuidv7();
+      await scoped().primaryAssets.createPrimaryAsset({
+        id, organizationId, name, description: null, ownerId: null,
+        businessValueCategoryIds: [deriveSeedId(tenantId, BusinessValueCategory_PersonalData)],
+      });
+      return id;
+    };
+
+    const link = async (supportingAssetId: string, target: string, roles: Array<SupportToPrimaryLinkRole>): Promise<string> => {
+      const id = uuidv7();
+      await scoped().assetDependencies.createSupportToPrimaryLinks([{ id, supportingAssetId, primaryAssetId: target, roles }]);
+      return id;
+    };
+
+    const toCompleteByName = async () => Object.fromEntries((await assetsOf()).assets.map((asset) => [asset.name, asset.toComplete]));
+
+    beforeEach(async () => {
+      primaryAssetId = await createPrimaryAsset('Customer records');
+      await scoped().riskScenarios.createRiskScenario({
+        id: uuidv7(), organizationId, name: 'Customer records harvest', description: null,
+        attackOutcomeId: deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater), primaryAssetIds: [primaryAssetId],
+      });
+      const payroll = await createPrimaryAsset('Payroll');
+      await scoped().riskScenarios.createRiskScenario({
+        id: uuidv7(), organizationId, name: 'Payroll ransomware', description: null,
+        attackOutcomeId: deriveSeedId(tenantId, AttackOutcome_Ransomware), primaryAssetIds: [payroll],
+      });
+      edge = await createAsset('edge');
+      relay = await createAsset('relay');
+      vault = uuidv7();
+      await scoped().supportingAssets.createSupportingAsset({ id: vault, name: 'vault', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host' });
+      const internal = uuidv7();
+      await scoped().supportingAssets.createSupportingAsset({ id: internal, name: 'internal', description: null, ownerId: null, exposure: 'internal', categoryId: 'host' });
+      const ransomwareOnly = await createAsset('archive');
+      relayLink = await link(relay, primaryAssetId, ['unknown']);
+      await link(vault, primaryAssetId, ['stores']);
+      await link(ransomwareOnly, payroll, ['unknown']);
+      await record([
+        verdict(edge, 'passed', daysAgo(3), null),
+        verdict(internal, 'failed', daysAgo(3), null),
+        verdict(ransomwareOnly, 'passed', daysAgo(3), null),
+      ]);
+    });
+
+    it('says what each asset misses: a link for a tested internet-facing one, a role for a link with none, an exposure for a carrier', async () => {
+      expect(await toCompleteByName()).toEqual({
+        edge: { action: 'link' },
+        relay: { action: 'role', links: [{ id: relayLink, primaryAssetName: 'Customer records' }] },
+        vault: { action: 'exposure' },
+        internal: null,
+        archive: null,
+      });
+    });
+
+    it('leaves out a third party\'s endpoint of unknown exposure, which is not the tenant\'s to set', async () => {
+      const thirdPartyId = uuidv7();
+      await scoped().thirdParties.createThirdParty({
+        id: thirdPartyId, name: 'Hosting provider', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null,
+      });
+      // The service takes OpenAEV assets only, and this one comes from no connector.
+      await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: vault });
+      expect((await toCompleteByName()).vault).toBeNull();
+    });
+
+    it('drops an asset once its link, role or exposure is set', async () => {
+      await link(edge, primaryAssetId, ['transmits']);
+      await scoped().assetDependencies.updateSupportToPrimaryLinks([{ id: relayLink, roles: ['transmits'] }]);
+      await scoped().supportingAssets.updateSupportingAsset(vault, { exposure: 'internal' });
+      expect(Object.values(await toCompleteByName())).toEqual([null, null, null, null, null]);
     });
   });
 
