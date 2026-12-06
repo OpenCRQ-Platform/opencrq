@@ -1,5 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, max, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, max, notExists, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { MeasurementRuleType } from './constants';
@@ -229,14 +229,28 @@ export const controlPointsRepository = defineRepository({
   },
 
   /**
-   * Every verdict the simulations of one control point gave, with the asset and what OpenAEV knows
-   * of it; none for a control point out of the caller's reach.
+   * Every verdict the latest `limit` simulations of one control point gave, by when their last check
+   * finished, with the asset and what OpenAEV knows of it; none for a control point out of the
+   * caller's reach.
    */
-  findVerdictsOfControlPoint: async ({ db, views }, controlPointId: string) => {
+  findVerdictsOfControlPoint: async ({ db, views }, controlPointId: string, limit: number) => {
     const verdicts = views.openaevCheckVerdicts;
     const points = views.openaevControlPoints;
     const assets = views.openaevAssets;
-    // bounded-by: one control point's simulations times the assets each reached
+    const ofThePoint = and(eq(points.id, controlPointId), isNotNull(verdicts.simulationId));
+    const latest = (await db
+      .select({ simulationId: verdicts.simulationId })
+      .from(verdicts)
+      .innerJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
+      .where(ofThePoint)
+      .groupBy(verdicts.simulationId)
+      .orderBy(desc(max(verdicts.checkedAt)), asc(verdicts.simulationId))
+      .limit(limit))
+      .flatMap((row) => (row.simulationId === null ? [] : [row.simulationId]));
+    if (latest.length === 0) {
+      return [];
+    }
+    // bounded-by: `limit` simulations times the assets each reached
     const rows = await db
       .select({
         simulationId: verdicts.simulationId,
@@ -256,7 +270,7 @@ export const controlPointsRepository = defineRepository({
       .innerJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, verdicts.supportingAssetId))
       .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
-      .where(and(eq(points.id, controlPointId), isNotNull(verdicts.simulationId)))
+      .where(and(ofThePoint, inArray(verdicts.simulationId, latest)))
       .orderBy(desc(verdicts.checkedAt), asc(verdicts.id));
     return rows.flatMap(({ simulationId, openaevAssetIsEndpoint, injectGoneAt, ...row }) => (simulationId === null ? [] : [{
       ...row,
@@ -267,10 +281,11 @@ export const controlPointsRepository = defineRepository({
   },
 
   /**
-   * The latest one-off tests of the checks, atomic testings with no OpenAEV scenario, at most
-   * `limit`, each with every verdict it gave and what OpenAEV knows of the asset.
+   * The latest one-off tests of the checks, atomic testings with no OpenAEV scenario, whose last
+   * check finished at or after `since` when given, at most `limit`, each with every verdict it gave
+   * and what OpenAEV knows of the asset.
    */
-  findOneOffTests: async ({ db, views }, checkNames: ReadonlyArray<OpenaevCheckName>, limit: number) => {
+  findOneOffTests: async ({ db, views }, checkNames: ReadonlyArray<OpenaevCheckName>, since: Date | null, limit: number) => {
     if (checkNames.length === 0) {
       return [];
     }
@@ -281,6 +296,7 @@ export const controlPointsRepository = defineRepository({
       .from(verdicts)
       .where(oneOff)
       .groupBy(verdicts.connectorId, verdicts.injectId)
+      .having(since === null ? undefined : gte(max(verdicts.checkedAt), since))
       .orderBy(desc(max(verdicts.checkedAt)), asc(verdicts.injectId))
       .limit(limit);
     if (latest.length === 0) {
@@ -347,12 +363,18 @@ export const controlPointsRepository = defineRepository({
       });
   },
 
-  /** A person's detachment, kept so that no rule attaches the pair again. */
+  /**
+   * A person's detachment, kept so that no rule attaches the pair again. A pair that was not attached
+   * is left alone, so that a stray call never blocks a rule's later match.
+   */
   detachControlPoint: async ({ db }, tenantId: string, controlPointId: string, capabilityId: string): Promise<void> => {
-    await db.delete(controlPointAttachments).where(and(
+    const removed = await db.delete(controlPointAttachments).where(and(
       eq(controlPointAttachments.controlPointId, controlPointId),
       eq(controlPointAttachments.capabilityId, capabilityId),
-    ));
+    )).returning();
+    if (removed.length === 0) {
+      return;
+    }
     await db.insert(controlPointSuppressions).values({ tenantId, controlPointId, capabilityId }).onConflictDoNothing();
   },
 

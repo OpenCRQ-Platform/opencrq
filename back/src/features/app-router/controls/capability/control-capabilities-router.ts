@@ -530,6 +530,7 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
     .output(z.void())
     .mutation(async ({ input, ctx: { services, origin } }) => {
       await withNotFoundOn(ControlPointNotFoundError, () =>
-        services.withOrigin(origin).controlPoints.detachControlPoint(input));
+        withBadRequestOn(CapabilityNotMeasurableError, () =>
+          services.withOrigin(origin).controlPoints.detachControlPoint(input)));
     }),
 });

@@ -1,5 +1,5 @@
 import type { CheckVerdictInput, ControlPointInput, EventOrigin, MisconfigurationKind } from '@app/module';
-import { controlCapabilities, openaevControlPoints } from '@app/module';
+import { controlCapabilities, controlPointSuppressions, openaevControlPoints } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,8 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const OPENAEV_TENANT = 'openaev-tenant';
+
+const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000);
 
 const scenarioInput = (overrides: Partial<ControlPointInput> = {}): ControlPointInput => ({
   openaevScenarioId: 'scenario-weekly',
@@ -82,11 +84,12 @@ describe('the control points of a control', () => {
   });
 
   describe('measured by a weekly scenario run twice and by an atomic testing', () => {
-    const lastWeek = new Date('2026-11-23T06:00:00Z');
-    const thisWeek = new Date('2026-11-30T06:00:00Z');
+    const lastWeek = daysAgo(9);
+    const thisWeek = daysAgo(2);
     const oldRun = { injectId: 'inject-old', simulationId: 'simulation-old', openaevScenarioId: 'scenario-weekly', checkedAt: lastWeek };
     const newRun = { injectId: 'inject-new', simulationId: 'simulation-new', openaevScenarioId: 'scenario-weekly', checkedAt: thisWeek };
     const atomicTesting = { injectId: 'inject-atomic', simulationId: null, openaevScenarioId: null, checkedAt: thisWeek };
+    const oldAtomicTesting = { injectId: 'inject-atomic-old', simulationId: null, openaevScenarioId: null, checkedAt: daysAgo(40) };
     let portal: string;
     let gateway: string;
     let archive: string;
@@ -100,6 +103,7 @@ describe('the control points of a control', () => {
         verdict(gateway, newRun, 'failed', ['no_hybrid_key_exchange', 'no_tls13']),
         verdict(archive, newRun, 'skipped'),
         verdict(archive, atomicTesting, 'passed', []),
+        verdict(gateway, oldAtomicTesting, 'failed', ['no_hybrid_key_exchange']),
       ]);
     });
 
@@ -136,7 +140,13 @@ describe('the control points of a control', () => {
       ]);
     });
 
-    it('lists the atomic testing as a one-off test of the control, never a simulation of a scenario', async () => {
+    it('lists the atomic testings as one-off tests of the control, never a simulation of a scenario', async () => {
+      expect((await scoped().getOneOffTestsOfCapability(ditId, 50)).map((test) => test.injectId)).toEqual(['inject-atomic', 'inject-atomic-old']);
+    });
+
+    it('leaves out a one-off test older than the tenant\'s validity of a test result, which no longer counts', async () => {
+      await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
+
       expect(await scoped().getOneOffTestsOfCapability(ditId, 50)).toEqual([{
         injectId: 'inject-atomic',
         openaevTenantId: null,
@@ -158,6 +168,24 @@ describe('the control points of a control', () => {
       expect(await other.getOneOffTestsOfCapability(ditId, 50)).toEqual([]);
       expect(await other.listAttachableControlPoints({ capabilityId: layerId, search: '' }, 50)).toEqual([]);
     });
+
+    it('reads only the latest runs a drawer asks for', async () => {
+      const runs = await scoped().getControlPointRuns(await pointIdOf('scenario-weekly'), 1);
+
+      expect(runs?.runs.map((run) => run.simulationId)).toEqual(['simulation-new']);
+      expect(runs?.lastRunAssets).toHaveLength(3);
+    });
+  });
+
+  it('leaves a pair no one attached unsuppressed when it is detached, so a rule can still attach it', async () => {
+    await recordScenarios([scenarioInput({ injectorTypes: ['openaev_nmap'] })]);
+    const controlPointId = await pointIdOf('scenario-weekly');
+
+    await scoped().detachControlPoint({ controlPointId, capabilityId: layerId });
+    expect(await db.select().from(controlPointSuppressions)).toEqual([]);
+
+    await recordScenarios([scenarioInput()]);
+    expect((await scoped().getControlPointsOfCapability(layerId)).map((point) => point.origin)).toEqual(['rule']);
   });
 
   it('offers to attach the scenarios still in OpenAEV that do not measure the target yet, searched by name', async () => {

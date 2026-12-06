@@ -10,6 +10,8 @@ import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { firstRuleByNamePerPair } from '../asset-dependencies/rule-matching';
 import { measuredCheckOf, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
+import { crqIndicatorSettingsService } from '../crq-indicator-settings';
+import { validityStart } from '../crq-indicator-settings/test-result-validity';
 import { isMeasurableCapability } from './constants';
 import { assetVerdictInRun, controlPointRunsOf } from './control-point-runs';
 import { nextRunOf } from './next-run';
@@ -41,6 +43,8 @@ const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
 const MISCONFIGURATION_RULE_UNIQUE = 'measurement_rules_misconfiguration_idx';
 
 const pairOf = (controlPointId: string, capabilityId: string) => `${controlPointId}:${capabilityId}`;
+
+const runKey = (connectorId: string, simulationId: string) => `${connectorId}:${simulationId}`;
 
 const RUN_VERDICT_ORDER = { failed: 0, skipped: 1, passed: 2 } as const;
 
@@ -181,7 +185,7 @@ const applyRules = async (repo: Repo, tenantId: string) => {
 export const controlPointsService = defineService(
   'controlPoints',
   controlPointsRepository,
-).implement({
+).dependsOn(() => [crqIndicatorSettingsService]).implement({
   /**
    * Records the OpenAEV scenarios a sync of one OpenAEV tenant read, marks gone those OpenAEV no
    * longer has, then brings the rule attachments up to date. Throws `Access Denied` for a connector
@@ -215,11 +219,10 @@ export const controlPointsService = defineService(
     const members = await repo.findControlAndLayers(capabilityId);
     const points = await repo.findControlPointsOfCapabilities(members.map((member) => member.id));
     const lastRuns = points.flatMap((point) => (point.lastSimulationId === null ? [] : [{ connectorId: point.connectorId, simulationId: point.lastSimulationId }]));
-    const verdicts = await repo.findVerdictsOfSimulations(lastRuns);
+    const verdictsByRun = Map.groupBy(await repo.findVerdictsOfSimulations(lastRuns), (verdict) => runKey(verdict.connectorId, verdict.simulationId));
     const now = new Date();
     return points.map(({ ruleId, ruleName, capabilityId: pointCapabilityId, capabilityExternalId, capabilityName, ...point }) => {
-      const [lastRun] = controlPointRunsOf(verdicts.filter((verdict) =>
-        verdict.connectorId === point.connectorId && verdict.simulationId === point.lastSimulationId));
+      const [lastRun] = point.lastSimulationId === null ? [] : controlPointRunsOf(verdictsByRun.get(runKey(point.connectorId, point.lastSimulationId)) ?? []);
       return {
         ...point,
         capability: { id: pointCapabilityId, externalId: capabilityExternalId, name: capabilityName },
@@ -240,7 +243,7 @@ export const controlPointsService = defineService(
     if (!(await repo.isControlPointVisible(controlPointId))) {
       return null;
     }
-    const verdicts = await repo.findVerdictsOfControlPoint(controlPointId);
+    const verdicts = await repo.findVerdictsOfControlPoint(controlPointId, limit);
     const runs = controlPointRunsOf(verdicts);
     const latest = runs.at(0);
     const latestVerdicts = latest === undefined ? [] : verdicts.filter((verdict) => verdict.simulationId === latest.simulationId);
@@ -267,17 +270,19 @@ export const controlPointsService = defineService(
         injectGone: test.injectGone,
       }];
     });
-    return { runs: runs.slice(0, limit), lastRunAssets: assets.sort(compareRunAssets) };
+    return { runs, lastRunAssets: assets.sort(compareRunAssets) };
   },
 
   /**
-   * The latest one-off tests of the checks reading a control and its layers, newest first, at most
-   * `limit`: the atomic testings, which no OpenAEV scenario holds, each with what it found.
+   * The latest one-off tests of the checks reading a control and its layers that still count, within
+   * the tenant's validity of a test result, newest first, at most `limit`: the atomic testings, which
+   * no OpenAEV scenario holds, each with what it found.
    */
-  getOneOffTestsOfCapability: async ({ repo }, capabilityId: string, limit: number) => {
+  getOneOffTestsOfCapability: async ({ repo, deps }, capabilityId: string, limit: number) => {
     const members = await repo.findControlAndLayers(capabilityId);
     const checkNames = [...new Set(members.flatMap((member) => measuredCheckOf(member.externalId) ?? []))];
-    const rows = await repo.findOneOffTests(checkNames, limit);
+    const { measuredValidityDays } = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+    const rows = await repo.findOneOffTests(checkNames, validityStart({ measuredValidityDays }, new Date()), limit);
     return [...Map.groupBy(rows, (row) => `${row.connectorId}:${row.injectId}`).values()].flatMap((verdicts) => {
       const [first] = verdicts;
       if (first === undefined) {
@@ -327,6 +332,7 @@ export const controlPointsService = defineService(
       if (!(await repo.isControlPointVisible(input.controlPointId))) {
         throw new ControlPointNotFoundError(input.controlPointId);
       }
+      await assertMeasurable(repo, input.capabilityId);
       await repo.detachControlPoint(tenantId, input.controlPointId, input.capabilityId);
     });
   },
