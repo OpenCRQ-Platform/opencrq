@@ -21,6 +21,7 @@ export const MeasuredControlTestsNote: FunctionComponent<{ controlExternalId: st
   const tested = formatNumber(tests.tested);
   const passed = formatNumber(tests.passed);
   const proven = strengthLabel(tests.provenStrengthRung, named);
+  const reach = Math.round(tests.reach * 100);
   const measured = tests.tested === 0
     ? <Trans>No OpenAEV test has reached one of your assets yet.</Trans>
     : tests.passed === 0
@@ -33,7 +34,7 @@ export const MeasuredControlTestsNote: FunctionComponent<{ controlExternalId: st
     <div className="flex flex-col gap-1 rounded border border-elevation-subtle p-3">
       <Text variant="content-compact">{measured}</Text>
       <Text variant="content-compact" className="text-default-secondary">
-        <Trans>A tested asset counts at its test result: passed as protected, failed as not. The declared strength and coverage count only for the assets no test reached.</Trans>
+        <Trans>A passed asset counts as protected on the {reach}% its test reaches, a failed one as not protected. The declared strength and coverage count for the rest of a passed asset, and for the assets no test reached or whose result is older than the validity of a test result.</Trans>
       </Text>
     </div>
   );

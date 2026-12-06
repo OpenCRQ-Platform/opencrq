@@ -19,9 +19,11 @@ const VerdictChip: FunctionComponent<{ carrier: MeasuredCarrier }> = ({ carrier 
   switch (carrier.verdict) {
     case 'passed': return <Chip severity="low" label={t({ message: 'Passed', context: 'post-quantum TLS check verdict' })} />;
     case 'failed': return <Chip severity="high" label={t({ message: 'Failed', context: 'post-quantum TLS check verdict' })} />;
-    case null: return carrier.skipped
-      ? <Chip label={t({ message: 'Skipped (counts as untested)', context: 'post-quantum TLS check verdict' })} />
-      : <Chip label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
+    case null: return carrier.stale
+      ? <Chip label={t({ message: 'Expired (counts as untested)', context: 'post-quantum TLS check verdict' })} />
+      : carrier.skipped
+        ? <Chip label={t({ message: 'Skipped (counts as untested)', context: 'post-quantum TLS check verdict' })} />
+        : <Chip label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
   }
 };
 
@@ -29,6 +31,8 @@ interface MeasuredCarriersTableProps {
   carriers: ReadonlyArray<MeasuredCarrier>,
   /** The share of an untested asset counted as protected, in [0, 1]. */
   declaredCoverage: number,
+  /** The share of a passed asset its test proves, in [0, 1]. */
+  reach: number,
 }
 
 /**
@@ -39,8 +43,9 @@ interface MeasuredCarriersTableProps {
 const CARRIER_COLUMN_SIZES = { asset: 206, verdict: 250, checkedAt: 110, countsAs: 230 } as const;
 
 /** Every asset carrying the scenario's data, with what its latest test says and how the coverage counts it. */
-export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps> = ({ carriers, declaredCoverage }) => {
+export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps> = ({ carriers, declaredCoverage, reach }) => {
   const declared = coveragePercent(declaredCoverage);
+  const proven = coveragePercent(reach);
   const rows: Array<CarrierRow> = carriers.map((carrier) => ({ ...carrier, id: carrier.supportingAssetId }));
   const columns: Array<ColumnDefWithOptionsHeader<CarrierRow, unknown>> = [
     {
@@ -77,7 +82,7 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
       size: CARRIER_COLUMN_SIZES.countsAs,
       cell: ({ row }): ReactElement => {
         switch (row.original.verdict) {
-          case 'passed': return <CutText value={t`Protected, by its OpenAEV test`} />;
+          case 'passed': return <CutText value={t`${proven}% by its OpenAEV test, the rest at ${declared}%`} />;
           case 'failed': return <CutText value={t`Not protected, by its OpenAEV test`} />;
           case null: return <CutText value={t`${declared}% protected, the declared coverage`} />;
         }

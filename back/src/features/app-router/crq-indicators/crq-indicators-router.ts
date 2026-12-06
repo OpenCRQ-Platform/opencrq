@@ -398,6 +398,7 @@ const MeasuredControlTestsSchema = z.object({
   failed: z.number().int(),
   inScope: z.number().int(),
   provenStrengthRung: z.enum(STRENGTH_RUNGS),
+  reach: z.number(),
 });
 
 const DecryptionArrivalReadingsSchema = z.object({ middle: z.number(), pessimistic: z.number(), optimistic: z.number() });
@@ -483,8 +484,9 @@ const ScenarioMeasuredControlSchema = z.object({
   failingEndpoints: z.number().int(),
   untested: z.number().int(),
   declaredCoverage: z.number(),
+  reach: z.number(),
   cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
-  carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
+  carriers: z.array(CheckedAssetSchema.extend({ thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean(), stale: z.boolean() })),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
