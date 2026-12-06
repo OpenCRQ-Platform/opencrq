@@ -3,6 +3,7 @@ import { pricedFraction } from '@app/module/client';
 import { roundToDecimals, toPercentPoints } from '@app/utils/decimals';
 import type { CrqRun } from '../crq-run-cards';
 import { computePert, formatFixed, formatPointsAsPercent } from '../../../../utils';
+import { getStoredEstimatePert } from '../../scenario-loss-utils';
 
 export type DecompositionRun = Pick<CrqRun,
   | 'id'
@@ -196,14 +197,14 @@ export interface LossDriverBreakdown {
 
 const HEAVIEST_LOSS_DRIVERS_SHOWN = 2;
 
-export const expectedCostOf = ({ minValue, likelyValue, maxValue }: PricedLossEstimate): number | null =>
-  (minValue === null || likelyValue === null || maxValue === null ? null : computePert(minValue, likelyValue, maxValue));
-
-/** The drivers of largest expected cost by name, the rest summed; null when no estimate is complete. */
+/**
+ * The drivers of largest expected cost by name, the rest summed, over the rows the Financial impact
+ * tab prices; null when it prices none.
+ */
 export const breakDownLossDrivers = (estimates: ReadonlyArray<PricedLossEstimate>): LossDriverBreakdown | null => {
   const costs = estimates
     .flatMap((estimate) => {
-      const expectedCost = expectedCostOf(estimate);
+      const expectedCost = getStoredEstimatePert(estimate);
       return expectedCost === null ? [] : [{ id: estimate.lossDriver.id, name: estimate.lossDriver.name, expectedCost }];
     })
     .sort((a, b) => b.expectedCost - a.expectedCost || a.name.localeCompare(b.name));

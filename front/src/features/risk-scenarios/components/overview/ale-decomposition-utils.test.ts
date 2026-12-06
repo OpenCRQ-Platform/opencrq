@@ -8,7 +8,6 @@ import {
   buildAleDecomposition,
   DEFENCES_DIGITS,
   defencesOf,
-  expectedCostOf,
   formatDefences,
   outcomeSharesOf,
   printedChange,
@@ -212,7 +211,19 @@ describe('breakDownLossDrivers', () => {
   });
 
   it('should price a driver at the PERT mean of its estimate', () => {
-    expect(expectedCostOf(estimate('Notification', 100, 400, 1_000))).toBe(450);
+    expect(breakDownLossDrivers([estimate('Notification', 100, 400, 1_000)])?.heaviest[0]?.expectedCost).toBe(450);
+  });
+
+  it('should leave out the rows the Financial impact tab refuses to price', () => {
+    const breakdown = breakDownLossDrivers([
+      estimate('Misordered', 900, 100, 1_000),
+      estimate('Negative', -10, 5, 20),
+      estimate('Fines', 600, 600, 600),
+      estimate('Notification', 900, 900, 900),
+      estimate('Response', 60, 60, 60),
+    ]);
+    expect(breakdown?.heaviest.map((driver) => driver.name)).toEqual(['Notification', 'Fines']);
+    expect(breakdown?.others).toEqual({ count: 1, total: 60 });
   });
 
   it('should name the two heaviest drivers and sum the others', () => {

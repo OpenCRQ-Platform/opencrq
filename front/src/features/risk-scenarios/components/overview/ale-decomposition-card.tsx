@@ -163,6 +163,8 @@ const threatLines = (counts: RelevantThreatCounts | null | undefined): Array<Com
   ]
 );
 
+const OUTCOME_DIGITS = 1;
+
 const outcomeLines = (shares: Array<OutcomeShare> | null): Array<CompositionLine> | null => (
   shares === null ? null : shares.map(({ outcome, share }) => ({
     key: outcome,
@@ -183,9 +185,7 @@ const lossDriverLines = (breakdown: LossDriverBreakdown | null | undefined): Arr
   return lines;
 };
 
-const OUTCOME_DIGITS = 1;
-
-const factorHeaderClassName ='row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-2 bg-[var(--bg-elevation-default-layer-3)] px-4 pt-4 pb-3';
+const factorHeaderClassName = 'row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-2 bg-[var(--bg-elevation-default-layer-3)] px-4 pt-4 pb-3';
 
 /** Undefined lines draw their placeholder, null the empty value. */
 const Composition: FunctionComponent<{ lines: Array<CompositionLine> | null | undefined }> = ({ lines }) => {
