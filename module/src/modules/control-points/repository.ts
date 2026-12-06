@@ -1,5 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, asc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { MeasurementRuleType } from './constants';
@@ -259,6 +259,82 @@ export const controlPointsRepository = defineRepository({
     }
     await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
   },
+
+  /** The OpenAEV scenarios a rule's conditions match, gone ones included, by name. */
+  findMeasurementRuleMatches: async ({ db, views }, conditions: MeasurementRuleConditions) => {
+    const points = views.openaevControlPoints;
+    return db
+      .select({
+        id: points.id,
+        name: points.name,
+        openaevTenantId: points.openaevTenantId,
+        openaevScenarioId: points.openaevScenarioId,
+        goneAt: points.goneAt,
+      })
+      .from(points)
+      .where(and(...ruleMatchConditions(points, conditions)))
+      .orderBy(...orderByFolded(points.nameFolded, points.name, false), asc(points.id));
+  },
+
+  /** Per rule, the OpenAEV scenarios its conditions match, gone ones included, in one pass over the scenarios. */
+  countMeasurementRuleMatches: async ({ db, views }, rules: ReadonlyArray<MeasurementRuleConditions & { id: string }>): Promise<Map<string, number>> => {
+    if (rules.length === 0) {
+      return new Map();
+    }
+    const points = views.openaevControlPoints;
+    const columns = Object.fromEntries(rules.map((rule, index) => [
+      `rule${index}`,
+      sql<number>`count(*) filter (where ${and(...ruleMatchConditions(points, rule))})`.mapWith(Number),
+    ]));
+    const [row] = await db.select(columns).from(points);
+    return new Map(rules.map((rule, index) => [rule.id, row?.[`rule${index}`] ?? 0]));
+  },
+
+  /** Per source and kind, the misconfiguration findings still applicable. */
+  countApplicableMisconfigurations: async ({ db, views }) => {
+    const evidence = views.assetEvidence;
+    const rows = await db
+      .select({ check: evidence.misconfigurationCheck, kind: evidence.misconfigurationKind, findings: count() })
+      .from(evidence)
+      .where(and(isNotNull(evidence.misconfigurationKind), eq(evidence.currentState, 'applicable')))
+      .groupBy(evidence.misconfigurationCheck, evidence.misconfigurationKind);
+    return rows.flatMap(({ check, kind, findings }) => (check === null || kind === null ? [] : [{ check, kind, findings }]));
+  },
+
+  /** The applicable findings of one kind, by asset name, at most `limit`. */
+  findApplicableMisconfigurations: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationKind, limit: number) => {
+    const evidence = views.assetEvidence;
+    const assets = views.supportingAssets;
+    return db
+      .select({
+        id: evidence.id,
+        supportingAssetId: evidence.supportingAssetId,
+        assetName: assets.name,
+        assetDerivedName: assets.derivedName,
+        port: evidence.misconfigurationPort,
+      })
+      .from(evidence)
+      .innerJoin(assets, eq(assets.id, evidence.supportingAssetId))
+      .where(and(eq(evidence.misconfigurationCheck, check), eq(evidence.misconfigurationKind, kind), eq(evidence.currentState, 'applicable')))
+      .orderBy(asc(sql`coalesce(${assets.name}, ${assets.derivedName})`), asc(evidence.misconfigurationPort), asc(evidence.id))
+      .limit(limit);
+  },
+
+  /** The tags and injector types of every scenario a sync read, one row per scenario. */
+  findScenarioTagsAndInjectors: async ({ db, views }) => db
+    .select({ tags: views.openaevControlPoints.tags, injectorTypes: views.openaevControlPoints.injectorTypes })
+    .from(views.openaevControlPoints),
+
+  /** The catalogue's controls and layers, in its order. */
+  findCapabilities: async ({ db, views }) => db
+    .select({
+      id: views.controlCapabilities.id,
+      externalId: views.controlCapabilities.externalId,
+      name: views.controlCapabilities.name,
+      parentId: views.controlCapabilities.parentId,
+    })
+    .from(views.controlCapabilities)
+    .orderBy(asc(views.controlCapabilities.position), asc(views.controlCapabilities.externalId)),
 
   /** Every control point a rule's conditions match, gone ones included: their verdicts still count. */
   findMeasurementRuleMatchIds: async ({ db, views }, conditions: MeasurementRuleConditions): Promise<Array<string>> =>

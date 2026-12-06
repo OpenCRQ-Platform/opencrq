@@ -4,6 +4,7 @@ import {
   controlCapabilities,
   controlPointAttachments,
   ControlPointNotFoundError,
+  MeasurementRuleNotFoundError,
   MeasurementRuleRefusedError,
   openaevCheckVerdicts,
   openaevControlPoints,
@@ -309,5 +310,103 @@ describe('OpenAEV control points', () => {
     expect((await controlPoint())?.goneAt).toBeInstanceOf(Date);
     expect(await db.select({ origin: controlPointAttachments.origin }).from(controlPointAttachments)).toEqual([{ origin: 'rule' }]);
     expect(await counted()).toEqual({ passed: 2, failed: 1, inScope: 3 });
+  });
+
+  describe('the measurement rules screen', () => {
+    const MONTHLY_CHECK_INPUT = { ...WEEKLY_CHECK_INPUT, openaevScenarioId: 'scenario-monthly', name: 'Monthly post-quantum check', tags: ['dmz'] };
+
+    const recordMonthlyCheck = async () => {
+      await services.withOrigin(connectorOrigin).controlPoints.recordControlPoints({
+        connectorId, openaevTenantId: 'oaev-tenant', controlPoints: [MONTHLY_CHECK_INPUT], goneScenarioIds: [],
+      });
+      const [{ id }] = await db.select({ id: openaevControlPoints.id }).from(openaevControlPoints).where(eq(openaevControlPoints.openaevScenarioId, 'scenario-monthly'));
+      return id;
+    };
+
+    const attachedToLayer = async () => (await admin().controlPoints.getControlPointsOfCapability(layerId))
+      .map((point) => ({ name: point.name, origin: point.origin }));
+
+    it('counts what each rule matches: the scenarios its conditions match, or the open findings of its kind', async () => {
+      await sync();
+
+      const rules = await admin().controlPoints.listMeasurementRulesWithMatches();
+
+      expect(rules.find((rule) => rule.type === 'openaev_scenario')?.matchCount).toBe(1);
+      expect(rules.find((rule) => rule.misconfigurationKind === 'no_hybrid_key_exchange')?.matchCount).toBe(1);
+      expect(rules.find((rule) => rule.misconfigurationKind === 'legacy_protocol')?.matchCount).toBe(0);
+    });
+
+    it('offers a scenario rule only the layer an injector reads, a misconfiguration rule every control, and the tags and injectors read', async () => {
+      await sync();
+
+      const options = await admin().controlPoints.getMeasurementRuleOptions();
+
+      expect(options.targets.openaevScenario).toEqual([expect.objectContaining({ id: layerId, externalId: 'DIT-PQC', parentName: 'Data in Transit Encryption' })]);
+      expect(options.targets.misconfiguration.map((target) => target.externalId)).toEqual(expect.arrayContaining(['DIT', 'DIT-PQC', 'PKI']));
+      expect(options.tags).toEqual(['post-quantum']);
+      expect(options.injectorTypes).toEqual(['openaev_nmap', 'openaev_tls_pqc']);
+    });
+
+    it('previews the scenarios a rule would attach, apart from those a person attached or detached', async () => {
+      await sync();
+      const monthlyId = await recordMonthlyCheck();
+      const conditions = { namePattern: '*post-quantum check', namePatternKind: 'glob' as const, tag: null, injectorType: null };
+
+      expect(await admin().controlPoints.previewMeasurementRule({ ...conditions, capabilityId: layerId }, 50)).toMatchObject({
+        total: 2, alreadyManual: 0, suppressed: 0, scenarios: [{ name: 'Monthly post-quantum check' }, { name: WEEKLY_CHECK.name }],
+      });
+
+      await admin().controlPoints.attachControlPoint({ controlPointId: monthlyId, capabilityId: layerId });
+      await admin().controlPoints.detachControlPoint({ controlPointId: await weeklyCheckId(), capabilityId: layerId });
+      expect(await admin().controlPoints.previewMeasurementRule({ ...conditions, capabilityId: layerId }, 50))
+        .toMatchObject({ total: 0, alreadyManual: 1, suppressed: 1, scenarios: [] });
+      expect((await admin().controlPoints.previewMeasurementRule({ ...conditions, tag: 'DMZ', capabilityId: null }, 50)).scenarios.map((scenario) => scenario.name))
+        .toEqual(['Monthly post-quantum check']);
+
+      await expect(admin().controlPoints.previewMeasurementRule({ ...conditions, namePattern: '(', namePatternKind: 'regex', capabilityId: null }, 50))
+        .rejects.toThrow(MeasurementRuleRefusedError);
+      await expect(admin().controlPoints.previewMeasurementRule({ namePattern: null, namePatternKind: null, tag: null, injectorType: null, capabilityId: null }, 50))
+        .rejects.toThrow(MeasurementRuleRefusedError);
+    });
+
+    it('previews the open findings a misconfiguration rule counts, by asset', async () => {
+      await sync();
+
+      expect(await admin().controlPoints.previewMisconfigurationRule({ check: 'tls-pqc', kind: 'no_hybrid_key_exchange' }, 50)).toEqual({
+        total: 1,
+        findings: [expect.objectContaining({ supportingAssetId: assetIds.get('oaev-portal'), assetName: 'portal', port: 443 })],
+      });
+      expect(await admin().controlPoints.previewMisconfigurationRule({ check: 'tls-pqc', kind: 'legacy_protocol' }, 50)).toEqual({ total: 0, findings: [] });
+    });
+
+    it('detaches what a disabled rule attached and keeps what a person attached, then attaches it again once enabled', async () => {
+      await sync();
+      const monthlyId = await recordMonthlyCheck();
+      await admin().controlPoints.attachControlPoint({ controlPointId: monthlyId, capabilityId: layerId });
+      const rule = await defaultRule();
+
+      await admin().controlPoints.setMeasurementRuleEnabled(rule.id, false);
+      expect(await attachedToLayer()).toEqual([{ name: 'Monthly post-quantum check', origin: 'manual' }]);
+      expect((await admin().controlPoints.listMeasurementRulesWithMatches()).find(({ id }) => id === rule.id)).toMatchObject({ enabled: false, matchCount: 2 });
+
+      await admin().controlPoints.setMeasurementRuleEnabled(rule.id, true);
+      expect(await attachedToLayer()).toEqual([
+        { name: 'Monthly post-quantum check', origin: 'manual' },
+        { name: WEEKLY_CHECK.name, origin: 'rule' },
+      ]);
+      await expect(admin().controlPoints.setMeasurementRuleEnabled(uuidv7(), false)).rejects.toThrow(MeasurementRuleNotFoundError);
+    });
+
+    it('keeps the scenarios and findings of another tenant out of the previews and options', async () => {
+      await sync();
+      const other = services.withOrigin((await createTenantWithAdmin(services)).origin).controlPoints;
+
+      expect(await other.previewMeasurementRule({ namePattern: null, namePatternKind: null, tag: 'post-quantum', injectorType: null, capabilityId: null }, 50))
+        .toMatchObject({ total: 0, scenarios: [] });
+      expect(await other.previewMisconfigurationRule({ check: 'tls-pqc', kind: 'no_hybrid_key_exchange' }, 50)).toEqual({ total: 0, findings: [] });
+      expect((await other.getMeasurementRuleOptions()).tags).toEqual([]);
+      await expect(other.setMeasurementRuleEnabled((await defaultRule()).id, false)).rejects.toThrow(MeasurementRuleNotFoundError);
+      expect((await defaultRule()).enabled).toBe(true);
+    });
   });
 });

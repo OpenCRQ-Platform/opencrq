@@ -200,6 +200,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectors
 import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugWorksRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/works'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/engine/crq-indicators/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/engine/dependency-rules/index'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/engine/measurement-rules/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/route'
@@ -1789,6 +1790,15 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndex
         AuthTenantIdChar123OrganizationIdChar125SettingsEngineRouteRoute,
     } as any,
   )
+const AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute =
+  AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRouteImport.update(
+    {
+      id: '/measurement-rules/',
+      path: '/measurement-rules/',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SettingsEngineRouteRoute,
+    } as any,
+  )
 const AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute =
   AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRouteImport.update(
     {
@@ -2521,6 +2531,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/crq-indicators/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/dependency-rules/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute
+  '/$tenantId/{-$organizationId}/settings/engine/measurement-rules/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/threat-relevance/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/runs/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRoute
@@ -2702,6 +2713,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/crq-indicators': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/dependency-rules': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute
+  '/$tenantId/{-$organizationId}/settings/engine/measurement-rules': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/threat-relevance': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/runs': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRoute
@@ -2953,6 +2965,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/engine/crq-indicators/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/engine/dependency-rules/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute
+  '/_auth/$tenantId/{-$organizationId}/settings/engine/measurement-rules/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/runs/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRoute
@@ -3205,6 +3218,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/'
     | '/$tenantId/{-$organizationId}/settings/engine/crq-indicators/'
     | '/$tenantId/{-$organizationId}/settings/engine/dependency-rules/'
+    | '/$tenantId/{-$organizationId}/settings/engine/measurement-rules/'
     | '/$tenantId/{-$organizationId}/settings/engine/threat-relevance/'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/'
     | '/$tenantId/{-$organizationId}/settings/jobs/runs/'
@@ -3386,6 +3400,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
     | '/$tenantId/{-$organizationId}/settings/engine/crq-indicators'
     | '/$tenantId/{-$organizationId}/settings/engine/dependency-rules'
+    | '/$tenantId/{-$organizationId}/settings/engine/measurement-rules'
     | '/$tenantId/{-$organizationId}/settings/engine/threat-relevance'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds'
     | '/$tenantId/{-$organizationId}/settings/jobs/runs'
@@ -3636,6 +3651,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/'
     | '/_auth/$tenantId/{-$organizationId}/settings/engine/crq-indicators/'
     | '/_auth/$tenantId/{-$organizationId}/settings/engine/dependency-rules/'
+    | '/_auth/$tenantId/{-$organizationId}/settings/engine/measurement-rules/'
     | '/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/runs/'
@@ -5023,6 +5039,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineRouteRoute
     }
+    '/_auth/$tenantId/{-$organizationId}/settings/engine/measurement-rules/': {
+      id: '/_auth/$tenantId/{-$organizationId}/settings/engine/measurement-rules/'
+      path: '/measurement-rules'
+      fullPath: '/$tenantId/{-$organizationId}/settings/engine/measurement-rules/'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineRouteRoute
+    }
     '/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/': {
       id: '/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/'
       path: '/threat-relevance'
@@ -6108,6 +6131,7 @@ interface AuthTenantIdChar123OrganizationIdChar125SettingsEngineRouteRouteChildr
   AuthTenantIdChar123OrganizationIdChar125SettingsEngineIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineIndexRoute
   AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
   AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute
+  AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute
   AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
 }
 
@@ -6119,6 +6143,8 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsEngineRouteRouteChildren: 
       AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute,
     AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute:
       AuthTenantIdChar123OrganizationIdChar125SettingsEngineDependencyRulesIndexRoute,
+    AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute:
+      AuthTenantIdChar123OrganizationIdChar125SettingsEngineMeasurementRulesIndexRoute,
     AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute:
       AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute,
   }

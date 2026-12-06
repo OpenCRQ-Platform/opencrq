@@ -107,6 +107,7 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/settings/engine',
   '/$tenantId/{-$organizationId}/settings/engine/crq-indicators',
   '/$tenantId/{-$organizationId}/settings/engine/dependency-rules',
+  '/$tenantId/{-$organizationId}/settings/engine/measurement-rules',
   '/$tenantId/{-$organizationId}/settings/engine/threat-relevance',
   '/$tenantId/{-$organizationId}/settings/file-storage',
   '/$tenantId/{-$organizationId}/settings/jobs',

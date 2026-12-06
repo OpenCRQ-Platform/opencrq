@@ -27,6 +27,13 @@ export {
   DEPENDENCY_RULE_PREVIEW_LIMIT,
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
+export {
+  MEASUREMENT_RULE_NAME_MAX_LENGTH,
+  MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
+  MEASUREMENT_RULE_PREVIEW_LIMIT,
+  MEASUREMENT_RULE_TYPES,
+} from './modules/control-points/constants';
+export type { MeasurementRuleType } from './modules/control-points/constants';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';
 export type { DataSensitivityLifetime, RiskScenarioTemplate } from './modules/risk-scenarios/data-sensitivity-lifetime';
