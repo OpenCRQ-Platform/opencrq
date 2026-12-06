@@ -67,6 +67,8 @@ const baseRun: ComparedRunRow = {
   lossYearP10: null,
   lossYearP50: null,
   lossYearP90: null,
+  sensitivityLifetimeYears: null,
+  sensitiveForever: null,
   profile: ['techniques', 'levers', 'plans'],
   groupScores: [
     { actorClass: 'ransomware_operator', share: 0.41 },

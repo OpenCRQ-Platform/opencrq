@@ -1188,6 +1188,9 @@ msgstr "{names} ne sont pas mesurés : leurs chiffres viennent de l'ensemble des
 msgid "{names} is not measured: its figure comes from every country."
 msgstr "{names} n'est pas mesuré : son chiffre vient de l'ensemble des pays."
 
+msgid "{never} of the worlds: never, or after {lastYear}"
+msgstr "{never} des mondes : jamais, ou après {lastYear}"
+
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# non applicable} other {# non applicables}}"
 
@@ -1271,11 +1274,11 @@ msgstr "{pendingCount, plural, one {Afficher les changements en attente · #} ot
 msgid "{percent}%"
 msgstr "{percent} %"
 
-msgid "{percent}% of the worlds"
-msgstr "{percent} % des mondes"
-
 msgid "{percent}% ready"
 msgstr "{percent} % prêt"
+
+msgid "{point} ({pessimistic} to {optimistic})"
+msgstr "{point} ({pessimistic} à {optimistic})"
 
 #. js-lingui-explicit-id
 msgid "{points} pts"
@@ -2195,6 +2198,18 @@ msgstr "À propos de {cardLabel}"
 #. js-lingui-explicit-id
 msgid "About {lossDriverName}"
 msgstr "À propos de {lossDriverName}"
+
+msgid "About {worlds} simulated worlds in 10 see the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "Environ {worlds} mondes simulés sur 10 voient arriver l'ordinateur quantique avant {year}, la fin de sensibilité de ces données."
+
+msgid "About {worlds} simulated worlds in 10 see the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "Environ {worlds} mondes simulés sur 10 voient arriver l'ordinateur quantique d'ici {year}, la fin de l'enquête, et ces données restent sensibles pour toujours."
+
+msgid "About 1 simulated world in {worlds} sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "Environ 1 monde simulé sur {worlds} voit arriver l'ordinateur quantique avant {year}, la fin de sensibilité de ces données."
+
+msgid "About 1 simulated world in {worlds} sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "Environ 1 monde simulé sur {worlds} voit arriver l'ordinateur quantique d'ici {year}, la fin de l'enquête, et ces données restent sensibles pour toujours."
 
 msgid "About attested levels"
 msgstr "À propos des niveaux attestés"
@@ -4712,6 +4727,12 @@ msgstr "CTEM Command Center"
 msgid "Ctrl or Cmd and the wheel zoom the graph"
 msgstr "Ctrl ou Cmd et la molette zooment le graphe"
 
+msgid "Cumulative arrival curve of a quantum computer from {firstYear} to {lastYear}"
+msgstr "Courbe cumulée d'arrivée d'un ordinateur quantique de {firstYear} à {lastYear}"
+
+msgid "Cumulative arrival curve of a quantum computer from {firstYear} to {lastYear}, read at {point} in {atYear}"
+msgstr "Courbe cumulée d'arrivée d'un ordinateur quantique de {firstYear} à {lastYear}, lue à {point} en {atYear}"
+
 msgid "Curated claim"
 msgstr "Allégation curée"
 
@@ -5435,8 +5456,8 @@ msgstr "Chaque score est la part des derniers résultats OpenAEV qui ont tenu, s
 msgid "Each upgrade is simulated across this outcome's scenarios. Controls that remove the most annual loss appear first."
 msgstr "Chaque amélioration est simulée sur les scénarios de cette issue d'attaque. Les contrôles qui réduisent le plus la perte annuelle apparaissent en premier."
 
-msgid "Each world draws the year such a computer arrives from public expert surveys, never in some worlds. A world whose arrival comes before the harvest year plus the lifetime counts."
-msgstr "Chaque monde tire l'année d'arrivée d'un tel ordinateur d'après des enquêtes publiques d'experts, jamais dans certains mondes. Un monde compte quand cette arrivée précède l'année de la collecte plus la durée de sensibilité."
+msgid "Each world draws the year such a computer arrives from the survey cited on this card: {respondents} experts give the probability of an arrival within {horizons} years, and the curve is the middle of their pessimistic and optimistic readings. Between two of those timeframes the curve is a straight line, a choice made by OpenCRQ, not by the report. Past the last one, no arrival comes. A world whose arrival comes before the harvest year plus the lifetime counts."
+msgstr "Chaque monde tire l'année d'arrivée d'un tel ordinateur de l'enquête citée sur cette carte : {respondents} experts donnent la probabilité d'une arrivée d'ici {horizons} ans, et la courbe prend le milieu de leurs lectures pessimiste et optimiste. Entre deux de ces horizons, la courbe est une droite, un choix fait par OpenCRQ et non par le rapport. Au-delà du dernier, aucune arrivée ne vient. Un monde dont l'arrivée précède l'année de la récolte plus la durée de sensibilité compte."
 
 msgid "Earlier run"
 msgstr "Simulation d'avant"
@@ -5599,6 +5620,15 @@ msgstr "Activée : lie les actifs correspondants maintenant et à chaque synchr
 
 msgid "End of life"
 msgstr "Fin de vie"
+
+msgid "End of sensitivity"
+msgstr "Fin de sensibilité"
+
+msgid "End of sensitivity: {endYear}"
+msgstr "Fin de sensibilité : {endYear}"
+
+msgid "End of sensitivity: {endYear}, past the survey"
+msgstr "Fin de sensibilité : {endYear}, au-delà de l'enquête"
 
 msgid "End of the date window"
 msgstr "Fin de la période"
@@ -6463,6 +6493,9 @@ msgstr "depuis {previous}"
 msgid "from the employee count"
 msgstr "d'après l'effectif"
 
+msgid "From the most pessimistic to the most optimistic reading of the experts"
+msgstr "Du plus pessimiste au plus optimiste des experts"
+
 msgid "from the revenue band"
 msgstr "d'après la tranche de chiffre d'affaires"
 
@@ -6669,6 +6702,9 @@ msgstr "Hacktiviste"
 
 msgid "Hands out network addresses to devices"
 msgstr "Attribue des adresses réseau aux équipements"
+
+msgid "Harvest year"
+msgstr "Année de la récolte"
 
 msgid "Has evidence"
 msgstr "Preuves présentes"
@@ -8327,6 +8363,12 @@ msgstr "Plus probable doit être ≥ Min"
 msgid "Most likely value"
 msgstr "Valeur la plus probable"
 
+msgid "Most optimistic reading"
+msgstr "Lecture la plus optimiste"
+
+msgid "Most pessimistic reading"
+msgstr "Lecture la plus pessimiste"
+
 msgid "Mostly deferred"
 msgstr "Majoritairement différé"
 
@@ -8405,6 +8447,12 @@ msgstr "Nature"
 
 msgid "NDR"
 msgstr "NDR"
+
+msgid "Nearly every simulated world sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "Presque chaque monde simulé voit arriver l'ordinateur quantique avant {year}, la fin de sensibilité de ces données."
+
+msgid "Nearly every simulated world sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "Presque chaque monde simulé voit arriver l'ordinateur quantique d'ici {year}, la fin de l'enquête, et ces données restent sensibles pour toujours."
 
 msgid "Needs {missingInputs}"
 msgstr "Nécessite {missingInputs}"
@@ -9141,6 +9189,12 @@ msgstr "Aucun signe de vie depuis {seconds} s"
 
 msgid "No simulated scenario carries an annual loss exposure yet."
 msgstr "Aucun scénario simulé ne porte encore de perte annuelle attendue."
+
+msgid "No simulated world sees the quantum computer arrive before {year}, the end of the data's sensitivity."
+msgstr "Aucun monde simulé ne voit arriver l'ordinateur quantique avant {year}, la fin de sensibilité de ces données."
+
+msgid "No simulated world sees the quantum computer arrive by {year}, the end of the survey, and the data stays sensitive forever."
+msgstr "Aucun monde simulé ne voit arriver l'ordinateur quantique d'ici {year}, la fin de l'enquête, et ces données restent sensibles pour toujours."
 
 msgid "No simulation has been run yet. Click \"Run Simulation\" to compute CRQ indicators."
 msgstr "Aucune simulation n'a encore été exécutée. Cliquez sur \"Lancer la simulation\" pour calculer les indicateurs CRQ."
@@ -10775,6 +10829,9 @@ msgstr "Probabilité de dépasser en fin d'exercice"
 msgid "Probability of exceeding today"
 msgstr "Probabilité de dépasser aujourd'hui"
 
+msgid "Probability that a quantum computer breaks RSA-2048 in under 24 hours, year after year"
+msgstr "Probabilité qu'un ordinateur quantique casse RSA-2048 en moins de 24 h, année après année"
+
 msgid "Probability that the year's loss exceeds each amount"
 msgstr "Probabilité que la perte de l'année dépasse chaque montant"
 
@@ -10937,6 +10994,9 @@ msgstr "Fourchette"
 msgctxt "a number of assets between two bounds"
 msgid "Range"
 msgstr "Fourchette"
+
+msgid "Range at the end of sensitivity"
+msgstr "Fourchette à la fin de sensibilité"
 
 msgid "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
 msgstr "Classement par score de tri, que la barre représente : chaque finding sur l'actif est noté selon sa sévérité (critique 10, élevée 5, moyenne 2, faible 1, non scorée 1), doublé si la CVE est connue comme activement exploitée, le tout additionné puis multiplié par la criticité de l'actif, 3 pour élevée jusqu'à 1 pour faible ou inconnue. Le chiffre affiché sur la ligne est le simple décompte des findings critiques et élevés, sur le total de l'actif. Sélectionnez une ligne pour ouvrir ses findings."
@@ -11485,6 +11545,9 @@ msgstr "Resynchroniser avec le connecteur"
 
 msgid "Resync with connectors"
 msgstr "Resynchroniser avec les connecteurs"
+
+msgid "Retained estimate"
+msgstr "Estimation retenue"
 
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Pipeline de recherche qui fournit des documents à un LLM"
@@ -12845,6 +12908,9 @@ msgstr "ID du finding source"
 msgid "Source inject ID"
 msgstr "ID de stimulus source"
 
+msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
+msgstr "Source : {sourceLabel}, {respondents} experts interrogés, publié en {publishedOn}."
+
 msgid "Source: All sources"
 msgstr "Source : toutes les sources"
 
@@ -14195,6 +14261,12 @@ msgstr "Les critères de sécurité de l'actif primaire que l'actif support repr
 
 msgid "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
 msgstr "Les critères de sécurité de l'actif primaire visé dont dépend la perte de cette issue : disponibilité, intégrité, confidentialité et traçabilité."
+
+msgid "The sensitivity lifetime changed since the last run (now {yearsToday} years): run a CRQ simulation to update this probability."
+msgstr "La durée de sensibilité a changé depuis la dernière simulation (désormais {yearsToday} ans) : lancez une simulation CRQ pour mettre à jour cette probabilité."
+
+msgid "The sensitivity lifetime changed since the last run (now forever): run a CRQ simulation to update this probability."
+msgstr "La durée de sensibilité a changé depuis la dernière simulation (désormais pour toujours) : lancez une simulation CRQ pour mettre à jour cette probabilité."
 
 msgid "The server has internal issues."
 msgstr "Le serveur rencontre des problèmes internes."
