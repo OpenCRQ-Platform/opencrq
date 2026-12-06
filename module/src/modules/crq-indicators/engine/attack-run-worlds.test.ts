@@ -253,30 +253,30 @@ describe('the coverage of a control measured on the scenario', () => {
   const measured = { assets: 10, passed: 3, failed: 3 };
 
   it('reads the tested assets at their verdict and the untested ones at the declared bucket', () => {
-    const spec = controlWorldSpec(declaration('TLS-PQC', { coverageBucket: 'L2', measured }));
+    const spec = controlWorldSpec(declaration('DIT-PQC', { coverageBucket: 'L2', measured }));
     expect(spec.coverage).toBeCloseTo(0.58, 12);
     expect(spec.upgradedCoverage).toBeCloseTo(0.7, 12);
   });
 
   it('moves only the untested assets when a plan targets another bucket', () => {
-    const [control] = worldsOf([declaration('TLS-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    const [control] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
     expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L0' }).preventEfficacy)
       .toBeCloseTo(declaredStrength('L3') * 0.3, 12);
   });
 
   it('reads other verdicts a target names, the untested assets still at the bucket', () => {
-    const [control] = worldsOf([declaration('TLS-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    const [control] = worldsOf([declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
     expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L2', measured: { assets: 10, passed: 6, failed: 0 } }).preventEfficacy)
       .toBeCloseTo(declaredStrength('L3') * 0.88, 12);
   });
 
   it('is absent when the scenario links no asset carrying its data', () => {
-    const [control] = worldsOf([declaration('TLS-PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0 } })]).controls;
+    const [control] = worldsOf([declaration('DIT-PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0 } })]).controls;
     expect(controlStateAt(control, DECLARED_LEVER).deployed).toBe(false);
   });
 
   it('leaves a control with no measurement at its declared coverage', () => {
-    expect(controlWorldSpec(declaration('TLS', { coverageBucket: 'L2' })).coverage).toBe(coverageCoefficient('L2'));
+    expect(controlWorldSpec(declaration('DIT', { coverageBucket: 'L2' })).coverage).toBe(coverageCoefficient('L2'));
   });
 });
 
@@ -314,9 +314,9 @@ describe('the arrival of a decrypting quantum computer', () => {
 
 describe('a layer within its control', () => {
   const parent = (strengthRung: AttackRunControlDeclaration['strengthRung'], coverageBucket: AttackRunControlDeclaration['coverageBucket']) =>
-    ({ controlId: 'tls-row', capabilityExternalId: 'TLS', strengthRung, coverageBucket });
+    ({ controlId: 'tls-row', capabilityExternalId: 'DIT', strengthRung, coverageBucket });
   const layer = (over: Partial<AttackRunControlDeclaration> = {}): AttackRunControlDeclaration =>
-    declaration('TLS-PQC', { strengthRung: 'L3', coverageBucket: 'L3', ...over });
+    declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L3', ...over });
 
   it('counts its declared coverage at most at its control\'s, and its coverage lever stops there', () => {
     const spec = controlWorldSpec(layer({ parent: parent('L2', 'L1') }));
@@ -350,13 +350,13 @@ describe('a layer within its control', () => {
   });
 
   it('reads its control\'s knockout draw, so the two fall in the same worlds', () => {
-    const columns = worldsOf([declaration('TLS'), layer({ parent: parent('L2', 'L2') }), declaration('BKP-PQC')]);
+    const columns = worldsOf([declaration('DIT'), layer({ parent: parent('L2', 'L2') }), declaration('DAR-PQC')]);
     expect(columns.controls[1].knockout).toEqual(columns.controls[0].knockout);
     expect(columns.controls[2].knockout).not.toEqual(columns.controls[0].knockout);
   });
 
   it('reads a control that is no layer as before', () => {
-    const plain = controlWorldSpec(declaration('TLS-PQC', { strengthRung: 'L3', coverageBucket: 'L3' }));
+    const plain = controlWorldSpec(declaration('DIT-PQC', { strengthRung: 'L3', coverageBucket: 'L3' }));
     expect(plain.coverage).toBe(1);
     expect(plain.coverageCap).toBeUndefined();
     expect(plain.parentCapabilityExternalId).toBeUndefined();

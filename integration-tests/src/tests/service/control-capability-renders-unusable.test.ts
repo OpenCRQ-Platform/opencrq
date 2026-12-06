@@ -27,7 +27,7 @@ const techniqueIdOf = async (externalId: string) => (await db.select({ id: mitre
   .from(mitreTechniques)
   .where(eq(mitreTechniques.externalId, externalId)))[0].id;
 
-// TLS and WIFI's encryption on sniffing and interposition, recorded as blocks before the catalogue
+// DIT and WIFI's encryption on sniffing and interposition, recorded as blocks before the catalogue
 // had the renders-unusable effect, and the post-quantum control, whose edges carry only that effect.
 describe('the renders-unusable edges of the catalogue', () => {
   let adminOrigin: EventOrigin;
@@ -49,8 +49,8 @@ describe('the renders-unusable edges of the catalogue', () => {
       .sort();
 
     expect(await durationsOf('WIFI')).toEqual(['T1040:classical']);
-    expect(await durationsOf('TLS')).toContain('T1040:classical');
-    expect(new Set((await durationsOf('TLS-PQC')).map((edge) => edge.split(':')[1]))).toEqual(new Set(['beyond_quantum_horizon']));
+    expect(await durationsOf('DIT')).toContain('T1040:classical');
+    expect(new Set((await durationsOf('DIT-PQC')).map((edge) => edge.split(':')[1]))).toEqual(new Set(['beyond_quantum_horizon']));
   });
 
   it('should refuse a renders-unusable edge without a duration, and a duration on a block', async () => {
@@ -65,8 +65,8 @@ describe('the renders-unusable edges of the catalogue', () => {
   });
 
   it('should read a classical renders-unusable edge as the block it replaces, and no post-quantum edge', async () => {
-    const tls = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('TLS'));
-    const pqc = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('TLS-PQC'));
+    const tls = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('DIT'));
+    const pqc = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('DIT-PQC'));
 
     expect(tls!.edges.filter((edge) => edge.techniqueExternalId === 'T1040')).toEqual([
       expect.objectContaining({ function: 'prevent', source: 'catalogue', state: 'recommended' }),
@@ -75,8 +75,8 @@ describe('the renders-unusable edges of the catalogue', () => {
   });
 
   it('should list a control\'s renders-unusable edges with their duration, classical and post-quantum alike', async () => {
-    const tls = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('TLS'));
-    const pqc = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('TLS-PQC'));
+    const tls = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('DIT'));
+    const pqc = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('DIT-PQC'));
     const ngfw = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(await capabilityIdOf('NGFW'));
 
     expect(tls!.rendersUnusable).toContainEqual({
@@ -90,22 +90,22 @@ describe('the renders-unusable edges of the catalogue', () => {
     expect(ngfw!.rendersUnusable).toEqual([]);
   });
 
-  it('should give the engine TLS and WIFI on sniffing, and the post-quantum control on nothing, however strong', async () => {
+  it('should give the engine DIT and WIFI on sniffing, and the post-quantum control on nothing, however strong', async () => {
     const { organizationId } = await seedAttackRunScenario(services, adminOrigin, tenantId);
-    await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(await capabilityIdOf('TLS-PQC'), 'L3', 'L3', null);
+    await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(await capabilityIdOf('DIT-PQC'), 'L3', 'L3', null);
     const repertoire = mitreTechniquesData
       .filter((technique) => ['T1040', 'T1557', 'T1020', 'T1530'].includes(technique.externalId))
       .map((technique) => technique.id);
     const controls = await crqIndicatorsRepository.findAttackRunControlInputs(repositoryContextOf(db, adminOrigin), repertoire, tenantId, organizationId);
     const preventOf = (externalId: string) => controls.find((control) => control.capabilityExternalId === externalId)?.preventTechniqueExternalIds;
 
-    expect(preventOf('TLS')).toEqual(expect.arrayContaining(['T1040', 'T1557']));
+    expect(preventOf('DIT')).toEqual(expect.arrayContaining(['T1040', 'T1557']));
     expect(preventOf('WIFI')).toContain('T1040');
-    expect(controls.find((control) => control.capabilityExternalId === 'TLS-PQC')).toBeUndefined();
+    expect(controls.find((control) => control.capabilityExternalId === 'DIT-PQC')).toBeUndefined();
   });
 
-  it('should keep a tenant\'s TLS declaration and its removal of the block a classical edge replaced', async () => {
-    const tlsId = await capabilityIdOf('TLS');
+  it('should keep a tenant\'s DIT declaration and its removal of the block a classical edge replaced', async () => {
+    const tlsId = await capabilityIdOf('DIT');
     const sniffing = await techniqueIdOf('T1040');
     await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(tlsId, 'L2', 'L1', 'Declared before the catalogue change');
     // The block an older catalogue recorded, which the re-seed prunes.

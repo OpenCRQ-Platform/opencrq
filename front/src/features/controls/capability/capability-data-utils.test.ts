@@ -40,7 +40,7 @@ const NO_FILTER: CapabilitiesDataFilters = { search: '', assessment: 'all' };
 
 describe('buildCapabilitiesView', () => {
   it('leaves a layer out of the list, its control page showing it', () => {
-    const layer = make({ id: 'tls-pqc', externalId: 'TLS-PQC', name: 'Post-Quantum Key Exchange', parentId: 'tls' });
+    const layer = make({ id: 'tls-pqc', externalId: 'DIT-PQC', name: 'Post-Quantum Key Exchange', parentId: 'tls' });
     expect(buildCapabilitiesView([...ALL, layer], NO_FILTER).processedData).toEqual(ALL);
   });
 

@@ -21,7 +21,7 @@ export const DEFAULT_MEASUREMENT_RULE_CATALOG_ID = '41b8ca13-93d2-40ef-8bbd-b73e
 export const DEFAULT_MEASUREMENT_RULE = {
   name: 'Scenarios running the tls-pqc check',
   injectorType: TLS_PQC_INJECTOR_TYPE,
-  capabilityExternalId: 'TLS-PQC',
+  capabilityExternalId: 'DIT-PQC',
 } as const;
 
 /**
@@ -34,9 +34,9 @@ export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   readonly kind: MisconfigurationKind,
   readonly capabilityExternalId: string,
 }> = [
-  { name: 'tls-pqc: no hybrid key exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityExternalId: 'TLS-PQC' },
-  { name: 'tls-pqc: legacy protocol accepted', check: 'tls-pqc', kind: 'legacy_protocol', capabilityExternalId: 'TLS' },
-  { name: 'tls-pqc: no TLS 1.3', check: 'tls-pqc', kind: 'no_tls13', capabilityExternalId: 'TLS' },
+  { name: 'tls-pqc: no hybrid key exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC' },
+  { name: 'tls-pqc: legacy protocol accepted', check: 'tls-pqc', kind: 'legacy_protocol', capabilityExternalId: 'DIT' },
+  { name: 'tls-pqc: no TLS 1.3', check: 'tls-pqc', kind: 'no_tls13', capabilityExternalId: 'DIT' },
   { name: 'tls-pqc: certificate authority on P-256', check: 'tls-pqc', kind: 'ca_on_p256', capabilityExternalId: 'PKI' },
   { name: 'tls-pqc: key below the transition floor', check: 'tls-pqc', kind: 'key_below_transition_floor', capabilityExternalId: 'PKI' },
 ];

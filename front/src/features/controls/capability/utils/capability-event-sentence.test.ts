@@ -42,6 +42,12 @@ describe('capabilityEventSentence, tenant lines', () => {
       .toBe('Coverage changed from Partial to Full.');
   });
 
+  it('names a declaration the catalogue carried over to a layer it split off or moved', () => {
+    const carried = { connector: 'catalogue', userId: null, oldStrength: 'L2', newStrength: 'L2', oldCoverage: 'L1', newCoverage: 'L1' } as const;
+    expect(capabilityEventSentence(event({ ...carried, type: 'catalogue_split' }))).toBe('Carried over from the control the catalogue split into layers.');
+    expect(capabilityEventSentence(event({ ...carried, type: 'catalogue_move' }))).toBe('Carried over when the catalogue moved this layer under another control.');
+  });
+
   it('names a move of both axes', () => {
     expect(capabilityEventSentence(event({ type: 'assessment_change' }))).toBe('Strength and coverage updated.');
   });

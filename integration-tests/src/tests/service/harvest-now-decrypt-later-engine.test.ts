@@ -217,18 +217,18 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
       controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.preventTechniqueExternalIds ?? [];
 
     const blocking = await read(true);
-    expect(preventOf(blocking, 'TLS')).toContain('T1040');
+    expect(preventOf(blocking, 'DIT')).toContain('T1040');
     expect(preventOf(blocking, 'WIFI')).toContain('T1040');
 
     const harvesting = await read(false);
-    expect(preventOf(harvesting, 'TLS')).not.toContain('T1040');
+    expect(preventOf(harvesting, 'DIT')).not.toContain('T1040');
     expect(preventOf(harvesting, 'WIFI')).not.toContain('T1040');
-    expect(preventOf(harvesting, 'TLS')).toContain('T1557');
+    expect(preventOf(harvesting, 'DIT')).toContain('T1557');
 
     const linksOf = (controls: Awaited<ReturnType<typeof read>>, capabilityExternalId: string) =>
       controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.rendersUnusable ?? [];
-    expect(linksOf(harvesting, 'TLS')).toContainEqual({ techniqueExternalId: 'T1040', duration: 'classical' });
-    expect(linksOf(harvesting, 'TLS-PQC')).toEqual(expect.arrayContaining([
+    expect(linksOf(harvesting, 'DIT')).toContainEqual({ techniqueExternalId: 'T1040', duration: 'classical' });
+    expect(linksOf(harvesting, 'DIT-PQC')).toEqual(expect.arrayContaining([
       { techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' },
       { techniqueExternalId: 'T1557', duration: 'beyond_quantum_horizon' },
     ]));
@@ -236,16 +236,16 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
   });
 
   it('should lower the likelihood as the post-quantum control widens its coverage or enforces the exchange', async () => {
-    await declare('TLS', 'L2', 'L3');
+    await declare('DIT', 'L2', 'L3');
     for (const framing of ['full_chain', 'access_assumed'] as const) {
       await setScenario({ framing });
-      await declare('TLS-PQC', 'L0', 'L0');
+      await declare('DIT-PQC', 'L0', 'L0');
       const absent = await run();
-      await declare('TLS-PQC', 'L1', 'L1');
+      await declare('DIT-PQC', 'L1', 'L1');
       const offeredOnFew = await run();
-      await declare('TLS-PQC', 'L1', 'L3');
+      await declare('DIT-PQC', 'L1', 'L3');
       const offeredOnAll = await run();
-      await declare('TLS-PQC', 'L3', 'L3');
+      await declare('DIT-PQC', 'L3', 'L3');
       const enforcedOnAll = await run();
 
       expect(offeredOnFew.vulnerability.mean).toBeLessThan(absent.vulnerability.mean);
@@ -258,65 +258,65 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
   it('should lower the likelihood by classical encryption only where the data stops being sensitive before the arrival', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
     await exposeCrownJewels();
-    await declare('TLS-PQC', 'L0', 'L0');
-    await declare('TLS', 'L0', 'L0');
+    await declare('DIT-PQC', 'L0', 'L0');
+    await declare('DIT', 'L0', 'L0');
     await declare('WIFI', 'L0', 'L0');
     await setLifetime(1);
     const clear = await run();
-    await declare('TLS', 'L3', 'L3');
+    await declare('DIT', 'L3', 'L3');
     const encrypted = await run();
 
     expect(encrypted.vulnerability.mean).toBeLessThan(clear.vulnerability.mean);
     expect(encrypted.ale.mean).toBeCloseTo(clear.ale.mean, 2);
   });
 
-  it('should count the post-quantum layer at most at the coverage of TLS, and nothing over an absent TLS', async () => {
+  it('should count the post-quantum layer at most at the coverage of DIT, and nothing over an absent DIT', async () => {
     await setScenario({ framing: 'access_assumed' });
-    await declare('TLS', 'L0', 'L0');
-    await declare('TLS-PQC', 'L0', 'L0');
+    await declare('DIT', 'L0', 'L0');
+    await declare('DIT-PQC', 'L0', 'L0');
     const none = await run();
-    await declare('TLS-PQC', 'L3', 'L3');
+    await declare('DIT-PQC', 'L3', 'L3');
     const overAbsent = await run();
     expect(overAbsent.vulnerability).toEqual(none.vulnerability);
     expect(overAbsent.ale).toEqual(none.ale);
 
-    await declare('TLS', 'L2', 'L1');
+    await declare('DIT', 'L2', 'L1');
     const wider = await run();
-    await declare('TLS-PQC', 'L3', 'L1');
+    await declare('DIT-PQC', 'L3', 'L1');
     const atControl = await run();
     expect(wider.vulnerability).toEqual(atControl.vulnerability);
     expect(wider.ale).toEqual(atControl.ale);
     expect(atControl.vulnerability.mean).toBeLessThan(none.vulnerability.mean);
   }, 120_000);
 
-  it('should read TLS and its post-quantum layer on one connection as one barrier, the stronger of the two', async () => {
+  it('should read DIT and its post-quantum layer on one connection as one barrier, the stronger of the two', async () => {
     await setScenario({ framing: 'access_assumed' });
-    // Sensitive for a year, so TLS counts in nearly every world, where it stands beside the layer.
+    // Sensitive for a year, so DIT counts in nearly every world, where it stands beside the layer.
     await setLifetime(1);
-    await declare('TLS-PQC', 'L3', 'L3');
-    await declare('TLS', 'L1', 'L3');
+    await declare('DIT-PQC', 'L3', 'L3');
+    await declare('DIT', 'L1', 'L3');
     const weakTls = await run();
-    await declare('TLS', 'L2', 'L3');
+    await declare('DIT', 'L2', 'L3');
     const strongerTls = await run();
 
-    // Two independent barriers would let the stronger TLS lower the likelihood further.
+    // Two independent barriers would let the stronger DIT lower the likelihood further.
     expect(strongerTls.vulnerability.mean).toBe(weakTls.vulnerability.mean);
   });
 });
 
 describe('the post-quantum control on another outcome', () => {
-  it('should lower none of its figures, declared within TLS or above it', async () => {
+  it('should lower none of its figures, declared within DIT or above it', async () => {
     await truncateAllTables(db);
     const { origin, tenantId } = await createTenantWithAdmin(services);
     const ransomware = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
     const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId)).result;
 
-    await declarePosture(origin, 'TLS', 'L2', 'L1');
-    await declarePosture(origin, 'TLS-PQC', 'L0', 'L0');
+    await declarePosture(origin, 'DIT', 'L2', 'L1');
+    await declarePosture(origin, 'DIT-PQC', 'L0', 'L0');
     const without = await run();
-    await declarePosture(origin, 'TLS-PQC', 'L3', 'L1');
+    await declarePosture(origin, 'DIT-PQC', 'L3', 'L1');
     const within = await run();
-    await declarePosture(origin, 'TLS-PQC', 'L3', 'L3');
+    await declarePosture(origin, 'DIT-PQC', 'L3', 'L3');
     const above = await run();
 
     for (const declared of [within, above]) {

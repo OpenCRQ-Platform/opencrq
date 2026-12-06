@@ -24,8 +24,8 @@ type Control = ComponentProps<typeof MeasuredControlCard>['control'];
 
 const PQC: Control = {
   capabilityId: '0193a000-0000-7000-8000-000000000001',
-  capabilityExternalId: 'TLS-PQC',
-  name: 'TLS · Post-Quantum Key Exchange',
+  capabilityExternalId: 'DIT-PQC',
+  name: 'DIT · Post-Quantum Key Exchange',
   parentId: '0193a000-0000-7000-8000-000000000002',
   rungLabels: [
     { rung: 'L0', label: 'Absent: classical key exchange only.' },
@@ -81,11 +81,11 @@ describe('MeasuredControlCard', () => {
       ...PQC,
       coverage: 0.46,
       declaredCoverage: 0.4,
-      cappedByControl: { capabilityExternalId: 'TLS', controlCoverage: 0.4, layerCoverage: 0.7 },
+      cappedByControl: { capabilityExternalId: 'DIT', controlCoverage: 0.4, layerCoverage: 0.7 },
     });
 
     expect(screen.getByText(/3 passed \+ 40% declared on 4 untested, over 10, is 46%\./)).toBeTruthy();
-    expect(screen.getByText(/^Declared: Absent, 70% coverage, counted at 40%: a layer counts at most at the coverage of its control, TLS\./)).toBeTruthy();
+    expect(screen.getByText(/^Declared: Absent, 70% coverage, counted at 40%: a layer counts at most at the coverage of its control, DIT\./)).toBeTruthy();
   });
 
   it('shows the control\'s levels as one scale, the declared one marked', () => {

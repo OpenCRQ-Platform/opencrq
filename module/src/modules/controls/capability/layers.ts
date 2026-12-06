@@ -7,7 +7,7 @@ import { coverageCoefficient } from './constants';
  */
 export const isLayer = (control: { readonly parentId?: string | null }): boolean => control.parentId != null;
 
-/** A control's name where it stands without its parent's page around it: "TLS · Post-quantum key exchange" for a layer. */
+/** A control's name where it stands without its parent's page around it: "DIT · Post-quantum key exchange" for a layer. */
 export const controlLabel = (control: { readonly name: string, readonly parentExternalId: string | null }): string =>
   (control.parentExternalId === null ? control.name : `${control.parentExternalId} · ${control.name}`);
 

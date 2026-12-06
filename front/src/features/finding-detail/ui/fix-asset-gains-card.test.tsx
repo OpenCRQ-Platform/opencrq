@@ -126,9 +126,9 @@ describe('FixAssetGainsCard', () => {
   });
 
   it('should name the control a misconfiguration counts against when no check measures it, with no gain column', async () => {
-    renderCard([scenarioRow(RECORDS.id, RECORDS.name, { controlName: 'Internal Traffic Encryption', lever: { state: 'not-computed' }, gain: { state: 'not-measured' } })]);
+    renderCard([scenarioRow(RECORDS.id, RECORDS.name, { controlName: 'Data in Transit Encryption', lever: { state: 'not-computed' }, gain: { state: 'not-measured' } })]);
 
-    expect(await screen.findByText(/This misconfiguration counts against Internal Traffic Encryption/)).toBeTruthy();
+    expect(await screen.findByText(/This misconfiguration counts against Data in Transit Encryption/)).toBeTruthy();
     expect(screen.queryByText('Fix gain (share)')).toBeNull();
   });
 

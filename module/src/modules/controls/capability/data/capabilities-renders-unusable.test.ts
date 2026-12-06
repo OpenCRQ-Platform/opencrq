@@ -27,20 +27,31 @@ const rungNamesOf = (externalId: string): Array<string | undefined> => controlCa
   .toSorted((a, b) => a.rung.localeCompare(b.rung))
   .map((rung) => rung.label.split(':')[0]);
 
-/** The row id the former post-quantum control held, which its tenants' declarations point to. */
-const FORMER_POST_QUANTUM_ROW = '0b855a55-00f4-5cd3-a34d-301763adaf28';
+/** The rows the encryption controls and their layers held before their renaming, which tenant data points to. */
+const ROWS = {
+  'DIT': 'efa2cc03-c241-5be0-ba6a-cd5ed0901c5a',
+  'DIT-PQC': '0b855a55-00f4-5cd3-a34d-301763adaf28',
+  'DAR': 'e5cb2cc4-9c83-56fc-9182-3f47ec395d10',
+  'DAR-PQC': 'e5105f09-9e74-540a-a6c5-a63e8de1c438',
+} as const;
 
-describe('the post-quantum layers of the catalogue', () => {
-  it('generates the catalogue from version 9.2.6, the post-quantum control split into two layers', () => {
-    expect(CONTROL_CATALOGUE_PROVENANCE.catalogueVersion).toBe('9.2.6');
+describe('the encryption controls and their post-quantum layers', () => {
+  it('generates the catalogue from version 9.2.7, encryption in transit and at rest each with its layer', () => {
+    expect(CONTROL_CATALOGUE_PROVENANCE.catalogueVersion).toBe('9.2.7');
     expect(controlCapabilitiesData).toHaveLength(53);
-    expect(controlCapabilitiesData.some((cap) => cap.externalId === 'PQC')).toBe(false);
-    expect(controlCapabilitiesData.filter((cap) => isLayer(cap)).map((cap) => cap.externalId)).toEqual(['TLS-PQC', 'BKP-PQC']);
+    expect(controlCapabilitiesData.filter((cap) => ['PQC', 'TLS', 'TLS-PQC', 'KMS', 'BKP-PQC'].includes(cap.externalId))).toEqual([]);
+    expect(controlCapabilitiesData.filter((cap) => isLayer(cap)).map((cap) => cap.externalId)).toEqual(['DIT-PQC', 'DAR-PQC']);
   });
 
-  it('keeps the former row on TLS-PQC, a layer of TLS, and makes BKP-PQC a layer of BKP', () => {
-    expect(capabilityOf('TLS-PQC')).toMatchObject({ id: FORMER_POST_QUANTUM_ROW, name: 'Post-Quantum Key Exchange', parentId: capabilityOf('TLS').id });
-    expect(capabilityOf('BKP-PQC')).toMatchObject({ parentId: capabilityOf('BKP').id });
+  it('keeps every row id, and makes DIT-PQC a layer of DIT and DAR-PQC a layer of DAR', () => {
+    for (const [externalId, id] of Object.entries(ROWS)) {
+      expect(capabilityOf(externalId).id).toBe(id);
+    }
+    expect(capabilityOf('DIT')).toMatchObject({ name: 'Data in Transit Encryption' });
+    expect(capabilityOf('DAR')).toMatchObject({ name: 'Data at Rest Encryption and Key Management' });
+    expect(capabilityOf('DIT-PQC')).toMatchObject({ name: 'Post-Quantum Key Exchange', parentId: ROWS.DIT });
+    expect(capabilityOf('DAR-PQC')).toMatchObject({ name: 'Post-Quantum Key Protection', parentId: ROWS.DAR });
+    expect(controlCapabilitiesData.filter((cap) => cap.parentId === capabilityOf('BKP').id)).toEqual([]);
   });
 
   it('nests layers one level only', () => {
@@ -49,24 +60,17 @@ describe('the post-quantum layers of the catalogue', () => {
   });
 
   it('names each layer level before a colon in its rung labels', () => {
-    expect(rungNamesOf('TLS-PQC')).toEqual([
+    expect(rungNamesOf('DIT-PQC')).toEqual([
       'Absent',
       'Hybrid offered, classical fallback accepted',
       'Hybrid offered, classical fallback limited to listed legacy clients',
       'Hybrid enforced',
     ]);
-    expect(rungNamesOf('BKP-PQC')).toEqual(['Absent', 'Present on new exports', 'Earlier archives protected too', 'Present and enforced']);
+    expect(rungNamesOf('DAR-PQC')).toEqual(['Absent', 'Present on new keys and new exports', 'Existing data and archives re-protected too', 'Present and enforced']);
   });
 
-  it('carries the former levels over: L2 reads as L1 on TLS-PQC, L2 and L3 give BKP-PQC L2', () => {
-    expect(controlCapabilitySplitsData).toEqual([{
-      fromExternalId: 'PQC',
-      capabilityId: FORMER_POST_QUANTUM_ROW,
-      layers: [
-        { capabilityId: FORMER_POST_QUANTUM_ROW, externalId: 'TLS-PQC', rungs: { L0: 'L0', L1: 'L1', L2: 'L1', L3: 'L3' } },
-        { capabilityId: capabilityOf('BKP-PQC').id, externalId: 'BKP-PQC', rungs: { L2: 'L2', L3: 'L2' } },
-      ],
-    }]);
+  it('splits no control, so no declaration needs its rungs mapped', () => {
+    expect(controlCapabilitySplitsData).toEqual([]);
   });
 });
 
@@ -77,17 +81,26 @@ describe('the renders-unusable edges of the catalogue', () => {
     }
   });
 
-  it('reclassifies the traffic encryption of TLS and WIFI on sniffing and interposition with a classical duration', () => {
-    expect(unusableEdgesOf('TLS')).toEqual(['T1040:classical', 'T1557.002:classical', 'T1557.003:classical', 'T1557.004:classical', 'T1557:classical']);
+  it('reclassifies the traffic encryption of DIT and WIFI on sniffing and interposition with a classical duration', () => {
+    expect(unusableEdgesOf('DIT')).toEqual(['T1040:classical', 'T1557.002:classical', 'T1557.003:classical', 'T1557.004:classical', 'T1557:classical']);
     expect(unusableEdgesOf('WIFI')).toEqual(['T1040:classical']);
   });
 
-  it('splits the post-quantum links between traffic and backups, all lasting beyond the quantum horizon', () => {
+  it('renders a stored copy taken without its key unusable on DAR, and keeps its blocks on the live system', () => {
+    expect(unusableEdgesOf('DAR')).toEqual(['T1530:classical', 'T1537:classical', 'T1578.001:classical', 'T1578:classical']);
+    const blocks = controlCapabilityEdgesData
+      .filter((edge) => edge.capabilityId === ROWS.DAR && edge.function === 'prevent')
+      .map((edge) => edge.techniqueExternalId);
+    expect(blocks).toEqual(expect.arrayContaining(['T1003.003', 'T1005', 'T1006', 'T1213.006', 'T1552.004', 'T1565.001', 'T1578.004']));
+    expect(blocks).not.toContain('T1530');
+  });
+
+  it('gives each post-quantum layer its links, all lasting beyond the quantum horizon', () => {
     const traffic = ['T1020', 'T1020.001', 'T1040', 'T1557', 'T1557.001', 'T1557.002', 'T1557.003', 'T1557.004'];
-    const backups = ['T1530', 'T1537', 'T1567', 'T1567.002'];
-    expect(unusableEdgesOf('TLS-PQC')).toEqual(traffic.map((technique) => `${technique}:beyond_quantum_horizon`).sort());
-    expect(unusableEdgesOf('BKP-PQC')).toEqual(backups.map((technique) => `${technique}:beyond_quantum_horizon`).sort());
-    for (const layer of ['TLS-PQC', 'BKP-PQC']) {
+    const stored = ['T1530', 'T1537', 'T1567', 'T1567.002', 'T1578', 'T1578.001'];
+    expect(unusableEdgesOf('DIT-PQC')).toEqual(traffic.map((technique) => `${technique}:beyond_quantum_horizon`).sort());
+    expect(unusableEdgesOf('DAR-PQC')).toEqual(stored.map((technique) => `${technique}:beyond_quantum_horizon`).sort());
+    for (const layer of ['DIT-PQC', 'DAR-PQC']) {
       expect(controlCapabilityEdgesData.filter((edge) => edge.capabilityId === capabilityOf(layer).id).every((edge) => edge.function === 'renders_unusable')).toBe(true);
     }
   });
@@ -102,7 +115,7 @@ describe('readEdgeFunction', () => {
 
   it('reads no post-quantum edge, so the post-quantum layers lower no other outcome', () => {
     expect(readEdgeFunction('renders_unusable', 'beyond_quantum_horizon')).toBeNull();
-    const layerIds = new Set([capabilityOf('TLS-PQC').id, capabilityOf('BKP-PQC').id]);
+    const layerIds = new Set<string>([ROWS['DIT-PQC'], ROWS['DAR-PQC']]);
     expect(controlCapabilityEdgesData
       .filter((edge) => layerIds.has(edge.capabilityId))
       .map((edge) => readEdgeFunction(edge.function, edge.unusableDuration))

@@ -10,7 +10,7 @@ describe('isLayer', () => {
 
 describe('controlLabel', () => {
   it('names a layer with its control, and a control by its name alone', () => {
-    expect(controlLabel({ name: 'Post-Quantum Key Exchange', parentExternalId: 'TLS' })).toBe('TLS · Post-Quantum Key Exchange');
-    expect(controlLabel({ name: 'Internal Traffic Encryption', parentExternalId: null })).toBe('Internal Traffic Encryption');
+    expect(controlLabel({ name: 'Post-Quantum Key Exchange', parentExternalId: 'DIT' })).toBe('DIT · Post-Quantum Key Exchange');
+    expect(controlLabel({ name: 'Data in Transit Encryption', parentExternalId: null })).toBe('Data in Transit Encryption');
   });
 });

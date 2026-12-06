@@ -56,7 +56,7 @@ const mocks = {
   listMisconfigurationRuleTargets: vi.fn(),
 };
 
-const DEFAULT_KEY_EXCHANGE_RULE = { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityId: 'layer-id', capabilityExternalId: 'TLS-PQC' } as const;
+const DEFAULT_KEY_EXCHANGE_RULE = { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityId: 'layer-id', capabilityExternalId: 'DIT-PQC' } as const;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the phase makes are provided
 const client = {

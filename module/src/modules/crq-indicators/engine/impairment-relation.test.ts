@@ -45,12 +45,12 @@ const FORBIDDEN_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['T1666', 'CLDH'],
   // The team loses what the stopped agents fed it, which knocking those agents already carries.
   ['T1685', 'SOC'],
-  // The device baseline guards the image and the management plane; ciphers are TLS's to lose.
+  // The device baseline guards the image and the management plane; ciphers are DIT's to lose.
   ['T1600', 'NDH'],
   // The posture tool reports a mutated instance rather than going blind.
   ['T1578', 'CNAPP'],
   // Reversible storage is a directory setting, not encryption at rest.
-  ['T1556.005', 'KMS'],
+  ['T1556.005', 'DAR'],
 ];
 
 const techniqueByExternalId = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique]));

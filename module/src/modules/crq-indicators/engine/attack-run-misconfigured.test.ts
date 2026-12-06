@@ -40,7 +40,7 @@ const DOOR: DoorEstate = {
 const MISCONFIGURED: TestedResult = { rate: 0, hostsTested: 4, scopeHosts: 20 };
 
 const tls = (over: Partial<AttackRunControl> = {}): AttackRunControl => ({
-  capabilityExternalId: 'TLS',
+  capabilityExternalId: 'DIT',
   preventTechniqueExternalIds: ['T1040', 'T1557'],
   detectTechniqueExternalIds: ['T1557'],
   ...over,

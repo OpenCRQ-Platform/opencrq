@@ -256,13 +256,13 @@ export const hndlOpenaevAssetId = (specIndex: number): string => `5c0e2b7a-91d3-
 export const HNDL_PRIMARY_ASSET_LIFETIME_YEARS = { customer: 25, research: 8 } as const;
 
 /**
- * TLS and its post-quantum key exchange layer as Acme declares them: TLS on every flow, the hybrid
+ * DIT and its post-quantum key exchange layer as Acme declares them: DIT on every flow, the hybrid
  * exchange offered on about 70 % of them. A layer counts at most at its control's coverage, so the
- * layer's declaration holds only with TLS declared at least as wide.
+ * layer's declaration holds only with DIT declared at least as wide.
  */
-export const HNDL_TLS_ASSESSMENTS = [
-  { externalId: 'TLS-PQC', strength: 'L1', coverage: 'L2', declaredDaysAgo: 60 },
-  { externalId: 'TLS', strength: 'L2', coverage: 'L3', declaredDaysAgo: 120 },
+export const HNDL_DIT_ASSESSMENTS = [
+  { externalId: 'DIT-PQC', strength: 'L1', coverage: 'L2', declaredDaysAgo: 60 },
+  { externalId: 'DIT', strength: 'L2', coverage: 'L3', declaredDaysAgo: 120 },
 ] as const;
 
 /** The captures a year the analyst sets on the scenario taking the access to the traffic as given. */

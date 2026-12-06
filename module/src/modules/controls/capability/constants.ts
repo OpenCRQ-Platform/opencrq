@@ -99,6 +99,8 @@ export type CrosswalkFramework = typeof CROSSWALK_FRAMEWORKS[number];
  * the latest event, so that write still needs one. A null connector marks a user's declaration.
  * `comment_changed` is a save that moved no value and no source but replaced the comment: the
  * provenance line and the history name it, and it is not a posture move.
+ * `catalogue_split` and `catalogue_move` carry a declaration over to a layer the catalogue split off a
+ * control or moved under another one.
  */
 export const ASSESSMENT_EVENT_TYPES = [
   'assessment_set',
@@ -109,6 +111,7 @@ export const ASSESSMENT_EVENT_TYPES = [
   'sources_changed',
   'comment_changed',
   'catalogue_split',
+  'catalogue_move',
 ] as const;
 export type AssessmentEventType = typeof ASSESSMENT_EVENT_TYPES[number];
 

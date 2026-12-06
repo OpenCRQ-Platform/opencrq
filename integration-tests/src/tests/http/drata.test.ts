@@ -190,7 +190,7 @@ describe('Drata (HTTP/tRPC)', () => {
           isReady: true, isMonitored: true, hasEvidence: true, hasPolicy: false, archivedAt: null,
         }],
       });
-      const capabilityId = await getCapabilityId('TLS');
+      const capabilityId = await getCapabilityId('DIT');
 
       const res = await client.query('drata.getCapabilityDerivation', { capabilityId }, { tenantId });
 

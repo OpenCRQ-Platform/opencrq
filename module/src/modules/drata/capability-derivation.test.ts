@@ -11,7 +11,7 @@ const derive = (readiness: Record<string, boolean>) => {
 // EDR: six pairs attesting L1 only, DCF-50 and DCF-291 org-wide. IDP: four L1 pairs, DCF-67
 // org-wide, DCF-58, DCF-354 and DCF-355 slices. SAT: L1 by DCF-36 and DCF-503 (both org-wide), L2
 // by DCF-681 alone. SIEM: L1 by DCF-80, the org-wide DCF-698 and the slice DCF-87, L1 and L3 by the
-// org-wide DCF-560, nothing at L2. TLS: DCF-55, attesting L2 only. NGFW: DCF-85, org-wide, among
+// org-wide DCF-560, nothing at L2. DIT: DCF-55, attesting L2 only. NGFW: DCF-85, org-wide, among
 // its L1 pairs. APPH: four L1 pairs naming no reach, and DCF-58, attesting L3 alone on a slice.
 // IGA: L1 by the slice DCF-43 and the org-wide DCF-70 and DCF-335, L2 by the org-wide DCF-11 and
 // the slices DCF-524 and DCF-894. A code absent from the mirror counts for nothing.
@@ -62,7 +62,7 @@ describe('deriveCapabilityAssessments', () => {
   });
 
   it('yields no reading when the present evidence says nothing of L1', () => {
-    expect(derive({ 'DCF-55': true }).has('TLS')).toBe(false);
+    expect(derive({ 'DCF-55': true }).has('DIT')).toBe(false);
   });
 
   it('defaults coverage from a ready org-wide pair when no slice exists', () => {

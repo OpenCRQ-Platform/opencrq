@@ -12,13 +12,14 @@ import { PROTECTION_BY_EXTERNAL_ID, UNRESOLVED_PROTECTION_CAPABILITY_EXTERNAL_ID
  */
 const REQUIRED_PAIRS: ReadonlyArray<readonly [string, AssetCategory]> = [
   ['CPS', 'iot_ot_device'],
+  ['DAR', 'cloud_resource'],
+  ['DIT', 'web_application'],
   ['EDR', 'host'],
   ['EDR', 'identity'],
   ['IDP', 'host'],
   ['IDP', 'identity'],
   ['IDP', 'saas_application'],
   ['ITDR', 'saas_application'],
-  ['KMS', 'cloud_resource'],
   ['NDR', 'iot_ot_device'],
   ['PATCH', 'container_workload'],
   ['PATCH', 'web_application'],
@@ -34,13 +35,13 @@ const REQUIRED_PAIRS: ReadonlyArray<readonly [string, AssetCategory]> = [
 ];
 
 const FORBIDDEN_PAIRS: ReadonlyArray<readonly [string, AssetCategory]> = [
+  ['DAR', 'network_device'],
   ['DDOS', 'identity'],
   ['DLP', 'cloud_resource'],
   ['EDR', 'web_application'],
-  ['KMS', 'network_device'],
 ];
 
-const PROTECTION_PAIR_COUNT = 174;
+const PROTECTION_PAIR_COUNT = 176;
 
 const externalIds = Object.keys(PROTECTION_BY_EXTERNAL_ID);
 const allEntries = Object.values(PROTECTION_BY_EXTERNAL_ID).flat();

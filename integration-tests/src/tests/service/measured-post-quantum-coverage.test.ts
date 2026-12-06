@@ -79,7 +79,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
 
   const pqcOf = async (riskScenarioId: string) => {
     const measured = await measure(riskScenarioId);
-    const pqc = measured?.find((control) => control.capabilityExternalId === 'TLS-PQC');
+    const pqc = measured?.find((control) => control.capabilityExternalId === 'DIT-PQC');
     if (pqc === undefined) {
       throw new Error('the post-quantum control is not measured on the scenario');
     }
@@ -98,9 +98,9 @@ describe('the measured post-quantum coverage of a scenario', () => {
     connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
     organizationId = uuidv7();
     await scoped().organizations.createOrganizations([{ id: organizationId, name: 'Acme Industries' }]);
-    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS-PQC'));
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
     pqcId = pqc.id;
-    const [tls] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'TLS'));
+    const [tls] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
     tlsId = tls.id;
   });
 
@@ -133,12 +133,12 @@ describe('the measured post-quantum coverage of a scenario', () => {
       await scoped().controlCapabilities.upsertAssessment(tlsId, 'L2', 'L3', null);
     });
 
-    it('should count an untested asset at most at the coverage of TLS, and a passing one whatever TLS declares', async () => {
+    it('should count an untested asset at most at the coverage of DIT, and a passing one whatever DIT declares', async () => {
       await scoped().controlCapabilities.upsertAssessment(tlsId, 'L2', 'L1', null);
       const capped = await pqcOf(scenarioId);
       expect(capped.declaredCoverage).toBeCloseTo(0.4, 12);
       expect(capped.coverage).toBeCloseTo((1 + 0.4 * 2) / 4, 12);
-      expect(capped.cappedByControl).toEqual({ capabilityExternalId: 'TLS', controlCoverage: 0.4, layerCoverage: 0.7 });
+      expect(capped.cappedByControl).toEqual({ capabilityExternalId: 'DIT', controlCoverage: 0.4, layerCoverage: 0.7 });
 
       await scoped().controlCapabilities.upsertAssessment(tlsId, 'L0', 'L0', null);
       const overAbsent = await pqcOf(scenarioId);
@@ -146,7 +146,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
       expect(overAbsent.strengthRung).toBe('L1');
     });
 
-    it('should say nothing of TLS when it covers at least what the layer declares', async () => {
+    it('should say nothing of DIT when it covers at least what the layer declares', async () => {
       expect((await pqcOf(scenarioId)).cappedByControl).toBeNull();
     });
 
@@ -170,7 +170,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     });
 
     it('should count the tenant\'s tested assets by their latest verdict, whatever scenario carries them', async () => {
-      expect(await scoped().crqIndicators.getMeasuredControlTests('TLS-PQC')).toEqual({
+      expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toEqual({
         checkName: 'tls-pqc',
         tested: 3,
         passed: 2,

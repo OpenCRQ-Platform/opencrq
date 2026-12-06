@@ -285,13 +285,13 @@ describe('the loss of a decrypt-later outcome', () => {
 
 describe('the decrypt-later step', () => {
   const postQuantum: AttackRunControl = {
-    capabilityExternalId: 'TLS-PQC',
+    capabilityExternalId: 'DIT-PQC',
     preventTechniqueExternalIds: [],
     detectTechniqueExternalIds: [],
     rendersUnusable: [{ techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' }, { techniqueExternalId: 'T1020', duration: 'beyond_quantum_horizon' }],
   };
   const classical: AttackRunControl = {
-    capabilityExternalId: 'TLS',
+    capabilityExternalId: 'DIT',
     preventTechniqueExternalIds: [],
     detectTechniqueExternalIds: [],
     rendersUnusable: [{ techniqueExternalId: 'T1040', duration: 'classical' }, { techniqueExternalId: 'T1020', duration: 'classical' }],
@@ -391,7 +391,7 @@ describe('the decrypt-later step', () => {
     strengthRung: EngineRunControl['strengthRung'],
     coverageBucket: EngineRunControl['coverageBucket'],
     parent: Pick<NonNullable<EngineRunControl['parent']>, 'strengthRung' | 'coverageBucket'>,
-  ): EngineRunControl => ({ ...declared(control, strengthRung, coverageBucket), parent: { controlId: 'TLS', capabilityExternalId: 'TLS', ...parent } });
+  ): EngineRunControl => ({ ...declared(control, strengthRung, coverageBucket), parent: { controlId: 'DIT', capabilityExternalId: 'DIT', ...parent } });
 
   it('counts a layer declared wider than its control at its control\'s coverage, and nothing over an absent control', () => {
     const atControl = run([layerOf(postQuantum, 'L3', 'L1', { strengthRung: 'L2', coverageBucket: 'L1' })]);
@@ -423,7 +423,7 @@ describe('the decrypt-later step', () => {
       }
       return created.result();
     };
-    const result = engine([{ planId: 'deploy-tls', moves: [{ controlId: 'TLS', targetStrengthRung: null, targetCoverageBucket: 'L3' }] }]);
+    const result = engine([{ planId: 'deploy-tls', moves: [{ controlId: 'DIT', targetStrengthRung: null, targetCoverageBucket: 'L3' }] }]);
     const uncapped = run([layerOf(postQuantum, 'L3', 'L3', { strengthRung: 'L2', coverageBucket: 'L3' })]);
     expect(result.planValues[0].aleReduction.mean).toBeCloseTo(result.ale.mean - uncapped.ale.mean, 6);
     expect(result.planValues[0].aleReduction.mean).toBeGreaterThan(0);
@@ -450,7 +450,7 @@ describe('the decrypt-later step', () => {
     };
     const captured = impact(evaluate(law({ decryptLater: tenYears })));
 
-    expect(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'TLS' } }])).toBeCloseTo(captured * (1 - layer), 12);
+    expect(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'DIT' } }])).toBeCloseTo(captured * (1 - layer), 12);
     expect(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'BKP' } }])).toBeCloseTo(captured * (1 - tls) * (1 - layer), 12);
     expect(capturedShare([classical, postQuantum])).toBe(capturedShare([classical, { ...postQuantum, parent: { capabilityExternalId: 'BKP' } }]));
   });
@@ -459,7 +459,7 @@ describe('the decrypt-later step', () => {
     const impairing = technique('T1600', ['TA0112']);
     const compiled = compileAttackRunLaw(law({
       repertoire: [...REPERTOIRE, impairing],
-      controls: [classical, { ...postQuantum, parent: { capabilityExternalId: 'TLS' } }, postQuantum],
+      controls: [classical, { ...postQuantum, parent: { capabilityExternalId: 'DIT' } }, postQuantum],
     }));
     const [control, layer, alone] = compiled.controls;
     expect(control.impairedBy.length).toBeGreaterThan(0);
