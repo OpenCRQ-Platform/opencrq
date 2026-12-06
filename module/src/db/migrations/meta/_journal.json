@@ -286,6 +286,13 @@
       "when": 1797114615893,
       "tag": "0040_control_layers",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797114673910,
+      "tag": "0041_harvest_loss_year",
+      "breakpoints": true
     }
   ],
   "version": "7",

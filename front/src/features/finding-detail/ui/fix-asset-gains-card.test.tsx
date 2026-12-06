@@ -119,7 +119,7 @@ describe('FixAssetGainsCard', () => {
   it('should show no gain for an asset that already passes the check, in one line', async () => {
     renderCard([scenarioRow(RECORDS.id, RECORDS.name, { gain: { state: 'asset-passes' } })]);
 
-    expect(await screen.findByText('This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.')).toBeTruthy();
+    expect(await screen.findByText('This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.')).toBeTruthy();
     expect(screen.getByText('Customer records harvested')).toBeTruthy();
     expect(screen.queryByText('Fix gain (share)')).toBeNull();
     expect(screen.queryByText(/-\$/)).toBeNull();
@@ -141,7 +141,7 @@ describe('FixAssetGainsCard', () => {
   it('should say the asset carries no harvest scenario\'s data', async () => {
     renderCard([]);
 
-    expect(await screen.findByText(/This asset carries the data of none of your harvest now, decrypt later scenarios/)).toBeTruthy();
+    expect(await screen.findByText(/This asset carries the data of none of your encrypted data exfiltration scenarios/)).toBeTruthy();
   });
 
   it('should say the scenarios could not be loaded rather than claim there are none', async () => {

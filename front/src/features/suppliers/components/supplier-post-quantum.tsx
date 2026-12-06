@@ -206,7 +206,7 @@ export const AskTheSupplierCard: FunctionComponent<AskTheSupplierCardProps> = ({
           fixedColumnWidths
           emptyState={(
             <Text variant="content-base" className="text-default-secondary">
-              <Trans>None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario.</Trans>
+              <Trans>None of this supplier's endpoints carries the data of an encrypted data exfiltration scenario.</Trans>
             </Text>
           )}
         />

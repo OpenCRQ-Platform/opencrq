@@ -74,7 +74,7 @@ years are averaged at the top and at the bottom of each likelihood bin, each tim
 middle of the two, linear between timeframes from the survey year (2025). The share past 30 years
 (about 13 %), "more than 30 years, if ever" in the survey, names no year and reads `Infinity`. A
 primary asset's `sensitivity_lifetime_years` (1 to 100 whole years) is the figure it is compared with,
-by Harvest Now, Decrypt Later only, in its loss and in its decrypt-later step (section 4, **The harvest
+by Encrypted Data Exfiltration only, in its loss and in its decrypt-later step (section 4, **The harvest
 step**). `worldDrawAt` hands it to the evaluation as `decryptionArrivalYear`; every other outcome
 prices every world as before.
 
@@ -145,7 +145,7 @@ relevance back into [0, 1]), read for the selected actors alone. The actors the 
 lists are exactly those the run draws from.
 
 **The actors that harvest weigh the counter against a rule and an analyst's label.** The counter has a
-Harvest Now, Decrypt Later head, trained on MITRE ATT&CK alone with documented bulk collection of traffic
+Encrypted Data Exfiltration head (keyed `Harvest Now, Decrypt Later` in its model files), trained on MITRE ATT&CK alone with documented bulk collection of traffic
 as the positive signal (`calibration.json`'s `notes`), but each ingestion stores that outcome's
 probability through `harvestProbabilityOf` (`threat-analyses/harvest-admission.ts`): a judgment set's when it states one;
 else `HARVEST_LABEL_PROBABILITY`, judged, when the threat carries the OpenCTI label `HARVEST_LABEL` or a
@@ -171,7 +171,7 @@ recorded before it had the effect (TLS and WIFI on sniffing and interposition), 
 `beyond_quantum_horizon` one, a post-quantum layer's, is read by nobody, the run, the reach of
 `CATALOGUE_CONTESTED_FAMILIES`, the technique screens and the finding score alike: a post-quantum
 layer lowers no other outcome. Its control's Prevention lists it with a badge, and a tenant cannot
-remove it (`isTechniqueInCatalogue` finds no read edge to remove). Harvest Now, Decrypt Later records the data whether encryption leaves
+remove it (`isTechniqueInCatalogue` finds no read edge to remove). Encrypted Data Exfiltration records the data whether encryption leaves
 it readable or not, so its capture reads no renders-unusable edge (`findAttackRunControlInputs` with
 `rendersUnusableBlocks: false`, through `isBlockOrDetectEdge`): TLS and WIFI on T1040 and T1557 block
 nothing there. The same read hands each control its renders-unusable edges on the repertoire's
@@ -568,7 +568,7 @@ nothing is left to react in. At a share of 1 the door, the long and the direct c
 are not folded: the evaluation keeps the door's clear and the path shares, and the fields of the
 long chain alone read 0.
 
-**The harvest step.** Harvest Now, Decrypt Later declares no terminal tactic: its terminal step
+**The harvest step.** Encrypted Data Exfiltration, the outcome the harvest now, decrypt later method leads to, declares no terminal tactic: its terminal step
 (`terminalStep` in `attack-outcomes-data.ts`, stored as `harvest` in `attack_outcomes.terminal_tactic`)
 is a set of techniques whatever their tactic, T1040, T1557, T1020.001, T1530, T1039, T1602, T1599,
 T1600 and T1689, played at the parent grain the engine prices (T1020 for T1020.001). No tactic fits
@@ -673,13 +673,23 @@ classical edge lowers it only in worlds that already price no loss, so the ALE n
 harvest year, the UTC year of the run, and the scenario's sensitivity lifetime, the longest of its
 primary assets', none (sensitive forever) when one of them sets none or it names none. A world whose
 drawn arrival comes before the harvest year plus that lifetime (`decryptedWhileSensitive`) prices its
-loss in full, with no discounting; any other world, and a world whose arrival never comes, prices 0:
+loss in full; any other world, and a world whose arrival never comes, prices 0:
 its magnitude is set to 0, so the ALE, the what-ifs and the annual loss read it. The vulnerability and
 the LEF count the decryptions the decrypt-later step leaves, whatever the arrival. The scenario's own lifetime and horizon fields of the
 earlier scaling are not read for this outcome. The run stores the share of its worlds that price the
 loss (`crq_indicator_runs.decrypted_while_sensitive_share`, null for any other outcome), which the
 scenario's overview shows beside the loss: the post-quantum layers move the likelihood, never
 that share.
+
+**The loss counts in the year of the capture, never again in the year of the decryption.** The loss
+event of Encrypted Data Exfiltration is this year's capture that will be decrypted while the data is
+still sensitive. Its loss belongs to the year of the capture, whenever it materializes, and is not
+discounted: an annual loss exposure is not a cash flow. The decryption year counts no loss of its own,
+or one capture would be priced twice. When that loss is expected is told beside the amount, which it
+never moves: over the worlds pricing the loss, the run stores the calendar year of the arrival at its
+10th, 50th and 90th percentiles (`lossYear` of the result, `crq_indicator_runs.loss_year_p10`, `_p50`
+and `_p90`, null for any other outcome and when no world prices the loss), and the overview shows it
+under the scenario's annual loss exposure as "Loss expected around 2039 (2034 to 2045)".
 
 **One attempt, "at least one exposed asset falls", and the door's exposure rule.** The TEF counts
 campaigns and a campaign has no door to retry, so this obstacle is one attempt and clears like the
@@ -1193,7 +1203,7 @@ OpenCRQ's calibration chose it and a security officer is entitled to hear it nam
 | `RESPONSE_COST_FRACTION`, `DETECTED_MAGNITUDE_FACTOR` | 0.15, 0.75 | Judgment, not fitted; the prevent-versus-detect exchange rate, so they belong in a sensitivity run |
 | `PHISHING_CONSTANTS.defaultSusceptibility` (`DEFAULT_PHISHING_SUSCEPTIBILITY`, `attack-surfaces/phishing.ts`, shared with the TTP cell) | 0.07 | Judgment, read as untrained: a middle value across click rates, whose lures move it from 2 % to 22 % |
 | `PHISHING_CONSTANTS.credentialShare` | 0.7 | Judgment: the share of phishing that harvests credentials, the rest delivering a payload |
-| `HARVEST_LABEL_PROBABILITY` (`threat-analyses/harvest-admission.ts`) | 0.9 | Judgment, revisable: the Harvest Now, Decrypt Later probability of an actor an analyst labelled `HARVEST_LABEL`, a provisional name |
+| `HARVEST_LABEL_PROBABILITY` (`threat-analyses/harvest-admission.ts`) | 0.9 | Judgment, revisable: the Encrypted Data Exfiltration probability of an actor an analyst labelled `HARVEST_LABEL`, a provisional name |
 | `PHISHING_CONSTANTS.clientExploitShare` (κ) | 0.2 | Judgment: the share of the payload branch that needs a client-side flaw on the person's device, so it bounds what such flaws add to phishing |
 | `PHISHING_STAGE_ANCHORS` | SEG at delivery L1 0.89 / L2 0.97 / L3 0.98; IDP at the credential stage L1 0.76 / L2 0.90 / L3 0.99 | Judgment per rung, not fitted: replace the rung scale at that stage only, uncapped by `ATTACK_RUN_THETA_CAP` |
 | `PHISHING_CAMPAIGN_BY_CLASS` | state, default, hacktivist 10 recipients; ransomware 30 % of the workforce, at least 10; opportunistic 1 %, at least 1 | Judgment, weak on the shares; the hacktivist row reads the state values as a stated assumption |

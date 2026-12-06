@@ -111,7 +111,7 @@ describe('PriorityMisconfigurationsCard', () => {
       suppliers: [],
     });
 
-    expect(await screen.findByText('This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.')).toBeTruthy();
+    expect(await screen.findByText('This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.')).toBeTruthy();
     expect(screen.getAllByText(/^≈1\/2 of .\$200K$/)).toHaveLength(1);
   });
 

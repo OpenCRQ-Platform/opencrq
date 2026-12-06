@@ -123,7 +123,7 @@ export const SupplierHeaderPanel: FunctionComponent<SupplierHeaderPanelProps> = 
         asChild
         icon="custom/target"
         value={formatNumber(harvestScenarioCount)}
-        label={plural(harvestScenarioCount, { one: 'Harvest now, decrypt later scenario', other: 'Harvest now, decrypt later scenarios' })}
+        label={plural(harvestScenarioCount, { one: 'Encrypted data exfiltration scenario', other: 'Encrypted data exfiltration scenarios' })}
       >
         {tabLink(supplierId, 'overview')}
       </HeroStat>

@@ -102,7 +102,7 @@ describe('Attack Outcomes Service', () => {
       expect(outcomes.find((o) => o.id === outcomeRowId(AttackOutcome_DataBreachResale))!.name)
         .toBe('Data Breach & Resale');
       expect(outcomes.find((o) => o.id === outcomeRowId(AttackOutcome_HarvestNowDecryptLater)))
-        .toMatchObject({ name: 'Harvest Now, Decrypt Later', terminalTactic: 'harvest' });
+        .toMatchObject({ name: 'Encrypted Data Exfiltration', terminalTactic: 'harvest' });
     });
 
     it('should carry a reference dwell on every outcome', async () => {

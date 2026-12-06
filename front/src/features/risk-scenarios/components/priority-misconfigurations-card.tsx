@@ -57,7 +57,7 @@ const GainCell: FunctionComponent<{ finding: PriorityMisconfiguration, aleMean: 
   if (gain.state === 'asset-passes') {
     return (
       <Text variant="content-caption" className="text-default-secondary">
-        <Trans>This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.</Trans>
+        <Trans>This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.</Trans>
       </Text>
     );
   }

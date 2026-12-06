@@ -12,6 +12,7 @@ import { AleDecompositionCard } from './ale-decomposition-card';
 import { DescriptionCard } from './description-card';
 import { FindingsSummaryCard } from './findings-summary-card';
 import { HarvestLossOddsCard } from './harvest-loss-odds-card';
+import { HarvestLossYear } from './harvest-loss-year';
 import { MostActiveThreatsCard } from './most-active-threats-card';
 import { OutsideHarvestReachNotice } from './outside-harvest-reach-notice';
 import { ScenarioLossExceedanceCard } from './scenario-loss-exceedance-card';
@@ -67,7 +68,12 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
         pending={isPlaceholderData}
         windowId={windowId}
         onWindowChange={setWindowId}
-        notice={noMappedAsset ? undefined : <OutsideHarvestReachNotice riskScenarioId={riskScenario.id} />}
+        notice={noMappedAsset ? undefined : (
+          <>
+            <HarvestLossYear riskScenarioId={riskScenario.id} />
+            <OutsideHarvestReachNotice riskScenarioId={riskScenario.id} />
+          </>
+        )}
       />
       {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
       {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}

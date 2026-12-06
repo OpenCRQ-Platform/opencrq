@@ -43,7 +43,7 @@ const shareCaption = (gain: { failingAssets: number, mean: number }, controlName
   });
 };
 
-const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.`;
+const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk.`;
 
 const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
   const { gain, controlName, supplier, aleMean: baselineAle, olderThanHeadline, computedAt } = row;
@@ -170,7 +170,7 @@ export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ s
         <Text variant="content-compact" className="text-default-secondary"><Trans>Could not load the risk scenarios.</Trans></Text>
       ) : data.length === 0 ? (
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores.</Trans>
+          <Trans>This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores.</Trans>
         </Text>
       ) : (
         <div className="flex flex-col gap-2">

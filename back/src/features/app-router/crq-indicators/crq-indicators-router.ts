@@ -406,6 +406,7 @@ const ScenarioRetentionWhatIfSchema = z.object({
   lifetimeYears: z.number().int().nullable(),
   aleMean: z.number().nullable(),
   decryptedWhileSensitiveShare: z.number().nullable(),
+  lossYear: z.object({ p10: z.number().int(), p50: z.number().int(), p90: z.number().int() }).nullable(),
   computedAt: z.date().nullable(),
   levels: z.array(z.object({
     lifetimeYears: z.number().int(),
