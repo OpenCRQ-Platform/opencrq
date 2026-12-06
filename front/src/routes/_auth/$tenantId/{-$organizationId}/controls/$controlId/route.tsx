@@ -69,6 +69,10 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/contro
         : []),
       ...(isMeasuredControl(capability)
         ? [{
+          key: 'control-points',
+          linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'control-points' }),
+          label: t`Control points`,
+        }, {
           key: 'assets',
           linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'assets' }),
           label: t({ message: 'Assets', context: 'control tab' }),

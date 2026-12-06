@@ -2625,6 +2625,28 @@
       }
     },
     {
+      "path": "controlCapabilities.getAttachableControlPoints",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "search": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "capabilityId"
+        ]
+      }
+    },
+    {
       "path": "controlCapabilities.getCapabilitiesForTechnique",
       "type": "query",
       "input": {
@@ -2715,6 +2737,23 @@
       }
     },
     {
+      "path": "controlCapabilities.getControlPointRuns",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "controlPointId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "controlPointId"
+        ]
+      }
+    },
+    {
       "path": "controlCapabilities.getControlPoints",
       "type": "query",
       "input": {
@@ -2753,6 +2792,23 @@
                 "type": "null"
               }
             ]
+          }
+        },
+        "required": [
+          "capabilityId"
+        ]
+      }
+    },
+    {
+      "path": "controlCapabilities.getOneOffTests",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "required": [

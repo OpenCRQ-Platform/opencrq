@@ -6,6 +6,7 @@ import {
   ASSET_CATEGORY_VALUES,
   CAPABILITY_FUNCTIONS,
   CapabilityNotMeasurableError,
+  CHECK_VERDICTS,
   CONTROL_DOMAINS,
   CONTROL_POINT_ATTACHMENT_ORIGINS,
   controlCapabilities,
@@ -16,10 +17,12 @@ import {
   EFFECTIVE_EDGE_SOURCES,
   EFFECTIVE_EDGE_STATES,
   IncompleteFirstDeclarationError,
+  MISCONFIGURATION_KIND_VALUES,
   NoDerivedAssessmentError,
   STRENGTH_RUNGS,
   UNUSABLE_DURATIONS,
 } from '@app/module';
+import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { router } from '../../../../trpc';
@@ -196,6 +199,15 @@ const ResolvedPostureSchema = PostureSchema.extend({
   scopeDeclaredAt: z.date().nullable(),
 });
 
+const ControlPointRunSchema = z.object({
+  simulationId: z.string(),
+  ranAt: z.date(),
+  assets: z.number().int(),
+  passed: z.number().int(),
+  failed: z.number().int(),
+  skipped: z.number().int(),
+});
+
 // An OpenAEV scenario measuring the control or layer, as the sync last read it.
 const ControlPointSchema = z.object({
   id: z.uuid(),
@@ -213,9 +225,53 @@ const ControlPointSchema = z.object({
   goneAt: z.date().nullable(),
   origin: z.enum(CONTROL_POINT_ATTACHMENT_ORIGINS),
   rule: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  // The control or the layer it measures.
+  capability: ControlRefSchema,
+  // What its latest simulation found, each asset counted once.
+  lastRun: ControlPointRunSchema.nullable(),
+  // Null once it is gone, or for a recurrence that is over or cannot be read.
+  nextRunAt: z.date().nullable(),
 });
 
 const ControlPointAttachmentSchema = z.object({ controlPointId: z.uuid(), capabilityId: z.uuid() });
+
+/** How many runs of a control point its drawer shows. */
+const CONTROL_POINT_RUNS_LIMIT = 50;
+/** How many one-off tests a control's page lists, the latest. */
+const ONE_OFF_TESTS_LIMIT = 50;
+/** How many OpenAEV scenarios the attach form offers for one search. */
+const ATTACHABLE_CONTROL_POINTS_LIMIT = 50;
+
+// One asset of a control point's latest run: the verdict OpenAEV gave it, the defects it reported
+// there, null when they were not kept, and the test to open it in OpenAEV.
+const ControlPointRunAssetSchema = z.object({
+  supportingAssetId: z.uuid(),
+  name: z.string().nullable(),
+  derivedName: z.string().nullable(),
+  verdict: z.enum(CHECK_VERDICTS),
+  checkedAt: z.date(),
+  misconfigurationKinds: z.array(z.enum(MISCONFIGURATION_KIND_VALUES)).nullable(),
+  injectId: z.string(),
+  simulationId: z.string(),
+  openaevAssetId: z.string(),
+  openaevTenantId: z.string().nullable(),
+  openaevAssetIsEndpoint: z.boolean(),
+  injectGone: z.boolean(),
+});
+
+// An atomic testing that measured the control or a layer; `onlyAsset` is the OpenAEV asset it
+// tested when it tested one, the link left once OpenAEV relaunched it.
+const OneOffTestSchema = z.object({
+  injectId: z.string(),
+  openaevTenantId: z.string().nullable(),
+  checkedAt: z.date(),
+  injectGone: z.boolean(),
+  assets: z.number().int(),
+  passed: z.number().int(),
+  failed: z.number().int(),
+  skipped: z.number().int(),
+  onlyAsset: z.object({ openaevAssetId: z.string(), openaevAssetIsEndpoint: z.boolean() }).nullable(),
+});
 
 export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => router({
   // bounded-by: the control-capability catalogue, 51 controls, one platform-wide copy
@@ -421,14 +477,43 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
       );
     }),
 
-  // eslint-disable-next-line app/no-unbounded-list-query, app/no-unused-router-endpoint -- a handful of OpenAEV scenarios per control; read by the control page
+  // eslint-disable-next-line app/no-unbounded-list-query -- a handful of OpenAEV scenarios per control and its layers
   getControlPoints: authProcedure
     .input(z.object({ capabilityId: z.uuid() }))
     .output(z.array(ControlPointSchema))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .controlPoints.getControlPointsOfCapability(input.capabilityId)),
 
-  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page
+  // bounded-by: CONTROL_POINT_RUNS_LIMIT runs, and the assets one run reached
+  getControlPointRuns: authProcedure
+    .input(z.object({ controlPointId: z.uuid() }))
+    .output(z.object({
+      runs: z.array(ControlPointRunSchema).max(CONTROL_POINT_RUNS_LIMIT),
+      lastRunAssets: z.array(ControlPointRunAssetSchema),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const runs = await services.withOrigin(origin).controlPoints.getControlPointRuns(input.controlPointId, CONTROL_POINT_RUNS_LIMIT);
+      if (runs === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return runs;
+    }),
+
+  // bounded-by: ONE_OFF_TESTS_LIMIT atomic testings
+  getOneOffTests: authProcedure
+    .input(z.object({ capabilityId: z.uuid() }))
+    .output(z.array(OneOffTestSchema).max(ONE_OFF_TESTS_LIMIT))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .controlPoints.getOneOffTestsOfCapability(input.capabilityId, ONE_OFF_TESTS_LIMIT)),
+
+  // bounded-by: ATTACHABLE_CONTROL_POINTS_LIMIT scenarios
+  getAttachableControlPoints: authProcedure
+    .input(z.object({ capabilityId: z.uuid(), search: z.string().trim().max(200).default('') }))
+    .output(z.array(z.object({ id: z.uuid(), name: z.string(), injectorTypes: z.array(z.string()), lastRunAt: z.date().nullable() }))
+      .max(ATTACHABLE_CONTROL_POINTS_LIMIT))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .controlPoints.listAttachableControlPoints(input, ATTACHABLE_CONTROL_POINTS_LIMIT)),
+
   attachControlPoint: authProcedure
     .use(userSessionOnly)
     .input(ControlPointAttachmentSchema)
@@ -439,13 +524,13 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
           services.withOrigin(origin).controlPoints.attachControlPoint(input)));
     }),
 
-  // eslint-disable-next-line app/no-unused-router-endpoint -- read by the control page
   detachControlPoint: authProcedure
     .use(userSessionOnly)
     .input(ControlPointAttachmentSchema)
     .output(z.void())
     .mutation(async ({ input, ctx: { services, origin } }) => {
       await withNotFoundOn(ControlPointNotFoundError, () =>
-        services.withOrigin(origin).controlPoints.detachControlPoint(input));
+        withBadRequestOn(CapabilityNotMeasurableError, () =>
+          services.withOrigin(origin).controlPoints.detachControlPoint(input)));
     }),
 });
