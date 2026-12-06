@@ -114,9 +114,10 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
             other: "# assets may carry this scenario's data without counting in its coverage.",
           })}
           {' '}
+          {/* A layer's page redirects to its control's overview, whose Assets tab lists the layer's assets. */}
           <Link
             to="/$tenantId/{-$organizationId}/controls/$controlId/assets"
-            params={(prev) => ({ tenantId: prev.tenantId!, organizationId: prev.organizationId, controlId: control.capabilityId })}
+            params={(prev) => ({ tenantId: prev.tenantId!, organizationId: prev.organizationId, controlId: control.parentId ?? control.capabilityId })}
             search={{ verdict: 'to_complete' }}
             className="text-filigran-brand-primary hover:underline focus-visible:underline"
           >

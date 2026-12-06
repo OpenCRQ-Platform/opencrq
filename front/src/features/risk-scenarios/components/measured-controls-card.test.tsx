@@ -8,8 +8,13 @@ import { MeasuredControlCard } from './measured-controls-card';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<object>(),
-  Link: ({ to, search, children }: { to: string, search?: { verdict: string }, children: ReactNode }) => (
-    <a data-to={to} data-verdict={search?.verdict}>{children}</a>
+  Link: ({ to, params, search, children }: {
+    to: string,
+    params?: (prev: { tenantId: string }) => { controlId: string },
+    search?: { verdict: string },
+    children: ReactNode,
+  }) => (
+    <a data-to={to} data-control={params?.({ tenantId: 'tenant' }).controlId} data-verdict={search?.verdict}>{children}</a>
   ),
 }));
 
@@ -150,5 +155,6 @@ describe('MeasuredControlCard', () => {
     const link = screen.getByText("Complete them on the control's Assets tab").closest('a');
     expect(link?.dataset.to).toBe('/$tenantId/{-$organizationId}/controls/$controlId/assets');
     expect(link?.dataset.verdict).toBe('to_complete');
+    expect(link?.dataset.control).toBe(PQC.parentId);
   });
 });
