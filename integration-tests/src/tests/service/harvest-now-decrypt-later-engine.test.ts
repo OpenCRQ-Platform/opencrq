@@ -1,5 +1,6 @@
 import type { CoverageBucket, EventOrigin, StrengthRung } from '@app/module';
 import {
+  ATTACK_OUTCOMES,
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   controlCapabilities,
@@ -24,10 +25,10 @@ import { createTestServices, repositoryContextOf, truncateAllTables } from '../.
 const services = createTestServices(db);
 
 /**
- * Harvest now, decrypt later on a real tenant: the four crown jewels transmit the customer records,
+ * Encrypted data exfiltration, priced on the harvest now, decrypt later method, on a real tenant: the four crown jewels transmit the customer records,
  * and both admitted actors carry the outcome's harvest techniques.
  */
-describe('the harvest now, decrypt later outcome on a real tenant', () => {
+describe('the encrypted data exfiltration outcome on a real tenant', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
   let scenario: AttackRunScenario;
@@ -162,7 +163,21 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     expect(throughPublicApplications.vulnerability.mean).toBe(0);
   });
 
-  it('should cost a harvest in full in the worlds where decryption comes while the data is still sensitive, and nothing elsewhere', async () => {
+  it('should discount the loss of a world to today over the years until its decrypting computer arrives', async () => {
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+    await setLifetime(null);
+    const forever = await run();
+
+    // The seeded loss lines, forensics (50k, 200k, 800k) and lost margin (100k, 600k, 3M), average this
+    // per loss event undiscounted; most drawn arrivals come a decade or more after the harvest.
+    const undiscountedMean = (50_000 + 4 * 200_000 + 800_000) / 6 + (100_000 + 4 * 600_000 + 3_000_000) / 6;
+    const pricedMagnitudeMean = forever.magnitude.mean / forever.decryptedWhileSensitiveShare!;
+    expect(pricedMagnitudeMean).toBeGreaterThan(undiscountedMean * 1.08 ** -30);
+    expect(pricedMagnitudeMean).toBeLessThan(undiscountedMean * 0.8);
+  });
+
+  it('should cost a harvest in the worlds where decryption comes while the data is still sensitive, and nothing elsewhere', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
     await exposeCrownJewels();
 
@@ -260,6 +275,29 @@ describe('the post-quantum control on another outcome', () => {
     expect(enforced.ale).toEqual(without.ale);
     expect(enforced.vulnerability).toEqual(without.vulnerability);
   });
+});
+
+describe('the decrypt-later loss on every other outcome', () => {
+  const others = ATTACK_OUTCOMES.filter((outcome) => outcome.id !== AttackOutcome_HarvestNowDecryptLater);
+
+  it.each(others.map((outcome) => [outcome.name, outcome.id]))('should leave %s undiscounted and deaf to the data lifetime', async (_name, outcomeId) => {
+    await truncateAllTables(db);
+    const { origin, tenantId } = await createTenantWithAdmin(services);
+    const seeded = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: outcomeId });
+    const run = async () => (await runAttackRun(services, origin, seeded.riskScenarioId, tenantId)).result;
+    const setLifetime = (sensitivityLifetimeYears: number | null) =>
+      db.update(primaryAssets).set({ sensitivityLifetimeYears }).where(eq(primaryAssets.id, seeded.primaryAssetId));
+
+    await setLifetime(null);
+    const forever = await run();
+    await setLifetime(1);
+    const oneYear = await run();
+
+    expect(forever.decryptedWhileSensitiveShare).toBeNull();
+    expect(oneYear.magnitude).toEqual(forever.magnitude);
+    expect(oneYear.ale).toEqual(forever.ale);
+    expect(oneYear.vulnerability).toEqual(forever.vulnerability);
+  }, 120_000);
 });
 
 const declarePosture = async (origin: EventOrigin, capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) => {

@@ -9,7 +9,7 @@ import { evaluateAttackRun, evaluateBaseline, evaluateWhatIf, prepareWorld, refr
 import { buildObstacles } from './attack-run-obstacles';
 import { HARVEST_STEP } from './attack-walk';
 import { createEngineRun } from './engine-run';
-import { decryptedWhileSensitive } from './decrypt-later';
+import { DECRYPT_LATER_DISCOUNT_RATE, decryptedWhileSensitive, decryptLaterDiscountFactor } from './decrypt-later';
 
 /**
  * An outcome ending on a harvest: a foothold, then one step playing the harvest techniques whatever
@@ -248,7 +248,7 @@ describe('the loss of a decrypt-later outcome', () => {
     return run.result();
   };
 
-  it('costs the full loss of the harvest year in every world whose arrival comes before the end of the lifetime', () => {
+  it('costs the loss in every world whose arrival comes before the end of the lifetime', () => {
     const plain = runAll(inputsOf());
     const allArrivalsInTime = runAll(inputsOf({ decryptLater: { harvestYear: 2026, sensitivityLifetimeYears: 100 } }));
     const forever = runAll(inputsOf({ decryptLater: { harvestYear: 2026, sensitivityLifetimeYears: null } }));
@@ -263,6 +263,29 @@ describe('the loss of a decrypt-later outcome', () => {
     const expired = runAll(inputsOf({ decryptLater: { harvestYear: 1900, sensitivityLifetimeYears: 1 } }));
     expect(expired.ale.mean).toBe(0);
     expect(expired.lef.mean).toBeGreaterThan(0);
+  });
+
+  it('discounts a loss at 8 % a year over the whole years from the harvest to the arrival', () => {
+    const loss = { harvestYear: 2026, sensitivityLifetimeYears: null };
+
+    expect(DECRYPT_LATER_DISCOUNT_RATE).toBe(0.08);
+    expect(decryptLaterDiscountFactor(loss, 2026)).toBe(1);
+    expect(decryptLaterDiscountFactor(loss, 2026.9)).toBe(1);
+    expect(decryptLaterDiscountFactor(loss, 2025.4)).toBe(1);
+    expect(decryptLaterDiscountFactor(loss, 2027)).toBeCloseTo(1 / 1.08, 12);
+    expect(decryptLaterDiscountFactor(loss, 2036.5)).toBeCloseTo(1.08 ** -10, 12);
+  });
+
+  it('prices undiscounted the worlds whose arrival comes by the harvest year, and discounts the later ones on the loss alone', () => {
+    // Every finite arrival the default distribution draws lies between 2025 and 2055.
+    const undiscounted = runAll(inputsOf({ decryptLater: { harvestYear: 2100, sensitivityLifetimeYears: null } }));
+    const discounted = runAll(inputsOf({ decryptLater: { harvestYear: 2026, sensitivityLifetimeYears: null } }));
+
+    expect(discounted.vulnerability).toEqual(undiscounted.vulnerability);
+    expect(discounted.lef).toEqual(undiscounted.lef);
+    expect(discounted.decryptedWhileSensitiveShare).toBe(undiscounted.decryptedWhileSensitiveShare);
+    expect(discounted.ale.mean).toBeLessThan(undiscounted.ale.mean);
+    expect(discounted.ale.mean).toBeGreaterThan(undiscounted.ale.mean * 1.08 ** -(2055 - 2026));
   });
 });
 

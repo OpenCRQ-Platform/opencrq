@@ -40,7 +40,7 @@ import { ANNUAL_LOSS_YEARS_PER_WORLD, sampleAnnualLosses } from './annual-loss';
 import { pertQuantile } from './distributions';
 import { pricedFraction } from './priced-fraction';
 import { createPrng, deriveSeed } from './prng';
-import { decryptedWhileSensitive, retentionSavingsOf, shorterLifetimesOf } from './decrypt-later';
+import { decryptedWhileSensitive, decryptLaterDiscountFactor, retentionSavingsOf, shorterLifetimesOf } from './decrypt-later';
 
 /**
  * Relative band around zero where a flaw's what-if counts for exactly 0. The flaw's own law sums
@@ -118,8 +118,9 @@ export interface EngineRunInputs {
   readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
   /**
    * When the data an attack lands is read only once a quantum computer can decrypt it. A world then
-   * prices its loss in full when its drawn arrival comes before the end of the data's sensitivity,
-   * counted from the year of the harvest, and nothing otherwise. Absent, every world prices its loss.
+   * prices its loss, discounted from the arrival year back to the harvest year, when its drawn
+   * arrival comes before the end of the data's sensitivity, counted from the year of the harvest, and
+   * nothing otherwise. Absent, every world prices its loss.
    * The decrypt-later step weighs each renders-unusable link against the same lifetime.
    */
   readonly decryptLater?: DecryptLaterLoss,
@@ -712,8 +713,10 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
   let decryptedWhileSensitiveWorlds = 0;
   if (decryptLater !== undefined) {
     for (let world = 0; world < worldCount; world += 1) {
-      if (decryptedWhileSensitive(decryptLater, columns.decryptionArrivalYear[world])) {
+      const arrivalYear = columns.decryptionArrivalYear[world];
+      if (decryptedWhileSensitive(decryptLater, arrivalYear)) {
         decryptedWhileSensitiveWorlds += 1;
+        magnitudeColumn[world] *= decryptLaterDiscountFactor(decryptLater, arrivalYear);
       } else {
         magnitudeColumn[world] = 0;
       }
