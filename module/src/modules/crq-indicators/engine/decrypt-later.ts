@@ -19,19 +19,6 @@ export const decryptedWhileSensitive = (decryptLater: DecryptLaterLoss, arrivalY
   arrivalYear < decryptLater.harvestYear + (decryptLater.sensitivityLifetimeYears ?? Number.POSITIVE_INFINITY);
 
 /**
- * The yearly rate a loss landing in a later year is brought back to the harvest year at. Judgment:
- * about a company's cost of capital, the rate its finance team discounts any delayed cash flow at.
- */
-export const DECRYPT_LATER_DISCOUNT_RATE = 0.08;
-
-/**
- * What a loss landing in the calendar year of `arrivalYear` weighs in the harvest year: whole years
- * count, so an arrival within the harvest year, or before it, is not discounted.
- */
-export const decryptLaterDiscountFactor = (decryptLater: DecryptLaterLoss, arrivalYear: number): number =>
-  (1 + DECRYPT_LATER_DISCOUNT_RATE) ** -Math.max(0, Math.floor(arrivalYear) - decryptLater.harvestYear);
-
-/**
  * Whether a link keeps the data unreadable until its sensitivity ends in a world: classical
  * cryptography holds until the drawn arrival, post-quantum cryptography beyond it. With no loss to
  * weigh, the data is read as decrypted while sensitive in every world, as its loss counts in all.

@@ -48,7 +48,7 @@ export const HarvestLossOddsCard: FunctionComponent<{ riskScenarioId: string }> 
         </CardField>
       </div>
       <Text variant="content-compact" className="text-default-secondary">
-        <Trans>The loss counts in the worlds where that computer arrives in time, discounted to today at 8 % a year over the years until it does, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount.</Trans>
+        <Trans>The loss counts in full in the worlds where that computer arrives in time, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount.</Trans>
       </Text>
       {percent === null && (
         <Text variant="content-compact" className="text-default-secondary">
