@@ -379,6 +379,32 @@ describe('OpenAEV control points', () => {
       expect(await admin().controlPoints.previewMisconfigurationRule({ check: 'tls-pqc', kind: 'legacy_protocol' }, 50)).toEqual({ total: 0, findings: [] });
     });
 
+    it('says what a misconfiguration kind counts against: the layer its check measures with its control, another control, or nothing once disabled', async () => {
+      const [{ id: traffic }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
+      const { id: weakRuleId } = await admin().controlPoints.createMisconfigurationRule({
+        name: 'Weak certificates on the post-quantum layer', capabilityId: layerId, enabled: true, check: 'tls-pqc', kind: 'weak_certificate',
+      });
+      await admin().controlPoints.createMisconfigurationRule({
+        name: 'Weak certificates', capabilityId: traffic, enabled: true, check: 'tls-pqc', kind: 'weak_certificate',
+      });
+
+      expect(await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'no_hybrid_key_exchange' })).toEqual([{
+        ruleName: expect.any(String),
+        capability: { id: layerId, externalId: 'DIT-PQC', name: expect.any(String) },
+        control: { id: traffic, externalId: 'DIT', name: 'Data in Transit Encryption' },
+        measured: true,
+      }]);
+      expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'legacy_protocol' })))
+        .toEqual([expect.objectContaining({ capability: expect.objectContaining({ externalId: 'DIT' }), control: null, measured: false })]);
+      expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).map(({ ruleName, measured }) => ({ ruleName, measured })))
+        .toEqual([{ ruleName: 'Weak certificates on the post-quantum layer', measured: true }, { ruleName: 'Weak certificates', measured: false }]);
+      expect(await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'handshake_failed' })).toEqual([]);
+
+      await admin().controlPoints.setMeasurementRuleEnabled(weakRuleId, false);
+      expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).map(({ ruleName }) => ruleName))
+        .toEqual(['Weak certificates']);
+    });
+
     it('detaches what a disabled rule attached and keeps what a person attached, then attaches it again once enabled', async () => {
       await sync();
       const monthlyId = await recordMonthlyCheck();
@@ -405,6 +431,8 @@ describe('OpenAEV control points', () => {
         .toMatchObject({ total: 0, scenarios: [] });
       expect(await other.previewMisconfigurationRule({ check: 'tls-pqc', kind: 'no_hybrid_key_exchange' }, 50)).toEqual({ total: 0, findings: [] });
       expect((await other.getMeasurementRuleOptions()).tags).toEqual([]);
+      await admin().controlPoints.createMisconfigurationRule({ name: 'Weak certificates', capabilityId: layerId, enabled: true, check: 'tls-pqc', kind: 'weak_certificate' });
+      expect(await other.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).toEqual([]);
       await expect(other.setMeasurementRuleEnabled((await defaultRule()).id, false)).rejects.toThrow(MeasurementRuleNotFoundError);
       expect((await defaultRule()).enabled).toBe(true);
     });
