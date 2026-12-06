@@ -880,8 +880,8 @@ msgstr "{grantedCount} sur {totalCount} capacités accordées via {groupCount} g
 msgid "{groups} groups, {campaigns} campaigns · {loadedOn}"
 msgstr "{groups} modes opératoires, {campaigns} campagnes · {loadedOn}"
 
-msgid "{harvestScenarioCount, plural, one {Harvest now, decrypt later scenario} other {Harvest now, decrypt later scenarios}}"
-msgstr "{harvestScenarioCount, plural, one {Scénario harvest now, decrypt later} other {Scénarios harvest now, decrypt later}}"
+msgid "{harvestScenarioCount, plural, one {Encrypted data exfiltration scenario} other {Encrypted data exfiltration scenarios}}"
+msgstr "{harvestScenarioCount, plural, one {Scénario d'exfiltration de données chiffrées} other {Scénarios d'exfiltration de données chiffrées}}"
 
 msgctxt "assessment sources"
 msgid "{head} and {rest}"
@@ -2640,8 +2640,8 @@ msgstr "amorti {percent}"
 msgid "Amortized over (years)"
 msgstr "Amorti sur (années)"
 
-msgid "An actor counts toward harvest now, decrypt later through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
-msgstr "Un acteur compte pour Harvest Now, Decrypt Later par le premier critère qui s'applique : un jugement, le label d'analyste {HARVEST_LABEL} (sur l'acteur ou sur une campagne qui lui est attribuée), la règle (un acteur étatique susceptible de mener à l'Espionnage qui utilise une technique de collecte en masse comme l'écoute réseau ou l'adversary-in-the-middle, à sa probabilité d'Espionnage), ou le compteur d'issues quand il donne davantage."
+msgid "An actor counts toward encrypted data exfiltration, the outcome of harvest now, decrypt later, through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more."
+msgstr "Un acteur compte pour l'exfiltration de données chiffrées, l'issue de Harvest Now, Decrypt Later, par le premier critère qui s'applique : un jugement, le label d'analyste {HARVEST_LABEL} (sur l'acteur ou sur une campagne qui lui est attribuée), la règle (un acteur étatique susceptible de mener à l'Espionnage qui utilise une technique de collecte en masse comme l'écoute réseau ou l'adversary-in-the-middle, à sa probabilité d'Espionnage), ou le compteur d'issues quand il donne davantage."
 
 msgid "An administrator configures this connector."
 msgstr "Un administrateur configure ce connecteur."
@@ -7743,6 +7743,9 @@ msgstr "Événements de perte par an"
 msgid "Loss exceedance curve"
 msgstr "Courbe de dépassement des pertes"
 
+msgid "Loss expected around {median} ({low} to {high})"
+msgstr "Perte attendue vers {median} ({low} à {high})"
+
 msgid "Loss magnitude"
 msgstr "Magnitude de la perte"
 
@@ -9313,8 +9316,8 @@ msgstr "Aucune des techniques utilisées par cette menace ne correspond au catal
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "Aucun de ces contrôles Drata n'atteste le niveau de base de ce contrôle, L1 : Drata ne lui donne donc aucun niveau."
 
-msgid "None of this supplier's endpoints carries the data of a harvest now, decrypt later scenario."
-msgstr "Aucun point d'accès de ce fournisseur ne porte les données d'un scénario « récolter maintenant, déchiffrer plus tard »."
+msgid "None of this supplier's endpoints carries the data of an encrypted data exfiltration scenario."
+msgstr "Aucun point d'accès de ce fournisseur ne porte les données d'un scénario d'exfiltration de données chiffrées."
 
 msgid "None of your assets transmitting or storing this scenario's data has a misconfiguration."
 msgstr "Aucun de vos actifs qui transmettent ou stockent les données de ce scénario n'a de mauvaise configuration."
@@ -14393,11 +14396,11 @@ msgstr "Cette évaluation est publiée : ses réponses ne peuvent plus changer t
 msgid "this asset"
 msgstr "cet actif"
 
-msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk."
-msgstr "Cet actif négocie déjà un échange de clés hybride post-quantique ; corriger ceci ne change pas le risque Harvest Now, Decrypt Later."
+msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk."
+msgstr "Cet actif négocie déjà un échange de clés hybride post-quantique ; corriger ceci ne change pas le risque d'exfiltration de données chiffrées."
 
-msgid "This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
-msgstr "Cet actif ne porte les données d'aucun de vos scénarios Harvest Now, Decrypt Later : le corriger ne réduit le risque d'aucun d'eux. Liez-le aux actifs primaires dont il transmet ou stocke les données."
+msgid "This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
+msgstr "Cet actif ne porte les données d'aucun de vos scénarios d'exfiltration de données chiffrées : le corriger ne réduit le risque d'aucun d'eux. Liez-le aux actifs primaires dont il transmet ou stocke les données."
 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "Cet actif a été supprimé ou n'est plus accessible."

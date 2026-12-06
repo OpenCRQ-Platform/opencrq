@@ -48,14 +48,14 @@ describe('ATTACK_OUTCOMES', () => {
     }
   });
 
-  it('ends data outcomes on exfiltration, disruption outcomes on impact and harvest now, decrypt later on its harvest', () => {
+  it('ends data outcomes on exfiltration, disruption outcomes on impact and encrypted data exfiltration on its harvest', () => {
     expect(Object.fromEntries(ATTACK_OUTCOMES.map((outcome) => [outcome.name, outcome.terminalStep]))).toEqual({
       'Ransomware': { tacticExternalId: 'TA0040' },
       'Data Theft Extortion': { tacticExternalId: 'TA0010' },
       'Data Breach & Resale': { tacticExternalId: 'TA0010' },
       'Financial Fraud & Funds Theft': { tacticExternalId: 'TA0040' },
       'Espionage': { tacticExternalId: 'TA0010' },
-      'Harvest Now, Decrypt Later': {
+      'Encrypted Data Exfiltration': {
         harvestTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
       },
       'Service Disruption': { tacticExternalId: 'TA0040' },
@@ -85,7 +85,7 @@ describe('ATTACK_OUTCOMES', () => {
       'Data Breach & Resale': ['none', 'none', 'full', 'none'],
       'Financial Fraud & Funds Theft': ['none', 'full', 'none', 'lower'],
       'Espionage': ['none', 'none', 'full', 'none'],
-      'Harvest Now, Decrypt Later': ['none', 'none', 'full', 'none'],
+      'Encrypted Data Exfiltration': ['none', 'none', 'full', 'none'],
       'Service Disruption': ['full', 'none', 'none', 'none'],
       'Destructive Attack': ['full', 'full', 'none', 'none'],
     });
@@ -131,7 +131,7 @@ describe('ATTACK_OUTCOMES outcome techniques', () => {
     }
   });
 
-  it('lets harvest now, decrypt later alone borrow a frequency, the one the catalogue reads for Espionage', () => {
+  it('lets encrypted data exfiltration alone borrow a frequency, the one the catalogue reads for Espionage', () => {
     const borrowing = ATTACK_OUTCOMES.flatMap((outcome) => (outcome.frequencyBorrowedFrom === undefined ? [] : [[outcome.id, outcome.frequencyBorrowedFrom]]));
     expect(borrowing).toEqual([[outcomeIds.AttackOutcome_HarvestNowDecryptLater, { outcomeId: outcomeIds.AttackOutcome_Espionage, reason: 'undetected_harvest' }]]);
     expect(Object.values(TEF_OUTCOME_BY_KEY)).toContain(outcomeIds.AttackOutcome_Espionage);

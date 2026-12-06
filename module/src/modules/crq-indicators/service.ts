@@ -837,6 +837,9 @@ const engineRunRows = (params: {
     uncontestablePairCount: reach.uncontestableByCatalogue.length,
     aleAtMemorylessDetection: euros(result.calibration.memorylessAle),
     decryptedWhileSensitiveShare: result.decryptedWhileSensitiveShare,
+    lossYearP10: result.lossYear?.p10 ?? null,
+    lossYearP50: result.lossYear?.p50 ?? null,
+    lossYearP90: result.lossYear?.p90 ?? null,
     cornerConstants: [...result.calibration.cornerConstants],
     tefMin: params.tef?.min ?? null,
     tefLikely: params.tef?.likely ?? null,
@@ -1263,6 +1266,15 @@ export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
   coverageBucket: CoverageBucket,
 }
 
+const lossYearOfRun = (
+  run: { lossYearP10: number | null, lossYearP50: number | null, lossYearP90: number | null } | undefined,
+): ScenarioRetentionWhatIf['lossYear'] => {
+  if (run === undefined || run.lossYearP10 === null || run.lossYearP50 === null || run.lossYearP90 === null) {
+    return null;
+  }
+  return { p10: run.lossYearP10, p50: run.lossYearP50, p90: run.lossYearP90 };
+};
+
 export interface ScenarioRetentionWhatIf {
   /** The lifetime the scenario's primary assets give today, null for forever. */
   lifetimeYears: number | null,
@@ -1273,6 +1285,11 @@ export interface ScenarioRetentionWhatIf {
    * sensitivity ends, the only worlds pricing the loss; null with no run or one older than the figure.
    */
   decryptedWhileSensitiveShare: number | null,
+  /**
+   * The calendar year the latest run's loss materializes in, over the worlds pricing it, at its
+   * 10th, 50th and 90th percentiles; null with no run, no world pricing the loss, or an older run.
+   */
+  lossYear: { p10: number, p50: number, p90: number } | null,
   computedAt: Date | null,
   /** The shorter lifetimes the latest run priced, shortest first; a shorter one past the last saves nothing. */
   levels: Array<{ lifetimeYears: number, mean: number | null, p10: number | null, p90: number | null }>,
@@ -2066,6 +2083,7 @@ export const crqIndicatorsService = defineService(
       lifetimeYears: sensitivityLifetimeOfScenario(lifetimes),
       aleMean: latest?.aleMean ?? null,
       decryptedWhileSensitiveShare: sources.at(0)?.decryptedWhileSensitiveShare ?? null,
+      lossYear: lossYearOfRun(sources.at(0)),
       computedAt: sources.at(0)?.createdAt ?? null,
       levels,
     };
