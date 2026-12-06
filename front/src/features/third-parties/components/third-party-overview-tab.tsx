@@ -9,6 +9,7 @@ import { DescriptionField, InfoField, SectionCard } from '../../../components/sh
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
 import { HiddenThreatsHint } from '../../threats/components/hidden-threats-notice';
+import { thirdPartyRelationshipLabel } from '../third-party-relationship-label';
 import { AskTheThirdPartyCard } from './third-party-post-quantum';
 
 const CompromiseSignalSummaryCard: FunctionComponent<{ thirdParty: ThirdParty }> = ({ thirdParty }) => {
@@ -50,6 +51,8 @@ export const ThirdPartyOverviewTab: FunctionComponent<{ thirdParty: ThirdParty }
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-2 items-start gap-6">
         <SectionCard title={t`Details`} titleVariant="inside">
+          <InfoField title={t`Relationship`} value={thirdPartyRelationshipLabel(thirdParty.relationship)} />
+          <InfoField title={t`Domains`} value={thirdParty.domains.length === 0 ? null : thirdParty.domains.join(', ')} />
           <DescriptionField title={t`Description`} value={thirdParty.description} />
           <InfoField title={t`Threat intelligence organization`} value={thirdParty.organizationName ?? thirdParty.openctiOrganizationStixId} />
         </SectionCard>

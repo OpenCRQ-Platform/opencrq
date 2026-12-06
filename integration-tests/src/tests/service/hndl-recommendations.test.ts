@@ -210,7 +210,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
 
     it('should take a third party\'s failing endpoint out of the tenant\'s lever and list it under its own "ask the third party" lever', async () => {
       const thirdPartyId = uuidv7();
-      await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+      await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
       // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
       await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
       const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');

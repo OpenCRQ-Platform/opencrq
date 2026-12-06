@@ -1,9 +1,11 @@
 import { newError } from '@app/utils';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
+import type { ThirdPartyRelationship } from './constants';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { THIRD_PARTY_LATEST_CLAIMS_LIMIT, THIRD_PARTY_SEARCH_LIMIT } from './constants';
-import { ThirdPartyEndpointNotFromOpenaevError, UnknownThreatIntelOrganizationError } from './errors';
+import { normalizeThirdPartyDomains } from './domains';
+import { InvalidThirdPartyDomainError, ThirdPartyEndpointNotFromOpenaevError, UnknownThreatIntelOrganizationError } from './errors';
 import { thirdPartiesRepository } from './repository';
 import { summarizeVictimClaims, victimClaimDate } from './victim-claims';
 
@@ -13,9 +15,19 @@ const trimmedOrNull = (value: string | null): string | null => {
   return trimmed === '' ? null : trimmed;
 };
 
+const validDomains = (inputs: ReadonlyArray<string>): Array<string> => {
+  const { domains, invalid } = normalizeThirdPartyDomains(inputs);
+  if (invalid.length > 0) {
+    throw new InvalidThirdPartyDomainError(invalid);
+  }
+  return domains;
+};
+
 export interface ThirdPartyFields {
   name: string,
   description: string | null,
+  relationship: ThirdPartyRelationship,
+  domains: ReadonlyArray<string>,
   openctiOrganizationStixId: string | null,
 }
 
@@ -34,6 +46,7 @@ export const thirdPartiesService = defineService(
 ).implement({
   createThirdParty: async ({ atomic, eventOrigin }, values: { id: string } & ThirdPartyFields) => {
     const tenantId = requireTenantId(eventOrigin);
+    const domains = validDomains(values.domains);
     const organizationStixId = trimmedOrNull(values.openctiOrganizationStixId);
     await atomic(async ({ repo }) => {
       if (organizationStixId !== null && !(await repo.findMirrorOrganizationNames(tenantId, [organizationStixId])).has(organizationStixId)) {
@@ -44,12 +57,15 @@ export const thirdPartiesService = defineService(
         tenantId,
         name: values.name.trim(),
         description: trimmedOrNull(values.description),
+        relationship: values.relationship,
+        domains,
         openctiOrganizationStixId: organizationStixId,
       });
     });
   },
   updateThirdParty: async ({ atomic, eventOrigin }, id: string, values: Partial<ThirdPartyFields>) => {
     const tenantId = requireTenantId(eventOrigin);
+    const domains = values.domains === undefined ? undefined : validDomains(values.domains);
     const organizationStixId = values.openctiOrganizationStixId === undefined ? undefined : trimmedOrNull(values.openctiOrganizationStixId);
     await atomic(async ({ repo }) => {
       const current = await repo.findThirdPartyById(id);
@@ -64,6 +80,8 @@ export const thirdPartiesService = defineService(
       await repo.updateThirdParty(id, {
         ...(values.name === undefined ? {} : { name: values.name.trim() }),
         ...(values.description === undefined ? {} : { description: trimmedOrNull(values.description) }),
+        ...(values.relationship === undefined ? {} : { relationship: values.relationship }),
+        ...(domains === undefined ? {} : { domains }),
         ...(organizationStixId === undefined ? {} : { openctiOrganizationStixId: organizationStixId }),
       });
     });

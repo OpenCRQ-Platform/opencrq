@@ -10,6 +10,16 @@ export class ThirdPartyEndpointNotFromOpenaevError extends StructuredError {
   }
 }
 
+export class InvalidThirdPartyDomainError extends StructuredError {
+  override readonly name: string = 'InvalidThirdPartyDomainError';
+
+  override readonly reason: string = 'INVALID_THIRD_PARTY_DOMAIN';
+
+  constructor(domains: Array<string>) {
+    super(`Not a domain name: ${domains.join(', ')}`, { data: { domains } });
+  }
+}
+
 export class UnknownThreatIntelOrganizationError extends StructuredError {
   override readonly name: string = 'UnknownThreatIntelOrganizationError';
 

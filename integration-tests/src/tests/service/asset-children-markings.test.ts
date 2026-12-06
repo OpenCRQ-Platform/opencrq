@@ -431,7 +431,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     beforeEach(async () => {
       thirdPartyId = uuidv7();
       const scoped = services.withOrigin(admin).thirdParties;
-      await scoped.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+      await scoped.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
       await scoped.setThirdPartyEndpoints(thirdPartyId, [open, red]);
     });
 

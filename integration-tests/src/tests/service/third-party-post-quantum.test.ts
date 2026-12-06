@@ -96,7 +96,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
     connectorId = (await scoped().integrationSettings.getConnectorId('openaev'))!;
     connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
     thirdPartyId = uuidv7();
-    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
     // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
     await db.insert(thirdPartyAssets).values([1, 2, 3].map((index) => ({ tenantId, thirdPartyId, supportingAssetId: crownJewel(index) })));
   });

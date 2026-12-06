@@ -128,7 +128,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
     }]);
     const endpointId = idMap.get('oaev-payroll-api')!;
     const thirdPartyId = uuidv7();
-    await scoped.thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped.thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
     await scoped.thirdParties.setThirdPartyEndpoints(thirdPartyId, [endpointId]);
     await setScenario({ entryPath: 'outside_perimeter' });
     expect((await run()).vulnerability.mean).toBe(0);

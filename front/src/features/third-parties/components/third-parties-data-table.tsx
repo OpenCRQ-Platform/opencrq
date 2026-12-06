@@ -16,6 +16,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { thirdPartyRelationshipLabel, thirdPartyRelationshipOptions } from '../third-party-relationship-label';
 import { ThirdPartyFormDrawer } from './third-party-form-drawer';
 
 type ThirdPartyRow = inferRouterOutputs<TRPCRouter>['thirdParties']['getThirdParties'][number];
@@ -50,6 +51,12 @@ export const ThirdPartiesDataTable: FunctionComponent = () => {
       header: t`Name`,
       size: 260,
       cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
+    },
+    {
+      id: 'relationship',
+      header: t`Relationship`,
+      size: 160,
+      accessorFn: (row) => thirdPartyRelationshipLabel(row.relationship),
     },
     {
       id: 'organization',
@@ -103,7 +110,17 @@ export const ThirdPartiesDataTable: FunctionComponent = () => {
           columns={columns}
           isLoading={isLoading}
           storageKey="thirdParties"
-          search={{ placeholder: t`Search third parties...`, texts: (thirdParty) => [thirdParty.name, thirdParty.organizationName, thirdParty.description] }}
+          search={{
+            placeholder: t`Search third parties...`,
+            texts: (thirdParty) => [thirdParty.name, thirdParty.organizationName, thirdParty.description, ...thirdParty.domains],
+          }}
+          filters={[{
+            id: 'relationship',
+            label: t`Relationship`,
+            allLabel: t`All relationships`,
+            options: thirdPartyRelationshipOptions(),
+            valueOf: (thirdParty) => thirdParty.relationship,
+          }]}
           onCreate={() => setCreateOpen(true)}
           onClickRow={(row) => handleNavigate(row.original.id)}
           onDeleteItems={(ids) => deleteThirdParties.mutate(ids)}
