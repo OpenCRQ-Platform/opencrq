@@ -5,6 +5,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement } from 'react';
+import { Fragment } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { CutText, InfoTooltip, SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -22,51 +23,75 @@ export type ThirdPartyPostQuantum = NonNullable<inferRouterOutputs<TRPCRouter>['
 type PostQuantumEndpoint = ThirdPartyPostQuantum['endpoints'][number];
 type ScenarioLever = ThirdPartyPostQuantum['scenarios'][number];
 
-/** The endpoint's latest post-quantum TLS verdict, its date and source, and the failure a later skip leaves standing. */
+/**
+ * The endpoint's latest post-quantum TLS verdict; where it comes from, and the failure a later skip
+ * leaves standing, in its tooltip.
+ */
 export const EndpointVerdictCell: FunctionComponent<{ endpoint: PostQuantumEndpoint | undefined }> = ({ endpoint }) => {
   const check = endpoint?.checks.find((entry) => entry.checkName === POST_QUANTUM_CHECK);
   if (check === undefined) {
     return <Chip severity="neutral" label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
   }
-  const checkedOn = formatDate(check.checkedAt);
   const counted = check.verdict === 'skipped' ? check.counted : null;
   const countedLabel = counted === null ? null : tlsPqcVerdictLabel(counted.verdict);
   const countedOn = counted === null ? null : formatDate(counted.checkedAt);
   return (
-    <div className="flex flex-col items-start gap-0.5">
-      <div className="flex items-center gap-1">
-        <Chip severity={TLS_PQC_VERDICT_SEVERITY[check.verdict]} label={tlsPqcVerdictLabel(check.verdict)} />
-        <InfoTooltip label={t`Where this verdict comes from`}>{tlsPqcSourceLabel(check.source)}</InfoTooltip>
-      </div>
-      <Text variant="content-caption" className="text-default-secondary"><Trans>On {checkedOn}</Trans></Text>
-      {countedLabel !== null && (
-        <Text variant="content-caption" className="text-default-secondary">
-          <Trans>Still counted as {countedLabel} ({countedOn})</Trans>
-        </Text>
-      )}
+    <div className="flex items-center gap-1">
+      <Chip severity={TLS_PQC_VERDICT_SEVERITY[check.verdict]} label={tlsPqcVerdictLabel(check.verdict)} />
+      <InfoTooltip label={t`Where this verdict comes from`}>
+        <span>{tlsPqcSourceLabel(check.source)}</span>
+        {countedLabel !== null && <span><Trans>Still counted as {countedLabel} ({countedOn})</Trans></span>}
+      </InfoTooltip>
     </div>
   );
 };
 
+/** The date of the endpoint's latest verdict, opening the OpenAEV test behind it when there is one. */
+export const EndpointCheckedOnCell: FunctionComponent<{ endpoint: PostQuantumEndpoint | undefined, testHref: string | null }> = ({ endpoint, testHref }) => {
+  const check = endpoint?.checks.find((entry) => entry.checkName === POST_QUANTUM_CHECK);
+  if (check === undefined) {
+    return <EmptyValue />;
+  }
+  const checkedOn = formatDate(check.checkedAt);
+  if (testHref === null) {
+    return <span>{checkedOn}</span>;
+  }
+  return (
+    <a
+      href={testHref}
+      target="_blank"
+      rel="noreferrer noopener"
+      title={t`Open the test in OpenAEV`}
+      className="text-filigran-brand-primary hover:underline focus-visible:underline"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {checkedOn}
+    </a>
+  );
+};
+
+/** The open misconfigurations on one line, each opening its finding, the whole list in the tooltip. */
 export const EndpointMisconfigurationsCell: FunctionComponent<{ endpoint: PostQuantumEndpoint | undefined }> = ({ endpoint }) => {
   if (endpoint === undefined || endpoint.misconfigurations.length === 0) {
     return <EmptyValue />;
   }
+  const labels = endpoint.misconfigurations.map((misconfiguration) => misconfigurationLabel(misconfiguration.kind, misconfiguration.port));
   return (
-    <ul className="flex flex-col gap-1">
-      {endpoint.misconfigurations.map((misconfiguration) => (
-        <li key={misconfiguration.id} className="min-w-0">
+    <CutText value={labels.join(', ')}>
+      {endpoint.misconfigurations.map((misconfiguration, index) => (
+        <Fragment key={misconfiguration.id}>
+          {index > 0 && ', '}
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId"
             params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', evidenceId: misconfiguration.id })}
-            className="block min-w-0 text-filigran-brand-primary hover:underline focus-visible:underline"
+            className="text-filigran-brand-primary hover:underline focus-visible:underline"
             onClick={(event) => event.stopPropagation()}
           >
-            <CutText value={misconfigurationLabel(misconfiguration.kind, misconfiguration.port)} />
+            {labels[index]}
           </Link>
-        </li>
+        </Fragment>
       ))}
-    </ul>
+    </CutText>
   );
 };
 
@@ -92,17 +117,19 @@ const LeverCell: FunctionComponent<{ row: ScenarioLever }> = ({ row }) => {
   if (lever.state === 'amount') {
     const endpoints = plural(lever.failingAssets, { one: 'If it fixes its # failing endpoint', other: 'If it fixes its # failing endpoints' });
     return (
-      <div className="flex min-w-0 flex-col items-start">
-        <AleReductionFigure
-          mean={lever.mean}
-          p10={lever.p10}
-          p90={lever.p90}
-          baselineAle={aleMean}
-          oneLine
-          hintExtra={olderThanHeadline ? <span>{OLDER_THAN_ALE_HINT()}</span> : undefined}
-        />
-        <CutText value={endpoints} className="text-default-secondary text-xs" />
-      </div>
+      <AleReductionFigure
+        mean={lever.mean}
+        p10={lever.p10}
+        p90={lever.p90}
+        baselineAle={aleMean}
+        oneLine
+        hintExtra={(
+          <>
+            <span>{endpoints}</span>
+            {olderThanHeadline && <span>{OLDER_THAN_ALE_HINT()}</span>}
+          </>
+        )}
+      />
     );
   }
   return (
@@ -159,7 +186,7 @@ export const AskTheThirdPartyCard: FunctionComponent<AskTheThirdPartyCardProps> 
     },
     {
       id: 'endpoints',
-      header: t`Failing endpoints carrying its data`,
+      header: () => <CutText value={t`Failing endpoints carrying its data`}>{t({ message: 'Failing endpoints', context: 'short column header' })}</CutText>,
       size: ASK_COLUMN_SIZES.endpoints,
       cell: ({ row }): ReactElement => (row.original.failingEndpointIds.length === 0
         ? <EmptyValue />

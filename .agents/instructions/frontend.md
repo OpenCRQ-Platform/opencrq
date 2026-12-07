@@ -183,6 +183,9 @@ Standardized layout components for list/grid pages. **All data tables must use t
 | `BadgeGroup` | Responsive badge list with overflow tooltip | Inside `EntityCard` or any card component |
 | `ToggleGroup` | Icon/label toggle group (used for view switching) | Used internally by `DataPageWithCards` |
 
+A data table cell holds one value on one line: two values are two columns, and a cell that wraps or
+stacks lines is a defect. A value too long for its column is cut by `CutText`, whole on hover.
+
 A server-paginated `DataPageLayout` gets `total`, `onServerPageChange`, `isLoading` and
 `isPlaceholderData` from a query under `placeholderData: keepPreviousData`. `isLoading` means no
 rows yet (skeleton rows). `isPlaceholderData` means the rows on screen belong to the previous page,
