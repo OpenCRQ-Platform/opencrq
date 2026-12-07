@@ -53,6 +53,10 @@ const restrictedSyntaxRules = [
     selector: 'JSXOpeningElement[name.name="SkeletonGroup"]:not(:has(JSXAttribute[name.name="label"]))',
     message: 'Pass ``label={t`Loading`}`` (or a more precise translated label): the FDS default is an untranslated "Loading…".',
   },
+  {
+    selector: 'MemberExpression[property.name="reload"]:matches([object.name="location"], [object.property.name="location"])',
+    message: 'Call `reloadPage()` from lib: the requests a reload aborts fail before the page unloads, and reported, they would log as errors.',
+  },
   ...queryInvalidationSelectors,
   ...localeFormattingSelectors,
 ];
