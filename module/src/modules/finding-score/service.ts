@@ -14,7 +14,16 @@ import type {
 } from '../technique-mapping/constants';
 import type { AttackClaim, ClaimJustification } from '../technique-mapping/attack-claims';
 import type { EventOrigin, ExtractPublicFromDef, InferRepository } from '../../registry';
-import type { EvidenceScope, FindingSortKey, ListedFindingsFilter, UniqueFindingListOptions, UniqueFindingScope, UniqueFindingSortKey } from './repository';
+import type {
+  EvidenceScope,
+  FindingSortKey,
+  ListedFindingsFilter,
+  UniqueFindingListOptions,
+  UniqueFindingScope,
+  UniqueFindingSortKey,
+  UniqueMisconfigurationAssetsFilter,
+  UniqueMisconfigurationRef,
+} from './repository';
 import type { FindingScore, FindingScorePolicy, TechniqueInReach } from './engine';
 import type { SeverityBand } from './bands';
 import type { VulnerabilityFilter } from './vulnerability-filter';
@@ -167,7 +176,7 @@ export interface ScoredFindingPage {
 
 export interface UniqueFindingPage {
   items: Array<{
-    /** Stable across pages and requests: the CVE, or the technique and its expectation. */
+    /** Stable across pages and requests: the CVE, the technique and its expectation, or the misconfiguration's check and kind. */
     key: string,
     cveId: string | null,
     cveTitle: string | null,
@@ -176,7 +185,9 @@ export interface UniqueFindingPage {
     mitreTechniqueExternalId: string | null,
     mitreTechniqueName: string | null,
     expectationType: ExpectationType | null,
-    /** Truncated as a finding's score is. Null on a technique group, as on its findings. */
+    misconfigurationCheck: MisconfigurationCheck | null,
+    misconfigurationKind: MisconfigurationKind | null,
+    /** Truncated as a finding's score is. Null on a technique or misconfiguration group, as on its findings. */
     score: number | null,
     /** The unique score's own band, which breadth can lift above the worst finding's. */
     band: SeverityBand | null,
@@ -595,8 +606,23 @@ type EvidenceRows = Awaited<ReturnType<Repo['findScoredEvidence']>>;
 
 type ScoringInputRow = Awaited<ReturnType<Repo['findScoringInputs']>>[number];
 
-const uniqueFindingKey = (group: { cveId: string | null, mitreTechniqueId: string | null, expectationType: string | null }): string =>
-  (group.cveId === null ? `technique:${group.mitreTechniqueId}:${group.expectationType}` : `cve:${group.cveId}`);
+interface UniqueFindingGroupRefs {
+  cveId: string | null,
+  mitreTechniqueId: string | null,
+  expectationType: string | null,
+  misconfigurationCheck: string | null,
+  misconfigurationKind: string | null,
+}
+
+/** The CVE's catalogue row, the technique's, or the misconfiguration's check and kind, whatever its port. */
+const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => {
+  if (group.cveId !== null) {
+    return `cve:${group.cveId}`;
+  }
+  return group.misconfigurationKind === null
+    ? `technique:${group.mitreTechniqueId}:${group.expectationType}`
+    : `misconfiguration:${group.misconfigurationCheck}:${group.misconfigurationKind}`;
+};
 
 type UniqueFindingInput = Awaited<ReturnType<Repo['findUniqueFindingInputs']>>[number];
 
@@ -618,6 +644,8 @@ const projectUniqueFindingScores = async (
       cveId: group.cveRef,
       mitreTechniqueId: group.mitreTechniqueRef,
       expectationType: group.expectationType,
+      misconfigurationCheck: group.misconfigurationCheck,
+      misconfigurationKind: group.misconfigurationKind,
       score,
       band: score === null ? null : resolveSeverityBand(truncateScore(score)),
       worstScore: group.scores.length === 0 ? null : group.scores.reduce((worst, member) => Math.max(worst, member)),
@@ -1883,7 +1911,7 @@ export const findingScoreService = defineService(
     if (params.sortBy === 'gain' && gainRunId === null) {
       throw newError('Cannot sort unique findings by gain without a gain run');
     }
-    const scope = { source: params.source, mappedToOrganizationId: params.mappedToOrganizationId, search: params.search, cveOnly: params.cveOnly };
+    const scope = { source: params.source, mappedToOrganizationId: params.mappedToOrganizationId, search: params.search, type: params.type, cveOnly: params.cveOnly };
     const [rows, total] = await Promise.all([
       repo.findUniqueFindingsPage({
         ...scope,
@@ -1899,7 +1927,7 @@ export const findingScoreService = defineService(
       const score = row.uniqueScore === null ? null : truncateScore(row.uniqueScore);
       const worstScore = row.worstScore === null ? null : truncateScore(row.worstScore);
       return {
-        key: row.cveRef === null ? `technique:${row.mitreTechniqueRef}:${row.expectationType}` : `cve:${row.cveRef}`,
+        key: uniqueFindingKey({ ...row, cveId: row.cveRef, mitreTechniqueId: row.mitreTechniqueRef }),
         cveId: row.cveId,
         cveTitle: row.cveTitle,
         knownExploited: row.cveRef === null ? null : isCisaListed(row),
@@ -1907,6 +1935,8 @@ export const findingScoreService = defineService(
         mitreTechniqueExternalId: row.mitreTechniqueExternalId,
         mitreTechniqueName: row.mitreTechniqueName,
         expectationType: row.expectationType,
+        misconfigurationCheck: row.misconfigurationCheck,
+        misconfigurationKind: row.misconfigurationKind,
         score,
         band: score === null ? null : resolveSeverityBand(score),
         worstScore,
@@ -1934,6 +1964,46 @@ export const findingScoreService = defineService(
   ) => {
     requireTenantId(eventOrigin);
     return repo.findUniqueTechniqueFinding(params);
+  },
+
+  getUniqueMisconfigurationFinding: async ({ repo, eventOrigin }, params: UniqueMisconfigurationRef) => {
+    requireTenantId(eventOrigin);
+    return repo.findUniqueMisconfigurationFinding(params);
+  },
+
+  getUniqueMisconfigurationAssetIds: async ({ repo, eventOrigin }, params: UniqueMisconfigurationRef): Promise<Array<string>> => {
+    requireTenantId(eventOrigin);
+    return repo.findUniqueMisconfigurationAssetIds(params);
+  },
+
+  /**
+   * Each finding with the third party whose fix it is, null for the tenant's own asset: the first by
+   * name when several operate it, the one its share of the gain is priced on.
+   */
+  listUniqueMisconfigurationAssets: async (
+    { repo, eventOrigin },
+    params: UniqueMisconfigurationAssetsFilter & { page: number, limit: number },
+  ) => {
+    requireTenantId(eventOrigin);
+    const { rows, total } = await repo.findUniqueMisconfigurationAssetsPage({ ...params, offset: (params.page - 1) * params.limit });
+    const operators = await repo.findThirdPartiesOperatingAssets([...new Set(rows.map((row) => row.supportingAssetId))]);
+    const operatorOf = new Map<string, { id: string, name: string }>();
+    for (const { supportingAssetId, id, name } of operators) {
+      if (!operatorOf.has(supportingAssetId)) {
+        operatorOf.set(supportingAssetId, { id, name });
+      }
+    }
+    const items = rows.map((row) => ({ ...row, thirdParty: operatorOf.get(row.supportingAssetId) ?? null }));
+    return { items, total, page: params.page, limit: params.limit };
+  },
+
+  listUniqueMisconfigurationEvents: async (
+    { repo, eventOrigin },
+    params: UniqueMisconfigurationRef & { page: number, limit: number },
+  ) => {
+    requireTenantId(eventOrigin);
+    const { rows, total } = await repo.findUniqueMisconfigurationEventsPage({ ...params, offset: (params.page - 1) * params.limit });
+    return { items: rows, total, page: params.page, limit: params.limit };
   },
 
   getUniqueCveFinding: async (

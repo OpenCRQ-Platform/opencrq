@@ -1188,6 +1188,109 @@ export interface FixAssetScenarioGain {
   olderThanHeadline: boolean,
 }
 
+/**
+ * A misconfiguration kind's whole fix in one scenario for one owner: the lever of fixing every failing
+ * asset of the control the kind counts against, the tenant's own or one third party's.
+ */
+export interface MisconfigurationFixLever {
+  id: string,
+  name: string,
+  organizationId: string,
+  aleMean: number | null,
+  controlName: string | null,
+  /** Whose fix it is, null for the tenant's own assets. */
+  thirdParty: { id: string, name: string } | null,
+  /** The affected assets of this owner carrying the scenario's data. */
+  affectedAssets: number,
+  lever: FailingFixLever | { state: 'not-measured' } | { state: 'no-rule' },
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
+
+/** The first third party by name: one asset is one owner's fix, as the levers price it. */
+const firstThirdPartyByAsset = (
+  endpoints: ReadonlyArray<{ supportingAssetId: string, thirdPartyId: string, thirdPartyName: string }>,
+): Map<string, { id: string, name: string }> => {
+  const owners = new Map<string, { id: string, name: string }>();
+  for (const endpoint of endpoints) {
+    if (!owners.has(endpoint.supportingAssetId)) {
+      owners.set(endpoint.supportingAssetId, { id: endpoint.thirdPartyId, name: endpoint.thirdPartyName });
+    }
+  }
+  return owners;
+};
+
+/** `getFixAssetGains` for several assets at once, each with its rows in that reader's order. */
+const fixAssetGainsOf = async (
+  repo: CrqRepo,
+  params: { supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
+): Promise<Map<string, Array<FixAssetScenarioGain>>> => {
+  const gainsByAsset = new Map(params.supportingAssetIds.map((id): [string, Array<FixAssetScenarioGain>] => [id, []]));
+  const [carried, rules] = await Promise.all([
+    repo.findHarvestScenariosCarriedByAssets(params.supportingAssetIds),
+    repo.findMisconfigurationRuleTargets(),
+  ]);
+  if (carried.length === 0) {
+    return gainsByAsset;
+  }
+  const counting = misconfigurationCountingOf(rules, params.checkName, params.kind);
+  const scenarioIds = [...new Set(carried.map((scenario) => scenario.id))];
+  const [latestRuns, endpoints] = await Promise.all([
+    repo.findLatestRunsByScenarioIds(scenarioIds),
+    repo.findThirdPartiesOfEndpoints(params.supportingAssetIds),
+  ]);
+  const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
+  const thirdPartyByAsset = firstThirdPartyByAsset(endpoints);
+  const scenariosByAsset = Map.groupBy(carried, (scenario) => scenario.supportingAssetId);
+  if (counting.state !== 'measured') {
+    for (const [assetId, scenarios] of scenariosByAsset) {
+      gainsByAsset.set(assetId, scenarios.map((scenario): FixAssetScenarioGain => ({
+        id: scenario.id,
+        name: scenario.name,
+        organizationId: scenario.organizationId,
+        aleMean: aleByScenarioId.get(scenario.id) ?? null,
+        controlName: counting.state === 'not-measured' ? counting.controlName : null,
+        thirdParty: thirdPartyByAsset.get(assetId) ?? null,
+        lever: { state: 'not-computed' },
+        gain: { state: counting.state },
+        computedAt: null,
+        olderThanHeadline: false,
+      })).sort((one, other) => one.name.localeCompare(other.name)));
+    }
+    return gainsByAsset;
+  }
+  const reading = { capabilityExternalId: counting.capabilityExternalId, checkName: params.checkName };
+  const [levers, verdicts] = await Promise.all([
+    measuredLeversOf(repo, scenarioIds, [counting.capabilityExternalId]),
+    repo.findLatestCheckVerdictsOfAssets(params.supportingAssetIds, reading),
+  ]);
+  const passing = new Set(verdicts.flatMap((row) => (row.counted?.verdict === 'passed' ? [row.supportingAssetId] : [])));
+  const leverByScenarioId = new Map(levers.map((entry) => [entry.riskScenarioId, entry]));
+  for (const [assetId, scenarios] of scenariosByAsset) {
+    const thirdParty = thirdPartyByAsset.get(assetId) ?? null;
+    gainsByAsset.set(assetId, scenarios.flatMap((scenario): Array<FixAssetScenarioGain> => {
+      const entry = leverByScenarioId.get(scenario.id);
+      if (entry === undefined) {
+        return [];
+      }
+      const lever = thirdParty === null ? entry.lever : thirdPartyLeverOf(entry, thirdParty.id);
+      return [{
+        id: scenario.id,
+        name: scenario.name,
+        organizationId: scenario.organizationId,
+        aleMean: aleByScenarioId.get(scenario.id) ?? null,
+        controlName: entry.controlName,
+        thirdParty,
+        lever,
+        gain: fixAssetShare(lever, passing.has(assetId)),
+        computedAt: entry.computedAt,
+        olderThanHeadline: entry.olderThanHeadline,
+      }];
+    }).sort((one, other) => failingFixAmount(other.gain) - failingFixAmount(one.gain) || one.name.localeCompare(other.name)));
+  }
+  return gainsByAsset;
+};
+
 export interface MeasuredCarrier extends CheckedAssetRow {
   thirdParties: Array<{ id: string, name: string }>,
   /** No passed or failed verdict, and the latest run of the check skipped the asset. */
@@ -2259,59 +2362,78 @@ export const crqIndicatorsService = defineService(
    */
   getFixAssetGains: async (
     { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName, kind: MisconfigurationKind },
-  ): Promise<Array<FixAssetScenarioGain>> => {
-    const [scenarios, rules] = await Promise.all([
-      repo.findHarvestScenariosCarriedByAssets([params.supportingAssetId]),
+  ): Promise<Array<FixAssetScenarioGain>> =>
+    (await fixAssetGainsOf(repo, { ...params, supportingAssetIds: [params.supportingAssetId] })).get(params.supportingAssetId) ?? [],
+
+  getFixAssetsGains: async (
+    { repo }, params: { supportingAssetIds: Array<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
+  ): Promise<Array<{ supportingAssetId: string, scenarios: Array<FixAssetScenarioGain> }>> =>
+    [...(await fixAssetGainsOf(repo, params))].map(([supportingAssetId, scenarios]) => ({ supportingAssetId, scenarios })),
+
+  /**
+   * What fixing a misconfiguration kind on every asset carrying it is worth, per harvest now, decrypt
+   * later scenario whose data one of them carries and per owner: the tenant's "fix every failing asset"
+   * lever of the control the kind counts against when one of its own assets carries the scenario's data,
+   * and the "ask the third party" lever of each third party one of whose endpoints does. Largest first.
+   * A kind counting against no measured control reads `not-measured` or `no-rule` on every row.
+   */
+  getMisconfigurationFixLevers: async (
+    { repo }, params: { supportingAssetIds: Array<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
+  ): Promise<Array<MisconfigurationFixLever>> => {
+    const [carried, rules] = await Promise.all([
+      repo.findHarvestScenariosCarriedByAssets(params.supportingAssetIds),
       repo.findMisconfigurationRuleTargets(),
     ]);
-    if (scenarios.length === 0) {
+    if (carried.length === 0) {
       return [];
     }
     const counting = misconfigurationCountingOf(rules, params.checkName, params.kind);
-    const [latestRuns, endpointOf] = await Promise.all([
-      repo.findLatestRunsByScenarioIds(scenarios.map((scenario) => scenario.id)),
-      repo.findThirdPartiesOfEndpoints([params.supportingAssetId]),
+    const scenarioIds = [...new Set(carried.map((scenario) => scenario.id))];
+    const [latestRuns, endpoints, levers] = await Promise.all([
+      repo.findLatestRunsByScenarioIds(scenarioIds),
+      repo.findThirdPartiesOfEndpoints(params.supportingAssetIds),
+      counting.state === 'measured' ? measuredLeversOf(repo, scenarioIds, [counting.capabilityExternalId]) : Promise.resolve([]),
     ]);
     const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
-    const thirdParty = endpointOf.at(0);
-    const thirdPartyOf = thirdParty === undefined ? null : { id: thirdParty.thirdPartyId, name: thirdParty.thirdPartyName };
-    if (counting.state !== 'measured') {
-      return scenarios.map((scenario): FixAssetScenarioGain => ({
+    const thirdPartyByAsset = firstThirdPartyByAsset(endpoints);
+    const leverByScenarioId = new Map(levers.map((entry) => [entry.riskScenarioId, entry]));
+    const groups = Map.groupBy(carried, (row) => `${row.id}/${thirdPartyByAsset.get(row.supportingAssetId)?.id ?? ''}`);
+    const rows = [...groups.values()].flatMap((members): Array<MisconfigurationFixLever> => {
+      const [scenario] = members;
+      if (scenario === undefined) {
+        return [];
+      }
+      const thirdParty = thirdPartyByAsset.get(scenario.supportingAssetId) ?? null;
+      const entry = leverByScenarioId.get(scenario.id);
+      const base = {
         id: scenario.id,
         name: scenario.name,
         organizationId: scenario.organizationId,
         aleMean: aleByScenarioId.get(scenario.id) ?? null,
-        controlName: counting.state === 'not-measured' ? counting.controlName : null,
-        thirdParty: thirdPartyOf,
-        lever: { state: 'not-computed' },
-        gain: { state: counting.state },
-        computedAt: null,
-        olderThanHeadline: false,
-      })).sort((one, other) => one.name.localeCompare(other.name));
-    }
-    const reading = { capabilityExternalId: counting.capabilityExternalId, checkName: params.checkName };
-    const [levers, verdicts] = await Promise.all([
-      measuredLeversOf(repo, scenarios.map((scenario) => scenario.id), [counting.capabilityExternalId]),
-      repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], reading),
-    ]);
-    const assetPasses = verdicts.at(0)?.counted?.verdict === 'passed';
-    const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
-    return levers.flatMap((entry): Array<FixAssetScenarioGain> => {
-      const scenario = scenarioById.get(entry.riskScenarioId);
-      const lever = thirdParty === undefined ? entry.lever : thirdPartyLeverOf(entry, thirdParty.thirdPartyId);
-      return scenario === undefined ? [] : [{
-        id: scenario.id,
-        name: scenario.name,
-        organizationId: scenario.organizationId,
-        aleMean: aleByScenarioId.get(scenario.id) ?? null,
+        thirdParty,
+        affectedAssets: members.length,
+      };
+      if (counting.state !== 'measured') {
+        return [{
+          ...base,
+          controlName: counting.state === 'not-measured' ? counting.controlName : null,
+          lever: { state: counting.state },
+          computedAt: null,
+          olderThanHeadline: false,
+        }];
+      }
+      return entry === undefined ? [] : [{
+        ...base,
         controlName: entry.controlName,
-        thirdParty: thirdPartyOf,
-        lever,
-        gain: fixAssetShare(lever, assetPasses),
+        lever: thirdParty === null ? entry.lever : thirdPartyLeverOf(entry, thirdParty.id),
         computedAt: entry.computedAt,
         olderThanHeadline: entry.olderThanHeadline,
       }];
-    }).sort((one, other) => failingFixAmount(other.gain) - failingFixAmount(one.gain) || one.name.localeCompare(other.name));
+    });
+    const amountOf = (row: MisconfigurationFixLever): number => (row.lever.state === 'amount' ? row.lever.mean : 0);
+    return rows.sort((one, other) => amountOf(other) - amountOf(one)
+      || one.name.localeCompare(other.name)
+      || (one.thirdParty?.name ?? '').localeCompare(other.thirdParty?.name ?? ''));
   },
 
   /**

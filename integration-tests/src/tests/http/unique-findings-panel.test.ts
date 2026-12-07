@@ -42,6 +42,7 @@ describe('Unique findings panel counts (HTTP/tRPC)', () => {
       windowStart: expect.any(String),
       uniqueFindings: 1,
       techniqueGroups: 0,
+      misconfigurationGroups: 0,
       newInWindow: 0,
       bands: [
         { band: 'critical', total: 0, newInWindow: 0 },

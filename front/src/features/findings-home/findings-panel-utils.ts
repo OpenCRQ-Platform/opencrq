@@ -42,6 +42,7 @@ export interface FindingsPanelCounts {
 export interface UniqueFindingsPanelCounts {
   uniqueFindings: number,
   techniqueGroups: number,
+  misconfigurationGroups: number,
   newInWindow: number,
   bands: ReadonlyArray<ServerBandCount>,
   baselines: {
@@ -57,7 +58,7 @@ export interface UniqueFindingsTrends {
   bands: Record<SeverityBand, number | null>,
 }
 
-/** Technique groups never count: they carry no journal. */
+/** Technique and misconfiguration groups never count: they carry no journal. */
 export const resolveUniqueFindingsTrends = (counts: UniqueFindingsPanelCounts): UniqueFindingsTrends => {
   const { baselines } = counts;
   const byBand = toBandCounts(counts.bands);
@@ -65,7 +66,7 @@ export const resolveUniqueFindingsTrends = (counts: UniqueFindingsPanelCounts): 
     ? null
     : byBand[band].total - (baselines.bandsBefore.find((row) => row.band === band)?.total ?? 0));
   return {
-    cveGroups: baselines === null ? null : counts.uniqueFindings - counts.techniqueGroups - baselines.cveGroupsBefore,
+    cveGroups: baselines === null ? null : counts.uniqueFindings - counts.techniqueGroups - counts.misconfigurationGroups - baselines.cveGroupsBefore,
     newInWindow: baselines === null || baselines.newInPreviousWindow === null ? null : counts.newInWindow - baselines.newInPreviousWindow,
     bands: { critical: bandDelta('critical'), high: bandDelta('high'), medium: bandDelta('medium'), low: bandDelta('low') },
   };
