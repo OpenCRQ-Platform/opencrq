@@ -195,6 +195,10 @@ msgstr "{0, plural, one {# réussi} other {# réussis}}"
 msgid "{0, plural, one {# pending change} other {# pending changes}}"
 msgstr "{0, plural, one {# changement en attente} other {# changements en attente}}"
 
+#. placeholder {0}: platforms.length
+msgid "{0, plural, one {# platform} other {# platforms}}"
+msgstr "{0, plural, one {# plateforme} other {# plateformes}}"
+
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 msgstr "{0, plural, one {# actif primaire · les liés en premier} other {# actifs primaires · les liés en premier}}"
@@ -299,10 +303,6 @@ msgstr "{0, plural, one {sur # plan} other {sur # plans}}"
 msgid "{0, plural, one {out of # threat} other {out of # threats}}"
 msgstr "{0, plural, one {sur # menace} other {sur # menaces}}"
 
-#. placeholder {0}: platforms.length
-msgid "{0, plural, one {Platform} other {Platforms}}"
-msgstr "{0, plural, one {Plateforme} other {Plateformes}}"
-
 #. placeholder {0}: olderThanHeadlineNames.length
 msgid "{0, plural, one {Re-simulate the scenarios first: {scenarios} changed since this review was priced.} other {Re-simulate the scenarios first: {scenarios} changed since this review was priced.}}"
 msgstr "{0, plural, one {Resimulez d'abord les scénarios : {scenarios} a changé depuis le chiffrage de ce bilan.} other {Resimulez d'abord les scénarios : {scenarios} ont changé depuis le chiffrage de ce bilan.}}"
@@ -338,6 +338,10 @@ msgstr "{0, plural, one {L'autre compte pour moins d'un actif.} other {Les # aut
 #. placeholder {0}: measured.assets
 msgid "{0, plural, one {The scenario's # supporting asset} other {The scenario's # supporting assets}}"
 msgstr "{0, plural, one {Le # actif support du scénario} other {Les # actifs support du scénario}}"
+
+#. placeholder {0}: shown.securityPlatformTypes.length
+msgid "{0, plural, one {Through its platform} other {Through its platforms}}"
+msgstr "{0, plural, one {Par sa plateforme} other {Par ses plateformes}}"
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One n'a pas pu envoyer d'e-mail à # personne qui a déjà un compte XTM One. Envoyez-lui plutôt ce lien.} other {XTM One n'a pas pu envoyer d'e-mail à # personnes qui ont déjà un compte XTM One. Envoyez-leur plutôt ce lien.}}"
@@ -419,8 +423,20 @@ msgstr "{assessed, plural, one {scénario sur #} other {scénarios sur #}}"
 msgid "{assessed} of {total} assessed"
 msgstr "{assessed} sur {total} évaluées"
 
+msgid "{assetCount, plural, =0 {Detection expected: no asset missed the execution} one {Detection expected: the execution was not detected on # asset} other {Detection expected: the execution was not detected on # assets}}"
+msgstr "{assetCount, plural, =0 {Détection attendue : aucun actif n'a manqué l'exécution} one {Détection attendue : l'exécution n'a pas été détectée sur # actif} other {Détection attendue : l'exécution n'a pas été détectée sur # actifs}}"
+
+msgid "{assetCount, plural, =0 {Prevention expected: no asset let the execution through} one {Prevention expected: the execution was not prevented on # asset} other {Prevention expected: the execution was not prevented on # assets}}"
+msgstr "{assetCount, plural, =0 {Prévention attendue : aucun actif n'a laissé passer l'exécution} one {Prévention attendue : l'exécution n'a pas été bloquée sur # actif} other {Prévention attendue : l'exécution n'a pas été bloquée sur # actifs}}"
+
 msgid "{assetCount, plural, one {{externalId} on # asset} other {{externalId} on # assets}}"
 msgstr "{assetCount, plural, one {{externalId} sur # actif} other {{externalId} sur # actifs}}"
+
+msgid "{assetCount, plural, one {# not detected} other {# not detected}}"
+msgstr "{assetCount, plural, one {# non détecté} other {# non détectés}}"
+
+msgid "{assetCount, plural, one {# not prevented} other {# not prevented}}"
+msgstr "{assetCount, plural, one {# non bloqué} other {# non bloqués}}"
 
 msgid "{assetCount, plural, one {# supporting asset} other {# supporting assets}}"
 msgstr "{assetCount, plural, one {# actif support} other {# actifs support}}"
@@ -3233,6 +3249,9 @@ msgstr "Actifs retirés"
 
 msgid "Assets skipped"
 msgstr "Actifs ignorés"
+
+msgid "Assets that failed it"
+msgstr "Actifs en échec"
 
 msgid "Assets to sync"
 msgstr "Actifs à synchroniser"
@@ -6113,6 +6132,9 @@ msgstr "Déplier la section"
 msgid "Expectation"
 msgstr "Attente"
 
+msgid "Expectations across the estate"
+msgstr "Les attentes sur le parc"
+
 msgid "Expected"
 msgstr "Attendu"
 
@@ -8562,9 +8584,6 @@ msgstr "MITRE ATT&CK ne recommande aucune mesure pour cette technique."
 msgid "MITRE ID"
 msgstr "ID MITRE"
 
-msgid "MITRE technique"
-msgstr "Technique MITRE"
-
 msgid "Mobile device"
 msgstr "Appareil mobile"
 
@@ -9055,6 +9074,9 @@ msgstr "Aucun contrôle protégeant la famille de cet actif ne se dresse contre 
 
 msgid "No control recommendation yet. Run simulations to compute what-if reductions."
 msgstr "Aucune recommandation de contrôle pour l'instant. Lancez des simulations pour calculer les réductions potentielles."
+
+msgid "No control these platforms are read into covers this technique for this expectation, so these results change no risk figure."
+msgstr "Aucun contrôle dans lequel ces plateformes sont lues ne couvre cette technique pour cette attente, ces résultats ne changent donc aucun chiffre de risque."
 
 msgid "No control this platform is read into covers this technique for this expectation, so the result changes no risk figure."
 msgstr "Aucun contrôle dans lequel cette plateforme est lue ne couvre cette technique pour cette attente : le résultat ne change aucun chiffre de risque."
@@ -10044,6 +10066,9 @@ msgstr "Rien : aucune règle de mesure ne compte ce type de mauvaise configurati
 msgid "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
 msgstr "Rien : la plateforme de sécurité {securityPlatformType} n'est lue dans aucun contrôle, ce résultat ne change donc aucun chiffre de risque."
 
+msgid "Nothing: the security platforms of the affected assets are read into no control, so these results change no risk figure."
+msgstr "Rien : les plateformes de sécurité des actifs touchés ne sont lues dans aucun contrôle, ces résultats ne changent donc aucun chiffre de risque."
+
 msgid "Nothing: the test named no security platform, so its result is read into no control and changes no risk figure."
 msgstr "Rien : le test ne nomme aucune plateforme de sécurité, son résultat n'est donc lu dans aucun contrôle et ne change aucun chiffre de risque."
 
@@ -10142,6 +10167,9 @@ msgstr "Sur les actifs touchés"
 
 msgid "On the asset families: {families}."
 msgstr "Sur les familles d'actifs : {families}."
+
+msgid "On the tested estate"
+msgstr "Sur le parc testé"
 
 msgid "On this asset"
 msgstr "Sur cet actif"
@@ -12818,6 +12846,9 @@ msgstr "Voir le tableau Traitement du risque"
 
 msgid "See the simulations and findings of this object in OpenAEV."
 msgstr "Voir les simulations et les résultats de cet objet dans OpenAEV."
+
+msgid "See the technique"
+msgstr "Voir la technique"
 
 msgid "See the tests in {control} › Validation"
 msgstr "Voir les tests dans {control} › Validation"
