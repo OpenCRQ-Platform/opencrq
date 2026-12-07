@@ -2,6 +2,8 @@ import {
   CAPABILITY_FUNCTIONS,
   COVERAGE_BUCKETS,
   EVIDENCE_LINE_SORT_KEYS,
+  EXPECTATION_EFFECTS,
+  EXPECTATION_TYPE_VALUES,
   PHISHING_STAGE_NAMES,
   RiskScopeNotFoundError,
   STRENGTH_RUNGS,
@@ -128,7 +130,35 @@ const TechniqueCoverageReadingSchema = techniqueTestReadingSchema({
   removedOn: z.enum(['technique', 'parent']).nullable(),
 });
 
+const MEASURED_VERDICTS = ['got_through', 'held'] as const;
+
+const ExpectationFindingReadingSchema = z.object({
+  // bounded-by: one row per expectation type and security platform family a test ran on the technique
+  expectations: z.array(z.object({
+    evidenceId: z.uuid(),
+    expectationType: z.enum(EXPECTATION_TYPE_VALUES),
+    securityPlatformType: z.string().nullable(),
+    current: z.boolean(),
+    result: z.object({ verdict: z.enum(MEASURED_VERDICTS), measuredAt: z.date().nullable() }).nullable(),
+    estate: z.object({ held: z.number().int(), total: z.number().int() }).nullable(),
+  })),
+  // bounded-by: the controls one security platform family implements
+  controls: z.array(z.object({
+    capabilityId: z.uuid(),
+    externalId: z.string(),
+    name: z.string(),
+    effect: z.enum(EXPECTATION_EFFECTS),
+  })),
+  otherAffectedAssetCount: z.number().int(),
+});
+
 export const controlValidationRouter = (procedure: TenantProcedure) => router({
+  getExpectationFindingReading: procedure
+    .input(z.object({ evidenceId: z.uuid(), organizationId: z.uuid().nullish() }))
+    .output(ExpectationFindingReadingSchema.nullable())
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, () =>
+      services.withOrigin(origin).controlValidation.getExpectationFindingReading(input.evidenceId, input.organizationId))),
+
   // bounded-by: one row per control covering or tested on the technique and CAPABILITY_FUNCTIONS value
   getTechniqueTestReadings: procedure
     .input(z.object({ techniqueId: z.uuid(), organizationId: z.uuid().nullish() }))
