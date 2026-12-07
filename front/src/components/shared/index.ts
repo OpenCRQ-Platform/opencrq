@@ -64,6 +64,7 @@ export * from './ttp-matrix-cell';
 export * from './ttp-matrix-view';
 export * from './metric-info';
 export * from './missing-data-accordion';
+export * from './notice';
 export * from './warning-dot';
 export * from './activity-heatmap-grid';
 export * from './evidence-count-activity-chart';

@@ -14,7 +14,7 @@ const PENDING = [
   'components/shared/collapsible-field.tsx',
   'components/shared/date-form-input.tsx',
   'components/shared/metric-info.tsx',
-  'components/shared/missing-data-accordion.tsx',
+  'components/shared/notice.tsx',
   'components/ui/data-page-layout.test.tsx',
   'components/ui/data-page-layout.tsx',
   'components/ui/data-table-i18n.ts',

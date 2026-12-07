@@ -1,6 +1,7 @@
-import { Spinner, Text } from '@filigran/design-system';
+import { Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Notice } from '../../../components/shared';
 
 interface ScenarioRecomputeNoticeProps {
   isRecomputing: boolean,
@@ -17,11 +18,10 @@ export const ScenarioRecomputeNotice: FunctionComponent<ScenarioRecomputeNoticeP
   }
 
   return (
-    <div role="status" className="flex items-center gap-2 rounded-l-sm border-l-2 bg-[var(--bg-elevation-default-layer-1)] px-4 py-3">
-      <Spinner size="sm" />
+    <Notice tone="info" busy role="status">
       <Text variant="content-compact">
         <Trans>Recomputing from the financial questionnaire. The amounts below are the previous ones until it finishes.</Trans>
       </Text>
-    </div>
+    </Notice>
   );
 };

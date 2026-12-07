@@ -36,7 +36,7 @@ const SEVERITY_TEXT: Record<ChipSeverity, string> = {
   ee: 'text-feedback-info-primary',
 };
 
-const Notice: FunctionComponent<{ severity: ChipSeverity, icon: ReactNode, children: ReactNode }> = ({ severity, icon, children }) => (
+const StreamNotice: FunctionComponent<{ severity: ChipSeverity, icon: ReactNode, children: ReactNode }> = ({ severity, icon, children }) => (
   <div
     className="flex items-start gap-2.5 rounded-[var(--radius-sm)] px-5 py-3"
     style={{ background: `var(--color-feedback-${SEVERITY_TOKEN[severity]}-secondary-transparency-30)` }}
@@ -56,14 +56,14 @@ export const OpenctiStreamVerdictNotice: FunctionComponent<{
 }> = ({ verdict, missingRelationships }) => {
   const severity = STREAM_VERDICT_SEVERITY[verdict];
   return (
-    <Notice
+    <StreamNotice
       severity={severity}
       icon={(
         <Icon name={VERDICT_ICON[verdict]} size={20} className={cn('mt-0.5', SEVERITY_TEXT[severity])} />
       )}
     >
       {streamVerdictExplanation(verdict, missingRelationships)}
-    </Notice>
+    </StreamNotice>
   );
 };
 
@@ -72,7 +72,7 @@ export const OpenctiStreamVerdictNotice: FunctionComponent<{
  * and still refuse to replay any of it.
  */
 export const OpenctiStreamHistoryNotice: FunctionComponent = () => (
-  <Notice
+  <StreamNotice
     severity="high"
     icon={<Icon name="triangle-alert" size={20} className="mt-0.5 text-feedback-warning-primary" />}
   >
@@ -80,5 +80,5 @@ export const OpenctiStreamHistoryNotice: FunctionComponent = () => (
       This stream does not replay what came before. Only what OpenCTI publishes from the moment the
       connector connects will arrive, and the threat actors already in it will not.
     </Trans>
-  </Notice>
+  </StreamNotice>
 );
