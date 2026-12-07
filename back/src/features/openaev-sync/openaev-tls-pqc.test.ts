@@ -8,6 +8,7 @@ import {
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
   parseTlsPqcFindingValue,
+  tlsPqcRunTestedAsset,
   tlsPqcVerdictOf,
   toTlsPqcInjectRun,
 } from './openaev-tls-pqc';
@@ -297,6 +298,30 @@ describe('buildTlsPqcEvidenceRows', () => {
       finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-b']),
       finding('CVE-2024-1234 [open]', ['asset-a']),
     ])).toEqual([]);
+  });
+});
+
+describe('tlsPqcRunTestedAsset', () => {
+  const trace = (status: string, message: string): OpenaevExecutionTrace => ({ execution_status: status, execution_message: message, execution_action: 'EXECUTION' });
+  const checked = trace('WARNING', 'a.example (asset a): not post-quantum ready (a.example:443)');
+  const notScanned = trace('WARNING', 'a.example: not scanned, no hostname (target property hostname)');
+  const errored = trace('ERROR', 'a.example: connection refused');
+  const reported = finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a']);
+
+  it('reads an asset as tested from a trace that checked it, or from the targeting when the run left no trace', () => {
+    expect(tlsPqcRunTestedAsset(run(), 'asset-a', [checked])).toBe(true);
+    expect(tlsPqcRunTestedAsset(run(), 'asset-a', [])).toBe(true);
+  });
+
+  it('reads an asset a trace says was not tested, and that the run reported nothing on, as untested', () => {
+    expect(tlsPqcRunTestedAsset(run(), 'asset-a', [notScanned])).toBe(false);
+    expect(tlsPqcRunTestedAsset(run(), 'asset-a', [errored])).toBe(false);
+    expect(tlsPqcRunTestedAsset(run(), 'asset-a', [checked, notScanned])).toBe(false);
+    expect(tlsPqcRunTestedAsset(run({ findings: [reported] }), 'asset-b', [notScanned])).toBe(false);
+  });
+
+  it('reads an asset the run reported a finding on as tested, whatever its traces', () => {
+    expect(tlsPqcRunTestedAsset(run({ findings: [reported] }), 'asset-a', [notScanned])).toBe(true);
   });
 });
 

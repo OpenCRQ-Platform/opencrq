@@ -292,6 +292,15 @@ const isUntestedTrace = (trace: OpenaevExecutionTrace): boolean => {
   return isSkippedTrace(trace) || !(status === WARNING_TRACE_STATUS || status === INFO_TRACE_STATUS || EXECUTED_TRACE_STATUSES.has(status));
 };
 
+/**
+ * Whether a run tested an asset it reached, the one rule its readers share: not when a trace says the
+ * asset was not tested and the run reported nothing on it. Such a run leaves the asset's findings as
+ * they were and gives it a skipped verdict, which no coverage counts, so the asset's last tested
+ * result keeps standing.
+ */
+export const tlsPqcRunTestedAsset = (run: TlsPqcInjectRun, openaevAssetId: string, traces: ReadonlyArray<OpenaevExecutionTrace>): boolean =>
+  !traces.some(isUntestedTrace) || reportedAssetsOf(run).includes(openaevAssetId);
+
 /** The kind of each defect the run reported on one OpenAEV asset, a kind found on two ports twice. */
 export const tlsPqcDefectKindsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Array<MisconfigurationKind> => run.findings
   .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
@@ -320,6 +329,9 @@ export const tlsPqcVerdictOf = (
   traces: ReadonlyArray<OpenaevExecutionTrace>,
   countedKinds: ReadonlySet<MisconfigurationKind>,
 ): TlsPqcAssetVerdict => {
+  if (!tlsPqcRunTestedAsset(run, openaevAssetId, traces)) {
+    return { verdict: 'skipped', source: 'trace' };
+  }
   const kinds = tlsPqcDefectKindsOf(run, openaevAssetId);
   const untested = traces.some(isUntestedTrace);
   const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
