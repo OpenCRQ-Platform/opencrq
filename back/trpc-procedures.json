@@ -3631,6 +3631,48 @@
       }
     },
     {
+      "path": "crqIndicators.getFixAssetsGains",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "supportingAssetIds": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "checkName": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          }
+        },
+        "required": [
+          "supportingAssetIds",
+          "checkName",
+          "kind"
+        ]
+      }
+    },
+    {
       "path": "crqIndicators.getLatestRun",
       "type": "query",
       "input": {
@@ -3660,6 +3702,51 @@
         },
         "required": [
           "capabilityExternalId"
+        ]
+      }
+    },
+    {
+      "path": "crqIndicators.getMisconfigurationFixLevers",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkName": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          }
+        },
+        "required": [
+          "checkName",
+          "kind"
         ]
       }
     },
@@ -5835,6 +5922,51 @@
       }
     },
     {
+      "path": "findingScore.getUniqueMisconfigurationFinding",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "kind"
+        ]
+      }
+    },
+    {
       "path": "findingScore.getUniqueTechniqueFinding",
       "type": "query",
       "input": {
@@ -6271,8 +6403,162 @@
                 "type": "null"
               }
             ]
+          },
+          "type": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vulnerability",
+                  "technique",
+                  "misconfiguration"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
+      }
+    },
+    {
+      "path": "findingScore.listUniqueMisconfigurationAssets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "state": {
+            "default": "applicable",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "applicable",
+                  "dismissed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operatedBy": {
+            "default": "all",
+            "type": "string",
+            "enum": [
+              "all",
+              "tenant",
+              "third-party"
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "kind"
+        ]
+      }
+    },
+    {
+      "path": "findingScore.listUniqueMisconfigurationEvents",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked"
+            ]
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "check",
+          "kind"
+        ]
       }
     },
     {

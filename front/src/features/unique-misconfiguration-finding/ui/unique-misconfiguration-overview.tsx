@@ -16,7 +16,7 @@ import { formatDate, formatDollar } from '../../../utils';
 import { DossierCard } from '../../finding-detail/ui/dossier-card';
 import { DossierField } from '../../finding-detail/ui/dossier-field';
 import { FIX_GAINS_ANCHOR } from '../../finding-detail/ui/misconfiguration-finding-dossier';
-import { capabilityChipLabel, dossierLinkClassName, DossierCardFooter, DossierCardGrid } from '../../finding-detail/ui/misconfiguration-overview';
+import { capabilityChipLabel, DossierCardFooter, DossierCardGrid, dossierLinkClassName } from '../../finding-detail/ui/misconfiguration-overview';
 import { MonoChip } from '../../finding-detail/ui/mono-chip';
 import { misconfigurationFix } from '../../finding-detail/misconfiguration-vocabulary';
 import { FailingFixGainCell } from '../../risk-scenarios/components/failing-fix-gain-cell';

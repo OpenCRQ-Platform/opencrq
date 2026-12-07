@@ -15,10 +15,11 @@ import { SectionCard } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
+import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { usePersistedPageSize } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { formatDate, formatDollarChange, getAssetCategoryLabel, isEvidenceStateFilter } from '../../../utils';
+import { formatDate, formatDollarChange, getAssetCategoryLabel } from '../../../utils';
+import { EVIDENCE_STATE_FILTERS } from '../../../utils/evidence-state-utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { daysSince } from '../../../utils/date-utils';
 import { dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
@@ -26,7 +27,7 @@ import { fixGainTotalOf } from '../../finding-detail/misconfiguration-reading-ut
 import { MISCONFIGURATION_FLAW_KIND } from '../../finding-detail/misconfiguration-vocabulary';
 import { EvidenceStateChip } from '../../finding-detail/ui/finding-chips';
 import { fixGainValue } from '../../finding-detail/ui/misconfiguration-finding-dossier';
-import { isMisconfigurationOperatorFilter, MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
+import { MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
 
 const TABLE_ID = 'unique-misconfiguration-finding.assets';
 const PAGE_LIMIT = 50;
@@ -118,6 +119,15 @@ const operatorLabel = (operator: MisconfigurationOperatorFilter): string => {
   }
 };
 
+/** Undefined for every state, which the pill shows as its bare label. */
+const stateLabel = (state: EvidenceStateFilter): string | undefined => {
+  switch (state) {
+    case 'applicable': return t`Applicable`;
+    case 'dismissed': return dismissedStateFilterLabel('cve');
+    case 'all': return undefined;
+  }
+};
+
 interface UniqueMisconfigurationAssetsProps {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
@@ -180,42 +190,34 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
         )}
         leftHeaderContent={(
           <div className="flex flex-wrap items-center gap-3">
-            <Select
-              value={state}
-              onValueChange={(value) => {
-                if (isEvidenceStateFilter(value)) {
-                  onFiltersChange({ state: value });
-                  setPage(1);
-                }
-              }}
-            >
-              <SelectTrigger className="w-64" aria-label={t`Filter by state`}>
-                <SelectValue placeholder={t`Filter by state`} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="applicable"><Trans>Applicable</Trans></SelectItem>
-                <SelectItem value="dismissed">{dismissedStateFilterLabel('cve')}</SelectItem>
-                <SelectItem value="all"><Trans>All states</Trans></SelectItem>
-              </SelectContent>
-            </Select>
-            <Select
-              value={operatedBy}
-              onValueChange={(value) => {
-                if (isMisconfigurationOperatorFilter(value)) {
-                  onFiltersChange({ operatedBy: value });
-                  setPage(1);
-                }
-              }}
-            >
-              <SelectTrigger className="w-64" aria-label={t`Filter by operator`}>
-                <SelectValue placeholder={t`Filter by operator`} />
-              </SelectTrigger>
-              <SelectContent>
-                {MISCONFIGURATION_OPERATOR_FILTERS.map((operator) => (
-                  <SelectItem key={operator} value={operator}>{operatorLabel(operator)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FilterPill label={t`State`} valueLabel={stateLabel(state)}>
+              {EVIDENCE_STATE_FILTERS.map((option) => (
+                <FilterPillItem
+                  key={option}
+                  selected={state === option}
+                  onSelect={() => {
+                    onFiltersChange({ state: option });
+                    setPage(1);
+                  }}
+                >
+                  {stateLabel(option) ?? t`All states`}
+                </FilterPillItem>
+              ))}
+            </FilterPill>
+            <FilterPill label={t`Operated by`} valueLabel={operatedBy === 'all' ? undefined : operatorLabel(operatedBy)}>
+              {MISCONFIGURATION_OPERATOR_FILTERS.map((operator) => (
+                <FilterPillItem
+                  key={operator}
+                  selected={operatedBy === operator}
+                  onSelect={() => {
+                    onFiltersChange({ operatedBy: operator });
+                    setPage(1);
+                  }}
+                >
+                  {operatorLabel(operator)}
+                </FilterPillItem>
+              ))}
+            </FilterPill>
           </div>
         )}
         onClickRow={(row) => {

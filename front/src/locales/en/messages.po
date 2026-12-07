@@ -6336,9 +6336,6 @@ msgstr "Filter by grain"
 msgid "Filter by level"
 msgstr "Filter by level"
 
-msgid "Filter by operator"
-msgstr "Filter by operator"
-
 msgid "Filter by outcome"
 msgstr "Filter by outcome"
 

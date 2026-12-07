@@ -36,7 +36,7 @@ describe('historyEntriesOf', () => {
     assetName: 'Gateway',
     assetDerivedName: null,
     port: 443,
-    stateChangedAt: new Date('2026-12-01T10:00:00Z'),
+    stateChangedAt: '2026-12-01T10:00:00Z',
     observedAt: null,
     state: 'dismissed',
     reason: 'accepted',
@@ -45,7 +45,7 @@ describe('historyEntriesOf', () => {
     changedByUserId: null,
     changedByUserName: null,
     origin: 'not_exposed',
-    previous: { state: 'applicable', origin: 'exposed', stateChangedAt: new Date('2026-11-01T10:00:00Z') },
+    previous: { state: 'applicable', origin: 'exposed', stateChangedAt: '2026-11-01T10:00:00Z' },
   };
 
   it('should read an event and the change it followed as two history rows of one finding', () => {

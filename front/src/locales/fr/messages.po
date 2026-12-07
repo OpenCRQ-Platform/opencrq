@@ -6336,9 +6336,6 @@ msgstr "Filtrer par granularité"
 msgid "Filter by level"
 msgstr "Filtrer par niveau"
 
-msgid "Filter by operator"
-msgstr "Filtrer par opérateur"
-
 msgid "Filter by outcome"
 msgstr "Filtrer par issue d'attaque"
 
