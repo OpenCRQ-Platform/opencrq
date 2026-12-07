@@ -5,7 +5,7 @@ import type { GlyphPrimitive } from '../../../components/shared/column-graph-pai
 /** The glyphs `ThreatTypeIcon` draws, on lucide's own 24x24 box (`lucide-react`, ISC), for the canvas. */
 export const THREAT_GLYPHS = {
   'diamond': [
-    { shape: 'path', d: 'M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z' },
+    { shape: 'path', d: 'M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.7 2.71a2.41 2.41 0 0 0-3.41 0Z' },
   ],
   'users': [
     { shape: 'path', d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' },
