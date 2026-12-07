@@ -8,7 +8,7 @@ import { EntityHero } from '../../../../components/shared';
 import { useTRPC } from '../../../../lib';
 import { EMPTY_VALUE, formatDateMinute, formatDollar, formatNumber, formatRelativeTime } from '../../../../utils';
 import { useRelevantThreatCounts } from '../../use-relevant-threat-counts';
-import { firstControlToImprove } from '../../scenario-control-rows-utils';
+import { firstGainingMove, rankControlMoves } from '../../scenario-control-rows-utils';
 import { useScenarioControlRows } from '../../use-scenario-control-rows';
 import { lastRunState } from './risk-scenario-hero-utils';
 
@@ -62,7 +62,7 @@ const AnnualLossReading: FunctionComponent<ReadingProps> = ({ riskScenarioId }) 
 
 const BestLeverReading: FunctionComponent<ReadingProps & { organizationId: string, attackOutcomeId: string }> = ({ riskScenarioId, organizationId, attackOutcomeId }) => {
   const { tableData, measuredRows, whatIfByControl, hasWhatIfData, status } = useScenarioControlRows({ riskScenarioId, organizationId, attackOutcomeId });
-  const best = hasWhatIfData ? firstControlToImprove([...tableData, ...measuredRows], whatIfByControl) : null;
+  const best = firstGainingMove(rankControlMoves([...tableData, ...measuredRows], whatIfByControl, hasWhatIfData));
   if (status !== 'success' || best === null) {
     const value = status === 'pending' ? undefined : status === 'error' ? EMPTY_VALUE : t`None`;
     return <ReadingStat riskScenarioId={riskScenarioId} tab="controls" icon="shield-check" value={value} label={t`Best lever`} />;

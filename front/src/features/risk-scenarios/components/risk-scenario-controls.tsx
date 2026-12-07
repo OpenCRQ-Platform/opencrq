@@ -11,8 +11,9 @@ import type { CrqControlWhatIfZeroReason } from '@app/module/client';
 import type { PlanLever } from '../../treatment-plans/treatment-plan-utils';
 import type { DimensionReading } from '../../controls/capability/ui/capability-dimension-cells';
 import type { ControlRow, WhatIfEntry } from '../use-scenario-control-rows';
+import type { ControlMoveRow } from '../scenario-control-rows-utils';
 import { useScenarioControlRows } from '../use-scenario-control-rows';
-import { isMaximalStep } from '../scenario-control-rows-utils';
+import { isMaximalStep, rankControlMoves } from '../scenario-control-rows-utils';
 import { showsDeclaredNotDeployed } from '../risk-scenario-utils';
 import { ControlIdPill, DebouncedSearchField, InfoTooltip, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -69,12 +70,7 @@ interface RiskScenarioControlsProps {
 }
 
 /** One table row = one lever the run priced for a control (or a control with none). */
-interface SuggestionRow {
-  /** Unique per row: `<controlId>` alone, or `<controlId>-<dimension>` when it carries a lever. */
-  id: string,
-  control: ControlRow,
-  suggestion: WhatIfEntry | null,
-}
+type SuggestionRow = ControlMoveRow<ControlRow>;
 
 const readingOf = (control: ControlRow): DimensionReading | null => (control.isAssessed
   ? {
@@ -158,32 +154,9 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
   const baselineAle = latestRun?.aleMean ?? null;
 
   // The run never writes a lever that cannot move the answer, so a row's absence is the shape of the
-  // declaration. A control with no priced lever still appears once so the inventory stays complete.
+  // declaration.
   const controls = [...tableData, ...measuredRows];
-  const suggestionRows: Array<SuggestionRow> = hasWhatIfData
-    ? controls
-      .flatMap((control): Array<SuggestionRow> => {
-        const entries = whatIfByControl.get(control.id) ?? [];
-        return entries.length === 0
-          ? [{ id: control.id, control, suggestion: null }]
-          : entries.map((suggestion) => ({
-            id: `${control.id}-${suggestion.dimension}-${suggestion.upgradedStrength}-${suggestion.upgradedCoverage}`,
-            control,
-            suggestion,
-          }));
-      })
-      .sort((a, b) => {
-        const gainA = a.suggestion?.aleReductionMean ?? null;
-        const gainB = b.suggestion?.aleReductionMean ?? null;
-        if (gainA === null) {
-          return gainB === null ? 0 : 1;
-        }
-        if (gainB === null) {
-          return -1;
-        }
-        return gainB - gainA;
-      })
-    : controls.map((control): SuggestionRow => ({ id: control.id, control, suggestion: null }));
+  const suggestionRows: Array<SuggestionRow> = rankControlMoves(controls, whatIfByControl, hasWhatIfData);
 
   const visibleRows = suggestionRows.filter(({ control }) => includesFolded(control.name, search) || includesFolded(control.externalId, search));
   // "Select all" names the rows on screen, so it follows the search rather than the whole list.

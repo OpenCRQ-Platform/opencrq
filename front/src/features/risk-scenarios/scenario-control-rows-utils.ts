@@ -91,23 +91,62 @@ export const groupWhatIfByControl = (
 export const bestAleReduction = (entries: ReadonlyArray<WhatIfEntry> | undefined): number =>
   Math.max(0, ...(entries ?? []).map((entry) => entry.aleReductionMean ?? 0));
 
+/** One row of the Controls tab: a control, once per move the run priced for it. */
+export interface ControlMoveRow<Control extends { id: string }> {
+  /** Unique per row: `<controlId>` alone, or `<controlId>-<dimension>-<strength>-<coverage>` when it carries a move. */
+  id: string,
+  control: Control,
+  suggestion: WhatIfEntry | null,
+}
+
 /**
- * The first row of the Controls tab, which ranks every move of `controls` by its gain, the first one
- * listed winning a tie. Null when no move lowers the loss.
+ * The Controls tab's rows in its order: every priced move by its gain, largest first, the moves with
+ * no gain last, a control with no priced move listed once so the inventory stays complete. Before any
+ * run priced a move, the controls in their own order.
  */
-export const firstControlToImprove = <Control extends { id: string }>(
+export const rankControlMoves = <Control extends { id: string }>(
   controls: ReadonlyArray<Control>,
   whatIfByControl: ReadonlyMap<string, ReadonlyArray<WhatIfEntry>>,
-): { control: Control, aleReduction: number } | null => {
-  let first: { control: Control, aleReduction: number } | null = null;
-  for (const control of controls) {
-    for (const entry of whatIfByControl.get(control.id) ?? []) {
-      if (entry.aleReductionMean !== null && entry.aleReductionMean > (first?.aleReduction ?? 0)) {
-        first = { control, aleReduction: entry.aleReductionMean };
+  hasWhatIfData: boolean,
+): Array<ControlMoveRow<Control>> => {
+  if (!hasWhatIfData) {
+    return controls.map((control) => ({ id: control.id, control, suggestion: null }));
+  }
+  return controls
+    .flatMap((control): Array<ControlMoveRow<Control>> => {
+      const entries = whatIfByControl.get(control.id) ?? [];
+      return entries.length === 0
+        ? [{ id: control.id, control, suggestion: null }]
+        : entries.map((suggestion) => ({
+          id: `${control.id}-${suggestion.dimension}-${suggestion.upgradedStrength}-${suggestion.upgradedCoverage}`,
+          control,
+          suggestion,
+        }));
+    })
+    .sort((a, b) => {
+      const gainA = a.suggestion?.aleReductionMean ?? null;
+      const gainB = b.suggestion?.aleReductionMean ?? null;
+      if (gainA === null) {
+        return gainB === null ? 0 : 1;
       }
+      if (gainB === null) {
+        return -1;
+      }
+      return gainB - gainA;
+    });
+};
+
+/** The first row of `rankControlMoves` whose move lowers the loss, null when none does. */
+export const firstGainingMove = <Control extends { id: string }>(
+  rows: ReadonlyArray<ControlMoveRow<Control>>,
+): { control: Control, aleReduction: number } | null => {
+  for (const { control, suggestion } of rows) {
+    const gain = suggestion?.aleReductionMean ?? null;
+    if (gain !== null && gain > 0) {
+      return { control, aleReduction: gain };
     }
   }
-  return first;
+  return null;
 };
 
 /**
