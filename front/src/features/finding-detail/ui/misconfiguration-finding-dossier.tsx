@@ -2,21 +2,22 @@ import { Button, HeroStat, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { Link, linkOptions, Outlet } from '@tanstack/react-router';
+import { Link, linkOptions, Outlet, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { FixGainTotal, MisconfigurationTarget } from '../misconfiguration-reading-utils';
-import { EntityHero, KpiTile, RouteTabs, TooltipHint, TooltipHintProvider } from '../../../components/shared';
+import { EntityHero, isOpenableCount, KpiTile, RouteTabs, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
 import { formatDollar, formatDollarChange, getAssetCategoryLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
+import { formatNumber } from '../../../utils/format-number';
 import { stateDurationLabel } from '../../finding-score';
 import { SourceStack } from '../../integrations/components/source-stack';
-import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
+import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
-import { fixGainTotalOf, rerunLinkOf, testReadingOf } from '../misconfiguration-reading-utils';
+import { fixGainTotalOf, rerunLinkOf, testLinksOf, testReadingOf } from '../misconfiguration-reading-utils';
 import { MISCONFIGURATION_FLAW_KIND, misconfigurationKindLabel } from '../misconfiguration-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
@@ -34,7 +35,7 @@ const CapabilityLabel: FunctionComponent<{ capability: { externalId: string, nam
   </span>
 );
 
-const fixGainValue = (total: FixGainTotal): string => {
+export const fixGainValue = (total: FixGainTotal): string => {
   switch (total.state) {
     case 'amount': {
       const amount = formatDollarChange(-total.mean);
@@ -51,7 +52,7 @@ const fixGainCaption = (total: FixGainTotal): string => (total.state === 'amount
   ? plural(total.scenarios, { one: 'Fix gain, # scenario', other: 'Fix gain, # scenarios' })
   : t`Fix gain`);
 
-const CountsAgainstStat: FunctionComponent<{ tenantId: string, target: MisconfigurationTarget | null | undefined }> = ({ tenantId, target }) => {
+export const CountsAgainstStat: FunctionComponent<{ tenantId: string, target: MisconfigurationTarget | null | undefined }> = ({ tenantId, target }) => {
   if (target === undefined) {
     return null;
   }
@@ -81,7 +82,9 @@ interface MisconfigurationFindingDossierProps {
  */
 export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationFindingDossierProps> = ({ evidenceId, tenantId, check, kind }) => {
   const trpc = useTRPC();
+  const { organizationId } = useParams({ strict: false });
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
+  const { data: unique } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions({ check, kind, organizationId: organizationId ?? null }));
   const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
   const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
   const { data: gains } = useQuery(trpc.crqIndicators.getFixAssetGains.queryOptions(
@@ -96,16 +99,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const state = finding.currentState ?? 'applicable';
   // Sources come back oldest-first, so the one shown does not change between two identical requests.
   const primarySource = finding.sources.at(0) ?? null;
-  const rerunLink = rerunLinkOf(buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl: connectorsStatus?.openaev.url ?? null,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-  }));
+  const rerunLink = rerunLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null));
   const reading = primarySource?.reason ? testReadingOf(primarySource.reason) : null;
   const port = finding.misconfigurationPort;
   const subtitle = reading === null || reading === '' ? null : (port === null ? reading : t`${reading} (port ${port})`);
@@ -113,6 +107,9 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const sources = finding.sources.flatMap((source) => (source.source ? [source.source] : []));
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
   const gainTotal = gains === undefined ? null : fixGainTotalOf(gains);
+  // The unique finding counts this asset while its finding is applicable.
+  const otherImpactedAssetCount = unique === undefined ? null : Math.max(0, unique.affectedAssetCount - (state === 'applicable' ? 1 : 0));
+  const otherAssetsLabel = otherImpactedAssetCount === null ? '' : plural(otherImpactedAssetCount, { one: 'other impacted asset', other: 'other impacted assets' });
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'overview' }) },
@@ -192,6 +189,16 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
             <Link from={FINDING_ROUTE} to="overview" hash={FIX_GAINS_ANCHOR} resetScroll={false} />
           </HeroStat>
         )}
+        {otherImpactedAssetCount !== null && (isOpenableCount(otherImpactedAssetCount)
+          ? (
+            <HeroStat asChild icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel}>
+              <Link
+                to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
+                params={(prev) => ({ ...prev, tenantId, check, kind })}
+              />
+            </HeroStat>
+          )
+          : <HeroStat icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel} />)}
         <KpiTile
           isLast
           mark={<SourceStack sources={sources} />}

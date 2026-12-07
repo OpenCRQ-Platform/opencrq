@@ -9,26 +9,25 @@ import type { MisconfigurationTarget } from '../misconfiguration-reading-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
-import { buildLinks } from '../../supporting-assets/connectors-utils';
 import { getFindingFirstSeen } from '../../supporting-assets/finding-dates-utils';
-import { testLinkOf, testReadingOf } from '../misconfiguration-reading-utils';
+import { testLinkOf, testLinksOf, testReadingOf } from '../misconfiguration-reading-utils';
 import { DossierCard } from './dossier-card';
 import { DossierField } from './dossier-field';
 import { FixAssetGainsCard } from './fix-asset-gains-card';
 import { FIX_GAINS_ANCHOR } from './misconfiguration-finding-dossier';
 import { MonoChip } from './mono-chip';
 
-const capabilityChipLabel = (capability: { externalId: string, name: string }): string => `${capability.externalId} ${capability.name}`;
+export const capabilityChipLabel = (capability: { externalId: string, name: string }): string => `${capability.externalId} ${capability.name}`;
 
-const FieldGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
+export const DossierCardGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <div className="grid grid-cols-2 gap-x-6 gap-y-4">{children}</div>
 );
 
-const CardFooterLink: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
+export const DossierCardFooter: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <div className="mt-auto border-t pt-4" style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}>{children}</div>
 );
 
-const linkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
+export const dossierLinkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
 
 interface TestSawCardProps {
   check: MisconfigurationCheck,
@@ -41,7 +40,7 @@ interface TestSawCardProps {
 
 const TestSawCard: FunctionComponent<TestSawCardProps> = ({ check, port, firstSeen, lastSeen, reading, testLink }) => (
   <DossierCard label={t`What the test saw`} className="h-full">
-    <FieldGrid>
+    <DossierCardGrid>
       <DossierField label={t`Test`}><MonoChip>{check}</MonoChip></DossierField>
       <DossierField label={t`Port`}>{port === null ? <EmptyValue /> : <MonoChip>{port}</MonoChip>}</DossierField>
       <DossierField label={t`First seen`}>{firstSeen === null ? <EmptyValue /> : <Chip label={formatDate(firstSeen)} />}</DossierField>
@@ -49,17 +48,17 @@ const TestSawCard: FunctionComponent<TestSawCardProps> = ({ check, port, firstSe
       <DossierField label={t`Test reading`} className="col-span-2">
         {reading === null ? <EmptyValue /> : <Chip label={reading} />}
       </DossierField>
-    </FieldGrid>
-    <CardFooterLink>
+    </DossierCardGrid>
+    <DossierCardFooter>
       {testLink === null
         ? <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Test in OpenAEV, link unavailable</Trans></Text>
         : (
-          <a href={testLink} target="_blank" rel="noopener noreferrer" className={linkClassName}>
+          <a href={testLink} target="_blank" rel="noopener noreferrer" className={dossierLinkClassName}>
             <Trans>Open the test in OpenAEV</Trans>
             <Icon name="external-link" size={16} />
           </a>
         )}
-    </CardFooterLink>
+    </DossierCardFooter>
   </DossierCard>
 );
 
@@ -113,17 +112,17 @@ const CountsAgainstCard: FunctionComponent<{
         <Text variant="content-compact" className="text-default-secondary">
           <Trans>Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure.</Trans>
         </Text>
-        <CardFooterLink>
-          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={linkClassName}>
+        <DossierCardFooter>
+          <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={dossierLinkClassName}>
             <Trans>See the measurement rules</Trans>
           </Link>
-        </CardFooterLink>
+        </DossierCardFooter>
       </DossierCard>
     );
   }
   return (
     <DossierCard label={label} className="h-full">
-      <FieldGrid>
+      <DossierCardGrid>
         {target.control !== null && (
           <DossierField label={t`Layer`}><Chip label={capabilityChipLabel(target.capability)} /></DossierField>
         )}
@@ -135,12 +134,12 @@ const CountsAgainstCard: FunctionComponent<{
             {others.map((other) => <Chip key={other.capability.id} label={capabilityChipLabel(other.capability)} />)}
           </DossierField>
         )}
-      </FieldGrid>
-      <CardFooterLink>
-        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={linkClassName}>
+      </DossierCardGrid>
+      <DossierCardFooter>
+        <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={dossierLinkClassName}>
           {target.control === null ? <Trans>See the control</Trans> : <Trans>See the layer</Trans>}
         </Link>
-      </CardFooterLink>
+      </DossierCardFooter>
     </DossierCard>
   );
 };
@@ -163,16 +162,7 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   }
   // Sources come back oldest-first, so the one shown does not change between two identical requests.
   const primarySource = finding.sources.at(0) ?? null;
-  const testLink = testLinkOf(buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl: connectorsStatus?.openaev.url ?? null,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-  }));
+  const testLink = testLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null));
   const reading = primarySource?.reason ? testReadingOf(primarySource.reason) : '';
 
   return (

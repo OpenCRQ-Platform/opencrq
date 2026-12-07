@@ -143,6 +143,58 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
     expect((await gainsOf(crownJewel(1)))[0]).toMatchObject({ lever: { state: 'none-failing' } });
   });
 
+  it('should read a page of assets as each asset reads alone', async () => {
+    await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+    const assets = [crownJewel(1), crownJewel(3), scenario.assetIdByName.get('Workstation 1')!];
+
+    const page = await scoped().crqIndicators.getFixAssetsGains({ supportingAssetIds: assets, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' });
+
+    expect(page.map((entry) => entry.supportingAssetId)).toEqual(assets);
+    for (const entry of page) {
+      expect(entry.scenarios).toEqual(await gainsOf(entry.supportingAssetId));
+    }
+  });
+
+  describe('the whole fix of a misconfiguration kind', () => {
+    const leversOf = (supportingAssetIds: Array<string>, kind: 'no_hybrid_key_exchange' | 'legacy_protocol' | 'weak_certificate' = 'no_hybrid_key_exchange') =>
+      scoped().crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, checkName: 'tls-pqc', kind });
+
+    it('should give each scenario the tenant\'s lever of fixing every failing asset, and each third party its own, apart', async () => {
+      const thirdPartyId = uuidv7();
+      await scoped().thirdParties.createThirdParty({ id: thirdPartyId, name: 'Payroll Cloud', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
+      await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId, supportingAssetId: crownJewel(2) });
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+      const stored = await db.select().from(crqFailingFixWhatIfResults).where(eq(crqFailingFixWhatIfResults.controlId, pqcId));
+      const own = stored.find((row) => row.thirdPartyId === null)!;
+      const supplied = stored.find((row) => row.thirdPartyId === thirdPartyId)!;
+
+      const levers = await leversOf([crownJewel(1), crownJewel(2)]);
+
+      expect(levers).toHaveLength(2);
+      expect(levers.find((row) => row.thirdParty === null)).toMatchObject({
+        id: scenario.riskScenarioId, affectedAssets: 1, lever: { state: 'amount', failingAssets: 1, mean: own.aleReductionMean },
+      });
+      expect(levers.find((row) => row.thirdParty !== null)).toMatchObject({
+        id: scenario.riskScenarioId, thirdParty: { id: thirdPartyId, name: 'Payroll Cloud' }, affectedAssets: 1, lever: { state: 'amount', failingAssets: 1, mean: supplied.aleReductionMean },
+      });
+    });
+
+    it('should count against the control a kind counts against with no lever per asset, and say when no rule attaches it', async () => {
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      expect(await leversOf([crownJewel(1), crownJewel(2)], 'legacy_protocol')).toEqual([
+        expect.objectContaining({ id: scenario.riskScenarioId, thirdParty: null, affectedAssets: 2, lever: { state: 'not-measured' }, controlName: expect.any(String) }),
+      ]);
+      expect(await leversOf([crownJewel(1)], 'weak_certificate')).toEqual([
+        expect.objectContaining({ id: scenario.riskScenarioId, lever: { state: 'no-rule' }, controlName: null }),
+      ]);
+    });
+
+    it('should list no scenario for assets carrying no harvest scenario\'s data', async () => {
+      expect(await leversOf([scenario.assetIdByName.get('Workstation 1')!])).toEqual([]);
+    });
+  });
+
   it('should list only the harvest scenarios whose data the asset carries', async () => {
     await scoped().riskScenarios.createRiskScenario({
       id: uuidv7(),
