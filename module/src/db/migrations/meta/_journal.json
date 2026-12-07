@@ -349,6 +349,13 @@
       "when": 1797117129457,
       "tag": "0049_unique_misconfiguration_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797117573294,
+      "tag": "0050_default_measurement_rule_per_control",
+      "breakpoints": true
     }
   ],
   "version": "7",

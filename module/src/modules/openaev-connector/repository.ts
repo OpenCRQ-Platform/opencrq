@@ -8,6 +8,8 @@ import type { MisconfigurationKind } from '../supporting-assets/constants';
 import { defineRepository } from '../../registry';
 import { assetReadable } from '../supporting-assets/asset-readable';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
+import { verdictCountsFor } from '../control-points/repository';
+import { SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID } from '../controls/capability/scan-reading';
 import {
   isOpenaevSnapshotStream,
   OPENAEV_STREAMS,
@@ -18,6 +20,16 @@ import {
   openaevSyncStreams,
   TLS_PQC_STREAM,
 } from './schema';
+
+/**
+ * Whether a scan measurement counts for patch management: only while its scenario is a control point
+ * attached to it, so a VULNERABILITY expectation another injector raises (a post-quantum check) never
+ * reads as a patch scan.
+ */
+const countsForPatch = (
+  context: Pick<RepositoryContext, 'db' | 'views'>,
+  scans: RepositoryContext['views']['openaevScanMeasurements'],
+) => verdictCountsFor(context, { connectorId: scans.connectorId, openaevScenarioId: scans.scenarioId }, SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID);
 
 export interface StreamKey {
   connectorId: string,
@@ -59,7 +71,7 @@ export interface ScanMeasurementInput {
   evaluatedAt: Date,
 }
 
-/** The latest scan of an asset across its scenarios. */
+/** The latest scan of an asset across the scenarios attached to patch management. */
 export interface LastScan {
   evaluatedAt: Date,
   result: ScanResult,
@@ -70,8 +82,8 @@ export interface LastScan {
 
 /**
  * The tenant's vulnerability scan coverage: the OpenAEV assets the connector knows (`known`), those
- * ever scanned, those scanned since a given instant, and among the latter those whose latest scan
- * since then came back clean.
+ * ever scanned by a scenario attached to patch management, those scanned since a given instant, and
+ * among the latter those whose latest scan since then came back clean.
  */
 export interface ScanCoverageCounts {
   known: number,
@@ -552,7 +564,7 @@ export const openaevConnectorRepository = defineRepository({
       })
       .from(scans)
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, scans.supportingAssetId))
-      .where(eq(scans.supportingAssetId, supportingAssetId))
+      .where(and(eq(scans.supportingAssetId, supportingAssetId), countsForPatch({ db, views }, scans)))
       .orderBy(sql`${scans.evaluatedAt} desc`, asc(scans.scenarioId))
       .limit(1);
     return row ?? null;
@@ -658,7 +670,7 @@ export const openaevConnectorRepository = defineRepository({
       supportingAssetId: sql<string>`${scans.supportingAssetId}`.as('supporting_asset_id'),
       evaluatedAt: sql<Date>`${scans.evaluatedAt}`.as('evaluated_at'),
       result: sql<string>`${scans.result}`.as('result'),
-    }).from(scans);
+    }).from(scans).where(countsForPatch({ db, views }, scans));
     const reads = unionAll(scanReads, versionReads).as('reads');
     // The latest read of each asset across its scans and sources decides whether it is clean. Counted
     // whole, never joined on a key: the aggregate reads every row of the subquery anyway.

@@ -1,5 +1,6 @@
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import { MEASURED_CONTROLS, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
+import { NUCLEI_INJECTOR_TYPE, SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID } from '../controls/capability/scan-reading';
 
 /** How an OpenAEV scenario came to measure a control or a layer: a person attached it, or a measurement rule matched it. */
 export const CONTROL_POINT_ATTACHMENT_ORIGINS = ['manual', 'rule'] as const;
@@ -25,6 +26,13 @@ export const DEFAULT_MEASUREMENT_RULE = {
   capabilityExternalId: 'DIT-PQC',
 } as const;
 
+/** The default rule naming the scans that measure patch management: no other injector's VULNERABILITY expectation does. */
+export const DEFAULT_SCAN_MEASUREMENT_RULE = {
+  name: 'Scenarios running the Nuclei scanner',
+  injectorType: NUCLEI_INJECTOR_TYPE,
+  capabilityExternalId: SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID,
+} as const;
+
 /**
  * The misconfiguration rules every tenant starts with. A failed handshake has none: the check could
  * not see the key exchange, so it reads as untested.
@@ -42,6 +50,11 @@ export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   { name: 'tls-pqc: key below the transition floor', check: 'tls-pqc', kind: 'key_below_transition_floor', capabilityExternalId: 'PKI' },
 ];
 
-/** The controls and layers a control point may measure: those an injector reads. */
+/**
+ * The controls and layers a control point may measure: those an injector reads asset by asset, and
+ * patch management, whose scans count only through the scenarios attached to it. Patch management
+ * stays out of `MEASURED_CONTROLS`, which would price it asset by asset.
+ */
 export const isMeasurableCapability = (capabilityExternalId: string): boolean =>
-  MEASURED_CONTROLS.some((control) => control.capabilityExternalId === capabilityExternalId);
+  capabilityExternalId === SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID
+  || MEASURED_CONTROLS.some((control) => control.capabilityExternalId === capabilityExternalId);

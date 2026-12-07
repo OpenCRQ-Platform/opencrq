@@ -3,6 +3,13 @@ import type { CoverageBucket, StrengthRung } from './constants';
 /** The catalogue capability recurring vulnerability scans evidence (opencrq #332). */
 export const SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID = 'PATCH';
 
+/**
+ * The vulnerability scanner a tenant's default rule attaches to `PATCH`. Of the injectors raising a
+ * VULNERABILITY expectation, `tls-pqc` checks a key exchange, not patching, and netexec and ai-redteam
+ * report no CVE, so their expectation never fails; Censys and Shodan are left to the tenant's rules.
+ */
+export const NUCLEI_INJECTOR_TYPE = 'openaev_nuclei';
+
 /** The source a scan reading is listed under on an assessment. */
 export const OPENAEV_SCAN_SOURCE = 'openaev_scans';
 
