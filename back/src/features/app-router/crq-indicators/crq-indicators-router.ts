@@ -339,7 +339,6 @@ const MisconfigurationFixLeverSchema = z.object({
   olderThanHeadline: z.boolean(),
 });
 
-/** A page of the Assets tab of a misconfiguration unique finding. */
 const FIX_ASSETS_GAINS_MAX_ASSETS = 100;
 
 const ThirdPartyPostQuantumSchema = z.object({

@@ -21,12 +21,7 @@ const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?:
     return <EmptyValue />;
   }
   if (row.misconfigurationKind !== null) {
-    return (
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate font-medium">{misconfigurationKindLabel(row.misconfigurationKind)}</span>
-        {row.misconfigurationCheck !== null && <span className="shrink-0 font-mono text-default-secondary">{row.misconfigurationCheck}</span>}
-      </span>
-    );
+    return <span className="truncate font-medium">{misconfigurationKindLabel(row.misconfigurationKind)}</span>;
   }
   if (row.kind === 'technique') {
     return (
@@ -88,6 +83,15 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
       header: t`Type`,
       size: 170,
       cell: ({ row }: { row: { original: T } }): ReactElement => <Chip label={findingTypeLabel(FINDING_TYPE_OF_KIND[row.original.kind])} />,
+    }, {
+      id: 'test',
+      accessorFn: (row: T) => row.misconfigurationCheck,
+      enableSorting: false,
+      header: t`Test`,
+      size: 110,
+      cell: ({ row }: { row: { original: T } }): ReactElement => (row.original.misconfigurationCheck === null
+        ? <EmptyValue />
+        : <span className="font-mono">{row.original.misconfigurationCheck}</span>),
     }]
     : []),
   {

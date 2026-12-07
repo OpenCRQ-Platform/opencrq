@@ -196,18 +196,27 @@ describe('Misconfigurations as unique findings', () => {
       expect(finding.latestEvidenceId).not.toBeNull();
     });
 
-    it('should list the affected assets in the state asked, with the third parties operating them', async () => {
+    it('should list the affected assets in the state asked, each with the third party whose fix it is', async () => {
       const applicable = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: 'applicable', operatedBy: 'all', page: 1, limit: 50 });
       expect(applicable.total).toBe(4);
-      expect(applicable.items.map((row) => [row.port, row.thirdParties.map((thirdParty) => thirdParty.name)])).toEqual([
-        [443, []],
-        [8443, []],
-        [8443, ['Partner Analytics']],
-        [22, []],
+      expect(applicable.items.map((row) => [row.port, row.thirdParty?.name ?? null])).toEqual([
+        [443, null],
+        [8443, null],
+        [8443, 'Partner Analytics'],
+        [22, null],
       ]);
 
       const dismissed = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: 'dismissed', operatedBy: 'all', page: 1, limit: 50 });
       expect(dismissed.items.map((row) => row.evidenceId)).toEqual([dismissedId]);
+    });
+
+    it('should name the first third party by name when several operate the asset, as its share of the gain is priced', async () => {
+      const otherId = uuidv7();
+      await scoped().thirdParties.createThirdParty({ id: otherId, name: 'Alpha Hosting', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
+      await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId: otherId, supportingAssetId: assetIds[2] });
+
+      const operated = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'third-party', page: 1, limit: 50 });
+      expect(operated.items.map((row) => row.thirdParty)).toEqual([{ id: otherId, name: 'Alpha Hosting' }]);
     });
 
     it('should narrow the affected assets to the tenant\'s or to the third parties\'', async () => {
@@ -216,7 +225,7 @@ describe('Misconfigurations as unique findings', () => {
 
       const own = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'tenant', page: 1, limit: 50 });
       expect(own.total).toBe(4);
-      expect(own.items.every((row) => row.thirdParties.length === 0)).toBe(true);
+      expect(own.items.every((row) => row.thirdParty === null)).toBe(true);
     });
 
     it('should list the changes of the kind\'s findings newest first, each with the change it followed', async () => {

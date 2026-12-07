@@ -6562,6 +6562,9 @@ msgstr "Fix"
 msgid "Fix gain"
 msgstr "Fix gain"
 
+msgid "Fix gain (asset's share)"
+msgstr "Fix gain (asset's share)"
+
 msgid "Fix gain (share)"
 msgstr "Fix gain (share)"
 
@@ -15604,9 +15607,6 @@ msgstr "to"
 
 msgid "To"
 msgstr "To"
-
-msgid "to ask"
-msgstr "to ask"
 
 msgid "To classify"
 msgstr "To classify"

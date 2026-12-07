@@ -1,4 +1,4 @@
-import { Chip, Text } from '@filigran/design-system';
+import { Chip } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
@@ -32,6 +32,7 @@ import { MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-fi
 const TABLE_ID = 'unique-misconfiguration-finding.assets';
 const PAGE_LIMIT = 50;
 
+/** `gain` is null while loading and on an asset's later ports: the share is the asset's, shown once. */
 type AssetRow = UniqueMisconfigurationAsset & { id: string, gain: FixGainTotal | null };
 
 const ShareCell: FunctionComponent<{ row: AssetRow }> = ({ row }) => {
@@ -41,12 +42,7 @@ const ShareCell: FunctionComponent<{ row: AssetRow }> = ({ row }) => {
   if (row.gain.state !== 'amount') {
     return <span className="text-default-secondary">{fixGainValue(row.gain)}</span>;
   }
-  return (
-    <span className="flex items-baseline gap-1.5">
-      <span className="font-medium tabular-nums">{formatDollarChange(-row.gain.mean)}</span>
-      {row.thirdParties.length > 0 && <Text as="span" variant="content-compact" className="text-default-secondary">{t`to ask`}</Text>}
-    </span>
-  );
+  return <span className="font-medium tabular-nums">{formatDollarChange(-row.gain.mean)}</span>;
 };
 
 const columns = (): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
@@ -73,17 +69,17 @@ const columns = (): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
   },
   {
     id: 'operatedBy',
-    accessorFn: (row) => row.thirdParties.map((thirdParty) => thirdParty.name).join(', '),
+    accessorFn: (row) => row.thirdParty?.name ?? null,
     header: t`Operated by`,
     size: 200,
-    cell: ({ row }): ReactElement => (row.original.thirdParties.length === 0
+    cell: ({ row }): ReactElement => (row.original.thirdParty === null
       ? <span>{t`You`}</span>
-      : <span className="flex flex-wrap gap-1.5">{row.original.thirdParties.map((thirdParty) => <Chip key={thirdParty.id} label={thirdParty.name} />)}</span>),
+      : <Chip label={row.original.thirdParty.name} />),
   },
   {
     id: 'gain',
     accessorFn: (row) => (row.gain?.state === 'amount' ? row.gain.mean : null),
-    header: t`Fix gain (share)`,
+    header: t`Fix gain (asset's share)`,
     size: 190,
     cell: ({ row }): ReactElement => <ShareCell row={row.original} />,
   },
@@ -91,15 +87,17 @@ const columns = (): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
     id: 'currentState',
     accessorFn: (row) => row.currentState,
     header: t`State`,
-    size: 200,
+    size: 150,
+    cell: ({ row }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={MISCONFIGURATION_FLAW_KIND} origin={null} dismissalType={null} />,
+  },
+  {
+    id: 'duration',
+    accessorFn: (row) => daysSince(row.stateChangedAt ?? row.createdAt),
+    header: t`Duration`,
+    size: 110,
     cell: ({ row }): ReactElement => {
       const days = daysSince(row.original.stateChangedAt ?? row.original.createdAt);
-      return (
-        <span className="flex items-center gap-2">
-          <EvidenceStateChip state={row.original.currentState} kind={MISCONFIGURATION_FLAW_KIND} origin={null} dismissalType={null} />
-          {days !== null && <span className="whitespace-nowrap text-default-secondary">{plural(days, { one: '# day', other: '# days' })}</span>}
-        </span>
-      );
+      return days === null ? <EmptyValue /> : <span className="whitespace-nowrap">{plural(days, { one: '# day', other: '# days' })}</span>;
     },
   },
   {
@@ -164,8 +162,13 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
     { enabled: assetIds.length > 0, placeholderData: keepPreviousData },
   ));
   const gainByAsset = new Map((gains ?? []).map((entry) => [entry.supportingAssetId, entry.scenarios]));
+  // Rows come sorted by asset, so an asset's ports follow each other.
+  const pricedAssets = new Set<string>();
   const rows: Array<AssetRow> = (data?.items ?? []).map((item) => {
-    const scenarios = gainByAsset.get(item.supportingAssetId);
+    const scenarios = pricedAssets.has(item.supportingAssetId) ? undefined : gainByAsset.get(item.supportingAssetId);
+    if (scenarios !== undefined) {
+      pricedAssets.add(item.supportingAssetId);
+    }
     return { ...item, id: item.evidenceId, gain: scenarios === undefined ? null : fixGainTotalOf(scenarios) };
   });
 

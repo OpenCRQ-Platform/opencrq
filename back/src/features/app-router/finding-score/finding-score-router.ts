@@ -479,7 +479,7 @@ const UniqueMisconfigurationAssetSchema = z.object({
   stateChangedAt: z.date().nullable(),
   createdAt: z.date(),
   evaluatedAt: z.date().nullable(),
-  thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  thirdParty: z.object({ id: z.uuid(), name: z.string() }).nullable(),
 });
 
 const UniqueMisconfigurationEventSchema = z.object({

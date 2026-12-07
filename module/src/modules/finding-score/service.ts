@@ -1970,7 +1970,10 @@ export const findingScoreService = defineService(
     return repo.findUniqueMisconfigurationAssetIds(params);
   },
 
-  /** Each finding with the third parties operating its asset, none for the tenant's own. */
+  /**
+   * Each finding with the third party whose fix it is, null for the tenant's own asset: the first by
+   * name when several operate it, the one its share of the gain is priced on.
+   */
   listUniqueMisconfigurationAssets: async (
     { repo, eventOrigin },
     params: UniqueMisconfigurationAssetsFilter & { page: number, limit: number },
@@ -1978,11 +1981,13 @@ export const findingScoreService = defineService(
     requireTenantId(eventOrigin);
     const { rows, total } = await repo.findUniqueMisconfigurationAssetsPage({ ...params, offset: (params.page - 1) * params.limit });
     const operators = await repo.findThirdPartiesOperatingAssets([...new Set(rows.map((row) => row.supportingAssetId))]);
-    const operatorsOf = Map.groupBy(operators, (operator) => operator.supportingAssetId);
-    const items = rows.map((row) => ({
-      ...row,
-      thirdParties: (operatorsOf.get(row.supportingAssetId) ?? []).map(({ id, name }) => ({ id, name })),
-    }));
+    const operatorOf = new Map<string, { id: string, name: string }>();
+    for (const { supportingAssetId, id, name } of operators) {
+      if (!operatorOf.has(supportingAssetId)) {
+        operatorOf.set(supportingAssetId, { id, name });
+      }
+    }
+    const items = rows.map((row) => ({ ...row, thirdParty: operatorOf.get(row.supportingAssetId) ?? null }));
     return { items, total, page: params.page, limit: params.limit };
   },
 

@@ -202,6 +202,7 @@ const FixLeversCard: FunctionComponent<{ check: MisconfigurationCheck, kind: Mis
             data={data}
             columns={leverColumns()}
             storageKey="unique-misconfiguration-fix-levers"
+            initialPageSize={10}
             enableSorting={false}
             hideToolbar
           />

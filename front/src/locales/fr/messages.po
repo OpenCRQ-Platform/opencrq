@@ -6562,6 +6562,9 @@ msgstr "Correction"
 msgid "Fix gain"
 msgstr "Gain de la correction"
 
+msgid "Fix gain (asset's share)"
+msgstr "Gain de la correction (part de l'actif)"
+
 msgid "Fix gain (share)"
 msgstr "Gain de la correction (part)"
 
@@ -15604,9 +15607,6 @@ msgstr "au"
 
 msgid "To"
 msgstr "Vers"
-
-msgid "to ask"
-msgstr "à demander"
 
 msgid "To classify"
 msgstr "À classer"

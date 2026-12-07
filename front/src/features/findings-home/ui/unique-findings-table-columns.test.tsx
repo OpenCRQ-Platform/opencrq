@@ -77,21 +77,22 @@ describe('uniqueFindingsTableColumns row marks', () => {
     expect(screen.queryByText('mark T1059')).toBeNull();
   });
 
-  it('should name a misconfiguration by its kind and its test, with no marks', () => {
+  it('should name a misconfiguration by its kind alone, with no marks', () => {
     renderNameCell(MISCONFIGURATION_ROW, (r) => <span>{`mark ${r.name}`}</span>);
 
     expect(screen.getByText('No hybrid post-quantum key exchange')).toBeTruthy();
-    expect(screen.getByText('tls-pqc')).toBeTruthy();
+    expect(screen.queryByText('tls-pqc')).toBeNull();
     expect(screen.queryByText('mark no_hybrid_key_exchange')).toBeNull();
   });
 
-  it('should type each row in the type column, offered only when asked', () => {
-    const typeColumn = uniqueFindingsTableColumns(undefined, { withType: true }).find((column) => column.id === 'type');
-    render(<DataPageLayout data={[CVE_ROW, MISCONFIGURATION_ROW]} columns={typeColumn === undefined ? [] : [typeColumn]} storageKey="unique-findings-type-test" hideToolbar />);
+  it('should type each row and name the test of a misconfiguration in columns of their own, offered only when asked', () => {
+    const columns = uniqueFindingsTableColumns(undefined, { withType: true }).filter((column) => column.id === 'type' || column.id === 'test');
+    render(<DataPageLayout data={[CVE_ROW, MISCONFIGURATION_ROW]} columns={columns} storageKey="unique-findings-type-test" hideToolbar />);
 
     expect(screen.getByText('Vulnerability')).toBeTruthy();
     expect(screen.getByText('Misconfiguration')).toBeTruthy();
-    expect(uniqueFindingsTableColumns().some((column) => column.id === 'type')).toBe(false);
+    expect(screen.getByText('tls-pqc')).toBeTruthy();
+    expect(uniqueFindingsTableColumns().some((column) => column.id === 'type' || column.id === 'test')).toBe(false);
   });
 
   it('should render the identifier alone without a marks renderer', () => {
