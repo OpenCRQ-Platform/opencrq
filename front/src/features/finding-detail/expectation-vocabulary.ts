@@ -1,6 +1,8 @@
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import type { ExpectationType } from '@app/module/client';
 import type { ExpectationControl, TestExpectation } from './expectation-reading-utils';
+
+type EstateTally = { held: number, total: number } | null;
 
 type Verdict = NonNullable<TestExpectation['result']>['verdict'];
 
@@ -31,11 +33,29 @@ export const expectationOutcomeLabel = (expectationType: ExpectationType, verdic
   }
 };
 
+/** What the test expected and on how many assets it did not get it, for a unique technique finding. */
+export const missingExpectationLabel = (expectationType: ExpectationType, assetCount: number): string => (expectationType === 'prevention'
+  ? plural(assetCount, {
+    0: 'Prevention expected: no asset let the execution through',
+    one: 'Prevention expected: the execution was not prevented on # asset',
+    other: 'Prevention expected: the execution was not prevented on # assets',
+  })
+  : plural(assetCount, {
+    0: 'Detection expected: no asset missed the execution',
+    one: 'Detection expected: the execution was not detected on # asset',
+    other: 'Detection expected: the execution was not detected on # assets',
+  }));
+
+/** The assets still missing an expectation, in the platform's own verb. */
+export const missingAssetsLabel = (expectationType: ExpectationType, assetCount: number): string => (expectationType === 'prevention'
+  ? plural(assetCount, { one: '# not prevented', other: '# not prevented' })
+  : plural(assetCount, { one: '# not detected', other: '# not detected' }));
+
 /**
  * The estate's reading in the words of the CVE finding's controls tab: one message each, so a
  * translator can move the figures inside the sentence.
  */
-export const estateReadingLabel = (expectationType: ExpectationType, estate: TestExpectation['estate']): string => {
+export const estateReadingLabel = (expectationType: ExpectationType, estate: EstateTally): string => {
   if (estate === null) {
     return t`Never tested anywhere`;
   }

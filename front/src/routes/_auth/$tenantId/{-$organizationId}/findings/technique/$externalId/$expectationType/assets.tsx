@@ -48,7 +48,16 @@ const UniqueTechniqueFindingAssets = () => {
     { placeholderData: keepPreviousData },
   ));
 
-  const rows = (data?.items ?? []).map((item) => toUniqueTechniqueFindingAssetRow(item));
+  const evidenceIds = (data?.items ?? []).map((item) => item.evidenceId);
+  const { data: results } = useQuery(trpc.controlValidation.getTestExpectationResults.queryOptions(
+    { evidenceIds },
+    { enabled: evidenceIds.length > 0, placeholderData: keepPreviousData },
+  ));
+  const resultsOf = new Map((results ?? []).map(({ evidenceId, ...expectations }) => [evidenceId, expectations]));
+  const rows = (data?.items ?? []).map((item) => toUniqueTechniqueFindingAssetRow(
+    item,
+    results === undefined ? undefined : resultsOf.get(item.evidenceId) ?? { prevention: null, detection: null },
+  ));
 
   return (
     <SectionCard title={t`Affected assets`}>
