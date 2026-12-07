@@ -14,6 +14,7 @@ import {
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
   tlsPqcDefectKindsOf,
+  tlsPqcRunTestedAsset,
   tlsPqcScope,
   tlsPqcVerdictOf,
   toTlsPqcInjectRun,
@@ -189,6 +190,17 @@ const checkedAssetsByInject = (
   }));
 };
 
+/** Of the assets each run checked, those it tested (`tlsPqcRunTestedAsset`), by inject id: the only runs an asset's findings follow. */
+const testedAssetsByInject = (
+  runs: ReadonlyArray<TlsPqcInjectRun>,
+  checkedByInject: ReadonlyMap<string, ReadonlySet<string>>,
+  tracesByInject: ReadonlyMap<string, TracesByAsset>,
+): Map<string, Set<string>> => new Map(runs.map((run) => [
+  run.injectId,
+  new Set([...(checkedByInject.get(run.injectId) ?? [])]
+    .filter((openaevAssetId) => tlsPqcRunTestedAsset(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? []))),
+]));
+
 /** The verdict of every run on every known asset it checked: an asset's older runs in the window are its history. */
 const tlsPqcVerdictsOf = (params: {
   runs: ReadonlyArray<TlsPqcInjectRun>,
@@ -261,6 +273,7 @@ const markGoneInjects = async (params: {
  * points, the verdict of every check on every asset it reached with the scenario it came from, and
  * marks the injects of earlier verdicts that OpenAEV has since deleted.
  *
+ * A check that reached an asset without testing it leaves its findings to the latest check that did.
  * An asset OpenCRQ does not know, or a target with no asset, is skipped. A check older than what an
  * asset already holds is not read as its latest. The reading resumes where the last completed one
  * started, never more than thirty days back; one cut short leaves the cursor where it was.
@@ -303,7 +316,7 @@ export const syncTlsPqcChecks = async (params: {
     return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
   }
   const checkedByInject = checkedAssetsByInject(runs, groupMembers, tracesByInject);
-  const latestByAsset = [...latestTlsPqcRunPerAsset(runs, checkedByInject)].flatMap(([openaevAssetId, run]) => {
+  const latestByAsset = [...latestTlsPqcRunPerAsset(runs, testedAssetsByInject(runs, checkedByInject, tracesByInject))].flatMap(([openaevAssetId, run]) => {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
     return supportingAssetId === undefined ? [] : [{ openaevAssetId, supportingAssetId, run, scope: tlsPqcScope(openaevAssetId) }];
   });

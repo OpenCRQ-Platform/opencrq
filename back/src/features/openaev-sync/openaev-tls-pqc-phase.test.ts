@@ -404,6 +404,39 @@ describe('the verdicts of syncTlsPqcChecks', () => {
     expect(recorded()).toHaveLength(2);
   });
 
+  it('leaves the findings of an asset its latest run did not test as they were, and records that run as skipped', async () => {
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {});
+    mocks.getAssetExecutionTraces.mockResolvedValue([{ execution_status: 'WARNING', execution_message: 'a.example: not scanned, no hostname (target property hostname)' }]);
+
+    await sync();
+
+    expect(recorded()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', verdict: 'skipped', source: 'trace' })]);
+    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.recomputeEvidenceStateForAssets).not.toHaveBeenCalled();
+  });
+
+  it('reads an asset\'s findings from the latest run that tested it, past a newer one that did not', async () => {
+    givenInjects([
+      tlsPqcInject('inject-old', '2026-12-01T10:00:00Z', ['asset-a']),
+      tlsPqcInject('inject-new', '2026-12-04T10:00:00Z', ['asset-a']),
+    ], {
+      'inject-old': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+    mocks.getAssetExecutionTraces.mockImplementation((_tenantId: string, injectId: string) => Promise.resolve(injectId === 'inject-new'
+      ? [{ execution_status: 'ERROR', execution_message: 'a.example: connection refused' }]
+      : [{ execution_status: 'WARNING', execution_message: 'a.example (asset a): not post-quantum ready (a.example:443)' }]));
+
+    await sync();
+
+    expect(writtenRows()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', misconfigurationKind: 'no_tls13', sourceInjectId: 'inject-old' })]);
+    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({ pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }] }));
+    expect(recorded()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ injectId: 'inject-old', verdict: 'passed' }),
+      expect.objectContaining({ injectId: 'inject-new', verdict: 'skipped' }),
+    ]));
+  });
+
   it('deduces from the findings alone when the inject is gone before its traces are read', async () => {
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
       'inject-1': [finding('a.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]', ['asset-a'])],
