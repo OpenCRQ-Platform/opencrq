@@ -81,7 +81,8 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
       accessorFn: (row: T) => row.kind,
       enableSorting: false,
       header: t`Type`,
-      size: 170,
+      // Wide enough for the French misconfiguration label.
+      size: 210,
       cell: ({ row }: { row: { original: T } }): ReactElement => <Chip label={findingTypeLabel(FINDING_TYPE_OF_KIND[row.original.kind])} />,
     }, {
       id: 'test',
