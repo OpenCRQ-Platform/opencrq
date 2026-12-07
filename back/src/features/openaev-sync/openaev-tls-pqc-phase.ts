@@ -18,6 +18,7 @@ import {
   tlsPqcScope,
   tlsPqcVerdictOf,
   toTlsPqcInjectRun,
+  unrecognisedTlsPqcFindingsOf,
 } from './openaev-tls-pqc';
 
 const { logTrace, logWarn } = createLogger({ feature: 'openaev-sync' });
@@ -215,6 +216,10 @@ const tlsPqcVerdictsOf = (params: {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
     if (supportingAssetId === undefined) {
       return [];
+    }
+    const unrecognised = unrecognisedTlsPqcFindingsOf(run, openaevAssetId);
+    if (unrecognised.length > 0) {
+      logWarn('A tls-pqc finding has wording this reader does not know, its asset reads skipped', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
     }
     return [{
       supportingAssetId,
