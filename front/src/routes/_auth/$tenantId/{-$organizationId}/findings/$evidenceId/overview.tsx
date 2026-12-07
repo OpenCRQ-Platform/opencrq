@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   CveReferencesCard,
+  ExpectationOverview,
   FindingActivityCard,
   FindingDescriptionCard,
   FindingInstanceCard,
@@ -100,10 +101,13 @@ const CveOverviewTab = () => {
 
 const FindingOverviewTab = () => {
   const trpc = useTRPC();
-  const { evidenceId, tenantId } = Route.useParams();
+  const { evidenceId, tenantId, organizationId } = Route.useParams();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   if (finding?.misconfigurationCheck != null && finding.misconfigurationKind !== null) {
     return <MisconfigurationOverview evidenceId={evidenceId} tenantId={tenantId} check={finding.misconfigurationCheck} kind={finding.misconfigurationKind} />;
+  }
+  if (finding?.expectationType != null) {
+    return <ExpectationOverview evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
   }
   return <CveOverviewTab />;
 };

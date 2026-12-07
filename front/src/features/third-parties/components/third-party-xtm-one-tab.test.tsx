@@ -42,8 +42,8 @@ describe('ThirdPartyXtmOneTab', () => {
     render({ available: true, truncated: false, cases: [CASE, { ...CASE, id: 'case-2', title: 'Closed case', state: 'resolved', priority: null, ownerName: null, endpointIds: [FILES.id], url: 'http://xtm-one.example/ctem/cases/case-2' }] });
 
     expect(await screen.findByText('Move Ledgerline ingestion off RSA key exchange')).toBeTruthy();
-    expect(screen.getAllByText('Ledgerline Secure File Drop')).toHaveLength(2);
-    expect(screen.getByText('Ledgerline Ingestion API')).toBeTruthy();
+    expect(screen.getByText('Ledgerline Ingestion API, Ledgerline Secure File Drop')).toBeTruthy();
+    expect(screen.getByText('Ledgerline Secure File Drop')).toBeTruthy();
     expect(screen.getByText('Remediating')).toBeTruthy();
     expect(screen.getByText('Resolved')).toBeTruthy();
     expect(screen.getByText('High')).toBeTruthy();
