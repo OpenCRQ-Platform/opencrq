@@ -46,6 +46,9 @@
 # unaudited: docs/content/deploy/plan/topologies.md  how the bundle's services can be laid out
 # unaudited: docs/content/start/whats-new.md  the release notes of the platform
 # unaudited: docs/content/workflows/rehearse-a-crisis.md  an OpenAEV exercise that reads a price OpenCRQ already gave
+# unaudited: docs/content/workflows/ctem-end-to-end.md  the order of the CTEM stages, each stage's claims in its own journey
+# unaudited: docs/content/workflows/ctem-fleet-setup.md  an XTM One fleet setup naming OpenCRQ as a connected module
+# unaudited: docs/content/workflows/ctem-organization-context.md  XTM One's inventory, which reads OpenCRQ's primary assets through XTM One
 # unaudited: docs/content/xtm-one/use/governance.md  an XTM One screen naming OpenCRQ as a coming source
 # unaudited: docs/content/reference/index.md  the landing page of the references
 
@@ -662,6 +665,7 @@
 - doc: docs/content/opencrq/use/sources/index.md
   watches:
     - module/src/modules/connectors/inventory.ts
+    - module/src/modules/connectors/status.ts
     - back/src/features/app-router/connectors/connector-configuration.ts
     - back/src/features/app-router/connectors/connectors-router.ts
     - back/src/features/job-scheduler/connector-schedule.ts
@@ -889,6 +893,7 @@
     - back/src/features/xtm-sign-in/xtm-sign-in-routes.ts
     - back/src/features/xtm-one/xtm-one-http.ts
     - back/src/features/app-router/app-router-router.ts
+    - back/src/features/events/events-router.ts
 
 - doc: docs/content/deploy/configure/first-access.md
   watches:
@@ -993,6 +998,15 @@
 
 # Pages of the other sections of the site that list OpenCRQ among their products.
 
+- doc: docs/content/start/editions.md
+  watches:
+    - back/src/features/edition/edition-license.ts
+    - back/src/features/edition/edition-service.ts
+    - back/src/features/edition/edition-gate.ts
+    - back/src/features/edition/xtm-license.ts
+    - back/src/features/xtm-one/xtm-one-registration.ts
+    - front/src/features/edition/components/filigran-license-card.tsx
+
 - doc: docs/content/xtm-one/use/in-opencrq.md
   watches:
     - back/src/features/xtm-one/**
@@ -1056,8 +1070,15 @@
     - back/src/features/app-router/crq-indicators/**
     - back/src/features/app-router/risk-scenarios/**
     - module/src/modules/asset-dependencies/rule-matching.ts
+    - module/src/modules/asset-dependencies/service.ts
+    - back/src/features/app-router/asset-dependencies/**
     - module/src/modules/controls/capability/tested-efficacy.ts
-    - back/src/features/xtm-one/xtm-one-router.ts
+
+- doc: docs/content/workflows/ctem-threat-validation.md
+  watches:
+    - back/src/features/openaev-sync/openaev-observation-phase.ts
+    - module/src/modules/controls/capability/tested-efficacy.ts
+    - module/src/modules/treatment-plans/service.ts
 
 - doc: docs/content/workflows/investigate-an-incident.md
   watches:
