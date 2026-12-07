@@ -68,7 +68,7 @@ __metadata:
     "@dnd-kit/modifiers": "npm:9.0.0"
     "@dnd-kit/sortable": "npm:10.0.0"
     "@dnd-kit/utilities": "npm:3.2.2"
-    "@filigran/chatbot": "npm:12.0.0"
+    "@filigran/chatbot": "npm:13.0.0"
     "@filigran/design-system": "npm:1.15.0"
     "@fontsource-variable/geologica": "npm:5.3.0"
     "@fontsource-variable/ibm-plex-sans": "npm:5.3.0"
@@ -1619,20 +1619,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@filigran/chatbot@npm:12.0.0":
-  version: 12.0.0
-  resolution: "@filigran/chatbot@npm:12.0.0"
+"@filigran/chatbot@npm:13.0.0":
+  version: 13.0.0
+  resolution: "@filigran/chatbot@npm:13.0.0"
   dependencies:
     remark-parse: "npm:^11.0.0"
     unified: "npm:^11.0.0"
   peerDependencies:
-    "@filigran/design-system": ^1.14.0
+    "@filigran/design-system": ^1.15.0
     react: ">=18"
     react-dom: ">=18"
     react-markdown: ">=10"
     remark-breaks: ">=4"
     remark-gfm: ">=4"
-  checksum: 10c0/b1f3d53ae809216ac5ab30834173bf84ec0aed83443cbc84298d14ed257beb39a4f3bac8c943c0bb1ee95f7e35fc48e28343b43596ed6b9147458ecdd0e24e86
+  checksum: 10c0/4ec4e184f066014e5ed5897270d16a1410bcbb5499406b2cff31641d09bb4553332438e43ec71f22b17596ab64ab249bf56a50d32805543a0fcbd0e83de105f7
   languageName: node
   linkType: hard
 
