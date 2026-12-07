@@ -12,12 +12,17 @@ const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/t
 
 const UniqueTechniqueFindingLayout = () => {
   const trpc = useTRPC();
-  const { organizationId } = Route.useParams();
+  const { tenantId, organizationId } = Route.useParams();
   const { finding: initialData } = Route.useLoaderData();
   const { data: finding } = useQuery(trpc.findingScore.getUniqueTechniqueFinding.queryOptions(
     { externalId: initialData.externalId, expectationType: initialData.expectationType, organizationId: organizationId ?? null },
     { initialData },
   ));
+  const { data: reading } = useQuery(trpc.controlValidation.getUniqueTechniqueFindingReading.queryOptions({
+    externalId: initialData.externalId,
+    expectationType: initialData.expectationType,
+    organizationId: organizationId ?? null,
+  }));
 
   if (!finding) {
     throw notFound();
@@ -26,17 +31,19 @@ const UniqueTechniqueFindingLayout = () => {
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'overview' }) },
     { key: 'assets', label: t`Assets`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'assets' }) },
+    { key: 'events', label: t`Events`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'events' }) },
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <UniqueTechniqueFindingHeaderPanel
+        tenantId={tenantId}
         externalId={finding.externalId}
         name={finding.name}
         expectationType={finding.expectationType}
         affectedAssetCount={finding.affectedAssetCount}
-        platforms={finding.platforms}
         sources={finding.sources}
+        reading={reading}
       />
       <RouteTabs tabs={tabs} />
       <Outlet />

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
-import type { ExpectationFindingInput, TestExpectationRow } from './expectation-finding';
-import { readExpectationFinding } from './expectation-finding';
+import type {
+  ExpectationFindingInput,
+  MissingExpectationPlatform,
+  SiblingExpectationRow,
+  TestExpectationRow,
+  UniqueTechniqueFindingInput,
+} from './expectation-finding';
+import { readExpectationFinding, readTestExpectationResults, readUniqueTechniqueFinding } from './expectation-finding';
 
 const FINDING = 'evidence-prevention';
 const T1059 = 'technique-t1059';
@@ -45,16 +51,15 @@ const input = (overrides: Partial<ExpectationFindingInput>): ExpectationFindingI
 });
 
 describe('readExpectationFinding', () => {
-  it('should list the test\'s expectations prevention first, mark the finding\'s own and read each family\'s estate tally', () => {
+  it('should list the test\'s expectations prevention first, mark the finding\'s own and read each expectation\'s estate tally', () => {
     const reading = readExpectationFinding(input({
       expectations: [
         row({ evidenceId: 'evidence-detection', expectationType: 'detection', runVerdict: 'dismissed' }),
         row({}),
       ],
       fleet: [
-        { expectationType: 'prevention', securityPlatformType: 'EDR', held: 8, total: 12 },
-        { expectationType: 'detection', securityPlatformType: 'EDR', held: 11, total: 12 },
-        { expectationType: 'prevention', securityPlatformType: 'NDR', held: 1, total: 1 },
+        { expectationType: 'prevention', held: 8, total: 12 },
+        { expectationType: 'detection', held: 11, total: 12 },
       ],
     }), CONTEXT);
 
@@ -100,5 +105,107 @@ describe('readExpectationFinding', () => {
   it('should read into no control a family the platform mapping does not know, or a result naming no family', () => {
     expect(readExpectationFinding(input({ expectations: [row({ securityPlatformType: 'SIEM' })] }), CONTEXT).controls).toEqual([]);
     expect(readExpectationFinding(input({ expectations: [row({ securityPlatformType: null })] }), CONTEXT).controls).toEqual([]);
+  });
+});
+
+const missing = (overrides: Partial<MissingExpectationPlatform>): MissingExpectationPlatform => ({
+  securityPlatformType: 'EDR',
+  findings: 4,
+  gotThrough: 4,
+  freshGotThrough: 4,
+  ...overrides,
+});
+
+const uniqueInput = (overrides: Partial<UniqueTechniqueFindingInput>): UniqueTechniqueFindingInput => ({
+  technique: { mitreTechniqueId: T1059_001, parentTechniqueId: T1059 },
+  expectationType: 'prevention',
+  tallies: [],
+  missingAssets: [],
+  platforms: [missing({})],
+  edges: [edge(CAP_EDR, T1059)],
+  platformControls: [{ platformTypeKey: 'EDR', capabilityId: CAP_EDR }],
+  capabilities: [
+    { id: CAP_EDR, externalId: 'EDR', name: 'Endpoint Detection and Response' },
+    { id: CAP_AV, externalId: 'AV', name: 'Antivirus' },
+  ],
+  ...overrides,
+});
+
+describe('readUniqueTechniqueFinding', () => {
+  it('should read both expectations prevention first, the current one marked, a silent one as never tested', () => {
+    const reading = readUniqueTechniqueFinding(uniqueInput({
+      expectationType: 'detection',
+      tallies: [{ expectationType: 'detection', held: 11, total: 12, securityPlatformTypes: ['EDR', 'SIEM'], lastTestAt: NOW }],
+      missingAssets: [{ expectationType: 'detection', assetCount: 1 }],
+    }));
+
+    expect(reading.expectations).toEqual([
+      { expectationType: 'prevention', current: false, estate: null, missingAssetCount: 0, securityPlatformTypes: [], lastTestAt: null },
+      { expectationType: 'detection', current: true, estate: { held: 11, total: 12 }, missingAssetCount: 1, securityPlatformTypes: ['EDR', 'SIEM'], lastTestAt: NOW },
+    ]);
+  });
+
+  it('should say a fresh failure among the missing findings lowers the control, older ones only expired', () => {
+    const effectOf = (platforms: Array<MissingExpectationPlatform>) => readUniqueTechniqueFinding(uniqueInput({ platforms })).controls[0]?.effect;
+
+    expect(effectOf([missing({ freshGotThrough: 1 })])).toBe('lowers');
+    expect(effectOf([missing({ freshGotThrough: 0 })])).toBe('expired');
+    expect(effectOf([missing({ gotThrough: 0, freshGotThrough: 0 })])).toBe('untested');
+  });
+
+  it('should name, per control, the platforms read into it, a control off the technique last', () => {
+    const reading = readUniqueTechniqueFinding(uniqueInput({
+      platforms: [missing({ securityPlatformType: 'XDR' }), missing({}), missing({ securityPlatformType: null })],
+      edges: [edge(CAP_AV, T1059_001)],
+      platformControls: [
+        { platformTypeKey: 'EDR', capabilityId: CAP_EDR },
+        { platformTypeKey: 'EDR', capabilityId: CAP_AV },
+        { platformTypeKey: 'XDR', capabilityId: CAP_EDR },
+      ],
+    }));
+
+    expect(reading.controls.map(({ externalId, effect, securityPlatformTypes }) => ({ externalId, effect, securityPlatformTypes }))).toEqual([
+      { externalId: 'AV', effect: 'lowers', securityPlatformTypes: ['EDR'] },
+      { externalId: 'EDR', effect: 'not_covered', securityPlatformTypes: ['EDR', 'XDR'] },
+    ]);
+  });
+
+  it('should lead with the control most of the missing findings count against', () => {
+    const reading = readUniqueTechniqueFinding(uniqueInput({
+      platforms: [missing({ securityPlatformType: 'NDR', findings: 1 }), missing({ findings: 3 })],
+      edges: [edge(CAP_EDR, T1059), edge(CAP_AV, T1059)],
+      platformControls: [{ platformTypeKey: 'EDR', capabilityId: CAP_EDR }, { platformTypeKey: 'NDR', capabilityId: CAP_AV }],
+    }));
+
+    expect(reading.controls.map(({ externalId }) => externalId)).toEqual(['EDR', 'AV']);
+  });
+});
+
+const sibling = (overrides: Partial<SiblingExpectationRow>): SiblingExpectationRow => ({
+  findingId: FINDING,
+  evidenceId: FINDING,
+  expectationType: 'prevention',
+  evaluatedAt: NOW,
+  runVerdict: 'applicable',
+  runAt: NOW,
+  ...overrides,
+});
+
+describe('readTestExpectationResults', () => {
+  it('should read the finding\'s own result for its expectation and the worst of its test for the other', () => {
+    expect(readTestExpectationResults([
+      sibling({}),
+      sibling({ evidenceId: 'other-prevention', runVerdict: 'dismissed' }),
+      sibling({ evidenceId: 'detection-siem', expectationType: 'detection', runVerdict: 'dismissed' }),
+      sibling({ evidenceId: 'detection-edr', expectationType: 'detection', runVerdict: 'applicable' }),
+    ])).toEqual([{ evidenceId: FINDING, prevention: 'got_through', detection: 'got_through' }]);
+  });
+
+  it('should read no result for an expectation the test never ran or never heard back on', () => {
+    expect(readTestExpectationResults([
+      sibling({ runVerdict: 'dismissed' }),
+      sibling({ evidenceId: 'detection', expectationType: 'detection', runVerdict: null, runAt: null }),
+    ])).toEqual([{ evidenceId: FINDING, prevention: 'held', detection: null }]);
+    expect(readTestExpectationResults([sibling({})])[0]?.detection).toBeNull();
   });
 });

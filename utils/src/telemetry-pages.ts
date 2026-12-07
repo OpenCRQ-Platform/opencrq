@@ -66,6 +66,7 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview',
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType',
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets',
+  '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events',
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview',
   '/$tenantId/{-$organizationId}/findings/unique',
   '/$tenantId/{-$organizationId}/get-started',

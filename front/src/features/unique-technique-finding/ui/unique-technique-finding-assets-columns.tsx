@@ -1,16 +1,40 @@
 import { Chip } from '@filigran/design-system';
+import type { ChipSeverity } from '@filigran/design-system';
+import type { ExpectationType } from '@app/module/client';
 import type { ReactElement } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { UniqueTechniqueFindingAssetRow } from '../unique-technique-finding-assets-utils';
+import type { MeasuredVerdict, UniqueTechniqueFindingAssetRow } from '../unique-technique-finding-assets-utils';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { EvidenceStateChip } from '../../finding-detail';
+import { expectationResultLabel } from '../../finding-detail/expectation-vocabulary';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getEndpointPlatformLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 
 type Column = ColumnDefWithOptionsHeader<UniqueTechniqueFindingAssetRow, unknown>;
+
+const RESULT_SEVERITY: Record<MeasuredVerdict, ChipSeverity> = { held: 'low', got_through: 'critical' };
+
+const resultColumn = (expectationType: ExpectationType, header: string): Column => ({
+  id: expectationType,
+  accessorFn: (row) => row.results?.[expectationType] ?? null,
+  enableSorting: false,
+  header,
+  size: 150,
+  cell: ({ row }): ReactElement => {
+    const { results } = row.original;
+    if (results === undefined) {
+      return <EmptyValue />;
+    }
+    const verdict = results[expectationType];
+    const label = expectationResultLabel(expectationType, verdict);
+    return verdict === null
+      ? <span className="text-default-secondary">{label}</span>
+      : <Chip severity={RESULT_SEVERITY[verdict]} label={label} />;
+  },
+});
 
 export const uniqueTechniqueFindingAssetsColumns = ({ showState }: { showState: boolean }): Array<Column> => {
   const stateColumns: Array<Column> = showState
@@ -70,12 +94,14 @@ export const uniqueTechniqueFindingAssetsColumns = ({ showState }: { showState: 
         row.original.assetPlatforms.length === 0
           ? <EmptyValue />
           : (
-            <span className="flex flex-wrap gap-1.5">
+            <span className="flex gap-1.5 overflow-hidden">
               {row.original.assetPlatforms.map((platform) => <Chip key={platform} label={getEndpointPlatformLabel(platform)} />)}
             </span>
           )
       ),
     },
+    resultColumn('prevention', t`Prevention`),
+    resultColumn('detection', t`Detection`),
     {
       id: 'connectorSource',
       accessorFn: (row) => row.sources.join(','),

@@ -81,7 +81,7 @@ describe('Expectation finding reading', () => {
     assetId = await createAsset('Card Authorization Engine');
   });
 
-  it('should list the expectations of the finding\'s inject on its asset and technique, each with the estate\'s tally of its family', async () => {
+  it('should list the expectations of the finding\'s inject on its asset and technique, each with the estate\'s tally of its type', async () => {
     const prevention = await insertResult('applicable');
     const detection = await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'SIEM' });
     await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'EDR', scenarioId: 'scenario-2', injectId: 'inject-2' });
@@ -95,18 +95,18 @@ describe('Expectation finding reading', () => {
       evidenceId, expectationType, securityPlatformType, current, verdict: result?.verdict, estate,
     }))).toEqual([
       { evidenceId: prevention, expectationType: 'prevention', securityPlatformType: ISPM, current: true, verdict: 'got_through', estate: { held: 1, total: 2 } },
-      { evidenceId: detection, expectationType: 'detection', securityPlatformType: 'SIEM', current: false, verdict: 'held', estate: { held: 1, total: 1 } },
+      { evidenceId: detection, expectationType: 'detection', securityPlatformType: 'SIEM', current: false, verdict: 'held', estate: { held: 2, total: 2 } },
     ]);
   });
 
-  it('should tally across the estate only the results still within the validity window, as the controls read them', async () => {
+  it('should tally across the estate every result of the expectation, whatever its age and its platform, as the CVE controls tab does', async () => {
     await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
     const finding = await insertResult('applicable');
-    await insertResult('dismissed', { supportingAssetId: await createAsset('Payments portal') });
+    await insertResult('dismissed', { supportingAssetId: await createAsset('Payments portal'), securityPlatformType: 'EDR' });
     await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal'), at: daysAgo(60) });
 
     const own = (await read(finding))?.expectations.find((expectation) => expectation.current);
-    expect(own?.estate).toEqual({ held: 1, total: 2 });
+    expect(own?.estate).toEqual({ held: 2, total: 3 });
   });
 
   it('should count a result as held on its verdict, whatever state a person set its finding to', async () => {

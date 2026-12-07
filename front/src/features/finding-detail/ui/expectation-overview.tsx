@@ -16,6 +16,7 @@ import { countedControlOf } from '../expectation-reading-utils';
 import { estateReadingLabel, expectationEffectLabel, expectationResultLabel } from '../expectation-vocabulary';
 import { testLinkOf } from '../misconfiguration-reading-utils';
 import { DossierCard } from './dossier-card';
+import { EstateReadingLabel } from './estate-reading-hint';
 import { DossierField } from './dossier-field';
 
 const COLUMN_SIZES = { current: 132, expectation: 200, here: 180, estate: 180, platform: 200 };
@@ -80,7 +81,8 @@ const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<
   {
     id: 'estate',
     accessorFn: (row) => row.estate?.total ?? null,
-    header: t`Across the estate`,
+    header: () => <EstateReadingLabel label={t`Across the estate`} />,
+    optionsHeader: () => t`Across the estate`,
     size: COLUMN_SIZES.estate,
     cell: ({ row }): ReactElement => (
       <span className={row.original.estate === null ? 'text-default-secondary' : 'tabular-nums'}>
