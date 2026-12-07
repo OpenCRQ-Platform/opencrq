@@ -830,6 +830,7 @@
     - back/src/features/edition/edition-license.ts
     - back/src/features/edition/xtm-license.ts
     - back/src/features/deployment-integrations/**
+    - back/src/features/job-scheduler/deployment-stream-schedule.ts
     - module/src/db/migrations/*.sql
     - back/src/features/app-router/connectors/connector-configuration.ts
     - back/src/features/usage-telemetry-sender/**
