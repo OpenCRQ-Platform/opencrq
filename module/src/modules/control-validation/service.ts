@@ -985,30 +985,35 @@ export const controlValidationService = defineService(
     if (finding === undefined) {
       return null;
     }
-    const estate = await resolveScopeEstate(deps, organizationId);
+    const [estate, settings] = await Promise.all([
+      resolveScopeEstate(deps, organizationId),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
+    const policy: MeasuredValidityPolicy = { measuredValidityDays: settings.measuredValidityDays };
+    const now = new Date();
     const techniqueIds = finding.parentTechniqueId === null
       ? [finding.mitreTechniqueId]
       : [finding.mitreTechniqueId, finding.parentTechniqueId];
-    const [expectations, fleet, otherAffectedAssetCount, coverage, platformControls, settings] = await Promise.all([
+    const [expectations, fleet, otherAffectedAssetCount, coverage, platformControls] = await Promise.all([
       repo.findTestExpectations(finding),
-      repo.findExpectationFleetTallies(estate, finding.mitreTechniqueId),
+      repo.findExpectationFleetTallies(estate, finding.mitreTechniqueId, freshSince(policy, now)),
       repo.countOtherAssetsMissingExpectation(estate, finding),
       repo.findEdgesForTechniques(techniqueIds),
       repo.findControlsByPlatformType(),
-      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
     ]);
-    const capabilities = await repo.findCapabilities([...new Set(platformControls.map((pair) => pair.capabilityId))]);
+    const ownPlatformControls = platformControls.filter((pair) => pair.platformTypeKey === finding.securityPlatformType);
+    const capabilities = await repo.findCapabilities(ownPlatformControls.map((pair) => pair.capabilityId));
     return readExpectationFinding(
       {
         finding,
         expectations,
         fleet,
         edges: resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides),
-        platformControls,
+        platformControls: ownPlatformControls,
         capabilities,
         otherAffectedAssetCount,
       },
-      { policy: { measuredValidityDays: settings.measuredValidityDays }, now: new Date() },
+      { policy, now },
     );
   },
 });

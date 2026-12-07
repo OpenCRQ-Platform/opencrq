@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, mitreTechniquesData } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, mitreTechniquesData } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
@@ -47,9 +47,11 @@ describe('Expectation finding reading', () => {
       securityPlatformType?: string,
       scenarioId?: string,
       injectId?: string | null,
+      at?: Date,
     } = {},
   ): Promise<string> => {
     const evidenceId = uuidv7();
+    const at = options.at ?? daysAgo(2);
     await db.insert(assetEvidence).values([{
       id: evidenceId,
       supportingAssetId: options.supportingAssetId ?? assetId,
@@ -61,9 +63,9 @@ describe('Expectation finding reading', () => {
       sourceScenarioName: 'Password spraying drill',
       sourceSimulationId: 'simulation-1',
       sourceInjectId: options.injectId === undefined ? 'inject-1' : options.injectId,
-      evaluatedAt: daysAgo(2),
+      evaluatedAt: at,
     }]);
-    await insertSyncedVerdict(evidenceId, state, daysAgo(2));
+    await insertSyncedVerdict(evidenceId, state, at);
     return evidenceId;
   };
 
@@ -95,6 +97,37 @@ describe('Expectation finding reading', () => {
       { evidenceId: prevention, expectationType: 'prevention', securityPlatformType: ISPM, current: true, verdict: 'got_through', estate: { held: 1, total: 2 } },
       { evidenceId: detection, expectationType: 'detection', securityPlatformType: 'SIEM', current: false, verdict: 'held', estate: { held: 1, total: 1 } },
     ]);
+  });
+
+  it('should tally across the estate only the results still within the validity window, as the controls read them', async () => {
+    await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
+    const finding = await insertResult('applicable');
+    await insertResult('dismissed', { supportingAssetId: await createAsset('Payments portal') });
+    await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal'), at: daysAgo(60) });
+
+    const own = (await read(finding))?.expectations.find((expectation) => expectation.current);
+    expect(own?.estate).toEqual({ held: 1, total: 2 });
+  });
+
+  it('should count a result as held on its verdict, whatever state a person set its finding to', async () => {
+    const finding = await insertResult('applicable');
+    const setAside = await insertResult('applicable', { supportingAssetId: await createAsset('Payments portal') });
+    await db.insert(assetEvidenceHistory).values([{
+      id: uuidv7(),
+      tenantId,
+      assetEvidenceId: setAside,
+      state: 'dismissed',
+      stateChangedAt: daysAgo(1),
+      observedAt: null,
+      dismissalType: 'risk_accepted',
+      reason: 'Compensated by the payment gateway',
+      changedByUserId: adminUserId,
+      origin: 'user',
+    }]);
+    await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal') });
+
+    const own = (await read(finding))?.expectations.find((expectation) => expectation.current);
+    expect(own?.estate).toEqual({ held: 1, total: 3 });
   });
 
   it('should say the result lowers the tested efficacy of the control its family implements, and not of one off the technique', async () => {

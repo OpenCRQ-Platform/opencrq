@@ -757,6 +757,7 @@ export const controlValidationRepository = defineRepository({
       mitreTechniqueId: views.mitreTechniques.id,
       parentTechniqueId: views.mitreTechniques.parentTechniqueId,
       expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+      securityPlatformType: views.assetEvidence.securityPlatformType,
       sourceScenarioId: views.assetEvidence.sourceScenarioId,
       sourceInjectId: views.assetEvidence.sourceInjectId,
     })
@@ -801,8 +802,8 @@ export const controlValidationRepository = defineRepository({
       ));
   },
 
-  /** Every spoken result on one technique across the estate, by expectation type and family. */
-  findExpectationFleetTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => {
+  /** The fresh results on one technique across the estate, by expectation type and family. */
+  findExpectationFleetTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string, since: Date | undefined) => {
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({
@@ -817,6 +818,7 @@ export const controlValidationRepository = defineRepository({
         eq(views.assetEvidence.mitreTechniqueId, mitreTechniqueId),
         isNotNull(views.assetEvidence.expectationType),
         latestRun.spoken,
+        measuredSince({ views }, since),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
       .groupBy(views.assetEvidence.expectationType, views.assetEvidence.securityPlatformType);
