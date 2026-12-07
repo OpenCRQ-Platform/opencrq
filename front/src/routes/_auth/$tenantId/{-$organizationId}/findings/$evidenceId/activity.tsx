@@ -17,6 +17,9 @@ const FindingActivityTab = () => {
   if (finding.misconfigurationKind !== null) {
     return <FindingActivityCard history={finding.history} />;
   }
+  if (finding.expectationType !== null) {
+    return <FindingActivityCard history={finding.history} kind="technique" />;
+  }
 
   const sourcesWithLinks = finding.sources.map((source) => ({
     ...source,

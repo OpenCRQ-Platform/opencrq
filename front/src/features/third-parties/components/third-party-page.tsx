@@ -7,8 +7,10 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { ThirdParty } from './third-party-types';
 import { RouteTabs } from '../../../components/shared';
+import { useOpenCtiBaseUrl } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { AskArianeAction } from '../../xtm-one/components/ask-ariane';
+import { buildOpenCtiObjectLink } from '../../supporting-assets/connectors-utils';
+import { XtmOrganizationEmblem } from '../../xtm/xtm-counterparts';
 import { checkTally, CTEM_CASES_STALE_TIME_MS, distinctScenarioCount, longestSensitivityLifetime, openCaseCount, POST_QUANTUM_CHECK, receivedPrimaryAssets, thirdPartySources } from '../third-parties-utils';
 import { ThirdPartyActionsMenu } from './third-party-actions-menu';
 import { ThirdPartyFormDrawer } from './third-party-form-drawer';
@@ -29,7 +31,13 @@ export const ThirdPartyPage: FunctionComponent<{ thirdParty: ThirdParty, childre
   const { data: postQuantum } = useQuery(trpc.crqIndicators.getThirdPartyPostQuantum.queryOptions({ thirdPartyId: thirdParty.id }));
   const { data: signal } = useQuery(trpc.thirdParties.getThirdPartyCompromiseSignal.queryOptions({ thirdPartyId: thirdParty.id }));
   const { data: ctemCases } = useQuery(trpc.thirdParties.getThirdPartyCtemCases.queryOptions({ thirdPartyId: thirdParty.id }, { staleTime: CTEM_CASES_STALE_TIME_MS }));
+  const openctiUrl = useOpenCtiBaseUrl();
   const received = receivedPrimaryAssets(endpoints ?? []);
+  const stixId = thirdParty.openctiOrganizationStixId;
+  const organizationLink = buildOpenCtiObjectLink(openctiUrl, stixId);
+  const organization = stixId === null || organizationLink === null
+    ? undefined
+    : { key: stixId, product: 'opencti' as const, objectId: stixId, objectType: t`Organization`, objectName: thirdParty.organizationName, objectUrl: organizationLink, facts: [] };
   const xtmOneCases = ctemCases?.available === true ? ctemCases.cases : null;
 
   return (
@@ -48,7 +56,7 @@ export const ThirdPartyPage: FunctionComponent<{ thirdParty: ThirdParty, childre
           sources={thirdPartySources(endpoints?.length ?? 0, thirdParty.openctiOrganizationStixId, xtmOneCases?.length ?? 0)}
           actions={(
             <>
-              <AskArianeAction />
+              <XtmOrganizationEmblem sourced={organization} />
               <Button onClick={() => setEditOpen(true)}><Trans>Edit</Trans></Button>
               <ThirdPartyActionsMenu thirdPartyId={thirdParty.id} />
             </>

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { XtmCounterpart, XtmEmblemInput } from './xtm-counterparts';
 import { FAILED, renderWithTrpc } from '../../providers/trpc-test-harness';
-import { emblemProducts, factValueLabel, howItGetsThere, safeCounterpartUrl, visibleSurfaceSections, XtmConnectTeaser, xtmEmblemState, XtmPivotEmblems, XtmPivotPreview, XtmRowMarks, xtmSourceProducts } from './xtm-counterparts';
+import { emblemProducts, factValueLabel, howItGetsThere, safeCounterpartUrl, visibleSurfaceSections, XtmConnectTeaser, xtmEmblemState, XtmOrganizationEmblem, XtmPivotEmblems, XtmPivotPreview, XtmRowMarks, xtmSourceProducts } from './xtm-counterparts';
 
 const canConfigure = vi.fn<() => boolean>();
 vi.mock('../../hooks/utils/use-has-manage-security', () => ({ useHasManageSecurity: () => canConfigure() }));
@@ -210,6 +210,56 @@ describe('XtmPivotEmblems (single XTM One emblem, parity with opencti #20153)', 
   });
 });
 
+describe('XtmOrganizationEmblem', () => {
+  const ORGANIZATION: XtmCounterpart = {
+    key: 'identity--7e3b1c9a-4d2f-4b8e-a6c1-2f9d0e5b8a31',
+    product: 'opencti',
+    objectId: 'identity--7e3b1c9a-4d2f-4b8e-a6c1-2f9d0e5b8a31',
+    objectType: 'Organization',
+    objectName: 'Ledgerline Analytics',
+    objectUrl: 'https://opencti.example/dashboard/id/identity--7e3b1c9a-4d2f-4b8e-a6c1-2f9d0e5b8a31',
+    facts: [],
+  };
+  const renderOrganization = (sourced: XtmCounterpart | undefined, connections: unknown = BOTH) => renderWithTrpc(
+    <XtmOrganizationEmblem sourced={sourced} />,
+    { answers: { 'xtm.connections': connections } },
+  );
+
+  it('opens the matched organization in OpenCTI, and lists no other product', async () => {
+    renderOrganization(ORGANIZATION);
+    await screen.findByRole('button', { name: 'Across the XTM Platform' });
+    const { surface } = await openSurface();
+    expect(within(surface).getAllByRole('region').map((section) => section.getAttribute('aria-label'))).toEqual(['OpenCTI']);
+    expect(within(surface).getByRole('link', { name: 'Open in OpenCTI' }).getAttribute('href')).toBe(ORGANIZATION.objectUrl);
+  });
+
+  it('greys the emblem of an unmatched third party and says how it gets there, as an object no product holds', async () => {
+    renderOrganization(undefined);
+    await screen.findByRole('button', { name: 'Not found across the XTM Platform' });
+    const { surface } = await openSurface();
+    const opencti = within(surface).getByTestId('xtm-section-opencti');
+    expect(opencti.getAttribute('data-status')).toBe('not-found');
+    expect(opencti.textContent).toContain('It appears here once it is matched to an organization of OpenCTI.');
+  });
+
+  it('says a reader with no OpenCTI account cannot have the organization looked up as them, never "not found"', async () => {
+    renderWithTrpc(<XtmOrganizationEmblem sourced={undefined} />, {
+      answers: { 'xtm.connections': BOTH, 'xtm.readerAccess': { threats: null, counterparts: { opencti: 'no_account', openaev: null } } },
+    });
+    const { emblem, surface } = await openSurface();
+
+    await waitFor(() => expect(within(surface).getByTestId('xtm-section-opencti').getAttribute('data-status')).toBe('no-access'));
+    expect(within(surface).getByText(/OpenCTI has no account for your email.*Ask an administrator of OpenCTI to create one/)).toBeTruthy();
+    expect(emblem.getAttribute('aria-label')).toBe('Some of the XTM Platform could not be read');
+  });
+
+  it('draws nothing for a reader who cannot connect OpenCTI while it is not connected', async () => {
+    canConfigure.mockReturnValue(false);
+    const { container } = renderOrganization(undefined, [{ product: 'opencti', connected: false, url: null }]);
+    await waitFor(() => expect(container.querySelector('[data-testid="xtm-emblem"]')).toBeNull());
+  });
+});
+
 describe('visibleSurfaceSections', () => {
   it('hides checking, and not connected unless the user can connect it (never XTM One)', () => {
     const sections = [
@@ -264,6 +314,7 @@ describe('emblemProducts', () => {
     expect(emblemProducts('ASSET')).toEqual(['xtmone', 'opencti', 'openaev']);
     expect(emblemProducts('VULNERABILITY')).toEqual(['opencti', 'openaev']);
     expect(emblemProducts('THREAT')).toEqual(['opencti', 'openaev']);
+    expect(emblemProducts('ORGANIZATION')).toEqual(['opencti']);
   });
 });
 

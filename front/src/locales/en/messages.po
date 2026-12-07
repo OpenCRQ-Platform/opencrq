@@ -673,6 +673,9 @@ msgstr "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgid "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgstr "{count, plural, one {Hide its control} other {Hide its # controls}}"
 
+msgid "{count, plural, one {other impacted asset} other {other impacted assets}}"
+msgstr "{count, plural, one {other impacted asset} other {other impacted assets}}"
+
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Show its control} other {Show its # controls}}"
 
@@ -1522,6 +1525,9 @@ msgstr "{suppressed, plural, one {# more a person detached is never attached aga
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 
+msgid "{technique} <0>on</0> <1/>"
+msgstr "{technique} <0>on</0> <1/>"
+
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} on {family} assets can now be contested by a capability of the catalogue"
 
@@ -1636,6 +1642,9 @@ msgstr "{totalLabel}: {actorsLabel}, {intrusionSetsLabel}, {campaignsLabel}"
 
 msgid "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
 msgstr "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
+
+msgid "{typeLabel}, {measuredOn}"
+msgstr "{typeLabel}, {measuredOn}"
 
 #. js-lingui-explicit-id
 msgid "{unansweredCount} of {totalCount} kinds"
@@ -2347,6 +2356,9 @@ msgstr "Account enabled"
 msgid "Account name"
 msgstr "Account name"
 
+msgid "Across the estate"
+msgstr "Across the estate"
+
 msgid "Across the XTM Platform"
 msgstr "Across the XTM Platform"
 
@@ -2725,6 +2737,9 @@ msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK
 
 msgid "Also counts against"
 msgstr "Also counts against"
+
+msgid "Also read into"
+msgstr "Also read into"
 
 msgid "amortized {percent}"
 msgstr "amortized {percent}"
@@ -4974,6 +4989,10 @@ msgstr "Dashboards"
 msgid "Data"
 msgstr "Data"
 
+msgctxt "short column header"
+msgid "Data"
+msgstr "Data"
+
 msgid "Data breach and resale"
 msgstr "Data breach and resale"
 
@@ -4982,10 +5001,6 @@ msgstr "Data change"
 
 msgid "Data entrusted by others"
 msgstr "Data entrusted by others"
-
-msgctxt "short column header"
-msgid "Data it carries"
-msgstr "Data it carries"
 
 msgid "Data it receives or stores"
 msgstr "Data it receives or stores"
@@ -5355,6 +5370,15 @@ msgstr "Detection and response"
 msgid "Detection error"
 msgstr "Detection error"
 
+msgid "Detection expected: no test has spoken yet"
+msgstr "Detection expected: no test has spoken yet"
+
+msgid "Detection expected: the execution was detected"
+msgstr "Detection expected: the execution was detected"
+
+msgid "Detection expected: the execution was not detected"
+msgstr "Detection expected: the execution was not detected"
+
 msgid "Detection results"
 msgstr "Detection results"
 
@@ -5435,6 +5459,9 @@ msgstr "Do you hold personal data beyond your own employees?"
 
 msgid "Documented for this CVE in the curated CVE-to-ATT&CK corpus."
 msgstr "Documented for this CVE in the curated CVE-to-ATT&CK corpus."
+
+msgid "Does not cover this technique"
+msgstr "Does not cover this technique"
 
 msgid "Domain"
 msgstr "Domain"
@@ -6239,6 +6266,10 @@ msgstr "Failed to load the dependency graph"
 msgid "Failing"
 msgstr "Failing"
 
+msgctxt "short column header"
+msgid "Failing endpoints"
+msgstr "Failing endpoints"
+
 msgid "Failing endpoints carrying its data"
 msgstr "Failing endpoints carrying its data"
 
@@ -6449,9 +6480,6 @@ msgstr "Finding set aside by user."
 
 msgid "Finding state heatmap"
 msgstr "Finding state heatmap"
-
-msgid "Finding state over the last year"
-msgstr "Finding state over the last year"
 
 msgid "Finding state updated successfully."
 msgstr "Finding state updated successfully."
@@ -7469,6 +7497,9 @@ msgstr "It appears here once {name} holds the same threat, by its STIX id."
 msgid "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
 msgstr "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
 
+msgid "It appears here once it is matched to an organization of {name}."
+msgstr "It appears here once it is matched to an organization of {name}."
+
 msgid "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
 msgstr "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
 
@@ -8468,6 +8499,10 @@ msgstr "Misconfiguration"
 msgid "Misconfigurations"
 msgstr "Misconfigurations"
 
+msgctxt "short column header"
+msgid "Misconfigurations"
+msgstr "Misconfigurations"
+
 msgid "Misconfigurations counted against this control"
 msgstr "Misconfigurations counted against this control"
 
@@ -8983,6 +9018,9 @@ msgstr "No control protecting this asset's family stands against the techniques 
 
 msgid "No control recommendation yet. Run simulations to compute what-if reductions."
 msgstr "No control recommendation yet. Run simulations to compute what-if reductions."
+
+msgid "No control this platform is read into covers this technique for this expectation, so the result changes no risk figure."
+msgstr "No control this platform is read into covers this technique for this expectation, so the result changes no risk figure."
 
 msgid "No country found"
 msgstr "No country found"
@@ -9960,6 +9998,12 @@ msgstr "Nothing you can do here. Ask an administrator to add the credentials."
 msgid "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
 msgstr "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
 
+msgid "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
+msgstr "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
+
+msgid "Nothing: the test named no security platform, so its result is read into no control and changes no risk figure."
+msgstr "Nothing: the test named no security platform, so its result is read into no control and changes no risk figure."
+
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -10040,9 +10084,6 @@ msgstr "Older than the ALE: priced before the scenario's latest simulation."
 
 msgid "Ollama"
 msgstr "Ollama"
-
-msgid "On {checkedOn}"
-msgstr "On {checkedOn}"
 
 msgid "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
 msgstr "On each of those days, the latest simulation prices the scope at that day's posture, with and without the build work done by then, and the gap is read as a share of that day's ALE. From the last of those days on, the share is the build figure's."
@@ -10195,10 +10236,6 @@ msgstr "Open in OpenCTI"
 msgid "Open its page"
 msgstr "Open its page"
 
-msgid "Open misconfigurations"
-msgstr "Open misconfigurations"
-
-msgctxt "short column header"
 msgid "Open misconfigurations"
 msgstr "Open misconfigurations"
 
@@ -11059,6 +11096,15 @@ msgstr "Prevented, {rate} success rate"
 
 msgid "Prevention"
 msgstr "Prevention"
+
+msgid "Prevention expected: no test has spoken yet"
+msgstr "Prevention expected: no test has spoken yet"
+
+msgid "Prevention expected: the execution was not prevented"
+msgstr "Prevention expected: the execution was not prevented"
+
+msgid "Prevention expected: the execution was prevented"
+msgstr "Prevention expected: the execution was prevented"
 
 msgid "prevention lets through"
 msgstr "prevention lets through"
@@ -12292,9 +12338,6 @@ msgstr "Scenario"
 msgid "Scenario Configuration"
 msgstr "Scenario Configuration"
 
-msgid "Scenario ID"
-msgstr "Scenario ID"
-
 msgid "Scenario's own threshold"
 msgstr "Scenario's own threshold"
 
@@ -13177,9 +13220,6 @@ msgstr "Simulation failed. Please try again."
 msgid "Simulation History"
 msgstr "Simulation History"
 
-msgid "Simulation ID"
-msgstr "Simulation ID"
-
 msgid "Simulation results: detection and prevention outcomes per MITRE technique and security platform, landed as findings on your assets."
 msgstr "Simulation results: detection and prevention outcomes per MITRE technique and security platform, landed as findings on your assets."
 
@@ -13304,12 +13344,6 @@ msgstr "Source code"
 msgid "Source finding"
 msgstr "Source finding"
 
-msgid "Source finding ID"
-msgstr "Source finding ID"
-
-msgid "Source inject ID"
-msgstr "Source inject ID"
-
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 
@@ -13411,9 +13445,6 @@ msgstr "State changed to applicable."
 
 msgid "State changed to not exposed."
 msgstr "State changed to not exposed."
-
-msgid "State evolution"
-msgstr "State evolution"
 
 msgid "State over the last 12 months"
 msgstr "State over the last 12 months"
@@ -13824,6 +13855,9 @@ msgstr "Technique chokepoint"
 msgid "Technique coverage"
 msgstr "Technique coverage"
 
+msgid "Technique finding"
+msgstr "Technique finding"
+
 msgid "Technique linked successfully."
 msgstr "Technique linked successfully."
 
@@ -13946,9 +13980,6 @@ msgstr "Test"
 
 msgid "Test in OpenAEV, link unavailable"
 msgstr "Test in OpenAEV, link unavailable"
-
-msgid "Test of {testedOn}"
-msgstr "Test of {testedOn}"
 
 msgid "Test reading"
 msgstr "Test reading"
@@ -14790,6 +14821,9 @@ msgstr "The TEF is now read from catalog version {to}, it was {from}"
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 
+msgid "The test's expectations"
+msgstr "The test's expectations"
+
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 
@@ -15050,6 +15084,9 @@ msgstr "This filter does not admit everything the connector reads. It leaves out
 
 msgid "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
 msgstr "This filter uses conditions this platform does not evaluate, so it cannot say whether the stream carries threat actors. Read the filter and decide."
+
+msgid "This finding"
+msgstr "This finding"
 
 msgid "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
 msgstr "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
@@ -15504,6 +15541,9 @@ msgstr "Threshold applied"
 msgid "Through"
 msgstr "Through"
 
+msgid "Through its platform"
+msgstr "Through its platform"
+
 msgid "Through XTM One"
 msgstr "Through XTM One"
 
@@ -15540,6 +15580,10 @@ msgstr "TLS 1.3 not supported"
 
 msgid "TLS and post-quantum readiness (tls-pqc)"
 msgstr "TLS and post-quantum readiness (tls-pqc)"
+
+msgctxt "short column header"
+msgid "TLS check"
+msgstr "TLS check"
 
 msgid "TLS handshake failed"
 msgstr "TLS handshake failed"
@@ -15905,6 +15949,9 @@ msgstr "Updated At"
 
 msgid "Upgrading this control does not reduce the simulated annual loss: the techniques it covers are already held by other controls on the same assets."
 msgstr "Upgrading this control does not reduce the simulated annual loss: the techniques it covers are already held by other controls on the same assets."
+
+msgid "Upholds its tested efficacy"
+msgstr "Upholds its tested efficacy"
 
 msgid "Upload a bundle"
 msgstr "Upload a bundle"

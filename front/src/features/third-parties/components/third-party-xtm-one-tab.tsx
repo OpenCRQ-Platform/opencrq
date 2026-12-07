@@ -5,13 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ThirdPartyCtemCase, ThirdPartyEndpoint } from './third-party-types';
-import { SectionCard } from '../../../components/shared';
-import { AssetName } from '../../../components/shared/asset-name';
+import { CutText, SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
+import { assetNameText } from '../../../utils/asset-name-utils';
 import { SourceLink } from '../../integrations/components/source-link';
 import { CTEM_CASES_STALE_TIME_MS } from '../third-parties-utils';
 
@@ -55,6 +55,12 @@ const casePriorityLabel = (priority: string): string => {
 
 type CaseRow = ThirdPartyCtemCase & { endpoints: Array<ThirdPartyEndpoint> };
 
+/**
+ * Laid out fixed (`DataPageLayout` `fixedColumnWidths`), the widths adding up to the card at a
+ * 1080 px screen (796 px), so it never scrolls sideways (Design standards s.3).
+ */
+const CASE_COLUMN_SIZES = { title: 154, endpoints: 106, state: 100, priority: 90, owner: 108, openedAt: 122, source: 116 } as const;
+
 const Notice: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <Text variant="content-base" className="text-default-secondary">{children}</Text>
 );
@@ -64,51 +70,60 @@ export const ThirdPartyXtmOneTab: FunctionComponent<{ thirdPartyId: string }> = 
   const { data: endpoints } = useQuery(trpc.thirdParties.getThirdPartyEndpoints.queryOptions({ thirdPartyId }));
   const { data, isLoading, isError } = useQuery(trpc.thirdParties.getThirdPartyCtemCases.queryOptions({ thirdPartyId }, { staleTime: CTEM_CASES_STALE_TIME_MS }));
   const byId = new Map((endpoints ?? []).map((endpoint) => [endpoint.id, endpoint]));
+  const unnamed = t`Unnamed asset`;
 
   const columns: Array<ColumnDefWithOptionsHeader<CaseRow, unknown>> = [
-    { id: 'title', accessorKey: 'title', header: t`Case`, size: 320 },
+    {
+      id: 'title',
+      accessorKey: 'title',
+      header: t`Case`,
+      size: CASE_COLUMN_SIZES.title,
+      cell: ({ row }): ReactElement => <CutText value={row.original.title} />,
+    },
     {
       id: 'endpoints',
       header: t`Endpoint`,
-      size: 240,
+      size: CASE_COLUMN_SIZES.endpoints,
       enableSorting: false,
       cell: ({ row }): ReactElement => (row.original.endpoints.length === 0
         ? <EmptyValue />
-        : (
-          <span className="flex flex-wrap gap-x-2">
-            {row.original.endpoints.map((endpoint) => <AssetName key={endpoint.id} name={endpoint.name} derivedName={endpoint.derivedName} />)}
-          </span>
-        )),
+        : <CutText value={row.original.endpoints.map((endpoint) => assetNameText(endpoint, unnamed)).join(', ')} />),
     },
-    { id: 'state', accessorFn: (row) => caseStateLabel(row.state), header: t`State`, size: 180 },
+    {
+      id: 'state',
+      accessorFn: (row) => caseStateLabel(row.state),
+      header: t`State`,
+      size: CASE_COLUMN_SIZES.state,
+      cell: ({ row }): ReactElement => <CutText value={caseStateLabel(row.original.state)} />,
+    },
     {
       id: 'priority',
       accessorFn: (row) => (row.priority === null ? undefined : casePriorityLabel(row.priority)),
       sortUndefined: 'last',
       header: t`Priority`,
-      size: 120,
-      cell: ({ row }): ReactElement => (row.original.priority === null ? <EmptyValue /> : <>{casePriorityLabel(row.original.priority)}</>),
+      size: CASE_COLUMN_SIZES.priority,
+      cell: ({ row }): ReactElement => (row.original.priority === null ? <EmptyValue /> : <CutText value={casePriorityLabel(row.original.priority)} />),
     },
     {
       id: 'owner',
       accessorFn: (row) => row.ownerName ?? undefined,
       sortUndefined: 'last',
       header: t`Owner`,
-      size: 180,
-      cell: ({ row }): ReactElement => (row.original.ownerName === null ? <EmptyValue /> : <>{row.original.ownerName}</>),
+      size: CASE_COLUMN_SIZES.owner,
+      cell: ({ row }): ReactElement => (row.original.ownerName === null ? <EmptyValue /> : <CutText value={row.original.ownerName} />),
     },
     {
       id: 'openedAt',
       accessorFn: (row) => row.openedAt ?? undefined,
       sortUndefined: 'last',
       header: t`Opened on`,
-      size: 140,
+      size: CASE_COLUMN_SIZES.openedAt,
       cell: ({ row }): ReactElement => (row.original.openedAt === null ? <EmptyValue /> : <>{formatDate(row.original.openedAt)}</>),
     },
     {
       id: 'source',
       header: t`Source`,
-      size: 120,
+      size: CASE_COLUMN_SIZES.source,
       enableSorting: false,
       cell: ({ row }): ReactElement => <SourceLink source="xtmone" href={row.original.url} label={t({ message: 'Case', context: 'XTM One source link' })} />,
     },
@@ -137,17 +152,20 @@ export const ThirdPartyXtmOneTab: FunctionComponent<{ thirdPartyId: string }> = 
           <Trans>XTM One holds more cases on these endpoints than this list shows. Open XTM One to see them all.</Trans>
         </Text>
       )}
-      <DataPageLayout
-        data={rows}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="thirdPartyCtemCases"
-        initialSorting={[{ id: 'openedAt', desc: true }]}
-        hidePagination
-        emptyState={endpoints !== undefined && endpoints.length === 0
-          ? <Notice><Trans>This third party has no endpoint yet: XTM One's cases are found by the endpoints they name.</Trans></Notice>
-          : <Notice><Trans>XTM One shows you no CTEM case on this third party's endpoints.</Trans></Notice>}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={rows}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="thirdPartyCtemCases"
+          initialSorting={[{ id: 'openedAt', desc: true }]}
+          hidePagination
+          fixedColumnWidths
+          emptyState={endpoints !== undefined && endpoints.length === 0
+            ? <Notice><Trans>This third party has no endpoint yet: XTM One's cases are found by the endpoints they name.</Trans></Notice>
+            : <Notice><Trans>XTM One shows you no CTEM case on this third party's endpoints.</Trans></Notice>}
+        />
+      </TooltipHintProvider>
     </SectionCard>
   );
 };
