@@ -8,6 +8,7 @@ import { EntityHero, isOpenableCount, KpiTile, TooltipHint, TooltipHintProvider 
 import { SourceStack } from '../../integrations/components/source-stack';
 import { formatNumber } from '../../../utils/format-number';
 import { countedControlOf } from '../../finding-detail/expectation-reading-utils';
+import { EstateReadingInfo } from '../../finding-detail/ui/estate-reading-hint';
 import { estateReadingLabel, missingExpectationLabel } from '../../finding-detail/expectation-vocabulary';
 import { currentEstateExpectationOf } from '../unique-technique-reading-utils';
 
@@ -92,6 +93,7 @@ export const UniqueTechniqueFindingHeaderPanel: FunctionComponent<UniqueTechniqu
           icon="circle-check"
           value={estateReadingLabel(expectationType, current?.estate ?? null)}
           caption={t`On the tested estate`}
+          captionAdornment={<EstateReadingInfo />}
         />
       )}
       {reading != null && <CountsAgainstStat tenantId={tenantId} reading={reading} />}

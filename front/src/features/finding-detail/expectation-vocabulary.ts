@@ -48,8 +48,8 @@ export const missingExpectationLabel = (expectationType: ExpectationType, assetC
 
 /** The assets still missing an expectation, in the platform's own verb. */
 export const missingAssetsLabel = (expectationType: ExpectationType, assetCount: number): string => (expectationType === 'prevention'
-  ? plural(assetCount, { one: '# not prevented', other: '# not prevented' })
-  : plural(assetCount, { one: '# not detected', other: '# not detected' }));
+  ? plural(assetCount, { one: '# asset not prevented', other: '# assets not prevented' })
+  : plural(assetCount, { one: '# asset not detected', other: '# assets not detected' }));
 
 /**
  * The estate's reading in the words of the CVE finding's controls tab: one message each, so a

@@ -12,6 +12,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDate, getEndpointPlatformLabel, getExpectationTypeLabel } from '../../../utils';
 import { DossierCard, DossierField } from '../../finding-detail';
+import { EstateReadingLabel } from '../../finding-detail/ui/estate-reading-hint';
 import { countedControlOf } from '../../finding-detail/expectation-reading-utils';
 import { estateReadingLabel, expectationEffectLabel, missingAssetsLabel } from '../../finding-detail/expectation-vocabulary';
 import { MitreDescription } from '../../mitre-attack/components/mitre-description';
@@ -168,7 +169,8 @@ const expectationColumns = (externalId: string): Array<ColumnDefWithOptionsHeade
   {
     id: 'estate',
     accessorFn: (row) => row.estate?.total ?? null,
-    header: t`Across the estate`,
+    header: () => <EstateReadingLabel label={t`Across the estate`} />,
+    optionsHeader: () => t`Across the estate`,
     size: COLUMN_SIZES.estate,
     cell: ({ row }): ReactElement => (
       <span className={row.original.estate === null ? 'text-default-secondary' : 'tabular-nums'}>

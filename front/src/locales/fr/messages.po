@@ -432,11 +432,11 @@ msgstr "{assetCount, plural, =0 {Prévention attendue : aucun actif n'a laissé 
 msgid "{assetCount, plural, one {{externalId} on # asset} other {{externalId} on # assets}}"
 msgstr "{assetCount, plural, one {{externalId} sur # actif} other {{externalId} sur # actifs}}"
 
-msgid "{assetCount, plural, one {# not detected} other {# not detected}}"
-msgstr "{assetCount, plural, one {# non détecté} other {# non détectés}}"
+msgid "{assetCount, plural, one {# asset not detected} other {# assets not detected}}"
+msgstr "{assetCount, plural, one {# actif non détecté} other {# actifs non détectés}}"
 
-msgid "{assetCount, plural, one {# not prevented} other {# not prevented}}"
-msgstr "{assetCount, plural, one {# non bloqué} other {# non bloqués}}"
+msgid "{assetCount, plural, one {# asset not prevented} other {# assets not prevented}}"
+msgstr "{assetCount, plural, one {# actif non bloqué} other {# actifs non bloqués}}"
 
 msgid "{assetCount, plural, one {# supporting asset} other {# supporting assets}}"
 msgstr "{assetCount, plural, one {# actif support} other {# actifs support}}"
@@ -4657,6 +4657,9 @@ msgstr "Ne compte pour rien tant qu'elle est mise de côté"
 
 msgid "Counts one kind of misconfiguration against the target."
 msgstr "Compte un type de mauvaise configuration contre la cible."
+
+msgid "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
+msgstr "Compte le dernier résultat de chaque plateforme de sécurité qui a testé cette technique sur le parc, quel que soit son âge, comme le fait l'onglet des contrôles d'un finding de CVE."
 
 msgid "Coverage"
 msgstr "Couverture"

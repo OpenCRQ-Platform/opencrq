@@ -113,7 +113,7 @@ describe('UniqueTechniqueOverview', () => {
     const [, prevention, detection] = screen.getAllByRole('row');
     expect(within(prevention).getByText('This finding')).toBeTruthy();
     expect(within(prevention).getByText('Prevented 8/12')).toBeTruthy();
-    expect(within(prevention).getByText('4 not prevented')).toBeTruthy();
+    expect(within(prevention).getByText('4 assets not prevented')).toBeTruthy();
     expect(within(detection).getByText('Detected 11/12')).toBeTruthy();
     expect(within(detection).getByText('2 platforms')).toBeTruthy();
   });

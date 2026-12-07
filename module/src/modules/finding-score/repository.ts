@@ -546,10 +546,6 @@ const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | '
     .$dynamic();
 
 /**
- * Reads over other modules' views: the finding score owns no table, and every row it scores lives
- * in the supporting-assets, cve and mitre-attack modules.
- */
-/**
  * A page of the state changes of the findings `members` keeps, newest first, each with the change of
  * the same finding it followed, which tells a first report from a reopening.
  */
@@ -634,6 +630,10 @@ const memberEventsPage = async (
   };
 };
 
+/**
+ * Reads over other modules' views: the finding score owns no table, and every row it scores lives
+ * in the supporting-assets, cve and mitre-attack modules.
+ */
 export const findingScoreRepository = defineRepository({
   /** Every finding in scope with the asset attributes, the flaw signals and the latest state the score reads. */
   findScoredEvidence: async ({ db, views }, scope: EvidenceScope = {}) =>

@@ -432,11 +432,11 @@ msgstr "{assetCount, plural, =0 {Prevention expected: no asset let the execution
 msgid "{assetCount, plural, one {{externalId} on # asset} other {{externalId} on # assets}}"
 msgstr "{assetCount, plural, one {{externalId} on # asset} other {{externalId} on # assets}}"
 
-msgid "{assetCount, plural, one {# not detected} other {# not detected}}"
-msgstr "{assetCount, plural, one {# not detected} other {# not detected}}"
+msgid "{assetCount, plural, one {# asset not detected} other {# assets not detected}}"
+msgstr "{assetCount, plural, one {# asset not detected} other {# assets not detected}}"
 
-msgid "{assetCount, plural, one {# not prevented} other {# not prevented}}"
-msgstr "{assetCount, plural, one {# not prevented} other {# not prevented}}"
+msgid "{assetCount, plural, one {# asset not prevented} other {# assets not prevented}}"
+msgstr "{assetCount, plural, one {# asset not prevented} other {# assets not prevented}}"
 
 msgid "{assetCount, plural, one {# supporting asset} other {# supporting assets}}"
 msgstr "{assetCount, plural, one {# supporting asset} other {# supporting assets}}"
@@ -4657,6 +4657,9 @@ msgstr "Counts for nothing while set aside"
 
 msgid "Counts one kind of misconfiguration against the target."
 msgstr "Counts one kind of misconfiguration against the target."
+
+msgid "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
+msgstr "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
 
 msgid "Coverage"
 msgstr "Coverage"
