@@ -7,14 +7,15 @@ name: Project Sync
 # about OpenCRQ: their repository belongs to another organization, whose events never reach this
 # workflow.
 #
-# pull_request_target, so a fork's pull request moves its issue at once: the job holds the App
-# token, so it must never run the pull request's code, and reads its text only through `env`.
+# A fork's pull request gets no secret, so its job skips and the hourly reconciliation moves its
+# issue. The job holds the App token, so it runs the script of the default branch, never the pull
+# request's, and reads the pull request's text only through `env`.
 #
 # Prerequisites: the `PROJECT_SYNC_CLIENT_ID` variable and the `PROJECT_SYNC_PRIVATE_KEY` secret of
 # a GitHub App installed on the organization with Issues read and write, Pull requests read and
 # Organization projects read and write. The job skips while the variable is unset.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
   issues:
     types: [opened, closed, reopened]
@@ -37,7 +38,9 @@ concurrency:
 jobs:
   sync:
     name: Sync the project board
-    if: vars.PROJECT_SYNC_CLIENT_ID != ''
+    if: >-
+      vars.PROJECT_SYNC_CLIENT_ID != '' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -73,7 +76,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           case "$EVENT_NAME" in
-            pull_request_target) target=(--pr "$REPO#$NUMBER") ;;
+            pull_request) target=(--pr "$REPO#$NUMBER") ;;
             issues) target=(--issue "$REPO#$NUMBER") ;;
             *) target=(--all --repo "$REPO" --docs "$DOCS_REPO") ;;
           esac

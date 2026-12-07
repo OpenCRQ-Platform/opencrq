@@ -1,16 +1,19 @@
 name: Label Outside Contributions
 
-# pull_request_target runs with the base repository's token, so this workflow never checks out
-# or runs the contributor's code: it reads the event payload and calls the API, nothing else.
+# A fork's pull request gets no secret, so its event run skips and the hourly run labels it. The
+# workflow never checks out or runs the contributor's code: it reads the event payload and calls
+# the API, nothing else.
 #
 # Prerequisites: the `ORG_MEMBERS_READER_CLIENT_ID` variable and the
 # `ORG_MEMBERS_READER_PRIVATE_KEY` secret of a GitHub App installed on the organization with the
 # organization permission "Members: read" and nothing else.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
   issues:
     types: [opened]
+  schedule:
+    - cron: '47 * * * *'
 
 permissions:
   issues: write
@@ -21,7 +24,9 @@ jobs:
     name: Label the author's side
     runs-on: ubuntu-26.04
     # Bots carry the labels their own configuration gives them.
-    if: (github.event.pull_request.user.type || github.event.issue.user.type) != 'Bot'
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event.pull_request.user.type || github.event.issue.user.type) != 'Bot'
     steps:
       # The request fails when the installation lacks the permission, instead of a token that sees
       # no private member.
@@ -47,33 +52,51 @@ jobs:
         run: |
           set -euo pipefail
 
-          # A reopened item may have been relabelled by hand.
-          owned=$(gh api "repos/$REPO/issues/$NUMBER" --jq '[.labels[].name | select(. == "filigran team" or . == "community")] | length')
-          if [ "$owned" -gt 0 ]; then
-            echo "#$NUMBER already carries an ownership label."
+          # label <number> <login> <issues|pull_request>
+          label() {
+            local number=$1 login=$2 kind=$3 owned error name
+            local -a labels args
+
+            # A reopened item may have been relabelled by hand.
+            owned=$(gh api "repos/$REPO/issues/$number" --jq '[.labels[].name | select(. == "filigran team" or . == "community")] | length')
+            if [ "$owned" -gt 0 ]; then
+              echo "#$number already carries an ownership label."
+              return 0
+            fi
+
+            # Not author_association: the payload reports a private member as CONTRIBUTOR.
+            # The endpoint answers 204 for a member and 404 for anyone else.
+            if error=$(GH_TOKEN="$ORG_TOKEN" gh api --silent "orgs/$ORG/members/$login" 2>&1); then
+              labels=("filigran team")
+            elif [[ "$error" == *"HTTP 404"* ]]; then
+              labels=("community")
+              # Triage labels are issue-only, a pull request carries its ownership label alone.
+              if [ "$kind" = "issues" ]; then
+                labels+=("needs triage")
+              fi
+            else
+              echo "::error::Could not read the membership of $login: $error"
+              return 1
+            fi
+
+            for name in "${labels[@]}"; do
+              args+=(-f "labels[]=$name")
+            done
+
+            # The issues endpoint labels a pull request too.
+            gh api --method POST "repos/$REPO/issues/$number/labels" "${args[@]}" --silent
+            echo "Labelled #$number: ${labels[*]}"
+          }
+
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            label "$NUMBER" "$LOGIN" "$EVENT_NAME"
             exit 0
           fi
 
-          # Not author_association: the payload reports a private member as CONTRIBUTOR.
-          # The endpoint answers 204 for a member and 404 for anyone else.
-          if error=$(GH_TOKEN="$ORG_TOKEN" gh api --silent "orgs/$ORG/members/$LOGIN" 2>&1); then
-            labels=("filigran team")
-          elif [[ "$error" == *"HTTP 404"* ]]; then
-            labels=("community")
-            # Triage labels are issue-only, a pull request carries its ownership label alone.
-            if [ "$EVENT_NAME" = "issues" ]; then
-              labels+=("needs triage")
-            fi
-          else
-            echo "::error::Could not read the membership of $LOGIN: $error"
-            exit 1
-          fi
-
-          args=()
-          for label in "${labels[@]}"; do
-            args+=(-f "labels[]=$label")
-          done
-
-          # The issues endpoint labels a pull request too.
-          gh api --method POST "repos/$REPO/issues/$NUMBER/labels" "${args[@]}" --silent
-          echo "Labelled #$NUMBER: ${labels[*]}"
+          gh pr list --repo "$REPO" --state open --limit 500 --json number,author,labels |
+            jq -r '.[]
+              | select((.author.is_bot | not) and all(.labels[]; .name != "filigran team" and .name != "community"))
+              | "\(.number) \(.author.login)"' |
+            while read -r number login; do
+              label "$number" "$login" pull_request
+            done

@@ -1,6 +1,6 @@
 /**
  * Runs the inline script of `label-outside-contributions.yml` against a fake `gh`, and pins the
- * properties that keep a `pull_request_target` workflow from running a contributor's code.
+ * properties that keep the workflow from running a contributor's code or handing a fork a secret.
  * Run with `yarn test:scripts`.
  */
 
@@ -26,6 +26,7 @@ const FAKE_GH = `#!/bin/sh
 echo "$GH_TOKEN $*" >> "$CALLS"
 case "$*" in
   *"--method POST"*) exit 0 ;;
+  *"pr list"*) echo "$FAKE_PRS" ;;
   *orgs/*/members/*)
     [ "$GH_TOKEN" = org-token ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     case "$FAKE_MEMBER" in
@@ -65,14 +66,15 @@ const runScript = (env) => {
   }
 };
 
-const post = (...labels) =>
-  `github-token api --method POST repos/org/repo/issues/7/labels ${labels.map((l) => `-f labels[]=${l}`).join(' ')} --silent`;
+const postOn = (number, ...labels) =>
+  `github-token api --method POST repos/org/repo/issues/${number}/labels ${labels.map((l) => `-f labels[]=${l}`).join(' ')} --silent`;
+const post = (...labels) => postOn(7, ...labels);
 
 describe('label-outside-contributions script', () => {
   const cases = [
-    ['member pull request', 'pull_request_target', 'yes', ['filigran team']],
+    ['member pull request', 'pull_request', 'yes', ['filigran team']],
     ['member issue', 'issues', 'yes', ['filigran team']],
-    ['outside pull request', 'pull_request_target', 'no', ['community']],
+    ['outside pull request', 'pull_request', 'no', ['community']],
     ['outside issue', 'issues', 'no', ['community', 'needs triage']],
   ];
 
@@ -86,12 +88,43 @@ describe('label-outside-contributions script', () => {
 
   it('leaves an item that already carries an ownership label alone', () => {
     const { status, posts } = runScript({
-      EVENT_NAME: 'pull_request_target',
+      EVENT_NAME: 'pull_request',
       FAKE_MEMBER: 'no',
       FAKE_OWNED: '1',
     });
     assert.equal(status, 0);
     assert.deepEqual(posts, []);
+  });
+
+  it('labels on schedule the open pull requests without an ownership label, bots aside', () => {
+    const pr = (number, login, isBot, labels = []) => ({
+      number,
+      author: { login, is_bot: isBot },
+      labels: labels.map((name) => ({ name })),
+    });
+    const { status, posts } = runScript({
+      EVENT_NAME: 'schedule',
+      NUMBER: '',
+      LOGIN: '',
+      FAKE_MEMBER: 'no',
+      FAKE_PRS: JSON.stringify([
+        pr(7, 'forker', false),
+        pr(8, 'app/renovate', true),
+        pr(9, 'labelled', false, ['community']),
+        pr(10, 'other', false, ['javascript']),
+      ]),
+    });
+    assert.equal(status, 0);
+    assert.deepEqual(posts, [postOn(7, 'community'), postOn(10, 'community')]);
+  });
+
+  it('fails the scheduled run when a membership cannot be read', () => {
+    const { status } = runScript({
+      EVENT_NAME: 'schedule',
+      FAKE_MEMBER: 'error',
+      FAKE_PRS: JSON.stringify([{ number: 7, author: { login: 'someone', is_bot: false }, labels: [] }]),
+    });
+    assert.notEqual(status, 0);
   });
 
   it('labels nothing when the membership cannot be read', () => {
@@ -102,12 +135,14 @@ describe('label-outside-contributions script', () => {
 });
 
 describe('label-outside-contributions workflow', () => {
-  it('runs on the base repository token and skips bots', () => {
+  it('skips bots, and the pull requests of a fork, which the hourly run catches up', () => {
     assert.deepEqual(WORKFLOW.on, {
-      pull_request_target: { types: ['opened', 'reopened'] },
+      pull_request: { types: ['opened', 'reopened'] },
       issues: { types: ['opened'] },
+      schedule: [{ cron: '47 * * * *' }],
     });
     assert.match(JOB.if, /user\.type.* != 'Bot'$/);
+    assert.match(JOB.if, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   });
 
   it('holds only the two write permissions', () => {

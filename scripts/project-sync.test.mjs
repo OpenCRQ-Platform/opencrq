@@ -678,10 +678,11 @@ describe('project-sync workflow', () => {
   const workflow = parse(source);
   const job = workflow.jobs.sync;
 
-  it('reacts to every pull request, forks included, from the base branch workflow', () => {
-    assert.ok('pull_request_target' in workflow.on);
-    assert.ok(!('pull_request' in workflow.on));
-    assert.doesNotMatch(job.if, /head\.repo/);
+  it('reacts to the pull requests of this repository and leaves a fork to the reconciliation', () => {
+    assert.ok('pull_request' in workflow.on);
+    assert.ok(!('pull_request_target' in workflow.on));
+    assert.match(job.if, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+    assert.match(job.steps.at(-1).run, /pull_request\) target=\(--pr "\$REPO#\$NUMBER"\)/);
   });
 
   it('reconciles the whole board on a schedule', () => {
