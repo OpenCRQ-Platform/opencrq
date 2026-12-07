@@ -802,26 +802,120 @@ export const controlValidationRepository = defineRepository({
       ));
   },
 
-  /** The fresh results on one technique across the estate, by expectation type and family. */
-  findExpectationFleetTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string, since: Date | undefined) => {
+  /**
+   * How the estate fared with each expectation of one technique, counted as the CVE finding's controls
+   * tab counts it (`findTechniqueTestRecords`): every spoken result, of every security platform,
+   * whatever its age, held when its latest verdict held.
+   */
+  findExpectationEstateTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => {
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
-        securityPlatformType: views.assetEvidence.securityPlatformType,
-        // `resolveMeasuredResult`'s rule: any verdict but `applicable` held.
-        held: sql<number>`count(*) filter (where ${latestRun.state} <> 'applicable')`.mapWith(Number),
+        held: count(sql`case when ${latestRun.state} = 'dismissed' then 1 end`),
         total: count(),
+        securityPlatformTypes: sql<Array<string>>`coalesce(array_agg(distinct ${views.assetEvidence.securityPlatformType} order by ${views.assetEvidence.securityPlatformType}) filter (where ${views.assetEvidence.securityPlatformType} is not null), array[]::text[])`,
+        // The driver hands an aggregate back as a raw string, which the column's own mapper turns into a Date.
+        lastTestAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(
         eq(views.assetEvidence.mitreTechniqueId, mitreTechniqueId),
         isNotNull(views.assetEvidence.expectationType),
         latestRun.spoken,
-        measuredSince({ views }, since),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
-      .groupBy(views.assetEvidence.expectationType, views.assetEvidence.securityPlatformType);
+      .groupBy(views.assetEvidence.expectationType);
+  },
+
+  /** The assets of the estate still missing each expectation of one technique, which its unique finding lists. */
+  countAssetsMissingExpectations: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => db
+    .select({
+      expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+      assetCount: sql<number>`count(distinct ${views.assetEvidence.supportingAssetId})`.mapWith(Number),
+    })
+    .from(views.assetEvidence)
+    .where(and(
+      eq(views.assetEvidence.mitreTechniqueId, mitreTechniqueId),
+      isNotNull(views.assetEvidence.expectationType),
+      eq(views.assetEvidence.currentState, 'applicable'),
+      estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+    ))
+    .groupBy(views.assetEvidence.expectationType),
+
+  findTechniqueByExternalId: async ({ db, views }, externalId: string) => (await db
+    .select({ mitreTechniqueId: views.mitreTechniques.id, parentTechniqueId: views.mitreTechniques.parentTechniqueId })
+    .from(views.mitreTechniques)
+    .where(eq(views.mitreTechniques.externalId, externalId))
+    .limit(1)).at(0),
+
+  /**
+   * The estate's findings still missing one expectation of a technique, by security platform: how
+   * many, how many a test let through, and how many of those within the validity window from `since`.
+   */
+  findMissingExpectationPlatforms: async ({ db, views }, estate: ResolvedEstate, missing: {
+    mitreTechniqueId: string,
+    expectationType: ExpectationType,
+    since: Date | undefined,
+  }) => {
+    const latestRun = storedFindingVerdict({ views });
+    const gotThrough = sql`${latestRun.state} = 'applicable'`;
+    const fresh = measuredSince({ views }, missing.since) ?? sql`true`;
+    return db
+      .select({
+        securityPlatformType: views.assetEvidence.securityPlatformType,
+        findings: count(),
+        gotThrough: count(sql`case when ${gotThrough} then 1 end`),
+        freshGotThrough: count(sql`case when ${gotThrough} and ${fresh} then 1 end`),
+      })
+      .from(views.assetEvidence)
+      .where(and(
+        eq(views.assetEvidence.mitreTechniqueId, missing.mitreTechniqueId),
+        eq(views.assetEvidence.expectationType, missing.expectationType),
+        eq(views.assetEvidence.currentState, 'applicable'),
+        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+      ))
+      .groupBy(views.assetEvidence.securityPlatformType);
+  },
+
+  /**
+   * Beside each given finding, the expectation results its test left on its asset and technique, as
+   * `findTestExpectations` reads one finding's.
+   */
+  findTestExpectationsOf: async ({ db, views }, evidenceIds: Array<string>) => {
+    if (evidenceIds.length === 0) {
+      return [];
+    }
+    // A subquery rather than alias(), which only takes a table, not the secured view.
+    const own = db
+      .select({
+        id: views.assetEvidence.id,
+        supportingAssetId: views.assetEvidence.supportingAssetId,
+        mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
+        sourceInjectId: views.assetEvidence.sourceInjectId,
+        sourceScenarioId: views.assetEvidence.sourceScenarioId,
+      })
+      .from(views.assetEvidence)
+      .where(and(inUuids(views.assetEvidence.id, evidenceIds), isNotNull(views.assetEvidence.expectationType)))
+      .as('own_finding');
+    const latestRun = storedFindingVerdict({ views });
+    return db
+      .select({
+        findingId: own.id,
+        evidenceId: views.assetEvidence.id,
+        expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+        evaluatedAt: views.assetEvidence.evaluatedAt,
+        runVerdict: sql<EvidenceState | null>`${latestRun.state}`,
+        runAt: latestRun.observedAt,
+      })
+      .from(own)
+      .innerJoin(views.assetEvidence, and(
+        eq(views.assetEvidence.supportingAssetId, own.supportingAssetId),
+        eq(views.assetEvidence.mitreTechniqueId, own.mitreTechniqueId),
+        isNotNull(views.assetEvidence.expectationType),
+        sql`${views.assetEvidence.sourceInjectId} is not distinct from ${own.sourceInjectId}`,
+        or(isNotNull(own.sourceInjectId), sql`${views.assetEvidence.sourceScenarioId} is not distinct from ${own.sourceScenarioId}`),
+      ));
   },
 
   /** The other assets of the estate still missing the expectation, which its unique finding lists. */

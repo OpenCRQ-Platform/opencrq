@@ -2006,6 +2006,15 @@ export const findingScoreService = defineService(
     return { items: rows, total, page: params.page, limit: params.limit };
   },
 
+  listUniqueTechniqueEvents: async (
+    { repo, eventOrigin },
+    params: { externalId: string, expectationType: ExpectationType, mappedToOrganizationId: string | null, page: number, limit: number },
+  ) => {
+    requireTenantId(eventOrigin);
+    const { rows, total } = await repo.findUniqueTechniqueEventsPage({ ...params, offset: (params.page - 1) * params.limit });
+    return { items: rows, total, page: params.page, limit: params.limit };
+  },
+
   getUniqueCveFinding: async (
     { repo, eventOrigin },
     params: { cveId: string, mappedToOrganizationId: string | null },

@@ -3227,6 +3227,63 @@
       }
     },
     {
+      "path": "controlValidation.getTestExpectationResults",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "evidenceIds": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "evidenceIds"
+        ]
+      }
+    },
+    {
+      "path": "controlValidation.getUniqueTechniqueFindingReading",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "pattern": "^T\\d{4}(?:\\.\\d{3})?$"
+          },
+          "expectationType": {
+            "type": "string",
+            "enum": [
+              "detection",
+              "prevention"
+            ]
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "externalId",
+          "expectationType"
+        ]
+      }
+    },
+    {
       "path": "controlValidation.listControlValidationEvidence",
       "type": "query",
       "input": {
@@ -6587,6 +6644,55 @@
         "required": [
           "check",
           "kind"
+        ]
+      }
+    },
+    {
+      "path": "findingScore.listUniqueTechniqueEvents",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalId": {
+            "type": "string",
+            "pattern": "^T\\d{4}(?:\\.\\d{3})?$"
+          },
+          "expectationType": {
+            "type": "string",
+            "enum": [
+              "detection",
+              "prevention"
+            ]
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "externalId",
+          "expectationType"
         ]
       }
     },

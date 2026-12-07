@@ -1,7 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FixGainTotal } from '../finding-detail/misconfiguration-reading-utils';
-import type { FindingHistoryEntry } from '../supporting-assets/components/finding-history';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type UniqueMisconfigurationFinding = RouterOutputs['findingScore']['getUniqueMisconfigurationFinding'];
@@ -36,30 +35,3 @@ export const fixLeversTotalOf = (rows: ReadonlyArray<Pick<MisconfigurationFixLev
 /** How many failing assets the row's lever fixes, as its run counted them, else the affected assets of its owner. */
 export const failingAssetsOf = (row: Pick<MisconfigurationFixLeverRow, 'lever' | 'affectedAssets'>): number =>
   (row.lever.state === 'amount' || row.lever.state === 'zero' ? row.lever.failingAssets : row.affectedAssets);
-
-/** An event as the finding history reads it, with the change of the same finding it followed. */
-export const historyEntriesOf = (event: UniqueMisconfigurationEvent): { entry: FindingHistoryEntry, previous: FindingHistoryEntry | null } => ({
-  entry: {
-    id: event.id,
-    stateChangedAt: event.stateChangedAt,
-    observedAt: event.observedAt,
-    state: event.state,
-    reason: event.reason,
-    dismissalType: event.dismissalType,
-    dismissalReasonCode: event.dismissalReasonCode,
-    changedByUserId: event.changedByUserId,
-    changedByUserName: event.changedByUserName,
-    origin: event.origin,
-  },
-  previous: event.previous === null
-    ? null
-    : {
-      id: `${event.id}:previous`,
-      stateChangedAt: event.previous.stateChangedAt,
-      state: event.previous.state,
-      reason: null,
-      changedByUserId: null,
-      changedByUserName: null,
-      origin: event.previous.origin,
-    },
-});

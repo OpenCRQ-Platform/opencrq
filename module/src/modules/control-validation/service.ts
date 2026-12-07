@@ -11,7 +11,7 @@ import type {
   ValidationEvidenceRow,
 } from './engine';
 import type { ProtectingControl } from './asset-protection';
-import type { ExpectationFindingReading } from './expectation-finding';
+import type { ExpectationFindingReading, TestExpectationResults, UniqueTechniqueFindingReading } from './expectation-finding';
 import type { ProvenPostureCounts } from './proven-posture-history';
 import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, FleetNarrowing, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
 import type { controlProvenPostureHistory } from './schema';
@@ -48,7 +48,7 @@ import { threatAnalysesService } from '../threat-analyses/service';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { deriveAssetProtection } from './asset-protection';
-import { readExpectationFinding } from './expectation-finding';
+import { readExpectationFinding, readTestExpectationResults, readUniqueTechniqueFinding } from './expectation-finding';
 import { EXPECTATION_TYPE_TO_FUNCTION, PROVEN_POSTURE_HISTORY_RETENTION_DAYS } from './constants';
 import { deriveControlValidation } from './engine';
 import {
@@ -996,7 +996,7 @@ export const controlValidationService = defineService(
       : [finding.mitreTechniqueId, finding.parentTechniqueId];
     const [expectations, fleet, otherAffectedAssetCount, coverage, platformControls] = await Promise.all([
       repo.findTestExpectations(finding),
-      repo.findExpectationFleetTallies(estate, finding.mitreTechniqueId, freshSince(policy, now)),
+      repo.findExpectationEstateTallies(estate, finding.mitreTechniqueId),
       repo.countOtherAssetsMissingExpectation(estate, finding),
       repo.findEdgesForTechniques(techniqueIds),
       repo.findControlsByPlatformType(),
@@ -1015,5 +1015,59 @@ export const controlValidationService = defineService(
       },
       { policy, now },
     );
+  },
+
+  /**
+   * A unique technique finding's expectations across the scope's estate, prevention and detection,
+   * each read as `getExpectationFindingReading` reads the estate, and what its missing findings do to
+   * the controls their security platforms implement. None for a technique the catalogue does not know.
+   */
+  getUniqueTechniqueFindingReading: async (
+    { repo, deps, eventOrigin },
+    params: { externalId: string, expectationType: ExpectationType, organizationId?: string | null },
+  ): Promise<UniqueTechniqueFindingReading | null> => {
+    requireTenantId(eventOrigin);
+    const technique = await repo.findTechniqueByExternalId(params.externalId);
+    if (technique === undefined) {
+      return null;
+    }
+    const [estate, settings] = await Promise.all([
+      resolveScopeEstate(deps, params.organizationId),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
+    const since = freshSince({ measuredValidityDays: settings.measuredValidityDays }, new Date());
+    const techniqueIds = technique.parentTechniqueId === null
+      ? [technique.mitreTechniqueId]
+      : [technique.mitreTechniqueId, technique.parentTechniqueId];
+    const [tallies, missingAssets, platforms, coverage, platformControls] = await Promise.all([
+      repo.findExpectationEstateTallies(estate, technique.mitreTechniqueId),
+      repo.countAssetsMissingExpectations(estate, technique.mitreTechniqueId),
+      repo.findMissingExpectationPlatforms(estate, { ...technique, expectationType: params.expectationType, since }),
+      repo.findEdgesForTechniques(techniqueIds),
+      repo.findControlsByPlatformType(),
+    ]);
+    const missingPlatformTypes = new Set(platforms.map((platform) => platform.securityPlatformType));
+    const ownPlatformControls = platformControls.filter((pair) => missingPlatformTypes.has(pair.platformTypeKey));
+    const capabilities = await repo.findCapabilities([...new Set(ownPlatformControls.map((pair) => pair.capabilityId))]);
+    return readUniqueTechniqueFinding({
+      technique,
+      expectationType: params.expectationType,
+      tallies,
+      missingAssets,
+      platforms,
+      edges: resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides),
+      platformControls: ownPlatformControls,
+      capabilities,
+    });
+  },
+
+  /**
+   * Each given technique expectation finding's result on its asset for prevention and detection: its
+   * own for its own expectation, and for the other the worst its test left there (one result that
+   * got through outweighs another that held). A finding of another kind is left out.
+   */
+  getTestExpectationResults: async ({ repo, eventOrigin }, evidenceIds: Array<string>): Promise<Array<TestExpectationResults>> => {
+    requireTenantId(eventOrigin);
+    return readTestExpectationResults(await repo.findTestExpectationsOf(evidenceIds));
   },
 });

@@ -13,7 +13,7 @@ import {
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
-import { pagedInput, pagedOutput } from '../pagination';
+import { MAX_PAGE_LIMIT, pagedInput, pagedOutput } from '../pagination';
 import { withNotFoundOn } from '../structured-error-conflict';
 
 // Closed vocabularies are restated here: the select-schema helper widens union text columns back
@@ -132,6 +132,13 @@ const TechniqueCoverageReadingSchema = techniqueTestReadingSchema({
 
 const MEASURED_VERDICTS = ['got_through', 'held'] as const;
 
+const ExpectationControlSchema = z.object({
+  capabilityId: z.uuid(),
+  externalId: z.string(),
+  name: z.string(),
+  effect: z.enum(EXPECTATION_EFFECTS),
+});
+
 const ExpectationFindingReadingSchema = z.object({
   // bounded-by: one row per expectation type and security platform family a test ran on the technique
   expectations: z.array(z.object({
@@ -143,16 +150,50 @@ const ExpectationFindingReadingSchema = z.object({
     estate: z.object({ held: z.number().int(), total: z.number().int() }).nullable(),
   })),
   // bounded-by: the controls one security platform family implements
-  controls: z.array(z.object({
-    capabilityId: z.uuid(),
-    externalId: z.string(),
-    name: z.string(),
-    effect: z.enum(EXPECTATION_EFFECTS),
-  })),
+  controls: z.array(ExpectationControlSchema),
   otherAffectedAssetCount: z.number().int(),
 });
 
+const UniqueTechniqueFindingReadingSchema = z.object({
+  // bounded-by: EXPECTATION_TYPE_VALUES, one row each
+  expectations: z.array(z.object({
+    expectationType: z.enum(EXPECTATION_TYPE_VALUES),
+    current: z.boolean(),
+    estate: z.object({ held: z.number().int(), total: z.number().int() }).nullable(),
+    missingAssetCount: z.number().int(),
+    // bounded-by: the security platform families that ran the expectation on the technique
+    securityPlatformTypes: z.array(z.string()),
+    lastTestAt: z.date().nullable(),
+  })),
+  // bounded-by: the controls the security platform families of the missing findings implement
+  controls: z.array(ExpectationControlSchema.extend({
+    // bounded-by: the security platform families of the missing findings
+    securityPlatformTypes: z.array(z.string()),
+  })),
+});
+
 export const controlValidationRouter = (procedure: TenantProcedure) => router({
+  getUniqueTechniqueFindingReading: procedure
+    .input(z.object({
+      externalId: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN),
+      expectationType: z.enum(EXPECTATION_TYPE_VALUES),
+      organizationId: z.uuid().nullish(),
+    }))
+    .output(UniqueTechniqueFindingReadingSchema.nullable())
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, () =>
+      services.withOrigin(origin).controlValidation.getUniqueTechniqueFindingReading(input))),
+
+  // bounded-by: the input's findings, one page of a findings table, one row each
+  getTestExpectationResults: procedure
+    .input(z.object({ evidenceIds: z.array(z.uuid()).max(MAX_PAGE_LIMIT) }))
+    .output(z.array(z.object({
+      evidenceId: z.uuid(),
+      prevention: z.enum(MEASURED_VERDICTS).nullable(),
+      detection: z.enum(MEASURED_VERDICTS).nullable(),
+    })))
+    .query(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).controlValidation.getTestExpectationResults(input.evidenceIds)),
+
   getExpectationFindingReading: procedure
     .input(z.object({ evidenceId: z.uuid(), organizationId: z.uuid().nullish() }))
     .output(ExpectationFindingReadingSchema.nullable())

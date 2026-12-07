@@ -482,13 +482,13 @@ const UniqueMisconfigurationAssetSchema = z.object({
   thirdParty: z.object({ id: z.uuid(), name: z.string() }).nullable(),
 });
 
-const UniqueMisconfigurationEventSchema = z.object({
+/** A state change of one member of a unique finding, with the change of the same finding it followed. */
+const UniqueFindingMemberEventSchema = z.object({
   id: z.uuid(),
   evidenceId: z.uuid(),
   supportingAssetId: z.uuid(),
   assetName: z.string().nullable(),
   assetDerivedName: z.string().nullable(),
-  port: z.number().int().nullable(),
   stateChangedAt: z.date(),
   observedAt: z.date().nullable(),
   state: z.enum(EVIDENCE_STATE_VALUES),
@@ -504,6 +504,10 @@ const UniqueMisconfigurationEventSchema = z.object({
     stateChangedAt: z.date(),
   }).nullable(),
 });
+
+const UniqueMisconfigurationEventSchema = UniqueFindingMemberEventSchema.extend({ port: z.number().int().nullable() });
+
+const UniqueTechniqueEventSchema = UniqueFindingMemberEventSchema.extend({ securityPlatformType: z.string().nullable() });
 
 const uniqueMisconfigurationInput = estateInput.extend({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
@@ -759,6 +763,25 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       return svc.findingScore.listUniqueMisconfigurationEvents({
         check: input.check,
         kind: input.kind,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+        page: input.page,
+        limit: input.limit,
+      });
+    }),
+
+  listUniqueTechniqueEvents: procedure
+    .input(estateInput.extend({
+      externalId: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN),
+      expectationType: z.enum(EXPECTATION_TYPE_VALUES),
+      page: z.number().int().min(1).default(1),
+      limit: z.number().int().min(1).max(100).default(100),
+    }))
+    .output(pagedOutput(UniqueTechniqueEventSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.listUniqueTechniqueEvents({
+        externalId: input.externalId,
+        expectationType: input.expectationType,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         page: input.page,
         limit: input.limit,
