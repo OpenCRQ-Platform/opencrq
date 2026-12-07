@@ -87,6 +87,17 @@ const renderDossier = (answers: Record<string, unknown>) => {
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
       'crqIndicators.getFixAssetGains': [gainRow('a', 310_000), gainRow('b', 85_000)],
+      'findingScore.getUniqueMisconfigurationFinding': {
+        check: 'tls-pqc',
+        kind: 'no_hybrid_key_exchange',
+        affectedAssetCount: 6,
+        thirdPartyAssetCount: 2,
+        ports: [443],
+        sources: ['openaev'],
+        firstSeenAt: null,
+        lastSeenAt: null,
+        latestEvidenceId: EVIDENCE_ID,
+      },
       ...answers,
     },
   });
@@ -114,6 +125,14 @@ describe('MisconfigurationFindingDossier', () => {
     expect(await screen.findByText(/^.\$395K per year$/)).toBeTruthy();
     expect(hrefOf('Fix gain, 2 scenarios')).toBe(`/${TENANT_ID}/findings/${EVIDENCE_ID}/overview#fix-gains`);
     expect(screen.getByText('1 source')).toBeTruthy();
+  });
+
+  it('should count the other assets carrying the same misconfiguration and open its unique finding', async () => {
+    renderDossier({});
+
+    expect(await screen.findByText('other impacted assets')).toBeTruthy();
+    expect(screen.getByText('5')).toBeTruthy();
+    expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange/overview`);
   });
 
   it('should say a misconfiguration no rule attaches counts against nothing, with no link', async () => {

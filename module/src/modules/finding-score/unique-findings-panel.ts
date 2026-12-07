@@ -20,13 +20,15 @@ export interface UniqueFindingsBaselines {
 }
 
 /**
- * The findings panel recounted per unique finding. Technique groups count in `uniqueFindings` only:
- * they carry no score and no journal, so every band, "new" and trend figure is about CVE groups.
+ * The findings panel recounted per unique finding. Technique and misconfiguration groups count in
+ * `uniqueFindings` only: they carry no score and no journal, so every band, "new" and trend figure
+ * is about CVE groups.
  */
 export interface UniqueFindingsPanelCounts {
   windowStart: Date,
   uniqueFindings: number,
   techniqueGroups: number,
+  misconfigurationGroups: number,
   newInWindow: number,
   bands: Array<UniqueFindingsBandCount>,
   /** Null while the estate's journal does not reach back to the window's start. */
@@ -40,7 +42,7 @@ interface BandRow {
 }
 
 export interface UniqueFindingsPanelRows {
-  current: Array<BandRow & { techniqueGroups: number }>,
+  current: Array<BandRow & { techniqueGroups: number, misconfigurationGroups: number }>,
   atWindowStart: Array<BandRow>,
   journalStartsAt: Date | null,
 }
@@ -62,6 +64,7 @@ export const foldUniqueFindingsPanel = (
     windowStart: window.windowStart,
     uniqueFindings: sum(rows.current, (row) => row.total),
     techniqueGroups: rows.current.reduce((total, row) => total + row.techniqueGroups, 0),
+    misconfigurationGroups: rows.current.reduce((total, row) => total + row.misconfigurationGroups, 0),
     newInWindow: sum(rows.current, (row) => row.newInWindow),
     bands: SEVERITY_BANDS.map((band) => {
       const row = current.find((candidate) => candidate.band === band);

@@ -8,7 +8,7 @@ import { Trans } from '@lingui/react/macro';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
 import { UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS, uniqueFindingsListSearchSchema } from '../../../../../features/findings-home/unique-findings-list-search';
-import { FindingsListShell, FindingSourceSelect, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
+import { FindingsListShell, FindingSourceSelect, FindingTypeFilter, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
 import { useTRPC } from '../../../../../lib';
 import { useCounterparts, XtmRowMarks } from '../../../../../features/xtm/xtm-counterparts';
@@ -63,6 +63,7 @@ const UniqueFindingsList = () => {
       limit: pageSize,
       source: resolvedSource === 'all' ? null : resolvedSource,
       search: search === '' ? null : search,
+      type: filters.type === 'all' ? null : filters.type,
       organizationId: organizationId ?? null,
       sortBy,
       sortDesc,
@@ -72,7 +73,7 @@ const UniqueFindingsList = () => {
 
   const rows = (data?.items ?? []).map((group) => toUniqueFindingTableRow(group));
   // The same vulnerabilities in OpenCTI and OpenAEV, by CVE id: one batched lookup per page, nothing while not connected.
-  const counterparts = useCounterparts('VULNERABILITY', rows.filter((row) => !row.isTechnique).map((row) => row.name));
+  const counterparts = useCounterparts('VULNERABILITY', rows.filter((row) => row.kind === 'cve').map((row) => row.name));
 
   return (
     <FindingsListShell view="unique">
@@ -81,7 +82,7 @@ const UniqueFindingsList = () => {
         total={data?.total ?? 0}
         columns={uniqueFindingsTableColumns((row) => (
           <XtmRowMarks counterparts={counterparts.filter((c) => c.key === row.name.toUpperCase())} />
-        ))}
+        ), { withType: true })}
         isLoading={isLoading}
         isPlaceholderData={isPlaceholderData}
         isFetching={isFetching}
@@ -105,6 +106,13 @@ const UniqueFindingsList = () => {
               maxLength={FINDINGS_SEARCH_MAX_LENGTH}
               className="w-80"
             />
+            <FindingTypeFilter
+              value={filters.type}
+              onChange={(type) => {
+                setFilters({ type });
+                setPage(1);
+              }}
+            />
             <FindingSourceSelect
               value={resolvedSource}
               sourceCounts={sourceCounts}
@@ -116,8 +124,16 @@ const UniqueFindingsList = () => {
           </div>
         )}
         onClickRow={(row) => {
-          const { isTechnique, name, expectationType, vulnerabilityToken } = row.original;
-          if (isTechnique && expectationType !== null) {
+          const { kind, name, expectationType, misconfigurationCheck, misconfigurationKind, vulnerabilityToken } = row.original;
+          if (misconfigurationCheck !== null && misconfigurationKind !== null) {
+            void navigate({
+              from: '/$tenantId/{-$organizationId}/findings/unique',
+              to: '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview',
+              params: { check: misconfigurationCheck, kind: misconfigurationKind },
+            });
+            return;
+          }
+          if (kind === 'technique' && expectationType !== null) {
             void navigate({
               from: '/$tenantId/{-$organizationId}/findings/unique',
               to: '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview',
@@ -125,7 +141,7 @@ const UniqueFindingsList = () => {
             });
             return;
           }
-          if (!isTechnique) {
+          if (kind === 'cve') {
             void navigate({
               from: '/$tenantId/{-$organizationId}/findings/unique',
               to: '/$tenantId/{-$organizationId}/findings/cve/$cveId',
@@ -154,8 +170,8 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
       stripSearchParams(UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS),
       // A tab carries the flat list's whole search over: its state and vulnerability mean nothing here.
       ({ search, next }) => {
-        const { search: text, source } = next(search);
-        return { search: text, source };
+        const { search: text, source, type } = next(search);
+        return { search: text, source, type };
       },
     ],
   },

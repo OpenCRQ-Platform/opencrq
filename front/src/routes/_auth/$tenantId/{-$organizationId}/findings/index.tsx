@@ -1,5 +1,4 @@
-import type { FindingType } from '@app/module/client';
-import { FINDING_TYPE_VALUES, FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
+import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import { Button, Chip, Text } from '@filigran/design-system';
 import { createFileRoute, Link, stripSearchParams, useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -10,7 +9,6 @@ import { Trans } from '@lingui/react/macro';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../components/ui/select';
 import { dismissedStateFilterLabel } from '../../../../../features/finding-detail';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
-import { FilterPill, FilterPillItem } from '../../../../../components/ui/filter-pill';
 import { ListEmptyCard } from '../../../../../components/ui/list-empty-card';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { FINDINGS_LIST_SEARCH_DEFAULTS, findingsListSearchSchema } from '../../../../../features/findings-home/findings-list-search';
@@ -18,6 +16,7 @@ import {
   FindingsListShell,
   FindingSourceSelect,
   findingsTableColumns,
+  FindingTypeFilter,
   parseVulnerabilityToken,
   toFindingSort,
   toFindingTableRow,
@@ -57,15 +56,6 @@ const NoFindingInStateEmptyState = ({ searched }: { searched: boolean }): ReactE
     <p>{searched ? <Trans>No finding matches this search.</Trans> : <Trans>No finding stands in this state.</Trans>}</p>
   </div>
 );
-
-const findingTypeLabel = (type: FindingType): string => {
-  switch (type) {
-    case 'vulnerability': return t`Vulnerability`;
-    case 'technique': return t`Control Response`;
-    case 'misconfiguration': return t`Misconfiguration`;
-    default: return type satisfies never;
-  }
-};
 
 const FindingsPage = () => {
   const trpc = useTRPC();
@@ -178,20 +168,13 @@ const FindingsPage = () => {
                 <SelectItem value="all"><Trans>All states</Trans></SelectItem>
               </SelectContent>
             </Select>
-            <FilterPill label={t`Type`} valueLabel={filters.type === 'all' ? undefined : findingTypeLabel(filters.type)}>
-              {(['all', ...FINDING_TYPE_VALUES] as const).map((type) => (
-                <FilterPillItem
-                  key={type}
-                  selected={filters.type === type}
-                  onSelect={() => {
-                    setFilters({ type });
-                    setPage(1);
-                  }}
-                >
-                  {type === 'all' ? <Trans>All types</Trans> : findingTypeLabel(type)}
-                </FilterPillItem>
-              ))}
-            </FilterPill>
+            <FindingTypeFilter
+              value={filters.type}
+              onChange={(type) => {
+                setFilters({ type });
+                setPage(1);
+              }}
+            />
             <FindingSourceSelect
               value={resolvedSource}
               sourceCounts={sourceCounts}

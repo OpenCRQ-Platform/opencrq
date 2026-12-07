@@ -1,17 +1,21 @@
-import type { ExpectationType, SeverityBand } from '@app/module/client';
+import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
 import { roundPercentPoints } from '@app/utils/decimals';
 import { daysSince } from '../../utils';
 import { formatVulnerabilityToken, vulnerabilityFilterOf } from './vulnerability-filter-utils';
 
+export type UniqueFindingKind = 'cve' | 'technique' | 'misconfiguration';
+
 export interface UniqueFindingTableRow {
   id: string,
-  /** The CVE id, or the technique's ATT&CK id. */
+  /** The CVE id, the technique's ATT&CK id, or the misconfiguration's kind. */
   name: string,
-  /** The CVE title, or the technique's name. */
+  /** The CVE title, the technique's name, or the check that found the misconfiguration. */
   detail: string | null,
-  isTechnique: boolean,
+  kind: UniqueFindingKind,
   expectationType: ExpectationType | null,
-  /** Null on a technique group, whose findings carry no score, and on a CVE group pending a vector. */
+  misconfigurationCheck: MisconfigurationCheck | null,
+  misconfigurationKind: MisconfigurationKind | null,
+  /** Null on a technique or misconfiguration group, whose findings carry no score, and on a CVE group pending a vector. */
   score: number | null,
   band: SeverityBand | null,
   worstScore: number | null,
@@ -20,7 +24,7 @@ export interface UniqueFindingTableRow {
   /** An NVD pass read the CVE and found no usable record: the vector the group waits on will not come from NVD. */
   nvdRecordMissing: boolean,
   affectedAssetCount: number,
-  /** Null on a technique group, which no catalogue lists. */
+  /** Null on a technique or misconfiguration group, which no catalogue lists. */
   knownExploited: boolean | null,
   epssPercent: number | null,
   sources: Array<string>,
@@ -37,6 +41,8 @@ export interface UniqueFindingTableSource {
   mitreTechniqueExternalId: string | null,
   mitreTechniqueName: string | null,
   expectationType: ExpectationType | null,
+  misconfigurationCheck: MisconfigurationCheck | null,
+  misconfigurationKind: MisconfigurationKind | null,
   score: number | null,
   band: SeverityBand | null,
   worstScore: number | null,
@@ -50,14 +56,31 @@ export interface UniqueFindingTableSource {
   firstSeenAt: string | Date | null,
 }
 
+const kindOf = (group: UniqueFindingTableSource): UniqueFindingKind => {
+  if (group.cveId !== null) {
+    return 'cve';
+  }
+  return group.misconfigurationKind === null ? 'technique' : 'misconfiguration';
+};
+
+const nameOf = (group: UniqueFindingTableSource, kind: UniqueFindingKind): { name: string, detail: string | null } => {
+  switch (kind) {
+    case 'cve': return { name: group.cveId ?? '', detail: group.cveTitle };
+    case 'technique': return { name: group.mitreTechniqueExternalId ?? '', detail: group.mitreTechniqueName };
+    case 'misconfiguration': return { name: group.misconfigurationKind ?? '', detail: group.misconfigurationCheck };
+  }
+};
+
 export const toUniqueFindingTableRow = (group: UniqueFindingTableSource, now: Date = new Date()): UniqueFindingTableRow => {
   const filter = vulnerabilityFilterOf(group);
+  const kind = kindOf(group);
   return {
     id: group.key,
-    name: group.cveId ?? group.mitreTechniqueExternalId ?? '',
-    detail: group.cveId === null ? group.mitreTechniqueName : group.cveTitle,
-    isTechnique: group.cveId === null,
+    ...nameOf(group, kind),
+    kind,
     expectationType: group.expectationType,
+    misconfigurationCheck: group.misconfigurationCheck,
+    misconfigurationKind: group.misconfigurationKind,
     score: group.score,
     band: group.band,
     worstScore: group.worstScore,

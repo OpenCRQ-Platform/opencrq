@@ -204,7 +204,9 @@ export const UniqueFindingsKpiPanel: FunctionComponent<UniqueFindingsKpiPanelPro
   const previousCveGroups = formatNumber(uniqueCounts.baselines?.cveGroupsBefore ?? 0, locale);
   const previousNew = formatNumber(uniqueCounts.baselines?.newInPreviousWindow ?? 0, locale);
   const techniques = formatNumber(uniqueCounts.techniqueGroups, locale);
-  const uniqueTooltip = trends.cveGroups === null && uniqueCounts.techniqueGroups === 0 && !isCountAbbreviated(uniqueCounts.uniqueFindings)
+  const misconfigurations = formatNumber(uniqueCounts.misconfigurationGroups, locale);
+  const uniqueTooltip = trends.cveGroups === null && uniqueCounts.techniqueGroups === 0 && uniqueCounts.misconfigurationGroups === 0
+    && !isCountAbbreviated(uniqueCounts.uniqueFindings)
     ? null
     : (
       <>
@@ -215,6 +217,9 @@ export const UniqueFindingsKpiPanel: FunctionComponent<UniqueFindingsKpiPanelPro
         )}
         {uniqueCounts.techniqueGroups === 0 ? null : (
           <div className="text-default-secondary"><Trans>Of which {techniques} techniques, with no score and no history.</Trans></div>
+        )}
+        {uniqueCounts.misconfigurationGroups === 0 ? null : (
+          <div className="text-default-secondary"><Trans>Of which {misconfigurations} misconfigurations, with no score and in no severity band.</Trans></div>
         )}
         <ExactCountLine count={uniqueCounts.uniqueFindings} />
       </>

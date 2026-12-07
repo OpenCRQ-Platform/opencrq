@@ -1,4 +1,4 @@
-import { EXPECTATION_TYPE_VALUES, SEVERITY_BANDS } from '@app/module';
+import { EXPECTATION_TYPE_VALUES, MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_KIND_VALUES, SEVERITY_BANDS } from '@app/module';
 import { z } from 'zod';
 
 export const UniqueFindingRowSchema = z.object({
@@ -10,6 +10,8 @@ export const UniqueFindingRowSchema = z.object({
   mitreTechniqueExternalId: z.string().nullable(),
   mitreTechniqueName: z.string().nullable(),
   expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable(),
+  misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+  misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   score: z.number().int().nullable(),
   band: z.enum(SEVERITY_BANDS).nullable(),
   worstScore: z.number().int().nullable(),

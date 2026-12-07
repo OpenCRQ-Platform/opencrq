@@ -322,6 +322,25 @@ const FixAssetScenarioGainSchema = z.object({
   olderThanHeadline: z.boolean(),
 });
 
+const MisconfigurationFixLeverSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  organizationId: z.uuid(),
+  aleMean: z.number().nullable(),
+  controlName: z.string().nullable(),
+  thirdParty: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  affectedAssets: z.number().int(),
+  lever: z.discriminatedUnion('state', [
+    ...FailingFixLeverSchema.options,
+    z.object({ state: z.literal('not-measured') }),
+    z.object({ state: z.literal('no-rule') }),
+  ]),
+  computedAt: z.date().nullable(),
+  olderThanHeadline: z.boolean(),
+});
+
+const FIX_ASSETS_GAINS_MAX_ASSETS = 100;
+
 const ThirdPartyPostQuantumSchema = z.object({
   endpoints: z.array(z.object({
     id: z.uuid(),
@@ -708,6 +727,29 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.array(FixAssetScenarioGainSchema))
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),
+  // bounded-by: one page of assets, and the harvest scenarios whose data they carry
+  getFixAssetsGains: procedure
+    .input(z.object({
+      supportingAssetIds: z.array(z.uuid()).max(FIX_ASSETS_GAINS_MAX_ASSETS),
+      checkName: z.enum(OPENAEV_CHECK_NAMES),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+    }))
+    .output(z.array(z.object({ supportingAssetId: z.uuid(), scenarios: z.array(FixAssetScenarioGainSchema) })))
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getFixAssetsGains(input)),
+  // bounded-by: the assets one misconfiguration kind was found on, and the harvest scenarios whose data they carry
+  getMisconfigurationFixLevers: procedure
+    .input(estateInput.extend({ checkName: z.enum(OPENAEV_CHECK_NAMES), kind: z.enum(MISCONFIGURATION_KIND_VALUES) }))
+    .output(z.array(MisconfigurationFixLeverSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const supportingAssetIds = await svc.findingScore.getUniqueMisconfigurationAssetIds({
+        check: input.checkName,
+        kind: input.kind,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+      });
+      return svc.crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, checkName: input.checkName, kind: input.kind });
+    }),
   // bounded-by: the endpoints users pick for one third party, and the harvest scenarios whose data they carry
   getThirdPartyPostQuantum: procedure
     .input(z.object({ thirdPartyId: z.uuid() }))
