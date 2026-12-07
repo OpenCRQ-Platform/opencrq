@@ -119,20 +119,30 @@ describe('ThirdPartyEndpointsTab', () => {
     expect(await screen.findByText(/The 2 endpoints your clearance hides stay as they are\./)).toBeTruthy();
   });
 
-  it('should link a tested endpoint to its OpenAEV asset and to the dated test behind its verdict, each in a new tab', async () => {
+  it('should link a tested endpoint to its OpenAEV asset and, by its date, to the test behind its verdict, each in a new tab', async () => {
     renderTab();
     const testedOn = formatDate(checkedAt);
 
     const row = within(await rowOf('Ingestion API'));
     const asset = await row.findByRole('link', { name: /Asset/ });
-    const test = row.getByRole('link', { name: new RegExp(`Test of ${testedOn}`) });
+    const test = row.getByRole('link', { name: testedOn });
 
     expect(asset.getAttribute('href')).toBe(`${OPENAEV_URL}/${OPENAEV_TENANT}/admin/assets/endpoints/asset-1`);
     expect(test.getAttribute('href')).toBe(`${OPENAEV_URL}/${OPENAEV_TENANT}/admin/simulations/simulation-1/injects/inject-1/findings`);
     for (const link of [asset, test]) {
       expect(link.getAttribute('target')).toBe('_blank');
-      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.getAttribute('rel')).toBe('noreferrer noopener');
     }
+  });
+
+  it('should give the verdict and its date a column each', async () => {
+    renderTab();
+
+    const cells = (await rowOf('Ingestion API')).querySelectorAll('td');
+    const headers = [...screen.getAllByRole('columnheader')].map((header) => header.textContent);
+
+    expect(cells[headers.indexOf('TLS check')].textContent).toBe('Failed');
+    expect(cells[headers.indexOf('Checked on')].textContent).toBe(formatDate(checkedAt));
   });
 
   it('should give an untested endpoint its asset link only', async () => {
@@ -150,7 +160,7 @@ describe('ThirdPartyEndpointsTab', () => {
 
     const row = within(await rowOf('Ingestion API'));
     fireEvent.click(await row.findByRole('link', { name: /Asset/ }));
-    fireEvent.click(row.getByRole('link', { name: /Test of/ }));
+    fireEvent.click(row.getByRole('link', { name: formatDate(checkedAt) }));
 
     expect(navigate).not.toHaveBeenCalled();
   });
