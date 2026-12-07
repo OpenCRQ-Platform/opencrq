@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MisconfigurationFixLeverRow, UniqueMisconfigurationEvent } from './unique-misconfiguration-finding-utils';
-import { failingAssetsOf, fixLeversTotalOf, historyEntriesOf } from './unique-misconfiguration-finding-utils';
+import type { MisconfigurationFixLeverRow } from './unique-misconfiguration-finding-utils';
+import { failingAssetsOf, fixLeversTotalOf } from './unique-misconfiguration-finding-utils';
 
 const amount = (mean: number, failingAssets = 2): MisconfigurationFixLeverRow['lever'] => ({ state: 'amount', failingAssets, mean, p10: null, p90: null });
 
@@ -25,37 +25,5 @@ describe('failingAssetsOf', () => {
   it('should read the failing assets the run priced, else the affected assets of the row', () => {
     expect(failingAssetsOf({ lever: amount(10, 6), affectedAssets: 4 })).toBe(6);
     expect(failingAssetsOf({ lever: { state: 'not-measured' }, affectedAssets: 4 })).toBe(4);
-  });
-});
-
-describe('historyEntriesOf', () => {
-  const event: UniqueMisconfigurationEvent = {
-    id: 'e2',
-    evidenceId: 'f1',
-    supportingAssetId: 'a1',
-    assetName: 'Gateway',
-    assetDerivedName: null,
-    port: 443,
-    stateChangedAt: '2026-12-01T10:00:00Z',
-    observedAt: null,
-    state: 'dismissed',
-    reason: 'accepted',
-    dismissalType: null,
-    dismissalReasonCode: null,
-    changedByUserId: null,
-    changedByUserName: null,
-    origin: 'not_exposed',
-    previous: { state: 'applicable', origin: 'exposed', stateChangedAt: '2026-11-01T10:00:00Z' },
-  };
-
-  it('should read an event and the change it followed as two history rows of one finding', () => {
-    const { entry, previous } = historyEntriesOf(event);
-
-    expect(entry).toMatchObject({ id: 'e2', state: 'dismissed', origin: 'not_exposed', reason: 'accepted' });
-    expect(previous).toMatchObject({ state: 'applicable', origin: 'exposed' });
-  });
-
-  it('should read the first report of a finding with nothing before it', () => {
-    expect(historyEntriesOf({ ...event, previous: null }).previous).toBeNull();
   });
 });

@@ -79,7 +79,7 @@ const READING: UniqueTechniqueFindingReading = {
       estate: { held: 8, total: 12 },
       missingAssetCount: 4,
       securityPlatformTypes: ['EDR'],
-      lastTestAt: new Date('2026-12-06T10:00:00Z'),
+      lastTestAt: '2026-12-06T10:00:00Z',
     },
     {
       expectationType: 'detection',
@@ -87,7 +87,7 @@ const READING: UniqueTechniqueFindingReading = {
       estate: { held: 11, total: 12 },
       missingAssetCount: 1,
       securityPlatformTypes: ['EDR', 'SIEM'],
-      lastTestAt: new Date('2026-12-06T10:00:00Z'),
+      lastTestAt: '2026-12-06T10:00:00Z',
     },
   ],
   controls: [{
@@ -111,19 +111,19 @@ describe('UniqueTechniqueOverview', () => {
     renderOverview();
 
     const [, prevention, detection] = screen.getAllByRole('row');
-    expect(within(prevention!).getByText('This finding')).toBeTruthy();
-    expect(within(prevention!).getByText('Prevented 8/12')).toBeTruthy();
-    expect(within(prevention!).getByText('4 not prevented')).toBeTruthy();
-    expect(within(detection!).getByText('Detected 11/12')).toBeTruthy();
-    expect(within(detection!).getByText('2 platforms')).toBeTruthy();
+    expect(within(prevention).getByText('This finding')).toBeTruthy();
+    expect(within(prevention).getByText('Prevented 8/12')).toBeTruthy();
+    expect(within(prevention).getByText('4 not prevented')).toBeTruthy();
+    expect(within(detection).getByText('Detected 11/12')).toBeTruthy();
+    expect(within(detection).getByText('2 platforms')).toBeTruthy();
   });
 
   it('should open the other expectation\'s unique finding from its row, and leave the current one unlinked', () => {
     renderOverview();
 
     const [, prevention, detection] = screen.getAllByRole('row');
-    expect(within(prevention!).queryByRole('link')).toBeNull();
-    const link = within(detection!).getByText('Detection').closest('a');
+    expect(within(prevention).queryByRole('link')).toBeNull();
+    const link = within(detection).getByText('Detection').closest('a');
     expect(link?.getAttribute('data-to')).toBe('/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview');
     expect(JSON.parse(link?.getAttribute('data-params') ?? '{}')).toMatchObject({ externalId: 'T1059.001', expectationType: 'detection' });
   });

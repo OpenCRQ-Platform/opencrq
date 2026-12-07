@@ -1969,7 +1969,7 @@ export const findingScoreRepository = defineRepository({
     return row?.value ?? 0;
   },
 
-  /** A page of the state changes of a technique expectation's findings in the estate, as `memberEventsPage` reads them. */
+  /** A page of the state changes of a technique expectation's findings in the estate. */
   findUniqueTechniqueEventsPage: async (
     { db, views },
     params: { externalId: string, expectationType: ExpectationType, mappedToOrganizationId: string | null, limit: number, offset: number },
@@ -2172,7 +2172,7 @@ export const findingScoreRepository = defineRepository({
       .orderBy(...orderByFolded(views.thirdParties.nameFolded, views.thirdParties.name, false), asc(views.thirdParties.id));
   },
 
-  /** A page of the state changes of the kind's findings in the estate, as `memberEventsPage` reads them. */
+  /** A page of the state changes of the kind's findings in the estate. */
   findUniqueMisconfigurationEventsPage: async (
     { db, views },
     params: UniqueMisconfigurationRef & { limit: number, offset: number },
