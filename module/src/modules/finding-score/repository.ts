@@ -549,6 +549,91 @@ const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | '
  * Reads over other modules' views: the finding score owns no table, and every row it scores lives
  * in the supporting-assets, cve and mitre-attack modules.
  */
+/**
+ * A page of the state changes of the findings `members` keeps, newest first, each with the change of
+ * the same finding it followed, which tells a first report from a reopening.
+ */
+const memberEventsPage = async (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  members: SQL | undefined,
+  slice: { limit: number, offset: number },
+) => {
+  const history = views.assetEvidenceHistory;
+  const changesPage = db
+    .select({
+      id: history.id,
+      evidenceId: history.assetEvidenceId,
+      stateChangedAt: history.stateChangedAt,
+      observedAt: history.observedAt,
+      state: history.state,
+      reason: history.reason,
+      dismissalType: history.dismissalType,
+      dismissalReasonCode: history.dismissalReasonCode,
+      changedByUserId: history.changedByUserId,
+      origin: history.origin,
+    })
+    .from(history)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
+    .where(members)
+    .orderBy(desc(history.stateChangedAt), desc(history.id))
+    .limit(slice.limit)
+    .offset(slice.offset)
+    .as('member_event_page');
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({
+        id: changesPage.id,
+        evidenceId: changesPage.evidenceId,
+        supportingAssetId: views.assetEvidence.supportingAssetId,
+        assetName: views.supportingAssets.name,
+        assetDerivedName: views.supportingAssets.derivedName,
+        securityPlatformType: views.assetEvidence.securityPlatformType,
+        port: views.assetEvidence.misconfigurationPort,
+        stateChangedAt: changesPage.stateChangedAt,
+        observedAt: changesPage.observedAt,
+        state: changesPage.state,
+        reason: changesPage.reason,
+        dismissalType: changesPage.dismissalType,
+        dismissalReasonCode: changesPage.dismissalReasonCode,
+        changedByUserId: changesPage.changedByUserId,
+        changedByUserName: views.users.name,
+        origin: changesPage.origin,
+      })
+      .from(changesPage)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, changesPage.evidenceId))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .leftJoin(views.users, eq(views.users.id, changesPage.changedByUserId))
+      .orderBy(desc(changesPage.stateChangedAt), desc(changesPage.id)),
+    db
+      .select({ value: count() })
+      .from(history)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
+      .where(members),
+  ]);
+  // Every change of the page's findings, a read bounded by the page, to give each row the one it followed.
+  const evidenceIds = [...new Set(rows.map((row) => row.evidenceId))];
+  const changes = evidenceIds.length === 0 ? [] : await db
+    .select({
+      id: history.id,
+      evidenceId: history.assetEvidenceId,
+      stateChangedAt: history.stateChangedAt,
+      state: history.state,
+      origin: history.origin,
+    })
+    .from(history)
+    .where(inUuids(history.assetEvidenceId, evidenceIds))
+    .orderBy(asc(history.stateChangedAt), asc(history.id));
+  const changesByEvidence = Map.groupBy(changes, (change) => change.evidenceId);
+  return {
+    rows: rows.map((row) => {
+      const ofFinding = changesByEvidence.get(row.evidenceId) ?? [];
+      const previous = ofFinding[ofFinding.findIndex((change) => change.id === row.id) - 1] ?? null;
+      return { ...row, previous: previous === null ? null : { state: previous.state, origin: previous.origin, stateChangedAt: previous.stateChangedAt } };
+    }),
+    total: total?.value ?? 0,
+  };
+};
+
 export const findingScoreRepository = defineRepository({
   /** Every finding in scope with the asset attributes, the flaw signals and the latest state the score reads. */
   findScoredEvidence: async ({ db, views }, scope: EvidenceScope = {}) =>
@@ -1884,6 +1969,15 @@ export const findingScoreRepository = defineRepository({
     return row?.value ?? 0;
   },
 
+  /** A page of the state changes of a technique expectation's findings in the estate, as `memberEventsPage` reads them. */
+  findUniqueTechniqueEventsPage: async (
+    { db, views },
+    params: { externalId: string, expectationType: ExpectationType, mappedToOrganizationId: string | null, limit: number, offset: number },
+  ) => memberEventsPage({ db, views }, and(
+    findingsOfVulnerability({ db, views }, { kind: 'technique', externalId: params.externalId, expectationType: params.expectationType }),
+    findingsOnEstate({ db, views }, params.mappedToOrganizationId),
+  ), params),
+
   /**
    * Read live under the predicate the run stores the tab's rows by, so the figures match the tab once
    * the run has settled. A known technique with no applicable member comes back empty, not undefined.
@@ -2078,93 +2172,15 @@ export const findingScoreRepository = defineRepository({
       .orderBy(...orderByFolded(views.thirdParties.nameFolded, views.thirdParties.name, false), asc(views.thirdParties.id));
   },
 
-  /**
-   * A page of the state changes of the kind's findings in the estate, newest first, each with the
-   * change of the same finding it followed, which tells a first report from a reopening.
-   */
+  /** A page of the state changes of the kind's findings in the estate, as `memberEventsPage` reads them. */
   findUniqueMisconfigurationEventsPage: async (
     { db, views },
     params: UniqueMisconfigurationRef & { limit: number, offset: number },
-  ) => {
-    const history = views.assetEvidenceHistory;
-    const ofKind = and(
-      eq(views.assetEvidence.misconfigurationCheck, params.check),
-      eq(views.assetEvidence.misconfigurationKind, params.kind),
-      findingsOnEstate({ db, views }, params.mappedToOrganizationId),
-    );
-    const page = db
-      .select({
-        id: history.id,
-        evidenceId: history.assetEvidenceId,
-        stateChangedAt: history.stateChangedAt,
-        observedAt: history.observedAt,
-        state: history.state,
-        reason: history.reason,
-        dismissalType: history.dismissalType,
-        dismissalReasonCode: history.dismissalReasonCode,
-        changedByUserId: history.changedByUserId,
-        origin: history.origin,
-      })
-      .from(history)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
-      .where(ofKind)
-      .orderBy(desc(history.stateChangedAt), desc(history.id))
-      .limit(params.limit)
-      .offset(params.offset)
-      .as('misconfiguration_event_page');
-    const [rows, [total]] = await Promise.all([
-      db
-        .select({
-          id: page.id,
-          evidenceId: page.evidenceId,
-          supportingAssetId: views.assetEvidence.supportingAssetId,
-          assetName: views.supportingAssets.name,
-          assetDerivedName: views.supportingAssets.derivedName,
-          port: views.assetEvidence.misconfigurationPort,
-          stateChangedAt: page.stateChangedAt,
-          observedAt: page.observedAt,
-          state: page.state,
-          reason: page.reason,
-          dismissalType: page.dismissalType,
-          dismissalReasonCode: page.dismissalReasonCode,
-          changedByUserId: page.changedByUserId,
-          changedByUserName: views.users.name,
-          origin: page.origin,
-        })
-        .from(page)
-        .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, page.evidenceId))
-        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-        .leftJoin(views.users, eq(views.users.id, page.changedByUserId))
-        .orderBy(desc(page.stateChangedAt), desc(page.id)),
-      db
-        .select({ value: count() })
-        .from(history)
-        .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
-        .where(ofKind),
-    ]);
-    // Every change of the page's findings, a bounded read, to give each row the one it followed.
-    const evidenceIds = [...new Set(rows.map((row) => row.evidenceId))];
-    const changes = evidenceIds.length === 0 ? [] : await db
-      .select({
-        id: history.id,
-        evidenceId: history.assetEvidenceId,
-        stateChangedAt: history.stateChangedAt,
-        state: history.state,
-        origin: history.origin,
-      })
-      .from(history)
-      .where(inUuids(history.assetEvidenceId, evidenceIds))
-      .orderBy(asc(history.stateChangedAt), asc(history.id));
-    const changesByEvidence = Map.groupBy(changes, (change) => change.evidenceId);
-    return {
-      rows: rows.map((row) => {
-        const ofFinding = changesByEvidence.get(row.evidenceId) ?? [];
-        const previous = ofFinding[ofFinding.findIndex((change) => change.id === row.id) - 1] ?? null;
-        return { ...row, previous: previous === null ? null : { state: previous.state, origin: previous.origin, stateChangedAt: previous.stateChangedAt } };
-      }),
-      total: total?.value ?? 0,
-    };
-  },
+  ) => memberEventsPage({ db, views }, and(
+    eq(views.assetEvidence.misconfigurationCheck, params.check),
+    eq(views.assetEvidence.misconfigurationKind, params.kind),
+    findingsOnEstate({ db, views }, params.mappedToOrganizationId),
+  ), params),
 
   /** Undefined when the tenant has no such CVE. A CVE with no applicable finding in the estate comes without its stored row. */
   findUniqueCveFinding: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }) => {
