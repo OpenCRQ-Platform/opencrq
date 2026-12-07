@@ -16,7 +16,7 @@ __metadata:
     "@fastify/compress": "npm:9.3.1"
     "@fastify/cookie": "npm:11.1.5"
     "@fastify/cors": "npm:11.4.3"
-    "@fastify/helmet": "npm:13.2.0"
+    "@fastify/helmet": "npm:13.2.1"
     "@fastify/multipart": "npm:10.1.9"
     "@fastify/static": "npm:11.0.0"
     "@opentelemetry/api": "npm:1.10.0"
@@ -1549,13 +1549,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/helmet@npm:13.2.0":
-  version: 13.2.0
-  resolution: "@fastify/helmet@npm:13.2.0"
+"@fastify/helmet@npm:13.2.1":
+  version: 13.2.1
+  resolution: "@fastify/helmet@npm:13.2.1"
   dependencies:
     fastify-plugin: "npm:^6.0.0"
     helmet: "npm:^8.0.0"
-  checksum: 10c0/62bd0223f99d4af804fe52d721238e66e4df1ba2ecc3fc1caf54130451b2bf8a0a02c72c18b21bbc20dd4f599c34b5e4a63b928cfd66a4989b2861690bcbb7bc
+  checksum: 10c0/06b991d47c18a8ace88df131e3ac5755c4e47d2dfa41b400fdac47fa0a1997abfee9fec6cdae0ae73cf466557bf336da4e40b5f1eaac5660ef6aa65ca348d29c
   languageName: node
   linkType: hard
 
