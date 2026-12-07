@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import type { DbCallProfile } from '../../utils/db-call-profile';
 import type { Widening } from './query-dependency-index';
@@ -118,22 +117,31 @@ describe('QueryDependencyIndex', () => {
   });
 
   it('records the wait on a plan in every call that waits on it, the one that issued its EXPLAIN and a concurrent one alike', async () => {
-    const PLAN_MS = 40;
-    const explainedIn: Array<DbCallProfile | undefined> = [];
-    const explain = vi.fn(async () => {
-      explainedIn.push(currentDbCallProfile());
-      await sleep(PLAN_MS);
-      return scan('organizations');
-    });
-    const index = new QueryDependencyIndex({ explain });
-    const first = createDbCallProfile();
-    const concurrent = createDbCallProfile();
+    vi.useFakeTimers();
+    try {
+      const PLAN_MS = 40;
+      const explainedIn: Array<DbCallProfile | undefined> = [];
+      const explain = vi.fn(async () => {
+        explainedIn.push(currentDbCallProfile());
+        await new Promise((resolve) => {
+          setTimeout(resolve, PLAN_MS);
+        });
+        return scan('organizations');
+      });
+      const index = new QueryDependencyIndex({ explain });
+      const first = createDbCallProfile();
+      const concurrent = createDbCallProfile();
 
-    await Promise.all([first, concurrent].map((profile) => runWithDbCallProfile(profile, () => index.observe('organizations.getOrganizations', issuing(index, 'select orgs')))));
+      const calls = Promise.all([first, concurrent].map((profile) => runWithDbCallProfile(profile, () => index.observe('organizations.getOrganizations', issuing(index, 'select orgs')))));
+      await vi.advanceTimersByTimeAsync(PLAN_MS);
+      await calls;
 
-    expect(explain).toHaveBeenCalledTimes(1);
-    expect(explainedIn).toEqual([undefined]);
-    [first, concurrent].forEach((profile) => expect(profile.planWaitMs).toBeGreaterThanOrEqual(PLAN_MS - 5));
+      expect(explain).toHaveBeenCalledTimes(1);
+      expect(explainedIn).toEqual([undefined]);
+      [first, concurrent].forEach((profile) => expect(profile.planWaitMs).toBe(PLAN_MS));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('widens at the deadline the options set, instead of the default one', async () => {
