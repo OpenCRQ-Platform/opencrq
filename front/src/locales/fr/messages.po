@@ -694,6 +694,9 @@ msgstr "{count} éléments"
 msgid "{count} techniques"
 msgstr "{count} techniques"
 
+msgid "{count} to fix"
+msgstr "{count} à corriger"
+
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
 msgstr "{curveLabel} au fil des simulations du scénario"
@@ -1497,6 +1500,9 @@ msgstr "{step}, lecture incrémentale"
 
 msgid "{stopped, plural, one {Stops the technique # time out of 100 where the control is in place.} other {Stops the technique # times out of 100 where the control is in place.}}"
 msgstr "{stopped, plural, one {Arrête la technique # fois sur 100 là où le contrôle est en place.} other {Arrête la technique # fois sur 100 là où le contrôle est en place.}}"
+
+msgid "{strong, plural, one {# threat} other {# threats}}"
+msgstr "{strong, plural, one {# menace} other {# menaces}}"
 
 msgid "{summary} {sentence} {source}."
 msgstr "{summary} {sentence} {source}."
@@ -3592,6 +3598,12 @@ msgstr "Moins de {probability}"
 msgid "Best case (hours)"
 msgstr "Meilleur cas (heures)"
 
+msgid "Best lever"
+msgstr "Meilleur levier"
+
+msgid "Best lever, {control}"
+msgstr "Meilleur levier, {control}"
+
 msgid "Best match"
 msgstr "Issue la plus proche"
 
@@ -4838,6 +4850,9 @@ msgstr "Paramètres des indicateurs CRQ mis à jour avec succès."
 msgid "CRQ Indicators"
 msgstr "Indicateurs CRQ"
 
+msgid "CRQ simulation"
+msgstr "Simulation CRQ"
+
 msgid "CTEM cases on its endpoints"
 msgstr "Cas CTEM sur ses endpoints"
 
@@ -5859,9 +5874,6 @@ msgstr "Type d'entité"
 msgid "Entry path"
 msgstr "Chemin d'entrée"
 
-msgid "Entry path: {entryPath}"
-msgstr "Point d’entrée : {entryPath}"
-
 msgid "EPSS"
 msgstr "EPSS"
 
@@ -6561,6 +6573,9 @@ msgstr "Figé à la création du scénario : les hypothèses de délai et le ren
 msgid "Fixes of the risk scope, ranked by what each one removes from the annual loss exposure."
 msgstr "Corrections du périmètre de risque, classées par ce que chacune retire de l'exposition annuelle aux pertes."
 
+msgid "Fixes that lower the loss"
+msgstr "Correctifs qui baissent la perte"
+
 msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
 msgstr "Corriger tous les actifs en échec de ce contrôle ne réduit pas la perte annuelle simulée de ce scénario, donc aucun actif seul ne la réduit non plus."
 
@@ -6623,9 +6638,6 @@ msgstr "Référentiels à synchroniser"
 
 msgid "Framing"
 msgstr "Cadrage"
-
-msgid "Framing: {framing}"
-msgstr "Cadrage : {framing}"
 
 msgid "French"
 msgstr "Français"
@@ -8662,6 +8674,9 @@ msgstr "Presque chaque monde simulé voit arriver l'ordinateur quantique d'ici {
 msgid "Needs {missingInputs}"
 msgstr "Nécessite {missingInputs}"
 
+msgid "Needs a new run"
+msgstr "À relancer"
+
 msgid "Needs attention first"
 msgstr "À traiter en premier"
 
@@ -8716,6 +8731,9 @@ msgstr "Jamais exécuté"
 
 msgid "Never signed in"
 msgstr "Jamais connecté"
+
+msgid "Never simulated"
+msgstr "Jamais simulé"
 
 msgid "Never synced"
 msgstr "Jamais synchronisé"
@@ -13137,6 +13155,9 @@ msgstr "Simuler dans OpenAEV"
 
 msgid "Simulated"
 msgstr "Simulé"
+
+msgid "Simulated {ago}"
+msgstr "Simulé {ago}"
 
 msgid "Simulated ALE"
 msgstr "ALE simulée"

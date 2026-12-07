@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScenarioControlPosture, WhatIfEntry } from './scenario-control-rows-utils';
-import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredPostureSteps, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
+import { bestAleReduction, firstControlToImprove, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredPostureSteps, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
 
 const PQC = { controlId: 'pqc', externalId: 'DIT-PQC', name: 'DIT · Post-Quantum Key Exchange', named: null, strengthRung: 'L1', coverageBucket: 'L2' } as const;
 
@@ -53,6 +53,28 @@ const posture = (overrides: Partial<ScenarioControlPosture> = {}): ScenarioContr
   strengthRung: 'L1',
   coverageBucket: 'L2',
   ...overrides,
+});
+
+describe('firstControlToImprove', () => {
+  const controls = [{ id: 'c1', name: 'One' }, { id: 'c2', name: 'Two' }];
+
+  it('should pick the move with the largest gain, the first control listed on a tie', () => {
+    const whatIfByControl = new Map([
+      ['c1', [entry({ aleReductionMean: 500 }), entry({ aleReductionMean: 2000 })]],
+      ['c2', [entry({ controlId: 'c2', aleReductionMean: 2000 })]],
+    ]);
+
+    expect(firstControlToImprove(controls, whatIfByControl)).toEqual({ control: controls[0], aleReduction: 2000 });
+  });
+
+  it('should leave out a control the tab does not list and a move that lowers nothing', () => {
+    const whatIfByControl = new Map([
+      ['c1', [entry({ aleReductionMean: 0 }), entry({ aleReductionMean: null })]],
+      ['other', [entry({ controlId: 'other', aleReductionMean: 9000 })]],
+    ]);
+
+    expect(firstControlToImprove(controls, whatIfByControl)).toBeNull();
+  });
 });
 
 describe('isWhatIfStale', () => {

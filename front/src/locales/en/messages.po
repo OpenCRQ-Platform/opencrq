@@ -694,6 +694,9 @@ msgstr "{count} items"
 msgid "{count} techniques"
 msgstr "{count} techniques"
 
+msgid "{count} to fix"
+msgstr "{count} to fix"
+
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
 msgstr "{curveLabel} over the scenario's runs"
@@ -1497,6 +1500,9 @@ msgstr "{step}, incremental read"
 
 msgid "{stopped, plural, one {Stops the technique # time out of 100 where the control is in place.} other {Stops the technique # times out of 100 where the control is in place.}}"
 msgstr "{stopped, plural, one {Stops the technique # time out of 100 where the control is in place.} other {Stops the technique # times out of 100 where the control is in place.}}"
+
+msgid "{strong, plural, one {# threat} other {# threats}}"
+msgstr "{strong, plural, one {# threat} other {# threats}}"
 
 msgid "{summary} {sentence} {source}."
 msgstr "{summary} {sentence} {source}."
@@ -3592,6 +3598,12 @@ msgstr "Below {probability}"
 msgid "Best case (hours)"
 msgstr "Best case (hours)"
 
+msgid "Best lever"
+msgstr "Best lever"
+
+msgid "Best lever, {control}"
+msgstr "Best lever, {control}"
+
 msgid "Best match"
 msgstr "Best match"
 
@@ -4838,6 +4850,9 @@ msgstr "CRQ indicator settings updated successfully."
 msgid "CRQ Indicators"
 msgstr "CRQ Indicators"
 
+msgid "CRQ simulation"
+msgstr "CRQ simulation"
+
 msgid "CTEM cases on its endpoints"
 msgstr "CTEM cases on its endpoints"
 
@@ -5859,9 +5874,6 @@ msgstr "Entity type"
 msgid "Entry path"
 msgstr "Entry path"
 
-msgid "Entry path: {entryPath}"
-msgstr "Entry path: {entryPath}"
-
 msgid "EPSS"
 msgstr "EPSS"
 
@@ -6561,6 +6573,9 @@ msgstr "Fixed when the scenario was created: the timing assumptions and the thre
 msgid "Fixes of the risk scope, ranked by what each one removes from the annual loss exposure."
 msgstr "Fixes of the risk scope, ranked by what each one removes from the annual loss exposure."
 
+msgid "Fixes that lower the loss"
+msgstr "Fixes that lower the loss"
+
 msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
 msgstr "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
 
@@ -6623,9 +6638,6 @@ msgstr "Frameworks to sync"
 
 msgid "Framing"
 msgstr "Framing"
-
-msgid "Framing: {framing}"
-msgstr "Framing: {framing}"
 
 msgid "French"
 msgstr "French"
@@ -8662,6 +8674,9 @@ msgstr "Nearly every simulated world sees the quantum computer arrive by {year},
 msgid "Needs {missingInputs}"
 msgstr "Needs {missingInputs}"
 
+msgid "Needs a new run"
+msgstr "Needs a new run"
+
 msgid "Needs attention first"
 msgstr "Needs attention first"
 
@@ -8716,6 +8731,9 @@ msgstr "Never run"
 
 msgid "Never signed in"
 msgstr "Never signed in"
+
+msgid "Never simulated"
+msgstr "Never simulated"
 
 msgid "Never synced"
 msgstr "Never synced"
@@ -13137,6 +13155,9 @@ msgstr "Simulate in OpenAEV"
 
 msgid "Simulated"
 msgstr "Simulated"
+
+msgid "Simulated {ago}"
+msgstr "Simulated {ago}"
 
 msgid "Simulated ALE"
 msgstr "Simulated ALE"

@@ -92,6 +92,25 @@ export const bestAleReduction = (entries: ReadonlyArray<WhatIfEntry> | undefined
   Math.max(0, ...(entries ?? []).map((entry) => entry.aleReductionMean ?? 0));
 
 /**
+ * The first row of the Controls tab, which ranks every move of `controls` by its gain, the first one
+ * listed winning a tie. Null when no move lowers the loss.
+ */
+export const firstControlToImprove = <Control extends { id: string }>(
+  controls: ReadonlyArray<Control>,
+  whatIfByControl: ReadonlyMap<string, ReadonlyArray<WhatIfEntry>>,
+): { control: Control, aleReduction: number } | null => {
+  let first: { control: Control, aleReduction: number } | null = null;
+  for (const control of controls) {
+    for (const entry of whatIfByControl.get(control.id) ?? []) {
+      if (entry.aleReductionMean !== null && entry.aleReductionMean > (first?.aleReduction ?? 0)) {
+        first = { control, aleReduction: entry.aleReductionMean };
+      }
+    }
+  }
+  return first;
+};
+
+/**
  * A what-if is stale once a control's declared state moved since the run priced it: the rows
  * still describe the move from the old state.
  */
