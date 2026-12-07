@@ -1,14 +1,14 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CveFindingDossier, MisconfigurationFindingDossier, ObservedFindingPage } from '../../../../../features/finding-detail';
+import { CveFindingDossier, ExpectationFindingDossier, MisconfigurationFindingDossier } from '../../../../../features/finding-detail';
 import { getFindingTitle } from '../../../../../features/supporting-assets/finding-title';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { EntityUnavailable } from '../../../../../components/layout';
 
 const FindingDetailLayout = () => {
   const trpc = useTRPC();
-  const { evidenceId, tenantId } = Route.useParams();
+  const { evidenceId, tenantId, organizationId } = Route.useParams();
   const { finding: initialData } = Route.useLoaderData();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }, { initialData }));
 
@@ -29,7 +29,7 @@ const FindingDetailLayout = () => {
       />
     );
   }
-  return <ObservedFindingPage evidenceId={evidenceId} tenantId={tenantId} />;
+  return <ExpectationFindingDossier evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
 };
 
 const FindingNotFound = () => (
