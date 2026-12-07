@@ -48,7 +48,7 @@ const REPORT_COLUMN_SIZES = { title: 236, publishedAt: 134, author: 136, citedTh
 
 const NameCell: FunctionComponent<{ value: string | null }> = ({ value }) => (value === null ? <EmptyValue /> : <CutText value={value} />);
 
-const DateCell:FunctionComponent<{ at: string | null }> = ({ at }) => (at === null ? <EmptyValue /> : <>{formatDate(at)}</>);
+const DateCell: FunctionComponent<{ at: string | null }> = ({ at }) => (at === null ? <EmptyValue /> : <>{formatDate(at)}</>);
 
 const OrganizationCard: FunctionComponent<{ thirdParty: ThirdParty, stixId: string, openctiUrl: string | null }> = ({ thirdParty, stixId, openctiUrl }) => {
   const href = buildOpenCtiObjectLink(openctiUrl, stixId);

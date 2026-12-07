@@ -59,7 +59,7 @@ type CaseRow = ThirdPartyCtemCase & { endpoints: Array<ThirdPartyEndpoint> };
  * Laid out fixed (`DataPageLayout` `fixedColumnWidths`), the widths adding up to the card at a
  * 1080 px screen (796 px), so it never scrolls sideways (Design standards s.3).
  */
-const CASE_COLUMN_SIZES = { title: 190, endpoints: 120, state: 110, priority: 90, owner: 100, openedAt: 100, source: 86 } as const;
+const CASE_COLUMN_SIZES = { title: 154, endpoints: 106, state: 100, priority: 90, owner: 108, openedAt: 122, source: 116 } as const;
 
 const Notice: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <Text variant="content-base" className="text-default-secondary">{children}</Text>
