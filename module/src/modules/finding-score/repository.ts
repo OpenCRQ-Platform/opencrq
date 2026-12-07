@@ -1869,6 +1869,21 @@ export const findingScoreRepository = defineRepository({
     return row?.value ?? 0;
   },
 
+  /** The CVE groups of one estate whose fix the run `gainRunId` priced above zero. */
+  countUniqueCvesWithGain: async ({ db, views }, params: { mappedToOrganizationId: string | null, gainRunId: string }) => {
+    const stored = views.uniqueFindingScores;
+    const gains = views.crqCveWhatIfResults;
+    const [row] = await db
+      .select({ value: count() })
+      .from(stored)
+      .innerJoin(gains, and(eq(gains.runId, params.gainRunId), eq(gains.cveId, stored.cveId)))
+      .where(and(
+        uniqueFindingInScope(views, params.mappedToOrganizationId),
+        gt(gains.aleReductionMean, 0),
+      ));
+    return row?.value ?? 0;
+  },
+
   /**
    * Read live under the predicate the run stores the tab's rows by, so the figures match the tab once
    * the run has settled. A known technique with no applicable member comes back empty, not undefined.
