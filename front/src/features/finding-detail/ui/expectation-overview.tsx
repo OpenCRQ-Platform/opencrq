@@ -18,7 +18,7 @@ import { testLinkOf } from '../misconfiguration-reading-utils';
 import { DossierCard } from './dossier-card';
 import { DossierField } from './dossier-field';
 
-const COLUMN_SIZES = { expectation: 240, here: 180, estate: 180, platform: 200 };
+const COLUMN_SIZES = { current: 132, expectation: 200, here: 180, estate: 180, platform: 200 };
 
 const linkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
 
@@ -35,6 +35,15 @@ type ExpectationRow = TestExpectation & { id: string };
 
 const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<ExpectationRow, unknown>> => [
   {
+    id: 'current',
+    header: () => <span className="sr-only">{t`This finding`}</span>,
+    optionsHeader: () => null,
+    size: COLUMN_SIZES.current,
+    enableHiding: false,
+    enableResizing: false,
+    cell: ({ row }): ReactElement | null => (row.original.current ? <Chip label={t`This finding`} /> : null),
+  },
+  {
     id: 'expectation',
     accessorFn: (row) => row.expectationType,
     header: t`Expectation`,
@@ -43,12 +52,7 @@ const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<
       const { evidenceId, expectationType, current } = row.original;
       const label = getExpectationTypeLabel(expectationType);
       return current
-        ? (
-          <span className="flex items-center gap-2">
-            <span className="font-content-base-strong">{label}</span>
-            <Chip label={t`This finding`} />
-          </span>
-        )
+        ? <span>{label}</span>
         : (
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId/overview"

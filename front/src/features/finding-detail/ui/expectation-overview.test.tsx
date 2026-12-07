@@ -8,7 +8,7 @@ import { ExpectationOverview } from './expectation-overview';
 
 interface MockColumn {
   id: string,
-  header: ReactNode,
+  header: ReactNode | (() => ReactNode),
   cell: (context: { row: { original: unknown } }) => ReactNode,
 }
 
@@ -16,7 +16,7 @@ vi.mock('../../../components/ui/data-page-layout', () => ({
   DataPageLayout: ({ data, columns }: { data: Array<{ id: string }>, columns: Array<MockColumn> }) => (
     <table>
       <thead>
-        <tr>{columns.map((column) => <th key={column.id}>{column.header}</th>)}</tr>
+        <tr>{columns.map((column) => <th key={column.id}>{typeof column.header === 'function' ? column.header() : column.header}</th>)}</tr>
       </thead>
       <tbody>
         {data.map((row) => (
@@ -128,7 +128,9 @@ describe('ExpectationOverview', () => {
 
     expect(await screen.findByText('The test\'s expectations')).toBeTruthy();
     expect(screen.getByText('Encoded PowerShell execution')).toBeTruthy();
-    expect(screen.getByText('This finding')).toBeTruthy();
+    const marker = screen.getAllByText('This finding').find((element) => element.closest('td') !== null);
+    expect(marker?.closest('td')?.textContent).toBe('This finding');
+    expect(screen.getByText('Prevention').closest('td')?.textContent).toBe('Prevention');
     expect(screen.getByText('Not prevented')).toBeTruthy();
     expect(screen.getByText('Prevented 8/12')).toBeTruthy();
     expect(screen.getByText('Detected')).toBeTruthy();
