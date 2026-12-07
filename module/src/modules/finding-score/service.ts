@@ -1952,6 +1952,12 @@ export const findingScoreService = defineService(
     return { items, total, page: params.page, limit: params.limit };
   },
 
+  /** The CVEs of `listUniqueFindings` with `cveOnly` whose gain, read from `gainRunId`, is an amount. */
+  countUniqueCvesWithGain: async ({ repo, eventOrigin }, params: { mappedToOrganizationId: string | null, gainRunId: string }) => {
+    requireTenantId(eventOrigin);
+    return repo.countUniqueCvesWithGain(params);
+  },
+
   getUniqueTechniqueFinding: async (
     { repo, eventOrigin },
     params: { externalId: string, expectationType: ExpectationType, mappedToOrganizationId: string | null },

@@ -2772,6 +2772,10 @@ export const crqIndicatorsService = defineService(
     };
   },
 
+  /** The run the gain of each CVE is read from, as `getCveGainSource` dates it, without what that adds to tell its states apart. */
+  getCveGainRunId: async ({ repo }, riskScenarioId: string): Promise<string | null> =>
+    (await findCveFamilyRunIds(repo, [riskScenarioId])).get(riskScenarioId) ?? null,
+
   /**
    * Where the gain of each CVE is read from: the run dated as the `cves` family is, and, when that run
    * predates the headline, the CVEs a run would price today, which tell a CVE no row exists for

@@ -827,4 +827,22 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
         withLevers: levers !== null,
       };
     }),
+  /** How many fixes of `listFixesForRiskScenario` read a gain amount: those that lower the annual loss. */
+  countFixesLoweringLoss: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.object({ count: z.number().int() }))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const scenario = await svc.riskScenarios.getRiskScenario(input.riskScenarioId);
+      if (!scenario) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Risk scenario not found' });
+      }
+      const [mappedToOrganizationId, gainRunId, levers] = await Promise.all([
+        resolveMappedOrganizationId(svc, scenario.organizationId),
+        svc.crqIndicators.getCveGainRunId(input.riskScenarioId),
+        svc.crqIndicators.getScenarioFixLevers(input.riskScenarioId),
+      ]);
+      const cves = gainRunId === null ? 0 : await svc.findingScore.countUniqueCvesWithGain({ mappedToOrganizationId, gainRunId });
+      return { count: cves + (levers ?? []).filter((lever) => lever.lever.state === 'amount').length };
+    }),
 });
