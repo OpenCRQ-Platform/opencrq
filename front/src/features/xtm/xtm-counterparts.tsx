@@ -536,6 +536,7 @@ export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind,
  */
 export const XtmOrganizationEmblem: FunctionComponent<{ sourced: XtmCounterpart | undefined }> = ({ sourced }) => {
   const connections = useXtmConnections();
+  const { counterparts: readerAccess } = useReaderAccess();
   const canManageSecurity = useHasManageSecurity();
   const sections = emblemProducts('ORGANIZATION').map((product) => ({
     product,
@@ -546,6 +547,7 @@ export const XtmOrganizationEmblem: FunctionComponent<{ sourced: XtmCounterpart 
       counterparts: [],
       lookupFailed: false,
       hasKey: false,
+      readerIssue: product === 'xtmone' ? null : readerAccess[product],
     }),
   }));
   return <XtmSurface kind="ORGANIZATION" sections={visibleSurfaceSections(sections, canManageSecurity)} />;

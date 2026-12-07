@@ -242,6 +242,17 @@ describe('XtmOrganizationEmblem', () => {
     expect(opencti.textContent).toContain('It appears here once it is matched to an organization of OpenCTI.');
   });
 
+  it('says a reader with no OpenCTI account cannot have the organization looked up as them, never "not found"', async () => {
+    renderWithTrpc(<XtmOrganizationEmblem sourced={undefined} />, {
+      answers: { 'xtm.connections': BOTH, 'xtm.readerAccess': { threats: null, counterparts: { opencti: 'no_account', openaev: null } } },
+    });
+    const { emblem, surface } = await openSurface();
+
+    await waitFor(() => expect(within(surface).getByTestId('xtm-section-opencti').getAttribute('data-status')).toBe('no-access'));
+    expect(within(surface).getByText(/OpenCTI has no account for your email.*Ask an administrator of OpenCTI to create one/)).toBeTruthy();
+    expect(emblem.getAttribute('aria-label')).toBe('Some of the XTM Platform could not be read');
+  });
+
   it('draws nothing for a reader who cannot connect OpenCTI while it is not connected', async () => {
     canConfigure.mockReturnValue(false);
     const { container } = renderOrganization(undefined, [{ product: 'opencti', connected: false, url: null }]);
