@@ -232,7 +232,8 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
 
   it('should move no figure of a harvest scenario by reading its verdicts through the control point the default rule attached', async () => {
     const [attachment] = await scoped().controlPoints.getControlPointsOfCapability(
-      (await scoped().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault && rule.type === 'openaev_scenario')!.capabilityId,
+      (await scoped().controlPoints.listMeasurementRules())
+        .find((rule) => rule.isDefault && rule.type === 'openaev_scenario' && rule.capabilityExternalId === 'DIT-PQC')!.capabilityId,
     );
     expect(attachment).toMatchObject({ name: 'Weekly post-quantum TLS check', origin: 'rule' });
     const engine = services.withOrigin({ type: 'system' }).crqIndicators;

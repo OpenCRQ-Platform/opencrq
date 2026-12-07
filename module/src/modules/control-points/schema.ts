@@ -81,7 +81,7 @@ export const measurementRules = pgTable('measurement_rules', {
 }, (table) => [
   unique('measurement_rules_id_tenant_id_uq').on(table.id, table.tenantId),
   unique('measurement_rules_tenant_name_uq').on(table.tenantId, table.name),
-  uniqueIndex('measurement_rules_tenant_default_idx').on(table.tenantId).where(sql`${table.isDefault} AND ${table.type} = 'openaev_scenario'`),
+  uniqueIndex('measurement_rules_tenant_default_idx').on(table.tenantId, table.capabilityId).where(sql`${table.isDefault} AND ${table.type} = 'openaev_scenario'`),
   uniqueIndex('measurement_rules_misconfiguration_idx')
     .on(table.tenantId, table.misconfigurationCheck, table.misconfigurationKind, table.capabilityId)
     .where(sql`${table.type} = 'misconfiguration'`),

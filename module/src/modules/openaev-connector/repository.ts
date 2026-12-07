@@ -6,6 +6,8 @@ import type { RepositoryContext } from '../../registry';
 import type { MisconfigurationKind } from '../supporting-assets/constants';
 import { defineRepository } from '../../registry';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
+import { verdictCountsFor } from '../control-points/repository';
+import { SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID } from '../controls/capability/scan-reading';
 import {
   isOpenaevSnapshotStream,
   OPENAEV_STREAMS,
@@ -16,6 +18,16 @@ import {
   openaevSyncStreams,
   TLS_PQC_STREAM,
 } from './schema';
+
+/**
+ * Whether a scan measurement counts for patch management: only while its scenario is a control point
+ * attached to it, so a VULNERABILITY expectation another injector raises (a post-quantum check) never
+ * reads as a patch scan.
+ */
+const countsForPatch = (
+  context: Pick<RepositoryContext, 'db' | 'views'>,
+  scans: RepositoryContext['views']['openaevScanMeasurements'],
+) => verdictCountsFor(context, { connectorId: scans.connectorId, openaevScenarioId: scans.scenarioId }, SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID);
 
 export interface StreamKey {
   connectorId: string,
@@ -57,7 +69,7 @@ export interface ScanMeasurementInput {
   evaluatedAt: Date,
 }
 
-/** The latest scan of an asset across its scenarios. */
+/** The latest scan of an asset across the scenarios attached to patch management. */
 export interface LastScan {
   evaluatedAt: Date,
   result: ScanResult,
@@ -68,8 +80,8 @@ export interface LastScan {
 
 /**
  * The tenant's vulnerability scan coverage: the OpenAEV assets the connector knows (`known`), those
- * ever scanned, those scanned since a given instant, and among the latter those whose latest scan
- * since then came back clean.
+ * ever scanned by a scenario attached to patch management, those scanned since a given instant, and
+ * among the latter those whose latest scan since then came back clean.
  */
 export interface ScanCoverageCounts {
   known: number,
@@ -549,7 +561,7 @@ export const openaevConnectorRepository = defineRepository({
         platformTypes: scans.platformTypes,
       })
       .from(scans)
-      .where(eq(scans.supportingAssetId, supportingAssetId))
+      .where(and(eq(scans.supportingAssetId, supportingAssetId), countsForPatch({ db, views }, scans)))
       .orderBy(sql`${scans.evaluatedAt} desc`, asc(scans.scenarioId))
       .limit(1);
     return row ?? null;
@@ -646,6 +658,7 @@ export const openaevConnectorRepository = defineRepository({
       result: scans.result,
     })
       .from(scans)
+      .where(countsForPatch({ db, views }, scans))
       .orderBy(scans.supportingAssetId, sql`${scans.evaluatedAt} desc`)
       .as('latest_scan');
     const [counts] = await db

@@ -10,6 +10,7 @@ import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { firstRuleByNamePerPair } from '../asset-dependencies/rule-matching';
 import { measuredCheckOf, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
+import { NUCLEI_INJECTOR_TYPE } from '../controls/capability/scan-reading';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { validityStart } from '../crq-indicator-settings/test-result-validity';
 import { isMeasurableCapability } from './constants';
@@ -359,7 +360,7 @@ export const controlPointsService = defineService(
   /**
    * What a rule may name. The targets of each type come in the catalogue's order: an OpenAEV scenario
    * rule only a control or layer an injector reads, a misconfiguration rule any of them. The tags and
-   * injector types are those of the scenarios read so far, the `tls-pqc` injector always among them.
+   * injector types are those of the scenarios read so far, the injectors of the default rules always among them.
    */
   getMeasurementRuleOptions: async ({ repo }) => {
     const capabilities = await repo.findCapabilities();
@@ -373,7 +374,7 @@ export const controlPointsService = defineService(
         misconfiguration: targets,
       },
       tags: sorted(scenarios.flatMap((scenario) => scenario.tags)),
-      injectorTypes: sorted([TLS_PQC_INJECTOR_TYPE, ...scenarios.flatMap((scenario) => scenario.injectorTypes)]),
+      injectorTypes: sorted([TLS_PQC_INJECTOR_TYPE, NUCLEI_INJECTOR_TYPE, ...scenarios.flatMap((scenario) => scenario.injectorTypes)]),
     };
   },
 

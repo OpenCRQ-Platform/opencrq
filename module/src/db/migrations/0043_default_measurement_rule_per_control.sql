@@ -1,0 +1,2 @@
+DROP INDEX "measurement_rules_tenant_default_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "measurement_rules_tenant_default_idx" ON "measurement_rules" USING btree ("tenant_id","capability_id") WHERE "measurement_rules"."is_default" AND "measurement_rules"."type" = 'openaev_scenario';

@@ -846,8 +846,13 @@ non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`), and the contr
 mean of a score per asset. A verdict counts for the layer only through a control point
 attached to it, the OpenAEV scenario its simulation was launched from (`control-points` module), or
 as a one-off test with no scenario, an atomic testing (`verdictCountsFor`); `MEASURED_CONTROLS` only
-says which injector reads which control. Every tenant's default measurement rule attaches each
-scenario running a `tls-pqc` inject, so with it on every verdict counts as before.
+says which injector reads which control. Every tenant's default measurement rule for the layer
+attaches each scenario running a `tls-pqc` inject, so with it on every verdict counts as before.
+Patch management (`PATCH`) reads OpenAEV's vulnerability scans through the same attachments, never
+asset by asset: a scan measurement counts for its coverage and its clean share only while its
+scenario is a control point attached to `PATCH` (`isMeasurableCapability`, `countScanCoverage`), a
+second default rule attaching the scenarios running the Nuclei scanner, so a VULNERABILITY
+expectation another injector raises, a `tls-pqc` check's first, never reads as a patch scan.
 
 **The per-asset score.** With `d = min(coefficient(bucket), cap)` the declared share of an asset and
 `r` the injector's reach, a catalogue constant per injector (`MEASURED_CONTROLS`, `TLS_PQC_REACH` =

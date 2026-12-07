@@ -125,7 +125,8 @@ describe('OpenAEV control points', () => {
 
   const weeklyCheckId = async () => (await db.select({ id: openaevControlPoints.id }).from(openaevControlPoints))[0].id;
 
-  const defaultRule = async () => (await admin().controlPoints.listMeasurementRules()).find((rule) => rule.isDefault && rule.type === 'openaev_scenario')!;
+  const defaultRule = async () => (await admin().controlPoints.listMeasurementRules())
+    .find((rule) => rule.isDefault && rule.type === 'openaev_scenario' && rule.capabilityExternalId === 'DIT-PQC')!;
 
   const ruleInput = (overrides: Partial<Parameters<ReturnType<typeof admin>['controlPoints']['createMeasurementRule']>[0]> = {}) => ({
     name: 'Tagged post-quantum', capabilityId: layerId, enabled: true, namePattern: null, namePatternKind: null, tag: null, injectorType: null, ...overrides,
@@ -149,10 +150,12 @@ describe('OpenAEV control points', () => {
     [{ id: layerId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
   });
 
-  it('gives a new tenant the enabled default rule: a scenario running the tls-pqc check measures post-quantum key exchange', async () => {
-    expect((await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'openaev_scenario')).toEqual([expect.objectContaining({
-      isDefault: true, enabled: true, type: 'openaev_scenario', capabilityExternalId: 'DIT-PQC', injectorType: 'openaev_tls_pqc', namePattern: null, tag: null,
-    })]);
+  it('gives a new tenant the enabled default rules: the tls-pqc check measures post-quantum key exchange, the Nuclei scanner patch management', async () => {
+    expect((await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'openaev_scenario')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ isDefault: true, enabled: true, capabilityExternalId: 'DIT-PQC', injectorType: 'openaev_tls_pqc', namePattern: null, tag: null }),
+      expect.objectContaining({ isDefault: true, enabled: true, capabilityExternalId: 'PATCH', injectorType: 'openaev_nuclei', namePattern: null, tag: null }),
+    ]));
+    expect((await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'openaev_scenario')).toHaveLength(2);
   });
 
   it('keeps the scenario a simulation was launched from, attaches it by the default rule, and gives an atomic testing no scenario', async () => {
@@ -285,7 +288,7 @@ describe('OpenAEV control points', () => {
 
     expect(await other.getControlPointsOfCapability(layerId)).toEqual([]);
     const otherRules = await other.listMeasurementRules();
-    expect(otherRules).toHaveLength(6);
+    expect(otherRules).toHaveLength(7);
     expect(otherRules.every((rule) => rule.isDefault)).toBe(true);
     expect(otherRules.map((rule) => rule.id)).not.toContain((await defaultRule()).id);
     expect(await other.listLiveControlPointScenarios({ connectorId, openaevTenantId: 'oaev-tenant' })).toEqual([]);
@@ -331,20 +334,25 @@ describe('OpenAEV control points', () => {
 
       const rules = await admin().controlPoints.listMeasurementRulesWithMatches();
 
-      expect(rules.find((rule) => rule.type === 'openaev_scenario')?.matchCount).toBe(1);
+      expect(rules.find((rule) => rule.type === 'openaev_scenario' && rule.capabilityExternalId === 'DIT-PQC')?.matchCount).toBe(1);
+      expect(rules.find((rule) => rule.type === 'openaev_scenario' && rule.capabilityExternalId === 'PATCH')?.matchCount).toBe(0);
       expect(rules.find((rule) => rule.misconfigurationKind === 'no_hybrid_key_exchange')?.matchCount).toBe(1);
       expect(rules.find((rule) => rule.misconfigurationKind === 'legacy_protocol')?.matchCount).toBe(0);
     });
 
-    it('offers a scenario rule only the layer an injector reads, a misconfiguration rule every control, and the tags and injectors read', async () => {
+    it('offers a scenario rule only what a control point may measure, a misconfiguration rule every control, and the tags and injectors read', async () => {
       await sync();
 
       const options = await admin().controlPoints.getMeasurementRuleOptions();
 
-      expect(options.targets.openaevScenario).toEqual([expect.objectContaining({ id: layerId, externalId: 'DIT-PQC', parentName: 'Data in Transit Encryption' })]);
+      expect(options.targets.openaevScenario).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: layerId, externalId: 'DIT-PQC', parentName: 'Data in Transit Encryption' }),
+        expect.objectContaining({ externalId: 'PATCH', parentName: null }),
+      ]));
+      expect(options.targets.openaevScenario).toHaveLength(2);
       expect(options.targets.misconfiguration.map((target) => target.externalId)).toEqual(expect.arrayContaining(['DIT', 'DIT-PQC', 'PKI']));
       expect(options.tags).toEqual(['post-quantum']);
-      expect(options.injectorTypes).toEqual(['openaev_nmap', 'openaev_tls_pqc']);
+      expect(options.injectorTypes).toEqual(['openaev_nmap', 'openaev_nuclei', 'openaev_tls_pqc']);
     });
 
     it('previews the scenarios a rule would attach, apart from those a person attached or detached', async () => {
