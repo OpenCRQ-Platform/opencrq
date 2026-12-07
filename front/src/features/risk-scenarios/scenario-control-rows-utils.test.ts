@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScenarioControlPosture, WhatIfEntry } from './scenario-control-rows-utils';
-import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredPostureSteps, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
+import { bestAleReduction, firstGainingMove, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredPostureSteps, measuredTopControls, rankControlMoves, selectTopControls } from './scenario-control-rows-utils';
 
 const PQC = { controlId: 'pqc', externalId: 'DIT-PQC', name: 'DIT · Post-Quantum Key Exchange', named: null, strengthRung: 'L1', coverageBucket: 'L2' } as const;
 
@@ -53,6 +53,35 @@ const posture = (overrides: Partial<ScenarioControlPosture> = {}): ScenarioContr
   strengthRung: 'L1',
   coverageBucket: 'L2',
   ...overrides,
+});
+
+describe('rankControlMoves and firstGainingMove', () => {
+  const controls = [{ id: 'c1', name: 'One' }, { id: 'c2', name: 'Two' }, { id: 'c3', name: 'Three' }, { id: 'c4', name: 'Four' }];
+
+  it('should take as the best lever the first row of the tab that lowers the loss, on a mix of null, zero and tied gains', () => {
+    const whatIfByControl = new Map([
+      ['c1', [entry({ aleReductionMean: null, zeroReason: 'already-maximal' }), entry({ dimension: 'coverage', aleReductionMean: 0 })]],
+      ['c2', [entry({ controlId: 'c2', aleReductionMean: 500 }), entry({ controlId: 'c2', dimension: 'coverage', aleReductionMean: 2000 })]],
+      ['c3', [entry({ controlId: 'c3', aleReductionMean: 2000 })]],
+    ]);
+
+    const rows = rankControlMoves(controls, whatIfByControl, true);
+    const firstGaining = rows.find((row) => (row.suggestion?.aleReductionMean ?? 0) > 0)!;
+
+    expect(rows.map((row) => [row.control.id, row.suggestion?.aleReductionMean ?? null])).toEqual([
+      ['c2', 2000], ['c3', 2000], ['c2', 500], ['c1', 0], ['c1', null], ['c4', null],
+    ]);
+    expect(firstGainingMove(rows)).toEqual({ control: firstGaining.control, aleReduction: firstGaining.suggestion!.aleReductionMean });
+    expect(firstGainingMove(rows)).toEqual({ control: controls[1], aleReduction: 2000 });
+  });
+
+  it('should name no best lever when no move lowers the loss, or before any run priced one', () => {
+    const whatIfByControl = new Map([['c1', [entry({ aleReductionMean: 0 }), entry({ aleReductionMean: null })]]]);
+
+    expect(firstGainingMove(rankControlMoves(controls, whatIfByControl, true))).toBeNull();
+    expect(rankControlMoves(controls, new Map([['c1', [entry()]]]), false).map((row) => row.suggestion)).toEqual([null, null, null, null]);
+    expect(firstGainingMove(rankControlMoves(controls, new Map([['c1', [entry()]]]), false))).toBeNull();
+  });
 });
 
 describe('isWhatIfStale', () => {

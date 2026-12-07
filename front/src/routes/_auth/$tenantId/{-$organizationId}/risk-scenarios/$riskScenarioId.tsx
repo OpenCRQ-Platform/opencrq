@@ -8,12 +8,13 @@ import { canRunScenario } from '../../../../../features/risk-scenarios/risk-scen
 import { RiskScenarioSimulateAction } from '../../../../../features/risk-scenarios/components/risk-scenario-simulate-action';
 import { useCrqSimulationOrchestrator } from '../../../../../features/risk-scenarios/use-crq-simulation-orchestrator';
 import { EntityUnavailable } from '../../../../../components/layout';
-import { DetailPageLayout, RouteTabs } from '../../../../../components/shared';
+import { RouteTabs } from '../../../../../components/shared';
 import {
+  inputsChangedSinceRun,
   RiskScenarioActions,
   RiskScenarioEditContext,
+  RiskScenarioHero,
   RunCrqButton,
-  ScenarioFramingSummary,
   useMissingDataItems,
   useScenarioControlRows,
 } from '../../../../../features/risk-scenarios';
@@ -124,26 +125,28 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/risk-s
     }
 
     return (
-      <DetailPageLayout
-        title={scenario.name}
-        titleMeta={<ScenarioFramingSummary scenario={scenario} />}
-        actions={
-          <div className="flex items-center gap-2">
-            <RiskScenarioSimulateAction riskScenarioId={scenario.id} />
-            <RiskScenarioActions riskScenario={scenario} edit={edit} onEditChange={setEdit} />
-            <RunCrqButton
-              isRunning={isRunning}
-              isDisabled={isDisabled || !canRun}
-              onRun={onRun}
-            />
-          </div>
-        }
-      >
+      <div className="flex flex-col gap-6">
+        <RiskScenarioHero
+          riskScenario={scenario}
+          isRunning={isRunning}
+          inputsChanged={inputsChangedSinceRun(staleItems)}
+          actions={(
+            <>
+              <RiskScenarioSimulateAction riskScenarioId={scenario.id} />
+              <RiskScenarioActions riskScenario={scenario} edit={edit} onEditChange={setEdit} />
+              <RunCrqButton
+                isRunning={isRunning}
+                isDisabled={isDisabled || !canRun}
+                onRun={onRun}
+              />
+            </>
+          )}
+        />
         <RouteTabs tabs={tabs} />
         <RiskScenarioEditContext value={setEdit}>
           <Outlet />
         </RiskScenarioEditContext>
-      </DetailPageLayout>
+      </div>
     );
   },
 });

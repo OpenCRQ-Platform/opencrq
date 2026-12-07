@@ -135,6 +135,22 @@ describe('Risk scenario fixes (HTTP/tRPC)', () => {
       expect(res.json.error.data.code).toBe('NOT_FOUND');
     });
 
+    it('should count the fixes the list reads an amount for, and those alone', async () => {
+      const { items } = await list();
+      const res = await client.query('riskScenarios.countFixesLoweringLoss', { riskScenarioId }, { tenantId });
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toEqual({ count: items.filter((item: UniqueCve) => item.gain.state === 'amount').length });
+      expect(res.json.result.data.count).toBe(1);
+    });
+
+    it('should answer NOT_FOUND to another tenant counting the fixes of a scenario it does not hold', async () => {
+      const res = await client.query('riskScenarios.countFixesLoweringLoss', { riskScenarioId }, { tenantId: otherTenantId });
+
+      expect(res.status).toBe(404);
+      expect(res.json.error.data.code).toBe('NOT_FOUND');
+    });
+
     describe('the Findings page', () => {
       it('should still refuse to sort by gain, which only a scenario naming a run can', async () => {
         const res = await client.query('findingScore.listUniqueFindings', { sortBy: 'gain' }, { tenantId });
@@ -283,6 +299,13 @@ describe('Risk scenario fixes (HTTP/tRPC)', () => {
       expect(res.status).toBe(200);
       const { items } = res.json.result.data;
       expect(items.map((item: UniqueCve) => item.gain)).toEqual([{ state: 'not-computed' }]);
+    });
+
+    it('should count no fix lowering the loss before any full run has computed the CVE values', async () => {
+      const res = await client.query('riskScenarios.countFixesLoweringLoss', { riskScenarioId }, { tenantId });
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toEqual({ count: 0 });
     });
 
     it('should not say the mixture is pending before any run while the job has stored it', async () => {

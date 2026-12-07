@@ -33,6 +33,9 @@ export interface ControlRow {
 
 const TOP_CONTROLS_LIMIT = 3;
 
+/** Whether the rows and their moves are read yet, or never will be: a source they read failed. */
+export type ControlRowsStatus = 'pending' | 'error' | 'success';
+
 interface UseScenarioControlRowsParams {
   riskScenarioId: string,
   organizationId: string,
@@ -41,12 +44,21 @@ interface UseScenarioControlRowsParams {
 
 export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackOutcomeId }: UseScenarioControlRowsParams) => {
   const trpc = useTRPC();
-  const { data: capabilities, isLoading: isLoadingCapabilities } = useQuery(trpc.riskScenarios.getControlCapabilitiesForRiskScenario.queryOptions({ riskScenarioId }));
-  const { data: outcomeTechniquesData, isLoading: isLoadingTechniques } = useQuery(trpc.attackOutcomes.getMitreTechniquesForOutcome.queryOptions({ attackOutcomeId, organizationId }));
+  const capabilitiesQuery = useQuery(trpc.riskScenarios.getControlCapabilitiesForRiskScenario.queryOptions({ riskScenarioId }));
+  const techniquesQuery = useQuery(trpc.attackOutcomes.getMitreTechniquesForOutcome.queryOptions({ attackOutcomeId, organizationId }));
   const { data: latestRun } = useQuery(trpc.crqIndicators.getLatestRun.queryOptions({ riskScenarioId }));
-  const { data: whatIfResults } = useQuery(trpc.crqIndicators.getWhatIfResults.queryOptions({ riskScenarioId }));
-  const { data: measuredLevers } = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
-  const { data: measuredControls } = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));
+  const whatIfQuery = useQuery(trpc.crqIndicators.getWhatIfResults.queryOptions({ riskScenarioId }));
+  const measuredLeversQuery = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
+  const measuredControlsQuery = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));
+  const { data: capabilities, isLoading: isLoadingCapabilities } = capabilitiesQuery;
+  const { data: outcomeTechniquesData, isLoading: isLoadingTechniques } = techniquesQuery;
+  const { data: whatIfResults } = whatIfQuery;
+  const { data: measuredLevers } = measuredLeversQuery;
+  const { data: measuredControls } = measuredControlsQuery;
+  const sources = [capabilitiesQuery, techniquesQuery, whatIfQuery, measuredLeversQuery, measuredControlsQuery];
+  const status: ControlRowsStatus = sources.some((query) => query.isError)
+    ? 'error'
+    : sources.some((query) => query.isPending) ? 'pending' : 'success';
 
   if (!capabilities || !outcomeTechniquesData) {
     return {
@@ -59,6 +71,7 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
       maxedControlIds: new Set<string>(),
       scenarioTtpIds: [] as Array<string>,
       topControlsToImprove: [] as Array<TopControlToImprove>,
+      status,
       latestRun: undefined,
       isMixturePending: false,
       isLoading: isLoadingCapabilities || isLoadingTechniques,
@@ -172,6 +185,7 @@ export const useScenarioControlRows = ({ riskScenarioId, organizationId, attackO
     scenarioTtpIds,
     hasTopControls,
     topControlsToImprove,
+    status,
     latestRun,
     isMixturePending: outcomeTechniquesData.evidenceMode === 'mixture-pending',
     isLoading: isLoadingCapabilities,
