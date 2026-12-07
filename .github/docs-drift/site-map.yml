@@ -17,16 +17,19 @@
 #
 # What the agent may publish on the mirror, which is public: at most one
 # `feedback` issue per audit cycle, a later cycle commenting on its own open
-# issue rather than opening another. Each finding holds the page's address, the
-# release audited, the passage quoted word for word from the page, what OpenCRQ
-# does in the product's terms and the fix it suggests. Never code, the name of a
-# file or directory of this repository, a function, a type or any other
-# identifier of the code, the evidence a finding rests on, or an @mention. A
-# name the reader sets or sees, such as an environment variable, a setting, a
-# service or a PostgreSQL extension, is the product's and may be used. Closing
-# the issue as completed releases its passages, so one still wrong is reported
-# again; closing it as not planned dismisses them for good. The agent follows
-# this paragraph over its own instructions, so it changes here, by pull request.
+# issue rather than opening another. Every drift the cycle verifies goes in it,
+# one found in code outside the page's watches included, whose missing watch is
+# also reported on the tracking issue. Each finding holds the page's address,
+# the release audited, the passage quoted word for word from the page, what
+# OpenCRQ does in the product's terms and the fix it suggests. Never code, the
+# name of a file or directory of this repository, a function, a type or any
+# other identifier of the code, the evidence a finding rests on, or an
+# @mention. A name the reader sets or sees, such as an environment variable, a
+# setting, a service or a PostgreSQL extension, is the product's and may be
+# used. Closing the issue as completed releases its passages, so one still
+# wrong is reported again; closing it as not planned dismisses them for good.
+# The agent follows this paragraph over its own instructions, so it changes
+# here, by pull request.
 #
 # Every page whose front matter lists `opencrq` in its `products` needs an entry,
 # and so does every page under docs/content/opencrq/ and every page under
@@ -656,6 +659,18 @@
     - back/src/features/app-router/connectors/connectors-router.ts
     - back/src/config-schema.ts
 
+- doc: docs/content/opencrq/use/sources/index.md
+  watches:
+    - module/src/modules/connectors/inventory.ts
+    - back/src/features/app-router/connectors/connector-configuration.ts
+    - back/src/features/app-router/connectors/connectors-router.ts
+    - back/src/features/job-scheduler/connector-schedule.ts
+    - back/src/features/job-scheduler/daily-schedule.ts
+    - back/src/features/deployment-integrations/deployment-integrations.ts
+    - back/src/features/cve-feeds-on-entry/**
+    - front/src/features/integrations/components/integrations-hero.tsx
+    - back/src/config-schema.ts
+
 - doc: docs/content/opencrq/use/sources/microsoft-defender.md
   watches:
     - back/src/features/microsoft-graph/graph-sync-handler.ts
@@ -813,7 +828,7 @@
     - back/src/features/deployment-integrations/**
     - module/src/db/migrations/*.sql
     - back/src/features/app-router/connectors/connector-configuration.ts
-    - back/src/engines/filigran-telemetry/**
+    - back/src/features/usage-telemetry-sender/**
 
 - doc: docs/content/deploy/operate/metrics.md
   watches:
@@ -842,12 +857,13 @@
     - back/src/features/xtm-one/xtm-one-identity.ts
     - back/src/features/xtm-one/xtm-one-jwt.ts
     - back/src/features/deployment-integrations/**
+    - back/src/features/job-scheduler/deployment-stream-schedule.ts
 
 - doc: docs/content/deploy/plan/network.md
   watches:
     - back/src/config-schema.ts
     - docker/prod.dockerfile
-    - back/src/engines/filigran-telemetry/filigran-telemetry-engine.ts
+    - back/src/features/usage-telemetry-sender/index.ts
     - back/src/features/app-router/connectors/connector-configuration.ts
     - back/src/features/cve-nist/nist-sync-handler.ts
     - back/src/features/cve-first/first-sync-handler.ts
@@ -864,6 +880,15 @@
   watches:
     - back/src/config-schema.ts
     - docker/prod.dockerfile
+
+- doc: docs/content/deploy/install/reverse-proxy.md
+  watches:
+    - back/src/engines/http-server/http-server-engine.ts
+    - back/src/engines/http-server/plain-http-warning.ts
+    - back/src/trpc.ts
+    - back/src/features/xtm-sign-in/xtm-sign-in-routes.ts
+    - back/src/features/xtm-one/xtm-one-http.ts
+    - back/src/features/app-router/app-router-router.ts
 
 - doc: docs/content/deploy/configure/first-access.md
   watches:
@@ -956,6 +981,10 @@
     - back/src/features/edition/edition-license.ts
     - back/src/features/edition/xtm-license.ts
 
+- doc: docs/content/deploy/upgrade/lifecycle.md
+  watches:
+    - scripts/release/lib.mjs
+
 - doc: docs/content/deploy/quick-start/index.md
   watches:
     - back/src/config-schema.ts
@@ -1021,6 +1050,14 @@
     - back/src/features/xtm-one/xtm-one-router.ts
     - back/src/features/xtm-one/xtm-one-approvals.ts
     - back/src/features/app-router/treatment-plans/**
+
+- doc: docs/content/workflows/ctem-true-risk-in-money.md
+  watches:
+    - back/src/features/app-router/crq-indicators/**
+    - back/src/features/app-router/risk-scenarios/**
+    - module/src/modules/asset-dependencies/rule-matching.ts
+    - module/src/modules/controls/capability/tested-efficacy.ts
+    - back/src/features/xtm-one/xtm-one-router.ts
 
 - doc: docs/content/workflows/investigate-an-incident.md
   watches:
