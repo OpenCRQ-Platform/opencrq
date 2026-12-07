@@ -9,9 +9,9 @@ const WINDOW = {
 
 const rows = (journalStartsAt: Date | null): UniqueFindingsPanelRows => ({
   current: [
-    { band: 'critical', total: 3, techniqueGroups: 0, newInWindow: 1 },
-    { band: 'low', total: 5, techniqueGroups: 0, newInWindow: 0 },
-    { band: null, total: 6, techniqueGroups: 4, newInWindow: 2 },
+    { band: 'critical', total: 3, techniqueGroups: 0, misconfigurationGroups: 0, newInWindow: 1 },
+    { band: 'low', total: 5, techniqueGroups: 0, misconfigurationGroups: 0, newInWindow: 0 },
+    { band: null, total: 8, techniqueGroups: 4, misconfigurationGroups: 2, newInWindow: 2 },
   ],
   atWindowStart: [
     { band: 'critical', total: 2, newInWindow: 1 },
@@ -22,11 +22,12 @@ const rows = (journalStartsAt: Date | null): UniqueFindingsPanelRows => ({
 });
 
 describe('foldUniqueFindingsPanel', () => {
-  it('counts technique groups in the total and in no band', () => {
+  it('counts technique and misconfiguration groups in the total and in no band', () => {
     const counts = foldUniqueFindingsPanel(rows(null), WINDOW);
 
-    expect(counts.uniqueFindings).toBe(14);
+    expect(counts.uniqueFindings).toBe(16);
     expect(counts.techniqueGroups).toBe(4);
+    expect(counts.misconfigurationGroups).toBe(2);
     expect(counts.bands.reduce((total, band) => total + band.total, 0)).toBe(8);
   });
 

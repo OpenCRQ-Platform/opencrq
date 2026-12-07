@@ -293,6 +293,13 @@
       "when": 1796577596811,
       "tag": "0041_check_verdict_misconfiguration_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796597298815,
+      "tag": "0042_unique_misconfiguration_findings",
+      "breakpoints": true
     }
   ],
   "version": "7",

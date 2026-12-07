@@ -1,6 +1,7 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { ExternalFindingLinks } from '../supporting-assets/connectors-utils';
+import { buildLinks } from '../supporting-assets/connectors-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type FixAssetScenarioRow = RouterOutputs['crqIndicators']['getFixAssetGains'][number];
@@ -34,6 +35,29 @@ export const fixGainTotalOf = (rows: ReadonlyArray<Pick<FixAssetScenarioRow, 'ga
     return { state: 'none-failing' };
   }
   return states.has('no-ale') || states.has('not-computed') ? { state: 'not-computed' } : { state: 'none' };
+};
+
+interface TestedFinding {
+  sourceScenarioId: string | null,
+  sourceSimulationId: string | null,
+  sourceInjectId: string | null,
+  sources: ReadonlyArray<{ source: string | null, sourceFindingId: string | null, externalReference: string | null, openaevTenantId: string | null }>,
+}
+
+/** The OpenAEV objects of the test behind a finding, read from its first source. */
+export const testLinksOf = (finding: TestedFinding, openaevUrl: string | null): ExternalFindingLinks => {
+  // Sources come back oldest-first, so the one read does not change between two identical requests.
+  const primarySource = finding.sources.at(0) ?? null;
+  return buildLinks({
+    connectorSource: primarySource?.source ?? null,
+    sourceScenarioId: finding.sourceScenarioId,
+    sourceSimulationId: finding.sourceSimulationId,
+    sourceInjectId: finding.sourceInjectId,
+    sourceFindingId: primarySource?.sourceFindingId ?? null,
+    externalReference: primarySource?.externalReference ?? null,
+    openaevUrl,
+    openaevTenantId: primarySource?.openaevTenantId ?? null,
+  });
 };
 
 /** The most precise OpenAEV object the test can be opened at: the inject, then what it ran in. */

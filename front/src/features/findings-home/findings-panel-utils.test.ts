@@ -83,6 +83,7 @@ describe('resolveUniqueFindingsTrends', () => {
   const counts: UniqueFindingsPanelCounts = {
     uniqueFindings: 120,
     techniqueGroups: 20,
+    misconfigurationGroups: 0,
     newInWindow: 9,
     bands: [{ band: 'critical', total: 6, newInWindow: 2 }, { band: 'low', total: 40, newInWindow: 3 }],
     baselines,
@@ -90,6 +91,10 @@ describe('resolveUniqueFindingsTrends', () => {
 
   it('compares the CVE groups alone, technique groups left out', () => {
     expect(resolveUniqueFindingsTrends(counts).cveGroups).toBe(8);
+  });
+
+  it('leaves the misconfiguration groups out of the CVE groups compared', () => {
+    expect(resolveUniqueFindingsTrends({ ...counts, uniqueFindings: 123, misconfigurationGroups: 3 }).cveGroups).toBe(8);
   });
 
   it('compares the new-count with the previous window', () => {
