@@ -306,6 +306,21 @@ export const tlsPqcDefectKindsOf = (run: TlsPqcInjectRun, openaevAssetId: string
   .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
   .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
 
+/** The injector's own "passed" line, the only finding value that is neither a defect nor unknown. */
+const READY_LINE = /post-quantum ready/i;
+
+/**
+ * The values of the findings a run reported on one asset that are not one of the check's defects
+ * and not its ready line: wording this reader does not know, which must never read as passed.
+ */
+export const unrecognisedTlsPqcFindingsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Array<string> => run.findings
+  .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
+  .flatMap((finding) => {
+    const value = finding.finding_value?.trim() ?? '';
+    const known = value === '' || READY_LINE.test(value) || parseTlsPqcFindingValue(value, finding.finding_type) !== null;
+    return known ? [] : [value];
+  });
+
 export interface TlsPqcAssetVerdict {
   verdict: CheckVerdict,
   source: CheckVerdictSource,
@@ -317,7 +332,8 @@ export interface TlsPqcAssetVerdict {
  * the layer. Failed when the run reports a counted kind on the asset on any port, whatever its
  * traces. Otherwise skipped when a trace says the asset was not tested, or when the run reports a
  * port of it not checked or whose handshake failed: the check did not see that port's key exchange,
- * which never reads protected. Passed otherwise: a kind no rule counts against the layer leaves the
+ * which never reads protected, and likewise when a finding on the asset has wording this reader does not
+ * recognise: the verdict fails closed. Passed otherwise: a kind no rule counts against the layer leaves the
  * verdict alone.
  *
  * The source is the trace when the check left one on the asset, the deduction from the run's
@@ -333,12 +349,14 @@ export const tlsPqcVerdictOf = (
     return { verdict: 'skipped', source: 'trace' };
   }
   const kinds = tlsPqcDefectKindsOf(run, openaevAssetId);
-  const untested = traces.some(isUntestedTrace);
+  // The injector's warning says a defect was found: with none reported, it is a skip whose wording this reader does not know.
+  const unexplainedWarning = kinds.length === 0 && traces.some((trace) => traceStatus(trace) === WARNING_TRACE_STATUS);
+  const untested = traces.some(isUntestedTrace) || unexplainedWarning;
   const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
   if (kinds.some((kind) => countedKinds.has(kind))) {
     return { verdict: 'failed', source };
   }
-  if (untested || kinds.some((kind) => KEY_EXCHANGE_UNSEEN.has(kind))) {
+  if (untested || kinds.some((kind) => KEY_EXCHANGE_UNSEEN.has(kind)) || unrecognisedTlsPqcFindingsOf(run, openaevAssetId).length > 0) {
     return { verdict: 'skipped', source };
   }
   return { verdict: 'passed', source };

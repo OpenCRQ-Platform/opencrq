@@ -11,6 +11,7 @@ import {
   tlsPqcRunTestedAsset,
   tlsPqcVerdictOf,
   toTlsPqcInjectRun,
+  unrecognisedTlsPqcFindingsOf,
 } from './openaev-tls-pqc';
 
 const finding = (value: string, assetIds: Array<string>, id = 'finding-1'): OpenaevInjectFinding => ({
@@ -341,6 +342,17 @@ describe('tlsPqcVerdictOf', () => {
   ];
   const notChecked = on('a.example:993: not checked (scan time limit reached) [not checked]');
   const COUNTED: ReadonlySet<MisconfigurationKind> = new Set(['no_hybrid_key_exchange']);
+
+  it('reads skipped, never passed, an asset with a finding of unknown wording', () => {
+    const reworded = on('a.example:443: hybrid key agreement missing');
+    expect(tlsPqcVerdictOf(run({ findings: [reworded] }), 'asset-a', [ready], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
+    expect(unrecognisedTlsPqcFindingsOf(run({ findings: [reworded] }), 'asset-a')).toEqual(['a.example:443: hybrid key agreement missing']);
+  });
+
+  it('reads skipped a warning trace that no reported defect explains, whatever its wording', () => {
+    const reworded = trace('WARNING', 'a.example (asset a): skipped, no target value (target property x)');
+    expect(tlsPqcVerdictOf(run(), 'asset-a', [reworded], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
+  });
 
   it('reads passed on an asset the trace says was checked and that has no key exchange defect, whatever its other defects', () => {
     expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [ready], COUNTED)).toEqual({ verdict: 'passed', source: 'trace' });
