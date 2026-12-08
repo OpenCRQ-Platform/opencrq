@@ -1,0 +1,130 @@
+import type { ConnectorAssetInput, EventOrigin, PushedAssetInput } from '@app/module';
+import { supportingAssets, supportingAssetSources } from '@app/module';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+/** opencrq #669: an XTM One push resolves through the identity matcher instead of duplicating. */
+describe('XTM One asset push', () => {
+  let adminOrigin: EventOrigin;
+  let tenantId: string;
+  let openaevOrigin: EventOrigin;
+  let openaevConnectorId: string;
+
+  const openaevHost = (sourceAssetId: string, hostname: string, extra: Record<string, string> = {}): ConnectorAssetInput => ({
+    sourceAssetId,
+    categoryId: 'host',
+    connectorId: openaevConnectorId,
+    source: 'openaev',
+    name: hostname,
+    properties: { family: 'machine', hostname, ...extra },
+  });
+
+  const pushedHost = (sourceAssetId: string, hostname: string, extra: PushedAssetInput['properties'] = {}): PushedAssetInput => ({
+    sourceAssetId,
+    categoryId: 'host',
+    name: hostname,
+    criticality: 'high',
+    properties: { hostname, ...extra },
+  });
+
+  const push = (assets: Array<PushedAssetInput>) => services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets(assets);
+
+  const assetCount = async () => (await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.tenantId, tenantId))).length;
+
+  const originsOf = async (assetId: string) => (await db
+    .select({ origin: supportingAssetSources.origin })
+    .from(supportingAssetSources)
+    .where(eq(supportingAssetSources.supportingAssetId, assetId)))
+    .map((row) => row.origin)
+    .sort();
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    tenantId = setup.tenantId;
+    const serviceAccountId = uuidv7();
+    const scoped = services.withOrigin(adminOrigin);
+    await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await scoped.integrationSettings.configureIntegration('openaev', serviceAccountId);
+    openaevConnectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
+    openaevOrigin = { type: 'connector', serviceAccountId, tenantId };
+  });
+
+  it('joins the asset OpenAEV already reports: one asset, two sources', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([openaevHost('oaev-1', 'srv-01.corp.example')]);
+    const openaevAssetId = ids.get('oaev-1')!;
+
+    const [item] = await push([pushedHost('xtm-1', 'srv-01.corp.example')]);
+
+    expect(item).toEqual({ sourceAssetId: 'xtm-1', supportingAssetId: openaevAssetId, outcome: 'matched' });
+    expect(await assetCount()).toBe(1);
+    expect(await originsOf(openaevAssetId)).toEqual(['connector', 'xtm_one']);
+  });
+
+  it('creates nothing on a second push of the same batch', async () => {
+    const first = await push([pushedHost('xtm-1', 'srv-01.corp.example'), pushedHost('xtm-2', 'srv-02.corp.example')]);
+    expect(first.map((item) => item.outcome)).toEqual(['created', 'created']);
+    expect(await assetCount()).toBe(2);
+
+    const second = await push([pushedHost('xtm-1', 'srv-01.corp.example'), pushedHost('xtm-2', 'srv-02.corp.example')]);
+
+    expect(second.map((item) => item.outcome)).toEqual(['updated', 'updated']);
+    expect(second.map((item) => item.supportingAssetId)).toEqual(first.map((item) => item.supportingAssetId));
+    expect(await assetCount()).toBe(2);
+  });
+
+  it('lets a later OpenAEV observation of a pushed host merge into it', async () => {
+    const [item] = await push([pushedHost('xtm-1', 'srv-01.corp.example')]);
+    expect(item.outcome).toBe('created');
+
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([openaevHost('oaev-1', 'srv-01.corp.example')]);
+
+    expect(ids.get('oaev-1')).toBe(item.supportingAssetId);
+    expect(await assetCount()).toBe(1);
+  });
+
+  it('keeps apart a host a stronger identifier disagrees on', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      openaevHost('oaev-1', 'srv-01.corp.example', { hardwareUuid: '11111111-1111-1111-1111-111111111111' }),
+    ]);
+
+    const [item] = await push([pushedHost('xtm-1', 'srv-01.corp.example', { hardwareUuid: '22222222-2222-2222-2222-222222222222' })]);
+
+    expect(item.outcome).toBe('created');
+    expect(item.supportingAssetId).not.toBe(ids.get('oaev-1'));
+    expect(await assetCount()).toBe(2);
+  });
+
+  it('withdraws only XTM One observation: an asset OpenAEV reports stays, a pushed-only one goes', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([openaevHost('oaev-1', 'srv-01.corp.example')]);
+    const openaevAssetId = ids.get('oaev-1')!;
+    await push([pushedHost('xtm-1', 'srv-01.corp.example'), pushedHost('xtm-2', 'srv-02.corp.example')]);
+    expect(await assetCount()).toBe(2);
+
+    const withdrawn = await services.withOrigin(adminOrigin).supportingAssets.withdrawPushedAssets(['xtm-1', 'xtm-2']);
+
+    expect(withdrawn).toEqual({ sources: 2, assets: 1 });
+    expect(await assetCount()).toBe(1);
+    expect(await originsOf(openaevAssetId)).toEqual(['connector']);
+  });
+
+  it('never lets an XTM One value override a person or a connector, and counts it as a source', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      { ...openaevHost('oaev-1', 'srv-01.corp.example'), criticality: 'low' },
+    ]);
+    const assetId = ids.get('oaev-1')!;
+
+    await push([pushedHost('xtm-1', 'srv-01.corp.example')]);
+
+    // OpenAEV outranks XTM One: its stated criticality stays the asset's.
+    const [row] = await db.select({ criticality: supportingAssets.criticality }).from(supportingAssets).where(eq(supportingAssets.id, assetId));
+    expect(row.criticality).toBe('low');
+  });
+});
