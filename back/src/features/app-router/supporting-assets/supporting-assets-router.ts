@@ -216,6 +216,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
    * An XTM One push (opencrq #669): each asset is resolved through the identity matcher against the
    * tenant's assets, so a host another source already reports is joined, never duplicated.
    */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One pushes its assets through it, by name; no screen calls it
   upsertPushedAssets: procedure
     .input(z.object({
       origin: z.literal('xtm_one'),
@@ -235,6 +236,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
       return { items };
     }),
   /** Withdraws XTM One's observation of these assets; an asset another source reports stays. */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its assets through it, by name; no screen calls it
   withdrawPushedAssets: procedure
     .input(z.object({
       origin: z.literal('xtm_one'),
