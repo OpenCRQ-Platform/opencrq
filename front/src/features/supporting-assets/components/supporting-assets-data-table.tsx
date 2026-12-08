@@ -179,7 +179,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
                   : <Icon name="bot" size={16} className="text-default-secondary" aria-label={t`Non-human identity`} />}
               </span>
             )}
-            <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" />
+            <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" titleOnName />
             <XtmRowMarks counterparts={rowCounterparts('ASSET', counterparts, row.original.counterpartKeys)} />
           </span>
         );
