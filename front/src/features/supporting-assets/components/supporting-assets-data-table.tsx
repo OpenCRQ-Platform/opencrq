@@ -33,6 +33,8 @@ import { exposureIsNotApplicable } from '../exposure-utils';
 import { identityGlanceOf } from '../identity-glance-utils';
 import { SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS, supportingAssetsListSearchSchema } from '../supporting-assets-list-search';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { assetCounterpartKeys } from '../../xtm/asset-counterpart-keys';
+import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../xtm/xtm-counterparts';
 import { postureBandWord } from './posture-band-word';
 import { SupportingAssetCreateSheet } from './supporting-asset-create-sheet';
 
@@ -54,6 +56,8 @@ interface SupportingAsset {
   owner: { id: string | null, name: string | null } | null,
   sources: Array<string>,
   groups: Array<{ id: string, name: string }>,
+  /** Every key XTM One, OpenCTI or OpenAEV may hold for the asset, as its hero looks it up. */
+  counterpartKeys: Array<string>,
 }
 
 const TABLE_ID = 'supportingAssets';
@@ -138,7 +142,12 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     ...asset,
     techniqueCount: countByCategory.get(asset.categoryId) ?? 0,
     sources: asset.sources.flatMap((s) => (s.source ? [s.source] : [])),
+    counterpartKeys: assetCounterpartKeys(asset),
   }));
+  // The same assets in XTM One, OpenCTI and OpenAEV: one batched lookup per page (chunked to fit a
+  // URL), the keys the asset hero uses; nothing while not connected or unavailable, never an error.
+  // A source link is a key too (`openaev:<asset id>`), so an asset that came from a product is found there.
+  const counterparts = useCounterparts('ASSET', enrichedData.flatMap((asset) => asset.counterpartKeys));
   const total = data?.total ?? 0;
   const observationCount = data?.totalObservations ?? 0;
 
@@ -170,7 +179,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
                   : <Icon name="bot" size={16} className="text-default-secondary" aria-label={t`Non-human identity`} />}
               </span>
             )}
-            <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" />
+            <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" titleOnName />
+            <XtmRowMarks counterparts={rowCounterparts('ASSET', counterparts, row.original.counterpartKeys)} />
           </span>
         );
       },
