@@ -10,6 +10,7 @@ import { getConnectorIconBySource, getConnectorNameBySource } from '../../integr
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetExposureLabel } from '../../../utils';
 import { sourceExternalUrl } from '../source-external-url';
+import { XTM_ONE_SOURCE } from '../asset-resolution-copy';
 
 interface AssetSourceEntry extends OpenaevSourceAsset {
   connectorId: string | null,
@@ -36,7 +37,7 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
   // for an observation whose connector was deleted — hence the origin, not the missing source.
   // An XTM One push names no connector of the tenant either: its origin names it.
   const pushedByXtmOne = entry.origin === 'xtm_one';
-  const name = isManual ? t`Set by hand` : (pushedByXtmOne ? 'XTM One' : (entry.source === null ? t`Unknown source` : (getConnectorNameBySource(entry.source) ?? entry.source)));
+  const name = isManual ? t`Set by hand` : (pushedByXtmOne ? XTM_ONE_SOURCE.name : (entry.source === null ? t`Unknown source` : (getConnectorNameBySource(entry.source) ?? entry.source)));
   const icon = entry.source === null ? null : getConnectorIconBySource(entry.source);
   const externalUrl = isManual || pushedByXtmOne ? null : sourceExternalUrl(entry.source, entry.sourceAssetId, connectorUrl, entry.reportedCategoryId, entry);
   const firstSeen = entry.firstSeenAt === null ? t`Unknown` : formatDate(entry.firstSeenAt);

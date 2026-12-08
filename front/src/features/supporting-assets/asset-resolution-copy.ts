@@ -44,10 +44,13 @@ export interface AssetFieldCopy {
   caveat: string | null,
 }
 
+/** A product name, never translated: named as a connector's `name` is (see `getConnectors`). */
+export const XTM_ONE_SOURCE = { name: 'XTM One' } as const;
+
 /** An XTM One push names no connector of the tenant (`source` is null for it): its origin names it. */
 const sourceLabel = ({ source, origin }: AssetResolutionSource): string => {
   if (origin === 'xtm_one') {
-    return 'XTM One';
+    return XTM_ONE_SOURCE.name;
   }
   return source === null ? t`Unknown source` : (getConnectorNameBySource(source) ?? source);
 };
