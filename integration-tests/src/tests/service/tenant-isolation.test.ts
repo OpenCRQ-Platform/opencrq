@@ -22,6 +22,14 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 
 const services = createTestServices(db);
 
+const createAsset = async (origin: EventOrigin) => {
+  const assetId = uuidv7();
+  await services.withOrigin(origin).supportingAssets.createSupportingAsset({
+    id: assetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
+  });
+  return assetId;
+};
+
 describe('Multi-tenant Isolation', () => {
   let adminUserId: string;
   let tenantAId: string;
@@ -95,14 +103,6 @@ describe('Multi-tenant Isolation', () => {
   });
 
   describe('risk scope estate mapping isolation', () => {
-    const createAsset = async (origin: EventOrigin) => {
-      const assetId = uuidv7();
-      await services.withOrigin(origin).supportingAssets.createSupportingAsset({
-        id: assetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
-      });
-      return assetId;
-    };
-
     /** The mapping is never listed by id: what a scope maps is what its estate reader answers. */
     const mappedAssetIds = async (origin: EventOrigin, organizationId: string) =>
       (await services.withOrigin(origin).supportingAssets.listSupportingAssets({
@@ -242,25 +242,16 @@ describe('Multi-tenant Isolation', () => {
     });
 
     const createFinding = async (origin: EventOrigin, tenantId: string) => {
-      const supportingAssetId = uuidv7();
-      await services.withOrigin(origin).supportingAssets.createSupportingAsset({
-        id: supportingAssetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
-      });
       const assetEvidenceId = uuidv7();
       await db.insert(assetEvidence).values({
-        id: assetEvidenceId, supportingAssetId, tenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
+        id: assetEvidenceId, supportingAssetId: await createAsset(origin), tenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
       });
       return assetEvidenceId;
     };
 
     it('should refuse in the database a finding filed under another tenant than its asset', async () => {
-      const supportingAssetId = uuidv7();
-      await services.withOrigin(userBOrigin).supportingAssets.createSupportingAsset({
-        id: supportingAssetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
-      });
-
       await expect(db.insert(assetEvidence).values({
-        id: uuidv7(), supportingAssetId, tenantId: tenantAId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
+        id: uuidv7(), supportingAssetId: await createAsset(userBOrigin), tenantId: tenantAId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
       })).rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'asset_evidence_asset_tenant_fk' } });
     });
 
@@ -288,10 +279,7 @@ describe('Multi-tenant Isolation', () => {
     });
 
     const createAssetAndTag = async (origin: EventOrigin, tenantId: string) => {
-      const supportingAssetId = uuidv7();
-      await services.withOrigin(origin).supportingAssets.createSupportingAsset({
-        id: supportingAssetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
-      });
+      const supportingAssetId = await createAsset(origin);
       const tagId = uuidv7();
       await db.insert(tags).values({ id: tagId, tenantId, name: 'production' });
       return { supportingAssetId, tagId };
