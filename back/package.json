@@ -19,6 +19,7 @@
     "check-ts": "run ts:check",
     "ci": "run check-ts && run lint",
     "test": "vitest run",
+    "check:tls-pqc-injector": "vitest run --config scripts/tls-pqc-injector-wording.config.ts --reporter=verbose",
     "trpc:manifest": "vitest run src/features/app-router/procedure-manifest.test.ts --update"
   },
   "dependencies": {
