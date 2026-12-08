@@ -43,6 +43,7 @@ const supplier: Supplier = {
   description: null,
   openctiOrganizationStixId: null,
   organizationName: null,
+  hiddenEndpointCount: 0,
 };
 
 const endpoint = (id: string, name: string) => ({ id, name, derivedName: null, categoryId: 'web_application', dataLinks: [] });
@@ -77,9 +78,9 @@ const readout = {
   scenarios: [],
 };
 
-const renderTab = () => renderWithTrpc(<SupplierEndpointsTab supplier={supplier} />, {
+const renderTab = (hiddenEndpointCount = 0, endpoints = [endpoint(TESTED, 'Ingestion API'), endpoint(UNTESTED, 'File Drop')]) => renderWithTrpc(<SupplierEndpointsTab supplier={{ ...supplier, hiddenEndpointCount }} />, {
   answers: {
-    'suppliers.getSupplierEndpoints': [endpoint(TESTED, 'Ingestion API'), endpoint(UNTESTED, 'File Drop')],
+    'suppliers.getSupplierEndpoints': endpoints,
     'crqIndicators.getSupplierPostQuantum': readout,
     'integrations.getConnectorsStatus': { openaev: { platformConfigured: true, tenantConfigured: true, url: OPENAEV_URL } },
   },
@@ -88,6 +89,34 @@ const renderTab = () => renderWithTrpc(<SupplierEndpointsTab supplier={supplier}
 const rowOf = async (name: string) => (await screen.findByText(name)).closest('tr')!;
 
 describe('SupplierEndpointsTab', () => {
+  it('should count the endpoints it lists alone when the reader\'s clearance hides none', async () => {
+    renderTab();
+
+    expect(await screen.findByText('2 endpoints')).toBeTruthy();
+  });
+
+  it('should count the endpoints the reader\'s clearance hides in its title', async () => {
+    renderTab(1);
+
+    expect(await screen.findByText('3 endpoints, 1 hidden by your clearance')).toBeTruthy();
+  });
+
+  it('should say the reader\'s clearance hides every endpoint rather than that there is none', async () => {
+    renderTab(2, []);
+
+    expect(await screen.findByText(/Your clearance hides every endpoint of this supplier/)).toBeTruthy();
+    expect(screen.getByText('2 endpoints, 2 hidden by your clearance')).toBeTruthy();
+    expect(screen.queryByText(/No endpoint yet/)).toBeNull();
+  });
+
+  it('should tell the drawer\'s reader that the endpoints their clearance hides stay', async () => {
+    renderTab(2);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage endpoints' }));
+
+    expect(await screen.findByText(/The 2 endpoints your clearance hides stay as they are\./)).toBeTruthy();
+  });
+
   it('should link a tested endpoint to its OpenAEV asset and to the dated test behind its verdict, each in a new tab', async () => {
     renderTab();
     const testedOn = formatDate(checkedAt);

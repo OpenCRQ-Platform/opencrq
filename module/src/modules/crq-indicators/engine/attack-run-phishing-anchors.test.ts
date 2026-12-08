@@ -411,7 +411,6 @@ describe('a run with the anchors', () => {
     controls,
     actors: [{
       key: 'actor-1',
-      name: null,
       actorClass: 'ransomware_operator',
       knobs: { capability: 0.7, stealth: 0.4, patience: 0.2, attackRunDays: 5 },
       share: 1,

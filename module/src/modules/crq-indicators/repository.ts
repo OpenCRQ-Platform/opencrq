@@ -1145,7 +1145,8 @@ export const crqIndicatorsRepository = defineRepository({
   /**
    * The harvest now, decrypt later scenarios whose data the assets carry, one row per asset and
    * scenario: those naming a primary asset the asset is linked to as transmitting or storing it, as
-   * `findScenarioDataCarrierVerdicts` counts it.
+   * `findScenarioDataCarrierVerdicts` counts it. An asset the caller cannot read has no row, so a
+   * typed id says nothing of a hidden asset.
    */
   findHarvestScenariosCarriedByAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
@@ -1160,6 +1161,7 @@ export const crqIndicatorsRepository = defineRepository({
         organizationId: views.riskScenarios.organizationId,
       })
       .from(links)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, links.supportingAssetId))
       .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
       .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
       .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
@@ -1915,6 +1917,7 @@ export const crqIndicatorsRepository = defineRepository({
     return db
       .selectDistinct({ objectId: views.primaryAssetReach.supportingAssetId, riskScenarioId: views.riskScenarios.id, aleMean: run.aleMean })
       .from(views.primaryAssetReach)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.primaryAssetReach.supportingAssetId))
       .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, views.primaryAssetReach.primaryAssetId))
       .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
       .leftJoinLateral(run, LATERAL_ON)

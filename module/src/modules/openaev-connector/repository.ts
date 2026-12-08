@@ -4,6 +4,7 @@ import { uuidv7 } from 'uuidv7';
 import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName, OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import type { RepositoryContext } from '../../registry';
 import { defineRepository } from '../../registry';
+import { assetReadable } from '../supporting-assets/asset-readable';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import {
   isOpenaevSnapshotStream,
@@ -156,7 +157,7 @@ const selectCheckVerdicts = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
     })
     .from(verdicts)
     .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
-    .where(and(eq(verdicts.supportingAssetId, supportingAssetId), eq(verdicts.checkName, checkName)))
+    .where(and(eq(verdicts.supportingAssetId, supportingAssetId), eq(verdicts.checkName, checkName), assetReadable({ db, views }, supportingAssetId)))
     .orderBy(desc(verdicts.checkedAt), desc(verdicts.id))
     .$dynamic();
 };
@@ -531,6 +532,7 @@ export const openaevConnectorRepository = defineRepository({
         platformTypes: scans.platformTypes,
       })
       .from(scans)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, scans.supportingAssetId))
       .where(eq(scans.supportingAssetId, supportingAssetId))
       .orderBy(sql`${scans.evaluatedAt} desc`, asc(scans.scenarioId))
       .limit(1);

@@ -73,6 +73,18 @@ describe('placeFindingRows', () => {
     });
   });
 
+  it('counts the ways of a deeper asset whose dependents the reader sees none of, and names none', () => {
+    const waysIn: ReachWaysIn = {
+      ...EMPTY,
+      depths: [{ supportingAssetId: 'a', depth: 1 }],
+      dependentWays: [{ providerAssetId: 'a', count: 2, firstDependentAssetId: null }],
+    };
+
+    const [row] = placeFindingRows([{ supportingAssetId: 'a' }], waysIn, namesOf([['a', 'A']]), primaryNames);
+
+    expect(row).toMatchObject({ firstPath: null, pathCount: 2 });
+  });
+
   it('gives no way in to an asset the reach does not hold yet, and to a deeper one whose dependents it does not hold yet', () => {
     const rows = placeFindingRows(
       [{ supportingAssetId: 'late' }, { supportingAssetId: 'unknown' }, { supportingAssetId: 'orphan' }],

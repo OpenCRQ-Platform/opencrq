@@ -367,6 +367,9 @@ msgstr "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asse
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 
+msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is} other {# more already linked by hand are left as they are}}, {hiddenManual, plural, one {# hidden} other {# hidden}}."
+msgstr "{alreadyManual, plural, one {# more already linked by hand is left as it is} other {# more already linked by hand are left as they are}}, {hiddenManual, plural, one {# hidden} other {# hidden}}."
+
 msgid "{amount, plural, one {About once every # month} other {About once every # months}}"
 msgstr "{amount, plural, one {About once every # month} other {About once every # months}}"
 
@@ -561,6 +564,9 @@ msgstr "{count, plural, one {# from {fromLabel} to no posture} other {# from {fr
 
 msgid "{count, plural, one {# from no posture to {toLabel}} other {# from no posture to {toLabel}}}"
 msgstr "{count, plural, one {# from no posture to {toLabel}} other {# from no posture to {toLabel}}}"
+
+msgid "{count, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{count, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
 
 msgid "{count, plural, one {# high} other {# high}}"
 msgstr "{count, plural, one {# high} other {# high}}"
@@ -900,6 +906,9 @@ msgstr "{hidden, plural, one {# more control} other {# more controls}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
+
+msgid "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
+msgstr "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
 
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, assigned to {other}, which gives it {band}."
@@ -1480,6 +1489,9 @@ msgstr "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 
+msgid "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
+msgstr "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
+
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} on {family} assets can now be contested by a capability of the catalogue"
 
@@ -1540,6 +1552,9 @@ msgstr "{total, plural, one {# asset · sorted with the linked first} other {# a
 
 msgid "{total, plural, one {# asset} other {# assets}}"
 msgstr "{total, plural, one {# asset} other {# assets}}"
+
+msgid "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
 
 msgid "{total, plural, one {# event} other {# events}}"
 msgstr "{total, plural, one {# event} other {# events}}"
@@ -2669,8 +2684,8 @@ msgstr "An error occurred while reading the access relations. Please try again."
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
-msgid "an identity no longer in the inventory, which gave {band}"
-msgstr "an identity no longer in the inventory, which gave {band}"
+msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
+msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 
 msgid "an unnamed producer"
 msgstr "an unnamed producer"
@@ -7562,6 +7577,9 @@ msgstr "Linked by"
 msgid "Links"
 msgstr "Links"
 
+msgid "Links {total, plural, one {# supporting asset} other {# supporting assets}}, {hiddenTotal, plural, one {# hidden by your clearance} other {# hidden by your clearance}}."
+msgstr "Links {total, plural, one {# supporting asset} other {# supporting assets}}, {hiddenTotal, plural, one {# hidden by your clearance} other {# hidden by your clearance}}."
+
 msgid "Linux"
 msgstr "Linux"
 
@@ -12445,6 +12463,15 @@ msgstr "Set by {name}, the worst of {total} applicable findings, which alone tak
 msgid "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
 msgstr "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
 
+msgid "Set by a finding hidden by your clearance, the only applicable finding."
+msgstr "Set by a finding hidden by your clearance, the only applicable finding."
+
+msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
+msgstr "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
+
+msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
+msgstr "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
+
 msgid "Set by an answer in the risk scope's financial questionnaire."
 msgstr "Set by an answer in the risk scope's financial questionnaire."
 
@@ -15987,6 +16014,9 @@ msgstr "Worst case must be ≥ typical case"
 msgid "Worst finding"
 msgstr "Worst finding"
 
+msgid "Worst finding hidden by your clearance"
+msgstr "Worst finding hidden by your clearance"
+
 msgid "Worst finding: {from} → {to}."
 msgstr "Worst finding: {from} → {to}."
 
@@ -16107,6 +16137,9 @@ msgstr "You're all caught up! No unread notifications."
 
 msgid "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
 msgstr "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
+
+msgid "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
+msgstr "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
 
 msgid "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."
 msgstr "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."

@@ -170,6 +170,62 @@ At the HTTP boundary, `tenantScopedProcedure` rejects a tenant-less call with `B
 
 Read the tenant the same way, with `originTenantId(origin)` or `requireTenantId(origin)`: a service account's token reaches every tenant router as a `connector` origin, so a `client`-only test answers it with a 500 or with data silently missing its tenant's rows. `requireClientTenantId` is for the writes a connector must never make, and their procedures take the `userSessionOnly` middleware (`back/src/features/app-router/user-session-only.ts`) so the refusal reaches the caller as `FORBIDDEN`.
 
+### What a marking hides
+
+A marking hides a record: an asset, a finding, a threat, a stored STIX file. A
+person whose clearance leaves it out reads none of its rows, its id, its name, nor what a person set
+on it (`native-marking-policies.ts`). It is no reason to narrow a count or a figure computed from
+records: a narrow count may tell that a hidden record exists, never what it holds, and filtering a
+count on the reader's markings costs each member's read the markings check of every row counted. So
+no read joins a secured view only to narrow what it counts or computes.
+
+What a count holds then follows the table it reads. One read from a table carrying the tenant policy
+alone counts every record, the hidden ones included: the records ingested of assets and findings,
+the assets per tag, group, connector or scope, the providers and the ways in of the graphs and of a
+scenario's findings, a run's annual loss, an asset's stored posture. One read from a table carrying
+a marking policy of its own (the asset, finding, scenario and threat tables, the OpenCTI mirror, a
+threat's CVE claims) counts only what the reader sees, since its secured view is the only way to
+read that table: the hand-made assets per source, the dashboard and treatment plan totals, which
+start from the scenario view, a scenario's finding counts. Two figures on one screen can therefore
+disagree for a member.
+
+So a finding follows its asset (`supportingAssetMarkingPolicy`), and the other tables keyed on an
+asset or a finding (sources, links, reach, tags, groups, scores, histories, postures, lifts, scans)
+carry the tenant policy only: on
+`supporting_asset_sources` and `asset_evidence_sources`, a marking policy repeated, for every source
+row, the check the asset or finding view already makes, and measured on the large estate it made a
+member's finding and asset reads 1.4 to 21 times slower.
+
+A read of one of them that returns rows, ids or names, or the figures of one record named by its id
+(a finding's score history, an asset's posture history), therefore joins `views.supportingAssets` or
+`views.assetEvidence` in its own statement, on the end it returns, or takes its ids from a read that
+did; an id the caller typed is no such read. A read that only counts, or reads figures computed over
+several records, needs no join, and says so where a reader would expect one. A read reachable only
+from a job or a connector origin needs neither, since those read every row whatever its markings.
+`tenancy-conventions.test.ts` names every table keyed on an asset or a finding, directly or through
+another table, that carries no marking policy, with the reason it may, and
+`asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
+
+An asset's posture and its TTP tab count the asset's hidden findings too, though the finding table
+carries a marking policy, and name one only to a reader cleared for it. The posture
+(`findAssetPostureInputs`) is read past the finding view through `rawDb()`, gated on the asset view,
+and its worst finding's id and CVE are null when the reader's markings hide it. A cell held by one
+finding is that finding's content, not a figure: which technique a flaw opens on an asset is what
+the finding says. The TTP tab therefore leaves such a cell out of its list and its matrix, and the
+server sends its verdict alone, with no technique id, so the tiles still count it
+(`getAssetTechniqueScores`, `hidden`); the rows both sides list follow `listedTechniqueIds`. A cell
+keeps the worst finding opening its technique alone (`holdWorstOpening`), so when a hidden finding
+holds it, a visible finding opening the same technique scores nothing on the reader's row.
+
+A count announcing what a write will do counts what the write reaches, which a reader's markings do
+not narrow. A dependency rule links every asset its conditions match, so its preview counts them
+past the asset view, through `rawDb()` and the tenant filter, says how many of each count the
+reader's markings hide, and lists only the assets the reader sees (`countDependencyRuleMatches`,
+`findDependencyRulePreviewAssets`).
+
+Risk scenario markings are outside this rule: a scenario's markings hide the scenario row alone, and
+every table hanging off it, its inputs and its runs included, carries the tenant policy only.
+
 ### Two locks for a table a capability lookup itself reads through
 
 A capability policy that reads through the very tables it guards (`platformCapabilityHeld`, behind `hasPlatformCapability`, reads `platform_group_users` / `platform_group_roles` / `platform_role_capabilities`) cannot carry a `read` rule: filtering those rows would make every caller — including the capability holder — come back uncapable, locking out the surface fresh installs included. Such a policy declares `create` / `update` / `delete` only, and leaves `read` `undefined` (see `platformSecurityPolicy` in `platform-policies.ts`).

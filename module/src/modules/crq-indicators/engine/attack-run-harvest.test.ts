@@ -219,7 +219,6 @@ describe('the loss of a decrypt-later outcome', () => {
     controls: [],
     actors: [{
       key: 'state',
-      name: null,
       actorClass: 'state_sponsored',
       knobs: STATE_SPONSORED,
       share: 1,
@@ -349,7 +348,7 @@ describe('the decrypt-later step', () => {
       terminalTechniqueExternalIds: HARVEST,
       decryptLater,
       controls,
-      actors: [{ key: 'state', name: null, actorClass: 'state_sponsored', knobs: STATE_SPONSORED, share: 1, repertoire: REPERTOIRE, groups: [DATA_HOLDERS, OTHERS] }],
+      actors: [{ key: 'state', actorClass: 'state_sponsored', knobs: STATE_SPONSORED, share: 1, repertoire: REPERTOIRE, groups: [DATA_HOLDERS, OTHERS] }],
       tef: { min: 0.5, likely: 1, max: 3 },
       lossDrivers: [{ min: 100000, likely: 400000, max: 2000000 }],
       reactionTimeHours: { min: 0.5, likely: 8, max: 96 },

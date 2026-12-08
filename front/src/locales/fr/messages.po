@@ -367,6 +367,9 @@ msgstr "{affectedAssetCount, plural, one {Pire finding : {worstScore}, sur # act
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# autre, déjà lié à la main, reste tel quel.} other {# autres, déjà liés à la main, restent tels quels.}}"
 
+msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is} other {# more already linked by hand are left as they are}}, {hiddenManual, plural, one {# hidden} other {# hidden}}."
+msgstr "{alreadyManual, plural, one {# autre, déjà lié à la main, reste tel quel} other {# autres, déjà liés à la main, restent tels quels}}, dont {hiddenManual, plural, one {# masqué} other {# masqués}}."
+
 msgid "{amount, plural, one {About once every # month} other {About once every # months}}"
 msgstr "{amount, plural, one {Environ une fois tous les # mois} other {Environ une fois tous les # mois}}"
 
@@ -561,6 +564,9 @@ msgstr "{count, plural, one {# de {fromLabel} à aucune posture} other {# de {fr
 
 msgid "{count, plural, one {# from no posture to {toLabel}} other {# from no posture to {toLabel}}}"
 msgstr "{count, plural, one {# d'aucune posture à {toLabel}} other {# d'aucune posture à {toLabel}}}"
+
+msgid "{count, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{count, plural, one {# masqué par votre habilitation} other {# masqués par votre habilitation}}"
 
 msgid "{count, plural, one {# high} other {# high}}"
 msgstr "{count, plural, one {# élevé} other {# élevés}}"
@@ -900,6 +906,9 @@ msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# autre secteur} other {# autres secteurs}}"
+
+msgid "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
+msgstr "{hiddenCount, plural, one {L'endpoint masqué par votre habilitation reste tel quel.} other {Les # endpoints masqués par votre habilitation restent tels quels.}}"
 
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, attribué à {other}, qui lui donne {band}."
@@ -1480,6 +1489,9 @@ msgstr "{supportingAssetName} ne fait pas partie du périmètre de risque {scope
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus jamais lié.} other {# autres, déliés par une personne, ne sont plus jamais liés.}}"
 
+msgid "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
+msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus jamais lié} other {# autres, déliés par une personne, ne sont plus jamais liés}}, dont {hiddenSuppressed, plural, one {# masqué} other {# masqués}}."
+
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} sur les actifs de type {family} peut désormais être contestée par une capacité du catalogue"
 
@@ -1540,6 +1552,9 @@ msgstr "{total, plural, one {# actif · les liés en premier} other {# actifs ·
 
 msgid "{total, plural, one {# asset} other {# assets}}"
 msgstr "{total, plural, one {# actif} other {# actifs}}"
+
+msgid "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{total, plural, one {# endpoint} other {# endpoints}}, dont {hidden, plural, one {# masqué par votre habilitation} other {# masqués par votre habilitation}}"
 
 msgid "{total, plural, one {# event} other {# events}}"
 msgstr "{total, plural, one {# événement} other {# événements}}"
@@ -2669,8 +2684,8 @@ msgstr "Une erreur est survenue lors de la lecture des relations d'accès. Veuil
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
 
-msgid "an identity no longer in the inventory, which gave {band}"
-msgstr "une identité qui n'est plus dans l'inventaire, qui a donné {band}"
+msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
+msgstr "une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire, qui a donné {band}"
 
 msgid "an unnamed producer"
 msgstr "un producteur sans nom"
@@ -7562,6 +7577,9 @@ msgstr "Lié par"
 msgid "Links"
 msgstr "Liens"
 
+msgid "Links {total, plural, one {# supporting asset} other {# supporting assets}}, {hiddenTotal, plural, one {# hidden by your clearance} other {# hidden by your clearance}}."
+msgstr "Lie {total, plural, one {# actif support} other {# actifs supports}}, dont {hiddenTotal, plural, one {# masqué par votre habilitation} other {# masqués par votre habilitation}}."
+
 msgid "Linux"
 msgstr "Linux"
 
@@ -12445,6 +12463,15 @@ msgstr "Fixée par {name}, le pire des {total} findings applicables, qui retire 
 msgid "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
 msgstr "Fixée par {name}, le pire des {total} findings applicables. Leur nombre retire {tail} point de plus."
 
+msgid "Set by a finding hidden by your clearance, the only applicable finding."
+msgstr "Fixée par un finding masqué par votre habilitation, le seul finding applicable."
+
+msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
+msgstr "Fixée par un finding masqué par votre habilitation, le pire des {total} findings applicables, qui retire à lui seul toute la posture."
+
+msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
+msgstr "Fixée par un finding masqué par votre habilitation, le pire des {total} findings applicables. Leur nombre retire {tail} point de plus."
+
 msgid "Set by an answer in the risk scope's financial questionnaire."
 msgstr "Fixé par une réponse du questionnaire financier du périmètre de risque."
 
@@ -15987,6 +16014,9 @@ msgstr "Le pire cas doit être ≥ au cas typique"
 msgid "Worst finding"
 msgstr "Pire finding"
 
+msgid "Worst finding hidden by your clearance"
+msgstr "Pire finding masqué par votre habilitation"
+
 msgid "Worst finding: {from} → {to}."
 msgstr "Pire finding : {from} → {to}."
 
@@ -16107,6 +16137,9 @@ msgstr "Vous êtes à jour ! Aucune notification non lue."
 
 msgid "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
 msgstr "Vos actifs et leurs vulnérabilités indiquent à OpenCRQ par où un attaquant peut entrer chez vous."
+
+msgid "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
+msgstr "Votre habilitation masque tous les endpoints de ce fournisseur. Choisissez-en d'autres parmi les actifs synchronisés depuis OpenAEV."
 
 msgid "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."
 msgstr "Votre posture de conformité : référentiels de sécurité, leurs exigences et la maturité des contrôles, comme preuve pour les évaluations de capacités."

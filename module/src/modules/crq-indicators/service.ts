@@ -857,7 +857,7 @@ const engineRunRows = (params: {
     id: uuidv7(),
     runId: params.runId,
     groupKey: rowKeyByActor.get(actor.key)!,
-    groupName: actor.name,
+    groupName: null,
     groupEntityType: null,
     share: actor.share,
     vulnerabilityP5: actor.vulnerability.p5,

@@ -56,8 +56,18 @@ const EndpointSourceCell: FunctionComponent<{ openaevUrl: string | null, endpoin
   );
 };
 
+/** Every endpoint of the supplier, the ones the reader's markings hide counted too. */
+const endpointsTitle = (count: number, hidden: number): string => {
+  if (hidden === 0) {
+    return plural(count, { one: '# endpoint', other: '# endpoints' });
+  }
+  const total = count + hidden;
+  return t`${plural(total, { one: '# endpoint', other: '# endpoints' })}, ${plural(hidden, { one: '# hidden by your clearance', other: '# hidden by your clearance' })}`;
+};
+
 interface EndpointsCardProps {
   endpoints: Array<Endpoint> | undefined,
+  hiddenCount: number,
   isLoading: boolean,
   postQuantum: SupplierPostQuantum | undefined,
   openaevUrl: string | null,
@@ -91,7 +101,7 @@ const EndpointDataCell: FunctionComponent<{ dataLinks: Endpoint['dataLinks'] }> 
   );
 };
 
-const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoading, postQuantum, openaevUrl, onManage }) => {
+const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, hiddenCount, isLoading, postQuantum, openaevUrl, onManage }) => {
   const navigate = useNavigate();
   const count = endpoints?.length ?? 0;
   const postQuantumById = new Map((postQuantum?.endpoints ?? []).map((endpoint) => [endpoint.id, endpoint]));
@@ -143,7 +153,7 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
 
   return (
     <SectionCard
-      title={plural(count, { one: '# endpoint', other: '# endpoints' })}
+      title={endpointsTitle(count, hiddenCount)}
       titleVariant="inside"
       headerAction={<Button priority="secondary" size="sm" onClick={onManage}><Trans>Manage endpoints</Trans></Button>}
     >
@@ -163,7 +173,9 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
           }}
           emptyState={(
             <Text variant="content-base" className="text-default-secondary">
-              <Trans>No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV.</Trans>
+              {hiddenCount > 0
+                ? <Trans>Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV.</Trans>
+                : <Trans>No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV.</Trans>}
             </Text>
           )}
         />
@@ -183,6 +195,7 @@ export const SupplierEndpointsTab: FunctionComponent<{ supplier: Supplier }> = (
     <>
       <EndpointsCard
         endpoints={endpoints}
+        hiddenCount={supplier.hiddenEndpointCount}
         isLoading={isLoading}
         postQuantum={postQuantum ?? undefined}
         openaevUrl={connectorsStatus?.openaev.url ?? null}
@@ -193,6 +206,7 @@ export const SupplierEndpointsTab: FunctionComponent<{ supplier: Supplier }> = (
         onClose={() => setEndpointsOpen(false)}
         supplierId={supplier.id}
         endpoints={endpoints ?? []}
+        hiddenCount={supplier.hiddenEndpointCount}
       />
     </>
   );

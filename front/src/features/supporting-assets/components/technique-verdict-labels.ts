@@ -1,10 +1,10 @@
 import type { Chip } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
-import type { ExpectationType } from '@app/module/client';
+import { plural, t } from '@lingui/core/macro';
+import type { ExpectationType, TechniqueVerdict } from '@app/module/client';
 import type { ComponentProps } from 'react';
 import type { FeedbackFamily } from '../../finding-score';
 import type { TestTally } from './technique-tests-utils';
-import type { TechniqueVerdict, TestStatus, TileVerdict } from './technique-verdict-utils';
+import type { TestStatus, TileVerdict } from './technique-verdict-utils';
 
 type ChipSeverity = NonNullable<ComponentProps<typeof Chip>['severity']>;
 
@@ -80,6 +80,8 @@ export const VERDICT_CHIP_SEVERITY: Record<TechniqueVerdict, ChipSeverity> = {
 };
 
 /** Names the category beside the blue swatch: its hue reads as "carried by the category", not as a result. */
+export const hiddenByClearanceLabel = (count: number): string => plural(count, { one: '# hidden by your clearance', other: '# hidden by your clearance' });
+
 export const notAssessedLegendLabel = (categoryLabel: string): string => t`Not assessed (${categoryLabel} category)`;
 
 export const categoryCarriesLabel = (categoryLabel: string): string => t`${categoryLabel} category`;

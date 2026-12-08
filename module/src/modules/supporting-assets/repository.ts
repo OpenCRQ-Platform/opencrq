@@ -19,6 +19,7 @@ import { isIntegrationSource } from '../integration-settings/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
+import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
 import { findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
@@ -313,11 +314,12 @@ const selectDependencyLinkedIds = (
   dependency: DependencyCandidateScope,
 ) => {
   const s2s = views.supportToSupportLinks;
+  const scopeReadable = assetReadable({ db, views }, dependency.assetId);
   switch (dependency.relation) {
     case 'dependsOn':
-      return db.select({ id: s2s.providerAssetId }).from(s2s).where(eq(s2s.dependentAssetId, dependency.assetId));
+      return db.select({ id: s2s.providerAssetId }).from(s2s).where(and(eq(s2s.dependentAssetId, dependency.assetId), scopeReadable));
     case 'providesTo':
-      return db.select({ id: s2s.dependentAssetId }).from(s2s).where(eq(s2s.providerAssetId, dependency.assetId));
+      return db.select({ id: s2s.dependentAssetId }).from(s2s).where(and(eq(s2s.providerAssetId, dependency.assetId), scopeReadable));
     case 'supportsPrimary':
       return db.select({ id: views.supportToPrimaryLinks.supportingAssetId })
         .from(views.supportToPrimaryLinks)
@@ -678,11 +680,11 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(views.supportingAssetSources)
       .innerJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
-      // The sources carry no marking policy of their own: the join keeps an asset the reader cannot see out of the count.
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetSources.supportingAssetId))
+      // No join to views.supportingAssets: a marking hides an asset, not a count (domain-modules deep-dive).
       .where(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId))
       .groupBy(views.integrationSettings.source);
 
+    // The asset view is the only read of a hand-made asset, so its markings narrow this bucket.
     const userRows = await db
       .select({ value: count() })
       .from(views.supportingAssets)
@@ -1465,11 +1467,14 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetCriticalityLifts)
       .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds));
   },
-  /** An asset's lift with the identity it comes from, for the detail; null when it carries none. */
+  /**
+   * An asset's lift with the identity it comes from, for the detail; null when it carries none. An
+   * identity the caller cannot read gives no id, as a deleted one does.
+   */
   findCriticalityLiftByAssetId: ({ db, views }, assetId: string) => db
     .select({
       criticality: views.supportingAssetCriticalityLifts.criticality,
-      fromAssetId: views.supportingAssetCriticalityLifts.fromAssetId,
+      fromAssetId: views.supportingAssets.id,
       fromAssetName: views.supportingAssets.name,
       fromAssetDerivedName: views.supportingAssets.derivedName,
       fromAssetCriticality: views.supportingAssets.criticality,

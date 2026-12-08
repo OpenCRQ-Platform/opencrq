@@ -144,12 +144,42 @@ const PARENT_SCOPED_TABLES = [
 ];
 
 /**
- * Tables hanging off a risk scenario or one of its simulation runs that a reader out of the scenario's
- * markings may still read, each with the reason no marked figure or name is in it.
+ * Tables hanging off a supporting asset or a finding that a reader out of its markings may still
+ * read, each with the reason no hidden row, id or name reaches that reader. A count and a figure
+ * computed from hidden records need none (domain-modules deep-dive), nor does a read reachable only
+ * from a job or a connector, since those read every row whatever its markings.
+ * `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
  */
-const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
-  risk_scenario_business_value_categories: 'Holds ids of shared categories, no figure.',
-  risk_scenario_primary_assets: 'Holds ids of the assets a scenario targets, which the asset views filter on their own.',
+const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
+  asset_enumerations: 'Read only by findEvidenceSourceVerdicts (supporting-assets repository), beside its inner join on views.assetEvidence.',
+  asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
+  asset_evidence_source_software: 'Its one member read, findEvidenceSoftwareByEvidenceIds, takes its finding id from findEvidenceById in getEvidenceDetail, which joins views.assetEvidence; the held rows writeEvidenceSourceSoftware reads are a connector\'s alone.',
+  asset_evidence_sources: 'Every member read returning rows joins views.assetEvidence or takes its ids from a read that did, and countIngestedRecords counts every finding: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',
+  asset_evidence_verdicts: 'Read only by latestVerdictsOf (latest-evidence-state.ts) and findValidationEvidenceTimeline (control-validation repository), each with an inner join on views.assetEvidence.',
+  asset_group_members: 'buildAssetGroupFilter only narrows a read of views.supportingAssets, findGroupsByAssetIds takes its asset ids from the asset page, and countAssetsByGroup counts every asset.',
+  asset_posture_history: 'Figures the recompute computes; findAssetPostureHistory joins views.supportingAssets on the asset and takes the worst finding\'s id and name from views.assetEvidence.',
+  asset_postures: 'Figures the recompute computes from every finding.',
+  asset_technique_scores: 'Figures the recompute computes; findAssetTechniqueScores, which names each score\'s finding, joins views.assetEvidence.',
+  dependency_rule_suppressions: 'findDependencyRulePreviewAssets lists only views.supportingAssets rows and countDependencyRuleMatches counts every asset; findRuleSuppressions serves the apply job alone, which refuses any other origin.',
+  entry_openings: 'findThreateningOpenings joins views.supportingAssets and views.assetEvidence; findEntryOpenings serves the attack run engine and findEntryOpeningKeyPage the recompute.',
+  finding_score_history: 'Figures the recompute computes; findFindingScoreHistory joins views.assetEvidence on the finding.',
+  finding_scores: 'Figures the recompute computes, every member read starting from or inner-joining views.assetEvidence.',
+  openaev_check_verdicts: 'The asset page\'s verdicts (selectCheckVerdicts) check assetReadable on the typed id, the scenario and supplier reads take their asset ids from views.supportingAssets, countLatestCheckVerdicts counts every asset, and findLiveCheckInjectIds serves the sync alone.',
+  openaev_scan_measurements: 'findLastScan joins views.supportingAssets, and countScanCoverage counts every asset.',
+  organization_asset_mapping_event_assets: 'Read only by findAssetMappingEventAssets, which joins views.supportingAssets.',
+  organization_assets: 'estateFilter only narrows a column of a secured view, and the mapped asset counts count every asset.',
+  primary_asset_reach: 'Member reads join views.supportingAssets or views.assetEvidence (findXtmAssetExposure, scenarioFindings, the dashboard\'s inOrganizationReach) or take their ids from a read that did (findReachWaysIn, findPrimaryAssetsReaching). Its depths are the reach job\'s, walked through every asset.',
+  supplier_endpoints: 'Every member read returning rows joins views.supportingAssets or takes its asset ids from a read that did (the scenario\'s data carriers, the supplier\'s endpoints, the fix gains of an asset findHarvestScenariosCarriedByAssets admits), replaceEndpoints diffs a save against the held endpoints the caller can read, and countEndpointsBySupplier and countHiddenEndpointsOfSupplier count every endpoint.',
+  support_to_primary_links: 'Every member read returning rows joins views.supportingAssets or takes its asset ids from a read that did (the graph walks, the scenario\'s reach), and countRuleLinks and countDependencyRuleMatches count every link; findLinkPairsAmong only feeds the suppressions a removal writes.',
+  support_to_support_links: 'Every member read returning rows joins views.supportingAssets on the end it returns, and on a typed scope asset (getSupportToSupportLinks, the dependency candidates); countProvidersOf, findProviderIdsOf, findDependentIdsOf and the ways in of findReachWaysIn count every asset; the reach recompute reads it whole.',
+  supporting_asset_ai_target_properties: 'Every member read joins views.supportingAssets (selectAssetObservations) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); the candidate lookup of findCandidateAssetObservationsForIdentities is a connector\'s alone.',
+  supporting_asset_criticality_lifts: 'The graph\'s findCriticalityLiftsOf joins views.supportingAssets on the identity, and findCriticalityLiftByAssetId takes the identity\'s id from that view; the lift job reads it whole.',
+  supporting_asset_identity_properties: 'Every member read joins views.supportingAssets (selectAssetObservations, and enabledIdentitiesOf, left-joined on that view by each caller) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); the candidate lookup of findCandidateAssetObservationsForIdentities is a connector\'s alone.',
+  supporting_asset_machine_properties: 'Every member read joins views.supportingAssets (selectAssetObservations, findByHostnames, the platforms of the findings page and of findUniqueTechniqueFinding, findEvidenceHealthInputs, the hostname conditions of the dependency rules) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); findConnectorDeviceIdentifiers and the candidate lookup of findCandidateAssetObservationsForIdentities are a connector\'s alone.',
+  supporting_asset_manual_values: 'Member reads take their asset ids from views.supportingAssets (getSupportingAsset, the drawn assets of a relation graph); the reprojection runs under connector and job origins.',
+  supporting_asset_relations: 'Every member read returning rows joins views.supportingAssets on the end it returns (findRelationsByAssetId, findRelationsTouchingBatch, findAttackPathHopsFrom), and findRelatedIdsOf counts every asset past the depth; the lift and Graph sync jobs read it whole.',
+  supporting_asset_sources: 'Every member read returning rows joins views.supportingAssets or takes its ids from a read that did, and the counts per source count every asset: a marking policy here made the asset reads 3.4 to 21 times slower on the large estate.',
+  supporting_asset_tags: 'The rule conditions join views.supportingAssets, the asset detail takes its asset id from that view, and the tag counts count every asset.',
 };
 
 const CLAIMS_OF_ADMITTED_THREATS = 'Read raw by findTargetingClaimPairs and findRelevantForScenario, joined to the threats views.threatAnalyses admitted in the same statement.';
@@ -192,6 +222,27 @@ const tenantDataTables = (): Set<string> => {
 
 const sorted = (names: Iterable<string>) => [...names].sort();
 
+/** The tables reaching one of `parents` through a chain of foreign keys whose read, for a member, never names `marking_refs`. */
+const childrenWithoutMarkings = (parents: ReadonlyArray<string>): Array<string> => {
+  const reader: EventOrigin = { type: 'client', userId: 'user', tenantId: 'tenant' };
+  const dialect = new PgDialect();
+  const marked = (table: Table) => policiesOf(table).some((policy) => {
+    const predicate = policy.read?.(reader, table);
+    return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
+  });
+  const walked = new Set(parents);
+  let reached = new Set(parents);
+  const unmarked: Array<string> = [];
+  while (reached.size > 0) {
+    const next = tables.filter((table) => !walked.has(nameOf(table))
+      && referencesOf(table).some((reference) => reached.has(nameOf(reference.foreignTable))));
+    next.forEach((table) => walked.add(nameOf(table)));
+    unmarked.push(...next.filter((table) => !marked(table)).map(nameOf));
+    reached = new Set(next.map(nameOf));
+  }
+  return unmarked;
+};
+
 describe('tenancy conventions', () => {
   it('should guard every table with a policy, but the ones that hold no tenant data', () => {
     const unguarded = tables.filter((table) => policiesOf(table).length === 0).map(nameOf);
@@ -232,20 +283,11 @@ describe('tenancy conventions', () => {
     ).toEqual(sorted(PARENT_SCOPED_TABLES));
   });
 
-  it('should narrow every table hanging off a risk scenario or a run to the scenario\'s markings, but the ones named', () => {
-    const marked = new Set(['risk_scenarios', 'crq_indicator_runs']);
-    const children = tables.filter((table) => !marked.has(nameOf(table)) && referencesOf(table).some((reference) => marked.has(nameOf(reference.foreignTable))));
-    const reader: EventOrigin = { type: 'client', userId: 'user', tenantId: 'tenant' };
-    const dialect = new PgDialect();
-    const withoutMarkings = children.filter((table) => !policiesOf(table).some((policy) => {
-      const predicate = policy.read?.(reader, table);
-      return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
-    }));
-
+  it('should narrow every table hanging off a supporting asset or a finding to its markings, but the ones named', () => {
     expect(
-      sorted(withoutMarkings.map(nameOf)),
-      'A table keyed on a scenario or a run gives its figures to a reader the scenario hides. Give it riskScenarioMarkingPolicy or crqIndicatorRunMarkingPolicy, or list it with the reason.',
-    ).toEqual(sorted(Object.keys(SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY)));
+      sorted(childrenWithoutMarkings(['supporting_assets', 'asset_evidence'])),
+      'A table keyed on an asset or a finding gives its rows to a reader the asset or the finding hides. Give it a marking policy that follows its asset or finding (supportingAssetMarkingPolicy follows an asset), or list it with the reason no hidden row reaches a member.',
+    ).toEqual(sorted(Object.keys(ASSET_CHILDREN_WITHOUT_MARKING_POLICY)));
   });
 
   it('should check nothing but the parent row in the read rules of a table read joined to its admitted parent', () => {

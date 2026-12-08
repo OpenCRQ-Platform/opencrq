@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
-import { defineSecurityPolicies, nativeMarkingPolicy, riskScenarioMarkingPolicy, riskScenarioTenantIsolationPolicy, tenantIsolationPolicy } from '../../security';
+import { defineSecurityPolicies, nativeMarkingPolicy, riskScenarioTenantIsolationPolicy, tenantIsolationPolicy } from '../../security';
 import { attackOutcomes } from '../attack-outcomes/schema';
 import { DEFAULT_SCENARIO_ENTRY_PATH, DEFAULT_SCENARIO_FRAMING, SCENARIO_ENTRY_PATHS, SCENARIO_FRAMINGS } from '../attack-outcomes/data/attack-paths-data';
 import { businessValueCategories } from '../business-value-categories/schema';
@@ -117,4 +117,4 @@ export const riskScenarioRiskTolerances = pgTable('risk_scenario_risk_tolerances
   check('risk_scenario_risk_tolerances_probability_ck', sql`${table.maxExceedanceProbability} BETWEEN 0.001 AND 1`),
 ]);
 
-defineSecurityPolicies(riskScenarioRiskTolerances, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(riskScenarioRiskTolerances, riskScenarioTenantIsolationPolicy);

@@ -31,7 +31,7 @@ export interface AssetManualValueEntry {
   setAt: Date | string,
 }
 
-/** The band the asset takes from the identity it is assigned to; `fromAsset` is null once that identity is gone. */
+/** The band the asset takes from the identity it is assigned to; `fromAsset` is null once that identity is gone, or hidden from the reader. */
 export interface AssetCriticalityLiftEntry {
   criticality: AssetCriticality,
   fromAsset: (AssetNameParts & { criticality: AssetCriticality }) | null,
@@ -86,7 +86,7 @@ const criticalityReading = (source: AssetResolutionSource): string | null => {
 export const liftReading = (lift: AssetCriticalityLiftEntry): string => {
   const band = getAssetCriticalityLabel(lift.criticality);
   if (lift.fromAsset === null) {
-    return t`an identity no longer in the inventory, which gave ${band}`;
+    return t`an identity you cannot see or that is no longer in the inventory, which gave ${band}`;
   }
   const name = assetNameText(lift.fromAsset, t`Unnamed asset`);
   const identityBand = getAssetCriticalityLabel(lift.fromAsset.criticality);

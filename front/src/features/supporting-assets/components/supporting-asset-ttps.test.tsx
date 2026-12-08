@@ -97,13 +97,13 @@ const NO_SCORES = { techniques: [], findings: [] };
 const NO_TESTS = { prevention: null, detection: null, techniques: [] };
 
 /** Renders the tab once every read that is not left pending has settled, and returns the props the page got. */
-const renderTab = async (scores: unknown, tests: unknown = NO_TESTS) => {
+const renderTab = async (scores: unknown, tests: unknown = NO_TESTS, applicable: unknown = []) => {
   const { queryClient } = renderWithTrpc(
     <SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" assetName="Portal" />,
     {
       answers: {
         'supportingAssets.getTechniquesByCategory': TECHNIQUES,
-        'supportingAssets.getApplicableTechniquesForAsset': [],
+        'supportingAssets.getApplicableTechniquesForAsset': applicable,
         'findingScore.getAssetTechniqueScores': scores,
         'findingScore.getAssetTechniqueTests': tests,
         'mitreAttack.getMatrix': MATRIX,
@@ -152,6 +152,27 @@ describe('SupportingAssetTtps', () => {
     expect(screen.queryByText('No ATT&CK techniques associated')).toBeNull();
   });
 
+  it('should count the cells the reader\'s clearance hides, not show the empty state, on an asset whose every cell is hidden', async () => {
+    const { queryClient } = renderWithTrpc(
+      <SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" assetName="Portal" />,
+      {
+        answers: {
+          'supportingAssets.getTechniquesByCategory': [],
+          'supportingAssets.getApplicableTechniquesForAsset': [],
+          'findingScore.getAssetTechniqueScores': { ...NO_SCORES, hidden: [{ verdict: 'open_untested', shownAs: null }] },
+          'findingScore.getAssetTechniqueTests': NO_TESTS,
+          'mitreAttack.getMatrix': MATRIX,
+        },
+      },
+    );
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await act(async () => {});
+
+    expect(screen.queryByText('No ATT&CK techniques associated')).toBeNull();
+    expect(pageProps.current?.data).toEqual([]);
+    expect(screen.getByText(/1 hidden by your clearance/)).toBeTruthy();
+  });
+
   it('should keep the page loading until the scores are read', async () => {
     expect((await renderTab(NEVER))?.isLoading).toBe(true);
   });
@@ -180,6 +201,18 @@ describe('SupportingAssetTtps', () => {
 
     expect(verdicts(props)).toEqual({ t1190: 'exposed', t1133: 'not_held', t1078: 'open_untested', t1595: 'out_of_category' });
     expect(props?.data.find((row) => row.id === 't1190')?.tactics).toEqual(['Initial Access']);
+  });
+
+  it('should list a technique outside the category that an open finding names', async () => {
+    const props = await renderTab(NO_SCORES, NO_TESTS, [{ id: 't1595', externalId: 'T1595', name: 'Active Scanning' }]);
+
+    expect(verdicts(props)).toEqual({ t1190: 'not_assessed', t1133: 'not_assessed', t1078: 'not_assessed', t1595: 'out_of_category' });
+  });
+
+  it('should list a technique outside the category that a score reads, as carried', async () => {
+    const props = await renderTab({ techniques: [scored('t1595', 'T1595', 50)], findings: [] });
+
+    expect(verdicts(props)).toEqual({ t1190: 'not_assessed', t1133: 'not_assessed', t1078: 'not_assessed', t1595: 'open_untested' });
   });
 
   it('should sort the list by verdict, exposed first, and an unscored technique after every score', async () => {

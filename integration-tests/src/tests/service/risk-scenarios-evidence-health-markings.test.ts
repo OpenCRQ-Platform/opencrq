@@ -1,9 +1,10 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
+import { riskScenariosRepository } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
-import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
 
@@ -39,7 +40,7 @@ describe('Evidence health carries the markings of the assets it names', () => {
       source: 'openaev',
       name,
       ...(markingRefs ? { markingRefs } : {}),
-      properties: { family: 'machine', hostname: `${name}.corp.example` },
+      properties: { family: 'machine', hostname: `${name}.corp.example`, osVersion: '22.04' },
     });
     const idMap = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([
       input('oaev-red', 'srv-red', [TLP_RED]),
@@ -80,5 +81,12 @@ describe('Evidence health carries the markings of the assets it names', () => {
     const ids = health!.assets.map((asset) => asset.supportingAssetId);
     expect(ids).toContain(openId);
     expect(ids).not.toContain(redId);
+  });
+
+  it('should read no source or version of the marked asset for a reader without the clearance, even by its id', async () => {
+    const inputs = await riskScenariosRepository.findEvidenceHealthInputs(repositoryContextOf(db, memberOrigin), [redId, openId]);
+
+    expect(inputs.sources.map((source) => source.supportingAssetId)).toEqual([openId]);
+    expect(inputs.versions.map((version) => version.supportingAssetId)).toEqual([openId]);
   });
 });

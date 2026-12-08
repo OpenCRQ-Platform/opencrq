@@ -10,7 +10,7 @@ import {
   ComboboxLabel,
   ComboboxTrigger,
 } from '@filigran/design-system';
-import { msg, t } from '@lingui/core/macro';
+import { msg, plural, t } from '@lingui/core/macro';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
@@ -33,7 +33,7 @@ interface EndpointsValues {
 
 const SEARCH_DELAY_MS = 300;
 
-const EndpointsForm: FunctionComponent<{ supplierId: string, endpoints: Array<EndpointOption> }> = ({ supplierId, endpoints }) => {
+const EndpointsForm: FunctionComponent<{ supplierId: string, endpoints: Array<EndpointOption>, hiddenCount: number }> = ({ supplierId, endpoints, hiddenCount }) => {
   const trpc = useTRPC();
   const { closeDrawer } = useFormDrawerContext();
   const [draft, setDraft] = useState('');
@@ -102,6 +102,7 @@ const EndpointsForm: FunctionComponent<{ supplierId: string, endpoints: Array<En
             />
             <ComboboxHelperText>
               {t`Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them.`}
+              {hiddenCount > 0 && <> {plural(hiddenCount, { one: 'The endpoint your clearance hides stays as it is.', other: 'The # endpoints your clearance hides stay as they are.' })}</>}
             </ComboboxHelperText>
           </Combobox>
         )}
@@ -115,8 +116,9 @@ export const SupplierEndpointsDrawer: FunctionComponent<{
   onClose: () => void,
   supplierId: string,
   endpoints: Array<EndpointOption>,
-}> = ({ open, onClose, supplierId, endpoints }) => (
+  hiddenCount: number,
+}> = ({ open, onClose, supplierId, endpoints, hiddenCount }) => (
   <FormDrawer open={open} onClose={onClose} title={t`Manage the endpoints`}>
-    {open && <EndpointsForm supplierId={supplierId} endpoints={endpoints} />}
+    {open && <EndpointsForm supplierId={supplierId} endpoints={endpoints} hiddenCount={hiddenCount} />}
   </FormDrawer>
 );

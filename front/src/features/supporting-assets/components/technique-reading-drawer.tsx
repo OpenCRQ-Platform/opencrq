@@ -1,7 +1,7 @@
 import { Alert, Chip, Icon, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { ExpectationType, TechniqueClaimLane } from '@app/module/client';
+import type { ExpectationType, TechniqueClaimLane, TechniqueVerdict } from '@app/module/client';
 import { partFigure, resolveSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -9,7 +9,6 @@ import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
 import type { FeedbackFamily } from '../../finding-score';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
 import type { TechniqueTests, TestTally } from './technique-tests-utils';
-import type { TechniqueVerdict } from './technique-verdict-utils';
 import { DisplayDrawer } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';

@@ -35,14 +35,21 @@ export const suppliersRepository = defineRepository({
       openctiOrganizationStixId: views.suppliers.openctiOrganizationStixId,
     }).from(views.suppliers)
       .orderBy(...orderByFolded(views.suppliers.nameFolded, views.suppliers.name, false), asc(views.suppliers.id)),
+  /** Endpoints the reader's markings hide included: a marking hides an asset, never a count. */
   countEndpointsBySupplier: async ({ db, views }) =>
     new Map((await db.select({ supplierId: views.supplierEndpoints.supplierId, endpointCount: count() })
       .from(views.supplierEndpoints)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supplierEndpoints.supportingAssetId))
       .groupBy(views.supplierEndpoints.supplierId)).map((row) => [row.supplierId, row.endpointCount])),
+  /** The endpoints of the supplier the reader's markings hide, which no list of its endpoints shows. */
+  countHiddenEndpointsOfSupplier: async ({ db, views }, supplierId: string) =>
+    (await db.select({ hidden: count() }).from(views.supplierEndpoints)
+      .leftJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supplierEndpoints.supportingAssetId))
+      .where(and(eq(views.supplierEndpoints.supplierId, supplierId), isNull(views.supportingAssets.id))))[0].hidden,
 
+  /** The endpoints the caller cannot read stay: the list a save starts from never showed them. */
   replaceEndpoints: async ({ db, views }, tenantId: string, supplierId: string, supportingAssetIds: ReadonlyArray<string>) => {
     const held = await db.select({ supportingAssetId: views.supplierEndpoints.supportingAssetId }).from(views.supplierEndpoints)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supplierEndpoints.supportingAssetId))
       .where(eq(views.supplierEndpoints.supplierId, supplierId));
     const wanted = supportingAssetIds.map((supportingAssetId) => ({ supportingAssetId }));
     const key = (row: { supportingAssetId: string }): string => row.supportingAssetId;
