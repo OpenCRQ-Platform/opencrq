@@ -1,17 +1,26 @@
-import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, SeverityBand } from '@app/module/client';
+import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
 import { daysSince } from '../../utils';
 
 /**
  * What kind of thing the finding is. A CVE is a flaw in the estate; a technique finding is the
- * estate's answer when that technique was run against it, which is why it reads by expectation.
+ * estate's answer when that technique was run against it, which is why it reads by expectation; a
+ * misconfiguration is a defect a check found.
  */
-export type FindingKind = 'vulnerability' | 'detection_response' | 'prevention_response' | 'control_response';
+export type FindingKind = 'vulnerability' | 'detection_response' | 'prevention_response' | 'control_response' | 'misconfiguration';
+
+export interface FindingMisconfiguration {
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+  port: number | null,
+}
 
 export interface FindingTableRow {
   id: string,
   name: string,
   detail: string | null,
   kind: FindingKind,
+  /** Set on a misconfiguration alone, whose name and detail the table words from it. */
+  misconfiguration: FindingMisconfiguration | null,
   currentState: EvidenceState,
   /** Of the latest history row, which words a dismissed state. */
   stateOrigin: EvidenceHistoryOrigin | null,
@@ -37,6 +46,9 @@ export interface FindingTableSource {
   mitreTechniqueExternalId: string | null,
   mitreTechniqueName: string | null,
   expectationType: ExpectationType | null,
+  misconfigurationCheck: MisconfigurationCheck | null,
+  misconfigurationKind: MisconfigurationKind | null,
+  misconfigurationPort: number | null,
   currentState: EvidenceState,
   stateOrigin: EvidenceHistoryOrigin | null,
   dismissalType: DismissalType | null,
@@ -77,9 +89,12 @@ export const toFindingSort = (sort: { id: string, desc: boolean } | undefined): 
   return { sortBy: column.sortBy, sortDesc: column.reversed ? !sort.desc : sort.desc };
 };
 
-export const resolveFindingKind = (cveId: string | null, expectationType: ExpectationType | null): FindingKind => {
+export const resolveFindingKind = (cveId: string | null, expectationType: ExpectationType | null, misconfigurationKind: MisconfigurationKind | null): FindingKind => {
   if (cveId !== null) {
     return 'vulnerability';
+  }
+  if (misconfigurationKind !== null) {
+    return 'misconfiguration';
   }
   if (expectationType === 'detection') {
     return 'detection_response';
@@ -87,11 +102,17 @@ export const resolveFindingKind = (cveId: string | null, expectationType: Expect
   return expectationType === 'prevention' ? 'prevention_response' : 'control_response';
 };
 
+const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguration | null =>
+  (finding.misconfigurationCheck === null || finding.misconfigurationKind === null
+    ? null
+    : { check: finding.misconfigurationCheck, kind: finding.misconfigurationKind, port: finding.misconfigurationPort });
+
 export const toFindingTableRow = (finding: FindingTableSource, now: Date = new Date()): FindingTableRow => ({
   id: finding.evidenceId,
-  name: finding.cveId ?? finding.mitreTechniqueExternalId ?? '',
+  name: finding.cveId ?? finding.mitreTechniqueExternalId ?? finding.misconfigurationCheck ?? '',
   detail: finding.cveId === null ? finding.mitreTechniqueName : finding.cveTitle,
-  kind: resolveFindingKind(finding.cveId, finding.expectationType),
+  kind: resolveFindingKind(finding.cveId, finding.expectationType, finding.misconfigurationKind),
+  misconfiguration: misconfigurationOf(finding),
   currentState: finding.currentState,
   stateOrigin: finding.stateOrigin,
   dismissalType: finding.dismissalType,

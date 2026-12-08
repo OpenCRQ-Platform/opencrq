@@ -169,6 +169,7 @@ describe('Primary Assets Service', () => {
         rtoMinutes: 240,
         rpoMinutes: 60,
         mtpdMinutes: 1440,
+        sensitivityLifetimeYears: 25,
       });
 
       const expected = {
@@ -181,6 +182,7 @@ describe('Primary Assets Service', () => {
         rtoMinutes: 240,
         rpoMinutes: 60,
         mtpdMinutes: 1440,
+        sensitivityLifetimeYears: 25,
       };
       expect(await services.withOrigin(adminOrigin).primaryAssets.getPrimaryAsset(id)).toMatchObject(expected);
       const [listed] = await services.withOrigin(adminOrigin).primaryAssets.getPrimaryAssets(organizationId);
@@ -193,6 +195,7 @@ describe('Primary Assets Service', () => {
 
       expect(await services.withOrigin(adminOrigin).primaryAssets.getPrimaryAsset(id)).toMatchObject({
         reference: null, businessFunction: null, availability: null, traceability: null, rtoMinutes: null, mtpdMinutes: null,
+        sensitivityLifetimeYears: null,
       });
     });
 
@@ -246,6 +249,22 @@ describe('Primary Assets Service', () => {
       await scoped.updatePrimaryAsset(id, { availability: null });
 
       expect(await scoped.getPrimaryAsset(id)).toMatchObject({ reference: 'FIN-03', availability: null, rtoMinutes: 240 });
+    });
+
+    it('should store a sensitivity lifetime from 1 to 100 years and refuse one outside', async () => {
+      const id = uuidv7();
+      await create(id, { sensitivityLifetimeYears: 1 });
+      const scoped = services.withOrigin(adminOrigin).primaryAssets;
+
+      await scoped.updatePrimaryAsset(id, { sensitivityLifetimeYears: 100 });
+      expect(await scoped.getPrimaryAsset(id)).toMatchObject({ sensitivityLifetimeYears: 100 });
+
+      await expect(scoped.updatePrimaryAsset(id, { sensitivityLifetimeYears: 0 })).rejects.toThrow();
+      await expect(scoped.updatePrimaryAsset(id, { sensitivityLifetimeYears: 101 })).rejects.toThrow();
+      expect(await scoped.getPrimaryAsset(id)).toMatchObject({ sensitivityLifetimeYears: 100 });
+
+      await scoped.updatePrimaryAsset(id, { sensitivityLifetimeYears: null });
+      expect(await scoped.getPrimaryAsset(id)).toMatchObject({ sensitivityLifetimeYears: null });
     });
   });
 

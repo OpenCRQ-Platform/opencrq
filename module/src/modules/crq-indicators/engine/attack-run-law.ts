@@ -6,8 +6,9 @@ import type { AttackRunObstacle } from './attack-run-obstacles';
 import type { DoorEstate } from './attack-run-door';
 import type { SupportingAssetExposure } from '../../supporting-assets/schema';
 import type { PhishingStageName } from './attack-run-constants';
-import type { CapabilityFunction } from '../../controls/capability/constants';
+import type { CapabilityFunction, UnusableDuration } from '../../controls/capability/constants';
 import type { TestedResult } from '../../controls/capability/tested-efficacy';
+import type { DecryptLaterLoss } from './decrypt-later';
 import { CONTROL_FAMILY_PROTECTION } from '../../controls/capability/data/control-family-protection';
 import { countedExposure, isEffectivelyExposed, isPlayedAtInitialAccess, needsExposureOutsidePerimeter } from '../../attack-surfaces/entry-applicability';
 import { countedCriticality } from '../../supporting-assets/constants';
@@ -19,6 +20,7 @@ import { phishingSusceptibility } from './attack-run-phishing';
 import { buildObstacles } from './attack-run-obstacles';
 import { capabilitiesTakenDownBy } from './impairment-relation';
 import { isActionPlayable } from './walk-resolver';
+import { HARVEST_STEP } from './attack-walk';
 
 /**
  * The attack run law of the engine specification, sections 5 to 9, in closed form.
@@ -52,15 +54,35 @@ export interface AttackRunTechnique {
   readonly pathFamilies?: ReadonlyArray<AssetCategory>,
 }
 
+/**
+ * How the path around the door plays its one obstacle:
+ * - `one_attempt`, a campaign with no door to retry, cleared when one eligible asset falls;
+ * - `held_foothold`, from a foothold the attacker already holds, with the visits of any obstacle after the door;
+ * - `uncontested`, cleared whenever an eligible asset exists, no control preventing or detecting it;
+ * - `given`, cleared whatever the estate holds.
+ */
+export const AROUND_DOOR_MODES = ['one_attempt', 'held_foothold', 'uncontested', 'given'] as const;
+export type AroundDoorMode = (typeof AROUND_DOOR_MODES)[number];
+
 /** The attack path that bypasses initial access, as the scenario's outcome declares it. */
 export interface AttackRunWithoutInitialAccess {
   /** Names the path among the unplayable obstacles. */
   readonly key: string,
   /** The share of the attacks that take it, in [0, 1]. */
   readonly share: number,
-  /** The terminal tactic's techniques it plays. */
+  /** The terminal step's techniques it plays. */
   readonly techniqueExternalIds: ReadonlyArray<string>,
+  /** `one_attempt` when absent. */
+  readonly mode?: AroundDoorMode,
+  /**
+   * Assets outside the estate the path records the data on, a supplier's endpoints: an `uncontested`
+   * path clears on them as on an eligible group of the estate. None when absent.
+   */
+  readonly endpointsOutsideEstate?: number,
 }
+
+/** The path key whose obstacle plays only on assets reachable from the Internet, whatever the technique. */
+export const OUTSIDE_PERIMETER_PATH_KEY = 'outside_perimeter';
 
 /** A technique this group carries a floored route for, and the share of its holders that exploit one. */
 export interface AttackRunCveFloor {
@@ -103,11 +125,19 @@ export interface AttackRunTestedCell extends TestedResult {
   readonly techniqueExternalId: string,
 }
 
+/** A catalogue link letting the attack take the data and keeping it unreadable for its duration. */
+export interface AttackRunRendersUnusableLink {
+  readonly techniqueExternalId: string,
+  readonly duration: UnusableDuration,
+}
+
 export interface AttackRunControl {
   /** Stable identity: every draw of every world is keyed by it, never by position. */
   readonly capabilityExternalId: string,
   readonly preventTechniqueExternalIds: ReadonlyArray<string>,
   readonly detectTechniqueExternalIds: ReadonlyArray<string>,
+  /** Read by the decrypt-later step of a harvest alone, on the techniques its captures play. */
+  readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
   /**
    * The techniques OpenAEV tested on the scope. Each one {@link testedCellReader} reads audits the
    * declaration on every family the control protects, and every other technique reads the
@@ -146,7 +176,24 @@ export interface AttackRunConstants {
 }
 
 export interface AttackRunLawInputs {
+  /** The terminal tactic, or {@link HARVEST_STEP} for a step played as `terminalTechniqueExternalIds`. */
   readonly terminalTacticExternalId: string,
+  /**
+   * The parent techniques the {@link HARVEST_STEP} plays whatever their tactic, on the families the
+   * surface admits and only on the groups the scenario matches. Required with that step, ignored otherwise.
+   */
+  readonly terminalTechniqueExternalIds?: ReadonlyArray<string>,
+  /**
+   * The parent techniques the door plays, held by the class or not, in place of the class's own door
+   * techniques. Absent means the class's.
+   */
+  readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
+  /**
+   * What the decrypt-later step of a {@link HARVEST_STEP} weighs a classical link against. Absent, the
+   * data counts as decrypted while sensitive in every world, so only a link outlasting the quantum
+   * horizon contests the step.
+   */
+  readonly decryptLater?: DecryptLaterLoss,
   readonly actorClass: AttackRunActorClass,
   readonly repertoire: ReadonlyArray<AttackRunTechnique>,
   readonly groups: ReadonlyArray<AttackRunGroup>,
@@ -290,6 +337,23 @@ interface CompiledControl {
   readonly testedStage: ReadonlyArray<TestedResult>,
 }
 
+/** One technique a capture plays: its share of the captures, and the links that could keep what it takes unreadable. */
+export interface CompiledDecryptShare {
+  readonly share: number,
+  readonly links: ReadonlyArray<{ readonly control: number, readonly duration: UnusableDuration }>,
+}
+
+/** The decrypt-later step that follows the capture of a harvest. */
+export interface CompiledDecryptLater {
+  readonly loss: DecryptLaterLoss | null,
+  /** The captures of the chains through the door. */
+  readonly throughDoor: ReadonlyArray<CompiledDecryptShare>,
+  /** The captures of the path around the door, null without one. */
+  readonly aroundDoor: ReadonlyArray<CompiledDecryptShare> | null,
+  /** Per control, whether the step reads one of its links. */
+  readonly contested: ReadonlyArray<boolean>,
+}
+
 export interface CompiledAttackRunLaw {
   readonly inputs: AttackRunLawInputs,
   readonly obstacles: ReadonlyArray<CompiledObstacle>,
@@ -341,8 +405,17 @@ export interface CompiledAttackRunLaw {
     /** Indexes into `obstacles`: the door, then the resource-touching ones. Null when it is the long chain. */
     readonly direct: ReadonlyArray<number> | null,
     /** The terminal obstacle restricted to the path's techniques, with no door before it. Null without a share. */
-    readonly withoutInitialAccess: { readonly obstacle: CompiledObstacle, readonly share: number, readonly key: string } | null,
+    readonly withoutInitialAccess: {
+      readonly obstacle: CompiledObstacle,
+      readonly share: number,
+      readonly key: string,
+      readonly mode: AroundDoorMode,
+      /** Whether the path finds nothing to play on, in the estate or outside it. */
+      readonly unplayable: boolean,
+    } | null,
   },
+  /** Null for an outcome that does not end on a harvest. */
+  readonly decryptLater: CompiledDecryptLater | null,
 }
 
 const DOOR_TACTIC_EXTERNAL_ID = 'TA0001';
@@ -432,13 +505,32 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
   const families = [...new Set(inputs.groups.map((group) => group.family))];
   const familyIndexOf = new Map(families.map((family, index) => [family, index]));
   const techniqueIndexOf = new Map(inputs.repertoire.map((technique, index) => [technique.externalId, index]));
+  const harvest = inputs.terminalTacticExternalId === HARVEST_STEP;
+  if (harvest && inputs.terminalTechniqueExternalIds === undefined) {
+    throw newError('A harvest step names no technique to play', { terminalTacticExternalId: inputs.terminalTacticExternalId });
+  }
+  const onTerminalStep = new Set(harvest ? inputs.terminalTechniqueExternalIds : []);
   const playableOnFamily = (index: number, familyIndex: number): boolean =>
     inputs.repertoire[index].families.includes(families[familyIndex]);
+  // A harvest is played only on the assets holding the scenario's data, which are the groups it matches.
+  const playableOnHarvestGroup = (index: number, groupIndex: number): boolean => {
+    const technique = inputs.repertoire[index];
+    const declared = inputs.groups[groupIndex];
+    return (technique.pathFamilies ?? technique.families).includes(declared.family) && declared.matchedByScenarioGroup;
+  };
+  const outsidePerimeter = inputs.withoutInitialAccess?.key === OUTSIDE_PERIMETER_PATH_KEY;
   const playableOnPathGroup = (index: number, groupIndex: number): boolean => {
     const technique = inputs.repertoire[index];
     const declared = inputs.groups[groupIndex];
-    return (technique.pathFamilies ?? technique.families).includes(declared.family)
-      && (!needsExposureOutsidePerimeter(technique.externalId) || isEffectivelyExposed(declared.exposure, inputs.unknownExposureCountsAs));
+    return (harvest ? playableOnHarvestGroup(index, groupIndex) : (technique.pathFamilies ?? technique.families).includes(declared.family))
+      && (!(outsidePerimeter || needsExposureOutsidePerimeter(technique.externalId))
+        || isEffectivelyExposed(declared.exposure, inputs.unknownExposureCountsAs));
+  };
+  /** The step's techniques some eligible group admits, those the class holds when it holds one, else all of them at equal shares. */
+  const stepTechniques = (admitted: ReadonlyArray<number>, playableOn: (index: number, groupIndex: number) => boolean): ReadonlyArray<number> => {
+    const onEstate = admitted.filter((index) => inputs.groups.some((_, groupIndex) => playableOn(index, groupIndex)));
+    const held = onEstate.filter((index) => (inputs.repertoire[index].prevalence ?? 1) > 0);
+    return held.length > 0 ? held : onEstate;
   };
 
   const floorShareOf = (floors: ReadonlyArray<AttackRunCveFloor>): Float64Array => {
@@ -512,9 +604,10 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       key: obstacle.key,
       techniques,
       // A node pooling several tactics reads the loudest noise among the tactics the technique
-      // serves there, so a walk-table edit that pools one more tactic cannot quieten a technique.
+      // serves there, so a walk-table edit that pools one more tactic cannot quieten a technique. A
+      // harvest serves no tactic of the walk, so every tactic of the technique counts there.
       noise: techniques.map((index) => Math.max(...inputs.repertoire[index].tacticExternalIds
-        .filter((tacticExternalId) => obstacle.tacticExternalIds.includes(tacticExternalId))
+        .filter((tacticExternalId) => obstacle.key === HARVEST_STEP || obstacle.tacticExternalIds.includes(tacticExternalId))
         .map((tacticExternalId) => noiseForAction(tacticExternalId, inputs.repertoire[index].externalId) ?? 0))),
       groups: eligible.map((entry) => ({
         ...entry,
@@ -526,35 +619,87 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       varies: eligible.some((entry) => groups[entry.groupIndex].declaredKinds.length > 0),
     };
   };
-  const obstacles: Array<CompiledObstacle> = walk.map((obstacle, obstacleIndex) => compileObstacle(
-    obstacle,
-    obstacleIndex === DOOR_OBSTACLE
-      ? positionsOf(inputs.repertoire, (technique) => isPlayedInChain(technique) && isDoorTechnique(technique))
-      : positionsOf(inputs.repertoire, (technique) => isPlayedInChain(technique) && technique.tacticExternalIds.some((tacticExternalId) => (
-        obstacle.tacticExternalIds.includes(tacticExternalId)
-        && isActionPlayable(obstacle.stateBefore, tacticExternalId, technique.externalId)
-      ))),
-    (index, groupIndex) => playableOnFamily(index, groups[groupIndex].familyIndex),
-  ));
+  const chosenDoor = inputs.doorTechniqueExternalIds === undefined ? null : new Set(inputs.doorTechniqueExternalIds);
+  const playedAtDoor = (technique: AttackRunTechnique): boolean => isDoorTechnique(technique) && (chosenDoor === null
+    ? isPlayedInChain(technique)
+    : chosenDoor.has(parentOf(technique.externalId)) && technique.families.length > 0);
+  const terminalIndex = walk.length - 1;
+  const obstacles: Array<CompiledObstacle> = walk.map((obstacle, obstacleIndex) => {
+    if (harvest && obstacleIndex === terminalIndex) {
+      return compileObstacle(
+        obstacle,
+        stepTechniques(positionsOf(inputs.repertoire, (technique) => onTerminalStep.has(technique.externalId)), playableOnHarvestGroup),
+        playableOnHarvestGroup,
+      );
+    }
+    return compileObstacle(
+      obstacle,
+      obstacleIndex === DOOR_OBSTACLE
+        ? positionsOf(inputs.repertoire, playedAtDoor)
+        : positionsOf(inputs.repertoire, (technique) => isPlayedInChain(technique) && technique.tacticExternalIds.some((tacticExternalId) => (
+          obstacle.tacticExternalIds.includes(tacticExternalId)
+          && isActionPlayable(obstacle.stateBefore, tacticExternalId, technique.externalId)
+        ))),
+      (index, groupIndex) => playableOnFamily(index, groups[groupIndex].familyIndex),
+    );
+  });
 
   const withoutInitialAccess = ((): CompiledAttackRunLaw['chains']['withoutInitialAccess'] => {
     const declared = inputs.withoutInitialAccess;
     if (declared === undefined || !(declared.share > 0)) {
       return null;
     }
-    const terminal = walk[walk.length - 1];
+    const terminal = walk[terminalIndex];
     const onPath = new Set(declared.techniqueExternalIds);
     const admitted = positionsOf(inputs.repertoire, (technique) => onPath.has(technique.externalId)
-      && technique.tacticExternalIds.some((tacticExternalId) => (
-        terminal.tacticExternalIds.includes(tacticExternalId)
-        && isActionPlayable(terminal.stateBefore, tacticExternalId, technique.externalId)
-      )));
-    const onEstate = admitted.filter((index) => groups.some((_, groupIndex) => playableOnPathGroup(index, groupIndex)));
-    const held = onEstate.filter((index) => (inputs.repertoire[index].prevalence ?? 1) > 0);
+      && (harvest
+        ? onTerminalStep.has(technique.externalId)
+        : technique.tacticExternalIds.some((tacticExternalId) => (
+          terminal.tacticExternalIds.includes(tacticExternalId)
+          && isActionPlayable(terminal.stateBefore, tacticExternalId, technique.externalId)
+        ))));
+    const obstacle = compileObstacle(terminal, stepTechniques(admitted, playableOnPathGroup), playableOnPathGroup);
+    const mode = declared.mode ?? 'one_attempt';
     return {
-      obstacle: compileObstacle(terminal, held.length > 0 ? held : onEstate, playableOnPathGroup),
+      obstacle,
       share: declared.share,
       key: declared.key,
+      mode,
+      unplayable: mode === 'given' ? false : obstacle.unplayable && !(mode === 'uncontested' && (declared.endpointsOutsideEstate ?? 0) > 0),
+    };
+  })();
+
+  /*
+   * The step reads a capture by the technique that took it, at the share its obstacle chooses it, and
+   * a link whatever the families its control protects: the coverage of a measured control is already
+   * counted on the scenario's own data carriers, and a capture with no group of the estate to play on,
+   * given or taken on a supplier's endpoint, still has a technique.
+   */
+  const decryptLater = ((): CompiledDecryptLater | null => {
+    if (!harvest) {
+      return null;
+    }
+    const linksOf = (technique: number): CompiledDecryptShare['links'] => inputs.controls.flatMap((control, controlIndex) => (control.rendersUnusable ?? [])
+      .filter((link) => link.techniqueExternalId === inputs.repertoire[technique].externalId)
+      .map((link) => ({ control: controlIndex, duration: link.duration })));
+    const sharesOf = (played: ReadonlyArray<number>, admitted: ReadonlyArray<number>): Array<CompiledDecryptShare> => {
+      const held = admitted.filter((index) => (inputs.repertoire[index].prevalence ?? 1) > 0);
+      const captured = played.length > 0 ? played : (held.length > 0 ? held : admitted);
+      const choice = choiceOf(inputs.repertoire, captured);
+      return captured.map((technique, position) => ({ share: choice[position], links: linksOf(technique) }));
+    };
+    const onStep = positionsOf(inputs.repertoire, (technique) => onTerminalStep.has(technique.externalId));
+    const onPath = new Set(inputs.withoutInitialAccess?.techniqueExternalIds ?? []);
+    const throughDoor = sharesOf(obstacles[terminalIndex].techniques, onStep);
+    const aroundDoor = withoutInitialAccess === null
+      ? null
+      : sharesOf(withoutInitialAccess.obstacle.techniques, onStep.filter((index) => onPath.has(inputs.repertoire[index].externalId)));
+    const read = [...throughDoor, ...aroundDoor ?? []];
+    return {
+      loss: inputs.decryptLater ?? null,
+      throughDoor,
+      aroundDoor,
+      contested: inputs.controls.map((_, controlIndex) => read.some((share) => share.links.some((link) => link.control === controlIndex))),
     };
   })();
 
@@ -689,7 +834,9 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
     detectControlsByTechnique: coveringControls((control) => control.detectTechniques),
     techniqueCount: inputs.repertoire.length,
     playedTechniques: inputs.repertoire.map((technique, index) =>
-      (technique.prevalence ?? 1) > 0 || (withoutInitialAccess?.obstacle.techniques.includes(index) ?? false)),
+      (technique.prevalence ?? 1) > 0
+      || (withoutInitialAccess?.obstacle.techniques.includes(index) ?? false)
+      || obstacles.some((obstacle) => obstacle.techniques.includes(index))),
     familyCount: families.length,
     phishingStageOfTechnique: inputs.repertoire.map((technique) => phishingStageOf([technique.externalId])),
     phishingTrainingLetThrough,
@@ -707,8 +854,9 @@ export const compileAttackRunLaw = (inputs: AttackRunLawInputs): CompiledAttackR
       ...(withoutInitialAccess !== null && withoutInitialAccess.share >= 1
         ? []
         : obstacles.filter((obstacle) => obstacle.unplayable).map((obstacle) => obstacle.key)),
-      ...(withoutInitialAccess?.obstacle.unplayable ? [withoutInitialAccess.key] : []),
+      ...(withoutInitialAccess?.unplayable ? [withoutInitialAccess.key] : []),
     ],
     chains: { direct, withoutInitialAccess },
+    decryptLater,
   };
 };

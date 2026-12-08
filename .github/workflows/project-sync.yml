@@ -6,6 +6,8 @@ name: Project Sync
 # whatever an event run missed or raced. That reconciliation also adds the documentation's issues
 # about OpenCRQ: their repository belongs to another organization, whose events never reach this
 # workflow.
+# It also deletes the board's pull request cards, which nothing moves: the board tracks issues, and
+# GitHub Projects has no setting that refuses pull requests. A card the token cannot read stays.
 #
 # pull_request_target, so a fork's pull request moves its issue at once: the job holds the App
 # token, so it must never run the pull request's code, and reads its text only through `env`.

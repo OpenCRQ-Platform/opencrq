@@ -13,7 +13,7 @@ export const STEPS_THAT_CAN_START = ['assets', 'defenses', 'finances'] as const 
 /** What the steps' statuses are computed from, however it was read: one tenant's, or every wizard's. */
 export interface WizardFacts {
   sectorId: string | null,
-  countryId: string | null,
+  hasCountry: boolean,
   /** How many kinds of asset the risk scope answered. */
   declaredKinds: number,
   hasSupportingAsset: boolean,
@@ -43,7 +43,7 @@ export const stepStatusesOf = (facts: WizardFacts): OnboardingSteps => {
     ? 'done'
     : facts.declaredKinds > 0 || facts.hasSupportingAsset ? 'started' : 'todo';
   return {
-    company: flagStatus(facts.sectorId !== null && facts.countryId !== null),
+    company: flagStatus(facts.sectorId !== null && facts.hasCountry),
     assets,
     threats: flagStatus(facts.hasThreat),
     defenses: progressStatus(facts.capabilities.assessed, facts.capabilities.total),

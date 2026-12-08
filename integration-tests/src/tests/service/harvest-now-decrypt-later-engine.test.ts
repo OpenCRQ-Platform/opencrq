@@ -1,0 +1,268 @@
+import type { CoverageBucket, EventOrigin, StrengthRung } from '@app/module';
+import {
+  AttackOutcome_HarvestNowDecryptLater,
+  AttackOutcome_Ransomware,
+  controlCapabilities,
+  crqIndicatorsRepository,
+  mitreTechniquesData,
+  primaryAssets,
+  riskScenarios,
+  supportingAssets,
+  supportToPrimaryLinks,
+  threatAnalysisOutcomeProbabilities,
+} from '@app/module';
+import { and, eq, like } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
+import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
+import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+/**
+ * Harvest now, decrypt later on a real tenant: the four crown jewels transmit the customer records,
+ * and both admitted actors carry the outcome's harvest techniques.
+ */
+describe('the harvest now, decrypt later outcome on a real tenant', () => {
+  let adminOrigin: EventOrigin;
+  let tenantId: string;
+  let scenario: AttackRunScenario;
+
+  const run = async () => (await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId)).result;
+
+  const setScenario = (values: Partial<typeof riskScenarios.$inferInsert>) =>
+    db.update(riskScenarios).set(values).where(eq(riskScenarios.id, scenario.riskScenarioId));
+
+  const setLifetime = (sensitivityLifetimeYears: number | null) =>
+    db.update(primaryAssets).set({ sensitivityLifetimeYears }).where(eq(primaryAssets.id, scenario.primaryAssetId));
+
+  const exposeCrownJewels = () =>
+    db.update(supportingAssets).set({ exposure: 'internet_facing' }).where(like(supportingAssets.name, 'Crown jewel %'));
+
+  const declare = (capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) =>
+    declarePosture(adminOrigin, capabilityExternalId, strengthRung, coverageBucket);
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    tenantId = setup.tenantId;
+    scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, { attackOutcome: AttackOutcome_HarvestNowDecryptLater });
+    await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    // The seeded actors meet neither the harvest rule nor carry its label, so they are admitted by a judged probability.
+    await db.update(threatAnalysisOutcomeProbabilities).set({ probability: 0.95, judged: true }).where(and(
+      eq(threatAnalysisOutcomeProbabilities.tenantId, tenantId),
+      eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, scenario.attackOutcomeId),
+    ));
+    await recomputeAttackOutcomeMixtures(services, tenantId);
+  });
+
+  it('should reach the harvest from a foothold, with no lateral movement, by default', async () => {
+    const result = await run();
+
+    expect(result.actors.length).toBeGreaterThan(0);
+    expect(result.actors.flatMap((actor) => actor.unplayableObstacleKeys)).toEqual([]);
+    expect(result.vulnerability.mean).toBeGreaterThan(0);
+    expect(result.paths.withoutInitialAccess).toBe(0);
+    expect(result.ale.mean).toBeGreaterThan(0);
+  });
+
+  it('should harvest only the assets that transmit the scenario data from a foothold', async () => {
+    await db.update(supportToPrimaryLinks).set({ roles: ['unknown'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    expect((await run()).vulnerability.mean).toBe(0);
+
+    await db.update(supportToPrimaryLinks).set({ roles: ['processes'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    const processing = await run();
+    expect(processing.vulnerability.mean).toBe(0);
+    expect(processing.actors.every((actor) => actor.unplayableObstacleKeys.includes('harvest'))).toBe(true);
+
+    await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    expect((await run()).vulnerability.mean).toBeGreaterThan(0);
+  });
+
+  it('should capture only traffic from a foothold, and record a store from outside the perimeter alone', async () => {
+    await db.update(supportToPrimaryLinks).set({ roles: ['stores'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    for (const [entryPath, unplayable] of [['any_initial_access', 'harvest'], ['already_inside', 'already_inside']] as const) {
+      await setScenario({ entryPath });
+      const storing = await run();
+      expect(storing.vulnerability.mean).toBe(0);
+      expect(storing.actors.every((actor) => actor.unplayableObstacleKeys.includes(unplayable))).toBe(true);
+    }
+
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+    expect((await run()).vulnerability.mean).toBe(1);
+  }, 120_000);
+
+  it('should record the traffic outside the perimeter, uncontested, only where a data holder is exposed', async () => {
+    await setScenario({ entryPath: 'outside_perimeter' });
+    const internal = await run();
+    expect(internal.vulnerability.mean).toBe(0);
+    expect(internal.actors.every((actor) => actor.unplayableObstacleKeys.includes('outside_perimeter'))).toBe(true);
+
+    await exposeCrownJewels();
+    const exposed = await run();
+    expect(exposed.vulnerability.mean).toBe(1);
+    expect(exposed.outcomes.impactUndetected).toBe(1);
+    expect(exposed.paths.withoutInitialAccess).toBe(1);
+  });
+
+  it('should record the traffic to a supplier endpoint receiving the data outside the perimeter', async () => {
+    const scoped = services.withOrigin(adminOrigin);
+    const serviceAccountId = uuidv7();
+    await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'OpenAEV bot' });
+    await scoped.integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const connectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
+    const idMap = await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).supportingAssets.bulkUpsertAssets([{
+      sourceAssetId: 'oaev-payroll-api',
+      categoryId: 'host',
+      connectorId,
+      source: 'openaev',
+      name: 'api.payroll.example',
+      properties: { family: 'machine', hostname: 'api.payroll.example' },
+    }]);
+    const endpointId = idMap.get('oaev-payroll-api')!;
+    const supplierId = uuidv7();
+    await scoped.suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+    await scoped.suppliers.setSupplierEndpoints(supplierId, [endpointId]);
+    await setScenario({ entryPath: 'outside_perimeter' });
+    expect((await run()).vulnerability.mean).toBe(0);
+
+    await scoped.assetDependencies.createSupportToPrimaryLinks([
+      { id: uuidv7(), supportingAssetId: endpointId, primaryAssetId: scenario.primaryAssetId, roles: ['transmits'] },
+    ]);
+    const result = await run();
+    expect(result.vulnerability.mean).toBe(1);
+    expect(result.actors.flatMap((actor) => actor.unplayableObstacleKeys)).toEqual([]);
+  });
+
+  it('should take the capture as given with the access to the traffic assumed', async () => {
+    await db.update(supportToPrimaryLinks).set({ roles: ['processes'] }).where(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId));
+    await setScenario({ framing: 'access_assumed' });
+    const result = await run();
+
+    expect(result.vulnerability.mean).toBe(1);
+    expect(result.actors.flatMap((actor) => actor.unplayableObstacleKeys)).toEqual([]);
+  });
+
+  it('should start from a foothold already held, or from the initial access the scenario names', async () => {
+    await setScenario({ entryPath: 'already_inside' });
+    const inside = await run();
+    expect(inside.paths.withoutInitialAccess).toBe(1);
+    expect(inside.vulnerability.mean).toBeGreaterThan(0);
+
+    // Nothing of the estate is internet-facing, so no exploit of a public application lands.
+    await setScenario({ entryPath: 'chosen_initial_access', initialAccessTechniqueExternalId: 'T1190' });
+    const throughPublicApplications = await run();
+    expect(throughPublicApplications.paths.stoppedAtInitialAccess).toBe(1);
+    expect(throughPublicApplications.vulnerability.mean).toBe(0);
+  });
+
+  it('should cost a harvest in full in the worlds where decryption comes while the data is still sensitive, and nothing elsewhere', async () => {
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+
+    await setLifetime(null);
+    const forever = await run();
+    await setLifetime(100);
+    const century = await run();
+    await setLifetime(1);
+    const oneYear = await run();
+
+    expect(forever.ale.mean).toBeGreaterThan(0);
+    expect(century.ale.mean).toBe(forever.ale.mean);
+    expect(oneYear.ale.mean).toBeLessThan(forever.ale.mean);
+    expect(oneYear.lef.mean).toBe(forever.lef.mean);
+  });
+
+  it('should read no renders-unusable link as a block of the capture', async () => {
+    const harvest = mitreTechniquesData.filter((technique) => ['T1040', 'T1557'].includes(technique.externalId)).map((technique) => technique.id);
+    const read = (rendersUnusableBlocks: boolean) => crqIndicatorsRepository.findAttackRunControlInputs(
+      repositoryContextOf(db, adminOrigin),
+      harvest,
+      tenantId,
+      scenario.organizationId,
+      { rendersUnusableBlocks },
+    );
+    const preventOf = (controls: Awaited<ReturnType<typeof read>>, capabilityExternalId: string) =>
+      controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.preventTechniqueExternalIds ?? [];
+
+    const blocking = await read(true);
+    expect(preventOf(blocking, 'TLS')).toContain('T1040');
+    expect(preventOf(blocking, 'WIFI')).toContain('T1040');
+
+    const harvesting = await read(false);
+    expect(preventOf(harvesting, 'TLS')).not.toContain('T1040');
+    expect(preventOf(harvesting, 'WIFI')).not.toContain('T1040');
+    expect(preventOf(harvesting, 'TLS')).toContain('T1557');
+
+    const linksOf = (controls: Awaited<ReturnType<typeof read>>, capabilityExternalId: string) =>
+      controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.rendersUnusable ?? [];
+    expect(linksOf(harvesting, 'TLS')).toContainEqual({ techniqueExternalId: 'T1040', duration: 'classical' });
+    expect(linksOf(harvesting, 'PQC')).toEqual(expect.arrayContaining([
+      { techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' },
+      { techniqueExternalId: 'T1557', duration: 'beyond_quantum_horizon' },
+    ]));
+    expect(blocking.every((control) => control.rendersUnusable === undefined)).toBe(true);
+  });
+
+  it('should lower the likelihood as the post-quantum control widens its coverage or enforces the exchange', async () => {
+    for (const framing of ['full_chain', 'access_assumed'] as const) {
+      await setScenario({ framing });
+      await declare('PQC', 'L0', 'L0');
+      const absent = await run();
+      await declare('PQC', 'L1', 'L1');
+      const offeredOnFew = await run();
+      await declare('PQC', 'L1', 'L3');
+      const offeredOnAll = await run();
+      await declare('PQC', 'L3', 'L3');
+      const enforcedOnAll = await run();
+
+      expect(offeredOnFew.vulnerability.mean).toBeLessThan(absent.vulnerability.mean);
+      expect(offeredOnAll.vulnerability.mean).toBeLessThan(offeredOnFew.vulnerability.mean);
+      expect(enforcedOnAll.vulnerability.mean).toBeLessThan(offeredOnAll.vulnerability.mean);
+      expect(enforcedOnAll.ale.mean).toBeLessThan(absent.ale.mean);
+    }
+  }, 120_000);
+
+  it('should lower the likelihood by classical encryption only where the data stops being sensitive before the arrival', async () => {
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+    await declare('PQC', 'L0', 'L0');
+    await declare('TLS', 'L0', 'L0');
+    await declare('WIFI', 'L0', 'L0');
+    await setLifetime(1);
+    const clear = await run();
+    await declare('TLS', 'L3', 'L3');
+    const encrypted = await run();
+
+    expect(encrypted.vulnerability.mean).toBeLessThan(clear.vulnerability.mean);
+    expect(encrypted.ale.mean).toBeCloseTo(clear.ale.mean, 2);
+  });
+});
+
+describe('the post-quantum control on another outcome', () => {
+  it('should lower none of its figures', async () => {
+    await truncateAllTables(db);
+    const { origin, tenantId } = await createTenantWithAdmin(services);
+    const ransomware = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
+    const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId)).result;
+
+    await declarePosture(origin, 'PQC', 'L0', 'L0');
+    const without = await run();
+    await declarePosture(origin, 'PQC', 'L3', 'L3');
+    const enforced = await run();
+
+    expect(enforced.ale).toEqual(without.ale);
+    expect(enforced.vulnerability).toEqual(without.vulnerability);
+  });
+});
+
+const declarePosture = async (origin: EventOrigin, capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) => {
+  const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, capabilityExternalId));
+  await services.withOrigin(origin).controlCapabilities.upsertAssessment(capability.id, strengthRung, coverageBucket, null);
+};

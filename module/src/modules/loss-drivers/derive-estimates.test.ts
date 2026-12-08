@@ -302,7 +302,7 @@ describe('deriveEstimates — low-confidence flagging', () => {
   });
 
   it('derives D1.4 from the country benchmark at low confidence when the labour cost is blank', () => {
-    const organization = organizationFixture({ countryIsoAlpha3: 'FRA' });
+    const organization = organizationFixture({ countryIsoAlpha3s: ['FRA'] });
     const blank = deriveEstimates(fullyAnsweredProfile({ loadedDailyLabourCostUsd: null }), organization, FULL_ACTIVATION_SET);
     const answeredAtBenchmark = deriveEstimates(fullyAnsweredProfile({ loadedDailyLabourCostUsd: 480 }), organization, FULL_ACTIVATION_SET);
     const fromBlank = blank.estimates.find((e) => e.lossDriverCatalogId === LossDriver_InternalResponseSurgeLabor);

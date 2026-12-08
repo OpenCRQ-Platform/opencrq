@@ -89,7 +89,7 @@ describe('Countries Service', () => {
 
     const list = await services.withOrigin(adminOrigin).countries.getCountries();
     const france = list.find((c) => c.isoAlpha3 === 'FRA')!;
-    await services.withOrigin(adminOrigin).organizations.updateOrganization(organizationId, { countryId: france.id });
+    await services.withOrigin(adminOrigin).organizations.updateOrganization(organizationId, { countryIds: [france.id] });
 
     // Stand in for a row provisioned before the catalog carried its own UUID: same natural key,
     // an id no derivation would produce today.
@@ -103,7 +103,7 @@ describe('Countries Service', () => {
     expect(after.find((c) => c.isoAlpha3 === 'FRA')!.id).toBe(france.id);
 
     const organizations = await services.withOrigin(adminOrigin).organizations.getOrganizations();
-    expect(organizations.find((o) => o.id === organizationId)!.countryId).toBe(france.id);
+    expect(organizations.find((o) => o.id === organizationId)!.countryIds).toEqual([france.id]);
   });
 
   describe('tenant isolation', () => {

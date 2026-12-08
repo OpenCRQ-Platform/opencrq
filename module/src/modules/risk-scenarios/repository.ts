@@ -9,9 +9,11 @@ import type { ScenarioFindingSeverities, ScenarioFindingsSummary } from './scena
 import type { ScenarioFindingsQuery } from './scenario-lists';
 import type { ScenarioLifelinePoint } from './lifeline';
 import type { TefMode } from './schema';
+import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
+import { isReadEdge } from '../controls/capability/edge-reading';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
@@ -40,6 +42,9 @@ export const riskScenariosRepository = defineRepository({
     description: string | null,
     ownerId?: string | null,
     attackOutcomeId: string,
+    entryPath?: ScenarioEntryPath,
+    initialAccessTechniqueExternalId?: string | null,
+    framing?: ScenarioFraming,
   }) => db.insert(riskScenarios).values([values]),
 
   // The outcome and the tenant are fixed at creation, so they stay outside the updatable set.
@@ -190,6 +195,9 @@ export const riskScenariosRepository = defineRepository({
         tefMode: views.riskScenarios.tefMode,
         sensitivityLifetimeYears: views.riskScenarios.sensitivityLifetimeYears,
         decryptionHorizonYears: views.riskScenarios.decryptionHorizonYears,
+        entryPath: views.riskScenarios.entryPath,
+        initialAccessTechniqueExternalId: views.riskScenarios.initialAccessTechniqueExternalId,
+        framing: views.riskScenarios.framing,
         organization: {
           id: views.organizations.id,
           name: views.organizations.name,
@@ -273,7 +281,7 @@ export const riskScenariosRepository = defineRepository({
       .from(views.controlCapabilityEdges)
       .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.controlCapabilityEdges.capabilityId))
       .leftJoin(views.controlCapabilityAssessments, eq(views.controlCapabilityAssessments.capabilityId, views.controlCapabilities.id))
-      .where(inArray(views.controlCapabilityEdges.mitreTechniqueId, techniqueIds))
+      .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, techniqueIds), isReadEdge(views.controlCapabilityEdges)))
       .orderBy(asc(views.controlCapabilities.externalId));
 
     if (rows.length === 0) {
@@ -284,12 +292,12 @@ export const riskScenariosRepository = defineRepository({
     // Reuse the capability ids already resolved above instead of re-deriving them via a subquery.
     const [ttpRows, overrideRows] = await Promise.all([
       db
-        .select({
+        .selectDistinct({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           mitreTechniqueId: views.controlCapabilityEdges.mitreTechniqueId,
         })
         .from(views.controlCapabilityEdges)
-        .where(inArray(views.controlCapabilityEdges.capabilityId, capabilityIds)),
+        .where(and(inArray(views.controlCapabilityEdges.capabilityId, capabilityIds), isReadEdge(views.controlCapabilityEdges))),
       db
         .select({
           capabilityId: views.controlCapabilityScopeOverrides.capabilityId,
@@ -868,6 +876,17 @@ export const riskScenariosRepository = defineRepository({
     .limit(1)).at(0)?.pending ?? false,
 
   /** Just the owning organization, for a caller that needs no more than that — never the whole activation context's two statements. */
+  findScenarioEntry: async ({ db, views }, riskScenarioId: string) => (await db
+    .select({
+      attackOutcomeId: views.riskScenarios.attackOutcomeId,
+      entryPath: views.riskScenarios.entryPath,
+      initialAccessTechniqueExternalId: views.riskScenarios.initialAccessTechniqueExternalId,
+      framing: views.riskScenarios.framing,
+    })
+    .from(views.riskScenarios)
+    .where(eq(views.riskScenarios.id, riskScenarioId))
+    .limit(1)).at(0),
+
   findScenarioOrganizationId: async ({ db, views }, riskScenarioId: string): Promise<string | undefined> => {
     const scenario = (await db
       .select({ organizationId: views.riskScenarios.organizationId })
@@ -941,6 +960,9 @@ export const riskScenariosRepository = defineRepository({
       tefMode: views.riskScenarios.tefMode,
       sensitivityLifetimeYears: views.riskScenarios.sensitivityLifetimeYears,
       decryptionHorizonYears: views.riskScenarios.decryptionHorizonYears,
+      entryPath: views.riskScenarios.entryPath,
+      initialAccessTechniqueExternalId: views.riskScenarios.initialAccessTechniqueExternalId,
+      framing: views.riskScenarios.framing,
     })
     .from(views.riskScenarios)
     .where(eq(views.riskScenarios.id, riskScenarioId))

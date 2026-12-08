@@ -17,13 +17,19 @@ import {
   EVIDENCE_HEALTH_STATES,
   EVIDENCE_HISTORY_ORIGINS,
   organizations,
+  PLAYED_INITIAL_ACCESS_TECHNIQUES,
   riskScenarios,
+  SCENARIO_ENTRY_PATHS,
   SCENARIO_FINDING_SEVERITY_FILTERS,
   SCENARIO_FINDING_SORT_KEYS,
   SCENARIO_FINDING_STATE_FILTERS,
+  SCENARIO_FRAMINGS,
   SCENARIO_INPUT_KINDS,
+  SCENARIO_PROPOSALS,
   SCENARIO_READINESS_STATUSES,
   SCENARIO_SUPPORTING_ASSET_SORT_KEYS,
+  ScenarioProposalRefusedError,
+  scenarioProposalsOf,
   SEVERITY_BANDS,
   STRENGTH_RUNGS,
   SUPPORT_TO_PRIMARY_LINK_ROLES,
@@ -43,6 +49,7 @@ import { UniqueFindingRowSchema } from '../unique-finding-row';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 import { createLogger } from '../../../utils/logger';
 import { RiskToleranceSchema } from '../risk-tolerance';
+import { withBadRequestOn } from '../structured-error-conflict';
 import { enqueueScenarioRecompute } from '../../financial-estimates-recompute/financial-estimates-recompute-queue';
 
 const { logFromError } = createLogger({ feature: 'risk-scenarios' });
@@ -51,7 +58,10 @@ const { logFromError } = createLogger({ feature: 'risk-scenarios' });
 // answers the estimates cover, which the Financial Impact summary already reports as a verdict.
 // The markings are enforced by the policy layer and reach the wire with the marking API (CTEM marking
 // parity, G2 slice 3), not before.
-const RiskScenariosSchema = createSelectSchema(riskScenarios).omit({ tenantId: true, derivedAnswersUpdatedAt: true, nameFolded: true, markingRefs: true });
+const RiskScenariosSchema = createSelectSchema(riskScenarios).omit({ tenantId: true, derivedAnswersUpdatedAt: true, nameFolded: true, markingRefs: true }).extend({
+  entryPath: z.enum(SCENARIO_ENTRY_PATHS),
+  framing: z.enum(SCENARIO_FRAMINGS),
+});
 const OrganizationsSchema = createSelectSchema(organizations);
 const AttackOutcomesSchema = createSelectSchema(attackOutcomes).omit({ nameFolded: true });
 
@@ -226,6 +236,8 @@ const RiskScenarioWithRelationsSchema = RiskScenariosSchema.extend({
 /** The scenario's loss scope, ordered by the catalogue. `code` is what the frontend translates on. */
 const RiskScenarioDetailSchema = RiskScenarioWithRelationsSchema.extend({
   businessValueCategories: z.array(z.object({ id: z.uuid(), code: z.string(), name: z.string() })),
+  /** What the scenario's outcome lets it choose beyond the defaults, and so what its detail shows. */
+  scenarioProposals: z.array(z.enum(SCENARIO_PROPOSALS)),
 });
 
 const ScenarioInputKindSchema = z.enum(SCENARIO_INPUT_KINDS);
@@ -352,6 +364,23 @@ type ScopedServices = Pick<
 type ScenarioFindingRow = Awaited<ReturnType<ScopedServices['riskScenarios']['listFindingsForRiskScenario']>>['items'][number];
 
 /**
+ * A scenario taking the access to the traffic as given counts captures, not the campaigns the
+ * estimate counts: the analyst sets its frequency, starting from the estimate it had. Caught, since
+ * the scenario is already committed.
+ */
+const setTefByHand = async (
+  scoped: Pick<ReturnType<ReturnType<typeof createServices<typeof allServiceDefinitions>>['withOrigin']>, 'crqIndicators'>,
+  tenantId: string,
+  riskScenarioId: string,
+) => {
+  try {
+    await scoped.crqIndicators.setTefMode(riskScenarioId, 'manual', tenantId);
+  } catch (error) {
+    logFromError(error, 'Could not set the threat event frequency by hand for a scenario assuming the access to the traffic', { riskScenarioId });
+  }
+};
+
+/**
  * Adds to each finding its score and the threat analyses relevant to the scenario that exploit its
  * CVE. Read for `findings` alone, so a page costs its own rows, not the scenario's.
  */
@@ -381,9 +410,9 @@ const withScoreAndThreats = async (
   if (cveTargets.length > 0) {
     const { items: relevant } = await scoped.threatAnalyses.getRelevantForScenario({
       attackOutcomeId: scenario.attackOutcomeId,
-      countryIds: organization.countryId ? [organization.countryId] : [],
+      countryIds: organization.countryIds,
       sectorIds: organization.sectorId ? [organization.sectorId] : [],
-      organizationCountryName: organization.country?.name ?? null,
+      organizationCountryNames: organization.countries.map((country) => country.name),
       organizationSectorName: organization.sector?.name ?? null,
       analysisIds: [...new Set(cveTargets.map((target) => target.analysisId))],
     });
@@ -476,6 +505,31 @@ const dataSensitivityPairIssue = (
   }
 };
 
+/**
+ * Where the scenario's attack starts and how much of the chain it prices. A chosen initial access, and
+ * it alone, names its technique, so the technique travels with the entry path that asks for it.
+ */
+const ScenarioEntryFields = {
+  entryPath: z.enum(SCENARIO_ENTRY_PATHS).optional(),
+  initialAccessTechniqueExternalId: z.string().refine((externalId) => PLAYED_INITIAL_ACCESS_TECHNIQUES.includes(externalId), {
+    error: 'Not an initial access technique a scenario can enter through',
+  }).nullable().optional(),
+  framing: z.enum(SCENARIO_FRAMINGS).optional(),
+};
+const scenarioEntryIssue = (
+  value: { entryPath?: string, initialAccessTechniqueExternalId?: string | null },
+  context: z.RefinementCtx,
+) => {
+  const named = value.initialAccessTechniqueExternalId !== undefined && value.initialAccessTechniqueExternalId !== null;
+  if (value.entryPath === undefined ? value.initialAccessTechniqueExternalId !== undefined : (value.entryPath === 'chosen_initial_access') !== named) {
+    context.addIssue({
+      code: 'custom',
+      path: ['initialAccessTechniqueExternalId'],
+      message: 'An initial access technique is named with a chosen initial access entry path, and with it alone',
+    });
+  }
+};
+
 const NAMES_BY_IDS_CAP = 200;
 const NameByIdSchema = z.object({ id: z.string(), name: z.string() });
 
@@ -492,10 +546,14 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
       businessValueCategoryIds: z.array(z.uuid()).optional(),
       sensitivityLifetimeYears: SensitivityLifetimeYearsSchema.nullable().optional(),
       decryptionHorizonYears: DecryptionHorizonYearsSchema.nullable().optional(),
-    }).superRefine(dataSensitivityPairIssue))
+      ...ScenarioEntryFields,
+    }).superRefine(dataSensitivityPairIssue).superRefine(scenarioEntryIssue))
     .mutation(async ({ input, ctx: { services, origin } }) => {
       const scopedServices = services.withOrigin(origin);
-      const result = await scopedServices.riskScenarios.createRiskScenario(input);
+      const result = await withBadRequestOn(ScenarioProposalRefusedError, () => scopedServices.riskScenarios.createRiskScenario(input));
+      if (input.framing === 'access_assumed') {
+        await setTefByHand(scopedServices, origin.tenantId, input.id);
+      }
       // A scoped ask on top of the dispatcher's own: the analyst lands on this scenario's
       // Financial Impact tab straight after the wizard, and the dispatcher's debounce is a
       // latency budget, not a catch-up one. It costs one extra run, the scoped payload being
@@ -531,17 +589,23 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
       businessValueCategoryIds: z.array(z.uuid()).optional(),
       sensitivityLifetimeYears: SensitivityLifetimeYearsSchema.nullable().optional(),
       decryptionHorizonYears: DecryptionHorizonYearsSchema.nullable().optional(),
-    }).strict().superRefine(dataSensitivityPairIssue))
+      ...ScenarioEntryFields,
+    }).strict().superRefine(dataSensitivityPairIssue).superRefine(scenarioEntryIssue))
     .mutation(async ({ input: { id, ...values }, ctx: { services, origin } }) => {
       const scopedServices = services.withOrigin(origin);
-      if (await scopedServices.riskScenarios.updateRiskScenario(id, values)) {
+      const updated = await withBadRequestOn(ScenarioProposalRefusedError, () => scopedServices.riskScenarios.updateRiskScenario(id, values));
+      if (updated) {
         countRiskScenarioEdit(telemetry);
-        // The lifetime and the horizon scale the scenario's loss, so its figures are repriced at once.
-        if (values.sensitivityLifetimeYears !== undefined) {
+        if (updated.accessNowAssumed) {
+          await setTefByHand(scopedServices, origin.tenantId, id);
+        }
+        // The lifetime, the horizon and the entry all change what the scenario prices, so its figures
+        // are repriced at once.
+        if (values.sensitivityLifetimeYears !== undefined || updated.entryChanged) {
           try {
             await enqueueScenarioRecompute(scopedServices, origin, origin.tenantId, id);
           } catch (error) {
-            logFromError(error, 'Could not ask for a recompute after a data sensitivity change', { riskScenarioId: id });
+            logFromError(error, 'Could not ask for a recompute after a scenario pricing change', { riskScenarioId: id });
           }
         }
       }
@@ -566,8 +630,18 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
   getRiskScenario: procedure
     .input(z.object({ id: z.uuid() }))
     .output(RiskScenarioDetailSchema.nullable())
-    .query(async ({ input, ctx: { services, origin } }) => await services.withOrigin(origin)
-      .riskScenarios.getRiskScenario(input.id) ?? null),
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const scenario = await services.withOrigin(origin).riskScenarios.getRiskScenario(input.id);
+      return scenario === undefined
+        ? null
+        : { ...scenario, scenarioProposals: [...scenarioProposalsOf(origin.tenantId, scenario.attackOutcomeId)] };
+    }),
+  // bounded-by: the initial access techniques the door plays, a fixed handful
+  getEntryInitialAccessTechniques: procedure
+    .output(z.array(z.object({ externalId: z.string(), name: z.string() })))
+    .query(async ({ ctx: { services, origin } }) => (await services.withOrigin(origin).mitreAttack.getTechniques())
+      .filter((technique) => PLAYED_INITIAL_ACCESS_TECHNIQUES.includes(technique.externalId))
+      .map((technique) => ({ externalId: technique.externalId, name: technique.name }))),
   // bounded-by: NAMES_BY_IDS_CAP input ids, at most one scenario per id
   getNamesByIds: procedure
     .input(z.object({ ids: z.array(z.uuid()).max(NAMES_BY_IDS_CAP) }))

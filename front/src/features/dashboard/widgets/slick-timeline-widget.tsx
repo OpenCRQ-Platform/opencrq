@@ -6,7 +6,8 @@ import { lazy, Suspense, useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { BandMetric, BandWindowId, PlottedBandPoint } from '../exposure-band-utils';
 import { MetricInfo } from '../../../components/shared';
-import { buildChartTooltip, chartSeriesColors, chartTooltipRow, chartVerdictColor, escapeHtml } from '../../../components/shared/chart-utils';
+import { ChartTooltip, chartTooltipDay, ChartTooltipRow } from '../../../components/shared/chart-tooltip';
+import { chartSeriesColors, chartVerdictColor } from '../../../components/shared/chart-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { useTheme } from '../../../providers';
 import { bandFormatters, DEFAULT_BAND_WINDOW, toBandChartSeries } from '../exposure-band-utils';
@@ -32,35 +33,32 @@ const LazyExposureBandChart = lazy(() =>
 
 const CHART_HEIGHT = 340;
 
-/*
- * The move label is a user-typed control name and this string goes to ApexCharts' `innerHTML`
- * sink, so it is escaped here rather than trusted. The note is ours, but it goes through the same
- * escape so nothing in this block depends on knowing which half is which.
- */
-/* eslint-disable lingui/no-unlocalized-strings -- markup and inline style, not copy */
-const forecastBlock = (projection: BandForecast | null, format: (value: number) => string, accentColor: string): string =>
-  (projection === null ? '' : '<div style="margin-top:6px; padding-top:6px; border-top:1px solid currentColor;">'
-    + `<div style="font-weight:600; color:${accentColor}; margin-bottom:2px;">${escapeHtml(projection.moveLabel)}</div>${
-      chartTooltipRow({ label: t`Projected`, value: format(projection.mean), strong: true })
-    }<div style="margin-top:3px; opacity:0.65;">${escapeHtml(projection.note)}</div></div>`);
-/* eslint-enable lingui/no-unlocalized-strings */
+/** Ruled off from the measurements above it, because it is the one block in here that was never observed. */
+const ForecastBlock: FunctionComponent<{ projection: BandForecast, format: (value: number) => string, accentColor: string }> = ({ projection, format, accentColor }) => (
+  <div className="mt-1.5 border-t border-current pt-1.5">
+    <div className="mb-0.5 font-semibold" style={{ color: accentColor }}>{projection.moveLabel}</div>
+    <ChartTooltipRow label={t`Projected`} value={format(projection.mean)} strong />
+    <div className="mt-[3px] opacity-65">{projection.note}</div>
+  </div>
+);
 
-const buildTooltip = ({ point, format, formatChange, projection, accentColor }: {
+const BandTooltip: FunctionComponent<{
   point: PlottedBandPoint,
   format: (value: number) => string,
   formatChange: (value: number) => string,
   projection: BandForecast | null,
   accentColor: string,
-}): string => buildChartTooltip({
-  timestamp: point.x,
-  rows: [
-    { label: t`Expected`, value: format(point.mean), strong: true },
-    ...(point.delta === null ? [] : [{ label: t`Change`, value: formatChange(point.delta) }]),
-  ],
-  // Ruled off from the measurements above it, because it is the one block in here that was
-  // never observed.
-  footer: forecastBlock(projection, format, accentColor),
-});
+}> = ({ point, format, formatChange, projection, accentColor }) => (
+  <ChartTooltip
+    heading={chartTooltipDay(point.x)}
+    caps
+    rows={[
+      { label: t`Expected`, value: format(point.mean), strong: true },
+      ...(point.delta === null ? [] : [{ label: t`Change`, value: formatChange(point.delta) }]),
+    ]}
+    footer={projection === null ? null : <ForecastBlock projection={projection} format={format} accentColor={accentColor} />}
+  />
+);
 
 interface SlickTimelineWidgetProps {
   organizationId?: string,
@@ -69,7 +67,7 @@ interface SlickTimelineWidgetProps {
 
 /**
  * The timeline, restyled: figures on one aligned row above the chart, controls in the header, and
- * a legend built from swatches rather than left to ApexCharts.
+ * a legend built from swatches rather than left to the chart.
  *
  * Wiring is untouched: same `useExposureBandData`, same `ExposureBandChart`. Everything here is
  * presentation.
@@ -192,8 +190,8 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
               renderTooltip={(dataPointIndex) => {
                 const point = series.points[dataPointIndex];
                 return point === undefined
-                  ? ''
-                  : buildTooltip({ point, format: formatValue, formatChange, projection, accentColor: forecastColor });
+                  ? null
+                  : <BandTooltip point={point} format={formatValue} formatChange={formatChange} projection={projection} accentColor={forecastColor} />;
               }}
               forecastMean={projection?.mean ?? null}
               ariaLabel={isMoney

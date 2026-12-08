@@ -29,6 +29,8 @@ interface AleDecompositionCardProps {
   pending: boolean,
   windowId: PeriodWindowId,
   onWindowChange: (windowId: PeriodWindowId) => void,
+  /** Why the figure reads as it does, under it. */
+  notice?: ReactNode,
 }
 
 const changesLink = (tab: ChangeTab) => linkOptions({
@@ -166,7 +168,7 @@ const LoadingCard: FunctionComponent = () => (
   </Paper>
 );
 
-export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> = ({ timeline, unavailable, pending, windowId, onWindowChange }) => {
+export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> = ({ timeline, unavailable, pending, windowId, onWindowChange, notice }) => {
   const showPending = useDelayedFlag(pending, { delay: PENDING_DELAY_MS, minDuration: PENDING_MIN_DURATION_MS });
   if (timeline === undefined) {
     return <LoadingCard />;
@@ -210,6 +212,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
                   : <Trans>per year on average · {lossP10Label} to {lossP90Label}</Trans>}
               </Text>
             )}
+            {notice}
           </div>
           <div className="flex items-center gap-2">
             {opensChanges && (

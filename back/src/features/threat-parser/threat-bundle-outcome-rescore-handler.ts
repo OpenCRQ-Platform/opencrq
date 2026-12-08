@@ -77,10 +77,12 @@ export const threatBundleOutcomeRescoreHandler: JobHandler<ThreatBundleOutcomeRe
     }
     const services = createServices([...allServiceDefinitions], dbEngine.db).withOrigin(bundleOrigin(file, ctx.tenantId));
     const moved: Array<string> = [];
+    const harvestLabelMoved: Array<string> = [];
     try {
       const result = await services.threatAnalyses.ingestBundle(entries, ctx.tenantId, bundleSourceKind(file), {
         rescoreOnly: true,
         onProbabilitiesChanged: (stixId) => moved.push(stixId),
+        onHarvestLabelMoved: (stixId) => harvestLabelMoved.push(stixId),
       });
       rescored += result.updated;
       skipped += result.skipped;
@@ -88,6 +90,7 @@ export const threatBundleOutcomeRescoreHandler: JobHandler<ThreatBundleOutcomeRe
       // The mirror may have rebuilt the campaigns under these threats before this run reached them, on
       // the percentages of the previous model. Marked even when the ingestion failed midway, as the upload does.
       await services.openctiConnector.markAttributedChildren(ctx.tenantId, moved);
+      await services.openctiConnector.markThreatsPending(ctx.tenantId, harvestLabelMoved);
     }
   }
   logTrace('STIX files rescored for the outcome model', {

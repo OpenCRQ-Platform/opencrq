@@ -1,7 +1,7 @@
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { newError, StructuredError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
-import type { OutcomeEvidenceMode, OutcomeTechniques, OutcomeTechniqueScope } from '../attack-outcomes';
+import type { BorrowedFrequencyReason, OutcomeEvidenceMode, OutcomeTechniques, OutcomeTechniqueScope } from '../attack-outcomes';
 import type { TefMode } from '../risk-scenarios/schema';
 import type { TefCatalogue, TefCatalogueLookup, TefSizeClass, TefSizeSource } from '../tef-catalog';
 import type {
@@ -17,12 +17,14 @@ import type {
 } from './types';
 import type { crqIndicatorRunAnnualLosses, CrqReachGapKind, TefFallbackReason } from './schema';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { AssetCategory, AssetSubcategory } from '../supporting-assets/constants';
+import type { AssetCategory, AssetSubcategory, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { SupportingAssetExposure } from '../supporting-assets/schema';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
 import type { AttackRunReachReport } from './attack-run-inputs';
 import type { EngineRunResult } from './engine/engine-run';
 import type { CveGainSource, CveGainState } from './cve-gain-state';
+import type { FailingFixLever, FixAssetGain } from './failing-fix-lever';
+import type { TopRungLever } from './top-rung-lever';
 import type { CrqRunProfile } from './run-profile';
 import type { EngineRunRows } from './result-fingerprint';
 import type { AnnualLossDistribution } from './engine/annual-loss';
@@ -31,45 +33,59 @@ import type { PertRange } from './engine/attack-run-worlds';
 import type { TefRange } from './tef-total';
 import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../budget-reviews/review-baskets';
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
-import type { AssessmentAxis } from '../controls/capability/constants';
+import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName } from '../openaev-connector/schema';
+import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
+import type { CarriedDataValue } from './priority-misconfigurations';
+import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
-import { attackOutcomesService, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
+import { ATTACK_OUTCOMES, attackOutcomesService, borrowedFrequencyOf, frequencyCatalogOutcomeId, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
 import { attackSurfacesService } from '../attack-surfaces/service';
 import { riskScenariosService } from '../risk-scenarios';
 import { scenarioLossEstimatesService } from '../scenario-loss-estimates';
 import { crqIndicatorSettingsService, freshPhishingFailureRate, MAX_CRQ_ITERATIONS } from '../crq-indicator-settings';
 import { cweService } from '../cwe/service';
 import { DEFAULT_ACTOR_CLASS, resolveEffectiveActorClass } from '../threat-analyses/actor-classes';
-import { currentTefCatalogue, lookupTefCatalogue, revenueBandSizeClasses, TEF_ANY, TEF_OUTCOME_BY_KEY, TEF_SIZE_CLASSES, tefCatalogueOf } from '../tef-catalog';
+import { catalogueMeasuresOutcome, currentTefCatalogue, lookupTefCatalogue, revenueBandSizeClasses, TEF_ANY, TEF_OUTCOME_BY_KEY, TEF_SIZE_CLASSES, tefCatalogueOf } from '../tef-catalog';
 import { countriesService } from '../countries';
 import { sectorsService } from '../sectors';
 import { budgetReviewsService } from '../budget-reviews/service';
 import { declaredEstateService } from '../declared-estate/service';
+import { suppliersService } from '../suppliers/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
+import { coverageCoefficient } from '../controls/capability/constants';
+import { countMeasuredCarriers, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
+import { HARVEST_STEP } from './engine/attack-walk';
+import { harvestEntryOf, sensitivityLifetimeOfScenario } from './harvest-entry';
+import { carriersToExpose, outsideHarvestReachesNoCarrier } from './harvest-reach';
 import { fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
 import { completeDeclaredEstate } from './declared-estate-completion';
 import { totalOfRanges } from './tef-total';
 import { aggregateTopControls } from './control-aggregation';
 import { actorCveRoutes } from './actor-cve-routes';
 import { cveGainState } from './cve-gain-state';
+import { failingFixAmount, failingFixLever, fixAssetShare } from './failing-fix-lever';
+import { topRungLever } from './top-rung-lever';
+import { carriedDataValueOf, comparePriorityMisconfigurations } from './priority-misconfigurations';
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
 import { fingerprintOf } from './run-fingerprint';
 import { resultFingerprintOf } from './result-fingerprint';
 import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
+import { withMeasuredCoverage } from './measured-controls';
 
 type CrqRepo = InferRepository<typeof crqIndicatorsRepository>;
 
@@ -253,13 +269,17 @@ export const currentTefCatalogueRef = (): { id: string, version: string } => {
   return { id, version };
 };
 
+interface ProfileCountry {
+  isoAlpha2: string,
+  isoAlpha3: string,
+}
+
 interface OrganizationFirmography {
   sectorId: string | null,
-  countryId: string | null,
   revenueBand: RevenueBand | null,
   employeeCount: number | null,
   sector: { name: string } | null,
-  country: { isoAlpha2: string, isoAlpha3: string } | null,
+  countries: Array<ProfileCountry>,
 }
 
 interface AutoTefDeps {
@@ -280,10 +300,10 @@ interface AutoTefDeps {
 interface StoredTefRead {
   catalogId: string,
   catalogVersion: string,
-  countryIsoAlpha3: string | null,
+  countryIsoAlpha3s: Array<string>,
   sectorName: string | null,
   sizeSource: TefSizeSource,
-  readCountry: string,
+  readCountries: Array<string>,
   readSector: string | null,
   readSizeClasses: Array<string>,
   readSizeWeights: Array<number>,
@@ -298,24 +318,36 @@ interface AutoTefResolution {
   read: StoredTefRead,
 }
 
+/**
+ * A scenario whose outcome borrows another's frequency, when the catalogue in force does not measure
+ * that one: it has no frequency to suggest, so it runs on a value set by hand.
+ */
+export class TefSuggestionUnavailableError extends StructuredError {
+  override readonly name: string = 'TefSuggestionUnavailableError';
+
+  constructor(riskScenarioId: string) {
+    super('The TEF catalogue reads no frequency to suggest for this risk scenario', { data: { riskScenarioId } });
+  }
+}
+
 /** A catalogue profile naming a country or a sector the caller's tenant does not hold. */
 export class TefCatalogProfileUnknownIdError extends StructuredError {
   override readonly name: string = 'TefCatalogProfileUnknownIdError';
 
-  constructor(field: 'countryId' | 'sectorId') {
-    super(field === 'countryId' ? 'The TEF catalogue profile names an unknown country' : 'The TEF catalogue profile names an unknown sector', { data: { field } });
+  constructor(field: 'countryIds' | 'sectorId') {
+    super(field === 'countryIds' ? 'The TEF catalogue profile names an unknown country' : 'The TEF catalogue profile names an unknown sector', { data: { field } });
   }
 }
 
 interface AskedProfile {
-  country: { isoAlpha2: string, isoAlpha3: string } | null,
+  countries: Array<ProfileCountry>,
   sectorName: string | null,
   employeeCount: number | null,
   revenueBand: RevenueBand | null,
 }
 
 const askedProfileOf = (organization: OrganizationFirmography | undefined): AskedProfile => ({
-  country: organization?.countryId != null && organization.country !== null ? organization.country : null,
+  countries: organization?.countries ?? [],
   sectorName: organization?.sectorId != null && organization.sector !== null ? organization.sector.name : null,
   employeeCount: organization?.employeeCount ?? null,
   revenueBand: organization?.revenueBand ?? null,
@@ -323,7 +355,7 @@ const askedProfileOf = (organization: OrganizationFirmography | undefined): Aske
 
 const readTefCatalogue = (catalogue: TefCatalogue, asked: AskedProfile, outcomeId: string): TefCatalogueLookup =>
   lookupTefCatalogue(catalogue, {
-    countryIsoAlpha2: asked.country?.isoAlpha2 ?? null,
+    countryIsoAlpha2s: asked.countries.map((country) => country.isoAlpha2),
     sector: asked.sectorName,
     employeeCount: asked.employeeCount,
     revenueBand: asked.revenueBand,
@@ -332,10 +364,10 @@ const readTefCatalogue = (catalogue: TefCatalogue, asked: AskedProfile, outcomeI
 const storedReadOf = (catalogue: TefCatalogue, lookup: TefCatalogueLookup, asked: AskedProfile): StoredTefRead => ({
   catalogId: catalogue.id,
   catalogVersion: catalogue.version,
-  countryIsoAlpha3: asked.country?.isoAlpha3 ?? null,
+  countryIsoAlpha3s: asked.countries.map((country) => country.isoAlpha3),
   sectorName: asked.sectorName,
   sizeSource: lookup.sizeSource,
-  readCountry: lookup.country,
+  readCountries: [...lookup.countries],
   readSector: lookup.sector === TEF_ANY ? null : lookup.sector,
   readSizeClasses: lookup.sizeClasses.map((share) => share.sizeClass),
   readSizeWeights: lookup.sizeClasses.map((share) => share.weight),
@@ -355,7 +387,7 @@ const computeAutoTefResolution = (
 ): AutoTefResolution => {
   const asked = askedProfileOf(organization);
   const lookup = readTefCatalogue(catalogue, asked, outcomeId);
-  const complete = asked.country !== null && asked.sectorName !== null && lookup.sizeSource !== 'none';
+  const complete = asked.countries.length > 0 && asked.sectorName !== null && lookup.sizeSource !== 'none';
   return {
     range: { low: lookup.low, likely: lookup.likely, high: lookup.high },
     positioned: complete,
@@ -385,10 +417,10 @@ const isSizeClass = (value: string): value is TefSizeClass => (TEF_SIZE_CLASSES 
 
 const apiReadOf = (read: StoredTefRead, range: { low: number, likely: number, high: number }): TefCatalogRead => ({
   catalogue: { id: read.catalogId, version: read.catalogVersion },
-  countryIsoAlpha3: read.countryIsoAlpha3,
+  countryIsoAlpha3s: read.countryIsoAlpha3s,
   sectorName: read.sectorName,
   sizeSource: read.sizeSource,
-  country: read.readCountry,
+  countries: read.readCountries,
   sector: read.readSector,
   sizeClasses: read.readSizeClasses.flatMap((sizeClass, i) => (isSizeClass(sizeClass) ? [{ sizeClass, weight: read.readSizeWeights[i] ?? 0 }] : [])),
   low: range.low,
@@ -398,17 +430,17 @@ const apiReadOf = (read: StoredTefRead, range: { low: number, likely: number, hi
   sources: catalogueSources(tefCatalogueOf(read.catalogId, read.catalogVersion), read.sourceIds),
 });
 
-type StoredEstimateRead = Pick<TefEstimate, 'catalogId' | 'catalogVersion' | 'min' | 'likely' | 'max' | 'countryIsoAlpha3' | 'sectorName' | 'sizeSource' | 'readCountry' | 'readSector' | 'readSizeClasses' | 'readSizeWeights' | 'notMeasured' | 'sourceIds'>;
+type StoredEstimateRead = Pick<TefEstimate, 'catalogId' | 'catalogVersion' | 'min' | 'likely' | 'max' | 'countryIsoAlpha3s' | 'sectorName' | 'sizeSource' | 'readCountries' | 'readSector' | 'readSizeClasses' | 'readSizeWeights' | 'notMeasured' | 'sourceIds'>;
 
 /** The read an estimate records, `null` on one of the multiplier vintages. */
 const estimateReadOf = (estimate: StoredEstimateRead): TefCatalogRead | null => {
-  const { catalogId, catalogVersion, sizeSource, readCountry, readSizeClasses, readSizeWeights, notMeasured, sourceIds } = estimate;
-  if (catalogId === null || catalogVersion === null || sizeSource === null || readCountry === null
+  const { catalogId, catalogVersion, countryIsoAlpha3s, sizeSource, readCountries, readSizeClasses, readSizeWeights, notMeasured, sourceIds } = estimate;
+  if (catalogId === null || catalogVersion === null || countryIsoAlpha3s === null || sizeSource === null || readCountries === null
     || readSizeClasses === null || readSizeWeights === null || notMeasured === null || sourceIds === null) {
     return null;
   }
   return apiReadOf(
-    { catalogId, catalogVersion, countryIsoAlpha3: estimate.countryIsoAlpha3, sectorName: estimate.sectorName, sizeSource, readCountry, readSector: estimate.readSector, readSizeClasses, readSizeWeights, notMeasured, sourceIds },
+    { catalogId, catalogVersion, countryIsoAlpha3s, sectorName: estimate.sectorName, sizeSource, readCountries, readSector: estimate.readSector, readSizeClasses, readSizeWeights, notMeasured, sourceIds },
     { low: estimate.min, likely: estimate.likely, high: estimate.max },
   );
 };
@@ -452,16 +484,16 @@ const catalogueReader = async (deps: CatalogueReaderDeps, tenantId: string): Pro
   const sectorById = new Map(sectorRows.map((sector) => [sector.id, sector]));
   const countryById = new Map(countryRows.map((country) => [country.id, country]));
   return (profile) => {
-    const country = profile.countryId === null ? null : countryById.get(profile.countryId);
-    if (country === undefined) {
-      throw new TefCatalogProfileUnknownIdError('countryId');
+    const countries = profile.countryIds.map((countryId) => countryById.get(countryId));
+    if (countries.some((country) => country === undefined)) {
+      throw new TefCatalogProfileUnknownIdError('countryIds');
     }
     const sector = profile.sectorId === null ? null : sectorById.get(profile.sectorId);
     if (sector === undefined) {
       throw new TefCatalogProfileUnknownIdError('sectorId');
     }
     const asked: AskedProfile = {
-      country: country === null ? null : { isoAlpha2: country.isoAlpha2, isoAlpha3: country.isoAlpha3 },
+      countries: countries.flatMap((country) => (country === undefined ? [] : [{ isoAlpha2: country.isoAlpha2, isoAlpha3: country.isoAlpha3 }])),
       sectorName: sector?.name ?? null,
       employeeCount: profile.employeeCount,
       revenueBand: profile.revenueBand,
@@ -525,10 +557,10 @@ const carriesSameEstimate = (stored: TefEstimate, resolution: AutoTefResolution)
     && stored.max === resolution.range.high
     && stored.positioned === resolution.positioned
     && stored.fallbackReason === resolution.fallbackReason
-    && stored.countryIsoAlpha3 === read.countryIsoAlpha3
+    && sameList(stored.countryIsoAlpha3s, read.countryIsoAlpha3s)
     && stored.sectorName === read.sectorName
     && stored.sizeSource === read.sizeSource
-    && stored.readCountry === read.readCountry
+    && sameList(stored.readCountries, read.readCountries)
     && stored.readSector === read.readSector
     && sameList(stored.readSizeClasses, read.readSizeClasses)
     && sameList(stored.readSizeWeights, read.readSizeWeights)
@@ -559,8 +591,13 @@ const computeAndPersistAutoTefEstimate = async (
   if (!catalogOutcomeId) {
     throw newError('Attack outcome does not resolve to a catalog id for this tenant', { riskScenarioId, attackOutcomeId: scenario.attackOutcomeId });
   }
+  const catalogue = currentTefCatalogue();
+  const readOutcomeId = frequencyCatalogOutcomeId(catalogOutcomeId);
+  if (!catalogueMeasuresOutcome(catalogue, readOutcomeId)) {
+    throw new TefSuggestionUnavailableError(riskScenarioId);
+  }
   const organization = await deps.organizations.getOrganization(scenario.organizationId);
-  const resolution = computeAutoTefResolution(currentTefCatalogue(), catalogOutcomeId, organization);
+  const resolution = computeAutoTefResolution(catalogue, readOutcomeId, organization);
   const stored = await repo.findLatestTefEstimate(riskScenarioId);
   if (stored && carriesSameEstimate(stored, resolution) && await keepStored(stored)) {
     return stored;
@@ -588,6 +625,34 @@ const readOrComputeAutoTefEstimate = async (
     : computeAndPersistAutoTefEstimate(repo, deps, riskScenarioId, tenantId);
 };
 
+/** The lending outcome, by the tenant's row, and whether the catalogue in force measures it. */
+export interface TefSuggestion {
+  attackOutcomeId: string,
+  attackOutcomeName: string,
+  reason: BorrowedFrequencyReason,
+  available: boolean,
+}
+
+/** `undefined` for a scenario this origin cannot read, or whose outcome reads its own catalogue row. */
+const tefSuggestionOf = async (
+  deps: AutoTefDeps & Pick<CatalogueReaderDeps, 'attackOutcomes'>,
+  riskScenarioId: string,
+  tenantId: string,
+): Promise<TefSuggestion | undefined> => {
+  const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
+  const borrowed = scenario === undefined ? undefined : borrowedFrequencyOf(tenantId, scenario.attackOutcomeId);
+  if (borrowed === undefined) {
+    return undefined;
+  }
+  const lender = (await deps.attackOutcomes.getAttackOutcomes()).find((outcome) => outcome.id === borrowed.attackOutcomeId);
+  return {
+    attackOutcomeId: borrowed.attackOutcomeId,
+    attackOutcomeName: lender?.name ?? '',
+    reason: borrowed.reason,
+    available: catalogueMeasuresOutcome(currentTefCatalogue(), borrowed.catalogOutcomeId),
+  };
+};
+
 const buildTefInputForSimulation = async (
   repo: CrqRepo,
   deps: AutoTefDeps,
@@ -596,8 +661,13 @@ const buildTefInputForSimulation = async (
   tenantId: string,
 ): Promise<TefInput | null> => {
   if (tefMode === 'auto') {
-    const estimateRow = await readOrComputeAutoTefEstimate(repo, deps, riskScenarioId, tenantId);
-    return { min: estimateRow.min, likely: estimateRow.likely, max: estimateRow.max };
+    const estimateRow = await readOrComputeAutoTefEstimate(repo, deps, riskScenarioId, tenantId).catch((error: unknown) => {
+      if (error instanceof TefSuggestionUnavailableError) {
+        return null;
+      }
+      throw error;
+    });
+    return estimateRow === null ? null : { min: estimateRow.min, likely: estimateRow.likely, max: estimateRow.max };
   }
   const tefInputRow = await repo.findTefInput(riskScenarioId);
   return tefInputRow ? { min: tefInputRow.min, likely: tefInputRow.likely, max: tefInputRow.max } : null;
@@ -677,6 +747,12 @@ const annualLossColumns = (distribution: AnnualLossDistribution) => ({
 const withoutInitialAccessOf = (catalogOutcomeId: string | undefined) => {
   const path = catalogOutcomeId === undefined ? undefined : PATHS_WITHOUT_INITIAL_ACCESS[catalogOutcomeId];
   return path === undefined ? undefined : { key: path.key, share: path.share, techniqueExternalIds: path.techniqueExternalIds };
+};
+
+/** The parent techniques of the catalogue outcome's harvest step, the grain the engine plays. */
+const harvestTechniquesOfOutcome = (catalogOutcomeId: string | undefined): Array<string> => {
+  const outcome = ATTACK_OUTCOMES.find((candidate) => candidate.id === catalogOutcomeId);
+  return outcome === undefined ? [] : [...new Set(harvestTechniquesOf(outcome.terminalStep).map(foldToParentTechnique))];
 };
 
 /** Every row one engine run writes. The user-entered TEF inputs are read and never written. */
@@ -760,6 +836,7 @@ const engineRunRows = (params: {
     uncontestedPairCount: uncontestedByEstate.length,
     uncontestablePairCount: reach.uncontestableByCatalogue.length,
     aleAtMemorylessDetection: euros(result.calibration.memorylessAle),
+    decryptedWhileSensitiveShare: result.decryptedWhileSensitiveShare,
     cornerConstants: [...result.calibration.cornerConstants],
     tefMin: params.tef?.min ?? null,
     tefLikely: params.tef?.likely ?? null,
@@ -874,6 +951,37 @@ const engineRunRows = (params: {
     zeroReason: lever.zeroReason,
   })));
 
+  const failingFixWhatIfs = result.failingFixValues.map((value) => ({
+    id: uuidv7(),
+    runId: params.runId,
+    controlId: value.controlId,
+    supplierId: value.supplierId,
+    failingAssets: value.failingAssets,
+    aleReductionMean: euros(value.aleReduction.mean),
+    aleReductionP10: euros(value.aleReduction.p10),
+    aleReductionP90: euros(value.aleReduction.p90),
+  }));
+
+  const topRungWhatIfs = result.topRungValues.map((value) => ({
+    id: uuidv7(),
+    runId: params.runId,
+    controlId: value.controlId,
+    currentStrength: value.currentStrengthRung,
+    upgradedStrength: value.upgradedStrengthRung,
+    aleReductionMean: euros(value.aleReduction.mean),
+    aleReductionP10: euros(value.aleReduction.p10),
+    aleReductionP90: euros(value.aleReduction.p90),
+  }));
+
+  const retentionWhatIfs = result.retentionValues.map((value) => ({
+    id: uuidv7(),
+    runId: params.runId,
+    lifetimeYears: value.lifetimeYears,
+    aleReductionMean: euros(value.aleReduction.mean),
+    aleReductionP10: euros(value.aleReduction.p10),
+    aleReductionP90: euros(value.aleReduction.p90),
+  }));
+
   const cveWhatIfs = result.cveValues.map((value) => ({
     id: uuidv7(),
     runId: params.runId,
@@ -913,6 +1021,9 @@ const engineRunRows = (params: {
     budgetReviewResults,
     budgetReviewAnnualLosses: reviewAnnualLosses,
     controlWhatIfs,
+    failingFixWhatIfs,
+    topRungWhatIfs,
+    retentionWhatIfs,
     cveWhatIfs,
     techniqueWhatIfs,
   };
@@ -929,9 +1040,321 @@ const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerpr
   await repo.insertPlanWhatIfResults([...rows.planWhatIfs]);
   await repo.insertBudgetReviewResults([...rows.budgetReviewResults], [...rows.budgetReviewAnnualLosses]);
   await repo.insertWhatIfResults([...rows.controlWhatIfs]);
+  await repo.insertFailingFixWhatIfResults([...rows.failingFixWhatIfs]);
+  await repo.insertTopRungWhatIfResults([...rows.topRungWhatIfs]);
+  await repo.insertRetentionWhatIfResults([...rows.retentionWhatIfs]);
   await repo.insertCveWhatIfResults([...rows.cveWhatIfs]);
   await repo.insertTechniqueWhatIfResults([...rows.techniqueWhatIfs]);
 };
+
+export interface ScenarioMeasuredLevers {
+  riskScenarioId: string,
+  controlId: string,
+  capabilityExternalId: string,
+  controlName: string,
+  /** "Fix every failing asset", the tenant's own, its suppliers' endpoints left out. */
+  lever: FailingFixLever,
+  /** "Ask the supplier", one per supplier with a failing endpoint the run priced, largest first. */
+  supplierLevers: Array<SupplierFixLever>,
+  topRung: TopRungLever,
+  /** When the run the levers are read from was computed, null when no run computed them. */
+  computedAt: Date | null,
+  /** That run is older than the scenario's latest. */
+  olderThanHeadline: boolean,
+  /** The scenario's latest ALE, null with no run or no ALE. */
+  aleMean: number | null,
+}
+
+/**
+ * The levers only a measured control has, "fix every failing asset" and the top strength rung, of each
+ * measured control on each scenario named, read from the newest run that computed the control's
+ * levers, as the other levers are. A scenario gets one entry per measured control, whatever its
+ * outcome: one of another outcome reads `not-computed`.
+ */
+const measuredLeversOf = async (
+  repo: CrqRepo,
+  riskScenarioIds: ReadonlyArray<string>,
+  capabilityExternalIds: ReadonlyArray<string> = MEASURED_CONTROLS.map((control) => control.capabilityExternalId),
+): Promise<Array<ScenarioMeasuredLevers>> => {
+  if (riskScenarioIds.length === 0) {
+    return [];
+  }
+  const [capabilities, latestRuns, leverRuns] = await Promise.all([
+    repo.findCapabilitiesByExternalIds(capabilityExternalIds),
+    repo.findLatestRunsByScenarioIds([...riskScenarioIds]),
+    repo.findFamilyRunsByScenarioIds('levers', [...riskScenarioIds]),
+  ]);
+  const { owns, runIds } = familyRunOwnership(leverRuns, 'levers');
+  const controlIds = capabilities.map((capability) => capability.id);
+  const [rows, topRungRows, sources] = await Promise.all([
+    repo.findFailingFixWhatIfResultsByRunIds([...runIds], controlIds),
+    repo.findTopRungWhatIfResultsByRunIds([...runIds], controlIds),
+    repo.findRunSourcesByIds([...runIds]),
+  ]);
+  const suppliers = await repo.findSuppliersByIds([...new Set(rows.flatMap((row) => row.supplierId ?? []))]);
+  const supplierNameById = new Map(suppliers.map((supplier) => [supplier.id, supplier.name]));
+  const rowsOf = Map.groupBy(rows, (row) => `${row.runId}/${row.controlId}`);
+  const topRungRowOf = new Map(topRungRows.map((row) => [`${row.runId}/${row.controlId}`, row]));
+  const sourceById = new Map(sources.map((run) => [run.runId, run]));
+  const latestByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run]));
+  const runsByScenarioId = Map.groupBy(leverRuns, (run) => run.riskScenarioId);
+  return riskScenarioIds.flatMap((riskScenarioId) => capabilities.map((capability): ScenarioMeasuredLevers => {
+    const owner = (runsByScenarioId.get(riskScenarioId) ?? []).find((run) => owns(run.runId, capability.id));
+    const source = owner === undefined ? undefined : sourceById.get(owner.runId);
+    const key = source === undefined ? null : `${source.runId}/${capability.id}`;
+    const sourceReading = source === undefined ? null : { withoutAle: source.aleMean === null };
+    const latest = latestByScenarioId.get(riskScenarioId);
+    const owned = key === null ? [] : rowsOf.get(key) ?? [];
+    return {
+      riskScenarioId,
+      controlId: capability.id,
+      capabilityExternalId: capability.externalId,
+      controlName: capability.name,
+      lever: failingFixLever({ row: owned.find((row) => row.supplierId === null) ?? null, source: sourceReading }),
+      supplierLevers: owned.flatMap((row): Array<SupplierFixLever> => {
+        const supplierName = row.supplierId === null ? undefined : supplierNameById.get(row.supplierId);
+        return row.supplierId === null || supplierName === undefined
+          ? []
+          : [{ supplierId: row.supplierId, supplierName, lever: failingFixLever({ row, source: sourceReading }) }];
+      }).sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.supplierName.localeCompare(other.supplierName)),
+      topRung: topRungLever({ row: key === null ? null : topRungRowOf.get(key) ?? null, source: sourceReading }),
+      computedAt: source?.createdAt ?? null,
+      olderThanHeadline: source !== undefined && source.runId !== latest?.runId,
+      aleMean: latest?.aleMean ?? null,
+    };
+  }));
+};
+
+/**
+ * A supplier's "ask the supplier" lever as the run that priced the control's levers left it: with no
+ * row of its own, that run counted none of the supplier's endpoints failing.
+ */
+const supplierLeverOf = (levers: ScenarioMeasuredLevers, supplierId: string): FailingFixLever => {
+  const found = levers.supplierLevers.find((entry) => entry.supplierId === supplierId);
+  if (found !== undefined) {
+    return found.lever;
+  }
+  return levers.lever.state === 'not-computed' || levers.lever.state === 'no-ale' ? levers.lever : { state: 'none-failing' };
+};
+
+export interface SupplierFixLever {
+  supplierId: string,
+  supplierName: string,
+  lever: FailingFixLever,
+}
+
+export interface FixAssetScenarioGain {
+  id: string,
+  name: string,
+  organizationId: string,
+  aleMean: number | null,
+  controlName: string,
+  /** The supplier whose endpoint the asset is, its fix to make; null for the tenant's own asset. */
+  supplier: { id: string, name: string } | null,
+  /** The tenant's "fix every failing asset" lever, or the supplier's "ask the supplier" one. */
+  lever: FailingFixLever,
+  /** The asset's share of `lever`, `asset-passes` when the asset's latest verdict of the check passed. */
+  gain: FixAssetGain,
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
+
+/** How many internet-facing assets nothing links to a scenario lists, the rest being counted. */
+export const UNLINKED_CHECKED_ASSETS_LIMIT = 50;
+
+export interface MeasuredCarrier extends CheckedAssetRow {
+  suppliers: Array<{ id: string, name: string }>,
+  /** No passed or failed verdict, and the latest run of the check skipped the asset. */
+  skipped: boolean,
+}
+
+/** Failing first, then passing, then untested, each by name, the order a reader acts on them. */
+const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
+
+const measuredCarriersOf = async (
+  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { supplierIds: ReadonlyArray<string> }>, checkName: OpenaevCheckName,
+): Promise<Array<MeasuredCarrier>> => {
+  const [endpoints, untestedReadings] = await Promise.all([
+    repo.findSuppliersOfEndpoints(carriers.filter((carrier) => carrier.supplierIds.length > 0).map((carrier) => carrier.supportingAssetId)),
+    repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null).map((carrier) => carrier.supportingAssetId), checkName),
+  ]);
+  const suppliersOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+  const skipped = new Set(untestedReadings.filter((row) => row.verdict === 'skipped').map((row) => row.supportingAssetId));
+  const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
+  return carriers
+    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt }) => ({
+      supportingAssetId,
+      name,
+      derivedName,
+      verdict,
+      checkedAt,
+      suppliers: (suppliersOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.supplierId, name: row.supplierName })),
+      skipped: verdict === null && skipped.has(supportingAssetId),
+    }))
+    .sort((one, other) => VERDICT_ORDER[one.verdict ?? 'untested'] - VERDICT_ORDER[other.verdict ?? 'untested']
+      || nameOf(one).localeCompare(nameOf(other))
+      || one.supportingAssetId.localeCompare(other.supportingAssetId));
+};
+
+export interface ScenarioMeasuredControl {
+  capabilityId: string,
+  capabilityExternalId: string,
+  name: string,
+  checkName: OpenaevCheckName,
+  declaredStrengthRung: StrengthRung,
+  declaredCoverageBucket: CoverageBucket,
+  /** The declared rung, lifted to the first one above absent when one of the scenario's assets passes. */
+  strengthRung: StrengthRung,
+  /** The catalogue's own wording of that rung for this control. */
+  strengthRungLabel: string | null,
+  /** In [0, 1], and 0 when the scenario links no asset carrying its data, which reads the control as absent. */
+  coverage: number,
+  assets: number,
+  passed: number,
+  failed: number,
+  /** Of `failed`, the suppliers' endpoints: theirs to fix, not the tenant's. */
+  failingEndpoints: number,
+  untested: number,
+  /** The share of an untested asset the coverage counts as protected, the declared bucket's coefficient. */
+  declaredCoverage: number,
+  /** Every asset `assets` counts, with its latest verdict and the suppliers whose endpoint it is. */
+  carriers: Array<MeasuredCarrier>,
+  unlinkedCheckedAssets: Array<CheckedAssetRow>,
+  unlinkedCheckedAssetCount: number,
+  /** The scenario's links nobody gave a role, which carry its data or not: the reader qualifies them. */
+  unqualifiedLinks: Array<UnqualifiedLinkRow>,
+  unqualifiedLinkCount: number,
+  /** The tenant's own assets carrying the data whose exposure the reader should set, see `carriersToExpose`. */
+  carriersToExpose: Array<CheckedAssetRow & { exposure: SupportingAssetExposure }>,
+}
+
+export interface ScenarioOutsideHarvestReach {
+  /** The full chain outside the perimeter finds no carrier to record traffic on, so its run prices nothing. */
+  reachesNoCarrier: boolean,
+  /** The tenant's own assets carrying the data whose exposure nobody set. */
+  unknownExposureCarriers: number,
+}
+
+/** What a measured control's check found across the tenant's assets, whatever scenario carries them. */
+export interface MeasuredControlTests {
+  checkName: OpenaevCheckName,
+  /** The assets whose latest verdict is a pass or a fail. */
+  tested: number,
+  passed: number,
+  /** The rung the passing assets prove at least, absent while none passes. */
+  provenStrengthRung: StrengthRung,
+}
+
+export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
+  rungLabels: Array<{ rung: StrengthRung, label: string }>,
+  /**
+   * The control's posture on the scenario's scope, read here because a control acting on no outcome
+   * but its own, as the post-quantum one does, is absent from the scenario's control list.
+   */
+  strengthRung: StrengthRung,
+  coverageBucket: CoverageBucket,
+}
+
+export interface ScenarioRetentionWhatIf {
+  /** The lifetime the scenario's primary assets give today, null for forever. */
+  lifetimeYears: number | null,
+  /** The latest run's ALE, the figure each level is a reduction of. */
+  aleMean: number | null,
+  /**
+   * The share of the latest run's worlds whose decrypting computer arrives before the data's
+   * sensitivity ends, the only worlds pricing the loss; null with no run or one older than the figure.
+   */
+  decryptedWhileSensitiveShare: number | null,
+  computedAt: Date | null,
+  /** The shorter lifetimes the latest run priced, shortest first; a shorter one past the last saves nothing. */
+  levels: Array<{ lifetimeYears: number, mean: number | null, p10: number | null, p90: number | null }>,
+}
+
+export interface ScenarioPriorityMisconfiguration {
+  id: string,
+  supportingAssetId: string,
+  name: string | null,
+  derivedName: string | null,
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+  port: number | null,
+  /** The control the check measures, null when it measures none. */
+  controlName: string | null,
+  /** The asset's share of that control's "fix every failing asset" lever, `asset-passes` when the asset passes its check. */
+  gain: FixAssetGain,
+  /** What breaks the tie between two equal shares. */
+  dataValue: CarriedDataValue,
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
+
+/** A supplier with endpoints failing a measured control's check: its "ask the supplier" lever and the endpoints it fixes. */
+export interface SupplierEndpointCheck {
+  checkName: OpenaevCheckName,
+  /** The latest verdict, a skip included. */
+  verdict: CheckVerdict,
+  source: CheckVerdictSource,
+  checkedAt: Date,
+  /** The latest passed or failed verdict, the one the scenarios' pricing counts; null while there is none. */
+  counted: { verdict: 'passed' | 'failed', checkedAt: Date } | null,
+  /** The OpenAEV test of the latest verdict and the asset it ran on. */
+  injectId: string,
+  simulationId: string | null,
+  openaevAssetId: string,
+  /** `null` once the connector no longer registers the asset. */
+  openaevTenantId: string | null,
+  openaevAssetIsEndpoint: boolean,
+  /** A relaunch deletes the inject it replaces. */
+  injectGone: boolean,
+}
+
+/** The OpenAEV asset an endpoint was first synchronised from, in the OpenAEV tenant that reported it. */
+export interface SupplierEndpointOpenaevAsset {
+  assetId: string,
+  openaevTenantId: string,
+  isEndpoint: boolean,
+}
+
+export interface SupplierPostQuantumEndpoint {
+  id: string,
+  name: string | null,
+  derivedName: string | null,
+  categoryId: AssetCategory,
+  /** `null` for an endpoint no OpenAEV connector registers. */
+  openaevAsset: SupplierEndpointOpenaevAsset | null,
+  /** One per measured control's check that reached the endpoint; none for an untested endpoint. */
+  checks: Array<SupplierEndpointCheck>,
+  misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind, port: number | null }>,
+}
+
+export interface SupplierScenarioLever {
+  id: string,
+  name: string,
+  organizationId: string,
+  controlName: string,
+  aleMean: number | null,
+  /** The supplier's "ask the supplier" lever of the control in the scenario. */
+  lever: FailingFixLever,
+  /** The supplier's endpoints carrying the scenario's data that the control's check counts as failed. */
+  failingEndpointIds: Array<string>,
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
+
+export interface SupplierPostQuantum {
+  endpoints: Array<SupplierPostQuantumEndpoint>,
+  scenarios: Array<SupplierScenarioLever>,
+}
+
+export interface ScenarioSupplierFix {
+  supplierId: string,
+  supplierName: string,
+  controlName: string,
+  endpoints: Array<{ supportingAssetId: string, name: string | null, derivedName: string | null }>,
+  lever: FailingFixLever,
+  computedAt: Date | null,
+  olderThanHeadline: boolean,
+}
 
 interface EngineDeps {
   riskScenarios: ExtractPublicFromDef<typeof riskScenariosService>,
@@ -943,7 +1366,21 @@ interface EngineDeps {
   cwe: ExtractPublicFromDef<typeof cweService>,
   budgetReviews: ExtractPublicFromDef<typeof budgetReviewsService>,
   declaredEstate: ExtractPublicFromDef<typeof declaredEstateService>,
+  suppliers: ExtractPublicFromDef<typeof suppliersService>,
 }
+
+const harvestScenarioOf = async (
+  deps: Pick<EngineDeps, 'riskScenarios' | 'attackOutcomes'>, riskScenarioId: string,
+): Promise<{ organizationId: string, entryPath: ScenarioEntryPath, framing: ScenarioFraming } | 'unreadable' | 'other-outcome'> => {
+  const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
+  if (!scenario) {
+    return 'unreadable';
+  }
+  const outcome = await deps.attackOutcomes.getAttackOutcome(scenario.attackOutcomeId);
+  return outcome?.terminalTactic === HARVEST_STEP
+    ? { organizationId: scenario.organizationId, entryPath: scenario.entryPath, framing: scenario.framing }
+    : 'other-outcome';
+};
 
 export interface ScenarioPricingPass {
   priced: number,
@@ -1137,8 +1574,29 @@ const runAttackRunEngine = async (
     repo.findActorCveExternalIds(analysisIds),
     repo.findActorTechniqueExternalIds(analysisIds),
   ]);
-  const withoutInitialAccess = withoutInitialAccessOf(outcomeCatalogId(tenantId, scenario.attackOutcomeId));
-  const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques, withoutInitialAccess?.techniqueExternalIds);
+  const catalogOutcomeId = outcomeCatalogId(tenantId, scenario.attackOutcomeId);
+  /*
+   * An outcome ending on a harvest prices what its attacks record of the scenario's data, whose
+   * encryption does not stop the capture, and reads the entry path and the framing of the scenario.
+   */
+  const harvest = terminalTacticExternalId === HARVEST_STEP;
+  const supplierEndpoints = harvest && scenario.framing === 'full_chain' && scenario.entryPath === 'outside_perimeter'
+    ? new Set((await Promise.all(primaryAssetIds.map((primaryAssetId) => deps.suppliers.getSupplierEndpointsOfPrimaryAsset(primaryAssetId))))
+      .flat()
+      .map((endpoint) => endpoint.supportingAssetId)).size
+    : 0;
+  const harvestEntry = harvest ? harvestEntryOf(scenario, harvestTechniquesOfOutcome(catalogOutcomeId), supplierEndpoints) : null;
+  const harvestTechniqueExternalIds = harvestEntry?.techniqueExternalIds ?? null;
+  if (harvestTechniqueExternalIds?.length === 0) {
+    throw new NonRetryableError('Cannot run the attack run engine: the harvest step of the attack outcome plays no technique on this entry path');
+  }
+  const withoutInitialAccess = harvestEntry === null ? withoutInitialAccessOf(catalogOutcomeId) : harvestEntry.withoutInitialAccess;
+  const harvestTargetRoles = harvestEntry?.targetLinkRoles;
+  const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques, [
+    ...withoutInitialAccess?.techniqueExternalIds ?? [],
+    ...harvestTechniqueExternalIds ?? [],
+    ...harvestEntry?.doorTechniqueExternalIds ?? [],
+  ]);
   const externalIdByTechniqueId = new Map(repertoireRows.map((row) => [row.id, row.externalId]));
   const techniqueIds = repertoireRows.map((row) => row.id);
 
@@ -1153,10 +1611,14 @@ const runAttackRunEngine = async (
   }
   const categoryIds = [...new Set(applicablePairs.map((pair) => pair.categoryId))];
   const noReview: ReviewPricing = { baskets: [], differences: [], figures: [], exceedances: [] };
-  const [controls, reviewPricing] = await Promise.all([
-    repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId),
+  const [declaredControls, reviewPricing] = await Promise.all([
+    repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId, { rendersUnusableBlocks: harvestTechniqueExternalIds === null }),
     priceBudgetReviews ? deps.budgetReviews.getBudgetReviewPricing(scenario.organizationId) : Promise.resolve(noReview),
   ]);
+
+  const controls = harvestTechniqueExternalIds === null
+    ? declaredControls
+    : await withMeasuredCoverage(declaredControls, (checkName) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName));
 
   const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
   const cvesByAnalysisId = new Map<string, Set<string>>();
@@ -1171,8 +1633,8 @@ const runAttackRunEngine = async (
   }
   const [counts, scenarioGroupCounts, actorCveClaims, unscannedAssetCount, doorCounts, entryOpenings, primaryUsers, tef, lossEstimates, reactionTime] = await Promise.all([
     repo.findEstateCountsByCategoryExposureAndCriticality(categoryIds, tenantId, estate),
-    repo.findScenarioGroupCountsByCategoryExposureAndCriticality(categoryIds, tenantId, primaryAssetIds, estate),
-    repo.findActorCveClaimsOnAssets(categoryIds, tenantId, [...new Set(actorCves.map((row) => row.cveExternalId))], primaryAssetIds, estate),
+    repo.findScenarioGroupCountsByCategoryExposureAndCriticality(categoryIds, tenantId, primaryAssetIds, estate, harvestTargetRoles),
+    repo.findActorCveClaimsOnAssets(categoryIds, tenantId, [...new Set(actorCves.map((row) => row.cveExternalId))], primaryAssetIds, estate, harvestTargetRoles),
     repo.findUnscannedAssetCount(categoryIds, tenantId, estate),
     repo.findDoorEstateCounts(tenantId, estate, primaryAssetIds),
     repo.findEntryOpenings(tenantId, estate, primaryAssetIds),
@@ -1182,14 +1644,21 @@ const runAttackRunEngine = async (
     repo.findOrganizationReactionTime(scenario.organizationId),
   ]);
   const weaknessLink = await deps.cwe.getEffectiveTechniques(tenantId, actorCveClaims.flatMap((row) => row.cwe ?? []));
+  const sensitivityLifetimes = harvestTechniqueExternalIds === null ? null : await repo.findScenarioSensitivityLifetimes(riskScenarioId);
   const priceable = tef !== null && lossEstimates.length > 0;
   const computed = priceable ? profile : FULL_RUN_PROFILE;
   const planTargets = computed.plans === 'all' || computed.plans.length > 0
     ? (await repo.findTreatmentPlanTargets(scenario.organizationId)).filter((plan) => computesSubject(computed.plans, plan.planId))
     : [];
 
+  const lossDrivers = lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! }));
   const { inputs, reach } = await resolveAttackRunInputs({
     terminalTacticExternalId,
+    ...(harvestTechniqueExternalIds === null ? {} : { terminalTechniqueExternalIds: harvestTechniqueExternalIds }),
+    ...(harvestEntry?.doorTechniqueExternalIds === undefined ? {} : { doorTechniqueExternalIds: harvestEntry.doorTechniqueExternalIds }),
+    ...(sensitivityLifetimes === null ? {} : {
+      decryptLater: { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) },
+    }),
     applicableFamiliesByTechnique,
     mixture: outcomeTechniques.mixtureGroups.map((group) => ({
       groupKey: group.groupKey,
@@ -1217,12 +1686,9 @@ const runAttackRunEngine = async (
     unknownCriticalityCountsAs: settings.unknownCriticalityCountsAs,
     withoutInitialAccess,
     tef,
-    // Harvest now, decrypt later: a scenario stating a data sensitivity lifetime prices only the share
-    // of its loss still sensitive at the decryption horizon; any other scenario keeps its drivers as they are.
-    lossDrivers: scaleLossDriversBySensitivity(
-      lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! })),
-      dataSensitivityLifetimeOf(scenario),
-    ),
+    // A scenario stating a data sensitivity lifetime prices only the share of its loss still sensitive
+    // at the decryption horizon, unless its outcome weighs the drawn decryption arrival itself.
+    lossDrivers: sensitivityLifetimes === null ? scaleLossDriversBySensitivity(lossDrivers, dataSensitivityLifetimeOf(scenario)) : lossDrivers,
     reactionTimeHours: reactionTimeRangeOf(reactionTime),
     worlds: Math.min(settings.iterations, MAX_CRQ_ITERATIONS),
     seed: riskScenarioId,
@@ -1334,7 +1800,342 @@ export const crqIndicatorsService = defineService(
   countriesService,
   budgetReviewsService,
   declaredEstateService,
+  suppliersService,
 ]).implement({
+  /**
+   * The controls whose coverage a harvest now, decrypt later scenario measures on the assets carrying
+   * its data, each with the counts behind it and the internet-facing assets its check reached that no
+   * primary asset is linked to. Empty for a scenario of another outcome, null for one the caller cannot read.
+   */
+  getScenarioMeasuredControls: async (
+    { repo, deps, eventOrigin }, riskScenarioId: string,
+  ): Promise<Array<ScenarioMeasuredControl> | null> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable') {
+      return null;
+    }
+    if (scenario === 'other-outcome') {
+      return [];
+    }
+    const [postures, settings] = await Promise.all([
+      repo.findCapabilityPosturesByExternalIds(MEASURED_CONTROLS.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
+    return Promise.all(MEASURED_CONTROLS.flatMap(({ capabilityExternalId, checkName }) => {
+      const posture = postures.find((row) => row.externalId === capabilityExternalId);
+      return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
+        const [carriers, unlinked, unqualified] = await Promise.all([
+          repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName),
+          repo.findUnlinkedCheckedAssets(checkName, UNLINKED_CHECKED_ASSETS_LIMIT),
+          repo.findScenarioUnqualifiedLinks(riskScenarioId, checkName, UNLINKED_CHECKED_ASSETS_LIMIT),
+        ]);
+        const counts = countMeasuredCarriers(carriers);
+        const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
+        const reachesNoCarrier = outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs);
+        return {
+          capabilityId: posture.id,
+          capabilityExternalId,
+          name: posture.name,
+          checkName,
+          declaredStrengthRung: posture.strengthRung,
+          declaredCoverageBucket: posture.coverageBucket,
+          strengthRung,
+          strengthRungLabel: posture.rungLabels.find((row) => row.rung === strengthRung)?.label ?? null,
+          coverage: measuredCoverage(counts, posture.coverageBucket),
+          assets: counts.assets,
+          passed: counts.passed,
+          failed: counts.failed,
+          failingEndpoints: counts.failedEndpoints ?? 0,
+          untested: untestedAssets(counts),
+          declaredCoverage: coverageCoefficient(posture.coverageBucket),
+          carriers: await measuredCarriersOf(repo, carriers, checkName),
+          unlinkedCheckedAssets: unlinked.rows,
+          unlinkedCheckedAssetCount: unlinked.total,
+          unqualifiedLinks: unqualified.rows,
+          unqualifiedLinkCount: unqualified.total,
+          carriersToExpose: carriersToExpose(carriers, reachesNoCarrier)
+            .map(({ supplierIds: _supplierIds, ...carrier }) => carrier)
+            .sort((left, right) => (left.name ?? left.derivedName ?? '').localeCompare(right.name ?? right.derivedName ?? '') || left.supportingAssetId.localeCompare(right.supportingAssetId)),
+        };
+      })()];
+    }));
+  },
+
+  /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
+  getMeasuredControlTests: async ({ repo }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
+    const checkName = measuredCheckOf(capabilityExternalId);
+    if (checkName === null) {
+      return null;
+    }
+    const { passed, failed } = await repo.countLatestCheckVerdicts(checkName);
+    return {
+      checkName,
+      tested: passed + failed,
+      passed,
+      provenStrengthRung: measuredStrengthRung({ assets: passed + failed, passed, failed }, 'L0'),
+    };
+  },
+
+  /**
+   * Whether a harvest now, decrypt later scenario taken outside the perimeter finds an asset carrying
+   * its data to record traffic on, and how many of the tenant's carriers have an unknown exposure.
+   * Null for a scenario of another outcome or one the caller cannot read.
+   */
+  getScenarioOutsideHarvestReach: async ({ repo, deps }, riskScenarioId: string): Promise<ScenarioOutsideHarvestReach | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [carriers, settings] = await Promise.all([
+      repo.findScenarioDataCarrierExposures(riskScenarioId),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
+    return {
+      reachesNoCarrier: outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs),
+      unknownExposureCarriers: carriers.filter((carrier) => carrier.supplierIds.length === 0 && carrier.exposure === 'unknown').length,
+    };
+  },
+
+  /**
+   * What fixing one asset a check failed is worth in each harvest now, decrypt later scenario whose
+   * data it carries: its share of the lever of the control the check measures, most valuable first.
+   * A supplier's endpoint is the supplier's to fix, so its share is of that supplier's "ask the
+   * supplier" lever, never of the tenant's own. Empty when the asset carries no such scenario's data.
+   */
+  getFixAssetGains: async (
+    { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName },
+  ): Promise<Array<FixAssetScenarioGain>> => {
+    const scenarios = await repo.findHarvestScenariosCarriedByAssets([params.supportingAssetId]);
+    const measured = MEASURED_CONTROLS.filter((control) => control.checkName === params.checkName).map((control) => control.capabilityExternalId);
+    if (scenarios.length === 0 || measured.length === 0) {
+      return [];
+    }
+    const scenarioIds = scenarios.map((scenario) => scenario.id);
+    const [levers, latestRuns, endpointOf, verdicts] = await Promise.all([
+      measuredLeversOf(repo, scenarioIds, measured),
+      repo.findLatestRunsByScenarioIds(scenarioIds),
+      repo.findSuppliersOfEndpoints([params.supportingAssetId]),
+      repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], params.checkName),
+    ]);
+    const assetPasses = verdicts.at(0)?.counted?.verdict === 'passed';
+    const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
+    const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
+    const supplier = endpointOf.at(0);
+    return levers.flatMap((entry): Array<FixAssetScenarioGain> => {
+      const scenario = scenarioById.get(entry.riskScenarioId);
+      const lever = supplier === undefined ? entry.lever : supplierLeverOf(entry, supplier.supplierId);
+      return scenario === undefined ? [] : [{
+        id: scenario.id,
+        name: scenario.name,
+        organizationId: scenario.organizationId,
+        aleMean: aleByScenarioId.get(scenario.id) ?? null,
+        controlName: entry.controlName,
+        supplier: supplier === undefined ? null : { id: supplier.supplierId, name: supplier.supplierName },
+        lever,
+        gain: fixAssetShare(lever, assetPasses),
+        computedAt: entry.computedAt,
+        olderThanHeadline: entry.olderThanHeadline,
+      }];
+    }).sort((one, other) => failingFixAmount(other.gain) - failingFixAmount(one.gain) || one.name.localeCompare(other.name));
+  },
+
+  /**
+   * What a supplier's endpoints stand on for the measured controls: each endpoint's latest verdict of
+   * each control's check and its misconfiguration findings not dismissed, then, per harvest now,
+   * decrypt later scenario whose data the endpoints carry, the supplier's "ask the supplier" lever,
+   * largest first. Null for a supplier the caller cannot read.
+   */
+  getSupplierPostQuantum: async ({ repo, deps }, supplierId: string): Promise<SupplierPostQuantum | null> => {
+    if (!(await deps.suppliers.getSupplier(supplierId))) {
+      return null;
+    }
+    const endpoints = await deps.suppliers.getSupplierEndpoints(supplierId);
+    const endpointIds = endpoints.map((endpoint) => endpoint.id);
+    const [checks, misconfigurations, carried, openaevAssets] = await Promise.all([
+      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
+        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, checkName) }))),
+      repo.findOpenMisconfigurationsOfAssets(endpointIds),
+      repo.findHarvestScenariosCarriedByAssets(endpointIds),
+      repo.findOpenaevAssetsOfAssets(endpointIds),
+    ]);
+    const openaevAssetById = new Map(openaevAssets.map(({ supportingAssetId, ...asset }) => [supportingAssetId, asset]));
+    const levers = await measuredLeversOf(repo, [...new Set(carried.map((row) => row.id))]);
+    const scenarioById = new Map(carried.map((row) => [row.id, row]));
+    const carriersByScenarioId = Map.groupBy(carried, (row) => row.id);
+    const misconfigurationsByAssetId = Map.groupBy(misconfigurations, (row) => row.supportingAssetId);
+    const failingByCapability = new Map(checks.map(({ capabilityExternalId, rows }) =>
+      [capabilityExternalId, new Set(rows.filter((row) => row.counted?.verdict === 'failed').map((row) => row.supportingAssetId))]));
+    return {
+      endpoints: endpoints.map((endpoint): SupplierPostQuantumEndpoint => ({
+        id: endpoint.id,
+        name: endpoint.name,
+        derivedName: endpoint.derivedName,
+        categoryId: endpoint.categoryId,
+        openaevAsset: openaevAssetById.get(endpoint.id) ?? null,
+        checks: checks.flatMap(({ checkName, rows }) => rows
+          .filter((row) => row.supportingAssetId === endpoint.id)
+          .map(({ supportingAssetId: _supportingAssetId, ...row }) => ({ checkName, ...row }))),
+        misconfigurations: (misconfigurationsByAssetId.get(endpoint.id) ?? [])
+          .map(({ supportingAssetId: _supportingAssetId, ...row }) => row),
+      })),
+      scenarios: levers.flatMap((entry): Array<SupplierScenarioLever> => {
+        const scenario = scenarioById.get(entry.riskScenarioId);
+        const failing = failingByCapability.get(entry.capabilityExternalId) ?? new Set<string>();
+        return scenario === undefined ? [] : [{
+          id: scenario.id,
+          name: scenario.name,
+          organizationId: scenario.organizationId,
+          controlName: entry.controlName,
+          aleMean: entry.aleMean,
+          lever: supplierLeverOf(entry, supplierId),
+          failingEndpointIds: (carriersByScenarioId.get(scenario.id) ?? [])
+            .map((row) => row.supportingAssetId)
+            .filter((id) => failing.has(id)),
+          computedAt: entry.computedAt,
+          olderThanHeadline: entry.olderThanHeadline,
+        }];
+      }).sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.name.localeCompare(other.name)),
+    };
+  },
+
+  /**
+   * The levers only a measured control has, of each control a harvest now, decrypt later scenario
+   * measures, with the catalogue's wording of its rungs. Empty for a scenario of another outcome, null
+   * for one the caller cannot read.
+   */
+  getScenarioMeasuredLevers: async (
+    { repo, deps, eventOrigin }, riskScenarioId: string,
+  ): Promise<Array<ScenarioMeasuredLeversRow> | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable') {
+      return null;
+    }
+    if (scenario === 'other-outcome') {
+      return [];
+    }
+    const [levers, postures] = await Promise.all([
+      measuredLeversOf(repo, [riskScenarioId]),
+      repo.findCapabilityPosturesByExternalIds(
+        MEASURED_CONTROLS.map((control) => control.capabilityExternalId), requireTenantId(eventOrigin), scenario.organizationId,
+      ),
+    ]);
+    return levers.flatMap((entry) => {
+      const posture = postures.find((row) => row.id === entry.controlId);
+      return posture === undefined ? [] : [{
+        ...entry,
+        rungLabels: posture.rungLabels,
+        strengthRung: posture.strengthRung,
+        coverageBucket: posture.coverageBucket,
+      }];
+    });
+  },
+
+  /**
+   * What a shorter lifetime of a harvest now, decrypt later scenario's data would leave of its risk,
+   * read from its latest run, with the lifetime its primary assets give today. Null for a scenario of
+   * another outcome or one the caller cannot read.
+   */
+  getScenarioRetentionWhatIf: async ({ repo, deps }, riskScenarioId: string): Promise<ScenarioRetentionWhatIf | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [lifetimes, latestRuns] = await Promise.all([
+      repo.findScenarioSensitivityLifetimes(riskScenarioId),
+      repo.findLatestRunsByScenarioIds([riskScenarioId]),
+    ]);
+    const latest = latestRuns.at(0);
+    const [levels, sources] = latest === undefined
+      ? [[], []]
+      : await Promise.all([repo.findRetentionWhatIfResultsByRunId(latest.runId), repo.findRunSourcesByIds([latest.runId])]);
+    return {
+      lifetimeYears: sensitivityLifetimeOfScenario(lifetimes),
+      aleMean: latest?.aleMean ?? null,
+      decryptedWhileSensitiveShare: sources.at(0)?.decryptedWhileSensitiveShare ?? null,
+      computedAt: sources.at(0)?.createdAt ?? null,
+      levels,
+    };
+  },
+
+  /**
+   * The misconfiguration findings to fix first for a harvest now, decrypt later scenario: those on the
+   * tenant's own assets carrying its data, each with its asset's share of the "fix every failing asset"
+   * lever of the control its check measures, largest first, the value of the data carried breaking a
+   * tie. Beside them, the suppliers whose endpoints carrying the data fail a measured control's check,
+   * each with its "ask the supplier" lever. Null for a scenario of another outcome or one the caller
+   * cannot read.
+   */
+  getScenarioPriorityMisconfigurations: async (
+    { repo, deps }, riskScenarioId: string,
+  ): Promise<{ aleMean: number | null, findings: Array<ScenarioPriorityMisconfiguration>, suppliers: Array<ScenarioSupplierFix> } | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [carrierFindings, levers, carriersByCheck] = await Promise.all([
+      repo.findScenarioCarrierMisconfigurations(riskScenarioId),
+      measuredLeversOf(repo, [riskScenarioId]),
+      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
+        ({ capabilityExternalId, checkName, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, checkName) }))),
+    ]);
+    const passingByCheck = new Map<string, Set<string>>(carriersByCheck.map(({ checkName, carriers }) =>
+      [checkName, new Set(carriers.filter((carrier) => carrier.verdict === 'passed').map((carrier) => carrier.supportingAssetId))]));
+    const endpoints = await repo.findSuppliersOfEndpoints([...new Set([
+      ...carrierFindings.map((finding) => finding.supportingAssetId),
+      ...carriersByCheck.flatMap(({ carriers }) => carriers.map((carrier) => carrier.supportingAssetId)),
+    ])]);
+    const endpointIds = new Set(endpoints.map((endpoint) => endpoint.supportingAssetId));
+    const findings = carrierFindings.filter((finding) => !endpointIds.has(finding.supportingAssetId));
+    const assetIds = [...new Set(findings.map((finding) => finding.supportingAssetId))];
+    const [carried, scenarioCounts] = await Promise.all([
+      repo.findCarriedPrimaryAssets(assetIds),
+      repo.countHarvestScenariosCarriedByAssets(assetIds),
+    ]);
+    const carriedByAssetId = Map.groupBy(carried, (row) => row.supportingAssetId);
+    const scenarioCountByAssetId = new Map(scenarioCounts.map((row) => [row.supportingAssetId, row.scenarios]));
+    const leverByCheck = new Map(levers.flatMap((entry) => {
+      const checkName = measuredCheckOf(entry.capabilityExternalId);
+      return checkName === null ? [] : [[checkName, entry] as const];
+    }));
+    const suppliersByAssetId = Map.groupBy(endpoints, (endpoint) => endpoint.supportingAssetId);
+    const supplierFixes = carriersByCheck.flatMap(({ capabilityExternalId, carriers }): Array<ScenarioSupplierFix> => {
+      const entry = levers.find((lever) => lever.capabilityExternalId === capabilityExternalId);
+      if (entry === undefined) {
+        return [];
+      }
+      const failing = carriers.filter((carrier) => carrier.verdict === 'failed');
+      const bySupplier = Map.groupBy(
+        failing.flatMap((carrier) => (suppliersByAssetId.get(carrier.supportingAssetId) ?? []).map((supplier) => ({ supplier, carrier }))),
+        ({ supplier }) => supplier.supplierId,
+      );
+      return [...bySupplier.values()].map((rows) => ({
+        supplierId: rows[0].supplier.supplierId,
+        supplierName: rows[0].supplier.supplierName,
+        controlName: entry.controlName,
+        endpoints: rows.map(({ carrier }) => ({ supportingAssetId: carrier.supportingAssetId, name: carrier.name, derivedName: carrier.derivedName })),
+        lever: supplierLeverOf(entry, rows[0].supplier.supplierId),
+        computedAt: entry.computedAt,
+        olderThanHeadline: entry.olderThanHeadline,
+      }));
+    });
+    return {
+      aleMean: levers.at(0)?.aleMean ?? null,
+      findings: findings.map((finding): ScenarioPriorityMisconfiguration => {
+        const lever = leverByCheck.get(finding.check);
+        return {
+          ...finding,
+          controlName: lever?.controlName ?? null,
+          gain: fixAssetShare(lever?.lever ?? { state: 'not-computed' }, passingByCheck.get(finding.check)?.has(finding.supportingAssetId) === true),
+          dataValue: carriedDataValueOf(carriedByAssetId.get(finding.supportingAssetId) ?? [], scenarioCountByAssetId.get(finding.supportingAssetId) ?? 0),
+          computedAt: lever?.computedAt ?? null,
+          olderThanHeadline: lever?.olderThanHeadline ?? false,
+        };
+      }).sort(comparePriorityMisconfigurations),
+      suppliers: supplierFixes.sort((one, other) => failingFixAmount(other.lever) - failingFixAmount(one.lever) || one.supplierName.localeCompare(other.supplierName)),
+    };
+  },
+
   getScenariosPricedAgainstCapabilities: async (
     { repo, deps },
     capabilityIds: Array<string>,
@@ -1767,6 +2568,9 @@ export const crqIndicatorsService = defineService(
     return organizations.map((organization) => ({ organizationId: organization.id, ...read(organization) }));
   },
 
+  getTefSuggestion: async ({ deps }, riskScenarioId: string, tenantId: string): Promise<TefSuggestion | null> =>
+    await tefSuggestionOf(deps, riskScenarioId, tenantId) ?? null,
+
   // Falls back to the column's own default, so a scenario this origin cannot read does not report
   // the one mode no new scenario carries.
   getTefMode: async ({ deps }, riskScenarioId: string): Promise<TefMode> =>
@@ -1785,7 +2589,14 @@ export const crqIndicatorsService = defineService(
     if (current === tefMode) {
       return true;
     }
+    const suggestion = await tefSuggestionOf(deps, riskScenarioId, tenantId);
+    if (tefMode === 'auto' && suggestion?.available === false) {
+      throw new TefSuggestionUnavailableError(riskScenarioId);
+    }
     await deps.riskScenarios.setTefMode(riskScenarioId, tefMode);
+    if (suggestion?.available === false) {
+      return true;
+    }
     if (tefMode === 'auto') {
       await computeAndPersistAutoTefEstimate(repo, deps, riskScenarioId, tenantId, async (stored) => {
         // The scenario may have run on a hand-entered triplet while it was away, and the estimate

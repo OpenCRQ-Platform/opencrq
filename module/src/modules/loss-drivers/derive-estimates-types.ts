@@ -105,7 +105,7 @@ export interface OrganizationInput {
   revenueBand: RevenueBand | null,
   employeeCount: number | null,
   /** Picks the labour-cost benchmark D1.4 falls back to when the profile leaves the rate blank. */
-  countryIsoAlpha3?: string | null,
+  countryIsoAlpha3s?: Array<string>,
 }
 
 /**

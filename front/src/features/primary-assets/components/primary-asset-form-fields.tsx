@@ -20,6 +20,8 @@ import {
   PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH,
   PRIMARY_ASSET_DURATION_MAX_MINUTES,
   PRIMARY_ASSET_REFERENCE_MAX_LENGTH,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS,
   SECURITY_NEED_CRITERIA,
   SECURITY_NEED_LEVELS,
 } from '@app/module/client';
@@ -29,7 +31,7 @@ import { ComboboxPanel, MultiSelectField, NullableInput, NullableNumberInput, Nu
 import { filterOptionsByLabel } from '../../../utils';
 import { businessResourceName } from '../../business-value-categories';
 import { durationUnitLabel, securityCriterionLabel, securityNeedLabel } from '../primary-asset-fields-labels';
-import { DURATION_UNITS, durationMinutes, isRtoAboveMtpd, splitDuration } from '../primary-asset-fields-utils';
+import { DURATION_UNITS, durationMinutes, isRtoAboveMtpd, isSensitivityLifetime, splitDuration } from '../primary-asset-fields-utils';
 
 const durationPartsSchema = z.object({
   amount: z.number().min(0).nullable(),
@@ -50,6 +52,7 @@ export const primaryAssetFormSchema = z.object({
   integrity: z.enum(SECURITY_NEED_LEVELS).nullable(),
   confidentiality: z.enum(SECURITY_NEED_LEVELS).nullable(),
   traceability: z.enum(SECURITY_NEED_LEVELS).nullable(),
+  sensitivityLifetimeYears: z.number().nullable(),
   rto: durationPartsSchema,
   rpo: durationPartsSchema,
   mtpd: durationPartsSchema,
@@ -64,6 +67,17 @@ export const primaryAssetFormSchema = z.object({
   }
   if ((data.businessFunction?.trim().length ?? 0) > PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH) {
     ctx.addIssue({ code: 'custom', message: i18n._({ id: 'At most {max} characters', message: 'At most {max} characters', values: { max: PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH } }), path: ['businessFunction'] });
+  }
+  if (data.sensitivityLifetimeYears !== null && !isSensitivityLifetime(data.sensitivityLifetimeYears)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: i18n._({
+        id: 'A whole number of years from {min} to {max}',
+        message: 'A whole number of years from {min} to {max}',
+        values: { min: PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS, max: PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS },
+      }),
+      path: ['sensitivityLifetimeYears'],
+    });
   }
   for (const field of DURATION_FIELDS) {
     if ((durationMinutes(data[field]) ?? 0) > PRIMARY_ASSET_DURATION_MAX_MINUTES) {
@@ -85,6 +99,7 @@ interface StoredPrimaryAsset {
   integrity: SecurityNeedLevel | null,
   confidentiality: SecurityNeedLevel | null,
   traceability: SecurityNeedLevel | null,
+  sensitivityLifetimeYears: number | null,
   rtoMinutes: number | null,
   rpoMinutes: number | null,
   mtpdMinutes: number | null,
@@ -101,6 +116,7 @@ export const emptyPrimaryAssetFormValues = (): PrimaryAssetFormValues => ({
   integrity: null,
   confidentiality: null,
   traceability: null,
+  sensitivityLifetimeYears: null,
   rto: splitDuration(null),
   rpo: splitDuration(null),
   mtpd: splitDuration(null),
@@ -117,6 +133,7 @@ export const primaryAssetFormValuesFrom = (asset: StoredPrimaryAsset): PrimaryAs
   integrity: asset.integrity,
   confidentiality: asset.confidentiality,
   traceability: asset.traceability,
+  sensitivityLifetimeYears: asset.sensitivityLifetimeYears,
   rto: splitDuration(asset.rtoMinutes),
   rpo: splitDuration(asset.rpoMinutes),
   mtpd: splitDuration(asset.mtpdMinutes),
@@ -323,6 +340,25 @@ export const PrimaryAssetFormFields: FunctionComponent<PrimaryAssetFormFieldsPro
         {SECURITY_NEED_CRITERIA.map((criterion) => (
           <SecurityNeedField key={criterion} control={control} criterion={criterion} />
         ))}
+        <Controller
+          control={control}
+          name="sensitivityLifetimeYears"
+          render={({ field, fieldState }) => (
+            <NullableNumberInput
+              ref={field.ref}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              min={PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS}
+              max={PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS}
+              step={1}
+              label={t`Sensitivity lifetime (years)`}
+              placeholder={t`Not set`}
+              error={fieldState.error?.message}
+              helperText={fieldState.error === undefined ? t`How many years the data stays worth protecting.` : undefined}
+            />
+          )}
+        />
       </div>
       <Text as="h3" variant="content-compact-bold"><Trans>Recovery objectives</Trans></Text>
       {DURATION_FIELDS.map((field) => (

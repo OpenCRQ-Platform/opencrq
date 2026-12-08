@@ -477,7 +477,6 @@ export const dashboardRepository = defineRepository({
         scenarioId: views.riskScenarios.id,
         organizationId: views.riskScenarios.organizationId,
         attackOutcomeId: views.riskScenarios.attackOutcomeId,
-        countryId: views.organizations.countryId,
         sectorId: views.organizations.sectorId,
       })
       .from(views.riskScenarios)

@@ -2,6 +2,7 @@ import type { EventOrigin } from '@app/module';
 import {
   AttackOutcome_DataBreachResale,
   AttackOutcome_FinancialFraudFundsTheft,
+  AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   BusinessValueCategory_DataEntrustedByOthers,
   BusinessValueCategory_PaymentCardData,
@@ -24,16 +25,17 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 
 const services = createTestServices(db);
 
-const CELL_COUNT = 35;
-const ACTIVATION_COUNT = 255;
+const CELL_COUNT = 39;
+const ACTIVATION_COUNT = 278;
 
-/** Counts the tenant's activation rows and the distinct pairs they cover. */
-const activationShape = async (tenantId: string) => {
+/** Counts the tenant's activation rows and the distinct pairs they cover, of one outcome when named. */
+const activationShape = async (tenantId: string, attackOutcomeId?: string) => {
   const result = await db.execute<{ rows: string, pairs: string }>(sql`
     SELECT count(*) AS rows, count(DISTINCT (lda.attack_outcome_id, lda.business_value_category_id)) AS pairs
     FROM loss_driver_activations lda
     JOIN attack_outcomes ao ON ao.id = lda.attack_outcome_id
     WHERE ao.tenant_id = ${tenantId}
+      AND (${attackOutcomeId ?? null}::uuid IS NULL OR lda.attack_outcome_id = ${attackOutcomeId ?? null}::uuid)
   `);
   return { rows: Number(result.rows[0].rows), pairs: Number(result.rows[0].pairs) };
 };
@@ -47,14 +49,15 @@ describe('Loss activation matrix seeding', () => {
     tenantId = setup.tenantId;
   });
 
-  it('should provision 255 activation rows over 35 pairs with the tenant', async () => {
+  it('should provision 278 activation rows over 39 pairs with the tenant', async () => {
     // Tenant creation is the first of the two paths that build these rows. A regression in the
     // module import order would leave this path intact and break the boot re-seed below, so both
     // are asserted.
     expect(await activationShape(tenantId)).toEqual({ rows: ACTIVATION_COUNT, pairs: CELL_COUNT });
+    expect(await activationShape(tenantId, deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))).toEqual({ rows: 23, pairs: 4 });
   });
 
-  it('should hold the same 255 rows after a boot re-seed', async () => {
+  it('should hold the same 278 rows after a boot re-seed', async () => {
     await seedLossDrivers(db);
 
     expect(await activationShape(tenantId)).toEqual({ rows: ACTIVATION_COUNT, pairs: CELL_COUNT });
@@ -284,7 +287,7 @@ describe('Loss driver activation grid read', () => {
     tenantId = setup.tenantId;
   });
 
-  it('should flag the destructive-attack pairings that replace equipment against all 35 compatible cells', async () => {
+  it('should flag the destructive-attack pairings that replace equipment against all 39 compatible cells', async () => {
     const cells = await services.withOrigin(adminOrigin)
       .lossDrivers.getLossDriverActivations(deriveSeedId(tenantId, LossDriver_HardwareReplacement));
 
@@ -306,6 +309,6 @@ describe('Loss driver activation grid read', () => {
     // so it is the one column incident response never reaches.
     const missing = cells.filter((cell) => !cell.applies);
     expect(new Set(missing.map((cell) => cell.businessValueCategoryCode))).toEqual(new Set(['regulated-function-or-data']));
-    expect(missing).toHaveLength(7);
+    expect(missing).toHaveLength(8);
   });
 });

@@ -49,6 +49,9 @@ export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset
     { riskScenarioId },
   ));
   const isAutoTef = tefMode === 'auto';
+  const { data: tefSuggestion, isPending: isTefSuggestionPending } = useQuery(trpc.crqIndicators.getTefSuggestion.queryOptions({ riskScenarioId }));
+  // No estimate to read: the frequency is missing until one is entered by hand.
+  const autoTefUnavailable = tefSuggestion?.available === false;
 
   const { data: tefInput, isPending: isTefInputPending } = useQuery(trpc.crqIndicators.getTefInput.queryOptions(
     { riskScenarioId },
@@ -59,7 +62,7 @@ export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset
   // the query itself computes-and-persists the estimate when missing.
   const { data: autoTefEstimate, isPending: isAutoTefPending } = useQuery(trpc.crqIndicators.getAutoTefEstimate.queryOptions(
     { riskScenarioId },
-    { enabled: isAutoTef },
+    { enabled: isAutoTef && !isTefSuggestionPending && !autoTefUnavailable },
   ));
 
   const { data: financialSummary, isPending: isFinancialPending } = useQuery(trpc.scenarioLossEstimates.getFinancialSummary.queryOptions(
@@ -68,7 +71,7 @@ export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset
 
   const { data: latestRun, isPending: isLatestRunPending } = useQuery(trpc.crqIndicators.getLatestRun.queryOptions({ riskScenarioId }));
 
-  const isTefPending = isTefModePending || (isAutoTef ? isAutoTefPending : isTefInputPending);
+  const isTefPending = isTefModePending || isTefSuggestionPending || (isAutoTef ? isAutoTefPending && !autoTefUnavailable : isTefInputPending);
   // A run still in flight reads as a scenario that never ran, which flags every input as outdated.
   if (isLatestRunPending || isFinancialPending || isTefPending) {
     return [];

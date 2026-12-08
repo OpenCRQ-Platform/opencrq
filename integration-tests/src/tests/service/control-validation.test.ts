@@ -447,6 +447,7 @@ describe('Control Validation Service', () => {
             techniqueExternalId: externalIds.get(line.techniqueId),
             scenarioName: latest!.scenarioName,
             simulationId: latest!.simulationId,
+            openaevTenantId: null,
             verdict: contradicted > 0 ? 'contradicted' : 'validated',
             evaluatedAt: latest!.at,
             assetCounts: { validated: verdicts.length - contradicted, contradicted },

@@ -82,6 +82,7 @@ const LINE: ValidationEvidenceLine = {
   scenarioId: 'scenario-1',
   scenarioName: 'Ransomware drill',
   simulationId: 'simulation-1',
+  openaevTenantId: 'oa-tenant-1',
   securityPlatformType: 'EDR',
   verdict: 'validated',
   evaluatedAt: '2026-10-27T00:00:00.000Z',

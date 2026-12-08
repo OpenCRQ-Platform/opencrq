@@ -92,16 +92,6 @@
       separateMajorMinor: false
     },
     {
-      // From apexcharts 5.0 and react-apexcharts 1.8 the licence is no longer MIT: embedding them
-      // in a product used by others requires a paid OEM licence, so both stay on their last MIT line.
-      matchPackageNames: ['apexcharts'],
-      allowedVersions: '<5',
-    },
-    {
-      matchPackageNames: ['react-apexcharts'],
-      allowedVersions: '<1.8',
-    },
-    {
       // Filigran Flow distributes these and its checker rejects a pull request that edits them: their
       // actions are raised in the central repository and arrive through its distribution pull request.
       matchFileNames: ['.github/workflows/flow-*.yml'],

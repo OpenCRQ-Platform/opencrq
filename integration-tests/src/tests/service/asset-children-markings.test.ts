@@ -7,14 +7,17 @@ import {
   assetGroups,
   assetPostureHistory,
   assetTechniqueScores,
+  AttackOutcome_HarvestNowDecryptLater,
   crqIndicatorsRepository,
   cve,
   dependencyRules,
   dependencyRuleSuppressions,
+  deriveSeedId,
   findingScoreHistory,
   findingScoreRepository,
   findingScores,
   mitreTechniques,
+  openaevCheckVerdicts,
   openaevScanMeasurements,
   organizationAssets,
   primaryAssetReach,
@@ -304,6 +307,34 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
       expect(cleared?.scenarioName).toBe('Weekly scan');
       expect(uncleared).toBeNull();
+    });
+
+    it('should give no check verdict of a hidden asset named by its id', async () => {
+      await db.insert(openaevCheckVerdicts).values({
+        id: uuidv7(), tenantId, connectorId, supportingAssetId: red, openaevAssetId: 'oaev-red', checkName: 'tls-pqc', injectId: 'inject', verdict: 'failed', source: 'trace', checkedAt: new Date(),
+      });
+      const read = async (origin: EventOrigin) => ({
+        latest: await services.withOrigin(origin).openaevConnector.getLatestCheckVerdict(red, 'tls-pqc'),
+        history: await services.withOrigin(origin).openaevConnector.getCheckVerdictHistory(red, 'tls-pqc', 10),
+      });
+      const { cleared, uncleared } = await asBoth(read);
+
+      expect(cleared.latest?.verdict).toBe('failed');
+      expect(cleared.history.map((row) => row.injectId)).toEqual(['inject']);
+      expect(uncleared).toEqual({ latest: null, history: [] });
+    });
+
+    it('should name no harvest scenario whose data a hidden asset carries', async () => {
+      await db.update(supportToPrimaryLinks).set({ roles: ['transmits'] }).where(eq(supportToPrimaryLinks.primaryAssetId, primaryAssetId));
+      const riskScenarioId = uuidv7();
+      await services.withOrigin(admin).riskScenarios.createRiskScenario({
+        id: riskScenarioId, organizationId, name: 'Harvest of card data', description: null,
+        attackOutcomeId: deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater), primaryAssetIds: [primaryAssetId],
+      });
+      const { cleared, uncleared } = await asBoth((origin) => crqIndicatorsRepository.findHarvestScenariosCarriedByAssets(repo(origin), [red]));
+
+      expect(cleared.map((row) => row.id)).toEqual([riskScenarioId]);
+      expect(uncleared).toEqual([]);
     });
   });
 

@@ -34,6 +34,7 @@ export const DATASETS = [
       `${MODULES}/threat-analyses/__fixtures__/renumbered-attack-pattern.json`,
       `${MODULES}/threat-analyses/__fixtures__/salt-typhoon-bundle.json`,
       'module/src/platform-seed/data/acme-threat-bundle.ts',
+      'module/src/platform-seed/data/hndl-demo.ts',
     ],
     versions: [
       { file: TECHNIQUES, pattern: /MITRE_ATTACK_CATALOGUE_RELEASE = '([^']+)'/, expected: '20.0' },
@@ -107,6 +108,7 @@ export const DATASETS = [
     notice: 'opencti-datasets.txt',
     files: [
       `${MODULES}/countries/data/countries-data.ts`,
+      `${MODULES}/countries/data/regions-data.ts`,
       `${MODULES}/sectors/data/sectors-data.ts`,
     ],
     versions: [],
@@ -278,6 +280,7 @@ export const FIRST_PARTY = [
       'module/src/platform-seed/data/budget-review-story.ts',
       'module/src/platform-seed/data/declared-estate.ts',
       'module/src/platform-seed/data/financial-profiles.ts',
+      'module/src/platform-seed/data/hndl-demo.ts',
       'module/src/platform-seed/data/ids.ts',
       'module/src/platform-seed/data/organizations.ts',
       'module/src/platform-seed/data/users.ts',

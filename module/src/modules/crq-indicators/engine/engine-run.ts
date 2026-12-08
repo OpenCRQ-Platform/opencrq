@@ -1,14 +1,27 @@
 import type { ActorClass } from '../../threat-analyses/actor-classes';
 import type { UnknownExposureCountsAs } from '../../attack-surfaces/entry-applicability';
 import type { DeclaredCriticality } from '../../supporting-assets/constants';
-import type { AttackRunActorClass, AttackRunConstants, AttackRunDeclaredKind, AttackRunGroup, AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess, CompiledAttackRunLaw } from './attack-run-law';
+import type {
+  AttackRunActorClass,
+  AttackRunConstants,
+  AttackRunDeclaredKind,
+  AttackRunGroup,
+  AttackRunRendersUnusableLink,
+  AttackRunTechnique,
+  AttackRunTestedCell,
+  AttackRunWithoutInitialAccess,
+  CompiledAttackRunLaw,
+} from './attack-run-law';
 import type { AttackRunControlDeclaration, AttackRunWorlds, ControlLever, ControlTarget, ControlWorldColumns, PertRange } from './attack-run-worlds';
 import type { CoverageBucket, StrengthRung } from '../../controls/capability/constants';
 import type { AttackRunControlState, AttackRunOutcomes, PreparedWorld } from './attack-run-evaluation';
 import type { AnnualLossDistribution } from './annual-loss';
 import type { AttackPathShares } from './attack-paths-mix';
 import type { DoorEstate } from './attack-run-door';
+import type { DecryptLaterLoss } from './decrypt-later';
 import { newError } from '@app/utils';
+import { STRENGTH_RUNGS } from '../../controls/capability/constants';
+import { measuredStrengthRung, ownFailingAssets, withFailingFixed } from '../../controls/capability/measured-coverage';
 import { buildObstacles } from './attack-run-obstacles';
 import { compileAttackRunLaw, phishingStageNameOf } from './attack-run-law';
 import { evaluateAttackRun, evaluateBaseline, evaluateWhatIf, forgoneExploitLeavesDoor, inTimeOf, prepareWorld, refreshWorld, setControlState } from './attack-run-evaluation';
@@ -27,6 +40,7 @@ import { ANNUAL_LOSS_YEARS_PER_WORLD, sampleAnnualLosses } from './annual-loss';
 import { pertQuantile } from './distributions';
 import { pricedFraction } from './priced-fraction';
 import { createPrng, deriveSeed } from './prng';
+import { decryptedWhileSensitive, retentionSavingsOf, shorterLifetimesOf } from './decrypt-later';
 
 /**
  * Relative band around zero where a flaw's what-if counts for exactly 0. The flaw's own law sums
@@ -90,10 +104,24 @@ export interface EngineRunControl extends AttackRunControlDeclaration {
   readonly detectTechniqueExternalIds: ReadonlyArray<string>,
   /** What OpenAEV observed of the control on the run's scope; a lever or a plan moves the declaration and keeps it. */
   readonly tested?: ReadonlyArray<AttackRunTestedCell>,
+  /** Read by the decrypt-later step of a harvest alone. */
+  readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
 }
 
 export interface EngineRunInputs {
+  /** The terminal tactic, or `HARVEST_STEP` for a step played as `terminalTechniqueExternalIds`. */
   readonly terminalTacticExternalId: string,
+  /** The parent techniques of a `HARVEST_STEP`; absent for a terminal tactic. */
+  readonly terminalTechniqueExternalIds?: ReadonlyArray<string>,
+  /** The parent techniques the door plays in place of the class's own; absent for the class's. */
+  readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
+  /**
+   * When the data an attack lands is read only once a quantum computer can decrypt it. A world then
+   * prices its loss in full when its drawn arrival comes before the end of the data's sensitivity,
+   * counted from the year of the harvest, and nothing otherwise. Absent, every world prices its loss.
+   * The decrypt-later step weighs each renders-unusable link against the same lifetime.
+   */
+  readonly decryptLater?: DecryptLaterLoss,
   readonly controls: ReadonlyArray<EngineRunControl>,
   readonly actors: ReadonlyArray<EngineRunActor>,
   readonly tef: PertRange | null,
@@ -225,6 +253,38 @@ export interface AttackRunControlValue {
   readonly levers: ReadonlyArray<AttackRunControlLever>,
 }
 
+/**
+ * A measured control's fix lever: the run's own worlds with the failing assets of one owner passing,
+ * the untested ones held at the declared bucket. The tenant's own lever, "fix every failing asset",
+ * leaves the suppliers' endpoints out; each supplier with a failing endpoint has its own, "ask the
+ * supplier", which fixes that supplier's endpoints alone.
+ */
+export interface AttackRunFailingFixValue {
+  readonly controlId: string,
+  /** The supplier whose endpoints the lever fixes, null for the tenant's own failing assets. */
+  readonly supplierId: string | null,
+  /** The failing assets the lever fixes, which a share of it per asset divides by. */
+  readonly failingAssets: number,
+  readonly aleReduction: AttackRunSpread,
+}
+
+/**
+ * A measured control's move to its top strength rung, its coverage and the verdicts it reads held:
+ * for the post-quantum control, from a hybrid exchange offered to one enforced.
+ */
+export interface AttackRunTopRungValue {
+  readonly controlId: string,
+  readonly currentStrengthRung: StrengthRung,
+  readonly upgradedStrengthRung: StrengthRung,
+  readonly aleReduction: AttackRunSpread,
+}
+
+/** What a harvest's worlds lose when its data stays sensitive `lifetimeYears` after the harvest, every control held. */
+export interface AttackRunRetentionValue {
+  readonly lifetimeYears: number,
+  readonly aleReduction: AttackRunSpread,
+}
+
 export interface AttackRunPlanValue {
   readonly planId: string,
   /** `ALE(declared) - ALE(the whole plan in place)`, world by world, on the run's own worlds. */
@@ -313,6 +373,17 @@ export interface EngineRunResult {
   readonly annualLoss: AnnualLossDistribution,
   readonly actors: ReadonlyArray<AttackRunActorResult>,
   readonly controlValues: ReadonlyArray<AttackRunControlValue>,
+  /** Per measured control of `controlValues`, one for its own failing assets and one per supplier with a failing endpoint. */
+  readonly failingFixValues: ReadonlyArray<AttackRunFailingFixValue>,
+  /**
+   * For a harvest, the share of the worlds whose decrypting computer arrives while the data is still
+   * sensitive, the only worlds pricing its loss; null for any other outcome.
+   */
+  readonly decryptedWhileSensitiveShare: number | null,
+  /** One per measured control of `controlValues` above `L0` and below the top rung. */
+  readonly topRungValues: ReadonlyArray<AttackRunTopRungValue>,
+  /** One per lifetime `shorterLifetimesOf` gives, for a priced harvest; none otherwise. */
+  readonly retentionValues: ReadonlyArray<AttackRunRetentionValue>,
   readonly planValues: ReadonlyArray<AttackRunPlanValue>,
   readonly basketDifferenceValues: ReadonlyArray<AttackRunBasketDifferenceValue>,
   /** One per basket `annualLossBaskets` names, in its order. */
@@ -321,6 +392,8 @@ export interface EngineRunResult {
   /** One per priced CVE of the door, in the door's order, then one per floor-only CVE. */
   readonly cveValues: ReadonlyArray<AttackRunCveValue>,
 }
+
+const TOP_STRENGTH_RUNG: StrengthRung = STRENGTH_RUNGS[STRENGTH_RUNGS.length - 1];
 
 const UPGRADED_COVERAGE: ControlLever = { strength: 'declared', coverage: 'upgraded' };
 const UPGRADED_STRENGTH: ControlLever = { strength: 'upgraded', coverage: 'declared' };
@@ -487,6 +560,10 @@ const sameControlState = (one: AttackRunControlState, other: AttackRunControlSta
     && one.detectEfficacy === other.detectEfficacy
     && one.phishingStageEfficacy === other.phishingStageEfficacy);
 
+/** The decrypt-later step reads a link whatever the families the control protects. */
+const contestsDecryptLater = (law: CompiledAttackRunLaw, controlIndex: number): boolean =>
+  law.decryptLater?.contested[controlIndex] ?? false;
+
 /** Whether some layer of the actor's door plays T1566, where the controls acting at a stage of a campaign have an effect. */
 const playsPhishing = (law: CompiledAttackRunLaw): boolean =>
   law.phishing !== null && law.door.layers.some((layer) => layer.repertoire[law.phishing!.technique] >= 0);
@@ -576,6 +653,9 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
   const actors: Array<ActorState> = inputs.actors.map((actor) => {
     const lawInputs = {
       terminalTacticExternalId: inputs.terminalTacticExternalId,
+      terminalTechniqueExternalIds: inputs.terminalTechniqueExternalIds,
+      doorTechniqueExternalIds: inputs.doorTechniqueExternalIds,
+      decryptLater: inputs.decryptLater,
       actorClass: actor.knobs,
       repertoire: actor.repertoire,
       groups: actor.groups,
@@ -603,9 +683,10 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       law,
       world,
       memorylessWorld: prepareWorld(memoryless, worldDrawAt(columns, 0)),
-      reaches: law.controls.map((control) => control.familyIndexes.length > 0
+      reaches: law.controls.map((control, index) => (control.familyIndexes.length > 0
         && (control.preventTechniques.length > 0 || control.detectTechniques.length > 0
-          || (control.phishingStage >= 0 && playsPhishing(law)))),
+          || (control.phishingStage >= 0 && playsPhishing(law))))
+        || contestsDecryptLater(law, index)),
       doorCveOpensPlayed: doorCvesOpeningPlayed(law, inputs.door),
       cveWorlds,
       outcomeTotals: { blocked: 0, evicted: 0, impactDetected: 0, impactUndetected: 0 },
@@ -625,9 +706,38 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       magnitudeColumn[world] += column[world];
     }
   });
+  const { decryptLater } = inputs;
+  let decryptedWhileSensitiveWorlds = 0;
+  if (decryptLater !== undefined) {
+    for (let world = 0; world < worldCount; world += 1) {
+      if (decryptedWhileSensitive(decryptLater, columns.decryptionArrivalYear[world])) {
+        decryptedWhileSensitiveWorlds += 1;
+      } else {
+        magnitudeColumn[world] = 0;
+      }
+    }
+  }
 
   const controlLevers = inputs.controls.map(offeredLevers);
   const leverPriced = inputs.controls.map((control) => whatIfs.leverControlIds === 'all' || whatIfs.leverControlIds.has(control.controlId));
+  const failingFixTargets = inputs.controls.map((control): Array<{ supplierId: string | null, failingAssets: number, target: ControlTarget }> => {
+    const { measured } = control;
+    if (measured === undefined) {
+      return [];
+    }
+    const owners = [
+      { supplierId: null, failingAssets: ownFailingAssets(measured) },
+      ...(measured.failedBySupplier ?? []).map((supplier) => ({ supplierId: supplier.supplierId, failingAssets: supplier.failed })),
+    ];
+    return owners.filter((owner) => owner.failingAssets > 0).map((owner) => {
+      const fixed = withFailingFixed(measured, owner.failingAssets);
+      return { ...owner, target: { strengthRung: measuredStrengthRung(fixed, control.strengthRung), coverageBucket: control.coverageBucket, measured: fixed } };
+    });
+  });
+  const topRungTargets = inputs.controls.map((control): ControlTarget | null =>
+    (control.measured === undefined || control.strengthRung === 'L0' || control.strengthRung === TOP_STRENGTH_RUNG
+      ? null
+      : { strengthRung: TOP_STRENGTH_RUNG, coverageBucket: control.coverageBucket }));
 
   const lefSeries = new Float64Array(worldCount);
   const eventRates = eventRatesOf(worldCount);
@@ -639,6 +749,8 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
     coverage: new Float64Array(worldCount),
     deploy: new Float64Array(worldCount),
   }));
+  const failingFixSeries = failingFixTargets.map((targets) => targets.map(() => new Float64Array(worldCount)));
+  const topRungSeries = topRungTargets.map((target) => (target === null ? null : new Float64Array(worldCount)));
   /** The whole posture of one plan or basket, priced per world and summed over the mixture like `aleSeries`. */
   const planSeries = postures.map(() => new Float64Array(worldCount));
   const basketIndexById = new Map(baskets.map((basket, index) => [basket.basketId, plans.length + index]));
@@ -706,14 +818,22 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
         const columnsOf = columns.controls[controlIndex];
         /* Rebuilt with the control moved rather than moved in place: `setControlState` divides the
          * family products, and the saving is read against `baselineAle`, which the undivided ones gave. */
-        const savingAt = (lever: ControlLever): number => {
-          refreshWorld(actor.world, draw, { controlIndex, state: controlStateAt(columnsOf, lever) });
+        const savingAt = (state: AttackRunControlState): number => {
+          refreshWorld(actor.world, draw, { controlIndex, state });
           return baselineAle - scale * pricedFraction(evaluateWhatIf(actor.world).outcomes);
         };
         for (const dimension of controlLevers[controlIndex]) {
           if (!atCeiling(columnsOf, dimension)) {
-            leverSeries[controlIndex][dimension][world] += savingAt(LEVER_MOVE[dimension]);
+            leverSeries[controlIndex][dimension][world] += savingAt(controlStateAt(columnsOf, LEVER_MOVE[dimension]));
           }
+        }
+        failingFixTargets[controlIndex].forEach((failingFix, fixIndex) => {
+          failingFixSeries[controlIndex][fixIndex][world] += savingAt(targetStateAt(columnsOf, failingFix.target));
+        });
+        const topRung = topRungTargets[controlIndex];
+        const topRungSaving = topRungSeries[controlIndex];
+        if (topRung !== null && topRungSaving !== null) {
+          topRungSaving[world] += savingAt(targetStateAt(columnsOf, topRung));
         }
         yield;
       }
@@ -797,7 +917,7 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
 
   const zeroReasonOf = (controlIndex: number, lever: AttackRunLeverDimension): ZeroLeverReason | null => {
     const columnsOf = columns.controls[controlIndex];
-    if (actors.every((actor) => actor.law.controls[controlIndex].familyIndexes.length === 0)) {
+    if (actors.every((actor) => actor.law.controls[controlIndex].familyIndexes.length === 0 && !contestsDecryptLater(actor.law, controlIndex))) {
       return 'estate-families';
     }
     if (actors.every((actor) => !actor.reaches[controlIndex])) {
@@ -922,6 +1042,27 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
           levers: leversOf(controlIndex),
         }]
         : [])),
+      failingFixValues: inputs.controls.flatMap((control, controlIndex) => (leverPriced[controlIndex]
+        ? failingFixTargets[controlIndex].map((failingFix, fixIndex) => ({
+          controlId: control.controlId,
+          supplierId: failingFix.supplierId,
+          failingAssets: failingFix.failingAssets,
+          aleReduction: spreadOf(failingFixSeries[controlIndex][fixIndex]),
+        }))
+        : [])),
+      decryptedWhileSensitiveShare: decryptLater === undefined ? null : decryptedWhileSensitiveWorlds / worldCount,
+      topRungValues: inputs.controls.flatMap((control, controlIndex) => {
+        const series = topRungSeries[controlIndex];
+        return leverPriced[controlIndex] && series !== null
+          ? [{ controlId: control.controlId, currentStrengthRung: control.strengthRung, upgradedStrengthRung: TOP_STRENGTH_RUNG, aleReduction: spreadOf(series) }]
+          : [];
+      }),
+      retentionValues: decryptLater === undefined || !evaluatesWhatIfs
+        ? []
+        : shorterLifetimesOf(decryptLater, columns.decryptionArrivalYear).map((lifetimeYears) => ({
+          lifetimeYears,
+          aleReduction: spreadOf(retentionSavingsOf(decryptLater, lifetimeYears, aleSeries, columns.decryptionArrivalYear)),
+        })),
       planValues: plans.map((plan, planIndex) => ({
         planId: plan.planId,
         aleReduction: spreadOf(planSavingsOf(planIndex)),

@@ -34,7 +34,14 @@ export { SCENARIO_FINDING_SEVERITY_FILTERS, SCENARIO_FINDING_SORT_KEYS, SCENARIO
 export type { ScenarioFindingSortKey, ScenarioSupportingAssetSortKey } from './modules/risk-scenarios/scenario-lists';
 export { CLIENT_ERROR_REPORT_LIMITS } from './client-error-reports';
 export type { ClientErrorKind, ClientErrorReport } from './client-error-reports';
-export { ATTACK_PATH_KEYS } from './modules/attack-outcomes/data/attack-paths-data';
+export {
+  ATTACK_PATH_KEYS,
+  DEFAULT_SCENARIO_ENTRY_PATH,
+  DEFAULT_SCENARIO_FRAMING,
+  SCENARIO_ENTRY_PATHS,
+  SCENARIO_FRAMINGS,
+} from './modules/attack-outcomes/data/attack-paths-data';
+export type { ScenarioEntryPath, ScenarioFraming, ScenarioProposal } from './modules/attack-outcomes/data/attack-paths-data';
 export {
   AttackOutcome_DataBreachResale,
   AttackOutcome_DataTheftExtortion,
@@ -46,7 +53,7 @@ export {
 } from './modules/attack-outcomes/data/attack-outcomes-ids';
 export { deriveSeedId } from './seed-ids';
 export { BUSINESS_VALUE_CATEGORIES } from './modules/business-value-categories/data/business-value-categories-data';
-export { PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH, PRIMARY_ASSET_DURATION_MAX_MINUTES, PRIMARY_ASSET_ONBOARDING_TEMPLATES, PRIMARY_ASSET_REFERENCE_MAX_LENGTH, SECURITY_NEED_CRITERIA, SECURITY_NEED_LEVELS } from './modules/primary-assets/constants';
+export { PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH, PRIMARY_ASSET_DURATION_MAX_MINUTES, PRIMARY_ASSET_ONBOARDING_TEMPLATES, PRIMARY_ASSET_REFERENCE_MAX_LENGTH, PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS, PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS, SECURITY_NEED_CRITERIA, SECURITY_NEED_LEVELS } from './modules/primary-assets/constants';
 export type { PrimaryAssetOnboardingTemplate, SecurityNeedCriterion, SecurityNeedLevel } from './modules/primary-assets/constants';
 export {
   ASSET_MAPPING_CHANGES,
@@ -114,6 +121,7 @@ export type {
   AssessmentMode,
   AssessmentAxis,
   CoverageBasis,
+  UnusableDuration,
 } from './modules/controls/capability/constants';
 export type { DrataEvidencePair } from './modules/drata/capability-derivation';
 export { DEFAULT_COVERAGE_BUCKET, DEFAULT_STRENGTH_RUNG } from './modules/controls/capability/scope-posture';
@@ -141,6 +149,7 @@ export { CHANGE_GROUP_KINDS, CHANGE_GROUP_SORT_KEYS, CHANGE_TABS, RUN_CHANGE_GRO
 export type { ChangeTab, ChangeCategoryKey, ChangeDirection, ChangeEvent, ChangeGroup, ChangeGroupKind, ChangeGroupRow, ChangeGroupSortKey, ChangeItemKind, ChangeLink, ChangeMoment, ChangeValueFormat, ScenarioTab } from './modules/ale-change-explain/types';
 export { BUDGET_LINE_MAX_AMORTIZATION_YEARS, CSF_FUNCTIONS } from './modules/budget-reviews/constants';
 export type { CsfFunction } from './modules/budget-reviews/constants';
+export { SUPPLIER_DESCRIPTION_MAX_LENGTH, SUPPLIER_NAME_MAX_LENGTH } from './modules/suppliers/constants';
 export { TREATMENT_PLAN_STATUSES } from './modules/treatment-plans/constants';
 export type { TreatmentPlanStatus } from './modules/treatment-plans/constants';
 export type { PlanScenarioState } from './modules/treatment-plans/plan-projection';
@@ -179,8 +188,11 @@ export {
   EVIDENCE_HISTORY_ORIGINS,
   EVIDENCE_STATES,
   EXPECTATION_TYPE_VALUES,
+  FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
   isLossBearingAssetCategory,
+  MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_KIND_VALUES,
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
@@ -204,6 +216,9 @@ export type {
   DismissalType,
   EndpointArch,
   ExpectationType,
+  FindingType,
+  MisconfigurationCheck,
+  MisconfigurationKind,
 } from './modules/supporting-assets/constants';
 // Type-only: the discriminated per-family properties block a supporting asset's source can carry.
 export type { AssetObservationProperties } from './modules/supporting-assets/types';
@@ -249,6 +264,8 @@ export { THREAT_ENTITY_TYPES } from './modules/threat-analyses/entity-types';
 export type { ThreatEntityType } from './modules/threat-analyses/entity-types';
 export { THREAT_SOURCE_KINDS } from './modules/threat-analyses/source-kinds';
 export type { ThreatSourceKind } from './modules/threat-analyses/source-kinds';
+export { HARVEST_LABEL } from './modules/threat-analyses/harvest-admission';
+export type { HarvestAdmissionReason } from './modules/threat-analyses/harvest-admission';
 export { EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES, isExpectationMet } from './modules/control-validation/constants';
 export type { EvidenceLineSortKey, ValidationState } from './modules/control-validation/constants';
 export {
@@ -302,6 +319,9 @@ export type {
   CostliestIncidentBand,
 } from './modules/financial-profiles/constants';
 export { loadedDailyLabourCostBenchmark } from './modules/financial-profiles/labour-cost-benchmark';
+export { regionsData } from './modules/countries/data/regions-data';
+export { countryIsoAlpha2OfName } from './modules/countries/country-iso-by-name';
+export type { RegionData } from './modules/countries/data/regions-data';
 // Zod and the band tuples only, so the browser bundle takes no runtime edge to Drizzle.
 export { EMPTY_FINANCIAL_PROFILE_ANSWERS, FINANCIAL_PROFILE_ANSWER_FIELDS, financialProfileAnswersSchema, MAX_FINANCIAL_AMOUNT_USD } from './modules/financial-profiles/validation';
 export type { FinancialProfileAnswerField, FinancialProfileAnswers } from './modules/financial-profiles/validation';

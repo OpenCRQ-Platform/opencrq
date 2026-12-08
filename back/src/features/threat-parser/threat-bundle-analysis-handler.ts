@@ -26,15 +26,19 @@ export const threatBundleAnalysisHandler: JobHandler<ThreatBundlePayload> = asyn
   // Recorded before the threats exist, so no reader can fetch the file while they are being created.
   await allServices.withOrigin(fileReaderOrigin(ctx.payload, ctx.tenantId)).fileStorage.setFileMarkings(ctx.payload.storedFileId, bundleMarkingRefs(parsed));
   const moved: Array<string> = [];
+  const harvestLabelMoved: Array<string> = [];
   let result;
   try {
     result = await services.threatAnalyses.ingestBundle(parsed, ctx.tenantId, bundleSourceKind(ctx.payload), {
       onProbabilitiesChanged: (stixId) => moved.push(stixId),
+      onHarvestLabelMoved: (stixId) => harvestLabelMoved.push(stixId),
     });
   } finally {
-    // The mirror holds campaigns under these threats, which read their percentages. Marked even when
-    // the ingestion failed midway: a retry finds the ones already rescored unchanged and names none.
+    // The mirror holds campaigns under these threats, which read their percentages, and the threats
+    // these campaigns are attributed to, which read their harvest label. Marked even when the
+    // ingestion failed midway: a retry finds the ones already rescored unchanged and names none.
     await services.openctiConnector.markAttributedChildren(ctx.tenantId, moved);
+    await services.openctiConnector.markThreatsPending(ctx.tenantId, harvestLabelMoved);
   }
   logTrace('STIX bundle analysis complete', { jobId: ctx.jobId, created: result.created, updated: result.updated, unchanged: result.unchanged });
 };

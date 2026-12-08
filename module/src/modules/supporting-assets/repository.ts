@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
@@ -16,6 +16,7 @@ import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { isIntegrationSource } from '../integration-settings/schema';
+import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from './asset-readable';
@@ -730,6 +731,8 @@ export const supportingAssetsRepository = defineRepository({
         reportedCriticalityRule: views.supportingAssetSources.reportedCriticalityRule,
         reportedUrl: views.supportingAssetSources.reportedUrl,
         reportedLinkedPerson: views.supportingAssetSources.reportedLinkedPerson,
+        openaevTenantId: views.openaevAssets.openaevTenantId,
+        openaevAssetIsEndpoint: views.openaevAssets.isEndpoint,
         machineProperties: {
           tenantId: views.supportingAssetMachineProperties.tenantId,
           hostname: views.supportingAssetMachineProperties.hostname,
@@ -784,6 +787,10 @@ export const supportingAssetsRepository = defineRepository({
       .leftJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, views.supportingAssetSources.id))
       .leftJoin(views.supportingAssetAiTargetProperties, eq(views.supportingAssetAiTargetProperties.supportingAssetSourceId, views.supportingAssetSources.id))
       .leftJoin(views.supportingAssetIdentityProperties, eq(views.supportingAssetIdentityProperties.supportingAssetSourceId, views.supportingAssetSources.id))
+      .leftJoin(views.openaevAssets, and(
+        eq(views.openaevAssets.connectorId, views.supportingAssetSources.connectorId),
+        eq(views.openaevAssets.sourceAssetId, views.supportingAssetSources.sourceAssetId),
+      ))
       .where(inArray(views.supportingAssetSources.supportingAssetId, assetIds))
       // Oldest observation first: readers that show a single source must not see it change
       // between two identical requests.
@@ -1648,6 +1655,9 @@ export const supportingAssetsRepository = defineRepository({
         mitreTechniqueExternalId: views.mitreTechniques.externalId,
         mitreTechniqueName: views.mitreTechniques.name,
         expectationType: views.assetEvidence.expectationType,
+        misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
+        misconfigurationKind: views.assetEvidence.misconfigurationKind,
+        misconfigurationPort: views.assetEvidence.misconfigurationPort,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         evaluatedAt: views.assetEvidence.evaluatedAt,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
@@ -1682,12 +1692,15 @@ export const supportingAssetsRepository = defineRepository({
         source: views.integrationSettings.source,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
         externalReference: views.assetEvidenceSources.externalReference,
+        openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, views.assetEvidenceSources.connectorId),
         reportedSeverity: views.assetEvidenceSources.reportedSeverity,
+        reason: views.assetEvidenceSources.reason,
         firstSeenAt: views.assetEvidenceSources.firstSeenAt,
         lastSeenAt: views.assetEvidenceSources.lastSeenAt,
         evaluatedAt: views.assetEvidenceSources.evaluatedAt,
       })
       .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .leftJoin(views.integrationSettings, eq(views.assetEvidenceSources.connectorId, views.integrationSettings.id))
       .where(inArray(views.assetEvidenceSources.assetEvidenceId, evidenceIds))
       // Oldest source first: readers that show a single source must not see it change between
@@ -1833,6 +1846,18 @@ export const supportingAssetsRepository = defineRepository({
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
+  /** The latest observation of this connector's misconfiguration sources under each of the scopes, a scope with none left out. */
+  findMisconfigurationObservedAtByScope: ({ db, views }, connectorId: string, scopes: ReadonlyArray<string>) =>
+    db
+      .select({ scope: views.assetEvidenceSources.scope, observedAt: max(views.assetEvidenceSources.evaluatedAt) })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .where(and(
+        eq(views.assetEvidenceSources.connectorId, connectorId),
+        isNotNull(views.assetEvidence.misconfigurationKind),
+        sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
+      ))
+      .groupBy(views.assetEvidenceSources.scope),
   /**
    * The sources of this connector under each key's scope whose finding is the key's (asset,
    * technique, expectation type) and carries one of the key's security platform types.
@@ -2085,6 +2110,9 @@ export const supportingAssetsRepository = defineRepository({
       expectationType: row.expectationType,
       securityPlatformType: row.securityPlatformType,
       sourceScenarioId: row.sourceScenarioId,
+      misconfigurationCheck: row.misconfigurationCheck,
+      misconfigurationKind: row.misconfigurationKind,
+      misconfigurationPort: row.misconfigurationPort,
     }));
   },
   upsertAssetEvidenceSourceBatch: async ({ db }, rows: Array<typeof assetEvidenceSources.$inferInsert>) => {

@@ -172,6 +172,7 @@ const startDbEngine = async () => {
           largeEstate: largeEstate.enabled
             ? { assets: largeEstate.assets, findings: largeEstate.findings, mappedAssets: largeEstate.mapped_assets }
             : null,
+          hndlDemo: platformSeed.hndl_demo.enabled,
           xtmOneAccounts: xtmOne?.provision ?? null,
           // Loaded before the anchors are priced, else the first boot's sync moves the trend's last point (#3253).
           loadDefaultThreats: seedDefaultThreatsLoad,

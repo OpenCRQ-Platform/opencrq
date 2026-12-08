@@ -60,6 +60,7 @@ export const primaryAssetsRepository = defineRepository({
         rtoMinutes: views.primaryAssets.rtoMinutes,
         rpoMinutes: views.primaryAssets.rpoMinutes,
         mtpdMinutes: views.primaryAssets.mtpdMinutes,
+        sensitivityLifetimeYears: views.primaryAssets.sensitivityLifetimeYears,
         owner: {
           id: views.users.id,
           name: views.users.name,
@@ -107,6 +108,7 @@ export const primaryAssetsRepository = defineRepository({
         rtoMinutes: views.primaryAssets.rtoMinutes,
         rpoMinutes: views.primaryAssets.rpoMinutes,
         mtpdMinutes: views.primaryAssets.mtpdMinutes,
+        sensitivityLifetimeYears: views.primaryAssets.sensitivityLifetimeYears,
         onboardingTemplate: views.primaryAssets.onboardingTemplate,
         owner: {
           id: views.users.id,

@@ -1,5 +1,5 @@
 import type { MixturePair, ScenarioMixturePair, StoredMixtureGroupRow, StoredMixtureRow, StoredMixtureRows } from './stored-mixture';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
@@ -122,18 +122,27 @@ export const attackOutcomesRepository = defineRepository({
   // --- Attacker mixtures stored per (organization, attack outcome) ---
 
   // Explicit `tenantId` filters on every read below: under a `system` origin the views filter nothing.
-  findScenarioMixturePairs: async ({ db, views }, tenantId: string): Promise<Array<ScenarioMixturePair>> =>
-    db.selectDistinct({
+  findScenarioMixturePairs: async ({ db, views }, tenantId: string): Promise<Array<ScenarioMixturePair>> => {
+    const pairs = await db.selectDistinct({
       organizationId: views.riskScenarios.organizationId,
       attackOutcomeId: views.riskScenarios.attackOutcomeId,
-      countryId: views.organizations.countryId,
       sectorId: views.organizations.sectorId,
     }).from(views.riskScenarios)
       .innerJoin(views.organizations, and(
         eq(views.organizations.id, views.riskScenarios.organizationId),
         eq(views.organizations.tenantId, views.riskScenarios.tenantId),
       ))
-      .where(eq(views.riskScenarios.tenantId, tenantId)),
+      .where(eq(views.riskScenarios.tenantId, tenantId));
+    const countryRows = await db.select({ organizationId: views.organizationCountries.organizationId, countryId: views.organizationCountries.countryId })
+      .from(views.organizationCountries)
+      .where(eq(views.organizationCountries.tenantId, tenantId))
+      .orderBy(asc(views.organizationCountries.countryId));
+    const countryIdsByOrganization = new Map<string, Array<string>>();
+    for (const { organizationId, countryId } of countryRows) {
+      countryIdsByOrganization.set(organizationId, [...countryIdsByOrganization.get(organizationId) ?? [], countryId]);
+    }
+    return pairs.map((pair) => ({ ...pair, countryIds: countryIdsByOrganization.get(pair.organizationId) ?? [] }));
+  },
 
   hasRiskScenarioForPair: async ({ db, views }, tenantId: string, pair: MixturePair): Promise<boolean> =>
     (await db.select({ one: sql<number>`1` }).from(views.riskScenarios)

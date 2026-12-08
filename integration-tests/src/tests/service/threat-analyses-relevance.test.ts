@@ -44,7 +44,7 @@ describe('Intrusion Set Analyses Service', () => {
   const getOutcomeId = (catalogId: string): string => deriveSeedId(tenantId, catalogId);
 
   describe('getRelevantForScenario', () => {
-    const relevantFor = async (params: { attackOutcomeId: string, countryIds?: Array<string>, sectorIds?: Array<string>, organizationCountryName?: string | null, organizationSectorName?: string | null, analysisIds?: Array<string> }) =>
+    const relevantFor = async (params: { attackOutcomeId: string, countryIds?: Array<string>, sectorIds?: Array<string>, organizationCountryNames?: Array<string>, organizationSectorName?: string | null, analysisIds?: Array<string> }) =>
       services.withOrigin(adminOrigin).threatAnalyses.getRelevantForScenario({ countryIds: [], sectorIds: [], ...params });
 
     const ingest = async (...entries: Array<ParsedThreatInput>) =>
@@ -208,9 +208,10 @@ describe('Intrusion Set Analyses Service', () => {
       const { items: [matched] } = await relevantFor({
         attackOutcomeId: ransomwareOutcomeId,
         countryIds: [france.id],
-        organizationCountryName: 'FRANCE',
+        organizationCountryNames: ['Spain', 'FRANCE'],
         organizationSectorName: 'defense',
       });
+      expect(matched.matchedCountries).toEqual(['France']);
       expect(matched.matchedCountry).toBe('France');
       expect(matched.matchedSector).toBe('Defense');
       // The matched entry is surfaced first in its respective list.
@@ -220,11 +221,37 @@ describe('Intrusion Set Analyses Service', () => {
       const { items: [noOrgNameMatch] } = await relevantFor({
         attackOutcomeId: ransomwareOutcomeId,
         countryIds: [france.id],
-        organizationCountryName: 'Germany',
+        organizationCountryNames: ['Germany'],
         organizationSectorName: null,
       });
+      expect(noOrgNameMatch.matchedCountries).toEqual([]);
       expect(noOrgNameMatch.matchedCountry).toBeNull();
       expect(noOrgNameMatch.matchedSector).toBeNull();
+    });
+
+    it('should surface every targeted country of the organization, each one first in the list', async () => {
+      const entry = buildRansomwareEntry();
+      const [france] = entry.locations;
+      await ingest({
+        ...entry,
+        locations: [
+          { ...france, stixId: 'location--united-states', stixRelationId: 'relationship--united-states', name: 'United States of America', country: 'United States of America' },
+          ...entry.locations,
+          { ...france, stixId: 'location--germany', stixRelationId: 'relationship--germany', name: 'Germany', country: 'Germany' },
+        ],
+      });
+      const countries = await services.withOrigin(adminOrigin).countries.getCountries();
+      const idOf = (name: string) => countries.find((c) => c.name === name)!.id;
+
+      const { items: [matched] } = await relevantFor({
+        attackOutcomeId: getOutcomeId(AttackOutcome_Ransomware),
+        countryIds: [idOf('France'), idOf('Germany')],
+        organizationCountryNames: ['Germany', 'France'],
+      });
+
+      expect(matched.countryMatch).toBe(true);
+      expect(matched.matchedCountries.toSorted()).toEqual(['France', 'Germany']);
+      expect(matched.countries.slice(0, 2).toSorted()).toEqual(['France', 'Germany']);
     });
 
     it('should carry the resource level on the row, so the ranking can print it', async () => {
@@ -321,7 +348,7 @@ describe('Intrusion Set Analyses Service', () => {
       const proof = await readProof(await analysisIdOf(entry.threat.stixId));
 
       expect(proof.gate).toBe(THREAT_RELEVANCE_DEFAULTS.confidenceGate);
-      expect(proof.outcome).toEqual({ probability: stored, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null });
+      expect(proof.outcome).toEqual({ probability: stored, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null, judgedByLabel: null });
     });
 
     it('should carry a judged percentage and the calendar date of its judgment set on the outcome', async () => {
@@ -333,7 +360,7 @@ describe('Intrusion Set Analyses Service', () => {
 
       const proof = await readProof(await analysisIdOf(entry.threat.stixId));
 
-      expect(proof.outcome).toEqual({ probability: 0.42, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: '2026-11-02' });
+      expect(proof.outcome).toEqual({ probability: 0.42, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: '2026-11-02', judgedByLabel: null });
     });
 
     it('should carry the judgment date once a judgment states the very percentage the counter had stored', async () => {
@@ -347,7 +374,7 @@ describe('Intrusion Set Analyses Service', () => {
       }], tenantId, 'default-threats');
 
       const proof = await readProof(await analysisIdOf(entry.threat.stixId));
-      expect(proof.outcome).toMatchObject({ probability: counted, judgedOn: '2026-11-02' });
+      expect(proof.outcome).toMatchObject({ probability: counted, judgedOn: '2026-11-02', judgedByLabel: null });
     });
 
     it('should carry no judgment date on an outcome the judgment leaves to the counter', async () => {
@@ -360,7 +387,7 @@ describe('Intrusion Set Analyses Service', () => {
 
       const proof = await readProof(await analysisIdOf(entry.threat.stixId), { attackOutcomeId: getOutcomeId(AttackOutcome_ServiceDisruption) });
 
-      expect(proof.outcome).toEqual({ probability: counted, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null });
+      expect(proof.outcome).toEqual({ probability: counted, evidenceSufficient: true, modelVersion: OUTCOME_COUNTER_VERSION, judgedOn: null, judgedByLabel: null });
     });
 
     it('should carry a null percentage for an outcome the counter stored nothing for', async () => {

@@ -15,13 +15,17 @@ export type ScopeScenarioTef = RouterOutputs['crqIndicators']['getScopeScenarioT
 
 /** A risk scope's profile as the catalogue reads it, each part `null` where the scope leaves it unset. */
 export interface FrequencyProfile {
-  countryId: string | null,
+  countryIds: Array<string>,
   sectorId: string | null,
   employeeCount: number | null,
   revenueBand: RevenueBand | null,
 }
 
-const PROFILE_FIELDS: ReadonlyArray<keyof FrequencyProfile> = ['countryId', 'sectorId', 'employeeCount', 'revenueBand'];
+const PROFILE_FIELDS: ReadonlyArray<Exclude<keyof FrequencyProfile, 'countryIds'>> = ['sectorId', 'employeeCount', 'revenueBand'];
+
+/** Two selections of countries are the same when they hold the same ids, whatever the order. */
+export const sameCountryIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
+  a.length === b.length && a.every((id) => b.includes(id));
 
 /** The simulator's start without a risk scope. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- the reference sector's name, the key its row is looked up by
@@ -43,7 +47,7 @@ export const hasEmployeeCount = (profile: Pick<FrequencyProfile, 'employeeCount'
 export const startingProfile = (catalog: TefCatalog, scope: FrequencyProfile | undefined): FrequencyProfile => {
   if (scope === undefined) {
     return {
-      countryId: (catalog.countries.find((country) => country.isoAlpha3 === DEFAULT_COUNTRY_ISO_ALPHA3) ?? catalog.countries.at(0))?.id ?? null,
+      countryIds: [(catalog.countries.find((country) => country.isoAlpha3 === DEFAULT_COUNTRY_ISO_ALPHA3) ?? catalog.countries.at(0))?.id].filter((id) => id !== undefined),
       sectorId: (catalog.sectors.find((sector) => sector.name === DEFAULT_SECTOR_NAME) ?? catalog.sectors.at(0))?.id ?? null,
       employeeCount: null,
       revenueBand: DEFAULT_REVENUE_BAND,
@@ -52,7 +56,7 @@ export const startingProfile = (catalog: TefCatalog, scope: FrequencyProfile | u
   const known = (id: string | null, entries: ReadonlyArray<{ id: string }>): string | null =>
     (entries.some((entry) => entry.id === id) ? id : null);
   return {
-    countryId: known(scope.countryId, catalog.countries),
+    countryIds: scope.countryIds.filter((id) => catalog.countries.some((country) => country.id === id)),
     sectorId: known(scope.sectorId, catalog.sectors),
     employeeCount: scope.employeeCount,
     revenueBand: scope.revenueBand,
@@ -64,7 +68,7 @@ export type SizeChoice = TefSizeClass | 'unknown';
 
 /** The parts the reader changed, each absent where it stays the starting profile's. */
 export interface ProfileChoices {
-  countryId?: string,
+  countryIds?: Array<string>,
   sectorId?: string,
   size?: SizeChoice,
   revenueBand?: RevenueBand,
@@ -73,7 +77,7 @@ export interface ProfileChoices {
 export const sizeChoiceOf = (profile: FrequencyProfile): SizeChoice =>
   (hasEmployeeCount(profile) ? sizeClassOfEmployees(profile.employeeCount) : 'unknown');
 
-/** A sector or country the tenant does not have counts as no choice; a class keeps a headcount already in it. */
+/** A sector the tenant does not have counts as no choice, and a country it does not have is dropped; a class keeps a headcount already in it. */
 export const simulatedProfile = (catalog: TefCatalog, choices: ProfileChoices, start: FrequencyProfile): FrequencyProfile => {
   const employeeCount = (() => {
     if (choices.size === undefined || choices.size === sizeChoiceOf(start)) {
@@ -82,7 +86,9 @@ export const simulatedProfile = (catalog: TefCatalog, choices: ProfileChoices, s
     return choices.size === 'unknown' ? null : TEF_SIZE_CLASS_FLOOR[choices.size];
   })();
   return {
-    countryId: catalog.countries.some((country) => country.id === choices.countryId) ? choices.countryId ?? null : start.countryId,
+    countryIds: choices.countryIds === undefined
+      ? start.countryIds
+      : choices.countryIds.filter((id) => catalog.countries.some((country) => country.id === id)),
     sectorId: catalog.sectors.some((sector) => sector.id === choices.sectorId) ? choices.sectorId ?? null : start.sectorId,
     employeeCount,
     revenueBand: choices.revenueBand ?? start.revenueBand,
@@ -91,14 +97,14 @@ export const simulatedProfile = (catalog: TefCatalog, choices: ProfileChoices, s
 
 /** A part equal to the start's, or unset, is left out. */
 export const choicesFor = (profile: FrequencyProfile, start: FrequencyProfile): ProfileChoices => ({
-  countryId: profile.countryId === start.countryId ? undefined : profile.countryId ?? undefined,
+  countryIds: sameCountryIds(profile.countryIds, start.countryIds) ? undefined : profile.countryIds,
   sectorId: profile.sectorId === start.sectorId ? undefined : profile.sectorId ?? undefined,
   size: sizeChoiceOf(profile) === sizeChoiceOf(start) ? undefined : sizeChoiceOf(profile),
   revenueBand: profile.revenueBand === start.revenueBand ? undefined : profile.revenueBand ?? undefined,
 });
 
 export const sameProfile = (a: FrequencyProfile, b: FrequencyProfile): boolean =>
-  PROFILE_FIELDS.every((field) => a[field] === b[field]);
+  sameCountryIds(a.countryIds, b.countryIds) && PROFILE_FIELDS.every((field) => a[field] === b[field]);
 
 export type RecurrenceUnit = 'months' | 'years';
 
@@ -117,13 +123,25 @@ export const RANGE_SCALE_DECADES: ReadonlyArray<number> = [0.01, 0.1, 1, 10, 100
 export const rangePercent = (rate: number): number =>
   (rate > 0 ? Math.max(0, Math.min(100, ((Math.log10(rate) + 2) / 4) * 100)) : 0);
 
-/** Why the figure does not measure the profile's country, `null` when it does. */
-export type CountryNote = 'unset' | 'not_covered' | 'pooled';
+/**
+ * Why the figure does not measure the profile's countries, `null` when it does. `not_covered` names
+ * the asked countries the catalogue does not cover, which it read for every country.
+ */
+export type CountryNote =
+  | { kind: 'unset' }
+  | { kind: 'not_covered', names: Array<string> }
+  | { kind: 'pooled' };
 export type SectorNote = 'unset' | 'every_sector' | 'other_countries';
 export type SizeNote =
   | { kind: 'unset' }
   | { kind: 'revenue_band', from: TefSizeClass, to: TefSizeClass }
   | { kind: 'extended', sizeClass: TefSizeClass };
+
+/** A catalogue country, by the ISO code a read names it with. */
+export interface CountryName {
+  isoAlpha3: string,
+  name: string,
+}
 
 /** How each part of the profile reads, `null` for a part the profile leaves unset. */
 export interface ProfileLabels {
@@ -138,14 +156,31 @@ export interface ProfileNotes {
   size: SizeNote | null,
 }
 
-const countryNoteOf = (read: TefRead): CountryNote | null => {
-  if (read.countryIsoAlpha3 === null) {
-    return 'unset';
+const countryNoteOf = (read: TefRead, countries: ReadonlyArray<CountryName>): CountryNote | null => {
+  if (read.countryIsoAlpha3s.length === 0) {
+    return { kind: 'unset' };
   }
-  if (read.country === '*') {
-    return 'not_covered';
+  const names = read.countryIsoAlpha3s
+    .filter((_iso, index) => read.countries[index] === '*')
+    .map((iso) => countries.find((country) => country.isoAlpha3 === iso)?.name ?? iso);
+  if (names.length > 0) {
+    return { kind: 'not_covered', names };
   }
-  return read.notMeasured.includes('country') ? 'pooled' : null;
+  return read.notMeasured.includes('country') ? { kind: 'pooled' } : null;
+};
+
+/** The widest country note of the reads, the countries named by every read that fell back being united. */
+const widestCountryNote = (notes: ReadonlyArray<CountryNote | null>): CountryNote | null => {
+  const present = notes.filter((note) => note !== null);
+  const unset = present.find((note) => note.kind === 'unset');
+  if (unset !== undefined) {
+    return unset;
+  }
+  const names = [...new Set(present.flatMap((note) => (note.kind === 'not_covered' ? note.names : [])))];
+  if (names.length > 0) {
+    return { kind: 'not_covered', names };
+  }
+  return present.find((note) => note.kind === 'pooled') ?? null;
 };
 
 const sectorNoteOf = (read: TefRead): SectorNote | null => {
@@ -174,14 +209,13 @@ const sizeNoteOf = (read: TefRead): SizeNote | null => {
  * What the profile's figures do not measure, across the outcomes read: an outcome may fall back to a
  * wider row than another, and the profile names the widest any of them read.
  */
-export const profileNotes = (reads: ReadonlyArray<TefRead>): ProfileNotes => {
+export const profileNotes = (reads: ReadonlyArray<TefRead>, countries: ReadonlyArray<CountryName>): ProfileNotes => {
   const widest = <Note>(notes: ReadonlyArray<Note | null>, rank: (note: Note) => number): Note | null =>
     notes.filter((note) => note !== null).toSorted((a, b) => rank(a) - rank(b)).at(0) ?? null;
-  const countryRank: ReadonlyArray<CountryNote> = ['unset', 'not_covered', 'pooled'];
   const sectorRank: ReadonlyArray<SectorNote> = ['unset', 'every_sector', 'other_countries'];
   const sizeRank: ReadonlyArray<SizeNote['kind']> = ['unset', 'revenue_band', 'extended'];
   return {
-    country: widest(reads.map(countryNoteOf), (note) => countryRank.indexOf(note)),
+    country: widestCountryNote(reads.map((read) => countryNoteOf(read, countries))),
     sector: widest(reads.map(sectorNoteOf), (note) => sectorRank.indexOf(note)),
     size: widest(reads.map(sizeNoteOf), (note) => sizeRank.indexOf(note.kind)),
   };

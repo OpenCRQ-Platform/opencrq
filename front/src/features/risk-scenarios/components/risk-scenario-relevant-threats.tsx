@@ -1,5 +1,5 @@
-import type { ThreatEntityType } from '@app/module/client';
-import { resolveSeverityBand } from '@app/module/client';
+import type { HarvestAdmissionReason, ThreatEntityType, ThreatSourceKind } from '@app/module/client';
+import { HARVEST_LABEL, resolveSeverityBand } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -27,6 +27,7 @@ import {
 } from '../../threats';
 import { useCounterparts, XtmRowMarks } from '../../xtm/xtm-counterparts';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { sourceKindLabel } from '../../threats/components/threat-list-utils';
 import { WeighingRuleSentence } from './weighing-rule-sentence';
 import { resolveRelevantThreatsEmptyState } from './risk-scenario-relevant-threats-utils';
 
@@ -53,9 +54,20 @@ export interface RelevantThreatRow {
   resourceLevel: string | null,
   countries: Array<string>,
   sectors: Array<string>,
-  matchedCountry: string | null,
+  matchedCountries: Array<string>,
   matchedSector: string | null,
+  kind: ThreatSourceKind,
+  harvestAdmission: HarvestAdmissionReason | null,
 }
+
+const harvestAdmissionLabel = (reason: HarvestAdmissionReason): string => {
+  switch (reason) {
+    case 'judgment': return t({ message: 'Judgment', context: 'why an actor counts toward harvest now, decrypt later' });
+    case 'label': return t({ message: 'Analyst label', context: 'why an actor counts toward harvest now, decrypt later' });
+    case 'rule': return t({ message: 'Rule', context: 'why an actor counts toward harvest now, decrypt later' });
+    case 'counter': return t({ message: 'Outcome counter', context: 'why an actor counts toward harvest now, decrypt later' });
+  }
+};
 
 const EmptyStatePanel: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <div className="flex flex-col items-center gap-4 py-12">
@@ -122,6 +134,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
     );
   }
 
+  const isHarvest = items.some((item) => item.harvestAdmission !== null);
   const columns: Array<ColumnDefWithOptionsHeader<RelevantThreatRow, unknown>> = [
     {
       id: 'name',
@@ -159,6 +172,22 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 140,
       cell: ({ row }): ReactElement => <ThreatTypeBadge entityType={row.original.entityType} />,
     },
+    ...(isHarvest ? [{
+      id: 'harvestAdmission',
+      accessorFn: (row: RelevantThreatRow): string => (row.harvestAdmission === null ? '' : harvestAdmissionLabel(row.harvestAdmission)),
+      header: t`Admitted by`,
+      size: 140,
+      cell: ({ row }: { row: { original: RelevantThreatRow } }): ReactElement => (
+        <span>{row.original.harvestAdmission === null ? null : harvestAdmissionLabel(row.original.harvestAdmission)}</span>
+      ),
+    }] : []),
+    {
+      id: 'source',
+      accessorFn: (row: RelevantThreatRow): string => sourceKindLabel(row.kind),
+      header: t`Source`,
+      size: 130,
+      cell: ({ row }): ReactElement => <span className="whitespace-nowrap">{sourceKindLabel(row.original.kind)}</span>,
+    },
     {
       id: 'relevance',
       accessorFn: (row: RelevantThreatRow): number => row.combinedRelevance,
@@ -190,7 +219,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 220,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
-        <DimensionTags kind="country" values={row.original.countries} matchedValue={row.original.matchedCountry} />
+        <DimensionTags kind="country" values={row.original.countries} matchedValues={row.original.matchedCountries} />
       ),
     },
     {
@@ -199,7 +228,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 220,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
-        <DimensionTags kind="sector" values={row.original.sectors} matchedValue={row.original.matchedSector} />
+        <DimensionTags kind="sector" values={row.original.sectors} matchedValues={row.original.matchedSector === null ? [] : [row.original.matchedSector]} />
       ),
     },
   ];
@@ -207,6 +236,11 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
   return (
     <SectionCard title={t`Relevant Threats`}>
       <HiddenThreatsAlert />
+      {isHarvest && (
+        <Text variant="content-compact" className="text-default-secondary">
+          <Trans>An actor counts toward harvest now, decrypt later through the first that applies: a judgment, the analyst label {HARVEST_LABEL} (on the actor or on a campaign attributed to it), the rule (a state-sponsored actor likely to lead to Espionage that uses a bulk collection technique such as network sniffing or adversary-in-the-middle, at its Espionage probability), or the outcome counter when it gives more.</Trans>
+        </Text>
+      )}
       <div ref={tableContainerRef} tabIndex={-1}>
         <DataPageLayout
           data={items}
@@ -228,7 +262,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
           resourceLevel: selectedRow.resourceLevel,
           countries: selectedRow.countries,
           sectors: selectedRow.sectors,
-          matchedCountry: selectedRow.matchedCountry,
+          matchedCountries: selectedRow.matchedCountries,
           matchedSector: selectedRow.matchedSector,
         }}
         onClose={() => setSelectedRow(null)}

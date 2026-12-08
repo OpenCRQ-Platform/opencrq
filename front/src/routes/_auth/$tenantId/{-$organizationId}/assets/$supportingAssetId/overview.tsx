@@ -20,6 +20,7 @@ import {
   hasPropertyCard,
   manualValuesInEffect,
   SetByUserMarker,
+  TlsPqcVerdictCard,
 } from '../../../../../../features/supporting-assets';
 import { useTRPC } from '../../../../../../lib';
 import { EMPTY_VALUE, formatDate, getAssetCategoryLabel, getAssetSubcategoryLabel } from '../../../../../../utils';
@@ -44,6 +45,15 @@ const SupportingAssetOverviewPage = () => {
   const { data: postureHistory, isError: postureHistoryFailed } = useQuery(trpc.findingScore.getAssetPostureHistory.queryOptions(
     { supportingAssetId: initialData.id },
   ));
+  const { data: tlsPqcVerdict } = useQuery(trpc.supportingAssets.getTlsPqcVerdict.queryOptions(
+    { supportingAssetId: initialData.id },
+  ));
+  const { data: tlsPqcVerdictHistory } = useQuery(trpc.supportingAssets.getTlsPqcVerdictHistory.queryOptions(
+    { supportingAssetId: initialData.id },
+    { enabled: tlsPqcVerdict != null },
+  ));
+  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
+  const openaevUrl = connectorsStatus?.openaev.url ?? null;
 
   if (!supportingAsset) {
     return null;
@@ -122,6 +132,7 @@ const SupportingAssetOverviewPage = () => {
           lines={postureHistory}
           isError={postureHistoryFailed}
         />
+        {tlsPqcVerdict && <TlsPqcVerdictCard reading={tlsPqcVerdict} history={tlsPqcVerdictHistory} openaevUrl={openaevUrl} />}
         <AssetPropertyCards properties={properties} manualProperties={supportingAsset.manualProperties} />
         {supportingAsset.relations.length > 0 && (
           <SectionCard title={t`Relations`}>

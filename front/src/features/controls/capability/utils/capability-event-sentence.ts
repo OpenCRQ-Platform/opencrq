@@ -3,7 +3,9 @@ import { ASSESSMENT_AXES } from '@app/module/client';
 import type { AssessmentAxis, AssessmentMode } from '@app/module/client';
 import type { CapabilityEvent } from '../types/capability';
 import { coverageLabel } from '../ui/coverage-label';
-import { strengthLabel } from '../ui/strength-label';
+import { strengthLabelOf } from '../ui/strength-label';
+
+type RungName = (rung: string) => string;
 
 export type EventSentenceFields = Pick<
   CapabilityEvent,
@@ -13,7 +15,7 @@ export type EventSentenceFields = Pick<
 >;
 
 /** Null when the axis did not move. A null value reads "Not assessed" before the event, "derived" after it. */
-const axisMove = (event: EventSentenceFields, axis: AssessmentAxis): string | null => {
+const axisMove = (event: EventSentenceFields, axis: AssessmentAxis, rungName: RungName): string | null => {
   const derived = t({ context: 'assessment value', message: 'derived' });
   const notAssessed = t`Not assessed`;
   switch (axis) {
@@ -21,8 +23,8 @@ const axisMove = (event: EventSentenceFields, axis: AssessmentAxis): string | nu
       if (event.oldStrength === event.newStrength) {
         return null;
       }
-      const from = event.oldStrength === null ? notAssessed : strengthLabel(event.oldStrength);
-      const to = event.newStrength === null ? derived : strengthLabel(event.newStrength);
+      const from = event.oldStrength === null ? notAssessed : rungName(event.oldStrength);
+      const to = event.newStrength === null ? derived : rungName(event.newStrength);
       return t`${from} → ${to}`;
     }
     case 'coverage': {
@@ -57,7 +59,7 @@ const oneAxisSwitchSentence = (axis: AssessmentAxis, toAuto: boolean, move: stri
  * Null when the event switched no axis's mode. One event switches its axes in a single direction:
  * a declaration only detaches, a re-attach only re-attaches.
  */
-const modeSwitchSentence = (event: EventSentenceFields, withValues: boolean): string | null => {
+const modeSwitchSentence = (event: EventSentenceFields, withValues: boolean, rungName: RungName): string | null => {
   const modeOf: Record<AssessmentAxis, AssessmentMode | null> = {
     strength: event.strengthMode,
     coverage: event.coverageMode,
@@ -69,12 +71,12 @@ const modeSwitchSentence = (event: EventSentenceFields, withValues: boolean): st
   }
   const toAuto = modeOf[only] === 'auto';
   if (switched.length === 1) {
-    return oneAxisSwitchSentence(only, toAuto, withValues ? axisMove(event, only) : null);
+    return oneAxisSwitchSentence(only, toAuto, withValues ? axisMove(event, only, rungName) : null);
   }
   return toAuto ? t`Strength and coverage re-attached to their sources.` : t`Strength and coverage detached from their sources.`;
 };
 
-const scopeEventSentence = (event: EventSentenceFields, withValues: boolean): string => {
+const scopeEventSentence = (event: EventSentenceFields, withValues: boolean, rungName: RungName): string => {
   if (event.oldStrength !== event.newStrength && event.oldCoverage !== event.newCoverage) {
     return t`Strength and coverage updated.`;
   }
@@ -85,11 +87,11 @@ const scopeEventSentence = (event: EventSentenceFields, withValues: boolean): st
     if (!withValues) {
       return event.oldStrength === null ? t`Strength overridden.` : t`Strength changed.`;
     }
-    const to = strengthLabel(event.newStrength);
+    const to = rungName(event.newStrength);
     if (event.oldStrength === null) {
       return t`Strength overridden to ${to}.`;
     }
-    const from = strengthLabel(event.oldStrength);
+    const from = rungName(event.oldStrength);
     return t`Strength changed from ${from} to ${to}.`;
   }
   if (event.newCoverage === null) {
@@ -106,11 +108,11 @@ const scopeEventSentence = (event: EventSentenceFields, withValues: boolean): st
   return t`Coverage changed from ${from} to ${to}.`;
 };
 
-const sentenceOf = (event: EventSentenceFields, withValues: boolean): string => {
+const sentenceOf = (event: EventSentenceFields, withValues: boolean, rungName: RungName): string => {
   if (event.organizationId !== null) {
-    return scopeEventSentence(event, withValues);
+    return scopeEventSentence(event, withValues, rungName);
   }
-  const modeSwitch = modeSwitchSentence(event, withValues);
+  const modeSwitch = modeSwitchSentence(event, withValues, rungName);
   if (modeSwitch !== null) {
     return modeSwitch;
   }
@@ -118,8 +120,8 @@ const sentenceOf = (event: EventSentenceFields, withValues: boolean): string => 
     if (!withValues) {
       return t`Strength changed.`;
     }
-    const from = strengthLabel(event.oldStrength ?? 'L0');
-    const to = strengthLabel(event.newStrength ?? 'L0');
+    const from = rungName(event.oldStrength ?? 'L0');
+    const to = rungName(event.newStrength ?? 'L0');
     return t`Strength changed from ${from} to ${to}.`;
   }
   if (event.type === 'coverage_change') {
@@ -153,7 +155,9 @@ const sentenceOf = (event: EventSentenceFields, withValues: boolean): string => 
 };
 
 /** The sentence an event of the assessment journal reads as, on the lifeline and as the title of its detail. */
-export const capabilityEventSentence = (event: EventSentenceFields): string => sentenceOf(event, true);
+export const capabilityEventSentence = (event: EventSentenceFields, controlExternalId?: string | null): string =>
+  sentenceOf(event, true, strengthLabelOf(controlExternalId));
 
 /** The same sentence without the values, for a line that shows each axis's move beside it. */
-export const capabilityEventHeadline = (event: EventSentenceFields): string => sentenceOf(event, false);
+export const capabilityEventHeadline = (event: EventSentenceFields, controlExternalId?: string | null): string =>
+  sentenceOf(event, false, strengthLabelOf(controlExternalId));

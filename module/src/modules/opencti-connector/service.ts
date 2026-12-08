@@ -277,6 +277,8 @@ export const openctiConnectorService = defineService(
    *
    * A threat whose percentages moved marks the threats attributed to it the same way, since they read
    * those percentages: a child rebuilt before its parent in this batch is rebuilt again in a later one.
+   * A campaign that gains or loses the harvest label, or is retracted holding it, marks the threats it
+   * is attributed to, which read it at their own ingestion.
    *
    * Each actor is rebuilt, and each tombstone retracted, in a scope of its own, so one the mirror
    * describes badly costs only its own rows their clear: they stay marked and come back, where a
@@ -358,12 +360,16 @@ export const openctiConnectorService = defineService(
         if (group === undefined) {
           const retraction = await txDeps.threatAnalyses.retractActors(tenantId, 'connector', [stixId]);
           retracted += retraction.retracted;
+          cascaded += await tx.markThreatsPending(tenantId, retraction.harvestLabelTargets);
         } else {
           const moved: Array<string> = [];
+          const harvestLabelMoved: Array<string> = [];
           await txDeps.threatAnalyses.ingestBundle(buildEntries([group.data], sharedGraph), tenantId, 'connector', {
             onProbabilitiesChanged: (movedStixId) => moved.push(movedStixId),
+            onHarvestLabelMoved: (targetStixId) => harvestLabelMoved.push(targetStixId),
           });
           rebuilt += 1;
+          cascaded += await tx.markThreatsPending(tenantId, harvestLabelMoved);
           // The threats attributed to this one read its percentages, so they are rebuilt against the new ones.
           for (const movedStixId of moved) {
             cascaded += await tx.markAttributedChildren(tenantId, movedStixId);

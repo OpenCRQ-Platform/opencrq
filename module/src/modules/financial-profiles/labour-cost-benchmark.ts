@@ -37,12 +37,15 @@ export const LOADED_DAILY_LABOUR_COST_BENCHMARK_USD: Record<string, number> = {
   ARE: 300,
 };
 
-/** Applied when the organization's country carries no benchmark entry above. */
+/** Applied when the organization declares no country, and for a country carrying no benchmark entry above. */
 export const DEFAULT_LOADED_DAILY_LABOUR_COST_USD = 300;
 
-export const loadedDailyLabourCostBenchmark = (countryIsoAlpha3: string | null | undefined): number => {
-  if (!countryIsoAlpha3) {
+/** The countries' benchmarks weighed alike: a scope does not say how its workforce splits between them. */
+export const loadedDailyLabourCostBenchmark = (countryIsoAlpha3s: ReadonlyArray<string>): number => {
+  const countries = [...new Set(countryIsoAlpha3s)];
+  if (countries.length === 0) {
     return DEFAULT_LOADED_DAILY_LABOUR_COST_USD;
   }
-  return LOADED_DAILY_LABOUR_COST_BENCHMARK_USD[countryIsoAlpha3] ?? DEFAULT_LOADED_DAILY_LABOUR_COST_USD;
+  const total = countries.reduce((sum, country) => sum + (LOADED_DAILY_LABOUR_COST_BENCHMARK_USD[country] ?? DEFAULT_LOADED_DAILY_LABOUR_COST_USD), 0);
+  return Math.round(total / countries.length);
 };

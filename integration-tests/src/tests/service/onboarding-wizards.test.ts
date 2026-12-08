@@ -40,7 +40,7 @@ describe('Onboarding Wizards Service', () => {
     const [country] = await scoped.countries.getCountries();
     await scoped.organizations.updateOrganization(organizationId, {
       ...(which.sector ? { sectorId: sector.id } : {}),
-      ...(which.country ? { countryId: country.id } : {}),
+      ...(which.country ? { countryIds: [country.id] } : {}),
     });
   };
 
@@ -194,7 +194,7 @@ describe('Onboarding Wizards Service', () => {
 
       const scopes = await services.withOrigin(member.origin).organizations.getOrganizations();
       expect(scopes).toHaveLength(1);
-      expect(scopes[0]).toMatchObject({ name: ONBOARDING_RISK_SCOPE_NAME, sectorId: null, countryId: null });
+      expect(scopes[0]).toMatchObject({ name: ONBOARDING_RISK_SCOPE_NAME, sectorId: null, countryIds: [] });
       expect(ONBOARDING_RISK_SCOPE_NAME).toBe('Enterprise');
 
       const wizard = await services.withOrigin(member.origin).onboardingWizards.getOnboardingWizard();

@@ -7,4 +7,11 @@ export { reconcilePlatformSeedUsers, runPlatformSeed, seedPlatformAt } from './p
 export type { XtmOneSeedAccount, XtmOneSeedAccounts, XtmOneSeedDirectory } from './platform-seed/platform-seed-registry';
 export type { SeedDefaultThreatsLoad } from './platform-seed/engine-inputs';
 export { deriveSeedId } from './seed-ids';
-export { largeEstateAssetId, Organization_AcmeRetailNetwork } from './platform-seed/data/ids';
+export {
+  largeEstateAssetId,
+  Organization_AcmeRetailNetwork,
+  RiskScenario_HndlCustomerData,
+  RiskScenario_HndlCustomerTrafficAssumed,
+  RiskScenario_HndlQuantResearchSupplier,
+  Supplier_LedgerlineAnalytics,
+} from './platform-seed/data/ids';

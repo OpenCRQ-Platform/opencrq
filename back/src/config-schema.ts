@@ -232,6 +232,10 @@ export const featureConfigs = {
       findings: z.coerce.number().int().nonnegative().default(300_000),
       mapped_assets: z.coerce.number().int().nonnegative().default(30_000),
     }).prefault({}),
+    // The harvest now, decrypt later demonstration, a risk scope of its own in the Acme tenant.
+    hndl_demo: z.object({
+      enabled: z.boolean().default(false),
+    }).prefault({}),
     // An administrator of the XTM One in `xtm_one.url`, which the seed signs in as to create its users
     // there. Optional to the parse so its absence fails the seed alone, with a message, and not the boot.
     xtm_one_admin: z.object({

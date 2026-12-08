@@ -65,12 +65,18 @@ export const unsetPartText = (part: keyof ProfileLabels): string => {
 };
 
 export const countryNoteText = (note: CountryNote): string => {
-  const texts: Record<CountryNote, string> = {
-    unset: t`Country not filled in: the figure comes from every country.`,
-    not_covered: t`Country not measured: the figure comes from every country.`,
-    pooled: t`Country not measured: its level comes from a group of countries.`,
-  };
-  return texts[note];
+  switch (note.kind) {
+    case 'unset':
+      return t`Country not filled in: the figure comes from every country.`;
+    case 'not_covered': {
+      const names = listOf(note.names);
+      return note.names.length === 1
+        ? t`${names} is not measured: its figure comes from every country.`
+        : t`${names} are not measured: their figures come from every country.`;
+    }
+    case 'pooled':
+      return t`Country not measured: its level comes from a group of countries.`;
+  }
 };
 
 export const sectorNoteText = (note: SectorNote): string => {
@@ -121,7 +127,9 @@ export const profileLabels = (catalog: TefCatalog, profile: FrequencyProfile, si
     return null;
   })();
   return {
-    country: catalog.countries.find((country) => country.id === profile.countryId)?.name ?? null,
+    country: profile.countryIds.length === 0
+      ? null
+      : listOf(profile.countryIds.flatMap((id) => catalog.countries.find((country) => country.id === id)?.name ?? [])),
     sector: catalog.sectors.find((sector) => sector.id === profile.sectorId)?.name ?? null,
     size,
   };

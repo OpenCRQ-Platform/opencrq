@@ -47,7 +47,7 @@ describe('amounts over the ceiling', () => {
   it('says so on the loaded daily labour cost, as on the other amounts', async () => {
     render(
       <ValidatedHarness defaultValues={{ ...EMPTY_FINANCIAL_PROFILE_ANSWERS, loadedDailyLabourCost: OVER_THE_CEILING }}>
-        {(form) => <LoadedDailyLabourCostCard form={form} countryName={null} countryIsoAlpha3={null} />}
+        {(form) => <LoadedDailyLabourCostCard form={form} countries={[]} />}
       </ValidatedHarness>,
     );
 

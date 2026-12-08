@@ -176,6 +176,19 @@ describe('Organizations Validation (HTTP/tRPC)', () => {
     expect(read.json.result.data.reactionTimeMin).toBeNull();
   });
 
+  it('should read a single countryId as the whole set of countries, and null as none', async () => {
+    const countries = await services.withOrigin({ type: 'client', userId: adminId, tenantId }).countries.getCountries();
+    const idOf = (isoAlpha2: string) => countries.find((country) => country.isoAlpha2 === isoAlpha2)!.id;
+    const countryIdsOf = async () => (await client.query('organizations.getOrganization', { id: organizationId }, { tenantId })).json.result.data.countryIds;
+
+    expect((await update({ countryIds: [idOf('FR'), idOf('DE')] })).status).toBe(200);
+    expect((await update({ countryId: idOf('ES') })).status).toBe(200);
+    expect(await countryIdsOf()).toEqual([idOf('ES')]);
+
+    expect((await update({ countryId: null })).status).toBe(200);
+    expect(await countryIdsOf()).toEqual([]);
+  });
+
   describe('another tenant\'s sector or an unknown country', () => {
     let foreignSectorId: string;
 
@@ -189,7 +202,7 @@ describe('Organizations Validation (HTTP/tRPC)', () => {
 
     it('should answer not found on create, not a server error', async () => {
       const sector = await create({ sectorId: foreignSectorId });
-      const country = await create({ countryId: uuidv7() });
+      const country = await create({ countryIds: [uuidv7()] });
 
       expect(sector.json.error).toMatchObject({ message: 'Sector not found', data: { code: 'NOT_FOUND' } });
       expect(country.json.error).toMatchObject({ message: 'Country not found', data: { code: 'NOT_FOUND' } });
@@ -197,7 +210,7 @@ describe('Organizations Validation (HTTP/tRPC)', () => {
 
     it('should answer not found on update, not a server error', async () => {
       const sector = await update({ sectorId: foreignSectorId });
-      const country = await update({ countryId: uuidv7() });
+      const country = await update({ countryIds: [uuidv7()] });
 
       expect(sector.json.error).toMatchObject({ message: 'Sector not found', data: { code: 'NOT_FOUND' } });
       expect(country.json.error).toMatchObject({ message: 'Country not found', data: { code: 'NOT_FOUND' } });

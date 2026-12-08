@@ -49,6 +49,7 @@ import { assetEvidence,
   notifications,
   ONBOARDING_RISK_SCOPE_NAME,
   onboardingWizards,
+  organizationCountries,
   organizationRiskTolerances,
   organizations,
   organizationTenantIsolationPolicy,
@@ -312,11 +313,12 @@ describe('Platform Seed', () => {
     const acme = await db.select().from(tenants).where(eq(tenants.name, 'Acme Bank'));
     const acmeOrgs = await db.select().from(organizations).where(eq(organizations.tenantId, acme[0].id));
     const acmeBank = acmeOrgs.find((o) => o.name === 'Acme Bank');
-    expect(acmeBank?.countryId).toBeTruthy();
     expect(acmeBank?.sectorId).toBeTruthy();
+    const links = await db.select().from(organizationCountries).where(eq(organizationCountries.organizationId, acmeBank!.id));
+    expect(links).toHaveLength(1);
 
     // The referenced country row exists, is scoped to the same tenant, and is the US.
-    const usCountry = await db.select().from(countries).where(eq(countries.id, acmeBank!.countryId!));
+    const usCountry = await db.select().from(countries).where(eq(countries.id, links[0].countryId));
     expect(usCountry).toHaveLength(1);
     expect(usCountry[0].tenantId).toBe(acme[0].id);
     expect(usCountry[0].isoAlpha3).toBe('USA');
@@ -867,7 +869,7 @@ describe('Platform Seed', () => {
     const acmeOrgs = await db.select().from(organizations).where(eq(organizations.tenantId, acme.id));
     const { items } = await services.withOrigin(origin).threatAnalyses.getRelevantForScenario({
       attackOutcomeId: deriveSeedId(acme.id, AttackOutcome_Ransomware),
-      countryIds: [...new Set(acmeOrgs.map((org) => org.countryId).filter((id) => id !== null))],
+      countryIds: [...new Set((await db.select().from(organizationCountries).where(eq(organizationCountries.tenantId, acme.id))).map((link) => link.countryId))],
       sectorIds: [...new Set(acmeOrgs.map((org) => org.sectorId).filter((id) => id !== null))],
     });
     const listed = new Map(items.map((item) => [item.name, item]));

@@ -9,6 +9,8 @@ import { AssetName } from '../../../../components/shared/asset-name';
 import { useTRPC } from '../../../../lib';
 import { useTenant } from '../../../../providers/tenant-provider';
 import { EMPTY_VALUE, getCvssSeverity } from '../../../../utils';
+import { useCarrierMisconfigurationCounts } from '../../use-carrier-misconfiguration-counts';
+import { carrierMisconfigurationsSentence } from '../carrier-misconfigurations-sentence';
 
 const TOP_FINDINGS_LIMIT = 5;
 
@@ -17,6 +19,41 @@ const NO_FINDINGS = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored
 interface FindingsSummaryCardProps {
   riskScenarioId: string,
 }
+
+interface FindingsTabLink {
+  to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/findings',
+  params: { tenantId: string, riskScenarioId: string },
+}
+
+/** A harvest scenario's misconfigurations to fix first are findings too, which a count of vulnerabilities alone would hide. */
+const NoVulnerabilityFinding: FunctionComponent<{ riskScenarioId: string, findingsTabLink: FindingsTabLink }> = ({ riskScenarioId, findingsTabLink }) => {
+  const { isLoading, counts } = useCarrierMisconfigurationCounts(riskScenarioId);
+  if (isLoading) {
+    return (
+      <SkeletonGroup label={t`Loading`} loading>
+        <Skeleton className="h-6 w-full" />
+      </SkeletonGroup>
+    );
+  }
+  if (counts === null) {
+    return (
+      <Text variant="content-compact" className="text-default-secondary">
+        <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
+      </Text>
+    );
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Text variant="content-compact" className="text-default-secondary">
+        <Trans>No vulnerability finding affects the assets in this scenario's blast radius.</Trans>
+      </Text>
+      <Text variant="content-compact">{carrierMisconfigurationsSentence(counts)}</Text>
+      <Link {...findingsTabLink} className="text-filigran-brand-primary hover:underline">
+        <Text as="span" variant="content-compact"><Trans>View the misconfigurations to fix first</Trans></Text>
+      </Link>
+    </div>
+  );
+};
 
 export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
@@ -47,9 +84,7 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
           <Trans>Findings could not be loaded, so this is not a clean scenario.</Trans>
         </Text>
       ) : total === 0 ? (
-        <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
-        </Text>
+        <NoVulnerabilityFinding riskScenarioId={riskScenarioId} findingsTabLink={findingsTabLink} />
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-4 flex-wrap">

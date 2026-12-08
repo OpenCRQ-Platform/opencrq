@@ -31,6 +31,7 @@ export const CapabilityFunctionTab: FunctionComponent<CapabilityFunctionTabProps
         edges={capability.edges}
         capabilityFunction={capabilityFunction}
         isReachable={isSimulationReachable(capability)}
+        hasRendersUnusable={capability.rendersUnusable.length > 0}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import {
   AttackOutcome_DataBreachResale,
   AttackOutcome_Espionage,
   AttackOutcome_FinancialFraudFundsTheft,
+  AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   attackOutcomeMitreTechniques,
   attackOutcomes as attackOutcomesTable,
@@ -89,8 +90,8 @@ describe('Attack Outcomes Service', () => {
   describe('read operations', () => {
     it('should list the seeded attack outcomes', async () => {
       const outcomes = await services.withOrigin(adminOrigin).attackOutcomes.getAttackOutcomes();
-      // Tenant bootstrap seeds the 7 catalog outcomes and nothing else.
-      expect(outcomes).toHaveLength(7);
+      // Tenant bootstrap seeds the 8 catalog outcomes and nothing else.
+      expect(outcomes).toHaveLength(8);
       // Every row id is derived from its catalog entry rather than minted.
       expect(outcomes.map((o) => o.id).toSorted()).toEqual(
         ATTACK_OUTCOMES.map((outcome) => outcomeRowId(outcome.id)).toSorted(),
@@ -100,6 +101,8 @@ describe('Attack Outcomes Service', () => {
       expect(outcomes.map((o) => o.name)).not.toContain('Data Exfiltration');
       expect(outcomes.find((o) => o.id === outcomeRowId(AttackOutcome_DataBreachResale))!.name)
         .toBe('Data Breach & Resale');
+      expect(outcomes.find((o) => o.id === outcomeRowId(AttackOutcome_HarvestNowDecryptLater)))
+        .toMatchObject({ name: 'Harvest Now, Decrypt Later', terminalTactic: 'harvest' });
     });
 
     it('should carry a reference dwell on every outcome', async () => {
@@ -336,7 +339,7 @@ describe('Attack Outcomes Service', () => {
       await services.withOrigin(adminOrigin).organizations.createOrganizations([{
         id: frenchOrganizationId,
         name: 'French Organization',
-        countryId: countries.find((country) => country.name === 'France')!.id,
+        countryIds: [countries.find((country) => country.name === 'France')!.id],
       }]);
       await createScenario(frenchOrganizationId, getBreachOutcomeId());
       // Both organizations read the same four threats, but the French one weighs the two groups

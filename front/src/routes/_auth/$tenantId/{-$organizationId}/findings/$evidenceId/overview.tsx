@@ -43,6 +43,7 @@ const FindingOverviewTab = () => {
     sourceFindingId: primarySource?.sourceFindingId ?? null,
     externalReference: primarySource?.externalReference ?? null,
     openaevUrl: connectorsStatus?.openaev.url ?? null,
+    openaevTenantId: primarySource?.openaevTenantId ?? null,
   });
 
   return (

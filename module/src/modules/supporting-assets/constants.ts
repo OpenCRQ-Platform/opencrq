@@ -193,6 +193,30 @@ export type AssetCriticalityRule = (typeof ASSET_CRITICALITY_RULE_VALUES)[number
 export const EXPECTATION_TYPE_VALUES = ['detection', 'prevention'] as const;
 export type ExpectationType = (typeof EXPECTATION_TYPE_VALUES)[number];
 
+/** The checks a misconfiguration finding comes from. Two checks never share a finding: their defects are their own vocabularies. */
+export const MISCONFIGURATION_CHECK_VALUES = ['tls-pqc'] as const;
+export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
+
+export const MISCONFIGURATION_KIND_VALUES = [
+  'handshake_failed',
+  'no_hybrid_key_exchange',
+  'legacy_protocol',
+  'no_tls13',
+  'ca_on_p256',
+  'key_below_transition_floor',
+  /** A certificate weak today (expired, SHA-1 or MD5 signature, RSA or DSA under 2048 bits, a curve under 256 bits): an OpenAEV weakness. */
+  'weak_certificate',
+  'not_checked',
+] as const;
+export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
+
+/**
+ * What a finding is: a flaw named by a CVE, the estate's answer to a technique run against it, or a
+ * misconfiguration a check found. Only a vulnerability is scored.
+ */
+export const FINDING_TYPE_VALUES = ['vulnerability', 'technique', 'misconfiguration'] as const;
+export type FindingType = (typeof FINDING_TYPE_VALUES)[number];
+
 /**
  * Why a finding was set aside, in two levels.
  *

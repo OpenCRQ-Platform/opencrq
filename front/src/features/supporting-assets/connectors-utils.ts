@@ -1,3 +1,6 @@
+import type { OpenaevObject } from '../../utils';
+import { openaevLink } from '../../utils';
+
 export interface ExternalFindingLinks {
   scenario?: string,
   simulation?: string,
@@ -15,6 +18,8 @@ export interface LinkableFinding {
   /** The connector's own id: OpenAEV's finding id, Defender's device id. Absent until the source is resynchronised. */
   externalReference?: string | null,
   openaevUrl?: string | null,
+  /** The OpenAEV tenant the finding was synchronised from. */
+  openaevTenantId?: string | null,
 }
 
 const MICROSOFT_DEFENDER_BASE_URL = 'https://security.microsoft.com';
@@ -32,52 +37,16 @@ export const canResyncWithConnectors = (manualFieldCount: number, sources: Reado
   manualFieldCount > 0 && hasLiveConnectorSource(sources);
 
 const buildOpenAevLinks = (finding: LinkableFinding): ExternalFindingLinks => {
-  const baseUrl = finding.openaevUrl?.trim();
-  if (!baseUrl) {
-    return {};
-  }
-
-  const buildUrl = (path: string): string | null => {
-    try {
-      return new URL(path, baseUrl).toString();
-    } catch {
-      return null;
-    }
+  const link = (object: OpenaevObject): string | undefined => openaevLink(finding.openaevUrl, finding.openaevTenantId, object) ?? undefined;
+  const links: ExternalFindingLinks = {
+    scenario: finding.sourceScenarioId ? link({ kind: 'scenario', scenarioId: finding.sourceScenarioId }) : undefined,
+    simulation: finding.sourceSimulationId ? link({ kind: 'simulation', simulationId: finding.sourceSimulationId }) : undefined,
+    inject: finding.sourceInjectId ? link({ kind: 'inject', injectId: finding.sourceInjectId, simulationId: finding.sourceSimulationId }) : undefined,
+    // Our own provenance key is stable across replays and means nothing to OpenAEV; only the id it
+    // issued itself resolves, and expectation rows never get one since they have no finding page.
+    finding: finding.externalReference ? link({ kind: 'finding', findingId: finding.externalReference }) : undefined,
   };
-
-  const links: ExternalFindingLinks = {};
-
-  if (finding.sourceScenarioId) {
-    const scenarioLink = buildUrl(`/admin/scenarios/${finding.sourceScenarioId}`);
-    if (scenarioLink) {
-      links.scenario = scenarioLink;
-    }
-  }
-
-  if (finding.sourceSimulationId) {
-    const simulationLink = buildUrl(`/admin/simulations/${finding.sourceSimulationId}`);
-    if (simulationLink) {
-      links.simulation = simulationLink;
-    }
-  }
-
-  if (finding.sourceInjectId && finding.sourceSimulationId) {
-    const injectLink = buildUrl(`/admin/simulations/${finding.sourceSimulationId}/injects/${finding.sourceInjectId}`);
-    if (injectLink) {
-      links.inject = injectLink;
-    }
-  }
-
-  // Our own provenance key is stable across replays and means nothing to OpenAEV; only the id it
-  // issued itself resolves, and expectation rows never get one since they have no finding page.
-  if (finding.externalReference) {
-    const findingLink = buildUrl(`/admin/findings/${finding.externalReference}`);
-    if (findingLink) {
-      links.finding = findingLink;
-    }
-  }
-
-  return links;
+  return Object.fromEntries(Object.entries(links).filter(([, url]) => url !== undefined));
 };
 
 const buildMicrosoftGraphLinks = (finding: LinkableFinding): ExternalFindingLinks => {
@@ -101,7 +70,8 @@ const buildMicrosoftGraphLinks = (finding: LinkableFinding): ExternalFindingLink
 /**
  * Deep links into the product that reported a finding, from what its source row carries.
  *
- * - `openaev` reads the scenario, simulation and inject ids and `externalReference` (the finding id).
+ * - `openaev` reads the scenario, simulation and inject ids and `externalReference` (the finding id),
+ *   each opened in the OpenAEV tenant `openaevTenantId`.
  * - `microsoft_graph` reads `externalReference` as the Defender device id and the CVE after the last
  *   ':' of `sourceFindingId`; it builds nothing when either is missing, since a source not yet
  *   resynchronised has no device id and a link built from the canonical key would be a wrong one.

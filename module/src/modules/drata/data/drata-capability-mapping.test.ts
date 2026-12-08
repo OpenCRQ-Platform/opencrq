@@ -28,6 +28,12 @@ const IDP_CODES = ['DCF-58', 'DCF-67', 'DCF-354', 'DCF-355'];
 
 const EVIDENCE_PAIR_COUNT = 69;
 
+/**
+ * Controls the catalogue gained after the mapping was last judged. Absent is not judged empty: the
+ * connector derives nothing for them until a regeneration judges them and this list empties.
+ */
+const NOT_YET_JUDGED = ['PQC'];
+
 const ATTESTED_LEVELS = ['L1', 'L2', 'L3'];
 
 const entries = Object.entries(DRATA_DCF_CAPABILITY_EVIDENCE);
@@ -44,9 +50,9 @@ describe('DRATA_DCF_CAPABILITY_EVIDENCE', () => {
     expect(DRATA_CAPABILITY_EVIDENCE_PROVENANCE.capabilityCount).toBe(entries.length);
   });
 
-  it('keys every capability of the catalogue, and only those', () => {
+  it('keys every capability of the catalogue it judged, and only those', () => {
     expect(entries.map(([externalId]) => externalId).sort())
-      .toEqual(controlCapabilitiesData.map((capability) => capability.externalId).sort());
+      .toEqual(controlCapabilitiesData.map((capability) => capability.externalId).filter((id) => !NOT_YET_JUDGED.includes(id)).sort());
   });
 
   it('carries DCF codes only, without duplicates within a capability', () => {

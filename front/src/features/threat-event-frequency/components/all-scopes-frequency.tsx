@@ -62,7 +62,7 @@ export const AllScopesFrequency: FunctionComponent<AllScopesFrequencyProps> = ({
   const rows: Array<ScopeTableRow> = matchingScopes(allRows, filters.search).map((row) => ({
     ...row,
     id: row.scope.id,
-    notes: profileNotes(row.reading.outcomes.map(({ read }) => read)),
+    notes: profileNotes(row.reading.outcomes.map(({ read }) => read), catalog.countries),
   }));
   const outcomes = outcomesByFrequency(allRows);
   const labelsOf = (row: ScopeTableRow) => profileLabels(catalog, row.scope);
@@ -78,7 +78,7 @@ export const AllScopesFrequency: FunctionComponent<AllScopesFrequencyProps> = ({
     {
       id: 'country',
       accessorFn: (row) => labelsOf(row).country ?? '',
-      header: t`Country`,
+      header: t`Countries`,
       size: 150,
       cell: ({ row }): ReactElement => {
         const { notes } = row.original;

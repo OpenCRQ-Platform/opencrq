@@ -52,6 +52,8 @@ export interface SeedContext {
   services: PlatformSeedServices,
   state: PlatformSeedState,
   largeEstate: LargeEstateOptions | null,
+  /** Whether the harvest now, decrypt later demonstration scope is seeded into Acme. */
+  hndlDemo: boolean,
   /** `null` seeds accounts tied to no XTM One user, which cannot sign in. */
   xtmOneAccounts: XtmOneSeedAccounts | null,
   /**

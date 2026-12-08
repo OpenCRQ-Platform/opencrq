@@ -13,6 +13,7 @@ import {
   RiskScenarioActions,
   RiskScenarioEditContext,
   RunCrqButton,
+  ScenarioFramingSummary,
   useMissingDataItems,
   useScenarioControlRows,
 } from '../../../../../features/risk-scenarios';
@@ -125,6 +126,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/risk-s
     return (
       <DetailPageLayout
         title={scenario.name}
+        titleMeta={<ScenarioFramingSummary scenario={scenario} />}
         actions={
           <div className="flex items-center gap-2">
             <RiskScenarioSimulateAction riskScenarioId={scenario.id} />

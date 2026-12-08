@@ -69,7 +69,7 @@ export const resolveLoadedDailyLabourCostUsd = (profile: FinancialProfileInput, 
   if (profile.loadedDailyLabourCostUsd != null) {
     return { loadedDailyLabourCostUsd: profile.loadedDailyLabourCostUsd, lowConfidence: false };
   }
-  return { loadedDailyLabourCostUsd: loadedDailyLabourCostBenchmark(organization.countryIsoAlpha3), lowConfidence: true };
+  return { loadedDailyLabourCostUsd: loadedDailyLabourCostBenchmark(organization.countryIsoAlpha3s ?? []), lowConfidence: true };
 };
 
 export interface CountSpread {

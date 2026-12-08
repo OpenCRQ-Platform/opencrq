@@ -13,7 +13,7 @@ import { useTRPC } from '../../../lib';
 import { controlDomainLabel } from '../../controls/capability/ui/control-domain-label';
 import { coverageLabel } from '../../controls/capability/ui/coverage-label';
 import { strengthInfo } from '../../controls/capability/ui/strength-info';
-import { strengthLabel } from '../../controls/capability/ui/strength-label';
+import { strengthLabelOf } from '../../controls/capability/ui/strength-label';
 import { countAssessed, groupCapabilitiesByDomain, planRowPick } from '../defenses-utils';
 import { useControlCapabilities } from '../hooks/use-source-reads';
 import { assessedOfLabel } from '../source-labels';
@@ -64,7 +64,7 @@ const AxisChoices = <T extends string>({ question, infoLabel, info, values, labe
 const StrengthRungInfo: FunctionComponent<{ capabilityId: string }> = ({ capabilityId }) => {
   const trpc = useTRPC();
   const { data: capability } = useQuery(trpc.controlCapabilities.getControlCapability.queryOptions({ id: capabilityId }));
-  return capability ? strengthInfo(capability.rungs) : <Trans>Each level includes the ones below it.</Trans>;
+  return capability ? strengthInfo(capability.rungs, capability.externalId) : <Trans>Each level includes the ones below it.</Trans>;
 };
 
 const NO_LEVELS: AxisLevels = { strengthRung: null, coverageBucket: null };
@@ -103,7 +103,7 @@ const CapabilityRow: FunctionComponent<{ capability: Capabilities[number] }> = (
           infoLabel={t`What each strength rung demands`}
           info={<StrengthRungInfo capabilityId={capability.id} />}
           values={STRENGTH_RUNGS}
-          labelOf={strengthLabel}
+          labelOf={strengthLabelOf(capability.externalId)}
           value={strength}
           derived={assessment?.strengthMode === 'auto'}
           onPick={(rung) => pick({ axis: 'strength', rung })}

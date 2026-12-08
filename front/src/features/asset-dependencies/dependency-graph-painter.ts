@@ -65,8 +65,8 @@ export const GLYPHS: Record<
   ],
   earth: [
     { shape: 'path', d: 'M21.54 15H17a2 2 0 0 0-2 2v4.54' },
-    { shape: 'path', d: 'M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17' },
-    { shape: 'path', d: 'M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05' },
+    { shape: 'path', d: 'M7 3.34V5a3 3 0 0 0 3 3 2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17' },
+    { shape: 'path', d: 'M11 21.95V18a2 2 0 0 0-2-2 2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05' },
     { shape: 'circle', cx: 12, cy: 12, r: 10 },
   ],
   'building-2': [
@@ -88,7 +88,7 @@ export const GLYPHS: Record<
     { shape: 'path', d: 'M12 22V12' },
   ],
   cloud: [
-    { shape: 'path', d: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z' },
+    { shape: 'path', d: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9' },
   ],
   globe: [
     { shape: 'circle', cx: 12, cy: 12, r: 10 },
@@ -134,13 +134,13 @@ export const GLYPHS: Record<
   ],
   brain: [
     { shape: 'path', d: 'M12 18V5' },
-    { shape: 'path', d: 'M15 13a4.17 4.17 0 01-3-4 4.17 4.17 0 01-3 4' },
-    { shape: 'path', d: 'M17.707 6.294A3 3 0 1012 5a3 3 0 10-5.707 1.294' },
-    { shape: 'path', d: 'M17.996 5.125a4 4 0 012.526 5.77' },
-    { shape: 'path', d: 'M18 18a4 4 0 002-7.465' },
-    { shape: 'path', d: 'M19.967 17.482a4 4 0 11-7.967.517 4 4 0 11-7.967-.517' },
-    { shape: 'path', d: 'M6 18a4 4 0 01-2-7.465' },
-    { shape: 'path', d: 'M6.004 5.125a4 4 0 00-2.526 5.77' },
+    { shape: 'path', d: 'M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4' },
+    { shape: 'path', d: 'M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294' },
+    { shape: 'path', d: 'M17.996 5.125a4 4 0 0 1 2.526 5.77' },
+    { shape: 'path', d: 'M18 18a4 4 0 0 0 2-7.465' },
+    { shape: 'path', d: 'M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517' },
+    { shape: 'path', d: 'M6 18a4 4 0 0 1-2-7.465' },
+    { shape: 'path', d: 'M6.004 5.125a4 4 0 0 0-2.526 5.77' },
   ],
   'git-branch': [
     { shape: 'path', d: 'M15 6a9 9 0 0 0-9 9V3' },

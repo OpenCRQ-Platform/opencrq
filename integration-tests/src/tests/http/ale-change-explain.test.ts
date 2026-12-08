@@ -1111,7 +1111,7 @@ describe('What changed between two runs of a risk scenario (HTTP/tRPC)', () => {
         { id: uuidv7(), riskScenarioId, catalogVintage: 2, min: 1, likely: 4, max: 7, positioned: true, fallbackReason: null, createdAt: new Date('2026-09-20T10:00:00Z') },
         {
           id: uuidv7(), riskScenarioId, catalogId: 'opencrq-open-data', catalogVersion: '1.0.0', min: 1, likely: 4, max: 7, positioned: true, fallbackReason: null,
-          countryIsoAlpha3: 'FRA', sectorName: 'Finance', sizeSource: 'employee_count', readCountry: 'FR', readSector: 'Finance',
+          countryIsoAlpha3s: ['FRA'], sectorName: 'Finance', sizeSource: 'employee_count', readCountries: ['FR'], readSector: 'Finance',
           readSizeClasses: ['5000+'], readSizeWeights: [1], notMeasured: [], sourceIds: ['filigran-intelligence'], createdAt: new Date('2026-10-03T08:00:00Z'),
         },
       ]);
@@ -1129,10 +1129,10 @@ describe('What changed between two runs of a risk scenario (HTTP/tRPC)', () => {
       }]);
     });
 
-    it('should name the countries a package read moved between, as the tenant names them', async () => {
+    it('should name the countries a package read moved between', async () => {
       const readFrom = async (createdAt: Date, countryIsoAlpha3: string, readCountry: string) => db.insert(tefEstimates).values({
         id: uuidv7(), riskScenarioId, catalogId: 'opencrq-open-data', catalogVersion: '1.0.0', min: 1, likely: 4, max: 7, positioned: true, fallbackReason: null,
-        countryIsoAlpha3, sectorName: null, sizeSource: 'none', readCountry, readSector: null, readSizeClasses: TEF_EVERY_SIZE.map((share) => share.sizeClass), readSizeWeights: TEF_EVERY_SIZE.map((share) => share.weight),
+        countryIsoAlpha3s: [countryIsoAlpha3], sectorName: null, sizeSource: 'none', readCountries: [readCountry], readSector: null, readSizeClasses: TEF_EVERY_SIZE.map((share) => share.sizeClass), readSizeWeights: TEF_EVERY_SIZE.map((share) => share.weight),
         notMeasured: ['size'], sourceIds: [], createdAt,
       });
       await readFrom(new Date('2026-09-20T10:00:00Z'), 'FRA', 'FR');

@@ -30,7 +30,7 @@ const PARENTS_DELETED_A_ROW_AT_A_TIME = new Set([
   'capabilities', 'compliance_framework_nodes', 'compliance_frameworks', 'control_capabilities', 'cwe_weaknesses',
   'mitre_tactics', 'mitre_techniques', 'platform_capabilities',
   // Never deleted but with their tenant.
-  'countries', 'integration_settings', 'sectors', 'service_accounts',
+  'integration_settings', 'sectors', 'service_accounts',
   // Deleted by a seed when the catalog it ships retires an entry.
   'attack_outcomes', 'business_value_categories', 'loss_categories', 'loss_drivers',
 ]);

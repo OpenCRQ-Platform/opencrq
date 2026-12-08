@@ -1,9 +1,13 @@
+import type { ChipEntity } from '@filigran/design-system';
+import type { ReactNode } from 'react';
 import { Chip, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { TooltipHintProvider } from '../shared/tooltip-hint';
 
 export interface BadgeGroupItem {
   title: string,
+  icon?: ReactNode,
+  entity?: ChipEntity,
 }
 
 interface BadgeGroupProps {
@@ -126,7 +130,7 @@ export const BadgeGroup = ({ items, className, chipClassName }: BadgeGroupProps)
       >
         {items.map((item, index) => (
           <div key={`${index}-${item.title}`} data-measure-item="" className="shrink-0">
-            <Chip className={chipClasses} label={item.title} />
+            <Chip className={chipClasses} label={item.title} startIcon={item.icon} entity={item.entity} />
           </div>
         ))}
         <div data-measure-overflow="" className="shrink-0">
@@ -142,7 +146,7 @@ export const BadgeGroup = ({ items, className, chipClassName }: BadgeGroupProps)
       >
         {items.map((item, index) => (
           <div key={`${index}-${item.title}`} data-badge-item="" className="shrink-0">
-            <Chip className={chipClasses} label={item.title} />
+            <Chip className={chipClasses} label={item.title} startIcon={item.icon} entity={item.entity} />
           </div>
         ))}
         {/* Overflow badge */}
