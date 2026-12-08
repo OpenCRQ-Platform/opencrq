@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, findingScores } from '@app/module';
+import { assetEvidence, controlCapabilities, crqIndicatorsRepository, findingScores, openaevCheckVerdicts } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { fakeOpenaevScenarios } from '../../helpers/fake-openaev-scenarios';
 import { db } from '../../setup/db';
-import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
 
@@ -48,6 +48,9 @@ const finding = (value: string, assetIds: Array<string>): OpenaevInjectFinding =
 });
 
 const NO_TLS13 = 'portal.example:443: TLS 1.3 not supported [no TLS 1.3]';
+const WEAK_CERTIFICATE = 'portal.example:443: certificate \'CN=portal\' is weak: signed with sha1WithRSAEncryption';
+const SHORT_KEY = 'portal.example:443: certificate \'CN=portal\' key RSA 2048 bits is below the RSA 3072 transition floor';
+const REWORDED = 'portal.example:443: hybrid key agreement missing';
 const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group x25519): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
 
 describe('OpenAEV tls-pqc misconfigurations', () => {
@@ -55,6 +58,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
   let connectorOrigin: EventOrigin;
   let connectorId: string;
   let assetId: string;
+  let tenantId: string;
 
   const sync = async (client: OpenaevTlsPqcClient, assetIdMap: Map<string, string> = new Map([['oaev-portal', assetId]])) =>
     syncTlsPqcChecks({
@@ -72,10 +76,21 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       page: 1, limit: 50, state: params.state === undefined ? null : params.state, source: null, type: params.type ?? null, search: null, mappedToOrganizationId: null, sortBy: 'name', sortDesc: false,
     });
 
+  const assetFindings = async () => (await services.withOrigin(adminOrigin).findingScore.listAssetFindings({
+    supportingAssetId: assetId, page: 1, limit: 50, state: null, mitreTechniqueExternalId: null, expectationType: null, search: null, sortBy: 'name', sortDesc: false,
+  })).items;
+
+  const misconfiguredAssetCounts = async () => crqIndicatorsRepository.findMisconfiguredAssetCounts(
+    repositoryContextOf(db, adminOrigin),
+    tenantId,
+    { mode: 'open' },
+  );
+
   beforeEach(async () => {
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
+    tenantId = setup.tenantId;
     const serviceAccountId = uuidv7();
     await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
     await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
@@ -157,6 +172,50 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect((await list({ type: 'misconfiguration' })).total).toBe(1);
     expect((await list({ type: 'vulnerability' })).total).toBe(0);
     expect((await list({ type: 'technique' })).total).toBe(0);
+  });
+
+  it('counts a weak certificate against PKI on its asset as it counts a key below the transition floor', async () => {
+    const [{ id: pkiId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PKI'));
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(SHORT_KEY, ['oaev-portal'])])]));
+    const shortKey = await misconfiguredAssetCounts();
+
+    await sync(fakeOpenaev([check('inject-2', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(WEAK_CERTIFICATE, ['oaev-portal'])])]));
+
+    expect((await assetFindings()).filter((item) => item.currentState === 'applicable').map((item) => item.misconfigurationKind)).toEqual(['weak_certificate']);
+    expect(shortKey).toEqual([{ capabilityId: pkiId, categoryId: 'host', assets: 1 }]);
+    expect(await misconfiguredAssetCounts()).toEqual(shortKey);
+  });
+
+  it('lists a line it does not recognise in the asset\'s findings with its text and no effect on the engine, the check reading skipped', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(REWORDED, ['oaev-portal']), finding(NO_TLS13, ['oaev-portal'])])]));
+
+    const items = await assetFindings();
+    expect(items.map(({ misconfigurationKind, misconfigurationPort, misconfigurationCounted, misconfigurationLine, currentState }) => ({
+      misconfigurationKind, misconfigurationPort, misconfigurationCounted, misconfigurationLine, currentState,
+    }))).toEqual(expect.arrayContaining([
+      { misconfigurationKind: 'unrecognised_line', misconfigurationPort: null, misconfigurationCounted: false, misconfigurationLine: REWORDED, currentState: 'applicable' },
+      { misconfigurationKind: 'no_tls13', misconfigurationPort: 443, misconfigurationCounted: true, misconfigurationLine: null, currentState: 'applicable' },
+    ]));
+    expect(items).toHaveLength(2);
+    expect((await db.select({ verdict: openaevCheckVerdicts.verdict }).from(openaevCheckVerdicts)).map(({ verdict }) => verdict)).toEqual(['skipped']);
+
+    await sync(fakeOpenaev([check('inject-2', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
+    expect((await assetFindings()).find((item) => item.misconfigurationKind === 'unrecognised_line')).toMatchObject({ currentState: 'dismissed', stateOrigin: 'no_longer_reported' });
+  });
+
+  it('says a misconfiguration no enabled rule counts against a control has no effect on the engine', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [
+      finding(WEAK_CERTIFICATE, ['oaev-portal']),
+      finding('portal.example:993: TLS handshake failed (no answer) [handshake failed]', ['oaev-portal']),
+    ])]));
+    const countedOf = async () => Object.fromEntries((await assetFindings()).map((item) => [item.misconfigurationKind, item.misconfigurationCounted]));
+    expect(await countedOf()).toEqual({ weak_certificate: true, handshake_failed: false });
+
+    const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((candidate) => candidate.isDefault && candidate.misconfigurationKind === 'weak_certificate')!;
+    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(rule.id, false);
+
+    expect(await countedOf()).toEqual({ weak_certificate: false, handshake_failed: false });
+    expect(await misconfiguredAssetCounts()).toEqual([]);
   });
 
   it('gives a misconfiguration no finding score and leaves the asset posture alone', async () => {

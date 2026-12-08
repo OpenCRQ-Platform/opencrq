@@ -155,6 +155,10 @@ export interface ScoredFindingPage {
     misconfigurationKind: MisconfigurationKind | null,
     misconfigurationPort: number | null,
     misconfigurationDetail: string | null,
+    /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
+    misconfigurationCounted: boolean | null,
+    /** The check's own line, set on a line the connector does not recognise alone. */
+    misconfigurationLine: string | null,
     assetName: string | null,
     assetDerivedName: string | null,
     assetCategoryId: AssetCategory,

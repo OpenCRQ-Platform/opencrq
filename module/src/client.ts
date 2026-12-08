@@ -223,11 +223,13 @@ export {
   FINDINGS_SEARCH_MAX_LENGTH,
   isLossBearingAssetCategory,
   MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_DEFECT_KIND_VALUES,
   MISCONFIGURATION_KIND_VALUES,
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
   UNCLASSIFIED_ASSET_CATEGORY,
+  UNRECOGNISED_LINE_KIND,
 } from './modules/supporting-assets/constants';
 export type {
   AiTargetModality,
@@ -249,6 +251,7 @@ export type {
   ExpectationType,
   FindingType,
   MisconfigurationCheck,
+  MisconfigurationDefectKind,
   MisconfigurationKind,
 } from './modules/supporting-assets/constants';
 // Type-only: the discriminated per-family properties block a supporting asset's source can carry.

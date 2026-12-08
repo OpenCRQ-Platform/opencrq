@@ -423,6 +423,10 @@ const FindingListRowSchema = z.object({
   misconfigurationPort: z.number().int().nullable(),
   /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
   misconfigurationDetail: z.string().nullable(),
+  /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
+  misconfigurationCounted: z.boolean().nullable(),
+  /** The check's own line, set on a line the connector does not recognise alone. */
+  misconfigurationLine: z.string().nullable(),
   assetName: z.string().nullable(),
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),

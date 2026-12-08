@@ -4,7 +4,7 @@ import {
   MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_TYPES,
   MISCONFIGURATION_CHECK_VALUES,
-  MISCONFIGURATION_KIND_VALUES,
+  MISCONFIGURATION_DEFECT_KIND_VALUES,
 } from '@app/module/client';
 import { Input, RadioGroup, Switch, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -34,7 +34,7 @@ const buildFormSchema = () => z.object({
   tag: z.string().nullable(),
   injectorType: z.string().nullable(),
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+  kind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
 }).refine((values) => values.capabilityId !== null, { path: ['capabilityId'], error: t`Choose the control or layer the rule measures` })
   .refine((values) => values.type !== 'openaev_scenario' || values.namePatternKind !== 'regex' || values.namePattern.trim() === '' || isReadableRegex(values.namePattern.trim()), {
     path: ['namePattern'],
@@ -102,7 +102,7 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
   const injectorOptions = (options?.injectorTypes ?? []).map((injectorType) => ({ value: injectorType, label: injectorType }));
   const kindOptions = PATTERN_KIND_OPTIONS.map((value) => ({ value, label: value === 'glob' ? t`Wildcard (* and ?)` : t`Regular expression` }));
   const checkOptions = MISCONFIGURATION_CHECK_VALUES.map((value) => ({ value, label: misconfigurationCheckLabel(value) }));
-  const misconfigurationOptions = MISCONFIGURATION_KIND_VALUES.map((value) => ({ value, label: misconfigurationKindLabel(value) }));
+  const misconfigurationOptions = MISCONFIGURATION_DEFECT_KIND_VALUES.map((value) => ({ value, label: misconfigurationKindLabel(value) }));
 
   const switchType = (next: MeasurementRuleType) => {
     form.setValue('type', next, { shouldDirty: true });
@@ -270,7 +270,7 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
                 <SingleSelectField
                   options={misconfigurationOptions}
                   value={field.value}
-                  onChange={(next) => field.onChange(oneOf(MISCONFIGURATION_KIND_VALUES, next))}
+                  onChange={(next) => field.onChange(oneOf(MISCONFIGURATION_DEFECT_KIND_VALUES, next))}
                   onBlur={field.onBlur}
                   label={t`Kind`}
                   required

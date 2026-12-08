@@ -14,6 +14,10 @@ export interface FindingMisconfiguration {
   port: number | null,
   /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
   detail: string | null,
+  /** Whether an enabled rule counts the kind against a control: otherwise the finding has no effect on the engine. */
+  counted: boolean,
+  /** The check's own line, set on a line the connector does not recognise alone. */
+  line: string | null,
 }
 
 export interface FindingTableRow {
@@ -52,6 +56,8 @@ export interface FindingTableSource {
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationPort: number | null,
   misconfigurationDetail?: string | null,
+  misconfigurationCounted: boolean | null,
+  misconfigurationLine: string | null,
   currentState: EvidenceState,
   stateOrigin: EvidenceHistoryOrigin | null,
   dismissalType: DismissalType | null,
@@ -113,6 +119,8 @@ const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguratio
       kind: finding.misconfigurationKind,
       port: finding.misconfigurationPort,
       detail: finding.misconfigurationDetail ?? null,
+      counted: finding.misconfigurationCounted ?? false,
+      line: finding.misconfigurationLine,
     });
 
 export const toFindingTableRow = (finding: FindingTableSource, now: Date = new Date()): FindingTableRow => ({

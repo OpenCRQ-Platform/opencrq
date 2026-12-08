@@ -17,6 +17,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'not_checked': return t`Not checked`;
     case 'openaev_weakness': return t`Weakness reported by OpenAEV`;
     case 'xtm_one_weakness': return t`Weakness reported through XTM One`;
+    case 'unrecognised_line': return t`Unrecognised line`;
     default: return kind satisfies never;
   }
 };
@@ -35,6 +36,7 @@ export const misconfigurationFix = (kind: MisconfigurationKind): { action: strin
     // A weakness names its own defect in its detail: there is no setting to aim for.
     case 'openaev_weakness':
     case 'xtm_one_weakness': return { action: t`Fix the reported weakness`, setting: null };
+    case 'unrecognised_line': return { action: t`Fix what the line reports`, setting: null };
     default: return kind satisfies never;
   }
 };
@@ -56,3 +58,9 @@ export const misconfigurationLabel = (kind: MisconfigurationKind, port: number |
   const label = detail ?? misconfigurationKindLabel(kind);
   return port === null ? label : t`${label} (port ${port})`;
 };
+
+/** Said of a misconfiguration no enabled rule counts against a control, which the engine therefore never reads. */
+export const noEngineEffectLabel = (): string => t`No effect on the engine`;
+
+/** The lines a check reported that the connector does not recognise, which are the finding's only wording, on one line. */
+export const unrecognisedLinesText = (lines: string): string => lines.replaceAll('\n', ' | ');

@@ -2,13 +2,13 @@ import { Chip, Text } from '@filigran/design-system';
 import type { ReactElement } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { FindingKind, FindingTableRow } from '../findings-table-utils';
+import type { FindingKind, FindingMisconfiguration, FindingTableRow } from '../findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { CutText } from '../../../components/shared/cut-text';
 import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
-import { EvidenceStateChip, misconfigurationLabel } from '../../finding-detail';
+import { EvidenceStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -22,6 +22,9 @@ const findingKindLabel = (kind: FindingKind): string => {
     case 'misconfiguration': return t`Misconfiguration`;
   }
 };
+
+const misconfigurationDetail = ({ kind, port, detail, line }: FindingMisconfiguration): string =>
+  (line === null ? misconfigurationLabel(kind, port, detail) : unrecognisedLinesText(line));
 
 interface FindingsTableColumnsOptions {
   /** The state column only earns its width when the filter lets a dismissed finding through, whose chip names what dismissed it. */
@@ -80,14 +83,14 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       id: 'name',
       accessorFn: (row) => row.name,
       header: t`Finding`,
-      size: 260,
+      size: 480,
       cell: ({ row }): ReactElement => {
         const { name, misconfiguration } = row.original;
-        const detail = misconfiguration === null ? row.original.detail : misconfigurationLabel(misconfiguration.kind, misconfiguration.port, misconfiguration.detail);
+        const detail = misconfiguration === null ? row.original.detail : misconfigurationDetail(misconfiguration);
         return name === ''
           ? <EmptyValue />
           : (
-            <span className="flex items-baseline gap-2 min-w-0">
+            <span className="flex items-center gap-2 min-w-0">
               <span className="font-mono font-medium shrink-0">{name}</span>
               {detail && (
                 // The detail is the only text saying what is wrong (a weakness runs to 500 characters): cut, it is shown whole on hover.
@@ -96,6 +99,9 @@ export const findingsTableColumns = <T extends FindingTableRow>(
                     <Text as="span" variant="content-compact" className="text-default-secondary">{detail}</Text>
                   </CutText>
                 </TooltipHintProvider>
+              )}
+              {misconfiguration !== null && !misconfiguration.counted && (
+                <Chip label={noEngineEffectLabel()} className="shrink-0" />
               )}
             </span>
           );

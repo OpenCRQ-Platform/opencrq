@@ -9,6 +9,7 @@ import {
   MeasurementRuleNotFoundError,
   MeasurementRuleRefusedError,
   MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_DEFECT_KIND_VALUES,
   MISCONFIGURATION_KIND_VALUES,
 } from '@app/module';
 import { z } from 'zod';
@@ -28,6 +29,12 @@ const SCENARIO_CONDITIONS_INPUT = z.object({
 const MISCONFIGURATION_INPUT = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+});
+
+/** A line the connector does not recognise names no defect, so no rule counts it. */
+const RULE_MISCONFIGURATION_INPUT = z.object({
+  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+  kind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES),
 });
 
 const RULE_INPUT = z.object({
@@ -52,7 +59,7 @@ const RULE_ROW_SCHEMA = z.object({
   tag: z.string().nullable(),
   injectorType: z.string().nullable(),
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
-  misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+  misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
   /** The OpenAEV scenarios its conditions match, or the applicable findings of its kind. */
   matchCount: z.number().int(),
 });
@@ -155,12 +162,12 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
       withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMeasurementRule(id, rule))),
 
   createMisconfigurationRule: securityProcedure
-    .input(RULE_INPUT.and(MISCONFIGURATION_INPUT))
+    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT))
     .output(z.object({ id: z.uuid() }))
     .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.createMisconfigurationRule(input))),
 
   updateMisconfigurationRule: securityProcedure
-    .input(RULE_INPUT.and(MISCONFIGURATION_INPUT).and(z.object({ id: z.uuid() })))
+    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(z.object({ id: z.uuid() })))
     .output(z.void())
     .mutation(({ input: { id, ...rule }, ctx: { services, origin } }) =>
       withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMisconfigurationRule(id, rule))),

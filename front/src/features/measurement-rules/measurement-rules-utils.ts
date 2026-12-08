@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import type { DependencyRuleNamePatternKind, MeasurementRuleType, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import type { DependencyRuleNamePatternKind, MeasurementRuleType, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -22,7 +22,7 @@ export interface MeasurementRuleDraft {
   tag: string | null,
   injectorType: string | null,
   check: MisconfigurationCheck,
-  kind: MisconfigurationKind | null,
+  kind: MisconfigurationDefectKind | null,
 }
 
 export const draftOf = (rule: MeasurementRule | null): MeasurementRuleDraft => ({

@@ -156,7 +156,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
   });
 
   describe('the whole fix of a misconfiguration kind', () => {
-    const leversOf = (supportingAssetIds: Array<string>, kind: 'no_hybrid_key_exchange' | 'legacy_protocol' | 'weak_certificate' = 'no_hybrid_key_exchange') =>
+    const leversOf = (supportingAssetIds: Array<string>, kind: 'no_hybrid_key_exchange' | 'legacy_protocol' | 'weak_certificate' | 'handshake_failed' = 'no_hybrid_key_exchange') =>
       scoped().crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, checkName: 'tls-pqc', kind });
 
     it('should give each scenario the tenant\'s lever of fixing every failing asset, and each third party its own, apart', async () => {
@@ -186,6 +186,9 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
         expect.objectContaining({ id: scenario.riskScenarioId, thirdParty: null, affectedAssets: 2, lever: { state: 'not-measured' }, controlName: expect.any(String) }),
       ]);
       expect(await leversOf([crownJewel(1)], 'weak_certificate')).toEqual([
+        expect.objectContaining({ id: scenario.riskScenarioId, lever: { state: 'not-measured' }, controlName: expect.any(String) }),
+      ]);
+      expect(await leversOf([crownJewel(1)], 'handshake_failed')).toEqual([
         expect.objectContaining({ id: scenario.riskScenarioId, lever: { state: 'no-rule' }, controlName: null }),
       ]);
     });

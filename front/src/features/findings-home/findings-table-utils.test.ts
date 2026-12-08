@@ -12,6 +12,8 @@ const source = (overrides: Partial<FindingTableSource>): FindingTableSource => (
   misconfigurationCheck: null,
   misconfigurationKind: null,
   misconfigurationPort: null,
+  misconfigurationCounted: null,
+  misconfigurationLine: null,
   currentState: 'applicable',
   stateOrigin: null,
   dismissalType: null,
@@ -46,6 +48,19 @@ describe('toFindingTableRow', () => {
       kind: 'misconfiguration',
       misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 },
     });
+  });
+
+  it('should keep whether a rule counts the misconfiguration and the line of one the connector does not recognise', () => {
+    const counted = toFindingTableRow(source({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'weak_certificate', misconfigurationCounted: true }));
+    const unrecognised = toFindingTableRow(source({
+      misconfigurationCheck: 'tls-pqc',
+      misconfigurationKind: 'unrecognised_line',
+      misconfigurationCounted: false,
+      misconfigurationLine: 'a.example:443: hybrid key agreement missing',
+    }));
+
+    expect(counted.misconfiguration).toMatchObject({ counted: true, line: null });
+    expect(unrecognised.misconfiguration).toMatchObject({ counted: false, line: 'a.example:443: hybrid key agreement missing' });
   });
 
   it('should carry no misconfiguration on a CVE or a technique finding', () => {

@@ -212,7 +212,8 @@ export const MISCONFIGURATION_CHECK_VALUES = [
 ] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
 
-export const MISCONFIGURATION_KIND_VALUES = [
+/** The defects a check names: the kinds a measurement rule may count against a control, and a check verdict may carry. */
+export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
   'handshake_failed',
   'no_hybrid_key_exchange',
   'legacy_protocol',
@@ -227,6 +228,15 @@ export const MISCONFIGURATION_KIND_VALUES = [
   /** A weakness of an `xtm-one-weakness` finding, named by its `misconfigurationDetail`: the scanner's own words. */
   'xtm_one_weakness',
 ] as const;
+export type MisconfigurationDefectKind = (typeof MISCONFIGURATION_DEFECT_KIND_VALUES)[number];
+
+/**
+ * A line of a check the connector does not recognise, kept as a finding holding its text. It names no
+ * defect, so no rule may count it and it never reaches the engine.
+ */
+export const UNRECOGNISED_LINE_KIND = 'unrecognised_line';
+
+export const MISCONFIGURATION_KIND_VALUES = [...MISCONFIGURATION_DEFECT_KIND_VALUES, UNRECOGNISED_LINE_KIND] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 
 /**

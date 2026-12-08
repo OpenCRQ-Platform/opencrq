@@ -2,9 +2,9 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointAttachmentOrigin, MeasurementRuleType } from './constants';
-import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MisconfigurationCheck, MisconfigurationDefectKind } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
-import { MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_KIND_VALUES } from '../supporting-assets/constants';
+import { MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_DEFECT_KIND_VALUES } from '../supporting-assets/constants';
 import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
 import { tenants } from '../tenants';
@@ -75,7 +75,7 @@ export const measurementRules = pgTable('measurement_rules', {
   injectorType: text('injector_type'),
   /** The source reporting the misconfiguration, a check today. */
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
-  misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
+  misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationDefectKind>(),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
@@ -90,7 +90,7 @@ export const measurementRules = pgTable('measurement_rules', {
   check('measurement_rules_pattern_pair_ck', sql`(${table.namePattern} IS NULL) = (${table.namePatternKind} IS NULL)`),
   check('measurement_rules_pattern_kind_ck', sql`${table.namePatternKind} IN ('glob', 'regex')`),
   check('measurement_rules_misconfiguration_check_ck', sql`${table.misconfigurationCheck} IN (${literals(MISCONFIGURATION_CHECK_VALUES)})`),
-  check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_KIND_VALUES)})`),
+  check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_DEFECT_KIND_VALUES)})`),
   check('measurement_rules_condition_ck', sql`CASE ${table.type}
     WHEN 'openaev_scenario' THEN num_nonnulls(${table.namePattern}, ${table.tag}, ${table.injectorType}) > 0
       AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = 0

@@ -2,6 +2,7 @@
 import { i18n } from '@lingui/core';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { cleanup, screen } from '@testing-library/react';
+import type { MisconfigurationKind } from '@app/module/client';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
@@ -67,13 +68,13 @@ const gainRow = (id: string, mean: number) => ({
   olderThanHeadline: false,
 });
 
-const renderDossier = (answers: Record<string, unknown>) => {
+const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationKind = 'no_hybrid_key_exchange') => {
   const rootRoute = createRootRoute({ component: Outlet });
   const findingRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/$tenantId/{-$organizationId}/findings/$evidenceId',
     component: (): ReactNode => (
-      <MisconfigurationFindingDossier evidenceId={EVIDENCE_ID} tenantId={TENANT_ID} check="tls-pqc" kind="no_hybrid_key_exchange" />
+      <MisconfigurationFindingDossier evidenceId={EVIDENCE_ID} tenantId={TENANT_ID} check="tls-pqc" kind={kind} />
     ),
   });
   const tab = (path: string) => createRoute({ getParentRoute: () => findingRoute, path, component: (): ReactNode => null });
@@ -113,6 +114,24 @@ describe('MisconfigurationFindingDossier', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('No hybrid post-quantum key exchange on Legacy Partner Portal');
     expect(screen.getAllByText('key exchange negotiated X25519 only, X25519MLKEM768 not offered (port 443)').length).toBeGreaterThan(0);
     expect(screen.queryByText(/finding score/i)).toBeNull();
+    expect(screen.queryByText('No effect on the engine')).toBeNull();
+  });
+
+  it('should show the lines of an unrecognised line whole, and say a finding no enabled rule counts has no effect on the engine', async () => {
+    const lines = 'portal.example:443: hybrid key agreement missing\nportal.example:8443: hybrid key agreement missing';
+    renderDossier({
+      'supportingAssets.getEvidenceDetail': {
+        ...FINDING,
+        misconfigurationKind: 'unrecognised_line',
+        misconfigurationPort: null,
+        sources: [{ ...FINDING.sources[0], sourceFindingId: 'oaev-portal:tls-pqc:unrecognised_line:', reason: lines }],
+      },
+      'measurementRules.getMisconfigurationTargets': [],
+    }, 'unrecognised_line');
+
+    expect(await screen.findByText('No effect on the engine')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Unrecognised line on Legacy Partner Portal');
+    expect(screen.getAllByText('portal.example:443: hybrid key agreement missing | portal.example:8443: hybrid key agreement missing').length).toBeGreaterThan(0);
   });
 
   it('should read the state, the asset, what it counts against, the fix gain and the sources, each opening its page', async () => {

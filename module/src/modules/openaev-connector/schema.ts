@@ -3,7 +3,7 @@ import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp
 import type { MisconfigurationKind } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { integrationSettings } from '../integration-settings/schema';
-import { MISCONFIGURATION_KIND_VALUES } from '../supporting-assets/constants';
+import { MISCONFIGURATION_DEFECT_KIND_VALUES } from '../supporting-assets/constants';
 import { supportingAssets } from '../supporting-assets/schema';
 import { tenants } from '../tenants';
 
@@ -184,7 +184,7 @@ export const openaevCheckVerdicts = pgTable('openaev_check_verdicts', {
   check('openaev_check_verdicts_check_name_ck', sql`${table.checkName} IN (${literals(OPENAEV_CHECK_NAMES)})`),
   check('openaev_check_verdicts_verdict_ck', sql`${table.verdict} IN (${literals(CHECK_VERDICTS)})`),
   check('openaev_check_verdicts_source_ck', sql`${table.source} IN (${literals(CHECK_VERDICT_SOURCES)})`),
-  check('openaev_check_verdicts_misconfiguration_kinds_ck', sql`${table.misconfigurationKinds} <@ ARRAY[${literals(MISCONFIGURATION_KIND_VALUES)}]::text[]`),
+  check('openaev_check_verdicts_misconfiguration_kinds_ck', sql`${table.misconfigurationKinds} <@ ARRAY[${literals(MISCONFIGURATION_DEFECT_KIND_VALUES)}]::text[]`),
 ]);
 
 defineSecurityPolicies(openaevCheckVerdicts, tenantIsolationPolicy);
