@@ -796,7 +796,10 @@ export const supportingAssetsRepository = defineRepository({
       // between two identical requests.
       .orderBy(asc(views.supportingAssetSources.firstSeenAt), asc(views.supportingAssetSources.id));
   },
-  /** The same rows without either family block: what a list page's source icon stack reads. */
+  /**
+   * The same rows without either family block: what a list page's source icon stack reads, plus the
+   * OpenAEV tenant and kind of an asset an OpenAEV connector registered, so a row links it in OpenAEV.
+   */
   findSourceSummariesByAssetIds: ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return Promise.resolve([]);
@@ -815,9 +818,15 @@ export const supportingAssetsRepository = defineRepository({
         reportedSubcategoryId: views.supportingAssetSources.reportedSubcategoryId,
         reportedExposure: views.supportingAssetSources.reportedExposure,
         reportedCriticality: views.supportingAssetSources.reportedCriticality,
+        openaevTenantId: views.openaevAssets.openaevTenantId,
+        openaevAssetIsEndpoint: views.openaevAssets.isEndpoint,
       })
       .from(views.supportingAssetSources)
       .leftJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
+      .leftJoin(views.openaevAssets, and(
+        eq(views.openaevAssets.connectorId, views.supportingAssetSources.connectorId),
+        eq(views.openaevAssets.sourceAssetId, views.supportingAssetSources.sourceAssetId),
+      ))
       .where(inArray(views.supportingAssetSources.supportingAssetId, assetIds))
       .orderBy(asc(views.supportingAssetSources.firstSeenAt), asc(views.supportingAssetSources.id));
   },

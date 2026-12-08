@@ -12,9 +12,18 @@ describe('sourceExternalUrl', () => {
       .toBe('https://openaev.example.com/oa-tenant-1/admin/assets/endpoints/asset-1');
   });
 
-  it('builds no OpenAEV link for an asset that is not an endpoint, which has no page there', () => {
-    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com', 'host', { openaevTenantId: 'oa-tenant-1', openaevAssetIsEndpoint: false })).toBeNull();
-    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com', 'host')).toBeNull();
+  it('opens an OpenAEV asset that is not an endpoint (a repository) on the generic asset page, in its tenant', () => {
+    expect(sourceExternalUrl('openaev', 'repo-1', 'https://openaev.example.com', 'source_code', { openaevTenantId: 'oa-tenant-1', openaevAssetIsEndpoint: false }))
+      .toBe('https://openaev.example.com/oa-tenant-1/admin/assets/repo-1');
+  });
+
+  it('opens an OpenAEV asset of unknown kind on the generic asset page, which opens every kind', () => {
+    expect(sourceExternalUrl('openaev', 'asset-1', 'https://openaev.example.com/', 'host'))
+      .toBe('https://openaev.example.com/admin/assets/asset-1');
+  });
+
+  it('builds no OpenAEV link while OpenAEV has no base URL', () => {
+    expect(sourceExternalUrl('openaev', 'repo-1', null, 'source_code', { openaevTenantId: 'oa-tenant-1', openaevAssetIsEndpoint: false })).toBeNull();
   });
 
   it('opens an identity on Defender\'s identity page, keyed by its Entra object id', () => {

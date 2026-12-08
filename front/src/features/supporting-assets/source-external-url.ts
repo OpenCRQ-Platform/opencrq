@@ -11,7 +11,8 @@ export interface OpenaevSourceAsset {
  * Where a reported asset opens in its own connector's UI, given that connector's base URL
  * (`connectors.listConnectors`'s own `url`, resolved per tenant server-side). `null` whenever the
  * connector is not configured on the platform or the source has no known deep link — never a dead
- * link. OpenAEV gives a page to its endpoints only.
+ * link. OpenAEV opens an endpoint on its endpoint page and any other asset kind (a repository, a
+ * package, a web application...) on its generic asset page.
  */
 export const sourceExternalUrl = (
   source: string | null,
@@ -37,9 +38,11 @@ export const sourceExternalUrl = (
         ? `${base}user?sid=${encodeURIComponent(sourceAssetId.slice('sid:'.length))}&tab=overview`
         : `${base}user?aad=${encodeURIComponent(sourceAssetId)}&tab=overview`;
     case 'openaev':
-      return openaev.openaevAssetIsEndpoint === true
-        ? openaevLink(connectorUrl, openaev.openaevTenantId, { kind: 'endpoint', assetId: sourceAssetId })
-        : null;
+      return openaevLink(
+        connectorUrl,
+        openaev.openaevTenantId,
+        openaev.openaevAssetIsEndpoint === true ? { kind: 'endpoint', assetId: sourceAssetId } : { kind: 'asset', assetId: sourceAssetId },
+      );
     default:
       return null;
   }
