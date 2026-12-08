@@ -419,6 +419,10 @@ const FindingListRowSchema = z.object({
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   misconfigurationPort: z.number().int().nullable(),
+  /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
+  misconfigurationCounted: z.boolean().nullable(),
+  /** The check's own line, set on a line the connector does not recognise alone. */
+  misconfigurationLine: z.string().nullable(),
   assetName: z.string().nullable(),
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),

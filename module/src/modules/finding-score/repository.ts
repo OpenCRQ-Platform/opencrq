@@ -17,6 +17,7 @@ import { entryOpenings } from '../entry-openings/schema';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
+import { UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
@@ -1597,6 +1598,23 @@ export const findingScoreRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
+        misconfigurationCounted: sql<boolean | null>`case when ${views.assetEvidence.misconfigurationKind} is null then null else exists (
+          select 1
+          from ${views.measurementRules}
+          where ${views.measurementRules.type} = 'misconfiguration'
+            and ${views.measurementRules.enabled}
+            and ${views.measurementRules.misconfigurationCheck} = ${views.assetEvidence.misconfigurationCheck}
+            and ${views.measurementRules.misconfigurationKind} = ${views.assetEvidence.misconfigurationKind}
+        ) end`,
+        // The line itself is the only wording an unrecognised one has.
+        misconfigurationLine: sql<string | null>`case when ${views.assetEvidence.misconfigurationKind} = ${UNRECOGNISED_LINE_KIND} then (
+          select ${views.assetEvidenceSources.reason}
+          from ${views.assetEvidenceSources}
+          where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
+            and ${views.assetEvidenceSources.reason} is not null
+          order by ${views.assetEvidenceSources.lastSeenAt} desc nulls last
+          limit 1
+        ) end`,
         assetName: views.supportingAssets.name,
         assetDerivedName: views.supportingAssets.derivedName,
         assetCategoryId: views.supportingAssets.categoryId,

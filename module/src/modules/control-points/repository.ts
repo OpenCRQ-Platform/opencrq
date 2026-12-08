@@ -5,7 +5,7 @@ import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-m
 import type { MeasurementRuleType } from './constants';
 import type { RunVerdict } from './control-point-runs';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
-import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
@@ -47,7 +47,7 @@ export interface MeasurementRuleRow extends MeasurementRuleConditions {
   isDefault: boolean,
   /** Set on a `misconfiguration` rule only, both or neither. */
   misconfigurationCheck: MisconfigurationCheck | null,
-  misconfigurationKind: MisconfigurationKind | null,
+  misconfigurationKind: MisconfigurationDefectKind | null,
 }
 
 /**

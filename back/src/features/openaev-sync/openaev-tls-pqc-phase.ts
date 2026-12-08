@@ -219,7 +219,7 @@ const tlsPqcVerdictsOf = (params: {
     }
     const unrecognised = unrecognisedTlsPqcFindingsOf(run, openaevAssetId);
     if (unrecognised.length > 0) {
-      logWarn('A tls-pqc finding has wording this reader does not know, its asset reads skipped', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
+      logWarn('A tls-pqc finding has wording this reader does not know: its asset reads skipped and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
     }
     return [{
       supportingAssetId,

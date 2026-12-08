@@ -3,7 +3,7 @@ import { uuidv7 } from 'uuidv7';
 import type { InferRepository } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
-import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
 import type { MisconfigurationRuleTarget, MisconfigurationTarget } from './misconfiguration-rules';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -37,7 +37,7 @@ export interface MisconfigurationRuleInput {
   capabilityId: string,
   enabled: boolean,
   check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  kind: MisconfigurationDefectKind,
 }
 
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';

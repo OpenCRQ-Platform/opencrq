@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { uuidv7 } from 'uuidv7';
 import type { CheckVerdict, CheckVerdictSource, MisconfigurationKind } from '@app/module';
-import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
+import { TLS_PQC_INJECTOR_TYPE, UNRECOGNISED_LINE_KIND } from '@app/module';
 
 /** The statuses of an inject that has not run to its end. */
 const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']);
@@ -309,17 +309,20 @@ export const tlsPqcDefectKindsOf = (run: TlsPqcInjectRun, openaevAssetId: string
 /** The injector's own "passed" line, the only finding value that is neither a defect nor unknown. */
 const READY_LINE = /post-quantum ready/i;
 
+/** The value of a finding that is not one of the check's defects and not its ready line, null for any other. */
+const unrecognisedValueOf = (finding: OpenaevInjectFinding): string | null => {
+  const value = finding.finding_value?.trim() ?? '';
+  const known = value === '' || READY_LINE.test(value) || parseTlsPqcFindingValue(value, finding.finding_type) !== null;
+  return known ? null : value;
+};
+
 /**
  * The values of the findings a run reported on one asset that are not one of the check's defects
  * and not its ready line: wording this reader does not know, which must never read as passed.
  */
 export const unrecognisedTlsPqcFindingsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Array<string> => run.findings
   .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
-  .flatMap((finding) => {
-    const value = finding.finding_value?.trim() ?? '';
-    const known = value === '' || READY_LINE.test(value) || parseTlsPqcFindingValue(value, finding.finding_type) !== null;
-    return known ? [] : [value];
-  });
+  .flatMap((finding) => unrecognisedValueOf(finding) ?? []);
 
 export interface TlsPqcAssetVerdict {
   verdict: CheckVerdict,
@@ -390,8 +393,9 @@ export interface MisconfigurationEvidenceRow {
 
 /**
  * The misconfiguration rows one run reports on one OpenAEV asset, one per (kind, port): two findings
- * of one kind on one port, such as two legacy protocols, are one defect to fix. A finding whose value
- * names no defect of the check is left out.
+ * of one kind on one port, such as two legacy protocols, are one defect to fix. The findings whose
+ * value this reader does not recognise make one more row, holding their lines; the ready line and an
+ * empty value make none.
  */
 export const buildTlsPqcEvidenceRows = (params: {
   run: TlsPqcInjectRun,
@@ -401,42 +405,52 @@ export const buildTlsPqcEvidenceRows = (params: {
 }): Array<MisconfigurationEvidenceRow> => {
   const { run, openaevAssetId, supportingAssetId, connectorId } = params;
   const rows = new Map<string, MisconfigurationEvidenceRow>();
+  const toRow = (kind: MisconfigurationKind, port: number | null, findingId: string, reason: string): MisconfigurationEvidenceRow => ({
+    id: uuidv7(),
+    supportingAssetId,
+    cveId: null,
+    mitreTechniqueId: null,
+    expectationType: null,
+    misconfigurationCheck: 'tls-pqc',
+    misconfigurationKind: kind,
+    misconfigurationPort: port,
+    isExposed: true,
+    securityPlatformType: null,
+    evaluatedAt: run.finishedAt,
+    sourceScenarioId: null,
+    sourceScenarioName: null,
+    sourceSimulationId: run.simulationId,
+    sourceInjectId: run.injectId,
+    connectorId,
+    // OpenAEV keeps one finding per value and asset across injects: two legacy protocols on one
+    // port are two of its findings, one defect here.
+    sourceFindingId: `${openaevAssetId}:tls-pqc:${kind}:${port ?? ''}`,
+    externalReference: findingId,
+    scope: tlsPqcScope(openaevAssetId),
+    reason,
+  });
+  const unrecognised: Array<{ findingId: string, value: string }> = [];
   for (const finding of run.findings) {
     if (!finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId)) {
       continue;
     }
     const defect = parseTlsPqcFindingValue(finding.finding_value, finding.finding_type);
     if (defect === null) {
+      const value = unrecognisedValueOf(finding);
+      if (value !== null) {
+        unrecognised.push({ findingId: finding.finding_id, value });
+      }
       continue;
     }
     const key = `${defect.kind}:${defect.port ?? ''}`;
-    if (rows.has(key)) {
-      continue;
+    if (!rows.has(key)) {
+      rows.set(key, toRow(defect.kind, defect.port, finding.finding_id, defect.line));
     }
-    rows.set(key, {
-      id: uuidv7(),
-      supportingAssetId,
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      misconfigurationCheck: 'tls-pqc',
-      misconfigurationKind: defect.kind,
-      misconfigurationPort: defect.port,
-      isExposed: true,
-      securityPlatformType: null,
-      evaluatedAt: run.finishedAt,
-      sourceScenarioId: null,
-      sourceScenarioName: null,
-      sourceSimulationId: run.simulationId,
-      sourceInjectId: run.injectId,
-      connectorId,
-      // OpenAEV keeps one finding per value and asset across injects: two legacy protocols on one
-      // port are two of its findings, one defect here.
-      sourceFindingId: `${openaevAssetId}:tls-pqc:${key}`,
-      externalReference: finding.finding_id,
-      scope: tlsPqcScope(openaevAssetId),
-      reason: defect.line,
-    });
   }
-  return [...rows.values()];
+  const [first] = unrecognised;
+  if (first === undefined) {
+    return [...rows.values()];
+  }
+  const lines = [...new Set(unrecognised.map(({ value }) => value))].sort();
+  return [...rows.values(), toRow(UNRECOGNISED_LINE_KIND, null, first.findingId, lines.join('\n'))];
 };

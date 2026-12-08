@@ -3705,7 +3705,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           }
         },
@@ -3747,7 +3748,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           }
         },
@@ -3826,7 +3828,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           }
         },
@@ -6042,7 +6045,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           }
         },
@@ -6544,7 +6548,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           },
           "page": {
@@ -6625,7 +6630,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           },
           "page": {
@@ -7869,7 +7875,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           }
         },
@@ -7906,7 +7913,8 @@
               "ca_on_p256",
               "key_below_transition_floor",
               "weak_certificate",
-              "not_checked"
+              "not_checked",
+              "unrecognised_line"
             ]
           },
           "limit": {

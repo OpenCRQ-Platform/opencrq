@@ -1,4 +1,4 @@
-import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MisconfigurationCheck, MisconfigurationDefectKind } from '../supporting-assets/constants';
 import { MEASURED_CONTROLS, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/measured-coverage';
 import { NUCLEI_INJECTOR_TYPE, SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID } from '../controls/capability/scan-reading';
 
@@ -34,13 +34,13 @@ export const DEFAULT_SCAN_MEASUREMENT_RULE = {
 } as const;
 
 /**
- * The misconfiguration rules every tenant starts with. A failed handshake has none: the check could
- * not see the key exchange, so it reads as untested.
+ * The misconfiguration rules every tenant starts with. A failed handshake and a port not checked have
+ * none: the check could not see the key exchange, so they read as untested.
  */
 export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   readonly name: string,
   readonly check: MisconfigurationCheck,
-  readonly kind: MisconfigurationKind,
+  readonly kind: MisconfigurationDefectKind,
   readonly capabilityExternalId: string,
 }> = [
   { name: 'tls-pqc: no hybrid key exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC' },
@@ -48,6 +48,7 @@ export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   { name: 'tls-pqc: no TLS 1.3', check: 'tls-pqc', kind: 'no_tls13', capabilityExternalId: 'DIT' },
   { name: 'tls-pqc: certificate authority on P-256', check: 'tls-pqc', kind: 'ca_on_p256', capabilityExternalId: 'PKI' },
   { name: 'tls-pqc: key below the transition floor', check: 'tls-pqc', kind: 'key_below_transition_floor', capabilityExternalId: 'PKI' },
+  { name: 'tls-pqc: weak certificate', check: 'tls-pqc', kind: 'weak_certificate', capabilityExternalId: 'PKI' },
 ];
 
 /**
