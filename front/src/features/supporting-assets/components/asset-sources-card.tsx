@@ -7,6 +7,7 @@ import type { FunctionComponent } from 'react';
 import type { OpenaevSourceAsset } from '../source-external-url';
 import { InfoTooltip, MetricInfo } from '../../../components/shared';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
+import { ProductMark } from '../../xtm/xtm-counterparts';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetExposureLabel } from '../../../utils';
 import { sourceExternalUrl } from '../source-external-url';
@@ -55,7 +56,12 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
       style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}
     >
       <span className="flex min-w-0 items-center gap-2">
-        {icon !== null && <img src={icon} alt="" className="h-5 w-5 shrink-0 rounded-full object-contain" />}
+        {/* Every row keeps a 20 px logo slot, so the names line up whatever the source. */}
+        {pushedByXtmOne
+          ? <ProductMark product="xtmone" size={20} />
+          : (icon !== null
+            ? <img src={icon} alt="" className="h-5 w-5 shrink-0 rounded-full object-contain" />
+            : <span aria-hidden data-testid="asset-source-logo-slot" className="h-5 w-5 shrink-0" />)}
         <span className="truncate font-medium">{name}</span>
         <InfoTooltip label={t`About this source`}>
           {isManual
