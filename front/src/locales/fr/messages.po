@@ -6639,6 +6639,9 @@ msgstr "Corrigez le motif de nom pour voir les actifs correspondants."
 msgid "Fix the name pattern to see the matching scenarios."
 msgstr "Corrigez le motif de nom pour voir les scénarios correspondants."
 
+msgid "Fix what the line reports"
+msgstr "Corriger ce que signale la ligne"
+
 msgid "Fix your failing assets"
 msgstr "Corriger vos actifs en échec"
 
@@ -9152,6 +9155,9 @@ msgstr "Aucun contrôle Drata de votre compte n'est rattaché à ce contrôle."
 
 msgid "No due date"
 msgstr "Sans échéance"
+
+msgid "No effect on the engine"
+msgstr "Aucun effet sur le moteur"
 
 msgid "No effectiveness recorded over this period."
 msgstr "Aucune efficacité enregistrée sur cette période."
@@ -16012,6 +16018,9 @@ msgstr "Non lus"
 
 msgid "Unreadable answer"
 msgstr "Réponse illisible"
+
+msgid "Unrecognised line"
+msgstr "Ligne non reconnue"
 
 msgid "Unresolved"
 msgstr "Non résolu"

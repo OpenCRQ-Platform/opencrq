@@ -6639,6 +6639,9 @@ msgstr "Fix the name pattern to see the matching assets."
 msgid "Fix the name pattern to see the matching scenarios."
 msgstr "Fix the name pattern to see the matching scenarios."
 
+msgid "Fix what the line reports"
+msgstr "Fix what the line reports"
+
 msgid "Fix your failing assets"
 msgstr "Fix your failing assets"
 
@@ -9152,6 +9155,9 @@ msgstr "No Drata control of your account is mapped to this control."
 
 msgid "No due date"
 msgstr "No due date"
+
+msgid "No effect on the engine"
+msgstr "No effect on the engine"
 
 msgid "No effectiveness recorded over this period."
 msgstr "No effectiveness recorded over this period."
@@ -16012,6 +16018,9 @@ msgstr "Unread"
 
 msgid "Unreadable answer"
 msgstr "Unreadable answer"
+
+msgid "Unrecognised line"
+msgstr "Unrecognised line"
 
 msgid "Unresolved"
 msgstr "Unresolved"

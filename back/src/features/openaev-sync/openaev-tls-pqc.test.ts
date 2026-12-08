@@ -8,6 +8,7 @@ import {
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
   parseTlsPqcFindingValue,
+  tlsPqcDefectKindsOf,
   tlsPqcRunTestedAsset,
   tlsPqcVerdictOf,
   toTlsPqcInjectRun,
@@ -294,11 +295,46 @@ describe('buildTlsPqcEvidenceRows', () => {
     expect(rows[0].reason).toBe('api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption');
   });
 
-  it('leaves out the findings of another asset and those naming no defect of the check', () => {
+  it('leaves out the findings of another asset, the ready line and an empty value', () => {
     expect(build([
       finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-b']),
-      finding('CVE-2024-1234 [open]', ['asset-a']),
+      finding('example.com:443: X25519MLKEM768 negotiated [post-quantum ready]', ['asset-a']),
+      finding('  ', ['asset-a']),
     ])).toEqual([]);
+  });
+
+  it('keeps the lines it does not recognise as one row of the asset holding them, beside its defects', () => {
+    const rows = build([
+      finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-2'),
+      finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'd-1'),
+      finding('CVE-2024-1234 [open]', ['asset-a'], 'u-1'),
+      finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-3'),
+    ]);
+
+    expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort, row.externalReference])).toEqual([
+      ['no_tls13', 443, 'd-1'],
+      ['unrecognised_line', null, 'u-1'],
+    ]);
+    expect(rows[1].sourceFindingId).toBe('asset-a:tls-pqc:unrecognised_line:');
+    expect(rows[1].reason).toBe('CVE-2024-1234 [open]\nexample.com:443: hybrid key agreement missing');
+  });
+
+  it('names the unrecognised row after the finding of its smallest line, whatever order the run lists them in', () => {
+    const findings = [
+      finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-2'),
+      finding('CVE-2024-1234 [open]', ['asset-a'], 'u-9'),
+      finding('CVE-2024-1234 [open]', ['asset-a'], 'u-1'),
+    ];
+    const references = [findings, findings.toReversed()].map((listed) => build(listed).map((row) => row.externalReference));
+
+    expect(references).toEqual([['u-1'], ['u-1']]);
+  });
+
+  it('never counts an unrecognised line among the defects a verdict reads', () => {
+    const unknown = run({ findings: [finding('example.com:443: hybrid key agreement missing', ['asset-a'])] });
+
+    expect(tlsPqcDefectKindsOf(unknown, 'asset-a')).toEqual([]);
+    expect(tlsPqcVerdictOf(unknown, 'asset-a', [], new Set<MisconfigurationKind>(['unrecognised_line']))).toEqual({ verdict: 'skipped', source: 'deduction' });
   });
 });
 

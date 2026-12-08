@@ -6,14 +6,16 @@ import {
   ControlPointNotFoundError,
   MeasurementRuleNotFoundError,
   MeasurementRuleRefusedError,
+  measurementRules,
   openaevCheckVerdicts,
   openaevControlPoints,
+  seedDefaultMeasurementRules,
 } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import type { FakeScenario } from '../../helpers/fake-openaev-scenarios';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -239,7 +241,7 @@ describe('OpenAEV control points', () => {
     expect(await defaultRule()).toBeDefined();
   });
 
-  it('gives a new tenant the enabled default misconfiguration rules, a failed handshake counting against nothing', async () => {
+  it('gives a new tenant the enabled default misconfiguration rules, a failed handshake and a port not checked counting against nothing', async () => {
     const rules = (await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'misconfiguration');
     expect(rules.map(({ misconfigurationKind, capabilityExternalId, enabled, isDefault }) => ({ misconfigurationKind, capabilityExternalId, enabled, isDefault }))
       .sort((one, other) => one.misconfigurationKind!.localeCompare(other.misconfigurationKind!))).toEqual([
@@ -248,8 +250,23 @@ describe('OpenAEV control points', () => {
       { misconfigurationKind: 'legacy_protocol', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
       { misconfigurationKind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC', enabled: true, isDefault: true },
       { misconfigurationKind: 'no_tls13', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
+      { misconfigurationKind: 'weak_certificate', capabilityExternalId: 'PKI', enabled: true, isDefault: true },
     ]);
-    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toHaveLength(5);
+    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).toHaveLength(6);
+  });
+
+  it('gives a tenant created before the weak certificate rule that rule at the next boot, and leaves it disabled once its tenant disabled it', async () => {
+    const weakCertificateRule = and(eq(measurementRules.misconfigurationKind, 'weak_certificate'), eq(measurementRules.isDefault, true));
+    await db.delete(measurementRules).where(weakCertificateRule);
+
+    await seedDefaultMeasurementRules(db);
+    const rule = (await admin().controlPoints.listMeasurementRules()).find((candidate) => candidate.isDefault && candidate.misconfigurationKind === 'weak_certificate');
+    expect(rule).toMatchObject({ capabilityExternalId: 'PKI', enabled: true });
+
+    await admin().controlPoints.setMeasurementRuleEnabled(rule!.id, false);
+    await seedDefaultMeasurementRules(db);
+    expect((await admin().controlPoints.listMeasurementRules()).find((candidate) => candidate.id === rule!.id)).toMatchObject({ enabled: false });
+    expect(await admin().controlPoints.listMisconfigurationRuleTargets()).not.toContainEqual(expect.objectContaining({ kind: 'weak_certificate' }));
   });
 
   it('passes an asset with no hybrid key exchange from the next sync once its rule is disabled, and fails it again once enabled', async () => {
@@ -288,7 +305,7 @@ describe('OpenAEV control points', () => {
 
     expect(await other.getControlPointsOfCapability(layerId)).toEqual([]);
     const otherRules = await other.listMeasurementRules();
-    expect(otherRules).toHaveLength(7);
+    expect(otherRules).toHaveLength(8);
     expect(otherRules.every((rule) => rule.isDefault)).toBe(true);
     expect(otherRules.map((rule) => rule.id)).not.toContain((await defaultRule()).id);
     expect(await other.listLiveControlPointScenarios({ connectorId, openaevTenantId: 'oaev-tenant' })).toEqual([]);
@@ -404,13 +421,16 @@ describe('OpenAEV control points', () => {
       }]);
       expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'legacy_protocol' })))
         .toEqual([expect.objectContaining({ capability: expect.objectContaining({ externalId: 'DIT' }), control: null, measured: false })]);
-      expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).map(({ ruleName, measured }) => ({ ruleName, measured })))
-        .toEqual([{ ruleName: 'Weak certificates on the post-quantum layer', measured: true }, { ruleName: 'Weak certificates', measured: false }]);
+      const [measured, ...others] = (await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' }))
+        .map(({ ruleName, measured: isMeasured }) => ({ ruleName, measured: isMeasured }));
+      expect(measured).toEqual({ ruleName: 'Weak certificates on the post-quantum layer', measured: true });
+      expect(others).toHaveLength(2);
+      expect(others).toEqual(expect.arrayContaining([{ ruleName: 'Weak certificates', measured: false }, { ruleName: 'tls-pqc: weak certificate', measured: false }]));
       expect(await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'handshake_failed' })).toEqual([]);
 
       await admin().controlPoints.setMeasurementRuleEnabled(weakRuleId, false);
-      expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).map(({ ruleName }) => ruleName))
-        .toEqual(['Weak certificates']);
+      expect((await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).map(({ ruleName }) => ruleName).sort())
+        .toEqual(['Weak certificates', 'tls-pqc: weak certificate'].sort());
     });
 
     it('detaches what a disabled rule attached and keeps what a person attached, then attaches it again once enabled', async () => {
@@ -440,7 +460,7 @@ describe('OpenAEV control points', () => {
       expect(await other.previewMisconfigurationRule({ check: 'tls-pqc', kind: 'no_hybrid_key_exchange' }, 50)).toEqual({ total: 0, findings: [] });
       expect((await other.getMeasurementRuleOptions()).tags).toEqual([]);
       await admin().controlPoints.createMisconfigurationRule({ name: 'Weak certificates', capabilityId: layerId, enabled: true, check: 'tls-pqc', kind: 'weak_certificate' });
-      expect(await other.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).toEqual([]);
+      expect((await other.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'weak_certificate' })).map(({ ruleName }) => ruleName)).toEqual(['tls-pqc: weak certificate']);
       await expect(other.setMeasurementRuleEnabled((await defaultRule()).id, false)).rejects.toThrow(MeasurementRuleNotFoundError);
       expect((await defaultRule()).enabled).toBe(true);
     });

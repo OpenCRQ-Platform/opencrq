@@ -12,6 +12,10 @@ export interface FindingMisconfiguration {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
   port: number | null,
+  /** Whether an enabled rule counts the kind against a control: otherwise the finding has no effect on the engine. */
+  counted: boolean,
+  /** The check's own line, set on a line the connector does not recognise alone. */
+  line: string | null,
 }
 
 export interface FindingTableRow {
@@ -49,6 +53,8 @@ export interface FindingTableSource {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationPort: number | null,
+  misconfigurationCounted: boolean | null,
+  misconfigurationLine: string | null,
   currentState: EvidenceState,
   stateOrigin: EvidenceHistoryOrigin | null,
   dismissalType: DismissalType | null,
@@ -105,7 +111,13 @@ export const resolveFindingKind = (cveId: string | null, expectationType: Expect
 const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguration | null =>
   (finding.misconfigurationCheck === null || finding.misconfigurationKind === null
     ? null
-    : { check: finding.misconfigurationCheck, kind: finding.misconfigurationKind, port: finding.misconfigurationPort });
+    : {
+      check: finding.misconfigurationCheck,
+      kind: finding.misconfigurationKind,
+      port: finding.misconfigurationPort,
+      counted: finding.misconfigurationCounted ?? false,
+      line: finding.misconfigurationLine,
+    });
 
 export const toFindingTableRow = (finding: FindingTableSource, now: Date = new Date()): FindingTableRow => ({
   id: finding.evidenceId,
