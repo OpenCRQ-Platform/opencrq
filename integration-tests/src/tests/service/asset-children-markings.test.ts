@@ -425,6 +425,38 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
   });
 
+  describe('the endpoints of a supplier', () => {
+    let supplierId: string;
+
+    beforeEach(async () => {
+      supplierId = uuidv7();
+      const scoped = services.withOrigin(admin).suppliers;
+      await scoped.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+      await scoped.setSupplierEndpoints(supplierId, [open, red]);
+    });
+
+    const endpointIds = async (origin: EventOrigin) =>
+      (await services.withOrigin(origin).suppliers.getSupplierEndpoints(supplierId)).map((endpoint) => endpoint.id);
+
+    it('should list the endpoints of a supplier without the hidden one, and count it', async () => {
+      const read = async (origin: EventOrigin) => ({
+        listed: await endpointIds(origin),
+        counted: (await services.withOrigin(origin).suppliers.getSuppliers())[0].endpointCount,
+        hidden: (await services.withOrigin(origin).suppliers.getSupplier(supplierId))!.hiddenEndpointCount,
+      });
+      const { cleared, uncleared } = await asBoth(read);
+
+      expect(cleared).toEqual({ listed: [open, red], counted: 2, hidden: 0 });
+      expect(uncleared).toEqual({ listed: [open], counted: 2, hidden: 1 });
+    });
+
+    it('should keep the hidden endpoint through a member\'s save of the ones it lists', async () => {
+      await services.withOrigin(member).suppliers.setSupplierEndpoints(supplierId, [openToo]);
+
+      expect(await endpointIds(admin)).toEqual([openToo, red]);
+    });
+  });
+
   describe('the counts and the computed figures, which count a hidden asset', () => {
     const same = <T>(both: { cleared: T, uncleared: T }) => expect(both.uncleared).toEqual(both.cleared);
 

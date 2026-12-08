@@ -93,8 +93,11 @@ export const suppliersService = defineService(
       return null;
     }
     const stixId = row.openctiOrganizationStixId;
-    const organizationNames = await repo.findMirrorOrganizationNames(tenantId, stixId === null ? [] : [stixId]);
-    return { ...row, organizationName: stixId === null ? null : organizationNames.get(stixId) ?? null };
+    const [organizationNames, hiddenEndpointCount] = await Promise.all([
+      repo.findMirrorOrganizationNames(tenantId, stixId === null ? [] : [stixId]),
+      repo.countHiddenEndpointsOfSupplier(id),
+    ]);
+    return { ...row, organizationName: stixId === null ? null : organizationNames.get(stixId) ?? null, hiddenEndpointCount };
   },
 
   /** Each endpoint with the primary assets whose data it transmits or stores. */

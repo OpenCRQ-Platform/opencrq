@@ -907,6 +907,9 @@ msgstr "{hidden, plural, one {# more control} other {# more controls}}"
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 
+msgid "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
+msgstr "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
+
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, assigned to {other}, which gives it {band}."
 
@@ -1549,6 +1552,9 @@ msgstr "{total, plural, one {# asset · sorted with the linked first} other {# a
 
 msgid "{total, plural, one {# asset} other {# assets}}"
 msgstr "{total, plural, one {# asset} other {# assets}}"
+
+msgid "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
 
 msgid "{total, plural, one {# event} other {# events}}"
 msgstr "{total, plural, one {# event} other {# events}}"
@@ -16131,6 +16137,9 @@ msgstr "You're all caught up! No unread notifications."
 
 msgid "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
 msgstr "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
+
+msgid "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
+msgstr "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
 
 msgid "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."
 msgstr "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."

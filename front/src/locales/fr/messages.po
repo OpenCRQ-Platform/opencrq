@@ -907,6 +907,9 @@ msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# autre secteur} other {# autres secteurs}}"
 
+msgid "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
+msgstr "{hiddenCount, plural, one {L'endpoint masqué par votre habilitation reste tel quel.} other {Les # endpoints masqués par votre habilitation restent tels quels.}}"
+
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, attribué à {other}, qui lui donne {band}."
 
@@ -1549,6 +1552,9 @@ msgstr "{total, plural, one {# actif · les liés en premier} other {# actifs ·
 
 msgid "{total, plural, one {# asset} other {# assets}}"
 msgstr "{total, plural, one {# actif} other {# actifs}}"
+
+msgid "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{total, plural, one {# endpoint} other {# endpoints}}, dont {hidden, plural, one {# masqué par votre habilitation} other {# masqués par votre habilitation}}"
 
 msgid "{total, plural, one {# event} other {# events}}"
 msgstr "{total, plural, one {# événement} other {# événements}}"
@@ -16131,6 +16137,9 @@ msgstr "Vous êtes à jour ! Aucune notification non lue."
 
 msgid "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
 msgstr "Vos actifs et leurs vulnérabilités indiquent à OpenCRQ par où un attaquant peut entrer chez vous."
+
+msgid "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
+msgstr "Votre habilitation masque tous les endpoints de ce fournisseur. Choisissez-en d'autres parmi les actifs synchronisés depuis OpenAEV."
 
 msgid "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."
 msgstr "Votre posture de conformité : référentiels de sécurité, leurs exigences et la maturité des contrôles, comme preuve pour les évaluations de capacités."
