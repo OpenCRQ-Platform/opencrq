@@ -51,3 +51,6 @@ export const misconfigurationLabel = (kind: MisconfigurationKind, port: number |
 
 /** Said of a misconfiguration no enabled rule counts against a control, which the engine therefore never reads. */
 export const noEngineEffectLabel = (): string => t`No effect on the engine`;
+
+/** The lines a check reported that the connector does not recognise, which are the finding's only wording, on one line. */
+export const unrecognisedLinesText = (lines: string): string => lines.replaceAll('\n', ' | ');

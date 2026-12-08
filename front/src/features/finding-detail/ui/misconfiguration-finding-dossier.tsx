@@ -1,7 +1,8 @@
-import { Button, HeroStat, Icon, Text } from '@filigran/design-system';
+import { Button, Chip, HeroStat, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import { UNRECOGNISED_LINE_KIND } from '@app/module/client';
 import { Link, linkOptions, Outlet, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
@@ -18,7 +19,7 @@ import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
 import { fixGainTotalOf, rerunLinkOf, testLinksOf, testReadingOf } from '../misconfiguration-reading-utils';
-import { MISCONFIGURATION_FLAW_KIND, misconfigurationKindLabel } from '../misconfiguration-vocabulary';
+import { MISCONFIGURATION_FLAW_KIND, misconfigurationKindLabel, noEngineEffectLabel, unrecognisedLinesText } from '../misconfiguration-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 
@@ -100,7 +101,9 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   // Sources come back oldest-first, so the one shown does not change between two identical requests.
   const primarySource = finding.sources.at(0) ?? null;
   const rerunLink = rerunLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null));
-  const reading = primarySource?.reason ? testReadingOf(primarySource.reason) : null;
+  // An unrecognised line keeps its endpoint: it carries no port the page could name apart.
+  const reading = primarySource?.reason ? (kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(primarySource.reason) : testReadingOf(primarySource.reason)) : null;
+  const counted = targets === undefined ? null : targets.length > 0;
   const port = finding.misconfigurationPort;
   const subtitle = reading === null || reading === '' ? null : (port === null ? reading : t`${reading} (port ${port})`);
   const misconfiguration = misconfigurationKindLabel(kind);
@@ -133,12 +136,17 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
             <AssetName name={finding.assetName} derivedName={finding.assetDerivedName} />
           </Trans>
         )}
-        subtitle={subtitle === null ? undefined : (
-          <TooltipHintProvider>
-            <TooltipHint hint={subtitle}>
-              <Text as="span" variant="content-base" className="truncate text-default-secondary">{subtitle}</Text>
-            </TooltipHint>
-          </TooltipHintProvider>
+        subtitle={subtitle === null && counted !== false ? undefined : (
+          <span className="flex min-w-0 items-center gap-2">
+            {subtitle !== null && (
+              <TooltipHintProvider>
+                <TooltipHint hint={subtitle}>
+                  <Text as="span" variant="content-base" className="truncate text-default-secondary">{subtitle}</Text>
+                </TooltipHint>
+              </TooltipHintProvider>
+            )}
+            {counted === false && <Chip label={noEngineEffectLabel()} className="shrink-0" />}
+          </span>
         )}
         actions={(
           <div className="flex items-center gap-2">

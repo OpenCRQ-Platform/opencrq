@@ -6,7 +6,7 @@ import type { FindingKind, FindingMisconfiguration, FindingTableRow } from '../f
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
-import { EvidenceStateChip, misconfigurationLabel, noEngineEffectLabel } from '../../finding-detail';
+import { EvidenceStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -21,9 +21,8 @@ const findingKindLabel = (kind: FindingKind): string => {
   }
 };
 
-/** A line the connector does not recognise has no wording of its own but the line itself. */
 const misconfigurationDetail = ({ kind, port, line }: FindingMisconfiguration): string =>
-  (line === null ? misconfigurationLabel(kind, port) : line.replaceAll('\n', ' | '));
+  (line === null ? misconfigurationLabel(kind, port) : unrecognisedLinesText(line));
 
 interface FindingsTableColumnsOptions {
   /** The state column only earns its width when the filter lets a dismissed finding through, whose chip names what dismissed it. */
