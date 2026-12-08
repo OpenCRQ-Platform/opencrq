@@ -397,6 +397,8 @@ export interface MisconfigurationEvidenceRow {
  * value this reader does not recognise make one more row, holding their lines; the ready line and an
  * empty value make none.
  */
+const byCodeUnits = (a: string, b: string): number => Number(a > b) - Number(a < b);
+
 export const buildTlsPqcEvidenceRows = (params: {
   run: TlsPqcInjectRun,
   openaevAssetId: string,
@@ -447,7 +449,8 @@ export const buildTlsPqcEvidenceRows = (params: {
       rows.set(key, toRow(defect.kind, defect.port, finding.finding_id, defect.line));
     }
   }
-  const [first] = unrecognised;
+  // OpenAEV lists findings in no stable order: the smallest line names the row, so identical lines keep one reference.
+  const [first] = unrecognised.toSorted((a, b) => byCodeUnits(a.value, b.value) || byCodeUnits(a.findingId, b.findingId));
   if (first === undefined) {
     return [...rows.values()];
   }

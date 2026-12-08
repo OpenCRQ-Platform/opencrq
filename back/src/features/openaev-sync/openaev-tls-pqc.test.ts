@@ -313,10 +313,21 @@ describe('buildTlsPqcEvidenceRows', () => {
 
     expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort, row.externalReference])).toEqual([
       ['no_tls13', 443, 'd-1'],
-      ['unrecognised_line', null, 'u-2'],
+      ['unrecognised_line', null, 'u-1'],
     ]);
     expect(rows[1].sourceFindingId).toBe('asset-a:tls-pqc:unrecognised_line:');
     expect(rows[1].reason).toBe('CVE-2024-1234 [open]\nexample.com:443: hybrid key agreement missing');
+  });
+
+  it('names the unrecognised row after the finding of its smallest line, whatever order the run lists them in', () => {
+    const findings = [
+      finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-2'),
+      finding('CVE-2024-1234 [open]', ['asset-a'], 'u-9'),
+      finding('CVE-2024-1234 [open]', ['asset-a'], 'u-1'),
+    ];
+    const references = [findings, findings.toReversed()].map((listed) => build(listed).map((row) => row.externalReference));
+
+    expect(references).toEqual([['u-1'], ['u-1']]);
   });
 
   it('never counts an unrecognised line among the defects a verdict reads', () => {
