@@ -16,13 +16,20 @@ describe('XTM One asset push', () => {
   let openaevOrigin: EventOrigin;
   let openaevConnectorId: string;
 
+  /**
+   * The network card both sides know a host by. The matcher never merges on a bare hostname (tier 3
+   * needs a platform and an address overlap, and XTM One sends no platform), so the host carries the
+   * MAC an OpenAEV agent and XTM One both report: the realistic join, and the one the veto guards.
+   */
+  const macOf = (hostname: string) => `02:00:00:00:00:${hostname.slice(4, 6)}`;
+
   const openaevHost = (sourceAssetId: string, hostname: string, extra: Record<string, string> = {}): ConnectorAssetInput => ({
     sourceAssetId,
     categoryId: 'host',
     connectorId: openaevConnectorId,
     source: 'openaev',
     name: hostname,
-    properties: { family: 'machine', hostname, ...extra },
+    properties: { family: 'machine', hostname, macAddresses: [macOf(hostname)], ...extra },
   });
 
   const pushedHost = (sourceAssetId: string, hostname: string, extra: PushedAssetInput['properties'] = {}): PushedAssetInput => ({
@@ -30,7 +37,7 @@ describe('XTM One asset push', () => {
     categoryId: 'host',
     name: hostname,
     criticality: 'high',
-    properties: { hostname, ...extra },
+    properties: { hostname, macAddresses: [macOf(hostname)], ...extra },
   });
 
   const push = (assets: Array<PushedAssetInput>) => services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets(assets);
@@ -115,16 +122,19 @@ describe('XTM One asset push', () => {
     expect(await originsOf(openaevAssetId)).toEqual(['connector']);
   });
 
-  it('never lets an XTM One value override a person or a connector, and counts it as a source', async () => {
+  it('counts an XTM One criticality like a connector\'s: the most severe band of the sources wins', async () => {
     const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
       { ...openaevHost('oaev-1', 'srv-01.corp.example'), criticality: 'low' },
     ]);
     const assetId = ids.get('oaev-1')!;
 
-    await push([pushedHost('xtm-1', 'srv-01.corp.example')]);
+    const [item] = await push([pushedHost('xtm-1', 'srv-01.corp.example')]);
+    expect(item.supportingAssetId).toBe(assetId);
 
-    // OpenAEV outranks XTM One: its stated criticality stays the asset's.
+    // opencrq #669: XTM One's stated band counts like a connector's, so OpenAEV's `low` and XTM One's
+    // `high` resolve to `high`; only a person's manual value outranks the sources.
     const [row] = await db.select({ criticality: supportingAssets.criticality }).from(supportingAssets).where(eq(supportingAssets.id, assetId));
-    expect(row.criticality).toBe('low');
+    expect(row.criticality).toBe('high');
+    expect(await originsOf(assetId)).toEqual(['connector', 'xtm_one']);
   });
 });

@@ -13,8 +13,8 @@ import { sourceExternalUrl } from '../source-external-url';
 
 interface AssetSourceEntry extends OpenaevSourceAsset {
   connectorId: string | null,
-  /** `user` for the observation a person typed by hand, which reports no machine and links nowhere. */
-  origin: 'connector' | 'user',
+  /** `user` for the observation a person typed by hand, which reports no machine and links nowhere; `xtm_one` for an XTM One push. */
+  origin: 'connector' | 'user' | 'xtm_one',
   source: string | null,
   sourceAssetId: string,
   firstSeenAt: Date | string | null,
@@ -34,9 +34,11 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
   const isManual = entry.origin === 'user';
   // A hand-typed observation has no connector to name, and `source` is null for it exactly as it is
   // for an observation whose connector was deleted — hence the origin, not the missing source.
-  const name = isManual ? t`Set by hand` : (entry.source === null ? t`Unknown source` : (getConnectorNameBySource(entry.source) ?? entry.source));
+  // An XTM One push names no connector of the tenant either: its origin names it.
+  const pushedByXtmOne = entry.origin === 'xtm_one';
+  const name = isManual ? t`Set by hand` : (pushedByXtmOne ? 'XTM One' : (entry.source === null ? t`Unknown source` : (getConnectorNameBySource(entry.source) ?? entry.source)));
   const icon = entry.source === null ? null : getConnectorIconBySource(entry.source);
-  const externalUrl = isManual ? null : sourceExternalUrl(entry.source, entry.sourceAssetId, connectorUrl, entry.reportedCategoryId, entry);
+  const externalUrl = isManual || pushedByXtmOne ? null : sourceExternalUrl(entry.source, entry.sourceAssetId, connectorUrl, entry.reportedCategoryId, entry);
   const firstSeen = entry.firstSeenAt === null ? t`Unknown` : formatDate(entry.firstSeenAt);
   const lastSeen = entry.lastSeenAt === null ? t`Unknown` : formatDate(entry.lastSeenAt);
   const reported = [
