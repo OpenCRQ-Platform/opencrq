@@ -5,7 +5,9 @@ import type { PeriodWindowId } from '../../../../components/shared';
 import { DEFAULT_PERIOD_WINDOW, periodWindowDays } from '../../../../components/shared';
 import { useTRPC } from '../../../../lib';
 import { formatDateTime } from '../../../../utils';
+import { isRansomwareEngineRun } from '../../ransomware-engine-utils';
 import { useScenarioControlRows } from '../../use-scenario-control-rows';
+import { CrqEntryTechniqueCard } from '../crq-entry-technique-card';
 import { ScenarioConfigurationAccordion } from '../scenario-configuration-accordion';
 import { useMissingDataItems } from '../use-missing-data-items';
 import { AleDecompositionCard } from './ale-decomposition-card';
@@ -71,6 +73,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
       />
       {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
       {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}
+      {!noMappedAsset && currentRun && isRansomwareEngineRun(currentRun) && <CrqEntryTechniqueCard runId={currentRun.id} />}
       <DescriptionCard
         description={riskScenario.description}
         primaryAssets={riskScenario.primaryAssets}

@@ -95,3 +95,61 @@ export const pertBelow = (min: number, likely: number, max: number, value: numbe
   const { alpha, beta } = pertShape(min, likely, max);
   return regularizedIncompleteBeta(alpha, beta, (value - min) / (max - min));
 };
+
+const ACKLAM_A = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+const ACKLAM_B = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+const ACKLAM_C = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+const ACKLAM_D = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+const ACKLAM_TAIL = 0.02425;
+/** Past this the erf series loses digits to cancellation, and the rational form alone is already accurate in the tail. */
+const REFINEMENT_LIMIT = 3.5;
+
+/** The `z` with `P(Z < z) = 0.95` for a standard normal, to the digits of a double. */
+const Z_95 = 1.6448536269514722;
+
+const erfSeries = (x: number): number => {
+  let term = x;
+  let sum = x;
+  for (let n = 1; n < 80; n += 1) {
+    term *= -(x * x) / n;
+    sum += term / (2 * n + 1);
+  }
+  return (2 / Math.sqrt(Math.PI)) * sum;
+};
+
+/** The standard normal quantile: Acklam's rational form, refined by one Halley step against the cumulative function. */
+export const normalQuantile = (probability: number): number => {
+  if (probability <= 0 || probability >= 1) {
+    throw new RangeError('A normal quantile is defined on the open interval (0, 1)');
+  }
+  const [a, b, c, d] = [ACKLAM_A, ACKLAM_B, ACKLAM_C, ACKLAM_D];
+  let x: number;
+  if (probability < ACKLAM_TAIL || probability > 1 - ACKLAM_TAIL) {
+    const q = Math.sqrt(-2 * Math.log(probability < ACKLAM_TAIL ? probability : 1 - probability));
+    const tail = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])
+      / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    x = probability < ACKLAM_TAIL ? tail : -tail;
+  } else {
+    const q = probability - 0.5;
+    const r = q * q;
+    x = ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q)
+      / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  if (Math.abs(x) < REFINEMENT_LIMIT) {
+    const error = 0.5 * (1 + erfSeries(x / Math.SQRT2)) - probability;
+    const step = error * Math.sqrt(2 * Math.PI) * Math.exp((x * x) / 2);
+    x -= step / (1 + (x * step) / 2);
+  }
+  return x;
+};
+
+/** The log-normal whose 5 % and 95 % quantiles are `p5` and `p95`; `p5 === p95` gives `sigma = 0`. */
+export const logNormalFromP5P95 = (p5: number, p95: number): { mu: number, sigma: number } => {
+  if (p5 <= 0 || p95 < p5) {
+    throw new RangeError(`A log-normal needs 0 < p5 <= p95, got p5=${p5} and p95=${p95}`);
+  }
+  return { mu: (Math.log(p5) + Math.log(p95)) / 2, sigma: (Math.log(p95) - Math.log(p5)) / (2 * Z_95) };
+};
+
+export const logNormalQuantile = (mu: number, sigma: number, probability: number): number =>
+  Math.exp(mu + sigma * normalQuantile(probability));

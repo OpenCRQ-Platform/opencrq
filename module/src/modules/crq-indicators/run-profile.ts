@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CrqRunEngine } from './run-engine';
 
 /**
  * What a run computes beyond the baseline, which every run computes: the technique removals, the
@@ -77,6 +78,10 @@ export interface FamilyRun {
   /** Its place among its scenario's runs read with it, newest first, as the database orders them: an order, not a count of the history. */
   readonly rank: number,
   readonly profile: ReadonlyArray<string>,
+  /** The engine that computed the run. */
+  readonly engine: CrqRunEngine,
+  /** The engine of the scenario's latest run, whatever family it computed. */
+  readonly latestEngine: CrqRunEngine,
 }
 
 export interface FamilyRunOwnership {
@@ -90,13 +95,16 @@ export interface FamilyRunOwnership {
  * subject, whether it named it or computed the whole family. A run computing the whole family owns
  * every subject no newer run named, those it holds no row for included, so a control or a plan that
  * left the scenario since an older run stops being read from that older run.
+ *
+ * Only the runs of the engine of the scenario's latest run are read, so that no figure of one engine
+ * stands beside the headline of the other.
  */
 export const familyRunOwnership = (runs: ReadonlyArray<FamilyRun>, family: CrqRunFamily): FamilyRunOwnership => {
   const prefix = `${family}:`;
   const owned = new Map<string, { whole: boolean, subjects: ReadonlySet<string> }>();
   for (const scenarioRuns of Map.groupBy(runs, (run) => run.riskScenarioId).values()) {
     const claimed = new Set<string>();
-    for (const run of scenarioRuns.toSorted((one, other) => one.rank - other.rank)) {
+    for (const run of scenarioRuns.filter((candidate) => candidate.engine === candidate.latestEngine).toSorted((one, other) => one.rank - other.rank)) {
       if (run.profile.includes(family)) {
         owned.set(run.runId, { whole: true, subjects: new Set(claimed) });
         break;

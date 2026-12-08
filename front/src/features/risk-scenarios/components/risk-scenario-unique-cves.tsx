@@ -11,6 +11,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { usePersistedPageSize, usePersistedSorting } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { isRansomwareEngineRun } from '../ransomware-engine-utils';
 import { toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../findings-home';
 import { CveGainCell } from './cve-gain-cell';
 import { CveGainsInfoTooltip } from './cve-gains-info-tooltip';
@@ -54,14 +55,18 @@ export const RiskScenarioUniqueCves: FunctionComponent<RiskScenarioUniqueCvesPro
   const { pageSize } = usePersistedPageSize(TABLE_ID, PAGE_LIMIT);
   const { sorting } = usePersistedSorting(TABLE_ID, DEFAULT_SORTING);
   const [page, setPage] = useState(1);
-  const [activeSort] = sorting;
+  const { data: latestRun } = useQuery(trpc.crqIndicators.getLatestRun.queryOptions({ riskScenarioId }));
+  // The ransomware engine prices no CVE, so the gain column is left out and the list reads by score.
+  const showGain = !isRansomwareEngineRun(latestRun);
+  const [persistedSort] = sorting;
+  const activeSort = showGain || persistedSort?.id !== 'gain' ? persistedSort : { id: 'score', desc: true };
 
   const { data, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.riskScenarios.listUniqueCvesForRiskScenario.queryOptions(
     {
       riskScenarioId,
       page,
       limit: pageSize,
-      sortBy: toSortKey(activeSort?.id) ?? 'gain',
+      sortBy: toSortKey(activeSort?.id) ?? (showGain ? 'gain' : 'score'),
       sortDesc: activeSort?.desc ?? true,
     },
     { placeholderData: keepPreviousData },
@@ -75,7 +80,7 @@ export const RiskScenarioUniqueCves: FunctionComponent<RiskScenarioUniqueCvesPro
   const [nameColumn, ...otherColumns] = uniqueFindingsTableColumns();
   const columns: Array<ColumnDefWithOptionsHeader<UniqueFindingTableRow, unknown>> = [
     nameColumn,
-    {
+    ...(showGain ? [{
       id: 'gain',
       accessorFn: (row) => {
         const gain = gainByKey.get(row.id);
@@ -88,7 +93,7 @@ export const RiskScenarioUniqueCves: FunctionComponent<RiskScenarioUniqueCvesPro
         const gain = gainByKey.get(row.original.id);
         return gain === undefined ? <EmptyValue /> : <CveGainCell gain={gain} baselineAle={baselineAle} />;
       },
-    },
+    } satisfies ColumnDefWithOptionsHeader<UniqueFindingTableRow, unknown>] : []),
     ...otherColumns,
   ];
 
@@ -104,7 +109,7 @@ export const RiskScenarioUniqueCves: FunctionComponent<RiskScenarioUniqueCvesPro
         isFetching={isFetching}
         storageKey={TABLE_ID}
         initialPageSize={PAGE_LIMIT}
-        initialSorting={DEFAULT_SORTING}
+        initialSorting={showGain ? DEFAULT_SORTING : [{ id: 'score', desc: true }]}
         pageIndex={page - 1}
         serverSorted
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}

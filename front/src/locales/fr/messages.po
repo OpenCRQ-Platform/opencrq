@@ -424,6 +424,9 @@ msgstr "{assetName} atteint {reached} des {n} actifs primaires du scénario. Son
 msgid "{assetName} runs {dependent}, which carries {pct}% of the loss. One hop further, its share is halved."
 msgstr "{assetName} fait tourner {dependent}, qui porte {pct} % de la perte. Un saut plus loin, sa part est divisée par deux."
 
+msgid "{assetsWalked, plural, one {Declared estate (# asset)} other {Declared estate (# assets)}}"
+msgstr "{assetsWalked, plural, one {Parc déclaré (# actif)} other {Parc déclaré (# actifs)}}"
+
 msgid "{assetsWalked, plural, one {Mapped assets only (# asset)} other {Mapped assets only (# assets)}}"
 msgstr "{assetsWalked, plural, one {Actifs mappés uniquement (# actif)} other {Actifs mappés uniquement (# actifs)}}"
 
@@ -2713,6 +2716,9 @@ msgstr "Réduction d'ALE annuelle"
 msgid "Annual loss"
 msgstr "Perte annuelle"
 
+msgid "Annual loss (share)"
+msgstr "Perte annuelle (part)"
+
 msgid "Annual loss (USD)"
 msgstr "Perte annuelle (USD)"
 
@@ -2785,6 +2791,9 @@ msgstr "Répondre au questionnaire"
 #. js-lingui-explicit-id
 msgid "Answer unreadable since {since} ({ago})."
 msgstr "Réponse illisible depuis le {since} ({ago})."
+
+msgid "Answer whether one is reachable from the Internet."
+msgstr "Indiquez si l'un d'eux est joignable depuis Internet."
 
 msgid "Answered by this run"
 msgstr "Traitée par cette exécution"
@@ -3178,6 +3187,9 @@ msgstr "Au moins un facteur reste nettement sous son plafond et tire le score ve
 msgid "At least one part stays well under its ceiling and pulls the score down."
 msgstr "Au moins une des deux parties reste loin de son plafond et tire le score vers le bas."
 
+msgid "At least one reachable from the Internet, such as a VPN gateway or a firewall?"
+msgstr "Au moins un joignable depuis Internet, comme une passerelle VPN ou un pare-feu ?"
+
 msgid "At least one reachable from the Internet?"
 msgstr "Au moins un joignable depuis Internet ?"
 
@@ -3268,6 +3280,9 @@ msgstr "Prérequis d'attaque"
 
 msgid "attack requirements present"
 msgstr "prérequis d'attaque présents"
+
+msgid "Attack run engine"
+msgstr "Moteur de simulation d'attaque"
 
 msgid "Attack run outcomes"
 msgstr "Issues des attaques simulées"
@@ -3770,6 +3785,18 @@ msgstr "Autorité de certification en P-256"
 msgid "certificate services"
 msgstr "services de certificats"
 
+msgid "Chance to enter"
+msgstr "Chance d'entrer"
+
+msgid "Chance to enter: {before} with no entry control, {after} with your controls."
+msgstr "Chance d'entrer : {before} sans contrôle d'entrée, {after} avec vos contrôles."
+
+msgid "Chance to reach encryption"
+msgstr "Chance d'atteindre le chiffrement"
+
+msgid "Chances are means per attempt over the simulated worlds. The chance to reach encryption multiplies the entry by the rights, reach and encryption steps and leaves out the attacks contained first. The loss amounts add up to the scenario's annual loss."
+msgstr "Les chances sont des moyennes par tentative sur les mondes simulés. La chance d'atteindre le chiffrement multiplie l'entrée par les étapes de droits, de portée et de chiffrement, et écarte les attaques contenues avant. Les pertes s'additionnent pour donner la perte annuelle du scénario."
+
 msgid "Change"
 msgstr "Variation"
 
@@ -4209,6 +4236,9 @@ msgstr "Constantes en bord de domaine, pas en un point calibré"
 
 msgid "Constants the calibration could not anchor and that the law holds at one end of their range."
 msgstr "Constantes que la calibration n'a pas pu ancrer et que la loi maintient à une extrémité de leur plage."
+
+msgid "Contained in time"
+msgstr "Contenue à temps"
 
 msgid "Container"
 msgstr "Conteneur"
@@ -5538,6 +5568,12 @@ msgstr "Activé"
 msgid "Enabled: links matching assets now and at every sync"
 msgstr "Activée : lie les actifs correspondants maintenant et à chaque synchronisation"
 
+msgid "Encrypted"
+msgstr "Chiffrement"
+
+msgid "Encrypts them"
+msgstr "Les chiffre"
+
 msgid "End of life"
 msgstr "Fin de vie"
 
@@ -5700,6 +5736,9 @@ msgstr "Estimer mon parc"
 
 msgid "Estimate the annual frequency of threat events as a three-point range. The PERT distribution will be sampled during simulation."
 msgstr "Estimez la fréquence annuelle des événements de menace sous forme d'une plage à trois points. La distribution PERT sera échantillonnée lors de la simulation."
+
+msgid "Estimate, no source yet."
+msgstr "Estimation, pas encore de source."
 
 msgid "Evaluated"
 msgstr "Évalué le"
@@ -6338,6 +6377,9 @@ msgstr "Suivre dans Intégrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Suit la source retenue pour la catégorie ; abandonnée si une catégorie définie manuellement ne l'inclut plus. Signalé — {reported}"
 
+msgid "For each way in the attackers try, how often they try it, how often it lands, how often the attack goes on to encryption, and the annual loss it adds."
+msgstr "Pour chaque voie d'entrée que les attaquants essaient : la fréquence des tentatives, la fréquence à laquelle elle aboutit, la fréquence à laquelle l'attaque va jusqu'au chiffrement, et la perte annuelle qu'elle ajoute."
+
 msgid "For every other outcome, a link that holds until a quantum computer can decrypt counts as a block, so Prevention lists it too."
 msgstr "Pour toute autre issue, un lien qui tient jusqu'à ce qu'un ordinateur quantique puisse déchiffrer compte comme un blocage : la Prévention le liste donc aussi."
 
@@ -6452,6 +6494,9 @@ msgstr "Gain noté {filled} sur {GAIN_SCORE_MAX}"
 msgid "Gains do not add up: each one is priced alone, and two CVEs opening the same path remove less together than the sum of their figures."
 msgstr "Les gains ne s'additionnent pas : chacun est chiffré seul, et deux CVE qui ouvrent le même chemin retirent moins ensemble que la somme de leurs montants."
 
+msgid "Gains the rights it needs"
+msgstr "Obtient les droits nécessaires"
+
 msgid "gap"
 msgstr "écart"
 
@@ -6496,6 +6541,9 @@ msgstr "Bien démarrer"
 
 msgid "Get XTM Hub now"
 msgstr "Obtenir XTM Hub"
+
+msgid "Gets in"
+msgstr "Entre"
 
 msgid "gets through"
 msgstr "ce qui passe"
@@ -6656,6 +6704,9 @@ msgstr "HH:MM"
 
 msgid "Hide"
 msgstr "Masquer"
+
+msgid "Hide the steps"
+msgstr "Masquer les étapes"
 
 msgid "high"
 msgstr "élevé"
@@ -7053,6 +7104,9 @@ msgstr "Initial"
 msgid "Initial access technique"
 msgstr "Technique d'accès initial"
 
+msgid "Initial access techniques"
+msgstr "Techniques d'accès initial"
+
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
 
@@ -7172,6 +7226,9 @@ msgstr "est supérieur à"
 
 msgid "is none of"
 msgstr "n'est aucun de"
+
+msgid "Is not contained first"
+msgstr "N'est pas contenue avant"
 
 msgid "is one of"
 msgstr "est l'un de"
@@ -8894,6 +8951,9 @@ msgstr "Aucune correspondance : {joinedDimensions}"
 msgid "No matching business function"
 msgstr "Aucune fonction métier correspondante"
 
+msgid "No modelled control covers this entry."
+msgstr "Aucun contrôle modélisé ne couvre cette entrée."
+
 msgid "No month found"
 msgstr "Aucun mois trouvé"
 
@@ -9458,6 +9518,9 @@ msgstr "Non bloqué, {rate} de réussite"
 msgid "Not priced"
 msgstr "Non chiffré"
 
+msgid "Not priced: no declared estate. The ransomware engine prices the estate the risk scope declares, and this scope declares none, so the last run attempt was skipped. Answer the declared estate questionnaire to price this scenario."
+msgstr "Non chiffré : aucun parc déclaré. Le moteur ransomware chiffre le parc que le périmètre de risque déclare, et ce périmètre n'en déclare aucun : la dernière tentative de calcul a donc été ignorée. Répondez au questionnaire du parc déclaré pour chiffrer ce scénario."
+
 msgid "Not priced: no mapped asset"
 msgstr "Non chiffré : aucun actif mappé"
 
@@ -9563,6 +9626,9 @@ msgstr "Rien n'est en cours."
 
 msgid "Nothing matches this search"
 msgstr "Aucun résultat pour cette recherche"
+
+msgid "Nothing on your declared estate is exposed to this entry."
+msgstr "Rien dans votre parc déclaré n'est exposé à cette entrée."
 
 msgid "Nothing read yet"
 msgstr "Rien lu pour l'instant"
@@ -10344,6 +10410,9 @@ msgstr "Personnes piégées (%)"
 msgid "People found"
 msgstr "Personnes trouvées"
 
+msgid "Per entry technique, attempts times the chance to enter times the chance to reach encryption, times the cost of one encryption; a contained attack costs a fraction of it."
+msgstr "Par technique d'entrée, les tentatives multipliées par la chance d'entrer, par la chance d'atteindre le chiffrement, puis par le coût d'un chiffrement ; une attaque contenue n'en coûte qu'une fraction."
+
 msgid "Per scenario"
 msgstr "Par scénario"
 
@@ -10780,6 +10849,9 @@ msgstr "Prudent (p10) : {prudentLabel} · {amortized}"
 msgid "Public severity tier"
 msgstr "Palier de sévérité publique"
 
+msgid "Public-facing application exploit and external remote services, counted together"
+msgstr "Exploitation d'applications exposées et services distants externes, comptés ensemble"
+
 msgid "Publish"
 msgstr "Publier"
 
@@ -10856,11 +10928,17 @@ msgstr "Posture de paiement de rançon"
 msgid "Ransomware"
 msgstr "Rançongiciel"
 
+msgid "Ransomware attack outcomes"
+msgstr "Issues de l'attaque ransomware"
+
 msgid "Ransomware campaign use: known"
 msgstr "Usage en campagne de rançongiciel : connu"
 
 msgid "Ransomware campaign use: unknown"
 msgstr "Usage en campagne de rançongiciel : inconnu"
+
+msgid "Ransomware engine"
+msgstr "Moteur rançongiciel"
 
 msgid "Rationale"
 msgstr "Justification"
@@ -10907,6 +10985,9 @@ msgstr "Atteint depuis"
 
 msgid "Reached from: {named}"
 msgstr "Atteint depuis : {named}"
+
+msgid "Reaches the systems to encrypt"
+msgstr "Atteint les systèmes à chiffrer"
 
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."
@@ -12499,6 +12580,12 @@ msgstr "Part de {actorClass}"
 msgid "Share of attacks, weighted over the scenario's actors. The four outcomes sum to one."
 msgstr "Part des attaques, pondérée sur les acteurs du scénario. Les quatre issues totalisent un."
 
+msgid "Share of attacks, weighted over the scenario's actors. The three outcomes sum to one."
+msgstr "Part des attaques, pondérée sur les acteurs du scénario. Les trois issues totalisent un."
+
+msgid "Share of entries"
+msgstr "Part des entrées"
+
 msgid "Share of the annual loss exposure"
 msgstr "Part de la perte annuelle attendue"
 
@@ -12567,6 +12654,9 @@ msgstr "Voir le lien avec {name} dans le graphe"
 
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Afficher la courbe de dépassement des pertes de {name}"
+
+msgid "Show the steps"
+msgstr "Afficher les étapes"
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Affiché à l'accueil pour chaque utilisateur qui n'a pas choisi le sien"
@@ -12751,6 +12841,9 @@ msgstr "ID du finding source"
 msgid "Source inject ID"
 msgstr "ID de stimulus source"
 
+msgid "Source:"
+msgstr "Source :"
+
 msgid "Source: All sources"
 msgstr "Source : toutes les sources"
 
@@ -12894,6 +12987,9 @@ msgstr "ID STIX"
 
 msgid "STIX import"
 msgstr "Import STIX"
+
+msgid "Stopped before encryption"
+msgstr "Stoppée avant le chiffrement"
 
 msgid "Stopped in OpenCTI"
 msgstr "Arrêté dans OpenCTI"
@@ -13842,6 +13938,12 @@ msgstr "La perte annuelle attendue moyenne de la dernière simulation de chaque 
 msgid "The mean annual loss over the simulated worlds, priced from the four outcomes, with the p10 to p90 band: the range the expected annual loss takes in eight worlds in ten as the uncertain inputs vary. It is not the range of a single year's loss."
 msgstr "La perte annuelle moyenne sur les mondes simulés, valorisée à partir des quatre issues, avec la bande p10 à p90 : la plage que prend la perte annuelle attendue dans huit mondes sur dix lorsque les entrées incertaines varient. Ce n'est pas la plage de la perte d'une seule année."
 
+msgid "The mean annual loss over the simulated worlds, with the p10 to p90 band: the range the expected annual loss takes in eight worlds in ten as the uncertain inputs vary. It is not the range of a single year's loss."
+msgstr "La perte annuelle moyenne sur les mondes simulés, avec la bande p10 à p90 : la plage que prend la perte annuelle attendue dans huit mondes sur dix lorsque les entrées incertaines varient. Ce n'est pas la plage de la perte d'une seule année."
+
+msgid "The mean is the figure that adds up across scenarios, the band is not."
+msgstr "La moyenne est le chiffre qui s'additionne d'un scénario à l'autre, la bande ne l'est pas."
+
 msgid "The mean loss per loss event."
 msgstr "La perte moyenne par événement de perte."
 
@@ -14130,6 +14232,9 @@ msgstr "La part doit être comprise entre 0 et 100."
 
 msgid "The share of attack runs that reach their objective and are never discovered afterwards."
 msgstr "La part des attaques simulées qui atteignent leur objectif et ne sont jamais découvertes ensuite."
+
+msgid "The share of entries is taken between the techniques that landed, not between those tried."
+msgstr "La part des entrées se calcule entre les techniques qui ont abouti, pas entre celles tentées."
 
 msgid "The share of the scenario's estate carrying no vulnerability finding at all."
 msgstr "La part du parc du scénario ne portant aucun finding de vulnérabilité."
@@ -15659,6 +15764,9 @@ msgstr "Ce que ça mesure"
 
 msgid "What it returned"
 msgstr "Ce que ça a rapporté"
+
+msgid "What protects this entry"
+msgstr "Ce qui protège cette entrée"
 
 msgid "What share of each slice of the estate carries at least one open finding."
 msgstr "Quelle part de chaque tranche du parc porte au moins un finding ouvert."

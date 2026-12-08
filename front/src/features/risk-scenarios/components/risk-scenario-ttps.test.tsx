@@ -56,13 +56,13 @@ const REPERTOIRE = {
   unplayedCuratedCount: 0,
 };
 
-const renderTtps = (noMappedAsset: boolean) => renderWithTrpc(
+const renderTtps = (noMappedAsset: boolean, latestRun: unknown = null) => renderWithTrpc(
   <RiskScenarioTtps riskScenario={RISK_SCENARIO} />,
   {
     answers: {
       'organizations.getOrganization': { id: SCOPE_ID, name: 'Acme Lending', estateMode: 'closed', mappedAssetCount: noMappedAsset ? 0 : 12, noMappedAsset },
       'attackOutcomes.getRepertoireTechniquesForOutcome': REPERTOIRE,
-      'crqIndicators.getLatestRun': null,
+      'crqIndicators.getLatestRun': latestRun,
       'crqIndicators.getActiveSimulation': null,
     },
   },
@@ -90,5 +90,21 @@ describe('RiskScenarioTtps, read in value', () => {
     expect(screen.getByText('Run CRQ')).toBeTruthy();
     expect(screen.queryByText('Manage assets')).toBeNull();
     expect(screen.queryByText('Declare the estate')).toBeNull();
+  });
+});
+
+describe('RiskScenarioTtps, over a run of the ransomware engine', () => {
+  it('reads by usage whatever reading was kept, without the value reading to switch to', async () => {
+    renderTtps(false, { id: 'run-1', engine: 'ransomware-v4', createdAt: new Date().toISOString(), iterations: 2000 });
+
+    await waitFor(() => expect(screen.getByText('Exploit Public-Facing Application')).toBeTruthy());
+    expect(screen.queryByText('No run has priced these techniques yet')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Read the techniques by' })).toBeNull();
+  });
+
+  it('keeps the value reading over a run of the attack run engine', async () => {
+    renderTtps(false, { id: 'run-1', engine: 'attack-run', createdAt: new Date().toISOString(), iterations: 2000 });
+
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Read the techniques by' })).toBeTruthy());
   });
 });

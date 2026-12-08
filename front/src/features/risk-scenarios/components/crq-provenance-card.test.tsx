@@ -84,4 +84,26 @@ describe('CrqProvenanceCard', () => {
 
     expect(rowValue('Admitted actors')).toBe('-');
   });
+
+  describe('a run of the ransomware engine', () => {
+    it('reads the declared estate, counted, whatever the scope mode', () => {
+      renderCard({ engine: 'ransomware-v4', estateMode: 'closed', estateAssetCount: 640 });
+
+      expect(screen.getByText('Declared estate (640 assets)')).toBeTruthy();
+    });
+
+    it('hides the catalogue and the target boost, which it has no use for', () => {
+      renderCard({ engine: 'ransomware-v4', estateMode: 'closed', estateAssetCount: 640, boostApplied: 1 });
+
+      expect(screen.queryByText('Control catalogue')).toBeNull();
+      expect(screen.queryByText('Target boost')).toBeNull();
+    });
+
+    it('keeps them for an attack run', () => {
+      renderCard({ engine: 'attack-run', estateMode: 'closed', estateAssetCount: 4, boostApplied: 1 });
+
+      expect(screen.getByText('Control catalogue')).toBeTruthy();
+      expect(screen.getByText('Target boost')).toBeTruthy();
+    });
+  });
 });

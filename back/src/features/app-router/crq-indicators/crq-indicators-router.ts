@@ -15,8 +15,10 @@ import {
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_KIND_VALUES,
   OPENAEV_CHECK_NAMES,
+  RANSOMWARE_SOURCES,
   REVENUE_BAND_VALUES,
   SECURITY_NEED_LEVELS,
+  sourcesOfKey,
   STRENGTH_RUNGS,
   techniquesRunProfile,
   TEF_FALLBACK_REASONS,
@@ -41,6 +43,7 @@ import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
+import { isFeatureEnabled } from '../../feature-flags/feature-flags';
 import { crqSimulationIdempotencyKey, enqueueRequestedCrqSimulation } from '../../crq-indicators/crq-simulation-queue';
 import { FINANCIAL_ESTIMATES_RECOMPUTE_JOB } from '../../financial-estimates-recompute/financial-estimates-recompute-queue';
 
@@ -651,6 +654,20 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(FigureFamilyDatesSchema.nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getFigureFamilyDates(input.riskScenarioId) ?? null),
+  // Why a run asked now would be skipped, which the job does not keep: null when nothing blocks it.
+  getRunSkipReason: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.enum(['no-declared-estate']).nullable())
+    .query(async ({ input, ctx: { services, origin } }) => {
+      if (!origin.tenantId) {
+        throw new TRPCError({ code: 'UNAUTHORIZED' });
+      }
+      return await services.withOrigin(origin).crqIndicators.getRunSkipReason(
+        input.riskScenarioId,
+        origin.tenantId,
+        isFeatureEnabled('crq-ransomware-engine') ? 'ransomware-v4' : 'attack-run',
+      );
+    }),
   getLatestRun: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(CrqRunSchema.nullable())
@@ -665,6 +682,56 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .query(async ({ input, ctx: { services, origin } }) => {
       const result = await services.withOrigin(origin).crqIndicators.getRunWithScores(input.runId);
       return result ?? null;
+    }),
+  // bounded-by: the initial access techniques the engine knows, at most a dozen per run
+  // Not gated by the ransomware flag: a run of the new engine stays readable after the flag is cut.
+  getEntryTechniqueBreakdown: procedure
+    .input(z.object({ runId: z.uuid() }))
+    .output(z.array(z.object({
+      id: z.uuid(),
+      techniqueExternalId: z.string(),
+      name: z.string().nullable(),
+      attemptsMean: z.number(),
+      enterMean: z.number(),
+      rightsPassMean: z.number(),
+      reachPassMean: z.number(),
+      encryptPassMean: z.number(),
+      containmentMean: z.number(),
+      aleMean: z.number().nullable(),
+      successfulEntryShare: z.number(),
+    })))
+    .query(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).crqIndicators.getEntryTechniqueBreakdown(input.runId)),
+  // bounded-by: one row per entry line and control of one run, at most a few dozen
+  getEntryControlBreakdown: procedure
+    .input(z.object({ runId: z.uuid() }))
+    .output(z.array(z.object({
+      id: z.uuid(),
+      techniqueExternalId: z.string(),
+      controlExternalId: z.string(),
+      share: z.number(),
+      before: z.number(),
+      after: z.number(),
+      sourceKey: z.string().nullable(),
+      kind: z.enum(['sourced', 'judgment']).nullable(),
+      sources: z.array(z.object({
+        authors: z.string(),
+        title: z.string(),
+        year: z.number(),
+        url: z.string().nullable(),
+      })),
+    })))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const rows = await services.withOrigin(origin).crqIndicators.getEntryControlBreakdown(input.runId);
+      return rows.map((row) => ({
+        ...row,
+        sources: row.sourceKey === null
+          ? []
+          : sourcesOfKey(row.sourceKey).map((id) => {
+            const { authors, title, year, url } = RANSOMWARE_SOURCES[id];
+            return { authors, title, year, url: url ?? null };
+          }),
+      }));
     }),
   getTefInput: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
@@ -790,6 +857,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       aleReductionP10: true,
       aleReductionP90: true,
       zeroReason: true,
+      explanationTechnique: true,
+      explanationTarget: true,
+      explanationRung: true,
+      explanationEffectLikely: true,
+      explanationSourceKey: true,
+      explanationKind: true,
     })))
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).crqIndicators.getWhatIfResults(input.riskScenarioId)),

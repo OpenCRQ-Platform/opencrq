@@ -16,6 +16,7 @@ import { useTRPC } from '../../../lib';
 import { cn, formatDateTime, formatDollar, formatNumber } from '../../../utils';
 import { createTechniqueColumn } from '../../mitre-attack/components';
 import { useOpenScopeDrawer } from '../../organizations';
+import { isRansomwareEngineRun } from '../ransomware-engine-utils';
 import { useCrqSimulationOrchestrator } from '../use-crq-simulation-orchestrator';
 import {
   buildTtpRows,
@@ -267,7 +268,7 @@ const EmptyPanel: FunctionComponent<{ title: ReactNode, hint: ReactNode, action?
 export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ riskScenario }) => {
   const trpc = useTRPC();
   const [drawerTechniqueId, setDrawerTechniqueId] = useState<string | null>(null);
-  const { view: reading, setView: setReading } = usePersistedView<TtpReading>(
+  const { view: persistedReading, setView: setReading } = usePersistedView<TtpReading>(
     'risk-scenario-ttps-reading',
     'usage',
     TTP_READINGS,
@@ -288,6 +289,9 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
   ));
   // A disabled query stays pending for good, so the detail only counts as in flight once there is a
   // run to fetch.
+  // The ransomware engine prices no technique, so the value reading has nothing to offer and is left out.
+  const isRansomwareRun = isRansomwareEngineRun(latestRun);
+  const reading: TtpReading = isRansomwareRun ? 'usage' : persistedReading;
   const isRunLoading = isLatestRunPending || (latestRun != null && isRunDetailPending);
 
   const rows = buildTtpRows({
@@ -320,7 +324,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
     </Link>
   );
 
-  const readingToggle = (aside?: ReactNode) => <ReadingToggle reading={reading} onChange={setReading} aside={aside} />;
+  const readingToggle = (aside?: ReactNode) => (isRansomwareRun ? null : <ReadingToggle reading={reading} onChange={setReading} aside={aside} />);
 
   if (repertoire?.evidenceMode === 'mixture-pending') {
     return (
