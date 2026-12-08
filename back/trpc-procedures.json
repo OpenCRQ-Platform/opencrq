@@ -12354,6 +12354,345 @@
       }
     },
     {
+      "path": "supportingAssets.upsertPushedAssets",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "xtm_one"
+          },
+          "assets": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceAssetId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "categoryId": {
+                  "type": "string",
+                  "enum": [
+                    "host",
+                    "container_workload",
+                    "cloud_resource",
+                    "web_application",
+                    "network_device",
+                    "mobile_device",
+                    "iot_ot_device",
+                    "identity",
+                    "saas_application",
+                    "ai_target",
+                    "source_code",
+                    "security_platform",
+                    "generic_asset"
+                  ]
+                },
+                "subcategoryId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "server",
+                        "workstation",
+                        "laptop",
+                        "virtual_machine",
+                        "hypervisor",
+                        "mainframe",
+                        "thin_client",
+                        "container",
+                        "container_image",
+                        "kubernetes_pod",
+                        "kubernetes_cluster",
+                        "kubernetes_node",
+                        "serverless_function",
+                        "compute",
+                        "storage",
+                        "database",
+                        "networking",
+                        "serverless",
+                        "container_registry",
+                        "kubernetes",
+                        "iam_principal",
+                        "secrets_key_mgmt",
+                        "messaging_queue",
+                        "analytics_data",
+                        "ai_ml_service",
+                        "iac_template",
+                        "cloud_other",
+                        "website",
+                        "web_api",
+                        "single_page_app",
+                        "graphql_api",
+                        "web_service",
+                        "microservice",
+                        "router",
+                        "switch",
+                        "firewall",
+                        "load_balancer",
+                        "vpn_gateway",
+                        "wireless_ap",
+                        "proxy",
+                        "dns_server",
+                        "dhcp_server",
+                        "san_nas",
+                        "network_other",
+                        "smartphone",
+                        "tablet",
+                        "iot_sensor",
+                        "ip_camera",
+                        "gateway",
+                        "point_of_sale",
+                        "media_device",
+                        "plc",
+                        "rtu",
+                        "hmi",
+                        "scada_historian",
+                        "medical_device",
+                        "printer_peripheral",
+                        "building_mgmt",
+                        "user_account",
+                        "service_account",
+                        "group",
+                        "role",
+                        "shared_mailbox",
+                        "non_human_identity",
+                        "saas_app",
+                        "saas_tenant",
+                        "llm_model",
+                        "ai_agent",
+                        "mcp_server",
+                        "rag_pipeline",
+                        "code_repository",
+                        "ci_cd_pipeline",
+                        "package_registry",
+                        "software_package",
+                        "code_other",
+                        "edr",
+                        "xdr",
+                        "siem",
+                        "soar",
+                        "ndr",
+                        "ispm",
+                        "email_security",
+                        "llm_firewall",
+                        "ai_gateway",
+                        "vulnerability_scanner"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "criticality": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "low",
+                    "medium",
+                    "high",
+                    "very_high"
+                  ]
+                },
+                "exposure": {
+                  "type": "string",
+                  "enum": [
+                    "internet_facing",
+                    "internal",
+                    "unknown"
+                  ]
+                },
+                "externalReference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ownerName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "externalReference": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                "properties": {
+                  "type": "object",
+                  "properties": {
+                    "hostname": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fqdn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ipAddresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "macAddresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "hardwareUuid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "directoryDeviceId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cloudResourceId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "endpointUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "directoryObjectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "userPrincipalName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cloudSid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "onPremSid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "supportingAssetId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": [
+                "sourceAssetId",
+                "categoryId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "assets"
+        ]
+      }
+    },
+    {
+      "path": "supportingAssets.withdrawPushedAssets",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "xtm_one"
+          },
+          "sourceAssetIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "sourceAssetIds"
+        ]
+      }
+    },
+    {
       "path": "tenants.createTenantsTransaction",
       "type": "mutation",
       "input": {

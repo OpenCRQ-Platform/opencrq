@@ -11,7 +11,7 @@ export type AssetRuleResolvedAttribute = 'name' | 'description' | 'exposure' | '
 export interface AssetResolutionSource {
   source: string | null,
   /** `user` for a hand-typed observation, which no scalar rule reads — see `getAssetFieldCopy`. */
-  origin: 'connector' | 'user',
+  origin: 'connector' | 'user' | 'xtm_one',
   reportedName: string | null,
   reportedDescription: string | null,
   reportedCategoryId: AssetCategory,
@@ -44,11 +44,20 @@ export interface AssetFieldCopy {
   caveat: string | null,
 }
 
-const sourceLabel = (source: string | null): string => (source === null ? t`Unknown source` : (getConnectorNameBySource(source) ?? source));
+/** A product name, never translated: named as a connector's `name` is (see `getConnectors`). */
+export const XTM_ONE_SOURCE = { name: 'XTM One' } as const;
+
+/** An XTM One push names no connector of the tenant (`source` is null for it): its origin names it. */
+const sourceLabel = ({ source, origin }: AssetResolutionSource): string => {
+  if (origin === 'xtm_one') {
+    return XTM_ONE_SOURCE.name;
+  }
+  return source === null ? t`Unknown source` : (getConnectorNameBySource(source) ?? source);
+};
 
 const reportedList = (sources: ReadonlyArray<AssetResolutionSource>, reading: (source: AssetResolutionSource) => string | null): string => {
   const entries = sources
-    .map((s) => ({ label: sourceLabel(s.source), reading: reading(s) }))
+    .map((s) => ({ label: sourceLabel(s), reading: reading(s) }))
     .filter((e): e is { label: string, reading: string } => e.reading !== null);
   if (entries.length === 0) {
     return t`No source reports it.`;

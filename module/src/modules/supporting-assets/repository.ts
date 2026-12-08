@@ -4,7 +4,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, EvidenceActivityScope } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
 import type { OwnerCandidate } from './owner-resolution';
@@ -249,7 +249,7 @@ const buildNoObservationFilter = ({ db, views }: Pick<RepositoryContext, 'db' | 
       .from(views.supportingAssetSources)
       .where(and(
         eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id),
-        eq(views.supportingAssetSources.origin, 'connector'),
+        inArray(views.supportingAssetSources.origin, ['connector', 'xtm_one']),
       )),
   );
 
@@ -1225,7 +1225,13 @@ export const supportingAssetsRepository = defineRepository({
     await db.delete(supportingAssetIdentityProperties)
       .where(inArray(supportingAssetIdentityProperties.supportingAssetSourceId, sourceIds));
   },
-  findSourcesByConnectorAndSourceAssetIds: async ({ db, views }, connectorId: string, sourceAssetIds: Array<string>) => {
+  /**
+   * The observations one provenance holds under these source ids. A null `connectorId` reads the
+   * XTM One push's own rows (`origin` `xtm_one`, no connector), never a manual one.
+   */
+  findSourcesByConnectorAndSourceAssetIds: async (
+    { db, views }, connectorId: string | null, sourceAssetIds: Array<string>, origin: Exclude<AssetSourceOrigin, 'user'> = 'connector',
+  ) => {
     if (sourceAssetIds.length === 0) {
       return [];
     }
@@ -1233,7 +1239,8 @@ export const supportingAssetsRepository = defineRepository({
       .select({ id: views.supportingAssetSources.id, supportingAssetId: views.supportingAssetSources.supportingAssetId, sourceAssetId: views.supportingAssetSources.sourceAssetId })
       .from(views.supportingAssetSources)
       .where(and(
-        eq(views.supportingAssetSources.connectorId, connectorId),
+        connectorId === null ? isNull(views.supportingAssetSources.connectorId) : eq(views.supportingAssetSources.connectorId, connectorId),
+        eq(views.supportingAssetSources.origin, origin),
         inArray(views.supportingAssetSources.sourceAssetId, sourceAssetIds),
       ));
   },
@@ -1243,7 +1250,11 @@ export const supportingAssetsRepository = defineRepository({
     }
     await db.delete(supportingAssetSources).where(inArray(supportingAssetSources.id, ids));
   },
-  /** Of these assets, the ones a connector still observes: a source of `connector` origin remains. */
+  /**
+   * Of these assets, the ones a source still observes: an observation of `connector` or `xtm_one`
+   * origin remains, so a connector leaving never removes an asset XTM One still pushes, nor the
+   * other way round.
+   */
   findAssetIdsWithConnectorSource: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return [];
@@ -1253,7 +1264,7 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetSources)
       .where(and(
         inArray(views.supportingAssetSources.supportingAssetId, assetIds),
-        eq(views.supportingAssetSources.origin, 'connector'),
+        inArray(views.supportingAssetSources.origin, ['connector', 'xtm_one']),
       ));
     return rows.map((row) => row.id);
   },
