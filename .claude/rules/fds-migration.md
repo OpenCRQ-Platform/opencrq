@@ -83,8 +83,8 @@ dependencies. The part the front used lives in `front/src/components/legacy-ui/`
 published sources. It is the existing legacy library moved in-tree, not a local version of an FDS
 component, and it only shrinks.
 
-- **What it holds**: the four components FDS does not ship yet, behind the folder's `index.ts`
-  (deliberately not re-exported from `components/index.ts`): `Accordion`, `DataTable`, `Popover` and
+- **What it holds**: the three components FDS does not ship yet, behind the folder's `index.ts`
+  (deliberately not re-exported from `components/index.ts`): `DataTable`, `Popover` and
   the plain `Table`, with the pieces they are made of (`button`, `checkbox`, `dropdown-menu`,
   `skeleton` and the glyphs in `icons.tsx`, which no app code imports), painted with FDS tokens. Each
   file opens with a header naming its upstream path. The drawer, the toasts, `Skeleton`, `Separator` and `Avatar` are the FDS

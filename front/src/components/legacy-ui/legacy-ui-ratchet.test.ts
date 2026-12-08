@@ -9,12 +9,9 @@ import { describe, expect, it } from 'vitest';
  * component is deleted with the folder.
  */
 const PENDING = [
-  'components/layout/settings-layout/nav-toolbar-menu.tsx',
   'components/shared/audit-log-table.tsx',
-  'components/shared/collapsible-field.tsx',
   'components/shared/date-form-input.tsx',
   'components/shared/metric-info.tsx',
-  'components/shared/notice.tsx',
   'components/ui/data-page-layout.test.tsx',
   'components/ui/data-page-layout.tsx',
   'components/ui/data-table-i18n.ts',
@@ -26,15 +23,12 @@ const PENDING = [
   'features/dashboard/widgets/threats-group.tsx',
   'features/dashboard/widgets/treatment-recommendations-group.tsx',
   'features/dashboard/widgets/where-risk-sits-group.tsx',
-  'features/financial-profiles/financial-profile-questionnaire-fields.tsx',
   'features/loss-drivers/components/loss-drivers-data-table.tsx',
   'features/notifications/components/notification-bell.tsx',
-  'features/onboarding/components/self-assessment-drawer.tsx',
   'features/risk-scenarios/components/crq-technique-breakdown.tsx',
   'features/risk-scenarios/components/risk-scenario-controls.tsx',
   'features/risk-scenarios/components/scenario-loss-estimates-page.tsx',
   'features/service-accounts/components/service-account-tokens.tsx',
-  'features/users/components/effective-permissions-view.tsx',
   'features/xtm/xtm-counterparts.tsx',
   'utils/table-sorting-utils.ts',
 ];

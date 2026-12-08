@@ -1,6 +1,7 @@
+import { Icon } from '@filigran/design-system';
 import { Link } from '@tanstack/react-router';
+import { useId, useState } from 'react';
 import type { ComponentProps, FunctionComponent, ReactElement, ReactNode } from 'react';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../legacy-ui';
 import { cn } from '../../../utils';
 
 export interface MenuEntry {
@@ -78,27 +79,31 @@ const MenuLink: FunctionComponent<{ entry: MenuEntry }> = ({ entry }) => (
   </Link>
 );
 
+// Not the FDS Accordion, which its contract keeps out of navigation, nor NavbarSubmenu, which brings the main sidebar's styling into this rail.
 const MenuGroup: FunctionComponent<{ entry: MenuEntry }> = ({ entry }) => {
   const isActive = entry.matchRoute?.() ?? false;
+  const [isOpen, setIsOpen] = useState(isActive);
+  const panelId = useId();
 
   return (
-    <Accordion type="single" collapsible defaultValue={isActive ? entry.label : undefined}>
-      <AccordionItem value={entry.label} className="border-none">
-        <AccordionTrigger className={cn(RAIL_ROW_CLASSES, 'justify-between rounded-none hover:no-underline [&>svg]:text-default-secondary')}>
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <RailIcon icon={entry.icon} active={isActive} />
-            <RailLabel entry={entry} />
-          </span>
-        </AccordionTrigger>
-        <AccordionContent className="pb-0">
-          <div className="flex flex-col">
-            {entry.children?.map((child, idx) => (
-              <MenuLink key={child.linkOption?.href ?? `${idx}-${child.label}`} entry={{ ...child, linkClassName: cn('pl-12', child.linkClassName) }} />
-            ))}
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+    <div>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        onClick={() => setIsOpen((open) => !open)}
+        className={cn(RAIL_ROW_CLASSES, 'justify-between')}
+      >
+        <RailIcon icon={entry.icon} active={isActive} />
+        <RailLabel entry={entry} />
+        <Icon name="chevron-down" size={16} aria-hidden className={cn('mr-2 shrink-0 text-default-secondary transition-transform', isOpen && 'rotate-180')} />
+      </button>
+      <div id={panelId} hidden={!isOpen} className="flex flex-col">
+        {entry.children?.map((child, idx) => (
+          <MenuLink key={child.linkOption?.href ?? `${idx}-${child.label}`} entry={{ ...child, linkClassName: cn('pl-12', child.linkClassName) }} />
+        ))}
+      </div>
+    </div>
   );
 };
 

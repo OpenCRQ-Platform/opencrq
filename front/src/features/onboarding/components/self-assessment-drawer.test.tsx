@@ -83,7 +83,7 @@ describe('SelfAssessmentDrawer', () => {
   it('groups the capabilities by domain in the catalogue order, each with its assessed count', async () => {
     renderDrawer();
 
-    const triggers = (await screen.findAllByRole('button', { name: /assessed$/ })).map((button) => button.textContent);
+    const triggers = (await screen.findAllByRole('button', { description: /assessed$/ })).map((button) => button.textContent);
     expect(triggers).toEqual(['Endpoints and servers1 of 1 assessed', 'Network0 of 1 assessed', 'Identities1 of 2 assessed']);
   });
 
@@ -92,6 +92,16 @@ describe('SelfAssessmentDrawer', () => {
 
     expect(await screen.findByText('Control edr')).toBeTruthy();
     expect(screen.queryByText('Control mfa')).toBeNull();
+  });
+
+  it('keeps a domain open while another one is opened', async () => {
+    renderDrawer();
+    await openDomain('Network');
+    await openDomain('Identities');
+
+    expect(screen.getByText('Control edr')).toBeTruthy();
+    expect(screen.getByText('Control waf')).toBeTruthy();
+    expect(screen.getByText('Control mfa')).toBeTruthy();
   });
 
   it('shows the saved levels of an assessed capability and marks a derived axis as Auto', async () => {

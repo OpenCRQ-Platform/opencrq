@@ -1,8 +1,8 @@
 import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Text } from '@filigran/design-system';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Paper, Text } from '@filigran/design-system';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { useTRPC } from '../../../lib';
 import { truncateDescription } from '../../../utils';
 import { getDwellSensitivityLabel } from '../loss-driver-labels';
@@ -78,69 +78,61 @@ export const LossDriversDataTable: FunctionComponent<LossDriversDataTableProps> 
         )}
 
         {!isLoading && categories.length > 0 && (
-          <Accordion
-            type="multiple"
-            defaultValue={[]}
-            className="space-y-2"
-          >
-            {categories.map((category) => (
-              <AccordionItem
-                key={category.id}
-                value={category.id}
-                className="overflow-hidden rounded-lg border"
-              >
-                <AccordionTrigger className="px-4 py-3 hover:no-underline">
-                  <Text as="span" variant="title-xs">{category.name}</Text>
-                </AccordionTrigger>
+          <Paper padding={0}>
+            <Accordion type="multiple" defaultValue={[]}>
+              {categories.map((category) => (
+                <AccordionItem key={category.id} value={category.id}>
+                  <AccordionTrigger>{category.name}</AccordionTrigger>
 
-                <AccordionContent className="px-0 pb-0">
-                  <Table className="w-full table-fixed">
-                    <colgroup>
-                      <col className="w-[30%]" />
-                      <col />
-                      <col className="w-[15%]" />
-                    </colgroup>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t`Name`}</TableHead>
-                        <TableHead>{t`Description`}</TableHead>
-                        <TableHead>{t`Dwell sensitivity`}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {category.drivers.map((driver) => (
-                        <TableRow
-                          key={driver.id}
-                          className="cursor-pointer"
-                          onClick={() => onSelectDriver(driver.id)}
-                        >
-                          <TableCell className="overflow-hidden truncate font-medium">
-                            {/* The row reacts to a pointer; the name is what a keyboard reaches. */}
-                            <button
-                              type="button"
-                              className="max-w-full cursor-pointer truncate text-left underline-offset-2 hover:underline focus-visible:underline"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onSelectDriver(driver.id);
-                              }}
-                            >
-                              {driver.name}
-                            </button>
-                          </TableCell>
-                          <TableCell className="overflow-hidden truncate text-default-secondary">
-                            {truncateDescription(driver.description)}
-                          </TableCell>
-                          <TableCell className="overflow-hidden truncate">
-                            {getDwellSensitivityLabel(driver.dwellSensitivity)}
-                          </TableCell>
+                  <AccordionContent>
+                    <Table className="w-full table-fixed">
+                      <colgroup>
+                        <col className="w-[30%]" />
+                        <col />
+                        <col className="w-[15%]" />
+                      </colgroup>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t`Name`}</TableHead>
+                          <TableHead>{t`Description`}</TableHead>
+                          <TableHead>{t`Dwell sensitivity`}</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+                      </TableHeader>
+                      <TableBody>
+                        {category.drivers.map((driver) => (
+                          <TableRow
+                            key={driver.id}
+                            className="cursor-pointer"
+                            onClick={() => onSelectDriver(driver.id)}
+                          >
+                            <TableCell className="overflow-hidden truncate font-medium">
+                              {/* The row reacts to a pointer; the name is what a keyboard reaches. */}
+                              <button
+                                type="button"
+                                className="max-w-full cursor-pointer truncate text-left underline-offset-2 hover:underline focus-visible:underline"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onSelectDriver(driver.id);
+                                }}
+                              >
+                                {driver.name}
+                              </button>
+                            </TableCell>
+                            <TableCell className="overflow-hidden truncate text-default-secondary">
+                              {truncateDescription(driver.description)}
+                            </TableCell>
+                            <TableCell className="overflow-hidden truncate">
+                              {getDwellSensitivityLabel(driver.dwellSensitivity)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </Paper>
         )}
       </div>
     </>
