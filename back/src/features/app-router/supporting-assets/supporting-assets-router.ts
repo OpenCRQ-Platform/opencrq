@@ -176,7 +176,72 @@ const TECHNIQUE_AFFECTED_ASSET_ROW_SCHEMA = AFFECTED_ASSET_ROW_SCHEMA.extend({
 
 const EVIDENCE_ACTIVITY_OUTPUT = z.array(z.object({ day: z.iso.date(), count: z.number().int() })).max(EVIDENCE_ACTIVITY_DAYS);
 
+/** The most assets one XTM One push call carries: a larger sync is cut into calls by XTM One. */
+const PUSHED_ASSETS_MAX = 200;
+
+const PUSHED_ASSET_SCHEMA = z.object({
+  /** XTM One's own asset id: the observation's stable key, so a second push updates it. */
+  sourceAssetId: z.string().min(1).max(256),
+  name: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  categoryId: z.enum(ASSET_CATEGORY_VALUES),
+  subcategoryId: z.enum(ASSET_SUBCATEGORY_VALUES).nullable().optional(),
+  criticality: z.enum(ASSET_CRITICALITY_VALUES).optional(),
+  exposure: z.enum(['internet_facing', 'internal', 'unknown']).optional(),
+  externalReference: z.string().nullable().optional(),
+  ownerName: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
+  tags: z.array(z.string()).optional(),
+  groups: z.array(ASSET_GROUP_REF_SCHEMA).optional(),
+  properties: z.object({
+    hostname: z.string().nullable().optional(),
+    fqdn: z.string().nullable().optional(),
+    ipAddresses: z.array(z.string()).optional(),
+    macAddresses: z.array(z.string()).optional(),
+    hardwareUuid: z.string().nullable().optional(),
+    directoryDeviceId: z.string().nullable().optional(),
+    cloudResourceId: z.string().nullable().optional(),
+    endpointUrl: z.string().nullable().optional(),
+    directoryObjectId: z.string().nullable().optional(),
+    userPrincipalName: z.string().nullable().optional(),
+    cloudSid: z.string().nullable().optional(),
+    onPremSid: z.string().nullable().optional(),
+  }).optional(),
+  /** XTM One's hint of the asset it believes this is; read for nothing, the identity matcher decides. */
+  supportingAssetId: z.uuid().optional(),
+});
+
 export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
+  /**
+   * An XTM One push (opencrq #669): each asset is resolved through the identity matcher against the
+   * tenant's assets, so a host another source already reports is joined, never duplicated.
+   */
+  upsertPushedAssets: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      assets: z.array(PUSHED_ASSET_SCHEMA).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({
+      items: z.array(z.object({
+        sourceAssetId: z.string(),
+        supportingAssetId: z.uuid(),
+        outcome: z.enum(['matched', 'created', 'updated']),
+      })),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      const assets = input.assets.map(({ supportingAssetId: _hint, ...asset }) => asset);
+      const items = await withBadRequestOn(InvalidAssetClassificationError, () =>
+        services.withOrigin(origin).supportingAssets.upsertPushedAssets(assets));
+      return { items };
+    }),
+  /** Withdraws XTM One's observation of these assets; an asset another source reports stays. */
+  withdrawPushedAssets: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      sourceAssetIds: z.array(z.string().min(1).max(256)).max(PUSHED_ASSETS_MAX),
+    }))
+    .mutation(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).supportingAssets.withdrawPushedAssets(input.sourceAssetIds)),
   createSupportingAsset: procedure
     .input(z.object({
       id: z.uuid(),

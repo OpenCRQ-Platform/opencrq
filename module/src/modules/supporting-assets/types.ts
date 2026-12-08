@@ -196,6 +196,41 @@ export interface ConnectorAssetInput {
 }
 
 /**
+ * One asset of an XTM One push (`upsertPushedAssets`, opencrq #669): XTM One's own asset id as
+ * `sourceAssetId`, the attributes it holds, and the identifiers the matcher reads, flat; the
+ * platform builds the family block from the category, as it does for a connector.
+ */
+export interface PushedAssetInput {
+  sourceAssetId: string,
+  categoryId: AssetCategory,
+  subcategoryId?: AssetSubcategory | null,
+  name?: string | null,
+  description?: string | null,
+  exposure?: SupportingAssetExposure,
+  criticality?: AssetCriticality,
+  externalReference?: string | null,
+  url?: string | null,
+  /** The owner as XTM One names it: kept as the observation's linked person. */
+  ownerName?: string | null,
+  tags?: Array<string>,
+  groups?: Array<{ name: string, externalReference?: string | null }>,
+  properties?: {
+    hostname?: string | null,
+    fqdn?: string | null,
+    ipAddresses?: Array<string>,
+    macAddresses?: Array<string>,
+    hardwareUuid?: string | null,
+    directoryDeviceId?: string | null,
+    cloudResourceId?: string | null,
+    endpointUrl?: string | null,
+    directoryObjectId?: string | null,
+    userPrincipalName?: string | null,
+    cloudSid?: string | null,
+    onPremSid?: string | null,
+  },
+}
+
+/**
  * One connector's report about one canonical asset — the shape the identity matcher and the
  * attribute resolver both read. `source` is the connector's stable slug (`integration_settings.source`,
  * e.g. `'microsoft_graph'`), resolved by the caller so the pure logic here never touches the DB.

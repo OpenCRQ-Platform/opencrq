@@ -119,12 +119,13 @@ export type EvidenceActivityScope = AffectedAssetsFlaw | { supportingAssetId: st
 export const EVIDENCE_ACTIVITY_DAYS = 364;
 
 /**
- * What produced a `supporting_asset_sources` row: a connector's own observation, or a person's
+ * What produced a `supporting_asset_sources` row: a connector's own observation, an XTM One push
+ * (no connector; its `sourceAssetId` is `xtm_one:` and XTM One's asset id), or a person's
  * manual entry — recorded as one more observation so it can be adopted by a matching connector
  * later, same as any other source. See `supportingAssetSources.origin` (schema.ts) for why this
  * cannot be read off `connectorId` instead.
  */
-export const ASSET_SOURCE_ORIGIN_VALUES = ['connector', 'user'] as const;
+export const ASSET_SOURCE_ORIGIN_VALUES = ['connector', 'user', 'xtm_one'] as const;
 export type AssetSourceOrigin = (typeof ASSET_SOURCE_ORIGIN_VALUES)[number];
 
 /**
