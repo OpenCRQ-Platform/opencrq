@@ -20,7 +20,8 @@ describe(`the tls-pqc injector at release ${release}`, () => {
     expect(pythonFiles.length, `no Python file under ${sourceDirs.join(', ')}`).toBeGreaterThan(0);
   });
 
-  it.each(TLS_PQC_RECOGNISED_WORDINGS)('still writes the $name, $pattern', ({ name, pattern }) => {
-    expect(wordingIsIn(pattern, literals), `the ${name} ${String(pattern)} is gone from the tls-pqc injector at release ${release}`).toBe(true);
+  it.each(TLS_PQC_RECOGNISED_WORDINGS)('still writes the $name, $pattern', (wording) => {
+    const { name, pattern } = wording;
+    expect(wordingIsIn(wording, literals),`the ${name} ${String(pattern)} is gone from the tls-pqc injector at release ${release}`).toBe(true);
   });
 });

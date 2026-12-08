@@ -164,13 +164,20 @@ export const pythonStringLiterals = (source: string): Array<string> => {
   return literals;
 };
 
+interface InjectorWording {
+  /** What a reader tests on the injector's output. */
+  pattern: RegExp,
+  /** The injector writes the wording as the sentence after its endpoint, `{endpoint}: sentence`. */
+  afterEndpoint: boolean,
+}
+
 /**
- * Whether `pattern`, which a reader tests on a sentence of the injector's output, matches a literal of
- * its source. A sentence the pattern anchors to its start may open the literal or follow a colon, the
- * injector writing the endpoint first, `{endpoint}: sentence`.
+ * Whether a literal of the injector's source, its surrounding whitespace aside, can write `wording`.
+ * A sentence written after the endpoint must open its literal right after the endpoint's field and
+ * colon, so that neither a bare constant nor a sentence that merely holds the wording stands in for it.
  */
-export const wordingIsIn = (pattern: RegExp, literals: ReadonlyArray<string>): boolean => {
-  const source = pattern.source.startsWith('^') ? `(?:^|:\\s*)${pattern.source.slice(1)}` : pattern.source;
+export const wordingIsIn = ({ pattern, afterEndpoint }: InjectorWording, literals: ReadonlyArray<string>): boolean => {
+  const source = afterEndpoint ? `^${FIELD}:\\s*(?:${pattern.source.replace(/^\^/, '')})` : pattern.source;
   const inSource = new RegExp(source, pattern.flags.replace(/[gy]/g, ''));
-  return literals.some((literal) => inSource.test(literal));
+  return literals.some((literal) => inSource.test(literal.trim()));
 };
