@@ -521,18 +521,25 @@ export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind,
  * The counterparts one list row shows, out of the page's batched lookup: those answered for one of
  * the row's keys (compared as the server normalises them, lower case for an asset or a threat, upper
  * case for a CVE or a technique), one per product, in the emblem order of the kind (XTM One first on
- * an asset, then OpenCTI, then OpenAEV). A product the kind has no emblem for is left out.
+ * an asset, then OpenCTI, then OpenAEV). A product the kind has no emblem for is left out. A product
+ * the row came from (`sourced`, its source link) is found there first, whatever the lookup answered,
+ * the lookup's facts kept when it answered the same product: the rule of the hero's emblems.
  */
 export const rowCounterparts = (
   kind: CounterpartKind,
   counterparts: ReadonlyArray<XtmCounterpart>,
   keys: ReadonlyArray<string | null | undefined>,
+  sourced: Partial<Record<XtmProduct, XtmCounterpart>> = {},
 ): Array<XtmCounterpart> => {
   const normalise = (key: string) => (kind === 'VULNERABILITY' || kind === 'ATTACK_PATTERN' ? key.trim().toUpperCase() : key.trim().toLowerCase());
   const rowKeys = new Set(keys.filter((k): k is string => !!k && k.trim().length > 0).map(normalise));
   const matching = counterparts.filter((c) => rowKeys.has(normalise(c.key)));
   return emblemProducts(kind).flatMap((product) => {
     const found = matching.find((c) => c.product === product);
+    const fromSource = product === 'xtmone' ? undefined : sourced[product];
+    if (fromSource) {
+      return [found ? { ...fromSource, facts: found.facts } : fromSource];
+    }
     return found ? [found] : [];
   });
 };

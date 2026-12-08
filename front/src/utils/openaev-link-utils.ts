@@ -1,6 +1,8 @@
 /** An OpenAEV object a link opens, by the ids OpenAEV gave it. */
 export type OpenaevObject =
   | { kind: 'endpoint', assetId: string }
+  /** Any asset kind (a repository, a package, a web application...), on OpenAEV's generic asset page. */
+  | { kind: 'asset', assetId: string }
   | { kind: 'scenario', scenarioId: string }
   | { kind: 'simulation', simulationId: string }
   /** An atomic testing when `simulationId` is null, else the inject within its simulation. */
@@ -11,6 +13,8 @@ const pathOf = (object: OpenaevObject): string => {
   switch (object.kind) {
     case 'endpoint':
       return `admin/assets/endpoints/${encodeURIComponent(object.assetId)}`;
+    case 'asset':
+      return `admin/assets/${encodeURIComponent(object.assetId)}`;
     case 'scenario':
       return `admin/scenarios/${encodeURIComponent(object.scenarioId)}`;
     case 'simulation':

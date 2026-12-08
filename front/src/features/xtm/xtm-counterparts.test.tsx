@@ -372,6 +372,21 @@ describe('rowCounterparts on asset rows', () => {
     expect(rowCounterparts('VULNERABILITY', answered, ['cve-2024-3400']).map((c) => c.product)).toEqual(['opencti']);
   });
 
+  it('marks a product the row came from by its source link, though the lookup found nothing (a repository)', () => {
+    const sourced = { openaev: asset('openaev', 'repo-1', 'repo-1') };
+    expect(rowCounterparts('ASSET', [], ['openaev:repo-1'], sourced).map((c) => [c.product, c.objectUrl]))
+      .toEqual([['openaev', 'https://openaev.example/repo-1']]);
+  });
+
+  it('keeps the source link of a sourced row and takes the facts the lookup answered for that product', () => {
+    const facts = [{ key: 'findings', value: '3' }];
+    const sourced = { openaev: asset('openaev', 'repo-1', 'repo-1') };
+    const answered = [{ ...asset('openaev', 'openaev:repo-1', 'other'), facts }, asset('xtmone', 'openaev:repo-1')];
+    const marks = rowCounterparts('ASSET', answered, ['openaev:repo-1'], sourced);
+    expect(marks.map((c) => [c.product, c.objectId])).toEqual([['xtmone', 'xtmone-1'], ['openaev', 'repo-1']]);
+    expect(marks[1]?.facts).toEqual(facts);
+  });
+
   it('renders the row marks in that order, XTM One first', () => {
     renderWithTrpc(<XtmRowMarks counterparts={rowCounterparts('ASSET', [asset('opencti', 'web-01'), asset('xtmone', 'web-01')], ['web-01'])} />);
     expect(screen.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual(['Open in XTM One', 'Open in OpenCTI']);
