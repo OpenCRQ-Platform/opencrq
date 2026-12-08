@@ -440,3 +440,15 @@ export const buildTlsPqcEvidenceRows = (params: {
   }
   return [...rows.values()];
 };
+
+/**
+ * Every wording of the current injector this reader recognises, named: a release of the injector
+ * that drops one leaves what it reports unread. `afterEndpoint` marks a sentence the injector writes
+ * after the endpoint it names first, `{endpoint}: sentence`.
+ */
+export const TLS_PQC_RECOGNISED_WORDINGS: ReadonlyArray<{ name: string, pattern: RegExp, afterEndpoint: boolean }> = [
+  ...KIND_BY_WORDING.map(([pattern, kind]) => ({ name: `${kind} finding`, pattern, afterEndpoint: true })),
+  ...Object.entries(KIND_BY_EXPOSURE_ID).map(([id, kind]) => ({ name: `${kind} exposure id`, pattern: new RegExp(`^${id}$`, 'i'), afterEndpoint: false })),
+  { name: 'ready line', pattern: READY_LINE, afterEndpoint: true },
+  { name: 'skipped target trace', pattern: SKIPPED_TRACE_MESSAGE, afterEndpoint: false },
+];

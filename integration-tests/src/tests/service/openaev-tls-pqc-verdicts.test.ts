@@ -336,7 +336,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
   it('credits an older run only with the assets it tested when its group grew before the next run', async () => {
     const older = check('inject-old', hoursAgo(3), { groups: ['fronts'] }, [finding(['oaev-portal'])], { 'oaev-portal': [warning] });
     const newer = check('inject-new', hoursAgo(1), { groups: ['fronts'] }, [finding(['oaev-mail'])], {
-      'oaev-portal': [warning],
+      'oaev-portal': [executed],
       'oaev-backoffice': [executed],
       'oaev-mail': [warning],
     });
