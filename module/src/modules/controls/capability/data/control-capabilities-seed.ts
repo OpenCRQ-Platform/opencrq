@@ -1,9 +1,11 @@
 import { and, eq, notExists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { uuidv7 } from 'uuidv7';
 import type { SeedFunction } from '../../../../seed-registry';
 import { notInUuids } from '../../../../db/uuid-array';
 import { chunk, dedupeBy } from '../../../../seed-batch';
 import { registerSeed } from '../../../../seed-registry';
-import { isReadEdge } from '../edge-reading';
+import { isReadEdge, readEdgeFunctionSql, readEffectFunctionSql } from '../edge-reading';
 import {
   controlCapabilities,
   controlCapabilityCrosswalk,
@@ -104,17 +106,33 @@ export const seedControlCapabilities: SeedFunction = async (db) => {
     ? sql`true`
     : sql`(${controlCapabilityStrengthRungLabels.capabilityId}, ${controlCapabilityStrengthRungLabels.rung}) NOT IN (${sql.join(rungKeys, sql`, `)})`);
 
-  // A removal of an effect the catalogue no longer links, or links without any reader, removes nothing; an
-  // added one still adds it.
-  await db.delete(controlCapabilityTechniqueOverrides).where(and(
-    eq(controlCapabilityTechniqueOverrides.kind, 'removed'),
+  const overrides = controlCapabilityTechniqueOverrides;
+  const stranded = and(
+    eq(overrides.kind, 'removed'),
     notExists(db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges).where(and(
-      eq(controlCapabilityEdges.capabilityId, controlCapabilityTechniqueOverrides.capabilityId),
-      eq(controlCapabilityEdges.mitreTechniqueId, controlCapabilityTechniqueOverrides.mitreTechniqueId),
-      eq(controlCapabilityEdges.effect, controlCapabilityTechniqueOverrides.effect),
+      eq(controlCapabilityEdges.capabilityId, overrides.capabilityId),
+      eq(controlCapabilityEdges.mitreTechniqueId, overrides.mitreTechniqueId),
+      eq(controlCapabilityEdges.effect, overrides.effect),
       isReadEdge(controlCapabilityEdges),
     ))),
-  ));
+  );
+  // A removal outlives a catalogue that reclassifies its link: it moves onto the effects now read as its
+  // function. One whose function the catalogue no longer reads at all removes nothing; an added one still adds it.
+  const linked = alias(controlCapabilityEdges, 'linked');
+  const rekeyed = await db
+    .select({ tenantId: overrides.tenantId, capabilityId: overrides.capabilityId, mitreTechniqueId: overrides.mitreTechniqueId, effect: linked.effect })
+    .from(overrides)
+    .innerJoin(linked, and(
+      eq(linked.capabilityId, overrides.capabilityId),
+      eq(linked.mitreTechniqueId, overrides.mitreTechniqueId),
+      isReadEdge(linked),
+      eq(readEdgeFunctionSql(linked), readEffectFunctionSql(overrides.effect)),
+    ))
+    .where(stranded);
+  for (const rows of chunk(rekeyed)) {
+    await db.insert(overrides).values(rows.map((row) => ({ ...row, id: uuidv7(), kind: 'removed' as const }))).onConflictDoNothing();
+  }
+  await db.delete(overrides).where(stranded);
 };
 
 registerSeed(seedControlCapabilities);

@@ -278,17 +278,15 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
     }),
   addTechniqueOverride: authProcedure
     .use(userSessionOnly)
-    .input(z.object({
-      capabilityId: z.uuid(),
-      techniqueId: z.uuid(),
-      effect: z.enum(ADDABLE_LINK_EFFECTS).optional(),
-      // Sent by XTM One, which names no effect: the function's default effect stands in for it.
-      function: FunctionEnum.optional(),
-    }).refine((input) => input.effect !== undefined || input.function !== undefined, { error: 'An addition names an effect' }))
+    // XTM One names a function only, whose default effect stands in for one.
+    .input(z.union([
+      z.strictObject({ capabilityId: z.uuid(), techniqueId: z.uuid(), effect: z.enum(ADDABLE_LINK_EFFECTS) }),
+      z.strictObject({ capabilityId: z.uuid(), techniqueId: z.uuid(), function: FunctionEnum }),
+    ]))
     .output(z.void())
     .mutation(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
-      await svc.controlCapabilities.addTechnique(input.capabilityId, input.techniqueId, input.effect ?? DEFAULT_ADDED_EFFECT[input.function!]);
+      await svc.controlCapabilities.addTechnique(input.capabilityId, input.techniqueId, 'effect' in input ? input.effect : DEFAULT_ADDED_EFFECT[input.function]);
     }),
   removeTechnique: authProcedure
     .use(userSessionOnly)

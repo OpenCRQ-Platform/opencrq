@@ -20,12 +20,11 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const SEED_DAY = new Date('2026-12-01T10:00:00Z');
 
 /**
- * The platform seed's figures, hashed table by table, as the catalogue gave them when its links
- * carried a function rather than an effect. A row's own id, its run's, a threat group's key and the dates
- * change on every seed, and the inputs' fingerprint hashes the catalogue's rows rather than measuring
- * anything, so they are left out, and the rows are sorted so the hash does not depend on the order they were written in.
+ * Golden hashes of the platform seed's figures, table by table. A hash leaves out a row's own id, its
+ * run's, a threat group's key, the dates and the inputs' fingerprint, which change on every seed or
+ * hash the catalogue's rows, and sorts the rows so the order they were written in does not count.
  */
-const FIGURES_BEFORE_EFFECTS: Record<string, { rows: number, hash: string }> = {
+const PLATFORM_SEED_FIGURES: Record<string, { rows: number, hash: string }> = {
   runs: { rows: 1044, hash: '440f878ceacaa12f' },
   annualLosses: { rows: 1044, hash: '1324f5257644f098' },
   groupScores: { rows: 10, hash: '9fe1e707ee025c4d' },
@@ -44,7 +43,7 @@ const digest = async (table: PgTable): Promise<{ rows: number, hash: string }> =
   return { rows: rows.length, hash: createHash('sha256').update(rows.sort().join('\n')).digest('hex').slice(0, 16) };
 };
 
-describe('the figures of the platform seed once every control link carries an effect', () => {
+describe('the figures of the platform seed', () => {
   beforeAll(async () => {
     await truncateAllTables(db);
     await db.transaction((tx) => seedPlatformAt(tx, { adminEmail: 'admin@test.com', adminPassword: 'TestPass123!' }, SEED_DAY));
@@ -54,7 +53,7 @@ describe('the figures of the platform seed once every control link carries an ef
     }
   }, 240_000);
 
-  it('returns the same annual losses, attack runs, what-ifs and scores as before', async () => {
+  it('match the golden annual losses, attack runs, what-ifs and scores', async () => {
     const figures = {
       runs: await digest(crqIndicatorRuns),
       annualLosses: await digest(crqIndicatorRunAnnualLosses),
@@ -65,6 +64,6 @@ describe('the figures of the platform seed once every control link carries an ef
       assetTechniqueScores: await digest(assetTechniqueScores),
     };
     expect(figures.runs.rows).toBeGreaterThan(0);
-    expect(figures).toEqual(FIGURES_BEFORE_EFFECTS);
+    expect(figures).toEqual(PLATFORM_SEED_FIGURES);
   });
 });

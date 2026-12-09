@@ -94,7 +94,7 @@ export const ADDABLE_LINK_EFFECTS = [
 ] as const satisfies ReadonlyArray<ControlLinkEffect>;
 export type AddableLinkEffect = typeof ADDABLE_LINK_EFFECTS[number];
 
-/** The effect a link added without one takes: what an override meant before overrides named effects. */
+/** The effect an addition takes when the caller names only a function. */
 export const DEFAULT_ADDED_EFFECT: Readonly<Record<CapabilityFunction, AddableLinkEffect>> = {
   prevent: 'resists',
   detect: 'recognizes',

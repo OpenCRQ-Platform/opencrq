@@ -231,4 +231,24 @@ describe('Control capability catalogue re-seed', () => {
     const onDriveBy = swg!.edges.filter((edge) => edge.techniqueId === driveBy);
     expect(onDriveBy.map((edge) => [edge.function, edge.state]).sort()).toEqual([['detect', 'recommended'], ['prevent', 'removed']]);
   });
+  it('should keep a removal through a catalogue that relinks its effect, onto the effect now read as its function', async () => {
+    await truncateAllTables(db);
+    const { tenantId, origin } = await createTenantWithAdmin(createTestServices(db));
+    const ngfwId = await idOf('NGFW');
+    const exploit = await techniqueIdOf('T1190');
+    // NGFW once resisted T1190 and now blocks access to it, collecting its traces as well.
+    await db.insert(controlCapabilityTechniqueOverrides).values({
+      id: uuidv7(), tenantId, capabilityId: ngfwId, mitreTechniqueId: exploit, kind: 'removed', effect: 'resists',
+    });
+
+    await seedControlCapabilities(db);
+
+    const remaining = await db.select({ kind: controlCapabilityTechniqueOverrides.kind, effect: controlCapabilityTechniqueOverrides.effect })
+      .from(controlCapabilityTechniqueOverrides)
+      .where(eq(controlCapabilityTechniqueOverrides.tenantId, tenantId));
+    expect(remaining).toEqual([{ kind: 'removed', effect: 'blocks_access' }]);
+    const ngfw = await createTestServices(db).withOrigin(origin).controlCapabilities.getControlCapability(ngfwId);
+    expect(ngfw!.edges.filter((edge) => edge.techniqueId === exploit).map((edge) => [edge.function, edge.state]).sort())
+      .toEqual([['detect', 'recommended'], ['prevent', 'removed']]);
+  });
 });
