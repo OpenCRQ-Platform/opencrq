@@ -11,8 +11,9 @@ import { tenants } from '../tenants';
  * lives outside `finding-score` so the attack run can read it without reading a score that already
  * carries controls.
  *
- * `threat` is the finding's stored threat factor and `opening` is vector access times impact
- * toward the flaw's worst of confidentiality and integrity, both on 0 to 1. A finding that opens
+ * `threat` is the finding's threat factor discounted by the vector's attack complexity
+ * (`attackRunThreat`) and `opening` is vector access times impact toward the flaw's worst of
+ * confidentiality and integrity, both on 0 to 1. A finding that opens
  * no entry technique has no row, which is no data, never a safe finding.
  */
 export const entryOpenings = pgTable('entry_openings', {

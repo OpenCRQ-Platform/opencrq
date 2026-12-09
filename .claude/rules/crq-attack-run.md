@@ -384,7 +384,7 @@ primary_user_of pairs, enabled user accounts -> findPrimaryUsers --+
 ```
 
 - **`entry_openings`** (module `entry-openings`, schema only) holds one row per finding and entry
-  technique: `opening` (above) and `threat` (the finding's stored threat factor), both before any
+  technique: `opening` (above) and `threat` (`attackRunThreat`, see below), both before any
   control. It is written by the
   `finding-score` recompute, in the transaction that writes the scores, so it is fresh whenever the
   scores are and the observed job re-runs it when an input changes. A row exists for a finding
@@ -452,11 +452,12 @@ primary_user_of pairs, enabled user accounts -> findPrimaryUsers --+
   or an opening counts for a technique only when the families table carries it and
   `entryTechniqueApplies` accepts it. It does not apply the catalogue's `uncontestableByCatalogue` exclusion: a family no control can
   contest still falls, with nothing held back. One door per run, shared by every attacker.
-- **The threat is shared with the finding score.** `threatFactor` (`finding-score/engine.ts`) is the
+- **The threat starts from the finding score's.** `threatFactor` (`finding-score/engine.ts`) is the
   highest floor among the signals received (the base `SILENT_FLAW_THREAT`, a citation by an active
   threat, the EPSS probability, a CISA listing; floors in `finding-score/constants.ts`), lifted by a
-  third of the distance to 1 when two independent families agree, damped by CVSS attack complexity
-  and never below the base.
+  third of the distance to 1 when two independent families agree. The run reads it through
+  `attackRunThreat`, damped by CVSS attack complexity and never below the base; the finding score
+  does not damp it.
   **Listed means CISA dated it.** `isCisaListed` and `cisaListedSql` (`cve/cisa-listing.ts`) read
   `kev_updated_at is not null` and are the only definition; every reader (score, dashboard, CVE
   catalogue, finding rows, the unique findings list, the scenario Findings tab) goes through them.

@@ -11,7 +11,7 @@ import {
   THREAT_FLOORS,
   UNEVALUATED_LET_THROUGH,
 } from './constants';
-import { composeParts, computeFindingScore, controlsFactor, exposureWeightsByExposure, partFigure, threatFactor } from './engine';
+import { attackRunThreat, composeParts, computeFindingScore, controlsFactor, exposureWeightsByExposure, partFigure, threatFactor } from './engine';
 
 const OFF: FindingScorePolicy = {
   unknownCriticalityCountsAs: 'low',
@@ -45,43 +45,44 @@ const inReach = (overrides: Partial<TechniqueInReach> = {}): TechniqueInReach =>
 
 describe('the threat factor', () => {
   it('takes the base floor when no source says anything', () => {
-    const factor = threatFactor(SILENCE, null);
+    const factor = threatFactor(SILENCE);
     expect(factor.value).toBe(THREAT_FLOORS.base);
   });
 
   it('floors a CISA-listed flaw at nine tenths', () => {
-    expect(threatFactor({ ...SILENCE, knownExploited: true }, null).value).toBe(0.9);
+    expect(threatFactor({ ...SILENCE, knownExploited: true }).value).toBe(0.9);
   });
 
   it('takes the highest floor any single signal sets', () => {
-    expect(threatFactor({ ...SILENCE, knownExploited: true }, null).value).toBe(THREAT_FLOORS.knownExploited);
-    expect(threatFactor({ ...SILENCE, citedByActiveThreat: true }, null).value).toBe(THREAT_FLOORS.activeThreat);
-    expect(threatFactor({ ...SILENCE, exploitationProbability: 0.42 }, null).value).toBeCloseTo(0.42, 10);
+    expect(threatFactor({ ...SILENCE, knownExploited: true }).value).toBe(THREAT_FLOORS.knownExploited);
+    expect(threatFactor({ ...SILENCE, citedByActiveThreat: true }).value).toBe(THREAT_FLOORS.activeThreat);
+    expect(threatFactor({ ...SILENCE, exploitationProbability: 0.42 }).value).toBeCloseTo(0.42, 10);
   });
 
   it('lifts two independent signals a third of the way to certainty', () => {
-    const factor = threatFactor({ ...SILENCE, exploitationProbability: 0.1, knownExploited: true }, null);
+    const factor = threatFactor({ ...SILENCE, exploitationProbability: 0.1, knownExploited: true });
     const expected = THREAT_FLOORS.knownExploited + (1 - THREAT_FLOORS.knownExploited) * INDEPENDENT_SIGNAL_LIFT;
     expect(factor.value).toBeCloseTo(expected, 10);
   });
 
   it('never lets a single feed reach certainty on its own', () => {
-    expect(threatFactor({ ...SILENCE, exploitationProbability: 1 }, null).value).toBe(1);
-    expect(threatFactor({ ...SILENCE, exploitationProbability: 0.99 }, null).value).toBeLessThan(1);
+    expect(threatFactor({ ...SILENCE, exploitationProbability: 1 }).value).toBe(1);
+    expect(threatFactor({ ...SILENCE, exploitationProbability: 0.99 }).value).toBeLessThan(1);
   });
 
-  it('lets a high attack complexity dampen an observed signal without erasing it', () => {
-    const signals = { ...SILENCE, knownExploited: true };
-    const easy = parseCvssContributions('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H');
-    const hard = parseCvssContributions('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H');
-    expect(threatFactor(signals, easy).value).toBe(THREAT_FLOORS.knownExploited);
-    expect(threatFactor(signals, hard).value).toBeLessThan(THREAT_FLOORS.knownExploited);
-    expect(threatFactor(signals, hard).value).toBeGreaterThan(THREAT_FLOORS.base);
+  it('gives a hard-to-exploit flaw the threat of an easy one when the same signals speak', () => {
+    const signals = { ...SILENCE, exploitationProbability: 0.9 };
+    const easy = parseCvssContributions('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
+    const hard = parseCvssContributions('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
+    const easyScore = computeFindingScore(input({ threat: signals, cvss: easy }), OFF);
+    const hardScore = computeFindingScore(input({ threat: signals, cvss: hard }), OFF);
+    expect(hardScore.factors.threat).toEqual(easyScore.factors.threat);
+    expect(hardScore.factors.threat.value).toBeCloseTo(0.9, 10);
   });
 
-  it('never lets complexity push a finding under what total silence is worth', () => {
-    const hard = parseCvssContributions('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H');
-    expect(threatFactor(SILENCE, hard).value).toBe(THREAT_FLOORS.base);
+  it('keeps the base floor on a hard-to-exploit flaw no signal speaks for', () => {
+    const hard = parseCvssContributions('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
+    expect(computeFindingScore(input({ cvss: hard }), OFF).factors.threat.value).toBe(THREAT_FLOORS.base);
   });
 
   it('never falls when a signal is added, over the whole input grid', () => {
@@ -105,15 +106,35 @@ describe('the threat factor', () => {
     for (const before of grid) {
       for (const after of grid) {
         if (dominates(after, before)) {
-          expect(threatFactor(after, null).value).toBeGreaterThanOrEqual(threatFactor(before, null).value);
+          expect(threatFactor(after).value).toBeGreaterThanOrEqual(threatFactor(before).value);
         }
       }
     }
   });
 
   it('reads a probability of zero as silence rather than as a signal', () => {
-    const factor = threatFactor({ ...SILENCE, exploitationProbability: 0, knownExploited: true }, null);
+    const factor = threatFactor({ ...SILENCE, exploitationProbability: 0, knownExploited: true });
     expect(factor.value).toBe(THREAT_FLOORS.knownExploited);
+  });
+});
+
+describe('the threat the attack run reads', () => {
+  const easy = parseCvssContributions('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
+  const hard = parseCvssContributions('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
+
+  it('is the threat factor on a flaw of low attack complexity', () => {
+    const threat = threatFactor({ ...SILENCE, exploitationProbability: 0.9, knownExploited: true });
+    expect(attackRunThreat(threat, easy)).toBe(threat.value);
+  });
+
+  it('discounts the threat factor by a high attack complexity', () => {
+    const threat = threatFactor({ ...SILENCE, knownExploited: true });
+    expect(attackRunThreat(threat, hard)).toBeCloseTo(THREAT_FLOORS.knownExploited * hard.complexity, 10);
+    expect(attackRunThreat(threat, hard)).toBeGreaterThan(THREAT_FLOORS.base);
+  });
+
+  it('never falls under what total silence is worth', () => {
+    expect(attackRunThreat(threatFactor(SILENCE), hard)).toBe(THREAT_FLOORS.base);
   });
 });
 

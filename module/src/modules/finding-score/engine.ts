@@ -118,17 +118,12 @@ export interface ThreatTerms {
   baseFloor: number,
   /** Only the signals that spoke. A probability of zero is silence and never appears here. */
   signals: Array<ThreatSignalTerm>,
-  /** The highest floor of the base floor and the signals, which is what the lift and the damper act on. */
+  /** The highest floor of the base floor and the signals, which is what the lift acts on. */
   maxFloor: number,
   /** Independent families heard; two or more are what earns the lift. */
   familyCount: number,
   /** The floor after the lift, equal to `maxFloor` when fewer than two families spoke. */
   lifted: number,
-  cvssComplexity: number | null,
-  /** `lifted x complexity`, which is what the base floor is then taken against. */
-  damped: number,
-  /** `damped` fell under the base floor, so the base floor is what the figure rests on. */
-  heldAtBaseFloor: boolean,
 }
 
 export interface GettingThroughTerms {
@@ -283,32 +278,34 @@ const resolveThreatSignals = (input: ThreatSignalInput): Array<ThreatSignal> => 
  * is what makes the factor monotone in the signals received, which a source going dark, or a very
  * low published probability arriving, would otherwise break.
  *
- * Attack complexity dampens the result and never lifts it, and never past the base floor: a flaw
- * that is hard to weaponise is still being weaponised once somebody has, so the observed signals
- * are discounted rather than overruled.
+ * The vector's attack complexity is not read: an exploitation probability already prices how hard
+ * the flaw is to exploit, and a catalogue listing records that somebody did.
  */
-export const threatFactor = (input: ThreatSignalInput, cvss: CvssContributions | null): ThreatFactor => {
+export const threatFactor = (input: ThreatSignalInput): ThreatFactor => {
   const signals = resolveThreatSignals(input);
   const families = new Set(signals.map((signal) => signal.family));
   const maxFloor = signals.reduce<number>((floor, signal) => Math.max(floor, signal.floor), THREAT_FLOORS.base);
   const lifted = families.size >= 2
     ? maxFloor + (1 - maxFloor) * INDEPENDENT_SIGNAL_LIFT
     : maxFloor;
-  const damped = lifted * (cvss?.complexity ?? 1);
   return {
-    value: clampUnit(Math.max(damped, THREAT_FLOORS.base)),
+    value: clampUnit(lifted),
     terms: {
       baseFloor: THREAT_FLOORS.base,
       signals,
       maxFloor,
       familyCount: families.size,
       lifted,
-      cvssComplexity: cvss?.complexity ?? null,
-      damped,
-      heldAtBaseFloor: damped < THREAT_FLOORS.base,
     },
   };
 };
+
+/**
+ * The exploitation probability the attack run reads for a flaw: the threat factor discounted by the
+ * vector's attack complexity, never below the base floor. The finding score applies no such discount.
+ */
+export const attackRunThreat = (threat: ThreatFactor, cvss: CvssContributions): number =>
+  clampUnit(Math.max(threat.terms.lifted * cvss.complexity, threat.terms.baseFloor));
 
 /** The stored verdict of one evidence row, as the canonical reader needs it. */
 export interface MeasuredRow {
@@ -464,7 +461,7 @@ export const computeFindingScore = (
   policy: FindingScorePolicy,
 ): FindingScore => {
   const reachability = reachabilityFactor(input.exposure, input.cvss, policy);
-  const threat = threatFactor(input.threat, input.cvss);
+  const threat = threatFactor(input.threat);
   const exploitationControls = controlsFactor(input.exploitationTechniques, 'weakest');
   const potentialImpact = potentialImpactFactor(input.criticality, input.cvss, policy.unknownCriticalityCountsAs);
   const impactControls = controlsFactor(input.impactTechniques, 'mean');

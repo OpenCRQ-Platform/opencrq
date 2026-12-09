@@ -26,7 +26,7 @@ const IMPACT_WEIGHTS = { H: 0.56, L: 0.22, N: 0 } as const;
 /** CVSS 2.0 letters, as the 3.1 letter whose weight they are read with. */
 const V2_ATTACK_VECTOR = { N: 'N', A: 'A', L: 'L' } as const;
 const V2_AUTHENTICATION = { N: 'N', S: 'L', M: 'H' } as const;
-/** `AC:M` has no 3.1 counterpart, and Low is the reading that leaves the threat factor undampened. */
+/** `AC:M` has no 3.1 counterpart, and Low is the reading that leaves the attack run's threat undiscounted. */
 const V2_ACCESS_COMPLEXITY = { L: 'L', M: 'L', H: 'H' } as const;
 const V2_IMPACT = { N: 'N', P: 'L', C: 'H' } as const;
 
@@ -47,7 +47,7 @@ export const CVSS_IMPACT_FLOOR = 0.05;
 export interface CvssContributions {
   /** How reachable the flaw is once the asset has been reached, in (0, 1]. */
   access: number,
-  /** How reliably the flaw can be exploited, in (0, 1]. Dampens the threat factor, never lifts it. */
+  /** How reliably the flaw can be exploited, in (0, 1]. Discounts the threat the attack run reads, never lifts it. */
   complexity: number,
   /** How much the flaw costs when it lands, in (0, 1]. */
   impact: number,

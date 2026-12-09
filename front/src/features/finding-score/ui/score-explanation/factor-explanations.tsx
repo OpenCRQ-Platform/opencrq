@@ -221,10 +221,6 @@ export const ThreatExplanation: FunctionComponent<ExplanationProps> = ({ finding
               value: formatWeight(terms.lifted, at),
               step: true,
             }] : []),
-            ...(terms.cvssComplexity === null ? [] : [{
-              label: t`attack complexity`,
-              value: formatWeight(terms.cvssComplexity, at),
-            }]),
             { label: t`Threat`, value: formatWeight(value, at), total: true },
           ]}
         />
@@ -232,8 +228,8 @@ export const ThreatExplanation: FunctionComponent<ExplanationProps> = ({ finding
 
       <ExplanationCaveat>
         <Trans>
-          Attack complexity can only damp the result, never lift it, and never below the base floor:
-          a flaw that is hard to weaponise is still being weaponised once somebody has.
+          The attack complexity of the vector is not counted: an exploitation probability already
+          prices how hard the flaw is to exploit, and a KEV listing records that somebody did.
         </Trans>
       </ExplanationCaveat>
     </>
