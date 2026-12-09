@@ -199,6 +199,7 @@ export const controlCapabilityRepository = defineRepository({
       capabilityId: e.capabilityId,
       techniqueId: e.techniqueId,
       function: e.function,
+      effects: e.effects.filter(isScoredEdge).map((link) => link.effect),
     }));
 
     return { nodes, edges, states };

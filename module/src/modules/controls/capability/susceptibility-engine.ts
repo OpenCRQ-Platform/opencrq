@@ -1,5 +1,13 @@
-import type { CapabilityFunction, CoverageBucket, StrengthReferenceRung, StrengthRung } from './constants';
-import { coverageCoefficient, ENGINE_SCORING_FUNCTIONS, STRENGTH_BY_RUNG, SUSCEPTIBILITY_GAMMA } from './constants';
+import type { CapabilityFunction, ControlLinkEffect, CoverageBucket, StrengthReferenceRung, StrengthRung } from './constants';
+import {
+  CAPABILITY_FUNCTIONS,
+  CONTROL_LINK_EFFECTS,
+  coverageCoefficient,
+  ENGINE_SCORING_FUNCTIONS,
+  LINK_EFFECT_FUNCTION,
+  STRENGTH_BY_RUNG,
+  SUSCEPTIBILITY_GAMMA,
+} from './constants';
 
 // ─── Engine inputs (decoupled from the DB; built by the repository) ─────────────
 
@@ -9,6 +17,8 @@ export interface CapabilityEdgeInput {
   /** MITRE technique uuid the edge targets. */
   techniqueId: string,
   function: CapabilityFunction,
+  /** The links behind the edge the tenant kept, each one read as `function`. */
+  effects: ReadonlyArray<ControlLinkEffect>,
 }
 
 /** The tenant's declared state of a capability (absent assessment = L0 / L0). */
@@ -54,9 +64,25 @@ export interface SusceptibilityOptions {
    * family. The two answer the same question at different grains and are expected to disagree.
    */
   familyShareByCapability?: ReadonlyMap<string, number>,
-  /** The edge functions walked; defaults to `ENGINE_SCORING_FUNCTIONS`, which the CRQ engine scores. */
-  functions?: ReadonlyArray<CapabilityFunction>,
+  /**
+   * The effects credited; defaults to those reading `ENGINE_SCORING_FUNCTIONS`. Each function they
+   * read is one noisy-OR, in which a control counts once however many of its effects it carries.
+   */
+  effects?: ReadonlyArray<ControlLinkEffect>,
 }
+
+const DEFAULT_EFFECTS: ReadonlyArray<ControlLinkEffect> = CONTROL_LINK_EFFECTS
+  .filter((effect) => (ENGINE_SCORING_FUNCTIONS as ReadonlyArray<CapabilityFunction | null>).includes(LINK_EFFECT_FUNCTION[effect]));
+
+interface EffectSelection {
+  functions: ReadonlyArray<CapabilityFunction>,
+  credited: ReadonlySet<ControlLinkEffect>,
+}
+
+const selectEffects = (effects: ReadonlyArray<ControlLinkEffect> = DEFAULT_EFFECTS): EffectSelection => ({
+  functions: CAPABILITY_FUNCTIONS.filter((fn) => effects.some((effect) => LINK_EFFECT_FUNCTION[effect] === fn)),
+  credited: new Set(effects),
+});
 
 // ─── Per-edge efficacy ─────────────────────────────────────────────────────────
 
@@ -93,10 +119,19 @@ export const noisyOr = (efficacies: ReadonlyArray<number>, gamma: number = SUSCE
 
 // ─── Sub-technique grain: most-specific-wins, parent fallback ───────────────────
 
+/** The edges of a capability and function on the node and on its parent, which it inherits. */
+const edgesOnPath = (
+  node: ScenarioNodeInput,
+  edgesByCapTechFn: Map<string, CapabilityEdgeInput>,
+  capabilityId: string,
+  fn: CapabilityFunction,
+): Array<CapabilityEdgeInput> => [node.techniqueId, node.parentTechniqueId]
+  .map((techniqueId) => techniqueId === null ? undefined : edgesByCapTechFn.get(`${capabilityId}:${techniqueId}:${fn}`))
+  .filter((edge): edge is CapabilityEdgeInput => edge !== undefined);
+
 /**
- * For a scenario node and a capability+function, decide whether the single most-specific
- * edge on the path (the node itself, else its parent) exists. Returns its efficacy, or 0
- * if the capability covers neither.
+ * For a scenario node and a capability+function, decide whether an edge on the path (the node
+ * itself or its parent) carries a credited effect. Returns its efficacy, or 0 if none does.
  */
 const contributionFor = (
   node: ScenarioNodeInput,
@@ -104,9 +139,10 @@ const contributionFor = (
   capabilityId: string,
   fn: CapabilityFunction,
   state: CapabilityStateInput,
+  credited: ReadonlySet<ControlLinkEffect>,
 ): number => {
-  const covers = edgesByCapTechFn.has(`${capabilityId}:${node.techniqueId}:${fn}`)
-    || (node.parentTechniqueId !== null && edgesByCapTechFn.has(`${capabilityId}:${node.parentTechniqueId}:${fn}`));
+  const covers = edgesOnPath(node, edgesByCapTechFn, capabilityId, fn)
+    .some((edge) => edge.effects.some((effect) => credited.has(effect)));
   return covers ? edgeEfficacy(state) : 0;
 };
 
@@ -147,7 +183,7 @@ export const computeTechniqueResistanceWithIndex = (
   const gamma = options.gamma ?? SUSCEPTIBILITY_GAMMA;
   const cveByTechnique = options.cveSusceptibilityByTechnique;
   const familyShare = options.familyShareByCapability;
-  const functions = options.functions ?? ENGINE_SCORING_FUNCTIONS;
+  const { functions, credited } = selectEffects(options.effects);
 
   // Only capabilities with a declared state above L0 can contribute.
   const stateByCapability = new Map(states.filter((s) => s.strengthRung !== 'L0').map((s) => [s.capabilityId, s]));
@@ -163,7 +199,7 @@ export const computeTechniqueResistanceWithIndex = (
           continue; // capability absent (L0) or without a declared state → no contribution
         }
         const familyWeight = familyShare === undefined ? 1 : (familyShare.get(capabilityId) ?? 0);
-        const e = contributionFor(node, index.edgesByCapTechFn, capabilityId, fn, state) * familyWeight;
+        const e = contributionFor(node, index.edgesByCapTechFn, capabilityId, fn, state, credited) * familyWeight;
         if (e > 0) {
           efficacies.push(e);
         }
@@ -198,6 +234,14 @@ export interface ControlContribution {
   credited: number,
 }
 
+/** A control that would earn on the technique, but through effects the run does not credit. */
+export interface ControlLeftOut {
+  capabilityId: string,
+  strengthRung: StrengthReferenceRung,
+  coverageBucket: CoverageBucket,
+  effects: Array<ControlLinkEffect>,
+}
+
 /**
  * One technique's resistance with every term it was built from.
  *
@@ -212,6 +256,7 @@ export interface TechniqueResistanceTerms {
   gamma: number,
   /** Every contributing control, strongest first. Empty when nothing stands on the technique. */
   contributions: Array<ControlContribution>,
+  leftOut: Array<ControlLeftOut>,
   /** The product of what each credited control lets through. */
   letThrough: number,
   /** The CVE-stock multiplier the caller supplied for this technique; null when it supplied none. */
@@ -229,7 +274,7 @@ export const explainTechniqueResistance = (
   const gamma = options.gamma ?? SUSCEPTIBILITY_GAMMA;
   const familyShare = options.familyShareByCapability;
   const cve = options.cveSusceptibilityByTechnique?.get(node.techniqueId);
-  const functions = options.functions ?? ENGINE_SCORING_FUNCTIONS;
+  const { functions, credited } = selectEffects(options.effects);
   // The predicate is what lets a contribution carry the reference rung: the engine's own filter
   // already guarantees it, but only a narrowing states it in the type.
   const above = (state: CapabilityStateInput): state is CapabilityStateInput & { strengthRung: StrengthReferenceRung } =>
@@ -237,6 +282,7 @@ export const explainTechniqueResistance = (
   const stateByCapability = new Map(states.filter(above).map((s) => [s.capabilityId, s]));
 
   const scored: Array<Omit<ControlContribution, 'rank' | 'credited'>> = [];
+  const uncredited = new Map<string, ControlLeftOut>();
   for (const fn of functions) {
     for (const capabilityId of index.capabilityIdsWithEdges) {
       const state = stateByCapability.get(capabilityId);
@@ -244,7 +290,19 @@ export const explainTechniqueResistance = (
         continue;
       }
       const familyWeight = familyShare === undefined ? 1 : (familyShare.get(capabilityId) ?? 0);
-      const efficacy = contributionFor(node, index.edgesByCapTechFn, capabilityId, fn, state) * familyWeight;
+      const efficacy = contributionFor(node, index.edgesByCapTechFn, capabilityId, fn, state, credited) * familyWeight;
+      if (efficacy === 0 && edgeEfficacy(state) * familyWeight > 0) {
+        const effects = edgesOnPath(node, index.edgesByCapTechFn, capabilityId, fn).flatMap((edge) => edge.effects);
+        if (effects.length > 0) {
+          const known = uncredited.get(capabilityId);
+          uncredited.set(capabilityId, {
+            capabilityId,
+            strengthRung: state.strengthRung,
+            coverageBucket: state.coverageBucket,
+            effects: CONTROL_LINK_EFFECTS.filter((effect) => effects.includes(effect) || known?.effects.includes(effect)),
+          });
+        }
+      }
       if (efficacy > 0) {
         scored.push({
           capabilityId,
@@ -265,11 +323,13 @@ export const explainTechniqueResistance = (
   // see the same figure here or the explanation contradicts the score it explains.
   const applicable = cve !== undefined && cve > 0 ? Math.min(cve, 1) : null;
 
+  const creditedIds = new Set(contributions.map((contribution) => contribution.capabilityId));
   return {
     techniqueId: node.techniqueId,
     base: STRENGTH_BY_RUNG.L2,
     gamma,
     contributions,
+    leftOut: [...uncredited.values()].filter((control) => !creditedIds.has(control.capabilityId)),
     letThrough,
     cveSusceptibility: applicable,
     resistance: applicable === null ? 1 - letThrough : (1 - letThrough) * (1 - applicable),

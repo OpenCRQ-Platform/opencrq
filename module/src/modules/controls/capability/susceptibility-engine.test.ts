@@ -22,6 +22,7 @@ const edge = (techniqueId: string): CapabilityEdgeInput => ({
   capabilityId: MFA,
   techniqueId,
   function: 'prevent',
+  effects: ['resists'],
 });
 
 const mfaEdges: Array<CapabilityEdgeInput> = [
@@ -137,8 +138,8 @@ describe('susceptibility-engine', () => {
     });
 
     it('two capabilities on the same node combine by noisy-OR', () => {
-      const capA: CapabilityEdgeInput = { capabilityId: 'a', techniqueId: T1078, function: 'prevent' };
-      const capB: CapabilityEdgeInput = { capabilityId: 'b', techniqueId: T1078, function: 'prevent' };
+      const capA: CapabilityEdgeInput = { capabilityId: 'a', techniqueId: T1078, function: 'prevent', effects: ['resists'] };
+      const capB: CapabilityEdgeInput = { capabilityId: 'b', techniqueId: T1078, function: 'prevent', effects: ['resists'] };
       const states: Array<CapabilityStateInput> = [
         { capabilityId: 'a', strengthRung: 'L2', coverageBucket: 'L3' },
         { capabilityId: 'b', strengthRung: 'L2', coverageBucket: 'L3' },
@@ -154,7 +155,7 @@ describe('susceptibility-engine', () => {
     });
 
     it('detect edges are data-only: they do not contribute to mu (palier 0)', () => {
-      const detectEdge: CapabilityEdgeInput = { capabilityId: MFA, techniqueId: T1078, function: 'detect' };
+      const detectEdge: CapabilityEdgeInput = { capabilityId: MFA, techniqueId: T1078, function: 'detect', effects: ['recognizes'] };
       // A node covered only by a detect edge stays uncovered (mu 0).
       const muDetectOnly = computeTechniqueResistance([parentNode(T1078)], [detectEdge], [mfaState('L2', 'L3')]);
       expect(muDetectOnly.get(T1078)).toBe(0);
@@ -177,7 +178,7 @@ describe('susceptibility-engine', () => {
 
   describe('explainTechniqueResistance', () => {
     const WAF = 'cap-waf';
-    const twoControls = [edge(T1078), { capabilityId: WAF, techniqueId: T1078, function: 'prevent' as const }];
+    const twoControls = [edge(T1078), { capabilityId: WAF, techniqueId: T1078, function: 'prevent' as const, effects: ['resists' as const] }];
     const twoStates: Array<CapabilityStateInput> = [
       mfaState('L1', 'L1'),
       { capabilityId: WAF, strengthRung: 'L2', coverageBucket: 'L2' },
@@ -215,10 +216,47 @@ describe('susceptibility-engine', () => {
       expect(terms.contributions[1].credited).toBeCloseTo(terms.contributions[1].efficacy * terms.gamma);
     });
 
+    it('lists a control whose effects on the technique are all uncredited, never one it credits', () => {
+      const patching: CapabilityEdgeInput = { capabilityId: 'cap-patch', techniqueId: T1078, function: 'prevent', effects: ['removes_flaw'] };
+      const states: Array<CapabilityStateInput> = [...twoStates, { capabilityId: 'cap-patch', strengthRung: 'L3', coverageBucket: 'L3' }];
+      const terms = explainTechniqueResistance(
+        parentNode(T1078),
+        buildResistanceEdgeIndex([...twoControls, patching]),
+        states,
+        { effects: ['resists'] },
+      );
+      expect(terms.contributions.map((c) => c.capabilityId).sort()).toEqual([MFA, WAF].sort());
+      expect(terms.leftOut).toEqual([{ capabilityId: 'cap-patch', strengthRung: 'L3', coverageBucket: 'L3', effects: ['removes_flaw'] }]);
+    });
+
     it('reports no contribution rather than a zero-strength one for a control at L0', () => {
       const terms = explainTechniqueResistance(parentNode(T1078), buildResistanceEdgeIndex([edge(T1078)]), [mfaState('L0', 'L3')]);
       expect(terms.contributions).toEqual([]);
       expect(terms.resistance).toBe(0);
+    });
+  });
+
+  describe('effect selection', () => {
+    const firewall: CapabilityEdgeInput = { capabilityId: MFA, techniqueId: T1078, function: 'prevent', effects: ['blocks_access', 'resists'] };
+
+    it('credits a control through any of its selected effects, once', () => {
+      const once = computeTechniqueResistance([parentNode(T1078)], [firewall], [mfaState('L2', 'L3')], { effects: ['blocks_access', 'resists'] });
+      expect(once.get(T1078)).toBeCloseTo(L2);
+    });
+
+    it('keeps the credit while one effect behind the edge stays selected', () => {
+      const mu = computeTechniqueResistance([parentNode(T1078)], [firewall], [mfaState('L2', 'L3')], { effects: ['resists'] });
+      expect(mu.get(T1078)).toBeCloseTo(L2);
+    });
+
+    it('drops the edge when none of its effects is selected', () => {
+      const mu = computeTechniqueResistance([parentNode(T1078)], [{ ...firewall, effects: ['blocks_access'] }], [mfaState('L2', 'L3')], { effects: ['resists'] });
+      expect(mu.get(T1078)).toBe(0);
+    });
+
+    it('reads the parent edge through the same selection', () => {
+      const mu = computeTechniqueResistance([subNode(T1078_004, T1078)], [{ ...firewall, effects: ['removes_flaw'] }], [mfaState('L2', 'L3')], { effects: ['resists'] });
+      expect(mu.get(T1078_004)).toBe(0);
     });
   });
 
