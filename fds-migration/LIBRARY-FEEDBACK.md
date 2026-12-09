@@ -79,15 +79,6 @@ the date picker (`front/src/components/shared/date-form-input.tsx`), the metric 
 (`front/src/components/shared/metric-info.tsx`) and `front/src/features/xtm/xtm-counterparts.tsx`. Both
 go once the FDS `Popover`, reported upstream as a *Component gap*, ships.
 
-## Accordion
-
-The FDS has no Accordion. Stopgap: the vendored legacy `Accordion*`
-(`front/src/components/legacy-ui/accordion.tsx`), used by `front/src/components/shared/collapsible-field.tsx`,
-`front/src/components/shared/missing-data-accordion.tsx`,
-`front/src/components/layout/settings-layout/nav-toolbar-menu.tsx` and four feature files. Ask: an
-`Accordion` (single or multiple open items, a header row with a trailing chevron, keyboard support
-per the WAI-ARIA accordion pattern), reported upstream as a *Component gap*.
-
 ## Table
 
 The embedded grids wait for the FDS `DataTable` (its "Embedded grids" need, above), like every other
@@ -135,7 +126,7 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   recompute and a pending threat weighing) want a neutral card surface with a thin severity rule, a
   coloured title and a body of any block content. `Alert` is a tinted surface with a 4 px rule, a
   default-ink `title-xs` and a `<p>` description, with no collapse and no busy glyph. Stopgap:
-  `front/src/components/shared/notice.tsx`, whose collapse is the vendored `Accordion` above. Ask: a
+  `front/src/components/shared/notice.tsx`, whose collapse is the FDS `Accordion`. Ask: a
   quiet variant of `Alert`, or a separate component, with a neutral surface, a thin severity rule, a
   coloured title, block content, an optional collapse and a busy leading slot, reported upstream as a
   *Component gap*.

@@ -3,7 +3,7 @@ import { Icon } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NavToolbarMenu } from './nav-toolbar-menu';
@@ -65,6 +65,45 @@ describe('NavToolbarMenu', () => {
     expect(iconSlotOf(selected)?.getAttribute('class')).toMatch(/\btext-default-secondary\b/);
     expect(iconSlotOf(other)?.getAttribute('class')).toMatch(/\bopacity-50\b/);
     expect(iconSlotOf(other)?.getAttribute('class')).toMatch(/\btext-default-secondary\b/);
+  });
+
+  describe('a group', () => {
+    const group = (isActiveRoute: boolean) => (
+      <NavToolbarMenu
+        entries={[{
+          label: 'Access',
+          icon: <Icon name="user" size={16} />,
+          matchRoute: () => isActiveRoute,
+          children: [{ linkOption: { href: '/b' }, label: 'Groups' }],
+        }]}
+      />
+    );
+
+    it('opens by default when a child is the current page, with its icon at full opacity', async () => {
+      renderInRouter(group(true));
+      const trigger = await screen.findByRole('button', { name: 'Access' });
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByRole('link', { name: 'Groups' }).closest('[hidden]')).toBeNull();
+      expect(iconSlotOf(trigger)?.getAttribute('class')).toMatch(/\bopacity-100\b/);
+    });
+
+    it('is folded by default when no child is the current page, with its icon at half opacity', async () => {
+      renderInRouter(group(false));
+      const trigger = await screen.findByRole('button', { name: 'Access' });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByRole('link', { name: 'Groups' })).toBeNull();
+      expect(iconSlotOf(trigger)?.getAttribute('class')).toMatch(/\bopacity-50\b/);
+    });
+
+    it('toggles on a click of its trigger', async () => {
+      renderInRouter(group(false));
+      const trigger = await screen.findByRole('button', { name: 'Access' });
+      fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByRole('link', { name: 'Groups' })).toBeTruthy();
+      fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    });
   });
 
   it('keeps the whole label reachable when it truncates, and appends the number', async () => {

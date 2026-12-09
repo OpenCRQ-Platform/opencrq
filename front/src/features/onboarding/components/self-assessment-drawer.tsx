@@ -1,4 +1,4 @@
-import { Button, Chip, Text } from '@filigran/design-system';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Button, Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { COVERAGE_BUCKETS, STRENGTH_RUNGS } from '@app/module/client';
@@ -7,7 +7,6 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import type { AxisLevels, AxisPick } from '../defenses-utils';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../../components/legacy-ui';
 import { ControlIdPill, DisplayDrawer, DrawerBodyLoading, InfoTooltip } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { controlDomainLabel } from '../../controls/capability/ui/control-domain-label';
@@ -141,13 +140,8 @@ const SelfAssessmentBody: FunctionComponent = () => {
       <Accordion type="multiple" defaultValue={firstGroup === undefined ? [] : [firstGroup.domain]}>
         {groups.map(({ domain, capabilities: inDomain }) => (
           <AccordionItem key={domain} value={domain}>
-            <AccordionTrigger className="hover:no-underline!">
-              <span className="flex w-full items-center justify-between gap-4 pr-2">
-                <Text as="span" variant="title-xs">{controlDomainLabel(domain)}</Text>
-                <Text as="span" variant="content-compact" className="tabular-nums text-default-secondary">
-                  {assessedOfLabel(countAssessed(inDomain), inDomain.length)}
-                </Text>
-              </span>
+            <AccordionTrigger meta={<Chip label={assessedOfLabel(countAssessed(inDomain), inDomain.length)} />}>
+              {controlDomainLabel(domain)}
             </AccordionTrigger>
             <AccordionContent>
               <ul>
