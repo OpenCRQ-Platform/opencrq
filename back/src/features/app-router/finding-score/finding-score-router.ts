@@ -27,6 +27,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
+import { CRITICALITY_ORIGIN_SCHEMA } from '../derived-criticality';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { UniqueFindingRowSchema } from '../unique-finding-row';
 import { pagedInput, pagedOutput } from '../pagination';
@@ -388,6 +389,8 @@ const FindingScoreColumnsSchema = z.object({
   }).nullable(),
   potentialImpact: z.object({
     criticality: z.enum(ASSET_CRITICALITY_VALUES),
+    declaredCriticality: z.enum(ASSET_CRITICALITY_VALUES),
+    criticalityOrigin: CRITICALITY_ORIGIN_SCHEMA,
     ownerName: z.string().nullable(),
     cvssMetrics: z.array(CvssMetricSchema),
   }),

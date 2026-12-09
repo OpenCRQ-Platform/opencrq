@@ -11,6 +11,7 @@ import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { escapeLikePattern } from '../../db/like-pattern';
 import { inUuids } from '../../db/uuid-array';
+import { derivedCriticalityRank, selectDerivedLevels } from '../asset-dependencies/derived-criticality-sql';
 import { cisaListedSql } from '../cve/cisa-listing';
 import { cveNvdRecordMissing } from '../cve/nvd-record-sql';
 import { entryOpenings } from '../entry-openings/schema';
@@ -449,6 +450,8 @@ const scoringColumns = (views: RepositoryContext['views']) => ({
   supportingAssetId: views.assetEvidence.supportingAssetId,
   assetExposure: views.supportingAssets.exposure,
   assetCriticality: views.supportingAssets.criticality,
+  /** The rank of the highest level the asset's direct links pass, which `retainedCriticality` weighs against the declared one. */
+  assetDerivedCriticalityRank: derivedCriticalityRank(views, views.assetEvidence.supportingAssetId),
   assetCategoryId: views.supportingAssets.categoryId,
   assetSubcategoryId: views.supportingAssets.subcategoryId,
   evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -493,6 +496,32 @@ const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | '
  * in the supporting-assets, cve and mitre-attack modules.
  */
 export const findingScoreRepository = defineRepository({
+  /** What says where an asset's declared criticality comes from, and the levels its direct links pass. */
+  findCriticalityOriginInputs: async ({ db, views }, supportingAssetId: string) => {
+    const [manual, reports, lift, derivedLevels] = await Promise.all([
+      db.select({ value: views.supportingAssetManualValues.value })
+        .from(views.supportingAssetManualValues)
+        .where(and(eq(views.supportingAssetManualValues.supportingAssetId, supportingAssetId), eq(views.supportingAssetManualValues.attribute, 'criticality')))
+        .then((rows) => rows[0]?.value ?? null),
+      db.select({ source: views.integrationSettings.source, reportedCriticality: views.supportingAssetSources.reportedCriticality })
+        .from(views.supportingAssetSources)
+        .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.supportingAssetSources.connectorId))
+        .where(eq(views.supportingAssetSources.supportingAssetId, supportingAssetId)),
+      db.select({
+        criticality: views.supportingAssetCriticalityLifts.criticality,
+        identityId: views.supportingAssets.id,
+        identityName: views.supportingAssets.name,
+        identityDerivedName: views.supportingAssets.derivedName,
+      })
+        .from(views.supportingAssetCriticalityLifts)
+        .leftJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetCriticalityLifts.fromAssetId))
+        .where(eq(views.supportingAssetCriticalityLifts.supportingAssetId, supportingAssetId))
+        .then((rows) => rows[0] ?? null),
+      selectDerivedLevels({ db, views }, [supportingAssetId]),
+    ]);
+    return { manual, reports, lift, derivedLevels };
+  },
+
   /** Every finding in scope with the asset attributes, the flaw signals and the latest state the score reads. */
   findScoredEvidence: async ({ db, views }, scope: EvidenceScope = {}) =>
     findScoredEvidenceQuery({ db, views }).where(evidenceScopeWhere(views, scope)),

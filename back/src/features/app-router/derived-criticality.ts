@@ -17,3 +17,20 @@ export const DERIVED_CRITICALITY_SCHEMA = z.object({
     origins: z.array(DERIVED_CRITERION_ORIGIN_SCHEMA),
   })),
 });
+
+/** Where the criticality a finding is scored with comes from: a derived level, or the declared value's own origin. */
+export const CRITICALITY_ORIGIN_SCHEMA = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('derived'),
+    criterion: z.enum(SECURITY_CRITERIA),
+    level: z.enum(SECURITY_NEED_LEVELS),
+    origins: z.array(DERIVED_CRITERION_ORIGIN_SCHEMA),
+  }),
+  z.object({ kind: z.literal('manual') }),
+  z.object({ kind: z.literal('connector'), sources: z.array(z.string()) }),
+  z.object({
+    kind: z.literal('identity'),
+    identity: z.object({ id: z.uuid(), name: z.string().nullable(), derivedName: z.string().nullable() }).nullable(),
+  }),
+  z.object({ kind: z.literal('unknown') }),
+]);

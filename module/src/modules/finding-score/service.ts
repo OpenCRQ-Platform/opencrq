@@ -2,6 +2,10 @@ import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { DeclaredCriticalityOrigin } from '../supporting-assets/criticality-origin';
+import type { DerivedCriterionOrigin } from '../asset-dependencies/derived-criticality';
+import type { SecurityCriterion } from '../asset-dependencies/link-roles';
+import type { SecurityNeedLevel } from '../primary-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
 import type { MappingRole } from '../technique-mapping/data/curated-technique-mappings';
@@ -33,7 +37,9 @@ import type { EntryOpeningKey, EntryOpeningRow, HeldOpening, HeldOpenings, Susce
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { impactTechniquesOf, readAttackClaims, techniquesInReachOf } from '../technique-mapping/attack-claims';
-import { UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
+import { ASSET_CRITICALITY_SEVERITY, ASSET_CRITICALITY_VALUES, UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
+import { declaredCriticalityOrigin } from '../supporting-assets/criticality-origin';
+import { summarizeDerivedCriticality } from '../asset-dependencies/derived-criticality';
 import { MAPPING_CONFIDENCE_VALUES, MAPPING_LANE_CONFIDENCE } from '../technique-mapping/constants';
 import { computeAssetRelevance } from '../crq-indicators/engine/asset-relevance';
 import { buildResistanceEdgeIndex, computeTechniqueResistanceWithIndex, explainTechniqueResistance } from '../controls/capability/susceptibility-engine';
@@ -64,6 +70,7 @@ import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHAN
 import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
 import { hiddenTechniqueVerdicts, listedTechniqueIds, withCarriedParents } from './technique-verdict';
+import { retainedCriticality } from './retained-criticality';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
 
@@ -525,7 +532,10 @@ export interface FindingScoreColumns {
     }>,
   } | null,
   potentialImpact: {
+    /** The criticality the score retained: the highest of the declared one and the derived levels. */
     criticality: AssetCriticality,
+    declaredCriticality: AssetCriticality,
+    criticalityOrigin: CriticalityOrigin,
     ownerName: string | null,
     /** The impact metrics as published, empty when no vector was. */
     cvssMetrics: Array<{ metric: string, value: string }>,
@@ -977,7 +987,7 @@ const scoreRow = (context: ScoringContext, row: ScoringInputRow) => {
   const cvss = parseCvssContributions(row.cvssVector, row.cvssV2UserInteractionRequired);
   const scored = computeFindingScore({
     exposure: row.assetExposure,
-    criticality: row.assetCriticality,
+    criticality: retainedCriticality(row.assetCriticality, row.assetDerivedCriticalityRank).criticality,
     threat: {
       exploitationProbability: row.epss,
       knownExploited: isCisaListed(row),
@@ -1462,6 +1472,39 @@ const assembleImpactColumn = async (
   };
 };
 
+/** Where the retained criticality comes from: the primary asset, criterion and roles passing it, or the declared value's own origin. */
+export type CriticalityOrigin =
+  | { kind: 'derived', criterion: SecurityCriterion, level: SecurityNeedLevel, origins: Array<DerivedCriterionOrigin> }
+  | DeclaredCriticalityOrigin;
+
+const resolveCriticalityOrigin = (
+  declared: AssetCriticality,
+  inputs: Awaited<ReturnType<Repo['findCriticalityOriginInputs']>>,
+): { criticality: AssetCriticality, origin: CriticalityOrigin } => {
+  const derived = summarizeDerivedCriticality(inputs.derivedLevels.map((row) => ({
+    primaryAssetId: row.primaryAssetId,
+    primaryAssetName: row.primaryAssetName,
+    roles: row.roles,
+    levels: { availability: row.availability, integrity: row.integrity, confidentiality: row.confidentiality, traceability: row.traceability },
+  })));
+  const retained = retainedCriticality(declared, derived.level === null ? null : ASSET_CRITICALITY_SEVERITY[derived.level]);
+  const entry = derived.criteria.find((candidate) => candidate.criterion === derived.criterion);
+  if (retained.source === 'derived' && entry !== undefined) {
+    return { criticality: retained.criticality, origin: { kind: 'derived', criterion: entry.criterion, level: entry.level, origins: entry.origins } };
+  }
+  return {
+    criticality: retained.criticality,
+    origin: declaredCriticalityOrigin(declared, {
+      manual: ASSET_CRITICALITY_VALUES.find((value) => value === inputs.manual) ?? null,
+      reports: inputs.reports,
+      lift: inputs.lift === null ? null : {
+        criticality: inputs.lift.criticality,
+        identity: inputs.lift.identityId === null ? null : { id: inputs.lift.identityId, name: inputs.lift.identityName, derivedName: inputs.lift.identityDerivedName },
+      },
+    }),
+  };
+};
+
 /**
  * The evidence behind one finding, column by column.
  *
@@ -1476,10 +1519,12 @@ const assembleColumns = async (
 ): Promise<FindingScoreColumns> => {
   const tenantId = requireTenantId(eventOrigin);
   const metrics = readCvssMetrics(finding.cvssVector);
-  const [citations, claims] = await Promise.all([
+  const [citations, claims, originInputs] = await Promise.all([
     deps.threatAnalyses.getActiveCitations(),
     finding.cveRowId === null ? null : deps.techniqueMapping.getTechniqueClaims([finding.cveRowId]),
+    repo.findCriticalityOriginInputs(finding.supportingAssetId),
   ]);
+  const retained = resolveCriticalityOrigin(finding.assetCriticality, originInputs);
 
   const attackClaims = claims === null || finding.cveRowId === null
     ? []
@@ -1534,7 +1579,9 @@ const assembleColumns = async (
       attackComplexity: metrics.find((entry) => entry.metric === 'AC')?.value ?? null,
     },
     potentialImpact: {
-      criticality: finding.assetCriticality,
+      criticality: retained.criticality,
+      declaredCriticality: finding.assetCriticality,
+      criticalityOrigin: retained.origin,
       ownerName: finding.assetOwnerName,
       cvssMetrics: metrics.filter((entry) => IMPACT_METRICS.includes(entry.metric)),
     },
