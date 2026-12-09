@@ -291,6 +291,9 @@ describe('the controls explanations', () => {
     expect(text).not.toContain('Detection links not counted');
     // Set aside for its prevention, the firewall still detects: once in the detection run, once in the set-aside list.
     expect(text.split('Network firewall')).toHaveLength(3);
+    // A set-aside link carries no figure, which would read as a measured zero efficacy.
+    const setAsideRow = screen.getByText(/Prevention links not counted: acts on the access/).closest('tr');
+    expect(setAsideRow?.querySelectorAll('td')[1]?.textContent).toBe('');
   });
 
   it('lists the exploitation techniques with the controls of the asset family on them', () => {

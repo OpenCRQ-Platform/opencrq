@@ -358,7 +358,6 @@ const SetAsideTerms: FunctionComponent<{
   runs: Array<ResistanceRun>,
   controlNames: Map<string, string>,
 }> = ({ runs, controlNames }) => {
-  const at = locale();
   const leftOut = runs.flatMap((run) => run.leftOut);
   if (leftOut.length === 0) {
     return null;
@@ -376,7 +375,7 @@ const SetAsideTerms: FunctionComponent<{
         terms={leftOut.map((control) => ({
           label: controlNames.get(control.capabilityId) ?? control.capabilityId,
           source: setAsideLabel(control),
-          value: formatWeight(0, at),
+          value: null,
         }))}
       />
     </>
