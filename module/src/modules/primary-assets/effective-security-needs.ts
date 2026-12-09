@@ -1,9 +1,9 @@
 import type { SecurityNeedCriterion, SecurityNeedLevel } from './constants';
-import { SECURITY_NEED_LEVELS } from './constants';
 import {
   BUSINESS_VALUE_CATEGORY_DEFAULT_NEEDS,
   REGULATED_BUSINESS_VALUE_CATEGORY_CODE,
 } from '../business-value-categories/data/business-value-categories-default-needs';
+import { SECURITY_NEED_LEVELS } from './constants';
 
 export type SecurityNeedOrigin = 'rated' | 'defaulted';
 
