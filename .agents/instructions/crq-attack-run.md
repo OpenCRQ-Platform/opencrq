@@ -1298,7 +1298,7 @@ observed estates, postures and incident outcomes, is still to come.
   The actors' activity decays against the start of the UTC day, in the stored attacker mixture
   (section 1), so the digest holds until the mixture job rewrites it, and the pass, which reads that
   table, reprices the scenarios of a moved pair. A moved finding, exposure, identity state, unknown
-  exposure setting or stored threat reaches the ALE once the recompute has rewritten
+  exposure setting or the attack run's threat reaches the ALE once the recompute has rewritten
   `entry_openings`. The what-ifs, the CVE's among them, still quote the last full run until one is
   asked, and EPSS drifts daily, so a threshold on it is part of the design.
 - **The connector's exploit-available flag is read nowhere.** Its findings fall to the base threat

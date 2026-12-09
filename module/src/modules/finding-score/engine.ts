@@ -302,7 +302,7 @@ export const threatFactor = (input: ThreatSignalInput): ThreatFactor => {
 
 /**
  * The exploitation probability the attack run reads for a flaw: the threat factor discounted by the
- * vector's attack complexity, never below the base floor. The finding score applies no such discount.
+ * vector's attack complexity, never below the base floor.
  */
 export const attackRunThreat = (threat: ThreatFactor, cvss: CvssContributions): number =>
   clampUnit(Math.max(threat.terms.lifted * cvss.complexity, threat.terms.baseFloor));
