@@ -27,6 +27,8 @@ const ValidationCellSchema = z.object({
   state: z.enum(VALIDATION_STATES),
   validatedVotes: z.number().int(),
   totalVotes: z.number().int(),
+  tests: z.number().int(),
+  heldTests: z.number().int(),
   latestProofAt: z.date().nullable(),
 });
 
@@ -72,7 +74,8 @@ const ProvenPostureHistoryLineSchema = z.object({
   at: z.date(),
   credited: z.number().int(),
   tested: z.number().int(),
-  held: z.number().int(),
+  tests: z.number().int(),
+  heldTests: z.number().int(),
 });
 
 const TechniqueTestOutcomeSchema = z.object({

@@ -5,6 +5,7 @@ import {
   cellSuccessRate,
   describeProofFreshness,
   formatBoundedRate,
+  formatTestRateReadout,
   MISSED_SHARE_THRESHOLD,
   resolvePostureTone,
   summariseProvenPosture,
@@ -18,19 +19,22 @@ beforeAll(() => {
 const DAY_MS = 86_400_000;
 const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
 
-const cell = (index: number, met: boolean, latestProofAt: string | Date | null = null): ValidationCell => ({
+const cell = (index: number, heldTests: number, tests: number, latestProofAt: string | Date | null = null): ValidationCell => ({
   techniqueId: `technique-${index}`,
   techniqueExternalId: `T${1000 + index}`,
   function: 'detect',
-  state: met ? 'validated' : 'contradicted',
-  validatedVotes: met ? 2 : 1,
+  state: heldTests === tests ? 'validated' : 'contradicted',
+  validatedVotes: heldTests === tests ? 2 : 1,
   totalVotes: 2,
+  tests,
+  heldTests,
   latestProofAt,
 });
 
-const cells = (met: number, missed: number): Array<ValidationCell> => [
-  ...Array.from({ length: met }, (_, index) => cell(index, true)),
-  ...Array.from({ length: missed }, (_, index) => cell(met + index, false)),
+/** One test per technique, `held` of them held. */
+const cells = (held: number, missed: number): Array<ValidationCell> => [
+  ...Array.from({ length: held }, (_, index) => cell(index, 1, 1)),
+  ...Array.from({ length: missed }, (_, index) => cell(held + index, 0, 1)),
 ];
 
 describe('resolvePostureTone', () => {
@@ -56,7 +60,8 @@ describe('summariseProvenPosture', () => {
     const posture = summariseProvenPosture([], 770);
 
     expect(posture.tested).toBe(0);
-    expect(posture.met).toBe(0);
+    expect(posture.tests).toBe(0);
+    expect(posture.heldTests).toBe(0);
     expect(posture.missed).toBe(0);
     expect(posture.successRate).toBe(0);
     expect(posture.missedShare).toBe(0);
@@ -64,20 +69,41 @@ describe('summariseProvenPosture', () => {
     expect(posture.credited).toBe(770);
   });
 
-  it('reads a full success rate and a positive tone when every tested expectation held', () => {
+  it('reads a full success rate and a positive tone when every test held', () => {
     const posture = summariseProvenPosture(cells(12, 0), 770);
 
-    expect(posture.tested).toBe(12);
-    expect(posture.met).toBe(12);
+    expect(posture.tests).toBe(12);
+    expect(posture.heldTests).toBe(12);
     expect(posture.successRate).toBe(1);
     expect(posture.missedShare).toBe(0);
     expect(posture.tone).toBe('positive');
   });
 
-  it('keeps a single miss out of four hundred under the threshold', () => {
-    const posture = summariseProvenPosture(cells(399, 1), 770);
+  it('counts held tests over tests, so a partial success shows where no technique held', () => {
+    const posture = summariseProvenPosture([
+      cell(0, 1, 3),
+      cell(1, 1, 3),
+      cell(2, 1, 4),
+      ...Array.from({ length: 12 }, (_, index) => cell(3 + index, 0, index < 10 ? 2 : 1)),
+    ], 147);
 
-    expect(posture.tested).toBe(400);
+    expect(posture.successRate).toBe(3 / 32);
+    expect(posture.missed).toBe(29);
+    expect(posture.tested).toBe(15);
+    expect(posture.coverageRate).toBe(15 / 147);
+    expect(formatTestRateReadout(posture.successRate, posture.heldTests, posture.tests)).toBe('9% (3 / 32 tests)');
+  });
+
+  it('weighs each technique by its tests, not one vote each', () => {
+    const posture = summariseProvenPosture([cell(0, 9, 10), cell(1, 0, 1)], 770);
+
+    expect(posture.successRate).toBe(9 / 11);
+    expect(posture.missed).toBe(2);
+  });
+
+  it('keeps a single missed test out of four hundred under the threshold', () => {
+    const posture = summariseProvenPosture([cell(0, 399, 400)], 770);
+
     expect(posture.missed).toBe(1);
     expect(posture.missedShare).toBeCloseTo(0.0025);
     expect(posture.tone).toBe('warning');
@@ -90,7 +116,7 @@ describe('summariseProvenPosture', () => {
     expect(posture.tone).toBe('destructive');
   });
 
-  it('reads a zero success rate when every tested expectation was missed', () => {
+  it('reads a zero success rate when every test was missed', () => {
     const posture = summariseProvenPosture(cells(0, 8), 770);
 
     expect(posture.successRate).toBe(0);
@@ -98,16 +124,21 @@ describe('summariseProvenPosture', () => {
     expect(posture.tone).toBe('destructive');
   });
 
-  it('counts an expectation on the same threshold the expectation itself is read on', () => {
-    const scarcelyMissed: ValidationCell = { ...cell(0, true), validatedVotes: 9, totalVotes: 10 };
-    const posture = summariseProvenPosture([scarcelyMissed], 770);
+  it('counts a technique tested off hosts alone in the coverage and not in the rate', () => {
+    const posture = summariseProvenPosture([cell(0, 0, 0)], 770);
 
-    expect(posture.met).toBe(1);
-    expect(posture.missed).toBe(0);
-    expect(resolvePostureTone(1 - cellSuccessRate(scarcelyMissed))).toBe('warning');
+    expect(posture.tested).toBe(1);
+    expect(posture.tests).toBe(0);
+    expect(posture.successRate).toBe(0);
   });
 
   it('measures proof coverage against what the catalogue credits, not against what was tested', () => {
+    const posture = summariseProvenPosture([cell(0, 20, 20), cell(1, 0, 14)], 770);
+
+    expect(posture.coverageRate).toBeCloseTo(2 / 770);
+  });
+
+  it('counts the coverage in techniques, whatever the tests behind them', () => {
     const posture = summariseProvenPosture(cells(20, 14), 770);
 
     expect(posture.coverageRate).toBeCloseTo(34 / 770);
@@ -121,9 +152,9 @@ describe('summariseProvenPosture', () => {
 
   it('dates the posture on its most recent expectation, whatever order the cells arrive in', () => {
     const posture = summariseProvenPosture([
-      cell(0, true, '2026-08-11T00:00:00.000Z'),
-      cell(1, true, '2026-08-16T00:00:00.000Z'),
-      cell(2, true, '2026-08-02T00:00:00.000Z'),
+      cell(0, 1, 1, '2026-08-11T00:00:00.000Z'),
+      cell(1, 1, 1, '2026-08-16T00:00:00.000Z'),
+      cell(2, 1, 1, '2026-08-02T00:00:00.000Z'),
     ], 770);
 
     expect(posture.latestProofAt).toEqual(new Date('2026-08-16T00:00:00.000Z'));
@@ -131,8 +162,8 @@ describe('summariseProvenPosture', () => {
 
   it('ignores an undated expectation rather than letting it erase the date of the others', () => {
     const posture = summariseProvenPosture([
-      cell(0, true, null),
-      cell(1, true, '2026-08-16T00:00:00.000Z'),
+      cell(0, 1, 1, null),
+      cell(1, 1, 1, '2026-08-16T00:00:00.000Z'),
     ], 770);
 
     expect(posture.latestProofAt).toEqual(new Date('2026-08-16T00:00:00.000Z'));

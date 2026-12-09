@@ -892,9 +892,6 @@ msgstr "{head}, de {rest}"
 msgid "{head}, and {tail}"
 msgstr "{head}, et {tail}"
 
-msgid "{held, plural, one {# of {tested} tested techniques held} other {# of {tested} tested techniques held}}"
-msgstr "{held, plural, one {# technique sur {tested} testées a tenu} other {# techniques sur {tested} testées ont tenu}}"
-
 msgid "{held} detection results out of {total} detected the attack"
 msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 
@@ -1072,11 +1069,11 @@ msgstr "{misconfiguration} sur {assetName}"
 msgid "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
 msgstr "{misconfigurations, plural, one {# mauvaise configuration sur vos actifs portant ses données est à corriger en priorité.} other {# mauvaises configurations sur vos actifs portant ses données sont à corriger en priorité.}}"
 
-msgid "{missed, plural, one {# not detected} other {# not detected}}"
-msgstr "{missed, plural, one {# non détectée} other {# non détectées}}"
+msgid "{missed, plural, one {# test not detected} other {# tests not detected}}"
+msgstr "{missed, plural, one {# test non détecté} other {# tests non détectés}}"
 
-msgid "{missed, plural, one {# not prevented} other {# not prevented}}"
-msgstr "{missed, plural, one {# non bloquée} other {# non bloquées}}"
+msgid "{missed, plural, one {# test not prevented} other {# tests not prevented}}"
+msgstr "{missed, plural, one {# test non bloqué} other {# tests non bloqués}}"
 
 msgid "{months, plural, one {# month} other {# months}}"
 msgstr "{months, plural, one {# mois} other {# mois}}"
@@ -1503,6 +1500,12 @@ msgstr "{technique} sur les actifs de type {family} n'est plus contestée par au
 
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} sur les actifs de type {family} est désormais contestée par un contrôle du parc"
+
+msgid "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
+msgstr "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
+
+msgid "{tests, plural, one {{heldTests} of # test held} other {{heldTests} of # tests held}}"
+msgstr "{tests, plural, one {{heldTests} test sur # a tenu} other {{heldTests} tests sur # ont tenu}}"
 
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test détecté} other {{heldTests}/# tests détectés}}"

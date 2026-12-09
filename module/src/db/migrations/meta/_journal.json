@@ -237,6 +237,13 @@
       "when": 1796665418633,
       "tag": "0033_asset_evidence_asset_tenant_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796808476303,
+      "tag": "0034_proven_posture_history_tests",
+      "breakpoints": true
     }
   ],
   "version": "7",

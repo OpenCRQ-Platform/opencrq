@@ -266,7 +266,7 @@ export { THREAT_SOURCE_KINDS } from './modules/threat-analyses/source-kinds';
 export type { ThreatSourceKind } from './modules/threat-analyses/source-kinds';
 export { HARVEST_LABEL } from './modules/threat-analyses/harvest-admission';
 export type { HarvestAdmissionReason } from './modules/threat-analyses/harvest-admission';
-export { EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES, isExpectationMet } from './modules/control-validation/constants';
+export { EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES } from './modules/control-validation/constants';
 export type { EvidenceLineSortKey, ValidationState } from './modules/control-validation/constants';
 export {
   CONFIDENCE_GATE_LEVELS,

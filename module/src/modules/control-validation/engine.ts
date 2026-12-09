@@ -25,17 +25,21 @@ export interface ValidationEvidenceRow {
   /** The finding's latest logged test verdict; a person's decision is never one. */
   runVerdict: EvidenceState | null,
   runAt: Date | null,
+  /** Only a host's result is a test, the population OpenAEV's per-technique results count on. */
+  onHost: boolean,
 }
 
 /**
  * The results that agree on everything a vote reads but their asset, as one: the worst verdict and
  * the latest measurement among them, each fresh.
  */
-export interface FoldedValidationResults extends Omit<ValidationEvidenceRow, 'supportingAssetId' | 'evaluatedAt' | 'runAt'> {
+export interface FoldedValidationResults extends Omit<ValidationEvidenceRow, 'supportingAssetId' | 'evaluatedAt' | 'runAt' | 'onHost'> {
   /** The latest measurement date among the results, each the later of its evaluation and its verdict. */
   evaluatedAt: Date | null,
   /** Already folded into {@link evaluatedAt}. */
   runAt: null,
+  tests: number,
+  heldTests: number,
 }
 
 export type ValidationResult = ValidationEvidenceRow | FoldedValidationResults;
@@ -72,6 +76,9 @@ export interface ValidationCell {
   state: ValidationState,
   validatedVotes: number,
   totalVotes: number,
+  /** The tests that voted in this cell, so a test on a sub-technique counts in one cell only. */
+  tests: number,
+  heldTests: number,
   /** Latest counted measurement on this cell; null when no counted row carried a date. */
   latestProofAt: Date | null,
 }
@@ -134,6 +141,8 @@ interface CellAccumulator {
   function: CapabilityFunction,
   /** One entry per scenario: its vote is the worst verdict any of its rows carried. */
   scenarioVotes: Map<string, ProvenVerdict>,
+  tests: number,
+  heldTests: number,
   latestMeasuredAt: Date | null,
 }
 
@@ -179,6 +188,13 @@ export const resolveCellTechniqueId = (
   return null;
 };
 
+const testsOf = (row: ValidationResult, verdict: ProvenVerdict): { tests: number, heldTests: number } => {
+  if ('tests' in row) {
+    return { tests: row.tests, heldTests: row.heldTests };
+  }
+  return row.onHost ? { tests: 1, heldTests: verdict === 'validated' ? 1 : 0 } : { tests: 0, heldTests: 0 };
+};
+
 const recordVote = (
   control: ControlAccumulator,
   row: ValidationResult,
@@ -191,10 +207,15 @@ const recordVote = (
     techniqueId: cell.techniqueId,
     function: cell.function,
     scenarioVotes: new Map<string, ProvenVerdict>(),
+    tests: 0,
+    heldTests: 0,
     latestMeasuredAt: null,
   };
   control.cells.set(key, accumulator);
   accumulator.latestMeasuredAt = laterDate(accumulator.latestMeasuredAt, measuredAt);
+  const tests = testsOf(row, verdict);
+  accumulator.tests += tests.tests;
+  accumulator.heldTests += tests.heldTests;
 
   const scenarioKey = voteKeyOf(row);
   const previousVote = accumulator.scenarioVotes.get(scenarioKey);
@@ -216,6 +237,8 @@ const buildCell = (accumulator: CellAccumulator, techniqueExternalId: string): V
     state: validatedVotes === votes.length ? 'validated' : 'contradicted',
     validatedVotes,
     totalVotes: votes.length,
+    tests: accumulator.tests,
+    heldTests: accumulator.heldTests,
     latestProofAt: accumulator.latestMeasuredAt,
   };
 };

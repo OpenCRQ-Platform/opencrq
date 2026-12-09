@@ -8,6 +8,9 @@ export type ValidationCell = {
   state: ValidationState,
   validatedVotes: number,
   totalVotes: number,
+  /** The tests that voted here, each counted in one cell only. */
+  tests: number,
+  heldTests: number,
   /** Dates cross the wire as ISO strings: no tRPC transformer is configured. */
   latestProofAt: string | Date | null,
 }
