@@ -48,7 +48,7 @@ import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses';
 import { techniqueMappingService } from '../technique-mapping/service';
-import { attackRunThreat, composeParts, computeFindingScore, exposureWeightsByExposure, partFigure, resolveLimitingTerm } from './engine';
+import { composeParts, computeFindingScore, exposureWeightsByExposure, partFigure, resolveLimitingTerm } from './engine';
 import { computeAssetPosture, explainAssetPosture } from './asset-posture';
 import { findingScoreRepository } from './repository';
 import { BAND_METRIC_KEYS, utcDayOf } from './metrics';
@@ -1074,7 +1074,7 @@ const entryOpeningsOf = (
       supportingAssetId: row.supportingAssetId,
       cveId: row.cveRowId!,
       opening,
-      threat: attackRunThreat(finding.factors.threat, cvss),
+      threat: finding.factors.threat.value,
     }));
 };
 

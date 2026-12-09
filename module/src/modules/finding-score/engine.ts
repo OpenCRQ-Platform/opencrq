@@ -300,13 +300,6 @@ export const threatFactor = (input: ThreatSignalInput): ThreatFactor => {
   };
 };
 
-/**
- * The exploitation probability the attack run reads for a flaw: the threat factor discounted by the
- * vector's attack complexity, never below the base floor.
- */
-export const attackRunThreat = (threat: ThreatFactor, cvss: CvssContributions): number =>
-  clampUnit(Math.max(threat.terms.lifted * cvss.complexity, threat.terms.baseFloor));
-
 /** The stored verdict of one evidence row, as the canonical reader needs it. */
 export interface MeasuredRow {
   /** The finding's latest logged test verdict (`asset_evidence_verdicts`); null when no source ever gave one. */

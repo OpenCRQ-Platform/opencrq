@@ -377,7 +377,7 @@ primary_user_of pairs, enabled user accounts -> findPrimaryUsers --+
 ```
 
 - **`entry_openings`** (module `entry-openings`, schema only) holds one row per finding and entry
-  technique: `opening` (above) and `threat` (`attackRunThreat`, see below), both before any
+  technique: `opening` (above) and `threat` (the finding's stored threat factor), both before any
   control. It is written by the
   `finding-score` recompute, in the transaction that writes the scores, so it is fresh whenever the
   scores are and the observed job re-runs it when an input changes. A row exists for a finding
@@ -445,12 +445,12 @@ primary_user_of pairs, enabled user accounts -> findPrimaryUsers --+
   or an opening counts for a technique only when the families table carries it and
   `entryTechniqueApplies` accepts it. It does not apply the catalogue's `uncontestableByCatalogue` exclusion: a family no control can
   contest still falls, with nothing held back. One door per run, shared by every attacker.
-- **The threat starts from the finding score's.** `threatFactor` (`finding-score/engine.ts`) is the
+- **The threat is shared with the finding score.** `threatFactor` (`finding-score/engine.ts`) is the
   highest floor among the signals received (the base `SILENT_FLAW_THREAT`, a citation by an active
   threat, the EPSS probability, a CISA listing; floors in `finding-score/constants.ts`), lifted by a
-  third of the distance to 1 when two independent families agree. The run reads it through
-  `attackRunThreat`, damped by CVSS attack complexity and never below the base; the finding score
-  does not damp it.
+  third of the distance to 1 when two independent families agree. The CVSS attack complexity is not
+  read: an EPSS probability already prices how hard the flaw is to exploit, and a listing records
+  that somebody did.
   **Listed means CISA dated it.** `isCisaListed` and `cisaListedSql` (`cve/cisa-listing.ts`) read
   `kev_updated_at is not null` and are the only definition; every reader (score, dashboard, CVE
   catalogue, finding rows, the unique findings list, the scenario Findings tab) goes through them.
@@ -1300,7 +1300,7 @@ observed estates, postures and incident outcomes, is still to come.
   The actors' activity decays against the start of the UTC day, in the stored attacker mixture
   (section 1), so the digest holds until the mixture job rewrites it, and the pass, which reads that
   table, reprices the scenarios of a moved pair. A moved finding, exposure, identity state, unknown
-  exposure setting or the attack run's threat reaches the ALE once the recompute has rewritten
+  exposure setting or stored threat reaches the ALE once the recompute has rewritten
   `entry_openings`. The what-ifs, the CVE's among them, still quote the last full run until one is
   asked, and EPSS drifts daily, so a threshold on it is part of the design.
 - **The connector's exploit-available flag is read nowhere.** Its findings fall to the base threat

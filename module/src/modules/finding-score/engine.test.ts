@@ -11,7 +11,7 @@ import {
   THREAT_FLOORS,
   UNEVALUATED_LET_THROUGH,
 } from './constants';
-import { attackRunThreat, composeParts, computeFindingScore, controlsFactor, exposureWeightsByExposure, partFigure, threatFactor } from './engine';
+import { composeParts, computeFindingScore, controlsFactor, exposureWeightsByExposure, partFigure, threatFactor } from './engine';
 
 const OFF: FindingScorePolicy = {
   unknownCriticalityCountsAs: 'low',
@@ -118,26 +118,6 @@ describe('the threat factor', () => {
   });
 });
 
-describe('the threat the attack run reads', () => {
-  const easy = parseCvssContributions('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
-  const hard = parseCvssContributions('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H')!;
-
-  it('is the threat factor on a flaw of low attack complexity', () => {
-    const threat = threatFactor({ ...SILENCE, exploitationProbability: 0.9, knownExploited: true });
-    expect(attackRunThreat(threat, easy)).toBe(threat.value);
-  });
-
-  it('discounts the threat factor by a high attack complexity', () => {
-    const threat = threatFactor({ ...SILENCE, knownExploited: true });
-    expect(attackRunThreat(threat, hard)).toBeCloseTo(THREAT_FLOORS.knownExploited * hard.complexity, 10);
-    expect(attackRunThreat(threat, hard)).toBeGreaterThan(THREAT_FLOORS.base);
-  });
-
-  it('never falls under what total silence is worth', () => {
-    expect(attackRunThreat(threatFactor(SILENCE), hard)).toBe(THREAT_FLOORS.base);
-  });
-});
-
 describe('what the controls let through', () => {
   it('takes the precautionary reference value when no technique stands on the side', () => {
     const factor = controlsFactor([], 'weakest');
@@ -240,7 +220,6 @@ describe('the CVSS vector', () => {
   it('reads the three access metrics apart and lands a wide-open flaw at one', () => {
     const open = parseCvssContributions('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H');
     expect(open?.access).toBeCloseTo(1, 10);
-    expect(open?.complexity).toBeCloseTo(1, 10);
     expect(open?.impact).toBeCloseTo(1, 10);
   });
 
@@ -262,12 +241,6 @@ describe('the CVSS vector', () => {
     const v4 = parseCvssContributions('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N');
     expect(v4?.version).toBe('4.0');
     expect(v4?.impact).toBeCloseTo(1, 10);
-  });
-
-  it('lets 4.0 attack requirements dampen the same way a high complexity does', () => {
-    const plain = parseCvssContributions('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H');
-    const required = parseCvssContributions('CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H');
-    expect(required?.complexity ?? 1).toBeLessThan(plain?.complexity ?? 0);
   });
 
   it('narrows access on both of 4.0 passive and active user interaction', () => {
