@@ -450,11 +450,12 @@ describe('Finding Score Service', () => {
       expect(rows.map((row) => row.externalId)).toEqual([technique]);
     });
 
-    // NAC prevents T1210 and not T1190, ZTNA the reverse: reading both techniques on the unknown asset
-    // would score it on the one left unprotected.
+    // FIM detects T1210 and not T1190, DAM resists T1190 and not T1210: reading both techniques on the
+    // unknown asset would score it on the one left unprotected. Neither blocks the access, which only
+    // the unknown exposure would credit.
     it.each([
-      ['internal', 'NAC'],
-      ['internet_facing', 'ZTNA'],
+      ['internal', 'FIM'],
+      ['internet_facing', 'DAM'],
     ] as const)('should score a flaw on an asset of unknown exposure counted as %s on that exposure\'s technique alone', async (counted, control) => {
       const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
       const declared = capabilities.find((capability) => capability.externalId === control);
@@ -746,6 +747,68 @@ describe('Finding Score Service', () => {
 
       expect(heldOffFamily.length).toBeGreaterThan(0);
       expect(heldOffFamily.every((technique) => (letThroughOf.get(technique.mitreTechniqueId) ?? 1) < 1)).toBe(true);
+    });
+
+    describe('the effects the exploitation side credits', () => {
+      /**
+       * On T1190, which Log4Shell reaches, PATCH removes the flaw, NGFW blocks the access and logs
+       * it, IPS resists and recognizes the attack and EDR recognizes it. All four protect hosts.
+       */
+      const declareControls = async (): Promise<Map<string, string>> => {
+        const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
+        const ids = new Map<string, string>();
+        for (const externalId of ['PATCH', 'NGFW', 'IPS', 'EDR']) {
+          const capability = capabilities.find((candidate) => candidate.externalId === externalId);
+          await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(capability!.id, 'L3', 'L3', null);
+          ids.set(externalId, capability!.id);
+        }
+        return ids;
+      };
+
+      const runsOf = async (evidenceId: string) => {
+        const breakdown = await breakdownOf(evidenceId);
+        return { breakdown, exploitation: breakdown?.resistance.exploitation, impact: breakdown?.resistance.impact };
+      };
+
+      it('should credit neither the patching nor the access control on a declared exposure, and the attack controls as before', async () => {
+        const ids = await declareControls();
+        const host = await createAsset('Edge host', { exposure: 'internet_facing', criticality: 'high', category: 'host' });
+        const { breakdown, exploitation } = await runsOf(await writeCveFinding(host, await insertLog4shell()));
+
+        expect(exploitation?.declared.contributions.map((contribution) => contribution.capabilityId)).toEqual([ids.get('IPS')]);
+        expect(exploitation?.declared.leftOut).toHaveLength(2);
+        expect(exploitation?.declared.leftOut).toEqual(expect.arrayContaining([
+          expect.objectContaining({ capabilityId: ids.get('PATCH'), reason: 'observed_flaw' }),
+          expect.objectContaining({ capabilityId: ids.get('NGFW'), reason: 'priced_access' }),
+        ]));
+        expect(exploitation?.detection.contributions.map((contribution) => contribution.capabilityId))
+          .toEqual(expect.arrayContaining([ids.get('IPS'), ids.get('EDR')]));
+        expect(breakdown?.columns.exploitationTechniques[0]?.preventingCapabilityIds).toEqual([ids.get('IPS')]);
+        expect(breakdown?.columns.mitigations?.find((control) => control.capabilityId === ids.get('PATCH'))?.scoredHere).toBe(false);
+      });
+
+      it('should credit the access control on an asset whose exposure is unknown', async () => {
+        const ids = await declareControls();
+        const host = await createAsset('Unmapped host', { exposure: 'unknown', criticality: 'high', category: 'host' });
+        const { exploitation } = await runsOf(await writeCveFinding(host, await insertLog4shell()));
+
+        expect(exploitation?.declared.contributions.map((contribution) => contribution.capabilityId).sort())
+          .toEqual([ids.get('IPS'), ids.get('NGFW')].sort());
+        expect(exploitation?.declared.leftOut).toEqual([expect.objectContaining({ capabilityId: ids.get('PATCH'), reason: 'observed_flaw' })]);
+      });
+
+      it('should leave the impact side as it credits every effect, whatever the exposure', async () => {
+        await declareControls();
+        const known = await createAsset('Edge host', { exposure: 'internet_facing', criticality: 'high', category: 'host' });
+        const unknown = await createAsset('Unmapped host', { exposure: 'unknown', criticality: 'high', category: 'host' });
+        const log4shell = await insertLog4shell();
+        const onKnown = await runsOf(await writeCveFinding(known, log4shell));
+        const onUnknown = await runsOf(await writeCveFinding(unknown, log4shell));
+
+        expect(onKnown.breakdown?.factors.impactControls).toEqual(onUnknown.breakdown?.factors.impactControls);
+        expect(onKnown.impact?.declared.leftOut).toEqual([]);
+        expect(onKnown.impact?.detection.leftOut).toEqual([]);
+      });
     });
 
     it('should let an impact technique a control only detects through less, but never below what a detection takes off', async () => {

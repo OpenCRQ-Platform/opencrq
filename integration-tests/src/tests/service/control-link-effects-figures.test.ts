@@ -24,15 +24,17 @@ const SEED_DAY = new Date('2026-12-01T10:00:00Z');
  * run's, a threat group's key, the dates and the inputs' fingerprint, which change on every seed or
  * hash the catalogue's rows, and sorts the rows so the order they were written in does not count.
  */
-const PLATFORM_SEED_FIGURES: Record<string, { rows: number, hash: string }> = {
+const RISK_ENGINE_FIGURES: Record<string, { rows: number, hash: string }> = {
   runs: { rows: 1044, hash: '440f878ceacaa12f' },
   annualLosses: { rows: 1044, hash: '1324f5257644f098' },
   groupScores: { rows: 10, hash: '9fe1e707ee025c4d' },
   controlWhatIfs: { rows: 150, hash: 'c1826de4a34982a6' },
   techniqueWhatIfs: { rows: 27, hash: '693d559aff372b20' },
-  findingScores: { rows: 45, hash: '0e6e2108767a5e1b' },
   assetTechniqueScores: { rows: 10, hash: '270ec8abfb376834' },
 };
+
+/** The finding score credits each link by its effect, so its figures move apart from the risk engines'. */
+const FINDING_SCORE_FIGURES = { rows: 45, hash: 'b43c323fbdd30887' };
 
 const IDENTITY_COLUMNS = new Set(['id', 'runId', 'groupKey', 'inputsFingerprint']);
 
@@ -53,17 +55,20 @@ describe('the figures of the platform seed', () => {
     }
   }, 240_000);
 
-  it('match the golden annual losses, attack runs, what-ifs and scores', async () => {
+  it('match the golden annual losses, attack runs, what-ifs and technique scores', async () => {
     const figures = {
       runs: await digest(crqIndicatorRuns),
       annualLosses: await digest(crqIndicatorRunAnnualLosses),
       groupScores: await digest(crqIndicatorGroupScores),
       controlWhatIfs: await digest(crqControlWhatIfResults),
       techniqueWhatIfs: await digest(crqTechniqueWhatIfResults),
-      findingScores: await digest(findingScores),
       assetTechniqueScores: await digest(assetTechniqueScores),
     };
     expect(figures.runs.rows).toBeGreaterThan(0);
-    expect(figures).toEqual(PLATFORM_SEED_FIGURES);
+    expect(figures).toEqual(RISK_ENGINE_FIGURES);
+  });
+
+  it('match the golden finding scores', async () => {
+    expect(await digest(findingScores)).toEqual(FINDING_SCORE_FIGURES);
   });
 });
