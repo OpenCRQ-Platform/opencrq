@@ -1505,7 +1505,7 @@ msgid "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} (
 msgstr "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
 
 msgid "{tests, plural, one {{heldTests} of # test held} other {{heldTests} of # tests held}}"
-msgstr "{tests, plural, one {{heldTests} test sur # a tenu} other {{heldTests} tests sur # ont tenu}}"
+msgstr "{heldTests, plural, one {# test sur {tests} a tenu} other {# tests sur {tests} ont tenu}}"
 
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test détecté} other {{heldTests}/# tests détectés}}"
