@@ -11,7 +11,7 @@ import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { escapeLikePattern } from '../../db/like-pattern';
 import { inUuids } from '../../db/uuid-array';
-import { derivedCriticalityRank, selectDerivedLevels } from '../asset-dependencies/derived-criticality-sql';
+import { derivedCriticalityRanks, selectDerivedLevels } from '../asset-dependencies/derived-criticality-sql';
 import { cisaListedSql } from '../cve/cisa-listing';
 import { cveNvdRecordMissing } from '../cve/nvd-record-sql';
 import { entryOpenings } from '../entry-openings/schema';
@@ -445,13 +445,13 @@ const assetPlatforms = ({ views }: Pick<RepositoryContext, 'views'>) => sql<Arra
  * The recompute subscribes to every table its statements touch, so a column joined in here for a
  * surface buys a full-estate recompute on every change of the table it came from.
  */
-const scoringColumns = (views: RepositoryContext['views']) => ({
+const scoringColumns = (views: RepositoryContext['views'], derivedRanks: ReturnType<typeof derivedCriticalityRanks>) => ({
   evidenceId: views.assetEvidence.id,
   supportingAssetId: views.assetEvidence.supportingAssetId,
   assetExposure: views.supportingAssets.exposure,
   assetCriticality: views.supportingAssets.criticality,
   /** The rank of the highest level the asset's direct links pass, which `retainedCriticality` weighs against the declared one. */
-  assetDerivedCriticalityRank: derivedCriticalityRank(views, views.assetEvidence.supportingAssetId),
+  assetDerivedCriticalityRank: derivedRanks.rank,
   assetCategoryId: views.supportingAssets.categoryId,
   assetSubcategoryId: views.supportingAssets.subcategoryId,
   evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -466,18 +466,22 @@ const scoringColumns = (views: RepositoryContext['views']) => ({
   currentStateSince: views.assetEvidence.currentStateSince,
 });
 
-const findScoringInputsQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) =>
-  db
-    .select(scoringColumns(views))
+const findScoringInputsQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) => {
+  const derivedRanks = derivedCriticalityRanks({ db, views });
+  return db
+    .select(scoringColumns(views, derivedRanks))
     .from(views.assetEvidence)
     .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
+    .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
     .$dynamic();
+};
 
-const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) =>
-  db
+const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) => {
+  const derivedRanks = derivedCriticalityRanks({ db, views });
+  return db
     .select({
-      ...scoringColumns(views),
+      ...scoringColumns(views, derivedRanks),
       assetName: views.supportingAssets.name,
       assetDerivedName: views.supportingAssets.derivedName,
       assetLastSeenAt: views.supportingAssets.lastSeenAt,
@@ -489,7 +493,9 @@ const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | '
     .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
     .leftJoin(views.users, eq(views.supportingAssets.ownerId, views.users.id))
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
+    .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
     .$dynamic();
+};
 
 /**
  * Reads over other modules' views: the finding score owns no table, and every row it scores lives

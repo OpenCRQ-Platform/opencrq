@@ -27,6 +27,25 @@ export const derivedCriticalityRank = (views: RepositoryContext['views'], suppor
   )`;
 };
 
+/**
+ * Per supporting asset, the rank of the highest level its direct links pass, as a subquery to join
+ * once: an asset none of whose links passes a level has no row.
+ */
+export const derivedCriticalityRanks = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) => {
+  const reach = views.primaryAssetReach;
+  return db.select({
+    supportingAssetId: reach.supportingAssetId,
+    rank: sql<number>`max(greatest(${derivedLevelRank(reach.derivedAvailability)}, ${derivedLevelRank(reach.derivedIntegrity)}, ${derivedLevelRank(reach.derivedConfidentiality)}, ${derivedLevelRank(reach.derivedTraceability)}))`.as('derived_criticality_rank'),
+  })
+    .from(reach)
+    .where(and(
+      eq(reach.depth, 0),
+      or(isNotNull(reach.derivedAvailability), isNotNull(reach.derivedIntegrity), isNotNull(reach.derivedConfidentiality), isNotNull(reach.derivedTraceability)),
+    ))
+    .groupBy(reach.supportingAssetId)
+    .as('derived_criticality_ranks');
+};
+
 /** Every direct link of these assets to a primary asset that passes a level, with the levels the reach job derived. */
 export const selectDerivedLevels = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, supportingAssetIds: ReadonlyArray<string>) => {
   const reach = views.primaryAssetReach;
