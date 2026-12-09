@@ -2345,6 +2345,15 @@ msgstr "Les parts d'acteurs et la répartition par inducteur de pertes sont des 
 msgid "Actors"
 msgstr "Acteurs"
 
+msgid "Acts on the access the exposure already prices"
+msgstr "Agit sur l'accès que l'exposition chiffre déjà"
+
+msgid "Acts on the flaw this finding observes"
+msgstr "Agit sur la faille que ce finding observe"
+
+msgid "Acts once the intrusion has happened"
+msgstr "Agit une fois l'intrusion faite"
+
 msgid "Add"
 msgstr "Ajouter"
 
@@ -14419,6 +14428,9 @@ msgstr "Leur probabilité sur l'issue d'attaque, les CVE et les techniques se re
 
 msgid "Theme"
 msgstr "Thème"
+
+msgid "These controls stand on the technique but earn nothing against this finding: what they do is something the finding shows did not stop the attack, or that another factor already prices."
+msgstr "Ces contrôles portent sur la technique mais ne rapportent rien contre ce finding : ce qu'ils font, le finding montre que cela n'a pas arrêté l'attaque, ou un autre facteur le chiffre déjà."
 
 msgid "These errors could not be read."
 msgstr "Ces erreurs n'ont pas pu être lues."

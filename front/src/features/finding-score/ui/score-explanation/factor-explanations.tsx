@@ -36,6 +36,7 @@ type TechniquePath = ControlsFactor['paths'][number];
 type SideTechnique = FindingScoreBreakdown['columns']['exploitationTechniques'][number];
 type ResistanceRuns = NonNullable<FindingScoreBreakdown['resistance']['impact']>;
 type ResistanceRun = ResistanceRuns['declared'];
+type SetAsideReason = ResistanceRun['leftOut'][number]['reason'];
 
 const locale = (): string => i18n.locale || 'en';
 
@@ -337,6 +338,45 @@ const ResistanceRunTerms: FunctionComponent<{
   );
 };
 
+const setAsideReasonLabel = (reason: SetAsideReason): string => {
+  switch (reason) {
+    case 'observed_flaw':
+      return t`Acts on the flaw this finding observes`;
+    case 'priced_access':
+      return t`Acts on the access the exposure already prices`;
+    case 'after_intrusion':
+      return t`Acts once the intrusion has happened`;
+  }
+};
+
+const SetAsideTerms: FunctionComponent<{
+  runs: Array<ResistanceRun>,
+  controlNames: Map<string, string>,
+}> = ({ runs, controlNames }) => {
+  const at = locale();
+  const leftOut = runs.flatMap((run) => run.leftOut);
+  if (leftOut.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <ExplanationProse>
+        <Trans>
+          These controls stand on the technique but earn nothing against this finding: what they do
+          is something the finding shows did not stop the attack, or that another factor already prices.
+        </Trans>
+      </ExplanationProse>
+      <ExplanationTerms
+        terms={leftOut.map((control) => ({
+          label: controlNames.get(control.capabilityId) ?? control.capabilityId,
+          source: setAsideReasonLabel(control.reason),
+          value: formatWeight(0, at),
+        }))}
+      />
+    </>
+  );
+};
+
 const PathDerivation: FunctionComponent<{
   label: string,
   path: TechniquePath,
@@ -424,6 +464,10 @@ const PathDerivation: FunctionComponent<{
           <ResistanceRunTerms run={detection} controlNames={controlNames} totalLabel={t`Detection, what is seen`} />
         </>
       )}
+      <SetAsideTerms
+        runs={[prevention, detection].filter((run): run is ResistanceRun => run !== null)}
+        controlNames={controlNames}
+      />
     </ExplanationDerivation>
   );
 };

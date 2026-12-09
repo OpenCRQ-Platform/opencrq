@@ -2345,6 +2345,15 @@ msgstr "Actor shares and the loss-driver split are decompositions the engine ass
 msgid "Actors"
 msgstr "Actors"
 
+msgid "Acts on the access the exposure already prices"
+msgstr "Acts on the access the exposure already prices"
+
+msgid "Acts on the flaw this finding observes"
+msgstr "Acts on the flaw this finding observes"
+
+msgid "Acts once the intrusion has happened"
+msgstr "Acts once the intrusion has happened"
+
 msgid "Add"
 msgstr "Add"
 
@@ -14419,6 +14428,9 @@ msgstr "Their outcome probability, CVEs and techniques fill in once processing e
 
 msgid "Theme"
 msgstr "Theme"
+
+msgid "These controls stand on the technique but earn nothing against this finding: what they do is something the finding shows did not stop the attack, or that another factor already prices."
+msgstr "These controls stand on the technique but earn nothing against this finding: what they do is something the finding shows did not stop the attack, or that another factor already prices."
 
 msgid "These errors could not be read."
 msgstr "These errors could not be read."

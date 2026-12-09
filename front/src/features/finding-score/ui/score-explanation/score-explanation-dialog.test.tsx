@@ -41,6 +41,8 @@ const T1190 = '0199e2a0-0000-7000-8000-000000000001';
 const T1059 = '0199e2a0-0000-7000-8000-000000000002';
 const WAF = '0199e2a0-0000-7000-8000-0000000000c1';
 const EDR = '0199e2a0-0000-7000-8000-0000000000c2';
+const PATCHING = '0199e2a0-0000-7000-8000-0000000000c3';
+const FIREWALL = '0199e2a0-0000-7000-8000-0000000000c4';
 
 const declaredPath = (
   techniqueId: string,
@@ -242,7 +244,51 @@ describe('the exploitability explanation', () => {
 
 });
 
+type ResistanceRun = NonNullable<FindingScoreBreakdown['resistance']['impact']>['declared'];
+
+const resistanceRun = (techniqueId: string, leftOut: ResistanceRun['leftOut']): ResistanceRun => ({
+  techniqueId,
+  base: 0.65,
+  gamma: 0.7,
+  contributions: [{ capabilityId: WAF, strengthRung: 'L2' as const, coverageBucket: 'L3' as const, familyWeight: 1, efficacy: 0.65, rank: 0, credited: 0.65 }],
+  leftOut,
+  letThrough: 0.35,
+  cveSusceptibility: null,
+  resistance: 0.65,
+});
+
+const withSetAsideControls = (): FindingScoreBreakdown => {
+  const finding = breakdown();
+  return {
+    ...finding,
+    resistance: {
+      exploitation: {
+        declared: resistanceRun(T1190, [
+          { capabilityId: PATCHING, strengthRung: 'L3', coverageBucket: 'L3', reason: 'observed_flaw' },
+          { capabilityId: FIREWALL, strengthRung: 'L2', coverageBucket: 'L3', reason: 'priced_access' },
+        ]),
+        detection: { ...resistanceRun(T1190, []), contributions: [], letThrough: 1, resistance: 0 },
+      },
+      impact: null,
+    },
+    columns: {
+      ...finding.columns,
+      mitigations: [control(WAF, 'Web Application Firewall'), control(PATCHING, 'Patch management'), control(FIREWALL, 'Network firewall')],
+    },
+  };
+};
+
 describe('the controls explanations', () => {
+  it('lists the controls the exploitation side leaves out, each with its reason', () => {
+    renderButton('exploitationControls', withSetAsideControls());
+    fireEvent.click(screen.getByRole('button', { name: 'How the controls against the exploitation are computed' }));
+    const text = screen.getByRole('dialog').textContent;
+    expect(text).toContain('Patch management');
+    expect(text).toContain('Acts on the flaw this finding observes');
+    expect(text).toContain('Network firewall');
+    expect(text).toContain('Acts on the access the exposure already prices');
+  });
+
   it('lists the exploitation techniques with the controls of the asset family on them', () => {
     renderButton('exploitationControls', breakdown());
     fireEvent.click(screen.getByRole('button', { name: 'How the controls against the exploitation are computed' }));
