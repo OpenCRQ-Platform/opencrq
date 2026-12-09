@@ -268,6 +268,85 @@ describe('Primary Assets Service', () => {
     });
   });
 
+  describe('effective security needs', () => {
+    let categoryIdByCode: Map<string, string>;
+
+    beforeEach(async () => {
+      const categories = await services.withOrigin(adminOrigin).businessValueCategories.getBusinessValueCategories();
+      categoryIdByCode = new Map(categories.map((category) => [category.code, category.id]));
+    });
+
+    const create = async (id: string, codes: Array<string>, overrides: Record<string, unknown> = {}) =>
+      services.withOrigin(adminOrigin).primaryAssets.createPrimaryAsset({
+        id,
+        organizationId,
+        name: 'Trade secrets',
+        description: null,
+        ownerId: null,
+        businessValueCategoryIds: codes.map((code) => categoryIdByCode.get(code)!),
+        ...overrides,
+      });
+
+    it('should default every unrated need from the category, on the read and on the list', async () => {
+      const id = uuidv7();
+      await create(id, ['proprietary-information']);
+
+      const fromProprietary = (level: string) => ({ level, origin: 'defaulted', categoryCodes: ['proprietary-information'] });
+      const expected = {
+        availability: null,
+        confidentiality: null,
+        effectiveNeeds: {
+          availability: fromProprietary('medium'),
+          integrity: fromProprietary('high'),
+          confidentiality: fromProprietary('very_high'),
+          traceability: fromProprietary('medium'),
+        },
+      };
+      expect(await services.withOrigin(adminOrigin).primaryAssets.getPrimaryAsset(id)).toMatchObject(expected);
+      const [listed] = await services.withOrigin(adminOrigin).primaryAssets.getPrimaryAssets(organizationId);
+      expect(listed).toMatchObject(expected);
+    });
+
+    it('should take the highest profile of several categories and raise it for a regulated one', async () => {
+      const cards = uuidv7();
+      const regulated = uuidv7();
+      await create(cards, ['personal-data', 'payment-card-data']);
+      await create(regulated, ['personal-data', 'regulated-function-or-data']);
+      const scoped = services.withOrigin(adminOrigin).primaryAssets;
+
+      expect((await scoped.getPrimaryAsset(cards))!.effectiveNeeds).toMatchObject({
+        confidentiality: { level: 'very_high', categoryCodes: ['payment-card-data'] },
+        traceability: { level: 'high', categoryCodes: ['personal-data', 'payment-card-data'] },
+      });
+      expect((await scoped.getPrimaryAsset(regulated))!.effectiveNeeds).toMatchObject({
+        integrity: { level: 'high', categoryCodes: ['personal-data', 'regulated-function-or-data'] },
+        confidentiality: { level: 'very_high', categoryCodes: ['personal-data', 'regulated-function-or-data'] },
+      });
+    });
+
+    it('should let a rated need replace the default on its criterion only, and give it back once cleared', async () => {
+      const id = uuidv7();
+      await create(id, ['proprietary-information'], { confidentiality: 'low' });
+      const scoped = services.withOrigin(adminOrigin).primaryAssets;
+
+      expect((await scoped.getPrimaryAsset(id))!.effectiveNeeds).toMatchObject({
+        confidentiality: { level: 'low', origin: 'rated', categoryCodes: [] },
+        integrity: { level: 'high', origin: 'defaulted' },
+      });
+
+      await scoped.updatePrimaryAsset(id, { confidentiality: null });
+      expect((await scoped.getPrimaryAsset(id))!.effectiveNeeds.confidentiality).toMatchObject({ level: 'very_high', origin: 'defaulted' });
+    });
+
+    it('should have no need without a category or a rating', async () => {
+      const id = uuidv7();
+      await create(id, []);
+
+      expect((await services.withOrigin(adminOrigin).primaryAssets.getPrimaryAsset(id))!.effectiveNeeds)
+        .toEqual({ availability: null, integrity: null, confidentiality: null, traceability: null });
+    });
+  });
+
   describe('onboarding template', () => {
     const create = async (id: string, onboardingTemplate?: PrimaryAssetOnboardingTemplate | null) =>
       services.withOrigin(adminOrigin).primaryAssets.createPrimaryAsset({

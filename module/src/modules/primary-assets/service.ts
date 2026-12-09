@@ -1,9 +1,10 @@
 import { diffSets, newError } from '@app/utils';
-import type { PrimaryAssetOnboardingTemplate, SecurityNeedLevel } from './constants';
+import type { PrimaryAssetOnboardingTemplate, SecurityNeedCriterion, SecurityNeedLevel } from './constants';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { businessValueCategoriesService } from '../business-value-categories';
+import { resolveEffectiveSecurityNeeds } from './effective-security-needs';
 import { DuplicatePrimaryAssetReferenceError, DuplicatePrimaryAssetTemplateError } from './errors';
 import { primaryAssetsRepository } from './repository';
 
@@ -57,6 +58,11 @@ const normalizeTexts = <T extends Partial<Pick<PrimaryAssetNativeFields, 'refere
   ...values,
   ...(values.reference !== undefined ? { reference: trimmedOrNull(values.reference) } : {}),
   ...(values.businessFunction !== undefined ? { businessFunction: trimmedOrNull(values.businessFunction) } : {}),
+});
+
+const withEffectiveNeeds = <T extends Record<SecurityNeedCriterion, SecurityNeedLevel | null> & { businessValueCategories: Array<{ code: string }> }>(row: T) => ({
+  ...row,
+  effectiveNeeds: resolveEffectiveSecurityNeeds(row, row.businessValueCategories.map((category) => category.code)),
 });
 
 export const primaryAssetsService = defineService(
@@ -126,8 +132,13 @@ export const primaryAssetsService = defineService(
     }));
   },
   deletePrimaryAssets: async ({ repo }, ids: Array<string>) => await repo.deletePrimaryAssets(ids),
-  getPrimaryAsset: async ({ repo }, id: string) => await repo.findPrimaryAssetById(id),
-  getPrimaryAssets: async ({ repo }, organizationId: string) => await repo.findAllPrimaryAssets(organizationId),
+  /** The rated needs stay as stored, `effectiveNeeds` adds the defaults of the business value categories. */
+  getPrimaryAsset: async ({ repo }, id: string) => {
+    const row = await repo.findPrimaryAssetById(id);
+    return row && withEffectiveNeeds(row);
+  },
+  getPrimaryAssets: async ({ repo }, organizationId: string) =>
+    (await repo.findAllPrimaryAssets(organizationId)).map(withEffectiveNeeds),
   /** The primary assets of every risk scope the caller sees, each naming its scope. */
   getPrimaryAssetsWithScope: async ({ repo }) => await repo.findPrimaryAssetsWithScope(),
 });
