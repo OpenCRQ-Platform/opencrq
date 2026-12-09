@@ -1,10 +1,11 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { AssetCategory, AssetCriticality } from '@app/module/client';
+import type { AssetCategory, AssetCriticality, DerivedCriticality } from '@app/module/client';
 import type { FunctionComponent } from 'react';
-import { MetricInfo } from '../../../components/shared';
+import { MetricInfo, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { getAssetCriticalityLabel, tagColorHex } from '../../../utils';
+import { derivedCriticalityHint } from '../derived-criticality-labels';
 import { exposureIsNotApplicable } from '../exposure-utils';
 
 /** `low` takes the design system's own `low` tone: left on the neutral default it and `unknown` read as the same grey. */
@@ -20,6 +21,27 @@ const ASSET_CRITICALITY_SEVERITY: Record<AssetCriticality, ChipSeverity> = {
 export const AssetCriticalityChip: FunctionComponent<{ criticality: AssetCriticality }> = ({ criticality }) => (
   <Chip severity={ASSET_CRITICALITY_SEVERITY[criticality]} label={getAssetCriticalityLabel(criticality)} />
 );
+
+/**
+ * The criticality an asset reads as wherever one is shown: the declared one, and in place of an
+ * unknown one the level its direct links pass from the primary assets they serve, marked derived.
+ */
+export const ShownCriticality: FunctionComponent<{ criticality: AssetCriticality, derived: DerivedCriticality }> = ({ criticality, derived }) => {
+  const hint = derivedCriticalityHint(derived);
+  if (criticality !== 'unknown' || derived.level === null || hint === null) {
+    return <AssetCriticalityChip criticality={criticality} />;
+  }
+  return (
+    <TooltipHintProvider>
+      <TooltipHint hint={hint}>
+        <span className="inline-flex items-center gap-1.5" aria-label={hint}>
+          <AssetCriticalityChip criticality={derived.level} />
+          <Text as="span" variant="content-compact" className="text-default-secondary">{t({ message: 'Derived', context: 'a criticality derived from primary assets' })}</Text>
+        </span>
+      </TooltipHint>
+    </TooltipHintProvider>
+  );
+};
 
 /** The one place an asset's exposure is rendered as a chip: the header banner and the Information card share it. */
 export const AssetExposureChip: FunctionComponent<{ exposure: 'internet_facing' | 'internal' | 'unknown', categoryId: AssetCategory }> = ({ exposure, categoryId }) => {

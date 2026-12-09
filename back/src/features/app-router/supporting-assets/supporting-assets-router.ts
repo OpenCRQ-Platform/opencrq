@@ -37,6 +37,7 @@ import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { requestFindingScoreRecompute } from '../../finding-score/finding-score-recompute-queue';
+import { DERIVED_CRITICALITY_SCHEMA } from '../derived-criticality';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
@@ -154,6 +155,7 @@ const SUPPORTING_ASSET_LIST_ROW_SCHEMA = z.object({
   /** Whether the row is mapped into the scope named by `membershipOrganizationId`, `false` without one. */
   mapped: z.boolean(),
   posture: z.number().int().nullable(),
+  derivedCriticality: DERIVED_CRITICALITY_SCHEMA,
 });
 
 /** One finding of a CVE or a technique, on the asset it is found on. */

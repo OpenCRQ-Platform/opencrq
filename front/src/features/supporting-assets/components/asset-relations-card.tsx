@@ -1,6 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationSource, AssetSubcategory } from '@app/module/client';
+import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationSource, AssetSubcategory, DerivedCriticality } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { Text } from '@filigran/design-system';
 import type { AssetRelationDirection } from '../asset-relations-utils';
@@ -10,7 +10,7 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { formatDate, getAssetCategoryLabel, getAssetSubcategoryLabel } from '../../../utils';
 import { assetRelationGroupLabel, assetRelationSourceLabel } from '../asset-relation-labels';
 import { groupAssetRelations } from '../asset-relations-utils';
-import { AssetCriticalityChip } from './asset-chips';
+import { ShownCriticality } from './asset-chips';
 
 export interface AssetRelationEntry {
   id: string,
@@ -25,6 +25,7 @@ export interface AssetRelationEntry {
     categoryId: AssetCategory,
     subcategoryId: AssetSubcategory | null,
     criticality: AssetCriticality,
+    derivedCriticality: DerivedCriticality,
   },
 }
 
@@ -54,7 +55,7 @@ const RelationRow: FunctionComponent<{ relation: AssetRelationEntry, isLast: boo
         <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>{source}, last seen {lastSeen}</Trans></Text>
       </span>
       <span className="shrink-0">
-        <AssetCriticalityChip criticality={otherAsset.criticality} />
+        <ShownCriticality criticality={otherAsset.criticality} derived={otherAsset.derivedCriticality} />
       </span>
     </div>
   );

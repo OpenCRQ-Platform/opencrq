@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import type { AssetRuleResolvedAttribute } from '../../../../../../features/supporting-assets';
 import { CardField, DescriptionField, InfoField, MetricInfo, SectionCard } from '../../../../../../components/shared';
 import {
-  AssetCriticalityChip,
   AssetExposureChip,
   AssetPostureLifelineCard,
   AssetPropertyCards,
@@ -15,11 +14,13 @@ import {
   AssetSourcesCardInfo,
   AssetTagChip,
   AssetTagsFieldInfo,
+  DerivedCriticalityField,
   getAssetFieldCopy,
   getAssetFieldTitle,
   hasPropertyCard,
   manualValuesInEffect,
   SetByUserMarker,
+  ShownCriticality,
   TlsPqcVerdictCard,
 } from '../../../../../../features/supporting-assets';
 import { useTRPC } from '../../../../../../lib';
@@ -98,8 +99,9 @@ const SupportingAssetOverviewPage = () => {
             value={supportingAsset.subcategoryId === null ? null : getAssetSubcategoryLabel(supportingAsset.subcategoryId)}
           />
           <CardField title={fieldTitle('criticality')}>
-            <AssetCriticalityChip criticality={supportingAsset.criticality} />
+            <ShownCriticality criticality={supportingAsset.criticality} derived={supportingAsset.derivedCriticality} />
           </CardField>
+          <DerivedCriticalityField className="col-span-2" derived={supportingAsset.derivedCriticality} />
           {supportingAsset.url !== null && <InfoField title={fieldTitle('url')} value={supportingAsset.url} />}
           {supportingAsset.linkedPerson !== null && <InfoField title={fieldTitle('linkedPerson')} value={supportingAsset.linkedPerson} />}
           <InfoField title={fieldTitle('firstSeenAt')} value={supportingAsset.firstSeenAt ? formatDate(supportingAsset.firstSeenAt) : null} />

@@ -23,6 +23,8 @@ export {
   isStorableLinkRoleSet,
 } from './link-roles';
 export type { CriterionInheritance, InheritedCriteria, SecurityCriterion, SupportToPrimaryLinkRole } from './link-roles';
+export { derivedLevelsOfLink, summarizeDerivedCriticality } from './derived-criticality';
+export type { CriterionLevels, DerivedCriterion, DerivedCriterionOrigin, DerivedCriticality, DerivedLevelsRow } from './derived-criticality';
 export { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, UNKNOWN_LINK_STRENGTH } from './link-strengths';
 export type { PrimaryToPrimaryLinkStrength } from './link-strengths';
 export { assetDependenciesRepository } from './repository';

@@ -2,6 +2,7 @@ export * from './attach-cve-drawer';
 export * from './asset-actions-menu';
 export * from './asset-category-fields';
 export * from './asset-chips';
+export * from './derived-criticality-field';
 export * from './asset-header-panel';
 export * from './asset-events';
 export * from './asset-posture-lifeline-card';

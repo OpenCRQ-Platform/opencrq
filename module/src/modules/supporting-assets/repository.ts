@@ -15,6 +15,7 @@ import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
+import { derivedCriticalityRank, selectDerivedLevels } from '../asset-dependencies/derived-criticality-sql';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
@@ -68,6 +69,13 @@ const applicableEvidenceCount = (views: RepositoryContext['views']) => sql<numbe
   where ${views.assetEvidence.supportingAssetId} = ${views.supportingAssets.id}
     and ${views.assetEvidence.currentState} = ${DEFAULT_EVIDENCE_STATE}
 )`;
+
+/**
+ * The criticality the list shows and sorts on: the declared one, and in place of an unknown one the
+ * highest level the asset's direct links pass, read per row of `views.supportingAssets`.
+ */
+const shownCriticalityRank = (views: RepositoryContext['views']): SQL =>
+  sql`case when ${views.supportingAssets.criticality} = 'unknown' then coalesce(${derivedCriticalityRank(views, views.supportingAssets.id)}, ${ASSET_CRITICALITY_SEVERITY.unknown}) else ${rankOf(views.supportingAssets.criticality, ASSET_CRITICALITY_SEVERITY)} end`;
 
 /**
  * A CVE is resolved through the tenant's own catalogue row, whose id the findings carry. Compared as
@@ -482,7 +490,7 @@ export const supportingAssetsRepository = defineRepository({
       categoryId: views.supportingAssets.categoryId,
       subcategoryId: views.supportingAssets.subcategoryId,
       exposure: rankOf(views.supportingAssets.exposure, EXPOSURE_RANK),
-      criticality: rankOf(views.supportingAssets.criticality, ASSET_CRITICALITY_SEVERITY),
+      criticality: shownCriticalityRank(views),
       lastSeenAt: views.supportingAssets.lastSeenAt,
       posture: views.assetPostures.score,
     };
@@ -1487,6 +1495,8 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetCriticalityLifts)
       .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds));
   },
+  findDerivedLevelsByAssetIds: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) =>
+    (supportingAssetIds.length === 0 ? [] : selectDerivedLevels({ db, views }, supportingAssetIds)),
   /**
    * An asset's lift with the identity it comes from, for the detail; null when it carries none. An
    * identity the caller cannot read gives no id, as a deleted one does.

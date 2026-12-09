@@ -20,7 +20,7 @@ vi.mock('../../../providers/event-stream-provider', () => ({
   useHoldDoorbells: () => holdDoorbells,
 }));
 
-const row: SupportingCandidateRow = { id: 'asset-1', name: 'Mail server', derivedName: null, categoryId: 'host', exposure: 'internal', criticality: 'high', sources: [] };
+const row: SupportingCandidateRow = { id: 'asset-1', name: 'Mail server', derivedName: null, categoryId: 'host', exposure: 'internal', criticality: 'high', derivedCriticality: { level: null, criterion: null, criteria: [] }, sources: [] };
 const added: LinkDelta<SupportingCandidateRow> = { [row.id]: { kind: 'add', row, roles: ['stores'] } };
 
 vi.mock('./supporting-asset-candidates', () => ({

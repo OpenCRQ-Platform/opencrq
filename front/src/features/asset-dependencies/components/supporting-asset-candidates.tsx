@@ -1,5 +1,5 @@
 import { Chip, Text } from '@filigran/design-system';
-import type { AssetCategory, AssetCriticality, DependencyCandidateRelation, SupportingAssetExposure, SupportToPrimaryLinkRole } from '@app/module/client';
+import type { AssetCategory, AssetCriticality, DependencyCandidateRelation, DerivedCriticality, SupportingAssetExposure, SupportToPrimaryLinkRole } from '@app/module/client';
 import { ASSET_CATEGORY_VALUES, INTEGRATION_SOURCES } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { plural, t } from '@lingui/core/macro';
@@ -15,7 +15,8 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { usePersistedPageSize } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { getAssetCategoryLabel, getAssetCriticalityLabel, resolveOptionFilter } from '../../../utils';
+import { getAssetCategoryLabel, resolveOptionFilter } from '../../../utils';
+import { ShownCriticality } from '../../supporting-assets/components/asset-chips';
 import { assetNameMatches, assetNameText } from '../../../utils/asset-name-utils';
 import { getConnectorNameBySource } from '../../integrations';
 import { createLinkListStore } from '../link-list-store';
@@ -55,6 +56,7 @@ export interface SupportingCandidateRow {
   categoryId: AssetCategory,
   exposure: SupportingAssetExposure,
   criticality: AssetCriticality,
+  derivedCriticality: DerivedCriticality,
   sources: Array<string>,
 }
 
@@ -134,9 +136,9 @@ const buildColumns = (withRoles: boolean): Array<ColumnDefWithOptionsHeader<Supp
       {
         id: 'criticality',
         header: t`Criticality`,
-        size: 110,
+        size: 170,
         cell: ({ row }: { row: { original: SupportingCandidateRow } }): ReactElement => (
-          <span>{getAssetCriticalityLabel(row.original.criticality)}</span>
+          <ShownCriticality criticality={row.original.criticality} derived={row.original.derivedCriticality} />
         ),
       },
     ]),

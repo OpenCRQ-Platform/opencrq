@@ -27,6 +27,7 @@ export {
   DEPENDENCY_RULE_PREVIEW_LIMIT,
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
+export type { DerivedCriterion, DerivedCriterionOrigin, DerivedCriticality } from './modules/asset-dependencies/derived-criticality';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';
 export type { DataSensitivityLifetime, RiskScenarioTemplate } from './modules/risk-scenarios/data-sensitivity-lifetime';
