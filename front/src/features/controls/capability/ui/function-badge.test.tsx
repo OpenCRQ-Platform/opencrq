@@ -20,12 +20,13 @@ describe('FunctionBadge', () => {
     expect(screen.getByText('Prevent')).toBeDefined();
   });
 
-  it('shows the effects of the link after its function', () => {
+  it('shows each effect of the link after its function, one chip per effect', () => {
     render(<FunctionBadge value="prevent" effects={['blocks_access']} />);
     render(<FunctionBadge value="detect" effects={['collects', 'recognizes']} />);
 
     expect(screen.getByText('Prevent · blocks access')).toBeDefined();
-    expect(screen.getByText('Detect · collects the traces, recognizes the attack')).toBeDefined();
+    expect(screen.getByText('Detect · collects the traces')).toBeDefined();
+    expect(screen.getByText('Detect · recognizes the attack')).toBeDefined();
   });
 });
 

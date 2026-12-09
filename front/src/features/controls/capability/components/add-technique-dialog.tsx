@@ -71,7 +71,7 @@ export const AddTechniqueDialog: FunctionComponent<AddTechniqueDialogProps> = ({
             : <Trans>Pick a technique this control detects. The addition lands on detection and is kept across catalogue updates.</Trans>}
         </DialogDescription>
 
-        <DialogBody>
+        <DialogBody className="flex flex-col gap-4">
           <SingleSelectField
             options={options}
             value={techniqueId}
@@ -88,7 +88,7 @@ export const AddTechniqueDialog: FunctionComponent<AddTechniqueDialogProps> = ({
             placeholder={t`Select what the control does against it`}
             emptyMessage={t`No effects found`}
           />
-          {effect !== null && <Text variant="content-compact" className="mt-2 text-default-secondary">{effectDescription(effect)}</Text>}
+          {effect !== null && <Text variant="content-compact" className="-mt-2 text-default-secondary">{effectDescription(effect)}</Text>}
         </DialogBody>
 
         <DialogFooter>

@@ -269,7 +269,7 @@ export const CapabilityTechniquesMatrix = ({
     {
       id: 'effect',
       header: t`Effect`,
-      size: 260,
+      size: 300,
       cell: ({ row }) => (row.original.kind === 'edge'
         ? <FunctionBadge value={row.original.function} effects={row.original.effects.map((link) => link.effect)} />
         : <EmptyValue />),

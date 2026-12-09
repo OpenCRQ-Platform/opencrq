@@ -53,7 +53,7 @@ const capitalized = (label: string): string => `${label.charAt(0).toLocaleUpperC
 
 interface FunctionBadgeProps {
   value: CapabilityFunction,
-  /** The effects of the link reading that function, shown after it as its detail. */
+  /** The effects of the link reading that function, one chip each after the function. */
   effects?: ReadonlyArray<ControlLinkEffect>,
 }
 
@@ -62,8 +62,12 @@ export const FunctionBadge: FunctionComponent<FunctionBadgeProps> = ({ value, ef
     return <Chip label={functionLabel(value)} />;
   }
   return (
-    <span title={effects.map(effectDescription).join(' ')}>
-      <Chip label={`${functionLabel(value)} · ${effects.map(effectLabel).join(', ')}`} />
+    <span className="flex flex-wrap gap-1 whitespace-normal">
+      {effects.map((effect) => (
+        <span key={effect} title={effectDescription(effect)}>
+          <Chip label={`${functionLabel(value)} · ${effectLabel(effect)}`} />
+        </span>
+      ))}
     </span>
   );
 };
