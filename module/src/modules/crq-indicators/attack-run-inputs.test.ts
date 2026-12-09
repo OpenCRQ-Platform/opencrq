@@ -6,7 +6,7 @@ import type { AttackRunTestedCell, CompiledAttackRunLaw } from './engine/attack-
 import { ASSET_CATEGORY_VALUES, DECLARED_CRITICALITY_VALUES } from '../supporting-assets/constants';
 import { APPLICABLE_TECHNIQUES } from '../attack-surfaces/data';
 import { SILENT_FLAW_THREAT } from '../cve/silent-flaw-threat';
-import { fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
+import { ATTACK_RUN_CATALOGUE_VINTAGE, catalogueVintage, fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
 import { fingerprintOf } from './run-fingerprint';
 import { compileAttackRunLaw } from './engine/attack-run-law';
 
@@ -1069,5 +1069,26 @@ describe('the path around initial access', () => {
 
       expect(reach.uncontestableByCatalogue.map((pair) => `${pair.techniqueExternalId}|${pair.family}`)).toEqual(['T1498|generic_asset']);
     });
+  });
+});
+
+describe('catalogueVintage', () => {
+  const capabilities = [{}, {}];
+  const edge = (mitreTechniqueId: string, effect: 'resists' | 'blocks_access' | 'collects' | 'evicts' | 'recovers') =>
+    ({ capabilityId: 'cap', mitreTechniqueId, effect });
+
+  it('counts the catalogue the engines read, one edge per control, technique and function', () => {
+    expect(catalogueVintage(capabilities, [edge('t1', 'resists'), edge('t1', 'blocks_access'), edge('t1', 'collects')]))
+      .toMatch(/\/2c-2e$/);
+  });
+
+  it('leaves the vintage alone when the catalogue gains an eviction or a recovery link', () => {
+    const read = [edge('t1', 'resists'), edge('t2', 'collects')];
+    expect(catalogueVintage(capabilities, [...read, edge('t1', 'evicts'), edge('t3', 'recovers')]))
+      .toBe(catalogueVintage(capabilities, read));
+  });
+
+  it('reads the shipped catalogue as the 9,600 edges it carried before its links had effects', () => {
+    expect(ATTACK_RUN_CATALOGUE_VINTAGE).toMatch(/\/52c-9600e$/);
   });
 });

@@ -22,8 +22,8 @@ const SEED_DAY = new Date('2026-12-01T10:00:00Z');
 /**
  * The platform seed's figures, hashed table by table, as the catalogue gave them when its links
  * carried a function rather than an effect. A row's own id, its run's, a threat group's key and the dates
- * change on every seed, and the catalogue's vintage and the inputs' fingerprint name the catalogue rather
- * than measure anything, so they are left out, and the rows are sorted so the hash does not depend on the order they were written in.
+ * change on every seed, and the inputs' fingerprint hashes the catalogue's rows rather than measuring
+ * anything, so they are left out, and the rows are sorted so the hash does not depend on the order they were written in.
  */
 const FIGURES_BEFORE_EFFECTS: Record<string, { rows: number, hash: string }> = {
   runs: { rows: 1044, hash: 'b6b7d56b5d6a211e' },
@@ -35,7 +35,7 @@ const FIGURES_BEFORE_EFFECTS: Record<string, { rows: number, hash: string }> = {
   assetTechniqueScores: { rows: 10, hash: '270ec8abfb376834' },
 };
 
-const IDENTITY_COLUMNS = new Set(['id', 'runId', 'groupKey', 'catalogueVintage', 'inputsFingerprint']);
+const IDENTITY_COLUMNS = new Set(['id', 'runId', 'groupKey', 'inputsFingerprint']);
 
 const digest = async (table: PgTable): Promise<{ rows: number, hash: string }> => {
   const rows = (await db.select().from(table)).map((row) => JSON.stringify(Object.entries(row)

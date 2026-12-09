@@ -5,6 +5,7 @@ import type { DecryptLaterLoss } from './engine/decrypt-later';
 import type { AttackRunRendersUnusableLink, AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { MeasuredAssetCounts } from '../controls/capability/measured-coverage';
+import type { controlCapabilityEdges } from '../controls/capability/schema';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
 import type { DoorCountRow, EntryOpeningRow, PrimaryUserRow } from './attack-run-door-estate';
@@ -16,7 +17,7 @@ import { ACTOR_CLASS_VALUES } from '../threat-analyses/actor-classes';
 import { mitreTacticsData, mitreTechniquesData } from '../mitre-attack/data';
 import { CONTROL_FAMILY_PROTECTION } from '../controls/capability/data/control-family-protection';
 import { measuredCoverage } from '../controls/capability/measured-coverage';
-import { readEdgeFunction } from '../controls/capability/edge-reading';
+import { effectFunction, readEdgeFunction } from '../controls/capability/edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from '../controls/capability/data/capabilities.generated';
 import { ATTACK_WALK_TABLES_RELEASE } from './engine/attack-walk';
 import { POPULATION_SCOPED_TECHNIQUE_EXTERNAL_IDS } from './engine/population-scoped-techniques';
@@ -80,8 +81,22 @@ export interface AttackRunReachReport {
  * things to hang that on today are the ATT&CK release the reference tables are written against and
  * the shape of the catalogue itself. Both change exactly when the reach can change.
  */
-export const ATTACK_RUN_CATALOGUE_VINTAGE =
-  `${ATTACK_WALK_TABLES_RELEASE}/${controlCapabilitiesData.length}c-${controlCapabilityEdgesData.length}e`;
+type CatalogueEdgeRow = typeof controlCapabilityEdges.$inferInsert;
+
+export const catalogueVintage = (
+  capabilities: ReadonlyArray<unknown>,
+  edges: ReadonlyArray<Pick<CatalogueEdgeRow, 'capabilityId' | 'mitreTechniqueId' | 'effect'>>,
+): string => {
+  // Counted as the engines read the catalogue, so a link no engine reads, or a second effect read as the
+  // same function, leaves the vintage and the ALE change explanation where they were.
+  const read = new Set(edges.flatMap((edge) => {
+    const reading = edge.effect === 'renders_unusable' ? edge.effect : effectFunction(edge.effect);
+    return reading === null ? [] : [`${edge.capabilityId}|${edge.mitreTechniqueId}|${reading}`];
+  }));
+  return `${ATTACK_WALK_TABLES_RELEASE}/${capabilities.length}c-${read.size}e`;
+};
+
+export const ATTACK_RUN_CATALOGUE_VINTAGE = catalogueVintage(controlCapabilitiesData, controlCapabilityEdgesData);
 
 const CAPABILITY_EXTERNAL_ID_BY_ID = new Map(controlCapabilitiesData.map((capability) => [capability.id, capability.externalId]));
 
