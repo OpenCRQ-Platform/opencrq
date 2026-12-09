@@ -111,8 +111,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
       {properties?.family === 'machine' && (
         <>
           <SectionCard title={t`Network`} contentClassName="grid grid-cols-2">
-            {/* A grid cell never breaks inside a token by itself: a long FQDN would spill over the next column. */}
-            <InfoField className="min-w-0 [overflow-wrap:anywhere]" title={propertyFieldTitle(t`Hostname`, isManualPropertyValue(manualMachine?.hostname))} value={properties.hostname} />
+            <InfoField title={propertyFieldTitle(t`Hostname`, isManualPropertyValue(manualMachine?.hostname))} value={properties.hostname} />
             <AddressListField
               title={propertyFieldTitle(t`Seen IP`, isManualPropertyValue(manualMachine?.seenIp))}
               addresses={properties.seenIp === null ? [] : [properties.seenIp]}
