@@ -1,6 +1,6 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
-import type { CapabilityFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { CapabilityFunction, ControlLinkEffect, CoverageBucket, StrengthReferenceRung, StrengthRung } from '../controls/capability/constants';
 import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
@@ -29,6 +29,7 @@ import type { CapabilityStateInput, ResistanceEdgeIndex, ScenarioNodeInput, Susc
 import type { CvssTerms } from '../cve/cvss-vector';
 import type { EntryAsset } from '../attack-surfaces/entry-applicability';
 import type { HiddenTechniqueVerdict } from './technique-verdict';
+import type { SetAsideReason } from './credited-effects';
 import type { EntryOpeningKey, EntryOpeningRow, HeldOpening, HeldOpenings, SusceptibilityCell, TechniqueScoreCellKey, TechniqueScoreSource } from './technique-scores';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -58,6 +59,7 @@ import { explainUniqueScore } from './unique-score-composition';
 import { aggregateUniqueAttack, ASSET_EXPOSURE_VALUES } from './unique-attack';
 import { explainUniqueFindingEvents } from './unique-finding-events';
 import { explainPostureHistory } from './posture-cause';
+import { effectsReadingFunction, exploitationEffects, IMPACT_EFFECTS, isExposureKnown, setAsideReason } from './credited-effects';
 import { resolveFindingTrendWindow } from './trend-window';
 import { foldUniqueFindingsPanel } from './unique-findings-panel';
 import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHANGE_DAYS } from './estate-figures';
@@ -105,7 +107,17 @@ const FINDINGS_PER_YIELD = 100;
  */
 const RESISTANCE_RUNS_PER_YIELD = 1;
 
-const DETECTION_FUNCTIONS: ReadonlyArray<CapabilityFunction> = ['detect'];
+/** The two runs of a side, one per function: what prevents its techniques, and what detects them. */
+const sideRuns = (effects: ReadonlyArray<ControlLinkEffect>) => ({
+  declared: effectsReadingFunction(effects, 'prevent'),
+  detection: effectsReadingFunction(effects, 'detect'),
+});
+
+const IMPACT_RUNS = sideRuns(IMPACT_EFFECTS);
+
+const exploitationRuns = (exposureKnown: boolean) => sideRuns(exploitationEffects(exposureKnown));
+
+const exploitationRunKey = (categoryId: AssetCategory, exposureKnown: boolean): string => `${categoryId}|${exposureKnown}`;
 
 /**
  * What one finding-score recompute changed, counted from the history lines it journals: a reader of
@@ -542,10 +554,20 @@ export interface SideTechnique {
   detectingCapabilityIds: Array<string>,
 }
 
+/** A control the run did not credit on the technique, and why. */
+export interface ControlSetAside {
+  capabilityId: string,
+  strengthRung: StrengthReferenceRung,
+  coverageBucket: CoverageBucket,
+  reason: SetAsideReason,
+}
+
+export type ExplainedResistanceRun = Omit<TechniqueResistanceTerms, 'leftOut'> & { leftOut: Array<ControlSetAside> };
+
 /** The declared resistance of the weakest path, as the runs that produced it built it. */
 export interface WeakestPathResistance {
-  declared: TechniqueResistanceTerms,
-  detection: TechniqueResistanceTerms,
+  declared: ExplainedResistanceRun,
+  detection: ExplainedResistanceRun,
 }
 
 export interface FindingScoreBreakdown extends ScoredFinding {
@@ -670,7 +692,8 @@ interface ScoringContext {
   techniquesFor: (cveRowId: string, exposure: SupportingAssetExposure) => TechniquesBySide,
   carriedByCategory: Map<AssetCategory, Set<string>>,
   externalIdByTechnique: Map<string, string>,
-  muByCategory: Map<AssetCategory, Map<string, number>>,
+  /** Keyed by `exploitationRunKey`: a declared exposure sets aside the access controls. */
+  muByCategory: Map<string, Map<string, number>>,
   /** Resistance with every control credited on the share of the estate it protects, for the impact techniques. */
   muOnEstate: Map<string, number>,
   detectMuByCategory: Map<AssetCategory, Map<string, number>>,
@@ -897,30 +920,37 @@ const buildScoringContext = async (
   // The edge topology does not depend on which capabilities are declared, so the index is built
   // once and reused across the runs per family below.
   const edgeIndex = buildResistanceEdgeIndex(resistanceInputs.edges);
-  const muByCategory = new Map(await mapInYieldedChunks(categoriesInScope, RESISTANCE_RUNS_PER_YIELD, (categoryId) => [
-    categoryId,
+  const exploitationReadings = categoriesInScope.flatMap((categoryId) => [true, false].map((exposureKnown) => ({ categoryId, exposureKnown })));
+  const muByCategory = new Map(await mapInYieldedChunks(exploitationReadings, RESISTANCE_RUNS_PER_YIELD, ({ categoryId, exposureKnown }) => [
+    exploitationRunKey(categoryId, exposureKnown),
     computeTechniqueResistanceWithIndex(
       resistanceInputs.nodes,
       edgeIndex,
       resistanceInputs.states,
-      resistanceOptionsByCategory.get(categoryId),
+      { ...resistanceOptionsByCategory.get(categoryId), effects: exploitationRuns(exposureKnown).declared },
     ),
   ] as const));
-  const muOnEstate = computeTechniqueResistanceWithIndex(resistanceInputs.nodes, edgeIndex, resistanceInputs.states, estateOptions);
+  const muOnEstate = computeTechniqueResistanceWithIndex(
+    resistanceInputs.nodes,
+    edgeIndex,
+    resistanceInputs.states,
+    { ...estateOptions, effects: IMPACT_RUNS.declared },
+  );
+  // The detection run of the exploitation side reads no access control, so the exposure leaves it as is.
   const detectMuByCategory = new Map(await mapInYieldedChunks(categoriesInScope, RESISTANCE_RUNS_PER_YIELD, (categoryId) => [
     categoryId,
     computeTechniqueResistanceWithIndex(
       resistanceInputs.nodes,
       edgeIndex,
       resistanceInputs.states,
-      { ...resistanceOptionsByCategory.get(categoryId), functions: DETECTION_FUNCTIONS },
+      { ...resistanceOptionsByCategory.get(categoryId), effects: exploitationRuns(true).detection },
     ),
   ] as const));
   const detectMuOnEstate = computeTechniqueResistanceWithIndex(
     resistanceInputs.nodes,
     edgeIndex,
     resistanceInputs.states,
-    { ...estateOptions, functions: DETECTION_FUNCTIONS },
+    { ...estateOptions, effects: IMPACT_RUNS.detection },
   );
 
   const citedCveIds = new Set(citations.cveIds);
@@ -951,7 +981,7 @@ const buildScoringContext = async (
 
 /** One finding's score and the fields the projection stores, from the scoring columns alone. */
 const scoreRow = (context: ScoringContext, row: ScoringInputRow) => {
-  const muByTechnique = context.muByCategory.get(row.assetCategoryId);
+  const muByTechnique = context.muByCategory.get(exploitationRunKey(row.assetCategoryId, isExposureKnown(row.assetExposure)));
   const detectMuByTechnique = context.detectMuByCategory.get(row.assetCategoryId);
   const bySide = row.cveRowId === null
     ? null
@@ -1134,6 +1164,14 @@ const scoreRows = (
   cvssV2UserInteractionRequired: row.cvssV2UserInteractionRequired,
 }));
 
+const withSetAsideReasons = ({ leftOut, ...terms }: TechniqueResistanceTerms): ExplainedResistanceRun => ({
+  ...terms,
+  leftOut: leftOut.flatMap(({ effects, ...control }) => {
+    const reason = setAsideReason(effects);
+    return reason === null ? [] : [{ ...control, reason }];
+  }),
+});
+
 /**
  * The resistance runs behind what the exploitation controls let through, replayed for the one
  * technique that set it. Null when no exploitation technique stood there, where there is no run to explain.
@@ -1149,9 +1187,10 @@ const explainExploitationResistance = (
   const { edgeIndex, states, nodeByTechnique, optionsByCategory } = context.resistance;
   const node = nodeByTechnique.get(weakest.techniqueId) ?? { techniqueId: weakest.techniqueId, parentTechniqueId: null };
   const options = optionsByCategory.get(finding.assetCategoryId);
+  const runs = exploitationRuns(isExposureKnown(finding.assetExposure));
   return {
-    declared: explainTechniqueResistance(node, edgeIndex, states, options),
-    detection: explainTechniqueResistance(node, edgeIndex, states, { ...options, functions: DETECTION_FUNCTIONS }),
+    declared: withSetAsideReasons(explainTechniqueResistance(node, edgeIndex, states, { ...options, effects: runs.declared })),
+    detection: withSetAsideReasons(explainTechniqueResistance(node, edgeIndex, states, { ...options, effects: runs.detection })),
   };
 };
 
@@ -1167,8 +1206,8 @@ const explainImpactResistance = (
   const { edgeIndex, states, nodeByTechnique, estateOptions } = context.resistance;
   const node = nodeByTechnique.get(weakest.techniqueId) ?? { techniqueId: weakest.techniqueId, parentTechniqueId: null };
   return {
-    declared: explainTechniqueResistance(node, edgeIndex, states, estateOptions),
-    detection: explainTechniqueResistance(node, edgeIndex, states, { ...estateOptions, functions: DETECTION_FUNCTIONS }),
+    declared: withSetAsideReasons(explainTechniqueResistance(node, edgeIndex, states, { ...estateOptions, effects: IMPACT_RUNS.declared })),
+    detection: withSetAsideReasons(explainTechniqueResistance(node, edgeIndex, states, { ...estateOptions, effects: IMPACT_RUNS.detection })),
   };
 };
 
@@ -1352,10 +1391,10 @@ type ResistanceInputs = Awaited<ReturnType<Deps['controlCapabilities']['queryCap
  * Which declared controls the engine credits on which technique and through which function, read
  * back from the sources the resistance engine reads, never from the figure it produced: a control
  * contributes only above L0, only with some coverage, only on a family it protects when a family
- * gate applies, and an edge on the parent technique carries onto its children. `protectingIds`
- * null means no family gate.
+ * gate applies, only through one of `effects`, and an edge on the parent technique carries onto its
+ * children. `protectingIds` null means no family gate.
  */
-const readCreditedControls = (inputs: ResistanceInputs, protectingIds: Set<string> | null) => {
+const readCreditedControls = (inputs: ResistanceInputs, protectingIds: Set<string> | null, effects: ReadonlyArray<ControlLinkEffect>) => {
   const creditableCapabilityIds = new Set(
     inputs.states
       .filter((state) => state.strengthRung !== 'L0'
@@ -1363,7 +1402,8 @@ const readCreditedControls = (inputs: ResistanceInputs, protectingIds: Set<strin
         && (protectingIds === null || protectingIds.has(state.capabilityId)))
       .map((state) => state.capabilityId),
   );
-  const creditedEdges = inputs.edges.filter((edge) => creditableCapabilityIds.has(edge.capabilityId));
+  const creditedEdges = inputs.edges.filter((edge) => creditableCapabilityIds.has(edge.capabilityId)
+    && edge.effects.some((effect) => effects.includes(effect)));
   const parentByTechnique = new Map(inputs.nodes.map((node) => [node.techniqueId, node.parentTechniqueId]));
   const onTechnique = (techniqueId: string) => {
     const parentId = parentByTechnique.get(techniqueId) ?? null;
@@ -1438,7 +1478,7 @@ const assembleImpactColumn = async (
   const names = new Map((await repo.findCapabilityNames(standingIds)).map((row) => [row.id, row]));
   const stateByCapability = new Map(inputs.states.map((state) => [state.capabilityId, state]));
   const protectingIds = new Set(standingIds.filter((capabilityId) => (estateShareByCapability.get(capabilityId) ?? 0) > 0));
-  const credited = readCreditedControls(inputs, protectingIds);
+  const credited = readCreditedControls(inputs, protectingIds, IMPACT_EFFECTS);
   const claimed = claimedTechniques(claims);
   return {
     mitigations: standingIds.map((capabilityId): DeclaredControl => ({
@@ -1591,7 +1631,7 @@ const assembleColumns = async (
       .map((pair) => pair.capabilityId),
   );
 
-  const credited = readCreditedControls(resistanceInputs, protectingIds);
+  const credited = readCreditedControls(resistanceInputs, protectingIds, exploitationEffects(isExposureKnown(finding.assetExposure)));
   const externalIdByTechnique = new Map(attackClaims.map((claim) => [claim.mitreTechniqueId, claim.techniqueExternalId]));
   const uncoveredTechniqueExternalIds = [...new Set(
     techniqueIdsInReach

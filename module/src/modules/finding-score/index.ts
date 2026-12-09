@@ -2,6 +2,7 @@ export * from './schema';
 export * from './asset-posture';
 export * from './bands';
 export * from './constants';
+export * from './credited-effects';
 export * from './engine';
 export * from './estate-figures';
 export * from './metrics';
