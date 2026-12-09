@@ -438,7 +438,7 @@ describe('ThreatTechniquesView coverage', () => {
     expect(highlightOf(props, 't1685').categoryLabel).toBe('Tested, not declared');
     fireEvent.click(screen.getByRole('button', { name: 'Declare on SEG' }));
 
-    await waitFor(() => expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'control-SEG', techniqueId: 't1685', function: 'prevent' }]));
+    await waitFor(() => expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'control-SEG', techniqueId: 't1685', effect: 'resists' }]));
     expect(mutationInputs(calls, 'restoreTechnique')).toEqual([]);
   });
 

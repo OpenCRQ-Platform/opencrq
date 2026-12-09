@@ -81,6 +81,7 @@ const assessment = (strengthRung: CapabilityAssessment['strengthRung'], coverage
 
 const control = (over: Partial<TechniqueCapability> & Pick<TechniqueCapability, 'id' | 'externalId'>): TechniqueCapability => ({
   name: over.externalId,
+  effects: [],
   function: 'prevent',
   source: 'catalogue',
   state: 'recommended',
@@ -470,7 +471,7 @@ describe('TechniqueControlsSection', () => {
 
       fireEvent.click(within(rowOf('Prevented by', 'XDR')).getByRole('button', { name: 'Declare on XDR' }));
 
-      await waitFor(() => expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'xdr', techniqueId: TECHNIQUE.id, function: 'prevent' }]));
+      await waitFor(() => expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'xdr', techniqueId: TECHNIQUE.id, effect: 'resists' }]));
       expect(mutationInputs(calls, 'restoreTechnique')).toEqual([]);
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -558,7 +559,7 @@ describe('TechniqueControlsSection', () => {
       expect(within(dialog).queryByText('The calculation')).toBeNull();
       expect(within(dialog).getByRole('button', { name: 'See the tests in XDR › Validation' })).toBeTruthy();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Declare on XDR' }));
-      await waitFor(() => expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'xdr', techniqueId: TECHNIQUE.id, function: 'prevent' }]));
+      await waitFor(() => expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'xdr', techniqueId: TECHNIQUE.id, effect: 'resists' }]));
     });
 
     it('names the parent the engine prices on a sub-technique the control covers alone', async () => {

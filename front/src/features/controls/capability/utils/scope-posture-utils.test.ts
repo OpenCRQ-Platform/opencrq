@@ -103,6 +103,7 @@ describe('overlayScopePosture', () => {
 describe('overlayScopeAssessment', () => {
   const techniqueControl = (overrides: Partial<TechniqueCapability>): TechniqueCapability => ({
     id: 'idp',
+    effects: [],
     externalId: 'IDP',
     name: 'Identity Platform (IdP, SSO, MFA, Conditional Access)',
     function: 'prevent',

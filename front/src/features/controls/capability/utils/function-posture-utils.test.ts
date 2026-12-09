@@ -15,6 +15,7 @@ const edge = (
   function: capabilityFunction,
   source: state === 'added' ? 'tenant' : 'catalogue',
   state,
+  effects: [],
   tactics: [],
 });
 

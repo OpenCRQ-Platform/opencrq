@@ -1,9 +1,9 @@
 import { msg } from '@lingui/core/macro';
-import type { CapabilityFunction } from '@app/module/client';
+import type { AddableLinkEffect, CapabilityFunction } from '@app/module/client';
 import { useMutation } from '@tanstack/react-query';
 import { useTRPC } from '../../../../lib';
 
-/** A control's link to a technique, on one function. */
+/** A control's link to a technique, on one function, whatever the effects reading it. */
 export interface TechniqueLinkTarget {
   capabilityId: string,
   techniqueId: string,
@@ -11,8 +11,9 @@ export interface TechniqueLinkTarget {
 }
 
 interface TechniqueLink {
-  /** `isRemoved`: the technique was unlinked from the control, which the server restores but refuses to add again. */
-  link: (target: TechniqueLinkTarget, isRemoved: boolean) => void,
+  add: (target: { capabilityId: string, techniqueId: string, effect: AddableLinkEffect }) => void,
+  /** The server restores a link the tenant removed but refuses to add it again. */
+  restore: (target: TechniqueLinkTarget) => void,
   unlink: (target: TechniqueLinkTarget) => void,
   isPending: boolean,
 }
@@ -27,13 +28,8 @@ export const useTechniqueLink = (onSuccess?: () => unknown): TechniqueLink => {
     onSuccess,
   }));
   return {
-    link: (target, isRemoved) => {
-      if (isRemoved) {
-        restoreTechnique.mutate(target);
-      } else {
-        addTechnique.mutate(target);
-      }
-    },
+    add: (target) => addTechnique.mutate(target),
+    restore: (target) => restoreTechnique.mutate(target),
     unlink: (target) => removeTechnique.mutate(target),
     isPending: addTechnique.isPending || restoreTechnique.isPending || removeTechnique.isPending,
   };

@@ -5,6 +5,7 @@ import type {
   AssetCategory,
   CapabilityFunction,
   ControlDomain,
+  ControlLinkEffect,
   CoverageBasis,
   CoverageBucket,
   EffectiveEdgeSource,
@@ -71,6 +72,11 @@ export type CapabilityEdgeTactic = {
   order: number,
 }
 
+export type CapabilityLinkEffect = {
+  effect: ControlLinkEffect,
+  state: EffectiveEdgeState,
+}
+
 // One line of the control's effective coverage: a catalogue recommendation, a technique the
 // tenant added, or a recommendation the tenant removed (kept visible, flagged).
 export type CapabilityEdge = {
@@ -80,6 +86,8 @@ export type CapabilityEdge = {
   function: CapabilityFunction,
   source: EffectiveEdgeSource,
   state: EffectiveEdgeState,
+  /** The links reading that function, each with its own state. */
+  effects: Array<CapabilityLinkEffect>,
   tactics: Array<CapabilityEdgeTactic>,
 }
 
@@ -92,6 +100,7 @@ export type TechniqueCapability = {
   function: CapabilityFunction,
   source: EffectiveEdgeSource,
   state: EffectiveEdgeState,
+  effects: Array<CapabilityLinkEffect>,
   assessment: CapabilityAssessment | null,
   inheritedFrom: { id: string, externalId: string, name: string } | null,
 }
@@ -131,6 +140,14 @@ export type CapabilityAssessmentSource = {
   frameworkTitle: string | null,
 }
 
+/** A catalogue link no function reads yet: it acts once the technique has run. */
+export type UnreadLink = {
+  techniqueId: string,
+  techniqueExternalId: string,
+  techniqueName: string,
+  effect: ControlLinkEffect,
+}
+
 export type CapabilityDetail = Capability & {
   lastDerivedAt: string | Date | null,
   lastDerivedBy: CapabilityAssessedBy | null,
@@ -141,6 +158,7 @@ export type CapabilityDetail = Capability & {
   securityPlatformFamilies: Array<SecurityPlatformFamily>,
   protectedFamilies: Array<AssetCategory>,
   rendersUnusable: Array<RendersUnusableLink>,
+  unreadLinks: Array<UnreadLink>,
 }
 
 export type CapabilityEvent = {

@@ -52,6 +52,7 @@ const capability = (overrides: Partial<CapabilityDetail> = {}): CapabilityDetail
   securityPlatformFamilies: [],
   protectedFamilies: [],
   rendersUnusable: [],
+  unreadLinks: [],
   ...overrides,
 });
 

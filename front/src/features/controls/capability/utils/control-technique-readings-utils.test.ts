@@ -123,6 +123,7 @@ describe('isLinkedTechnique and isRemovedTechnique', () => {
     function: 'prevent',
     source: 'catalogue',
     state,
+    effects: [],
     tactics: [],
   });
   const EDGES = [edge('t1', 'recommended'), edge('t2', 'added'), edge('t3', 'removed')];

@@ -41,6 +41,7 @@ const CAPABILITY: CapabilityDetail = {
   securityPlatformFamilies: [],
   protectedFamilies: [],
   rendersUnusable: [],
+  unreadLinks: [],
 };
 
 describe('CapabilityFunctionTab', () => {

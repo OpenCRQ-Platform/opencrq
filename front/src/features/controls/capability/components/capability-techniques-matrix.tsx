@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import type { CapabilityFunction } from '@app/module/client';
+import { DEFAULT_ADDED_EFFECT } from '@app/module/client';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -21,6 +22,7 @@ import { useCapabilityValidation, validationCellKey } from '../hooks/use-capabil
 import { useTechniqueLink } from '../hooks/use-technique-link';
 import { cn } from '../../../../utils';
 import { EdgeStateBadge, edgeStateLabel } from '../ui/edge-state-badge';
+import { FunctionBadge } from '../ui/function-badge';
 import { coveredHighlight, MatrixLegend, uncoveredHighlight } from '../ui/technique-cell-highlights';
 import { evidenceLinkOf } from '../utils/engine-efficacy-utils';
 import { coveredTechniquesForFunction, FUNCTION_COLOR } from '../utils/technique-matrix-utils';
@@ -140,8 +142,7 @@ export const CapabilityTechniquesMatrix = ({
         onOpenChange={setIsAddOpen}
         capabilityFunction={capabilityFunction}
         coveredTechniqueIds={functionEdges.map((edge) => edge.techniqueId)}
-        onConfirm={(techniqueId) =>
-          techniqueLink.link({ capabilityId, techniqueId, function: capabilityFunction }, false)}
+        onConfirm={(techniqueId, effect) => techniqueLink.add({ capabilityId, techniqueId, effect })}
       />
       <ConfirmDialog
         open={isResetOpen}
@@ -266,6 +267,14 @@ export const CapabilityTechniquesMatrix = ({
       ),
     },
     {
+      id: 'effect',
+      header: t`Effect`,
+      size: 260,
+      cell: ({ row }) => (row.original.kind === 'edge'
+        ? <FunctionBadge value={row.original.function} effects={row.original.effects.map((link) => link.effect)} />
+        : <EmptyValue />),
+    },
+    {
       id: 'state',
       accessorKey: 'state',
       header: t`Origin`,
@@ -330,11 +339,13 @@ export const CapabilityTechniquesMatrix = ({
           disabled={techniqueLink.isPending}
           onClick={(event) => {
             event.stopPropagation();
-            const target = { capabilityId, techniqueId: row.original.techniqueId, function: capabilityFunction };
-            if (row.original.kind === 'tested' || isRemoved(row.original)) {
-              techniqueLink.link(target, isRemoved(row.original));
+            const { techniqueId } = row.original;
+            if (row.original.kind === 'tested') {
+              techniqueLink.add({ capabilityId, techniqueId, effect: DEFAULT_ADDED_EFFECT[capabilityFunction] });
+            } else if (isRemoved(row.original)) {
+              techniqueLink.restore({ capabilityId, techniqueId, function: capabilityFunction });
             } else {
-              techniqueLink.unlink(target);
+              techniqueLink.unlink({ capabilityId, techniqueId, function: capabilityFunction });
             }
           }}
         >

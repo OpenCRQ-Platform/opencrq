@@ -12,6 +12,7 @@ const edge = (
   function: fn,
   source: state === 'added' ? 'tenant' : 'catalogue',
   state,
+  effects: [],
   tactics: [],
 });
 

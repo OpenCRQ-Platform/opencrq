@@ -2,7 +2,7 @@ import { Button } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
-import { COVERAGE_COEFFICIENTS, STRENGTH_BY_RUNG } from '@app/module/client';
+import { COVERAGE_COEFFICIENTS, DEFAULT_ADDED_EFFECT, STRENGTH_BY_RUNG } from '@app/module/client';
 import type { CapabilityFunction, PhishingStageName } from '@app/module/client';
 import { roundPercentPoints } from '@app/utils/decimals';
 import type { FunctionComponent, MouseEvent, ReactNode } from 'react';
@@ -464,10 +464,14 @@ export const DeclareOnControlButton: FunctionComponent<{
   inRow?: boolean,
   onDeclared?: () => void,
 }> = ({ capabilityId, control, techniqueId, capabilityFunction, isRemoved, inRow, onDeclared }) => {
-  const { link, isPending } = useTechniqueLink(onDeclared);
+  const { add, restore, isPending } = useTechniqueLink(onDeclared);
   const onClick = (event: MouseEvent) => {
     event.stopPropagation();
-    link({ capabilityId, techniqueId, function: capabilityFunction }, isRemoved);
+    if (isRemoved) {
+      restore({ capabilityId, techniqueId, function: capabilityFunction });
+    } else {
+      add({ capabilityId, techniqueId, effect: DEFAULT_ADDED_EFFECT[capabilityFunction] });
+    }
   };
   return (
     <Button

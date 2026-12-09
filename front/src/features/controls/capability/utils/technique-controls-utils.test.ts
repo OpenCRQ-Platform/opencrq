@@ -17,6 +17,7 @@ const assessment = (
 
 const control = (overrides: Partial<TechniqueCapability> & Pick<TechniqueCapability, 'externalId'>): TechniqueCapability => ({
   id: `id-${overrides.externalId}`,
+  effects: [],
   name: overrides.externalId,
   function: 'prevent',
   source: 'catalogue',

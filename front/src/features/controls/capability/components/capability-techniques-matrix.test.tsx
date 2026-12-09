@@ -97,6 +97,7 @@ const edge = (techniqueId: string, fn: CapabilityEdge['function']): CapabilityEd
   function: fn,
   source: 'catalogue',
   state: 'recommended',
+  effects: [],
   tactics: [],
 });
 
@@ -138,7 +139,7 @@ describe('CapabilityTechniquesMatrix', () => {
     await renderMatrix([edge('t1', 'prevent')]);
 
     expect(pageProps.current?.segments).toBeUndefined();
-    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'state', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
+    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'effect', 'state', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
   });
 
   it('should offer them wherever a stored result exists, the connector gone or never set', async () => {
@@ -152,7 +153,7 @@ describe('CapabilityTechniquesMatrix', () => {
   it('should read the result and the engine efficacy in place of the function, which the tab already says', async () => {
     const { calls } = await renderMatrix([edge('t1', 'prevent')], [LOWERED]);
 
-    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'state', 'openaevResult', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
+    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'effect', 'state', 'openaevResult', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
     expect(calls).toContainEqual(expect.objectContaining({
       path: 'controlValidation.getControlTechniqueTestReadings',
       input: { capabilityId: 'c1', function: 'prevent', organizationId: null },
@@ -453,7 +454,7 @@ describe('CapabilityTechniquesMatrix', () => {
       declareFromCell('t1566');
 
       await waitFor(() => expect(invalidateRoute).toHaveBeenCalled());
-      expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'c1', techniqueId: 't1566', function: 'prevent' }]);
+      expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'c1', techniqueId: 't1566', effect: 'resists' }]);
       expect(mutationInputs(calls, 'restoreTechnique')).toEqual([]);
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();

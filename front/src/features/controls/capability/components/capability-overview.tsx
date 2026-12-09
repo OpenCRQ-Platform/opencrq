@@ -15,6 +15,7 @@ import { CapabilityAssessmentEvidence } from './capability-assessment-evidence';
 import { CapabilityAssessmentSection } from './capability-assessment-section';
 import { CapabilityDrataEvidence } from './capability-drata-evidence';
 import { CapabilityFunctionSection } from './capability-function-section';
+import { UnreadLinksSection } from './unread-links-section';
 import { CrosswalkSection } from './crosswalk-section';
 import { RendersUnusableSection } from './renders-unusable-section';
 
@@ -110,6 +111,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
             )}
           />
         )}
+        {capability.unreadLinks.length > 0 && <UnreadLinksSection links={capability.unreadLinks} />}
       </div>
 
       <CapabilityAssessmentEvidence capabilityId={capability.id} />

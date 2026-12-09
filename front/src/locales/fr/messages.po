@@ -2467,6 +2467,9 @@ msgstr "Nombre d'enregistrements affectés"
 msgid "After"
 msgstr "Après"
 
+msgid "After the attack"
+msgstr "Après l’attaque"
+
 msgid "Age"
 msgstr "Ancienneté"
 
@@ -3529,6 +3532,16 @@ msgstr "Bloquées avant l'objectif"
 msgid "Blocked by sibling"
 msgstr "Bloqué par un job du même type"
 
+msgctxt "link effect"
+msgid "blocks access"
+msgstr "bloque l’accès"
+
+msgid "Blocks or slows the attack itself."
+msgstr "Bloque ou ralentit l’attaque elle-même."
+
+msgid "Blocks the spread once the attacker is inside."
+msgstr "Bloque la propagation une fois l’attaquant entré."
+
 msgid "Both distributions come from the latest simulation that priced the review, with shared random draws. On an open review, a scenario that changed since then reads Older than the ALE until it is simulated again. The tolerance is the scenario's own, else the scope's, read now for an open review and as it stood at closing for a closed one."
 msgstr "Les deux distributions viennent de la dernière simulation qui a chiffré le bilan, avec les mêmes tirages aléatoires. Sur un bilan ouvert, un scénario modifié depuis est signalé Antérieur à l'ALE tant qu'il n'est pas simulé à nouveau. La tolérance est celle du scénario, à défaut celle du périmètre, lue maintenant pour un bilan ouvert et telle qu'elle était à la clôture pour un bilan clôturé."
 
@@ -3984,6 +3997,9 @@ msgstr "Fermé signifie ignoré, pas corrigé : un finding qu'un connecteur ne r
 msgid "Closed on"
 msgstr "Clôturé le"
 
+msgid "Closes the network path to the target before the technique can reach it."
+msgstr "Ferme le chemin réseau vers la cible avant que la technique ne l’atteigne."
+
 msgid "Cloud"
 msgstr "Cloud"
 
@@ -4037,6 +4053,10 @@ msgstr "Replier la section"
 
 msgid "Collector unreachable"
 msgstr "Collecteur injoignable"
+
+msgctxt "link effect"
+msgid "collects the traces"
+msgstr "collecte les traces"
 
 msgid "Columns"
 msgstr "Colonnes"
@@ -4245,6 +4265,10 @@ msgstr "Temps de confinement (MTTC)"
 
 msgid "contains"
 msgstr "contient"
+
+msgctxt "link effect"
+msgid "contains the spread"
+msgstr "contient la propagation"
 
 msgid "Contest"
 msgstr "Concours"
@@ -5492,6 +5516,9 @@ msgstr "EE"
 msgid "Effect"
 msgstr "Effet"
 
+msgid "Effect on the attack"
+msgstr "Effet sur l’attaque"
+
 msgid "Effective Permissions"
 msgstr "Permissions effectives"
 
@@ -5826,6 +5853,10 @@ msgstr "Tout ce que cette tâche lit et écrit est enregistré, afin que le rép
 
 msgid "Evicted in time"
 msgstr "Évincées à temps"
+
+msgctxt "link effect"
+msgid "evicts the attacker"
+msgstr "évince l’attaquant"
 
 msgid "Evolution"
 msgstr "Évolution"
@@ -6269,6 +6300,13 @@ msgstr "Findings écrits"
 msgid "Finds known weaknesses on assets"
 msgstr "Détecte les faiblesses connues des actifs"
 
+msgctxt "link effect"
+msgid "finds the flaw"
+msgstr "repère la faille"
+
+msgid "Finds the flaw or misconfiguration the technique would exploit, as posture management does."
+msgstr "Repère la faille ou la mauvaise configuration que la technique exploiterait, comme la gestion de posture."
+
 msgid "Finished at"
 msgstr "Terminé le"
 
@@ -6632,6 +6670,9 @@ msgstr "Attribue des adresses réseau aux équipements"
 msgid "Has evidence"
 msgstr "Preuves présentes"
 
+msgid "Has people look at the traces of the technique."
+msgstr "Fait examiner les traces de la technique par des personnes."
+
 msgid "Has policy"
 msgstr "Politique présente"
 
@@ -6899,6 +6940,9 @@ msgstr "ID"
 
 msgid "Identifier"
 msgstr "Identifiant"
+
+msgid "Identifies the attack by itself and raises it."
+msgstr "Identifie l’attaque par lui-même et la signale."
 
 msgid "Identify"
 msgstr "Identifier"
@@ -7503,6 +7547,9 @@ msgstr "Raison sociale"
 
 msgid "Less"
 msgstr "Moins"
+
+msgid "Lets the attack take the data, but leaves it unreadable for as long as the encryption holds."
+msgstr "Laisse l’attaque prendre les données, mais les rend illisibles tant que le chiffrement tient."
 
 msgid "Levels"
 msgstr "Niveaux"
@@ -8731,6 +8778,9 @@ msgstr "Sans échéance"
 
 msgid "No effectiveness recorded over this period."
 msgstr "Aucune efficacité enregistrée sur cette période."
+
+msgid "No effects found"
+msgstr "Aucun effet trouvé"
 
 msgid "No endpoint yet. Choose the supplier's endpoints among the assets synchronised from OpenAEV."
 msgstr "Aucun endpoint pour l'instant. Choisissez les endpoints du fournisseur parmi les actifs synchronisés depuis OpenAEV."
@@ -10725,6 +10775,9 @@ msgstr "traite"
 msgid "Processes"
 msgstr "Traite"
 
+msgid "Produces the traces of the technique, which someone else has to exploit."
+msgstr "Produit les traces de la technique, qu’un autre doit exploiter."
+
 msgid "product"
 msgstr "produit"
 
@@ -11048,6 +11101,10 @@ msgstr "Recentrer le graphe"
 msgid "Recognized"
 msgstr "Reconnu"
 
+msgctxt "link effect"
+msgid "recognizes the attack"
+msgstr "reconnaît l’attaque"
+
 #. js-lingui-explicit-id
 msgid "Recommended for {combinations}"
 msgstr "Recommandé pour {combinations}"
@@ -11253,6 +11310,16 @@ msgctxt "a dependency about to be deleted"
 msgid "Removed"
 msgstr "Retirée"
 
+msgid "Removes the attacker once seen: kills a process, isolates a host, revokes a session."
+msgstr "Retire l’attaquant une fois repéré : arrête un processus, isole un hôte, révoque une session."
+
+msgctxt "link effect"
+msgid "removes the flaw"
+msgstr "supprime la faille"
+
+msgid "Removes the flaw the technique exploits, as patching or secure development does."
+msgstr "Supprime la faille que la technique exploite, comme le correctif ou le développement sécurisé."
+
 msgid "Rename"
 msgstr "Renommer"
 
@@ -11264,6 +11331,10 @@ msgstr "Renommer le tag"
 
 msgid "Rename the tenant"
 msgstr "Renommer le tenant"
+
+msgctxt "link effect"
+msgid "renders the data unusable"
+msgstr "rend les données inexploitables"
 
 msgid "Renders unusable"
 msgstr "Rend inutilisable"
@@ -11361,6 +11432,10 @@ msgstr "résistance"
 msgid "Resistance, what is left"
 msgstr "Résistance, ce qui reste"
 
+msgctxt "link effect"
+msgid "resists the attack"
+msgstr "résiste à l’attaque"
+
 msgid "Resolved"
 msgstr "Résolu"
 
@@ -11388,6 +11463,13 @@ msgstr "Rétablir"
 
 msgid "Restore test recency"
 msgstr "Ancienneté du dernier test de restauration"
+
+msgctxt "link effect"
+msgid "restores after the damage"
+msgstr "rétablit après les dégâts"
+
+msgid "Restores what the attack damaged."
+msgstr "Rétablit ce que l’attaque a endommagé."
 
 msgid "Result"
 msgstr "Résultat"
@@ -12315,6 +12397,9 @@ msgstr "Sélectionnez les actifs primaires impactés par ce scénario de risque.
 
 msgid "Select users"
 msgstr "Sélectionner des utilisateurs"
+
+msgid "Select what the control does against it"
+msgstr "Choisir ce que le contrôle fait contre elle"
 
 msgid "Selected"
 msgstr "Sélectionné"
@@ -14344,6 +14429,9 @@ msgstr "Ces données d'entrée ont changé après la dernière simulation :"
 msgid "These inputs have never been filled in:"
 msgstr "Ces données d'entrée n'ont jamais été renseignées :"
 
+msgid "These links act once the technique has run. No figure reads them yet."
+msgstr "Ces liens agissent une fois la technique exécutée. Aucun chiffre ne les lit encore."
+
 msgid "These logs could not be read."
 msgstr "Ces journaux n'ont pas pu être lus."
 
@@ -15548,6 +15636,10 @@ msgstr "En attente de son heure planifiée."
 
 msgid "Waiting for schedule"
 msgstr "En attente de planification"
+
+msgctxt "link effect"
+msgid "watches the traces"
+msgstr "surveille les traces"
 
 msgid "We're currently troubleshooting the issue. Please try again in a few minutes."
 msgstr "Nous travaillons actuellement à résoudre le problème. Veuillez réessayer dans quelques minutes."

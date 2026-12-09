@@ -91,7 +91,7 @@ const isDeclarableRow = (control: TechniqueControlRow, reading: TechniqueControl
 
 /** Unlinks a linked row, and links back one the tenant unlinked. */
 const LinkToggleButton: FunctionComponent<{ control: TechniqueControlRow, technique: TechniqueIdentity }> = ({ control, technique }) => {
-  const { link, unlink, isPending } = useTechniqueLink();
+  const { restore, unlink, isPending } = useTechniqueLink();
   const isRemoved = isRemovedRow(control);
   return (
     <Button
@@ -100,11 +100,10 @@ const LinkToggleButton: FunctionComponent<{ control: TechniqueControlRow, techni
       disabled={isPending}
       onClick={(event) => {
         event.stopPropagation();
-        const target = { capabilityId: control.id, techniqueId: technique.id, function: control.function };
         if (isRemoved) {
-          link(target, true);
+          restore({ capabilityId: control.id, techniqueId: technique.id, function: control.function });
         } else {
-          unlink(target);
+          unlink({ capabilityId: control.id, techniqueId: technique.id, function: control.function });
         }
       }}
     >
