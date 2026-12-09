@@ -29,7 +29,7 @@ export const DerivedCriticalityField: FunctionComponent<{ derived: DerivedCritic
       )}
     >
       {criteria.length === 0
-        ? <p className="text-default-secondary">{t`No direct link to a primary asset with security needs.`}</p>
+        ? <Text as="p" variant="content-compact" className="text-default-secondary">{t`No direct link to a primary asset with security needs.`}</Text>
         : (
           <ul className="flex flex-col gap-2">
             {criteria.map((entry) => (
