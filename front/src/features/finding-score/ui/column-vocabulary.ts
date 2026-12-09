@@ -27,11 +27,11 @@ export const exposureLabel = (exposure: string): string => {
 
 export const criticalityLabel = (criticality: string): string => {
   switch (criticality) {
-    case 'very_high': return t`very high`;
-    case 'high': return t`high`;
-    case 'medium': return t`medium`;
-    case 'low': return t`low`;
-    default: return t`not set`;
+    case 'very_high': return t({ message: 'very high', context: 'an asset criticality, in a sentence' });
+    case 'high': return t({ message: 'high', context: 'an asset criticality, in a sentence' });
+    case 'medium': return t({ message: 'medium', context: 'an asset criticality, in a sentence' });
+    case 'low': return t({ message: 'low', context: 'an asset criticality, in a sentence' });
+    default: return t({ message: 'not set', context: 'an asset criticality, in a sentence' });
   }
 };
 

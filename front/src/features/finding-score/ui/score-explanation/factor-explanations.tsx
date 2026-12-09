@@ -562,14 +562,14 @@ export const PotentialImpactSource: FunctionComponent<ExplanationProps> = ({ fin
   if (finding.columns.potentialImpact.criticality === 'unknown') {
     return terms.cvssImpact === null ? (
       <Trans>
-        Criticality unknown on the asset, counted as {countedAs} by the{' '}
+        Criticality not set on the asset, counted as {countedAs} by the{' '}
         <CrqIndicatorsSettingsLink>
           CRQ indicators
         </CrqIndicatorsSettingsLink>; no vector was published.
       </Trans>
     ) : (
       <Trans>
-        Criticality unknown on the asset, counted as {countedAs} by the{' '}
+        Criticality not set on the asset, counted as {countedAs} by the{' '}
         <CrqIndicatorsSettingsLink>
           CRQ indicators
         </CrqIndicatorsSettingsLink>, times the vector impact.
@@ -584,7 +584,7 @@ const CriticalitySource: FunctionComponent<ExplanationProps> = ({ finding }) => 
   return finding.columns.potentialImpact.criticality === 'unknown'
     ? (
       <Trans>
-        Criticality unknown on the asset, counted as {countedAs} by the{' '}
+        Criticality not set on the asset, counted as {countedAs} by the{' '}
         <CrqIndicatorsSettingsLink>
           CRQ indicators
         </CrqIndicatorsSettingsLink>.

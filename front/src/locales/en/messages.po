@@ -4717,14 +4717,14 @@ msgstr "Criticality factor"
 msgid "Criticality given"
 msgstr "Criticality given"
 
-msgid "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>, times the vector impact."
-msgstr "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>, times the vector impact."
+msgid "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>, times the vector impact."
+msgstr "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>, times the vector impact."
 
-msgid "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>; no vector was published."
-msgstr "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>; no vector was published."
+msgid "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>; no vector was published."
+msgstr "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>; no vector was published."
 
-msgid "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>."
-msgstr "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>."
+msgid "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>."
+msgstr "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>."
 
 msgid "Crosswalk to external frameworks"
 msgstr "Crosswalk to external frameworks"
@@ -6736,6 +6736,10 @@ msgstr "Hide"
 msgid "high"
 msgstr "high"
 
+msgctxt "an asset criticality, in a sentence"
+msgid "high"
+msgstr "high"
+
 msgctxt "severity of findings, in a sentence"
 msgid "high"
 msgstr "high"
@@ -7809,6 +7813,10 @@ msgstr "Loss starts after this delay, never the instant systems go down."
 msgid "low"
 msgstr "low"
 
+msgctxt "an asset criticality, in a sentence"
+msgid "low"
+msgstr "low"
+
 msgctxt "severity of findings, in a sentence"
 msgid "low"
 msgstr "low"
@@ -8149,6 +8157,10 @@ msgstr "Median time open"
 msgid "Medical device"
 msgstr "Medical device"
 
+msgid "medium"
+msgstr "medium"
+
+msgctxt "an asset criticality, in a sentence"
 msgid "medium"
 msgstr "medium"
 
@@ -9580,6 +9592,7 @@ msgstr "Not scored yet"
 msgid "Not sent yet"
 msgstr "Not sent yet"
 
+msgctxt "an asset criticality, in a sentence"
 msgid "not set"
 msgstr "not set"
 
@@ -15534,6 +15547,7 @@ msgstr "Verdict"
 msgid "Version"
 msgstr "Version"
 
+msgctxt "an asset criticality, in a sentence"
 msgid "very high"
 msgstr "very high"
 

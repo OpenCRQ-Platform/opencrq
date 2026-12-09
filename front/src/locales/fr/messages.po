@@ -4717,14 +4717,14 @@ msgstr "Facteur de criticité"
 msgid "Criticality given"
 msgstr "Criticité donnée"
 
-msgid "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>, times the vector impact."
-msgstr "Criticité inconnue sur l'actif, comptée comme {countedAs} par les <0>indicateurs CRQ</0>, multipliée par l'impact du vecteur."
+msgid "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>, times the vector impact."
+msgstr "Criticité non renseignée sur l'actif, comptée comme {countedAs} par les <0>indicateurs CRQ</0>, multipliée par l'impact du vecteur."
 
-msgid "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>; no vector was published."
-msgstr "Criticité inconnue sur l'actif, comptée comme {countedAs} par les <0>indicateurs CRQ</0> ; aucun vecteur n'a été publié."
+msgid "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>; no vector was published."
+msgstr "Criticité non renseignée sur l'actif, comptée comme {countedAs} par les <0>indicateurs CRQ</0> ; aucun vecteur n'a été publié."
 
-msgid "Criticality unknown on the asset, counted as {countedAs} by the <0>CRQ indicators</0>."
-msgstr "Criticité inconnue sur l'actif, comptée comme {countedAs} par les <0>indicateurs CRQ</0>."
+msgid "Criticality not set on the asset, counted as {countedAs} by the <0>CRQ indicators</0>."
+msgstr "Criticité non renseignée sur l'actif, comptée comme {countedAs} par les <0>indicateurs CRQ</0>."
 
 msgid "Crosswalk to external frameworks"
 msgstr "Correspondance avec les référentiels externes"
@@ -6736,6 +6736,10 @@ msgstr "Masquer"
 msgid "high"
 msgstr "élevé"
 
+msgctxt "an asset criticality, in a sentence"
+msgid "high"
+msgstr "élevée"
+
 msgctxt "severity of findings, in a sentence"
 msgid "high"
 msgstr "élevés"
@@ -7809,6 +7813,10 @@ msgstr "La perte commence après ce délai, jamais à l'instant où les système
 msgid "low"
 msgstr "faible"
 
+msgctxt "an asset criticality, in a sentence"
+msgid "low"
+msgstr "faible"
+
 msgctxt "severity of findings, in a sentence"
 msgid "low"
 msgstr "faibles"
@@ -8151,6 +8159,10 @@ msgstr "Appareil médical"
 
 msgid "medium"
 msgstr "moyen"
+
+msgctxt "an asset criticality, in a sentence"
+msgid "medium"
+msgstr "moyenne"
 
 msgctxt "severity of findings, in a sentence"
 msgid "medium"
@@ -9580,6 +9592,7 @@ msgstr "Pas encore scoré"
 msgid "Not sent yet"
 msgstr "Pas encore envoyé"
 
+msgctxt "an asset criticality, in a sentence"
 msgid "not set"
 msgstr "non renseignée"
 
@@ -15534,8 +15547,9 @@ msgstr "Verdict"
 msgid "Version"
 msgstr "Version"
 
+msgctxt "an asset criticality, in a sentence"
 msgid "very high"
-msgstr "très élevé"
+msgstr "très élevée"
 
 msgid "Very High"
 msgstr "Très élevé"

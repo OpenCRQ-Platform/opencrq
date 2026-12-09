@@ -354,7 +354,7 @@ describe('the impact explanation', () => {
   it('names the band an unknown criticality was counted as and links to where it is set', () => {
     renderButton('impact', onUnclassifiedAsset());
     fireEvent.click(screen.getByRole('button'));
-    expect(screen.getByRole('dialog').textContent).toContain('Criticality unknown on the asset, counted as Low by the CRQ indicators, times the vector impact.');
+    expect(screen.getByRole('dialog').textContent).toContain('Criticality not set on the asset, counted as Low by the CRQ indicators, times the vector impact.');
     expect(screen.getByRole('link', { name: 'CRQ indicators' }).getAttribute('href')).toBe('settings/engine/crq-indicators');
   });
 
@@ -368,7 +368,7 @@ describe('the impact explanation', () => {
       },
     });
     fireEvent.click(screen.getByRole('button'));
-    expect(screen.getByRole('dialog').textContent).toContain('Criticality unknown on the asset, counted as Low by the CRQ indicators; no vector was published.');
+    expect(screen.getByRole('dialog').textContent).toContain('Criticality not set on the asset, counted as Low by the CRQ indicators; no vector was published.');
   });
 
   it('reads a criticality saved by hand as such, with no link to the setting', () => {
