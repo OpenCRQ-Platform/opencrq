@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   businessFunctionSuggestions,
   durationMinutes,
+  effectiveLevels,
   filterByNativeFields,
   isReferenceTaken,
   isRtoAboveMtpd,
   isSensitivityLifetime,
+  overallEffectiveNeed,
   overallSecurityNeed,
   resolveBusinessFunctionFilter,
   securityNeedRank,
@@ -23,6 +25,37 @@ describe('overallSecurityNeed', () => {
 
   it('should count traceability like the three others', () => {
     expect(overallSecurityNeed({ availability: 'low', integrity: null, confidentiality: 'low', traceability: 'very_high' })).toBe('very_high');
+  });
+});
+
+const UNRATED = { availability: null, integrity: null, confidentiality: null, traceability: null };
+
+describe('overallEffectiveNeed', () => {
+  it('should be null when no criterion has a need', () => {
+    expect(overallEffectiveNeed(UNRATED)).toBeNull();
+  });
+
+  it('should mark the overall level defaulted when no rated criterion reaches it', () => {
+    expect(overallEffectiveNeed({
+      ...UNRATED,
+      integrity: { level: 'medium', origin: 'rated', categoryCodes: [] },
+      confidentiality: { level: 'very_high', origin: 'defaulted', categoryCodes: ['proprietary-information'] },
+    })).toEqual({ level: 'very_high', defaulted: true });
+  });
+
+  it('should read the overall level as rated when a rated criterion reaches it', () => {
+    expect(overallEffectiveNeed({
+      ...UNRATED,
+      availability: { level: 'high', origin: 'defaulted', categoryCodes: ['personal-data'] },
+      integrity: { level: 'high', origin: 'rated', categoryCodes: [] },
+    })).toEqual({ level: 'high', defaulted: false });
+  });
+});
+
+describe('effectiveLevels', () => {
+  it('should read the level of each criterion, null where there is no need', () => {
+    expect(effectiveLevels({ ...UNRATED, traceability: { level: 'low', origin: 'defaulted', categoryCodes: ['x'] } }))
+      .toEqual({ ...UNRATED, traceability: 'low' });
   });
 });
 
@@ -127,12 +160,11 @@ describe('isReferenceTaken', () => {
 });
 
 describe('filterByNativeFields', () => {
-  const unset = { availability: null, integrity: null, confidentiality: null, traceability: null };
   const rows = [
-    { id: 'billing', businessFunction: 'Finance', ...unset, availability: 'high' as const },
-    { id: 'payroll', businessFunction: 'finance ', ...unset, confidentiality: 'medium' as const },
-    { id: 'deploy', businessFunction: 'Engineering', ...unset },
-    { id: 'blank', businessFunction: null, ...unset },
+    { id: 'billing', businessFunction: 'Finance', effectiveNeeds: { ...UNRATED, availability: { level: 'high' as const, origin: 'rated' as const, categoryCodes: [] } } },
+    { id: 'payroll', businessFunction: 'finance ', effectiveNeeds: { ...UNRATED, confidentiality: { level: 'medium' as const, origin: 'defaulted' as const, categoryCodes: ['personal-data'] } } },
+    { id: 'deploy', businessFunction: 'Engineering', effectiveNeeds: UNRATED },
+    { id: 'blank', businessFunction: null, effectiveNeeds: UNRATED },
   ];
   const ids = (filtered: Array<{ id: string }>) => filtered.map((row) => row.id);
 
@@ -144,7 +176,7 @@ describe('filterByNativeFields', () => {
     expect(ids(filterByNativeFields(rows, { businessFunction: 'Finance', level: 'all' }))).toEqual(['billing', 'payroll']);
   });
 
-  it('should match the overall level', () => {
+  it('should match the overall level, a defaulted one included', () => {
     expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'high' }))).toEqual(['billing']);
   });
 

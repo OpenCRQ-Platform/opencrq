@@ -1,5 +1,3 @@
-import { SECURITY_NEED_CRITERIA } from '@app/module/client';
-import type { SecurityNeedLevel } from '@app/module/client';
 import { Chip } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
@@ -8,17 +6,10 @@ import type { FunctionComponent } from 'react';
 import { CardField, InfoField, SectionCard } from '../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../components/ui/empty-value';
 import { businessResourceName } from '../../../../../../features/business-value-categories';
-import { SecurityNeedChip } from '../../../../../../features/primary-assets/components/security-need-chip';
-import { formatDuration, securityCriterionLabel } from '../../../../../../features/primary-assets/primary-asset-fields-labels';
-import { overallSecurityNeed } from '../../../../../../features/primary-assets/primary-asset-fields-utils';
+import { EffectiveSecurityNeedsFields } from '../../../../../../features/primary-assets/components/effective-security-needs';
+import { formatDuration } from '../../../../../../features/primary-assets/primary-asset-fields-labels';
 import { useTRPC } from '../../../../../../lib';
 import { Route as PrimaryAssetRoute } from '../$primaryAssetId';
-
-const LevelValue: FunctionComponent<{ level: SecurityNeedLevel | null }> = ({ level }) => (
-  level === null
-    ? <p className="text-default-secondary">{t`Not set`}</p>
-    : <SecurityNeedChip level={level} />
-);
 
 const DurationValue: FunctionComponent<{ minutes: number | null }> = ({ minutes }) => (
   minutes === null
@@ -44,8 +35,6 @@ const PrimaryAssetOverviewPage = () => {
     return null;
   }
 
-  const overall = overallSecurityNeed(primaryAsset);
-
   return (
     <div className="grid grid-cols-2 gap-6 items-start">
       <SectionCard title={t`Asset detail`}>
@@ -70,16 +59,7 @@ const PrimaryAssetOverviewPage = () => {
         )}
       </SectionCard>
       <SectionCard title={t`Security needs`}>
-        <CardField title={t`Overall level`}>
-          <LevelValue level={overall} />
-        </CardField>
-        <div className="grid grid-cols-4 gap-4">
-          {SECURITY_NEED_CRITERIA.map((criterion) => (
-            <CardField key={criterion} title={securityCriterionLabel(criterion)}>
-              <LevelValue level={primaryAsset[criterion]} />
-            </CardField>
-          ))}
-        </div>
+        <EffectiveSecurityNeedsFields needs={primaryAsset.effectiveNeeds} categories={primaryAsset.businessValueCategories} />
         <CardField title={t`Sensitivity lifetime`}>
           <LifetimeValue years={primaryAsset.sensitivityLifetimeYears} />
         </CardField>
