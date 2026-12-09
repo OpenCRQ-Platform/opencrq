@@ -62,7 +62,7 @@ export const FunctionBadge: FunctionComponent<FunctionBadgeProps> = ({ value, ef
     return <Chip label={functionLabel(value)} />;
   }
   return (
-    <span className="flex flex-wrap gap-1 whitespace-normal">
+    <span className="flex flex-wrap gap-1.5 py-1.5 whitespace-normal">
       {effects.map((effect) => (
         <span key={effect} title={effectDescription(effect)}>
           <Chip label={`${functionLabel(value)} · ${effectLabel(effect)}`} />
