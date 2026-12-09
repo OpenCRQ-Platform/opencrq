@@ -16,7 +16,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
-import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
+import { isReadEdge, readEdgeFunctionSql, readEffectFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
 
@@ -840,6 +840,7 @@ export const controlValidationRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          effect: views.controlCapabilityEdges.effect,
           function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
@@ -849,7 +850,8 @@ export const controlValidationRepository = defineRepository({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
           techniqueId: views.controlCapabilityTechniqueOverrides.mitreTechniqueId,
           kind: views.controlCapabilityTechniqueOverrides.kind,
-          function: views.controlCapabilityTechniqueOverrides.function,
+          effect: views.controlCapabilityTechniqueOverrides.effect,
+          function: readEffectFunctionSql(views.controlCapabilityTechniqueOverrides.effect),
         })
         .from(views.controlCapabilityTechniqueOverrides)
         .where(inArray(views.controlCapabilityTechniqueOverrides.mitreTechniqueId, techniqueIds)),
@@ -872,6 +874,7 @@ export const controlValidationRepository = defineRepository({
       .select({
         capabilityId: views.controlCapabilityEdges.capabilityId,
         techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+        effect: views.controlCapabilityEdges.effect,
         function: readEdgeFunctionSql(views.controlCapabilityEdges),
       })
       .from(views.controlCapabilityEdges)
@@ -881,7 +884,8 @@ export const controlValidationRepository = defineRepository({
         capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
         techniqueId: views.controlCapabilityTechniqueOverrides.mitreTechniqueId,
         kind: views.controlCapabilityTechniqueOverrides.kind,
-        function: views.controlCapabilityTechniqueOverrides.function,
+        effect: views.controlCapabilityTechniqueOverrides.effect,
+        function: readEffectFunctionSql(views.controlCapabilityTechniqueOverrides.effect),
       })
       .from(views.controlCapabilityTechniqueOverrides)
       .where(inArray(views.controlCapabilityTechniqueOverrides.capabilityId, capabilityIds));

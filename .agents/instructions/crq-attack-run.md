@@ -160,8 +160,14 @@ Relevant Threats tab of a harvest scenario names the step behind each actor (`ha
 read back from the stored row: an unjudged probability equal to the stored Espionage one is the rule's)
 and every row its source kind, since an import and the OpenCTI mirror can each hold an actor of one name.
 
-**A renders-unusable edge is a block for every outcome but the harvest, which weighs its duration.** The catalogue's edges carry a third
-function, `renders_unusable`: the attack takes the data, which stays unreadable for the edge's
+**An edge carries an effect, which the engines read as a function.** Each catalogue edge names what the
+control does against the technique. `removes_flaw`, `blocks_access`, `resists` and `contains` read `prevent`,
+`identifies_flaw`, `collects`, `watches` and `recognizes` read `detect`, and `evicts` and `recovers` read
+nothing. `edge-reading.ts` is the one projection, and two effects of one control on one technique reading
+the same function count once. A tenant override names an effect too.
+
+**A renders-unusable edge is a block for every outcome but the harvest, which weighs its duration.** One
+effect, `renders_unusable`, lets the attack take the data, which stays unreadable for the edge's
 `unusableDuration`. An attacker who uses the data at once is stopped by any encryption, so every
 reader but the harvest run takes an edge through `readEdgeFunction` (`controls/capability/edge-reading.ts`,
 and its SQL twins in the repositories): a `classical` one reads as the `prevent` edge the catalogue

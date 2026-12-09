@@ -1,5 +1,6 @@
 export * from './constants';
 export * from './data';
+export * from './edge-reading';
 export * from './effective-coverage';
 export * from './effectiveness-history';
 export * from './measured-coverage';

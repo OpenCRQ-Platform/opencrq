@@ -1,6 +1,6 @@
 import type {
   AssessmentEventType,
-  CapabilityFunction,
+  ControlLinkEffect,
   CoverageBucket,
   StrengthRung,
   TechniqueOverrideKind,
@@ -80,15 +80,15 @@ interface TechniqueOverrideSpec {
   externalId: string,
   techniqueId: string,
   kind: TechniqueOverrideKind,
-  function: CapabilityFunction,
+  effect: ControlLinkEffect,
 }
 
 // One deliberate departure from the catalogue on each side, so both override states are
 // visible in a manual walkthrough: ACME disputes that its identity platform prevents MFA request
 // flooding, and claims it prevents the adversary-in-the-middle the catalogue leaves out.
 const ACME_TECHNIQUE_OVERRIDE_SPECS: Array<TechniqueOverrideSpec> = [
-  { externalId: 'IDP', techniqueId: TECHNIQUE_T1621, kind: 'removed', function: 'prevent' },
-  { externalId: 'IDP', techniqueId: TECHNIQUE_T1557, kind: 'added', function: 'prevent' },
+  { externalId: 'IDP', techniqueId: TECHNIQUE_T1621, kind: 'removed', effect: 'resists' },
+  { externalId: 'IDP', techniqueId: TECHNIQUE_T1557, kind: 'added', effect: 'resists' },
 ];
 
 interface ScopeOverrideSpec {
@@ -215,7 +215,7 @@ registerPlatformSeed('capability-assessments', async ({ db, now }) => {
         capabilityId,
         mitreTechniqueId: spec.techniqueId,
         kind: spec.kind,
-        function: spec.function,
+        effect: spec.effect,
       };
     });
 

@@ -1,15 +1,18 @@
 import type { TenantProcedure } from '../../app-router-router';
 import {
+  ADDABLE_LINK_EFFECTS,
   ASSESSMENT_AXES,
   ASSESSMENT_EVENT_TYPES,
   ASSESSMENT_MODES,
   ASSET_CATEGORY_VALUES,
   CAPABILITY_FUNCTIONS,
   CONTROL_DOMAINS,
+  CONTROL_LINK_EFFECTS,
   controlCapabilities,
   controlCapabilityAssessmentEvents,
   COVERAGE_BASES,
   COVERAGE_BUCKETS,
+  DEFAULT_ADDED_EFFECT,
   EFFECTIVE_EDGE_SOURCES,
   EFFECTIVE_EDGE_STATES,
   IncompleteFirstDeclarationError,
@@ -54,6 +57,8 @@ const CapabilitySchema = createSelectSchema(controlCapabilities).extend({
 });
 
 const FunctionEnum = z.enum(CAPABILITY_FUNCTIONS);
+const EffectEnum = z.enum(CONTROL_LINK_EFFECTS);
+const EffectiveEffectSchema = z.object({ effect: EffectEnum, state: z.enum(EFFECTIVE_EDGE_STATES) });
 
 const RungSchema = z.object({ rung: z.string(), label: z.string() });
 // `order` is the canonical ATT&CK kill-chain position, the tie-break the Overview function
@@ -72,6 +77,7 @@ const EdgeSchema = z.object({
   function: FunctionEnum,
   source: z.enum(EFFECTIVE_EDGE_SOURCES),
   state: z.enum(EFFECTIVE_EDGE_STATES),
+  effects: z.array(EffectiveEffectSchema),
   tactics: z.array(EdgeTacticSchema),
 });
 // A catalogue link that lets the attack take the data but leaves it unreadable for `unusableDuration`.
@@ -80,6 +86,13 @@ const RendersUnusableSchema = z.object({
   techniqueExternalId: z.string(),
   techniqueName: z.string(),
   unusableDuration: z.enum(UNUSABLE_DURATIONS),
+});
+// A catalogue link no function reads yet: it acts once the technique has run.
+const UnreadLinkSchema = z.object({
+  techniqueId: z.uuid(),
+  techniqueExternalId: z.string(),
+  techniqueName: z.string(),
+  effect: EffectEnum,
 });
 const CrosswalkSchema = z.object({ framework: z.string(), externalId: z.string() });
 const SecurityPlatformFamilySchema = z.object({
@@ -113,6 +126,7 @@ const CapabilityDetailSchema = CapabilitySchema.extend({
   securityPlatformFamilies: z.array(SecurityPlatformFamilySchema),
   protectedFamilies: z.array(z.enum(ASSET_CATEGORY_VALUES)),
   rendersUnusable: z.array(RendersUnusableSchema),
+  unreadLinks: z.array(UnreadLinkSchema),
 });
 
 // One control naming the technique, read from the technique's side. `inheritedFrom` is the parent
@@ -124,6 +138,7 @@ const TechniqueCapabilitySchema = z.object({
   function: FunctionEnum,
   source: z.enum(EFFECTIVE_EDGE_SOURCES),
   state: z.enum(EFFECTIVE_EDGE_STATES),
+  effects: z.array(EffectiveEffectSchema),
   assessment: AssessmentSchema.nullable(),
   inheritedFrom: z.object({ id: z.uuid(), externalId: z.string(), name: z.string() }).nullable(),
 });
@@ -266,12 +281,14 @@ export const controlCapabilitiesRouter = (authProcedure: TenantProcedure) => rou
     .input(z.object({
       capabilityId: z.uuid(),
       techniqueId: z.uuid(),
-      function: FunctionEnum,
-    }))
+      effect: z.enum(ADDABLE_LINK_EFFECTS).optional(),
+      // Sent by XTM One, which names no effect: the function's default effect stands in for it.
+      function: FunctionEnum.optional(),
+    }).refine((input) => input.effect !== undefined || input.function !== undefined, { error: 'An addition names an effect' }))
     .output(z.void())
     .mutation(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
-      await svc.controlCapabilities.addTechnique(input.capabilityId, input.techniqueId, input.function);
+      await svc.controlCapabilities.addTechnique(input.capabilityId, input.techniqueId, input.effect ?? DEFAULT_ADDED_EFFECT[input.function!]);
     }),
   removeTechnique: authProcedure
     .use(userSessionOnly)

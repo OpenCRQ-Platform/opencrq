@@ -44,7 +44,7 @@ describe('the renders-unusable edges of the catalogue', () => {
     const durationsOf = async (externalId: string) => (await db
       .select({ technique: controlCapabilityEdges.techniqueExternalId, duration: controlCapabilityEdges.unusableDuration })
       .from(controlCapabilityEdges)
-      .where(and(eq(controlCapabilityEdges.capabilityId, await capabilityIdOf(externalId)), eq(controlCapabilityEdges.function, 'renders_unusable'))))
+      .where(and(eq(controlCapabilityEdges.capabilityId, await capabilityIdOf(externalId)), eq(controlCapabilityEdges.effect, 'renders_unusable'))))
       .map((edge) => `${edge.technique}:${edge.duration}`)
       .sort();
 
@@ -58,9 +58,9 @@ describe('the renders-unusable edges of the catalogue', () => {
     const mitreTechniqueId = await techniqueIdOf('T1003');
     const edge = { capabilityId, mitreTechniqueId, techniqueExternalId: 'T1003' };
 
-    await expect(db.insert(controlCapabilityEdges).values({ ...edge, id: uuidv7(), function: 'renders_unusable' }))
+    await expect(db.insert(controlCapabilityEdges).values({ ...edge, id: uuidv7(), effect: 'renders_unusable' }))
       .rejects.toThrow();
-    await expect(db.insert(controlCapabilityEdges).values({ ...edge, id: uuidv7(), function: 'prevent', unusableDuration: 'classical' }))
+    await expect(db.insert(controlCapabilityEdges).values({ ...edge, id: uuidv7(), effect: 'resists', unusableDuration: 'classical' }))
       .rejects.toThrow();
   });
 
@@ -111,7 +111,7 @@ describe('the renders-unusable edges of the catalogue', () => {
     // The block an older catalogue recorded, which the re-seed prunes.
     const formerEdgeId = uuidv7();
     await db.insert(controlCapabilityEdges).values({
-      id: formerEdgeId, capabilityId: tlsId, mitreTechniqueId: sniffing, techniqueExternalId: 'T1040', function: 'prevent',
+      id: formerEdgeId, capabilityId: tlsId, mitreTechniqueId: sniffing, techniqueExternalId: 'T1040', effect: 'resists',
     });
     await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(tlsId, sniffing, 'prevent');
 

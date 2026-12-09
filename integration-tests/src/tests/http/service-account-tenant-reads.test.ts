@@ -111,7 +111,7 @@ describe('Service account reads of tenant data (HTTP/tRPC)', () => {
       .from(attackOutcomeMitreTechniques)
       .where(eq(attackOutcomeMitreTechniques.attackOutcomeId, ransomwareId));
     addedTechniqueId = outcomeTechniques.find((technique) => !mfaEdges.has(technique.id))!.id;
-    await scoped.controlCapabilities.addTechnique(mfaId, addedTechniqueId, 'prevent');
+    await scoped.controlCapabilities.addTechnique(mfaId, addedTechniqueId, 'resists');
 
     assetId = uuidv7();
     await scoped.supportingAssets.createSupportingAsset({
@@ -196,7 +196,7 @@ describe('Service account reads of tenant data (HTTP/tRPC)', () => {
     ['controlCapabilities.upsertAssessment', () => ({ capabilityId: mfaId, strengthRung: 'L3', coverageBucket: 'L3', comment: null })],
     ['controlCapabilities.declareScopeControlPosture', () => ({ organizationId, capabilityId: mfaId, strengthRung: 'L3', coverageBucket: null, comment: null })],
     ['controlCapabilities.clearScopeControlPosture', () => ({ organizationId, capabilityId: mfaId, dimension: 'strength' })],
-    ['controlCapabilities.addTechniqueOverride', () => ({ capabilityId: mfaId, techniqueId: addedTechniqueId, function: 'detect' })],
+    ['controlCapabilities.addTechniqueOverride', () => ({ capabilityId: mfaId, techniqueId: addedTechniqueId, effect: 'recognizes' })],
     ['controlCapabilities.removeTechnique', () => ({ capabilityId: mfaId, techniqueId: addedTechniqueId, function: 'prevent' })],
     ['controlCapabilities.restoreTechnique', () => ({ capabilityId: mfaId, techniqueId: addedTechniqueId, function: 'prevent' })],
     ['controlCapabilities.resetTechniqueOverrides', () => ({ capabilityId: mfaId, function: 'prevent' })],

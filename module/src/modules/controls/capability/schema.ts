@@ -4,9 +4,8 @@ import type {
   AssessmentAxis,
   AssessmentEventType,
   AssessmentMode,
-  CapabilityFunction,
-  CatalogueEdgeFunction,
   ControlDomain,
+  ControlLinkEffect,
   CoverageBasis,
   CoverageBucket,
   CrosswalkFramework,
@@ -20,6 +19,10 @@ import { mitreTechniques } from '../../mitre-attack/schema';
 import { organizations } from '../../organizations/schema';
 import { tenants } from '../../tenants/schema';
 import { users } from '../../users/schema';
+import { CONTROL_LINK_EFFECTS } from './constants';
+
+// Inlined rather than bound: a check constraint holds no parameter.
+const CONTROL_LINK_EFFECT_SQL = sql.raw(CONTROL_LINK_EFFECTS.map((effect) => `'${effect}'`).join(', '));
 
 export const CONTROL_CAPABILITY_SCOPE_OVERRIDE_UNIQUE = 'control_capability_scope_overrides_scope_capability_uniq';
 
@@ -50,15 +53,16 @@ export const controlCapabilityEdges = pgTable('control_capability_edges', {
   mitreTechniqueId: uuid('mitre_technique_id').notNull().references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   // Traceability: the raw ATT&CK external id (e.g. T1078.004) the edge was authored against.
   techniqueExternalId: text('technique_external_id').notNull(),
-  function: text('function').notNull().$type<CatalogueEdgeFunction>(),
+  effect: text('effect').notNull().$type<ControlLinkEffect>(),
   unusableDuration: text('unusable_duration').$type<UnusableDuration>(),
 }, (table) => [
-  unique('control_capability_edges_capability_technique_function_uniq').on(table.capabilityId, table.mitreTechniqueId, table.function),
+  unique('control_capability_edges_capability_technique_effect_uniq').on(table.capabilityId, table.mitreTechniqueId, table.effect),
   index('control_capability_edges_technique_idx').on(table.mitreTechniqueId),
   check(
     'control_capability_edges_unusable_duration_ck',
-    sql`(${table.function} = 'renders_unusable') = (${table.unusableDuration} IS NOT NULL)`,
+    sql`(${table.effect} = 'renders_unusable') = (${table.unusableDuration} IS NOT NULL)`,
   ),
+  check('control_capability_edges_effect_ck', sql`${table.effect} IN (${CONTROL_LINK_EFFECT_SQL})`),
 ]);
 
 // The security-tooling families a control is implemented by. `platformTypeKey` mirrors
@@ -144,7 +148,7 @@ export const controlCapabilityAssessmentSources = pgTable('control_capability_as
 defineSecurityPolicies(controlCapabilityAssessmentSources, tenantIsolationPolicy);
 
 // Tenant overlay on the catalogue's technique recommendations, one row per
-// (tenant, control, technique, function): an override always names the behaviour it overrides,
+// (tenant, control, technique, effect): an override always names the effect it overrides,
 // so removing a technique from prevention leaves detection untouched.
 export const controlCapabilityTechniqueOverrides = pgTable('control_capability_technique_overrides', {
   id: uuid('id').primaryKey(),
@@ -152,10 +156,11 @@ export const controlCapabilityTechniqueOverrides = pgTable('control_capability_t
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   mitreTechniqueId: uuid('mitre_technique_id').notNull().references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   kind: text('kind').notNull().$type<TechniqueOverrideKind>(),
-  function: text('function').notNull().$type<CapabilityFunction>(),
+  effect: text('effect').notNull().$type<ControlLinkEffect>(),
 }, (table) => [
   unique('control_capability_technique_overrides_uniq')
-    .on(table.tenantId, table.capabilityId, table.mitreTechniqueId, table.function),
+    .on(table.tenantId, table.capabilityId, table.mitreTechniqueId, table.effect),
+  check('control_capability_technique_overrides_effect_ck', sql`${table.effect} IN (${CONTROL_LINK_EFFECT_SQL})`),
 ]);
 
 defineSecurityPolicies(controlCapabilityTechniqueOverrides, tenantIsolationPolicy);

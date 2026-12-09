@@ -6,6 +6,7 @@ import type {
   AssessmentMode,
   CapabilityFunction,
   ControlDomain,
+  ControlLinkEffect,
   CoverageBasis,
   CoverageBucket,
   EffectiveEdgeSource,
@@ -14,11 +15,12 @@ import type {
   TechniqueOverrideKind,
 } from './constants';
 import type { CapabilityEdgeInput, CapabilityResistanceInputs, CapabilityStateInput, ScenarioNodeInput } from './susceptibility-engine';
+import type { EffectiveEffect } from './effective-coverage';
 import { LATERAL_ON } from '../../../db/lateral';
 import { defineRepository } from '../../../registry';
 import { orderByFolded } from '../../../db/fold-text';
 import { isScoredEdge, preferDirectEdges, resolveEffectiveEdges } from './effective-coverage';
-import { isReadEdge, readEdgeFunctionSql } from './edge-reading';
+import { effectsReading, isReadEdge, readEdgeFunctionSql, readEffectFunctionSql } from './edge-reading';
 import {
   controlCapabilityAssessmentEvents,
   controlCapabilityAssessmentEventSources,
@@ -71,6 +73,7 @@ interface TechniqueCapabilityRow {
   function: CapabilityFunction,
   source: EffectiveEdgeSource,
   state: EffectiveEdgeState,
+  effects: Array<EffectiveEffect>,
   assessment: AssessmentValue | null,
   /** The parent technique the edge is carried by, null when the technique carries it itself. */
   inheritedFrom: { id: string, externalId: string, name: string } | null,
@@ -140,6 +143,7 @@ export const controlCapabilityRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          effect: views.controlCapabilityEdges.effect,
           function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
@@ -149,7 +153,8 @@ export const controlCapabilityRepository = defineRepository({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
           techniqueId: views.controlCapabilityTechniqueOverrides.mitreTechniqueId,
           kind: views.controlCapabilityTechniqueOverrides.kind,
-          function: views.controlCapabilityTechniqueOverrides.function,
+          effect: views.controlCapabilityTechniqueOverrides.effect,
+          function: readEffectFunctionSql(views.controlCapabilityTechniqueOverrides.effect),
         })
         .from(views.controlCapabilityTechniqueOverrides)
         .where(and(
@@ -340,7 +345,7 @@ export const controlCapabilityRepository = defineRepository({
       .limit(1)
       .then((rows) => toProvenance(rows.at(0)));
 
-    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, securityPlatformFamilies, protectedFamilies, rendersUnusable] = await Promise.all([
+    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, securityPlatformFamilies, protectedFamilies, rendersUnusable, unreadLinks] = await Promise.all([
       tenantId
         ? db
           .select({
@@ -388,6 +393,7 @@ export const controlCapabilityRepository = defineRepository({
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
           techniqueExternalId: views.controlCapabilityEdges.techniqueExternalId,
           techniqueName: views.mitreTechniques.name,
+          effect: views.controlCapabilityEdges.effect,
           function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
@@ -402,7 +408,8 @@ export const controlCapabilityRepository = defineRepository({
             techniqueExternalId: views.mitreTechniques.externalId,
             techniqueName: views.mitreTechniques.name,
             kind: views.controlCapabilityTechniqueOverrides.kind,
-            function: views.controlCapabilityTechniqueOverrides.function,
+            effect: views.controlCapabilityTechniqueOverrides.effect,
+            function: readEffectFunctionSql(views.controlCapabilityTechniqueOverrides.effect),
           })
           .from(views.controlCapabilityTechniqueOverrides)
           .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityTechniqueOverrides.mitreTechniqueId))
@@ -444,11 +451,25 @@ export const controlCapabilityRepository = defineRepository({
         .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityEdges.mitreTechniqueId))
         .where(and(
           eq(views.controlCapabilityEdges.capabilityId, id),
-          eq(views.controlCapabilityEdges.function, 'renders_unusable'),
+          eq(views.controlCapabilityEdges.effect, 'renders_unusable'),
         ))
         .orderBy(asc(views.controlCapabilityEdges.techniqueExternalId))
         .then((rows) => rows.flatMap(({ unusableDuration, ...technique }) =>
           (unusableDuration === null ? [] : [{ ...technique, unusableDuration }]))),
+      db
+        .select({
+          techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          techniqueExternalId: views.controlCapabilityEdges.techniqueExternalId,
+          techniqueName: views.mitreTechniques.name,
+          effect: views.controlCapabilityEdges.effect,
+        })
+        .from(views.controlCapabilityEdges)
+        .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityEdges.mitreTechniqueId))
+        .where(and(
+          eq(views.controlCapabilityEdges.capabilityId, id),
+          isNull(readEffectFunctionSql(views.controlCapabilityEdges.effect)),
+        ))
+        .orderBy(asc(views.controlCapabilityEdges.techniqueExternalId), asc(views.controlCapabilityEdges.effect)),
     ]);
 
     const techniqueMeta = new Map(
@@ -492,6 +513,7 @@ export const controlCapabilityRepository = defineRepository({
         function: edge.function,
         source: edge.source,
         state: edge.state,
+        effects: edge.effects,
         tactics: tacticsByTechnique.get(edge.techniqueId) ?? [],
       }))
       .sort((a, b) => a.techniqueExternalId.localeCompare(b.techniqueExternalId));
@@ -511,6 +533,7 @@ export const controlCapabilityRepository = defineRepository({
       securityPlatformFamilies,
       protectedFamilies: protectedFamilies.map((row) => row.categoryId),
       rendersUnusable,
+      unreadLinks,
     };
   },
 
@@ -541,6 +564,7 @@ export const controlCapabilityRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          effect: views.controlCapabilityEdges.effect,
           function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
@@ -551,7 +575,8 @@ export const controlCapabilityRepository = defineRepository({
             capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
             techniqueId: views.controlCapabilityTechniqueOverrides.mitreTechniqueId,
             kind: views.controlCapabilityTechniqueOverrides.kind,
-            function: views.controlCapabilityTechniqueOverrides.function,
+            effect: views.controlCapabilityTechniqueOverrides.effect,
+            function: readEffectFunctionSql(views.controlCapabilityTechniqueOverrides.effect),
           })
           .from(views.controlCapabilityTechniqueOverrides)
           .where(and(
@@ -626,6 +651,7 @@ export const controlCapabilityRepository = defineRepository({
           function: edge.function,
           source: edge.source,
           state: edge.state,
+          effects: edge.effects,
           assessment: toAssessment(assessmentByCapability.get(edge.capabilityId) ?? null),
           inheritedFrom: edge.techniqueId === techniqueId ? null : parent,
         }];
@@ -930,14 +956,14 @@ export const controlCapabilityRepository = defineRepository({
     }
   },
 
-  isTechniqueInCatalogue: async (
+  findCatalogueEffects: async (
     { db, views },
     capabilityId: string,
     techniqueId: string,
     fn: CapabilityFunction,
   ) =>
     db
-      .select({ id: views.controlCapabilityEdges.id })
+      .select({ effect: views.controlCapabilityEdges.effect })
       .from(views.controlCapabilityEdges)
       .where(and(
         eq(views.controlCapabilityEdges.capabilityId, capabilityId),
@@ -945,59 +971,53 @@ export const controlCapabilityRepository = defineRepository({
         eq(readEdgeFunctionSql(views.controlCapabilityEdges), fn),
         isReadEdge(views.controlCapabilityEdges),
       ))
-      .limit(1)
-      .then((rows) => rows.length > 0),
+      .then((rows) => rows.map((row) => row.effect)),
 
-  findTechniqueOverride: async (
+  findTechniqueOverrides: async (
     { db, views },
-    { capabilityId, tenantId, techniqueId, function: fn }:
-      { capabilityId: string, tenantId: string, techniqueId: string, function: CapabilityFunction },
+    { capabilityId, tenantId, techniqueId, fn }:
+      { capabilityId: string, tenantId: string, techniqueId: string, fn: CapabilityFunction },
   ) =>
     db
-      .select({
-        kind: views.controlCapabilityTechniqueOverrides.kind,
-        function: views.controlCapabilityTechniqueOverrides.function,
-      })
+      .select({ kind: views.controlCapabilityTechniqueOverrides.kind, effect: views.controlCapabilityTechniqueOverrides.effect })
       .from(views.controlCapabilityTechniqueOverrides)
       .where(and(
         eq(views.controlCapabilityTechniqueOverrides.capabilityId, capabilityId),
         eq(views.controlCapabilityTechniqueOverrides.tenantId, tenantId),
         eq(views.controlCapabilityTechniqueOverrides.mitreTechniqueId, techniqueId),
-        eq(views.controlCapabilityTechniqueOverrides.function, fn),
-      ))
-      .limit(1)
-      .then((rows) => rows.at(0)),
+        inArray(views.controlCapabilityTechniqueOverrides.effect, effectsReading(fn)),
+      )),
 
   // Upsert for the same reason the assessment write does: two concurrent first-saves on the
-  // same (tenant, capability, technique, function) would both miss the prior read and collide.
+  // same (tenant, capability, technique, effect) would both miss the prior read and collide.
   upsertTechniqueOverride: (
     { db },
-    { capabilityId, tenantId, techniqueId, function: fn }:
-      { capabilityId: string, tenantId: string, techniqueId: string, function: CapabilityFunction },
+    { capabilityId, tenantId, techniqueId, effect }:
+      { capabilityId: string, tenantId: string, techniqueId: string, effect: ControlLinkEffect },
     { kind }: { kind: TechniqueOverrideKind },
   ) =>
     db.insert(controlCapabilityTechniqueOverrides)
-      .values({ id: uuidv7(), capabilityId, tenantId, mitreTechniqueId: techniqueId, kind, function: fn })
+      .values({ id: uuidv7(), capabilityId, tenantId, mitreTechniqueId: techniqueId, kind, effect })
       .onConflictDoUpdate({
         target: [
           controlCapabilityTechniqueOverrides.tenantId,
           controlCapabilityTechniqueOverrides.capabilityId,
           controlCapabilityTechniqueOverrides.mitreTechniqueId,
-          controlCapabilityTechniqueOverrides.function,
+          controlCapabilityTechniqueOverrides.effect,
         ],
         set: { kind },
       }),
 
   deleteTechniqueOverride: (
     { db },
-    { capabilityId, tenantId, techniqueId, function: fn }:
-      { capabilityId: string, tenantId: string, techniqueId: string, function: CapabilityFunction },
+    { capabilityId, tenantId, techniqueId, effect }:
+      { capabilityId: string, tenantId: string, techniqueId: string, effect: ControlLinkEffect },
   ) =>
     db.delete(controlCapabilityTechniqueOverrides).where(and(
       eq(controlCapabilityTechniqueOverrides.capabilityId, capabilityId),
       eq(controlCapabilityTechniqueOverrides.tenantId, tenantId),
       eq(controlCapabilityTechniqueOverrides.mitreTechniqueId, techniqueId),
-      eq(controlCapabilityTechniqueOverrides.function, fn),
+      eq(controlCapabilityTechniqueOverrides.effect, effect),
     )),
 
   /** Without a function, discards the control's overrides on every function. */
@@ -1009,7 +1029,7 @@ export const controlCapabilityRepository = defineRepository({
     db.delete(controlCapabilityTechniqueOverrides).where(and(
       eq(controlCapabilityTechniqueOverrides.capabilityId, capabilityId),
       eq(controlCapabilityTechniqueOverrides.tenantId, tenantId),
-      ...(fn ? [eq(controlCapabilityTechniqueOverrides.function, fn)] : []),
+      ...(fn ? [inArray(controlCapabilityTechniqueOverrides.effect, effectsReading(fn))] : []),
     )),
 
   /**

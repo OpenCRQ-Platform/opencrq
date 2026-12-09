@@ -508,7 +508,7 @@ describe('the control inputs of a run', () => {
     const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
     const seb = capabilities.find((capability) => capability.externalId === 'SEB')!;
     const spearphishingLink = mitreTechniquesData.find((technique) => technique.externalId === 'T1566.002')!;
-    await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(seb.id, spearphishingLink.id, 'prevent');
+    await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(seb.id, spearphishingLink.id, 'resists');
     const repertoire = mitreTechniquesData.filter((technique) => technique.externalId === 'T1486').map((technique) => technique.id);
     const controls = await crqIndicatorsRepository.findAttackRunControlInputs(repositoryContextOf(db, adminOrigin), repertoire, tenantId, organizationId);
     const preventOf = (capabilityExternalId: string) => controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.preventTechniqueExternalIds;

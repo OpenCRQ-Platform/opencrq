@@ -19,6 +19,7 @@ const edge = (capabilityId: string, techniqueId: string, state: EffectiveEdge['s
   function: 'prevent',
   source: 'catalogue',
   state,
+  effects: [],
 });
 
 const row = (overrides: Partial<ValidationEvidenceRow>): ValidationEvidenceRow => ({

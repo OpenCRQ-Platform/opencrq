@@ -18,7 +18,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
-import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
+import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql, readEffectFunctionSql } from '../controls/capability/edge-reading';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
@@ -832,6 +832,7 @@ export const crqIndicatorsRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+          effect: views.controlCapabilityEdges.effect,
           function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
@@ -844,7 +845,8 @@ export const crqIndicatorsRepository = defineRepository({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,
           techniqueId: views.controlCapabilityTechniqueOverrides.mitreTechniqueId,
           kind: views.controlCapabilityTechniqueOverrides.kind,
-          function: views.controlCapabilityTechniqueOverrides.function,
+          effect: views.controlCapabilityTechniqueOverrides.effect,
+          function: readEffectFunctionSql(views.controlCapabilityTechniqueOverrides.effect),
         })
         .from(views.controlCapabilityTechniqueOverrides)
         .where(and(
@@ -865,16 +867,15 @@ export const crqIndicatorsRepository = defineRepository({
           .from(views.controlCapabilityEdges)
           .where(and(
             inArray(views.controlCapabilityEdges.mitreTechniqueId, [...repertoireIds]),
-            eq(views.controlCapabilityEdges.function, 'renders_unusable'),
+            eq(views.controlCapabilityEdges.effect, 'renders_unusable'),
           )),
     ]);
 
     const edges = resolveEffectiveEdges(catalogueRows, overrideRows)
       .filter(isScoredEdge)
       .filter((edge) => repertoireIds.has(edge.techniqueId) || edge.function === 'prevent');
-    // Every other screen shows a classical link as a block, so a tenant removes it as one.
     const removedBlocks = new Set(overrideRows
-      .filter((row) => row.kind === 'removed' && row.function === 'prevent')
+      .filter((row) => row.kind === 'removed' && row.effect === 'renders_unusable')
       .map((row) => `${row.capabilityId}|${row.techniqueId}`));
     const unusableLinks = unusableRows.flatMap((row) => (row.duration === null
       || (row.duration === 'classical' && removedBlocks.has(`${row.capabilityId}|${row.techniqueId}`))

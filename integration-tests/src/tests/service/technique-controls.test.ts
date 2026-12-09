@@ -53,7 +53,7 @@ describe('Controls read from a technique', () => {
   });
 
   it('shows a control the tenant added, flagged as a tenant addition', async () => {
-    await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+    await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
     const added = (await controlsFor(TECHNIQUE_T1005))
       .find((c) => c.externalId === 'IDP' && c.function === 'detect');

@@ -1,24 +1,32 @@
-import type { CapabilityFunction, EffectiveEdgeSource, EffectiveEdgeState, TechniqueOverrideKind } from './constants';
+import type { CapabilityFunction, ControlLinkEffect, EffectiveEdgeSource, EffectiveEdgeState, TechniqueOverrideKind } from './constants';
 
-/** A catalogue recommendation, one row of `control_capability_edges`. */
+/** A catalogue recommendation: one row of `control_capability_edges`, with the function it is read as. */
 export interface CatalogueEdgeInput {
   capabilityId: string,
   techniqueId: string,
+  effect: ControlLinkEffect,
   function: CapabilityFunction,
 }
 
-/** One tenant overlay row on (control, technique, function): an addition or a removal. */
+/** One tenant overlay row on (control, technique, effect): an addition or a removal. */
 export interface TechniqueOverrideInput {
   capabilityId: string,
   techniqueId: string,
   kind: TechniqueOverrideKind,
-  function: CapabilityFunction,
+  effect: ControlLinkEffect,
+  function: CapabilityFunction | null,
+}
+
+export interface EffectiveEffect {
+  effect: ControlLinkEffect,
+  state: EffectiveEdgeState,
 }
 
 /**
- * One resolved coverage edge. `removed` rows stay in the list so the control keeps showing
- * what the catalogue recommends and what the tenant took out; they are not part of the
- * scored set (see {@link isScoredEdge}).
+ * One resolved coverage edge per (control, technique, function), however many effects read that
+ * function, so two of them count once. `removed` rows stay in the list so the control keeps showing
+ * what the catalogue recommends and what the tenant took out; they are not part of the scored set
+ * (see {@link isScoredEdge}). `effects` are the links behind the edge.
  */
 export interface EffectiveEdge {
   capabilityId: string,
@@ -26,67 +34,73 @@ export interface EffectiveEdge {
   function: CapabilityFunction,
   source: EffectiveEdgeSource,
   state: EffectiveEdgeState,
+  effects: Array<EffectiveEffect>,
 }
 
-const key = (capabilityId: string, techniqueId: string, fn: CapabilityFunction): string =>
-  `${capabilityId}:${techniqueId}:${fn}`;
+const key = (capabilityId: string, techniqueId: string, discriminant: string): string =>
+  `${capabilityId}:${techniqueId}:${discriminant}`;
 
 /**
  * Effective coverage = catalogue edges − tenant removals + tenant additions. Every consumer
  * resolves coverage here, so the catalogue and the tenant's edits are never combined twice.
  *
- * A removal suppresses the single (technique, function) it names, and the suppressed row is
- * returned flagged `removed`, so a technique the catalogue recommends for both functions keeps
- * the other one. An addition contributes its single function; where the catalogue already
- * recommends that same (technique, function), the catalogue wins and the row reports
- * `source: 'catalogue'`, so a catalogue update that starts recommending an added technique
- * never yields a duplicate.
+ * An override names one effect. A function stays recommended while one catalogue effect reading it
+ * is kept, so removing a technique from prevention leaves its detection untouched. An addition
+ * contributes its effect, and only where no kept catalogue effect already reads its function does it
+ * make the edge `added`; where the catalogue links that same effect, the catalogue wins, so a
+ * catalogue update that starts recommending an added technique never yields a duplicate.
  */
 export const resolveEffectiveEdges = (
   catalogueEdges: ReadonlyArray<CatalogueEdgeInput>,
   overrides: ReadonlyArray<TechniqueOverrideInput>,
 ): Array<EffectiveEdge> => {
-  const removedEdges = new Set(
-    overrides.filter((o) => o.kind === 'removed').map((o) => key(o.capabilityId, o.techniqueId, o.function)),
+  const removedEffects = new Set(
+    overrides.filter((o) => o.kind === 'removed').map((o) => key(o.capabilityId, o.techniqueId, o.effect)),
   );
 
-  const resolved: Array<EffectiveEdge> = [];
-  const emitted = new Set<string>();
+  const resolved = new Map<string, EffectiveEdge>();
+  const linked = new Set<string>();
+  const edgeOf = (capabilityId: string, techniqueId: string, fn: CapabilityFunction): EffectiveEdge => {
+    const edgeKey = key(capabilityId, techniqueId, fn);
+    const existing = resolved.get(edgeKey);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const edge: EffectiveEdge = { capabilityId, techniqueId, function: fn, source: 'catalogue', state: 'removed', effects: [] };
+    resolved.set(edgeKey, edge);
+    return edge;
+  };
 
-  for (const edge of catalogueEdges) {
-    const edgeKey = key(edge.capabilityId, edge.techniqueId, edge.function);
-    if (emitted.has(edgeKey)) {
+  for (const catalogueEdge of catalogueEdges) {
+    const linkKey = key(catalogueEdge.capabilityId, catalogueEdge.techniqueId, catalogueEdge.effect);
+    if (linked.has(linkKey)) {
       continue;
     }
-    emitted.add(edgeKey);
-    resolved.push({
-      capabilityId: edge.capabilityId,
-      techniqueId: edge.techniqueId,
-      function: edge.function,
-      source: 'catalogue',
-      state: removedEdges.has(edgeKey) ? 'removed' : 'recommended',
-    });
+    linked.add(linkKey);
+    const edge = edgeOf(catalogueEdge.capabilityId, catalogueEdge.techniqueId, catalogueEdge.function);
+    const state = removedEffects.has(linkKey) ? 'removed' : 'recommended';
+    edge.effects.push({ effect: catalogueEdge.effect, state });
+    if (state === 'recommended') {
+      edge.state = 'recommended';
+    }
   }
 
   for (const override of overrides) {
-    if (override.kind !== 'added') {
+    const linkKey = key(override.capabilityId, override.techniqueId, override.effect);
+    if (override.kind !== 'added' || override.function === null || linked.has(linkKey)) {
       continue;
     }
-    const edgeKey = key(override.capabilityId, override.techniqueId, override.function);
-    if (emitted.has(edgeKey)) {
-      continue; // the catalogue now recommends it too: catalogue wins on the duplicated function
+    linked.add(linkKey);
+    const isNew = !resolved.has(key(override.capabilityId, override.techniqueId, override.function));
+    const edge = edgeOf(override.capabilityId, override.techniqueId, override.function);
+    edge.effects.push({ effect: override.effect, state: 'added' });
+    if (isNew || edge.state === 'removed') {
+      edge.state = 'added';
+      edge.source = 'tenant';
     }
-    emitted.add(edgeKey);
-    resolved.push({
-      capabilityId: override.capabilityId,
-      techniqueId: override.techniqueId,
-      function: override.function,
-      source: 'tenant',
-      state: 'added',
-    });
   }
 
-  return resolved;
+  return [...resolved.values()];
 };
 
 /** The subset the engine scores: everything the tenant has not removed. */

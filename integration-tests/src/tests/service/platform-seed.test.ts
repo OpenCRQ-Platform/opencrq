@@ -1266,9 +1266,9 @@ describe('Platform Seed', () => {
     expect(overrides.every((o) => o.tenantId === acme[0].id)).toBe(true);
 
     const removed = overrides.find((o) => o.kind === 'removed')!;
-    expect(removed.function).toBe('prevent');
+    expect(removed.effect).toBe('resists');
     const added = overrides.find((o) => o.kind === 'added')!;
-    expect(added.function).toBe('prevent');
+    expect(added.effect).toBe('resists');
   });
 
   it('should seed CRQ run history with a consistent latest run per simulated Acme scenario', async () => {

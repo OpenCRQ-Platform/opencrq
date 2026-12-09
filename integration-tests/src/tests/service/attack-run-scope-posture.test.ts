@@ -1,6 +1,6 @@
 import type { CrqRunProfile, EventOrigin } from '@app/module';
-import { controlCapabilities, controlCapabilityAssessments, controlCapabilityEdges, leversRunProfile, PRICE_RUN_PROFILE } from '@app/module';
-import { and, eq } from 'drizzle-orm';
+import { controlCapabilities, controlCapabilityAssessments, controlCapabilityEdges, effectsReading, leversRunProfile, PRICE_RUN_PROFILE } from '@app/module';
+import { and, eq, inArray } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EXPOSED_ESTATE, runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
@@ -67,11 +67,11 @@ describe('the attack run engine against a scope’s declared posture', () => {
     tenantId = setup.tenantId;
     ({ organizationId, riskScenarioId } = await seedAttackRunScenario(services, adminOrigin, tenantId, EXPOSED_ESTATE));
     // The door here is T1190 on the exposed web server, so only a declared control preventing it can contest it.
-    const candidates = await db.select({ id: controlCapabilityAssessments.capabilityId }).from(controlCapabilityAssessments)
+    const candidates = await db.selectDistinct({ id: controlCapabilityAssessments.capabilityId }).from(controlCapabilityAssessments)
       .innerJoin(controlCapabilityEdges, and(
         eq(controlCapabilityEdges.capabilityId, controlCapabilityAssessments.capabilityId),
         eq(controlCapabilityEdges.techniqueExternalId, 'T1190'),
-        eq(controlCapabilityEdges.function, 'prevent'),
+        inArray(controlCapabilityEdges.effect, effectsReading('prevent')),
       ))
       .where(eq(controlCapabilityAssessments.tenantId, tenantId));
     const before = await run(leversRunProfile(candidates.map((control) => control.id)));

@@ -49,6 +49,7 @@ const edge = (
   function: fn,
   source: state === 'added' ? 'tenant' : 'catalogue',
   state,
+  effects: [],
 });
 
 const row = (overrides: Partial<ValidationEvidenceRow> = {}): ValidationEvidenceRow => ({

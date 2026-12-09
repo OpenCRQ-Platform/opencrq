@@ -49,7 +49,7 @@ describe('Control capability technique overrides', () => {
 
   describe('lifecycle', () => {
     it('adds a technique the catalogue does not recommend, flagged as a tenant addition', async () => {
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
       const added = await edgeFor(adminOrigin, 'T1005', 'detect');
       expect(added).toMatchObject({ function: 'detect', source: 'tenant', state: 'added' });
@@ -57,7 +57,7 @@ describe('Control capability technique overrides', () => {
 
     it('refuses to add a technique the catalogue already recommends', async () => {
       await expect(
-        services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1078, 'prevent'),
+        services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1078, 'resists'),
       ).rejects.toThrow();
     });
 
@@ -76,7 +76,7 @@ describe('Control capability technique overrides', () => {
     });
 
     it('removing an addition erases it, leaving no trace to restore', async () => {
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
       await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(idpId, TECHNIQUE_T1005, 'detect');
 
       expect(await edgeFor(adminOrigin, 'T1005', 'detect')).toBeUndefined();
@@ -87,7 +87,7 @@ describe('Control capability technique overrides', () => {
 
     it('resets the control to pure catalogue recommendations', async () => {
       await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(idpId, TECHNIQUE_T1078, 'prevent');
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
       await services.withOrigin(adminOrigin).controlCapabilities.resetTechniqueOverrides(idpId);
 
@@ -116,7 +116,7 @@ describe('Control capability technique overrides', () => {
     });
 
     it('adds a technique on the function the catalogue leaves out and keeps the recommended one', async () => {
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1111, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1111, 'recognizes');
 
       const edges = (await detail(adminOrigin))!.edges.filter((e) => e.techniqueExternalId === 'T1111');
       expect(edges.map((e) => [e.function, e.source, e.state]).sort()).toEqual([
@@ -126,17 +126,17 @@ describe('Control capability technique overrides', () => {
     });
 
     it('refuses a second addition on the same function', async () => {
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
       await expect(
-        services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect'),
+        services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes'),
       ).rejects.toThrow();
     });
 
     it('a scoped reset discards that function only, additions and removals alike', async () => {
       await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(cldhId, TECHNIQUE_T1530, 'prevent');
       await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(cldhId, TECHNIQUE_T1530, 'detect');
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(cldhId, TECHNIQUE_T1005, 'prevent');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(cldhId, TECHNIQUE_T1005, 'resists');
 
       await services.withOrigin(adminOrigin).controlCapabilities.resetTechniqueOverrides(cldhId, 'prevent');
 
@@ -155,7 +155,7 @@ describe('Control capability technique overrides', () => {
   describe('tenant isolation', () => {
     it('another tenant reads the pure catalogue', async () => {
       await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(idpId, TECHNIQUE_T1078, 'prevent');
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
       const tenantBId = await createTenant(services, adminUserId);
       const originB: EventOrigin = { type: 'client', userId: adminUserId, tenantId: tenantBId };
@@ -189,13 +189,13 @@ describe('Control capability technique overrides', () => {
     it('an addition brings a technique into scoring', async () => {
       expect(await resistanceFor(adminOrigin, TECHNIQUE_T1005)).toBe(0);
 
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'prevent');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'resists');
 
       expect(await resistanceFor(adminOrigin, TECHNIQUE_T1005)).toBeCloseTo(STRENGTH_BY_RUNG.L2);
     });
 
     it('a detect addition stays out of scoring (prevent is the only scored function)', async () => {
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
       expect(await resistanceFor(adminOrigin, TECHNIQUE_T1005)).toBe(0);
     });
@@ -204,7 +204,7 @@ describe('Control capability technique overrides', () => {
   describe('survival across a catalogue reseed', () => {
     it('a reseed resurrects neither the removal nor loses the addition', async () => {
       await services.withOrigin(adminOrigin).controlCapabilities.removeTechnique(idpId, TECHNIQUE_T1078, 'prevent');
-      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'detect');
+      await services.withOrigin(adminOrigin).controlCapabilities.addTechnique(idpId, TECHNIQUE_T1005, 'recognizes');
 
       await seed(db);
 

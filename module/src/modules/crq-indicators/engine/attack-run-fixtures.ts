@@ -149,7 +149,7 @@ const CAPABILITY_EXTERNAL_ID_BY_ID = new Map(controlCapabilitiesData.map((capabi
  */
 export const catalogueCoverage = (capabilityExternalId: string, capabilityFunction: CapabilityFunction): ReadonlyArray<string> => [
   ...new Set(controlCapabilityEdgesData
-    .filter((edge) => readEdgeFunction(edge.function, edge.unusableDuration) === capabilityFunction
+    .filter((edge) => readEdgeFunction(edge.effect, edge.unusableDuration) === capabilityFunction
       && CAPABILITY_EXTERNAL_ID_BY_ID.get(edge.capabilityId) === capabilityExternalId)
     .map((edge) => edge.techniqueExternalId)),
 ];

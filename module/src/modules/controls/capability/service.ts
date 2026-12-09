@@ -1,6 +1,7 @@
 import { uuidv7 } from 'uuidv7';
 import { newError, StructuredError } from '@app/utils';
 import type {
+  AddableLinkEffect,
   AssessmentAxis,
   AssessmentEventType,
   AssessmentMode,
@@ -24,6 +25,7 @@ import { openaevConnectorService } from '../../openaev-connector/service';
 import { riskScenariosService } from '../../risk-scenarios';
 import { computeControlLinks } from '../control-links-utils';
 import { ASSESSMENT_AXES, DERIVATION_WRITER, DRATA_SOURCE } from './constants';
+import { effectFunction } from './edge-reading';
 import { isScoredEdge } from './effective-coverage';
 import { replayEffectivenessHistory } from './effectiveness-history';
 import { poolCapabilityAssessments } from './pooled-derivation';
@@ -737,23 +739,28 @@ export const controlCapabilityService = defineService(
     { atomic, eventOrigin },
     capabilityId: string,
     techniqueId: string,
-    fn: CapabilityFunction,
+    effect: AddableLinkEffect,
   ) => {
     const tenantId = requireClientTenantId(eventOrigin);
+    const fn = effectFunction(effect)!;
     await atomic(async ({ repo: atomicRepo }) => {
       await atomicRepo.validateCapabilityId(capabilityId);
       await atomicRepo.validateTechniqueId(techniqueId);
-      const inCatalogue = await atomicRepo.isTechniqueInCatalogue(capabilityId, techniqueId, fn);
-      const existing = await atomicRepo.findTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn });
+      const catalogueEffects = await atomicRepo.findCatalogueEffects(capabilityId, techniqueId, fn);
+      const overrides = await atomicRepo.findTechniqueOverrides({ capabilityId, tenantId, techniqueId, fn });
       // A technique the catalogue already covers on that function is never re-added: a tenant
       // who removed it restores it instead.
-      if (inCatalogue || existing) {
+      if (catalogueEffects.length > 0 || overrides.length > 0) {
         throw newError('Technique already covered');
       }
-      await atomicRepo.upsertTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn }, { kind: 'added' });
+      await atomicRepo.upsertTechniqueOverride({ capabilityId, tenantId, techniqueId, effect }, { kind: 'added' });
     });
   },
 
+  /**
+   * Unlinks the technique from the control's function: every catalogue effect reading it is removed,
+   * and every effect the tenant added on it erased, as there is no "removed addition" to restore from.
+   */
   removeTechnique: async (
     { atomic, eventOrigin },
     capabilityId: string,
@@ -763,22 +770,22 @@ export const controlCapabilityService = defineService(
     const tenantId = requireClientTenantId(eventOrigin);
     await atomic(async ({ repo: atomicRepo }) => {
       await atomicRepo.validateCapabilityId(capabilityId);
-      const existing = await atomicRepo.findTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn });
-      // Removing an addition erases it: there is no "removed addition" state to restore from.
-      if (existing?.kind === 'added') {
-        await atomicRepo.deleteTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn });
-        return;
-      }
-      if (existing?.kind === 'removed') {
-        return;
-      }
-      if (!await atomicRepo.isTechniqueInCatalogue(capabilityId, techniqueId, fn)) {
+      const overrides = await atomicRepo.findTechniqueOverrides({ capabilityId, tenantId, techniqueId, fn });
+      const catalogueEffects = await atomicRepo.findCatalogueEffects(capabilityId, techniqueId, fn);
+      const added = overrides.filter((override) => override.kind === 'added');
+      if (catalogueEffects.length === 0 && added.length === 0) {
         throw newError('Not Found');
       }
-      await atomicRepo.upsertTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn }, { kind: 'removed' });
+      for (const { effect } of added) {
+        await atomicRepo.deleteTechniqueOverride({ capabilityId, tenantId, techniqueId, effect });
+      }
+      for (const effect of catalogueEffects) {
+        await atomicRepo.upsertTechniqueOverride({ capabilityId, tenantId, techniqueId, effect }, { kind: 'removed' });
+      }
     });
   },
 
+  /** Links back on the function every catalogue effect the tenant removed from it. */
   restoreTechnique: async (
     { atomic, eventOrigin },
     capabilityId: string,
@@ -787,11 +794,14 @@ export const controlCapabilityService = defineService(
   ) => {
     const tenantId = requireClientTenantId(eventOrigin);
     await atomic(async ({ repo: atomicRepo }) => {
-      const existing = await atomicRepo.findTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn });
-      if (existing?.kind !== 'removed') {
+      const removed = (await atomicRepo.findTechniqueOverrides({ capabilityId, tenantId, techniqueId, fn }))
+        .filter((override) => override.kind === 'removed');
+      if (removed.length === 0) {
         throw newError('Not Found');
       }
-      await atomicRepo.deleteTechniqueOverride({ capabilityId, tenantId, techniqueId, function: fn });
+      for (const { effect } of removed) {
+        await atomicRepo.deleteTechniqueOverride({ capabilityId, tenantId, techniqueId, effect });
+      }
     });
   },
 

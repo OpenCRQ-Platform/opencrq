@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readEdgeFunction } from '../edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from './capabilities.generated';
 
 const idOf = (externalId: string): string => {
@@ -11,9 +12,9 @@ const idOf = (externalId: string): string => {
 
 const phishingEdgesOf = (externalId: string, fn: 'prevent' | 'detect'): Array<string> => {
   const capabilityId = idOf(externalId);
-  return controlCapabilityEdgesData
-    .filter((edge) => edge.capabilityId === capabilityId && edge.function === fn && edge.techniqueExternalId.startsWith('T1566'))
-    .map((edge) => edge.techniqueExternalId)
+  return [...new Set(controlCapabilityEdgesData
+    .filter((edge) => edge.capabilityId === capabilityId && readEdgeFunction(edge.effect, edge.unusableDuration) === fn && edge.techniqueExternalId.startsWith('T1566'))
+    .map((edge) => edge.techniqueExternalId))]
     .sort();
 };
 
@@ -37,7 +38,7 @@ describe('the catalogue edges on phishing delivery (T1566)', () => {
   it.each(['EDR', 'OSH'])('%s keeps its prevent edge on T1204, where it acts on the payload', (externalId) => {
     const capabilityId = idOf(externalId);
     const onPayload = controlCapabilityEdgesData.filter(
-      (edge) => edge.capabilityId === capabilityId && edge.function === 'prevent' && edge.techniqueExternalId === 'T1204',
+      (edge) => edge.capabilityId === capabilityId && readEdgeFunction(edge.effect, edge.unusableDuration) === 'prevent' && edge.techniqueExternalId === 'T1204',
     );
     expect(onPayload.length).toBeGreaterThan(0);
   });
@@ -46,7 +47,7 @@ describe('the catalogue edges on phishing delivery (T1566)', () => {
 const preventedBy = (externalId: string): Array<string> => {
   const capabilityId = idOf(externalId);
   return controlCapabilityEdgesData
-    .filter((edge) => edge.capabilityId === capabilityId && edge.function === 'prevent')
+    .filter((edge) => edge.capabilityId === capabilityId && readEdgeFunction(edge.effect, edge.unusableDuration) === 'prevent')
     .map((edge) => edge.techniqueExternalId);
 };
 

@@ -3,7 +3,7 @@ import type { SeedFunction } from '../../../../seed-registry';
 import { notInUuids } from '../../../../db/uuid-array';
 import { chunk, dedupeBy } from '../../../../seed-batch';
 import { registerSeed } from '../../../../seed-registry';
-import { isReadEdge, readEdgeFunctionSql } from '../edge-reading';
+import { isReadEdge } from '../edge-reading';
 import {
   controlCapabilities,
   controlCapabilityCrosswalk,
@@ -76,11 +76,11 @@ export const seedControlCapabilities: SeedFunction = async (db) => {
 
   const edges = dedupeBy(
     controlCapabilityEdgesData,
-    (edge) => `${edge.capabilityId}|${edge.mitreTechniqueId}|${edge.function}`,
+    (edge) => `${edge.capabilityId}|${edge.mitreTechniqueId}|${edge.effect}`,
   );
   for (const rows of chunk(edges)) {
     await db.insert(controlCapabilityEdges).values(rows).onConflictDoUpdate({
-      target: [controlCapabilityEdges.capabilityId, controlCapabilityEdges.mitreTechniqueId, controlCapabilityEdges.function],
+      target: [controlCapabilityEdges.capabilityId, controlCapabilityEdges.mitreTechniqueId, controlCapabilityEdges.effect],
       set: edgeUpdate,
       setWhere: edgeDiverged,
     });
@@ -104,14 +104,14 @@ export const seedControlCapabilities: SeedFunction = async (db) => {
     ? sql`true`
     : sql`(${controlCapabilityStrengthRungLabels.capabilityId}, ${controlCapabilityStrengthRungLabels.rung}) NOT IN (${sql.join(rungKeys, sql`, `)})`);
 
-  // A removal of a technique the catalogue no longer links removes nothing; an added one still adds it.
-  // A removal names the function the edge is read as, so a block turned classical renders-unusable keeps it.
+  // A removal of an effect the catalogue no longer links, or links without any reader, removes nothing; an
+  // added one still adds it.
   await db.delete(controlCapabilityTechniqueOverrides).where(and(
     eq(controlCapabilityTechniqueOverrides.kind, 'removed'),
     notExists(db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges).where(and(
       eq(controlCapabilityEdges.capabilityId, controlCapabilityTechniqueOverrides.capabilityId),
       eq(controlCapabilityEdges.mitreTechniqueId, controlCapabilityTechniqueOverrides.mitreTechniqueId),
-      eq(readEdgeFunctionSql(controlCapabilityEdges), controlCapabilityTechniqueOverrides.function),
+      eq(controlCapabilityEdges.effect, controlCapabilityTechniqueOverrides.effect),
       isReadEdge(controlCapabilityEdges),
     ))),
   ));

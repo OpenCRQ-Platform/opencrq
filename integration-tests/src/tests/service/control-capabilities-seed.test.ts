@@ -6,6 +6,7 @@ import {
   controlCapabilityStrengthRungLabels,
   controlCapabilityTechniqueOverrides,
   mitreTechniques,
+  readEdgeFunction,
   seedControlCapabilities,
 } from '@app/module';
 import { and, eq } from 'drizzle-orm';
@@ -17,6 +18,14 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 
 // The defensive-capability catalogue is platform reference data seeded once at
 // global setup. These assertions pin the identity platform seed (external id IDP).
+// What the engines read a link as, with renders-unusable kept apart as the catalogue recorded it before effects.
+const readAs = (edge: typeof controlCapabilityEdges.$inferSelect): string | null =>
+  (edge.effect === 'renders_unusable' ? 'renders_unusable' : readEdgeFunction(edge.effect, edge.unusableDuration));
+const readTriples = (edges: Array<typeof controlCapabilityEdges.$inferSelect>): Array<string> => [...new Set(edges.flatMap((edge) => {
+  const read = readAs(edge);
+  return read === null ? [] : [`${edge.capabilityId}|${edge.mitreTechniqueId}|${read}`];
+}))];
+
 describe('Control capability catalogue seed', () => {
   const getCapability = async () => {
     const [cap] = await db
@@ -43,8 +52,8 @@ describe('Control capability catalogue seed', () => {
   it('seeds 217 resolved susceptibility edges', async () => {
     const cap = await getCapability();
     const edges = await db.select().from(controlCapabilityEdges).where(eq(controlCapabilityEdges.capabilityId, cap.id));
-    expect(edges).toHaveLength(217);
-    expect(edges.filter((e) => e.function === 'prevent')).toHaveLength(30);
+    expect(readTriples(edges)).toHaveLength(217);
+    expect(readTriples(edges).filter((key) => key.endsWith('|prevent'))).toHaveLength(30);
     expect(edges.every((e) => e.mitreTechniqueId !== null)).toBe(true);
   });
 
@@ -52,15 +61,19 @@ describe('Control capability catalogue seed', () => {
   // repair; evict and repair have no counterpart here.
   it('seeds the block, detect and renders-unusable edges with no duplicate edge', async () => {
     const edges = await db.select().from(controlCapabilityEdges);
-    expect(edges).toHaveLength(9600);
+    expect(edges).toHaveLength(11090);
+    const triples = readTriples(edges);
+    expect(triples).toHaveLength(9600);
 
-    const byFunction = edges.reduce<Record<string, number>>(
-      (acc, edge) => ({ ...acc, [edge.function]: (acc[edge.function] ?? 0) + 1 }),
-      {},
-    );
+    const byFunction = triples.reduce<Record<string, number>>((acc, key) => {
+      const read = key.split('|')[2];
+      return { ...acc, [read]: (acc[read] ?? 0) + 1 };
+    }, {});
     expect(byFunction).toEqual({ prevent: 1311, detect: 8271, renders_unusable: 18 });
+    expect(edges.filter((edge) => readAs(edge) === null).map((edge) => edge.effect).sort())
+      .toEqual(expect.arrayContaining(['evicts', 'recovers']));
 
-    const keys = edges.map((e) => `${e.capabilityId}|${e.mitreTechniqueId}|${e.function}`);
+    const keys = edges.map((e) => `${e.capabilityId}|${e.mitreTechniqueId}|${e.effect}`);
     expect(new Set(keys).size).toBe(edges.length);
   });
 
@@ -68,7 +81,10 @@ describe('Control capability catalogue seed', () => {
   it('seeds the UEM edges the mobile reach rests on', async () => {
     const [uem] = await db.select().from(controlCapabilities).where(eq(controlCapabilities.externalId, 'UEM'));
     const edges = await db.select().from(controlCapabilityEdges).where(eq(controlCapabilityEdges.capabilityId, uem.id));
-    expect(edges.map((edge) => `${edge.techniqueExternalId}:${edge.function}`).sort()).toEqual([
+    expect([...new Set(edges.flatMap((edge) => {
+      const read = readAs(edge);
+      return read === null ? [] : [`${edge.techniqueExternalId}:${read}`];
+    }))].sort()).toEqual([
       'T1005:prevent', 'T1011.001:detect', 'T1011:detect', 'T1056.001:detect', 'T1056:detect', 'T1090.003:detect',
       'T1090:detect', 'T1176.001:prevent', 'T1176:prevent', 'T1195.003:detect', 'T1195:detect', 'T1204.002:prevent',
       'T1204:prevent', 'T1495:detect', 'T1496.001:detect', 'T1496.002:detect', 'T1496.003:detect', 'T1496.004:detect',
@@ -121,7 +137,7 @@ describe('Control capability catalogue re-seed', () => {
     const edgeId = uuidv7();
     const crosswalkId = uuidv7();
     await db.insert(controlCapabilityEdges).values({
-      id: edgeId, capabilityId: ngfwId, mitreTechniqueId: await techniqueIdOf('T1003'), techniqueExternalId: 'T1003', function: 'prevent',
+      id: edgeId, capabilityId: ngfwId, mitreTechniqueId: await techniqueIdOf('T1003'), techniqueExternalId: 'T1003', effect: 'resists',
     });
     await db.insert(controlCapabilityCrosswalk).values({ id: crosswalkId, capabilityId: ngfwId, framework: 'iso_27001', externalId: 'A.5.15' });
     // Every catalogue control describes all four rungs, so a stale label sits on a control the catalogue lacks.
@@ -135,7 +151,7 @@ describe('Control capability catalogue re-seed', () => {
       expect(await db.select().from(controlCapabilityEdges).where(eq(controlCapabilityEdges.id, edgeId))).toEqual([]);
       expect(await db.select().from(controlCapabilityCrosswalk).where(eq(controlCapabilityCrosswalk.id, crosswalkId))).toEqual([]);
       expect(await db.select().from(controlCapabilityStrengthRungLabels).where(eq(controlCapabilityStrengthRungLabels.capabilityId, formerId))).toEqual([]);
-      expect(await db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges)).toHaveLength(9600);
+      expect(await db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges)).toHaveLength(11090);
     } finally {
       await db.delete(controlCapabilities).where(eq(controlCapabilities.id, formerId));
     }
@@ -171,18 +187,19 @@ describe('Control capability catalogue re-seed', () => {
     expect(rows).toEqual([{ id: kept.id }]);
   });
 
-  it('should drop a removal of a technique the control no longer links under that function, and keep the other overrides', async () => {
+  it('should drop a removal of an effect the control does not link the technique with, and keep the other overrides', async () => {
     await truncateAllTables(db);
     const { tenantId } = await createTenantWithAdmin(createTestServices(db));
     const ngfwId = await idOf('NGFW');
     const unlinked = await techniqueIdOf('T1003');
     const linked = await techniqueIdOf('T1018');
-    const override = (mitreTechniqueId: string, kind: 'added' | 'removed', fn: 'prevent' | 'detect') => ({
-      id: uuidv7(), tenantId, capabilityId: ngfwId, mitreTechniqueId, kind, function: fn,
+    const override = (mitreTechniqueId: string, kind: 'added' | 'removed', effect: 'resists' | 'contains' | 'recognizes') => ({
+      id: uuidv7(), tenantId, capabilityId: ngfwId, mitreTechniqueId, kind, effect,
     });
     const detectedOnly = await techniqueIdOf('T1001');
-    const stale = [override(unlinked, 'removed', 'prevent'), override(detectedOnly, 'removed', 'prevent')];
-    const kept = [override(unlinked, 'added', 'detect'), override(linked, 'removed', 'prevent')];
+    // NGFW contains T1018 and collects its traces, and only collects those of T1001.
+    const stale = [override(unlinked, 'removed', 'resists'), override(detectedOnly, 'removed', 'resists'), override(linked, 'removed', 'resists')];
+    const kept = [override(unlinked, 'added', 'recognizes'), override(linked, 'removed', 'contains')];
     await db.insert(controlCapabilityTechniqueOverrides).values([...stale, ...kept]);
 
     await seedControlCapabilities(db);
@@ -191,5 +208,27 @@ describe('Control capability catalogue re-seed', () => {
       .from(controlCapabilityTechniqueOverrides)
       .where(eq(controlCapabilityTechniqueOverrides.tenantId, tenantId));
     expect(remaining.map((row) => row.id).sort()).toEqual(kept.map((row) => row.id).sort());
+  });
+  // The migration to effects writes a removal of every effect reading the function a removal named, and
+  // leaves this seed to keep those the catalogue links: SWG blocks access to drive-by compromise and resists it.
+  it('should keep a removal from prevention saved before effects removing the whole prevention, detection untouched', async () => {
+    await truncateAllTables(db);
+    const { tenantId, origin } = await createTenantWithAdmin(createTestServices(db));
+    const swgId = await idOf('SWG');
+    const driveBy = await techniqueIdOf('T1189');
+    const migrated = (['removes_flaw', 'blocks_access', 'resists', 'contains', 'renders_unusable'] as const).map((effect) => ({
+      id: uuidv7(), tenantId, capabilityId: swgId, mitreTechniqueId: driveBy, kind: 'removed' as const, effect,
+    }));
+    await db.insert(controlCapabilityTechniqueOverrides).values(migrated);
+
+    await seedControlCapabilities(db);
+
+    const remaining = await db.select({ effect: controlCapabilityTechniqueOverrides.effect })
+      .from(controlCapabilityTechniqueOverrides)
+      .where(eq(controlCapabilityTechniqueOverrides.tenantId, tenantId));
+    expect(remaining.map((row) => row.effect).sort()).toEqual(['blocks_access', 'resists']);
+    const swg = await createTestServices(db).withOrigin(origin).controlCapabilities.getControlCapability(swgId);
+    const onDriveBy = swg!.edges.filter((edge) => edge.techniqueId === driveBy);
+    expect(onDriveBy.map((edge) => [edge.function, edge.state]).sort()).toEqual([['detect', 'recommended'], ['prevent', 'removed']]);
   });
 });

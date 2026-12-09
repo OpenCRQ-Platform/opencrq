@@ -11,7 +11,7 @@ const capabilityOf = (externalId: string) => {
 };
 
 const unusableEdgesOf = (externalId: string): Array<string> => controlCapabilityEdgesData
-  .filter((edge) => edge.capabilityId === capabilityOf(externalId).id && edge.function === 'renders_unusable')
+  .filter((edge) => edge.capabilityId === capabilityOf(externalId).id && edge.effect === 'renders_unusable')
   .map((edge) => `${edge.techniqueExternalId}:${edge.unusableDuration}`)
   .sort();
 
@@ -32,7 +32,7 @@ describe('the renders-unusable edges of the catalogue', () => {
 
   it('carries a duration on every renders-unusable edge, and on no other', () => {
     for (const edge of controlCapabilityEdgesData) {
-      expect(edge.unusableDuration !== undefined).toBe(edge.function === 'renders_unusable');
+      expect(edge.unusableDuration !== undefined).toBe(edge.effect === 'renders_unusable');
     }
   });
 
@@ -43,7 +43,7 @@ describe('the renders-unusable edges of the catalogue', () => {
 
   it('gives the post-quantum control renders-unusable edges only, lasting beyond the quantum horizon', () => {
     const pqcEdges = controlCapabilityEdgesData.filter((edge) => edge.capabilityId === capabilityOf('PQC').id);
-    expect(pqcEdges.map((edge) => `${edge.function}:${edge.unusableDuration}`)).toEqual(
+    expect(pqcEdges.map((edge) => `${edge.effect}:${edge.unusableDuration}`)).toEqual(
       pqcEdges.map(() => 'renders_unusable:beyond_quantum_horizon'),
     );
     expect(new Set(pqcEdges.map((edge) => edge.techniqueExternalId))).toEqual(new Set([
@@ -55,8 +55,8 @@ describe('the renders-unusable edges of the catalogue', () => {
 describe('readEdgeFunction', () => {
   it('reads a classical renders-unusable edge as the block it was recorded as', () => {
     expect(readEdgeFunction('renders_unusable', 'classical')).toBe('prevent');
-    expect(readEdgeFunction('prevent', null)).toBe('prevent');
-    expect(readEdgeFunction('detect', undefined)).toBe('detect');
+    expect(readEdgeFunction('resists', null)).toBe('prevent');
+    expect(readEdgeFunction('recognizes', undefined)).toBe('detect');
   });
 
   it('reads no post-quantum edge, so the post-quantum control lowers no outcome', () => {
@@ -64,7 +64,7 @@ describe('readEdgeFunction', () => {
     const pqcId = capabilityOf('PQC').id;
     expect(controlCapabilityEdgesData
       .filter((edge) => edge.capabilityId === pqcId)
-      .map((edge) => readEdgeFunction(edge.function, edge.unusableDuration))
+      .map((edge) => readEdgeFunction(edge.effect, edge.unusableDuration))
       .filter((fn) => fn !== null)).toEqual([]);
   });
 });

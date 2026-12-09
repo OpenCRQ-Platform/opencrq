@@ -116,7 +116,7 @@ const CATALOGUE_CONTESTED_FAMILIES: ReadonlyMap<string, ReadonlySet<AssetCategor
   const byTechnique = new Map<string, Set<AssetCategory>>();
   for (const edge of controlCapabilityEdgesData) {
     const capabilityExternalId = CAPABILITY_EXTERNAL_ID_BY_ID.get(edge.capabilityId);
-    if (capabilityExternalId === undefined || readEdgeFunction(edge.function, edge.unusableDuration) === null) {
+    if (capabilityExternalId === undefined || readEdgeFunction(edge.effect, edge.unusableDuration) === null) {
       continue;
     }
     const held = byTechnique.get(edge.techniqueExternalId) ?? new Set<AssetCategory>();

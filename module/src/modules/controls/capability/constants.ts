@@ -43,11 +43,62 @@ export const CAPABILITY_FUNCTIONS = ['prevent', 'detect'] as const;
 export type CapabilityFunction = typeof CAPABILITY_FUNCTIONS[number];
 
 /**
- * What a catalogue edge records: a function, or `renders_unusable`, which lets the attack take the
- * data but leaves it unreadable for its `UnusableDuration`. Every reader goes through `edge-reading.ts`.
+ * What a control does against a technique, and so where in the attack it acts: one per link, as a
+ * control can close the path to one technique and contain the spread of another. `renders_unusable`
+ * lets the attack take the data but leaves it unreadable for its `UnusableDuration`. Readers take an
+ * effect as a function through `edge-reading.ts` only.
  */
-const CATALOGUE_EDGE_FUNCTIONS = [...CAPABILITY_FUNCTIONS, 'renders_unusable'] as const;
-export type CatalogueEdgeFunction = typeof CATALOGUE_EDGE_FUNCTIONS[number];
+export const CONTROL_LINK_EFFECTS = [
+  'removes_flaw',
+  'identifies_flaw',
+  'blocks_access',
+  'resists',
+  'collects',
+  'watches',
+  'recognizes',
+  'contains',
+  'evicts',
+  'renders_unusable',
+  'recovers',
+] as const;
+export type ControlLinkEffect = typeof CONTROL_LINK_EFFECTS[number];
+
+/**
+ * The function the engines read each effect as. Server readers go through `edge-reading.ts`. `evicts`
+ * and `recovers` act once the technique has run, which no engine weighs yet.
+ */
+export const LINK_EFFECT_FUNCTION: Readonly<Record<ControlLinkEffect, CapabilityFunction | null>> = {
+  removes_flaw: 'prevent',
+  identifies_flaw: 'detect',
+  blocks_access: 'prevent',
+  resists: 'prevent',
+  collects: 'detect',
+  watches: 'detect',
+  recognizes: 'detect',
+  contains: 'prevent',
+  evicts: null,
+  renders_unusable: 'prevent',
+  recovers: null,
+};
+
+/** The effects a tenant can add to a control: those a function reads with no duration to weigh. */
+export const ADDABLE_LINK_EFFECTS = [
+  'removes_flaw',
+  'identifies_flaw',
+  'blocks_access',
+  'resists',
+  'collects',
+  'watches',
+  'recognizes',
+  'contains',
+] as const satisfies ReadonlyArray<ControlLinkEffect>;
+export type AddableLinkEffect = typeof ADDABLE_LINK_EFFECTS[number];
+
+/** The effect a link added without one takes: what an override meant before overrides named effects. */
+export const DEFAULT_ADDED_EFFECT: Readonly<Record<CapabilityFunction, AddableLinkEffect>> = {
+  prevent: 'resists',
+  detect: 'recognizes',
+};
 
 /** `classical` holds until the quantum decryption horizon, `beyond_quantum_horizon` past it. */
 export const UNUSABLE_DURATIONS = ['classical', 'beyond_quantum_horizon'] as const;

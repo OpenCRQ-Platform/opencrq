@@ -394,7 +394,7 @@ describe('Control Capability Service', () => {
       const carried = new Set(before!.edges.filter((e) => e.techniqueId === TECHNIQUE_T1003).map((e) => e.function));
       // T1003 must sit on both functions before one of them is removed: add it where the catalogue does not.
       for (const fn of (['prevent', 'detect'] as const).filter((f) => !carried.has(f))) {
-        await scoped.addTechnique(linkedCapabilityId, TECHNIQUE_T1003, fn);
+        await scoped.addTechnique(linkedCapabilityId, TECHNIQUE_T1003, fn === 'prevent' ? 'resists' : 'recognizes');
       }
 
       await scoped.removeTechnique(linkedCapabilityId, TECHNIQUE_T1003, 'prevent');

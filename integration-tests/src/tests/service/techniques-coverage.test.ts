@@ -223,7 +223,7 @@ describe('a threat\'s techniques covered by their best control', () => {
     const onParent = new Set((await scoped().controlCapabilities.getCapabilitiesForTechnique(TECHNIQUE_T1055)).map((control) => control.id));
     const onChild = new Set((await scoped().controlCapabilities.getCapabilitiesForTechnique(TECHNIQUE_T1055_012)).map((control) => control.id));
     const control = (await coveringControls(TECHNIQUE_T1566)).find(({ id }) => !onParent.has(id) && !onChild.has(id))!;
-    await scoped().controlCapabilities.addTechnique(control.id, TECHNIQUE_T1055_012, 'prevent');
+    await scoped().controlCapabilities.addTechnique(control.id, TECHNIQUE_T1055_012, 'resists');
     await scoped().controlCapabilities.upsertAssessment(control.id, 'L2', 'L2', null);
     await store({ capabilityId: control.id, mitreTechniqueId: TECHNIQUE_T1055_012, grain: 'sub_technique', heldTests: 0, tests: 1, hostsTested: 1 });
 

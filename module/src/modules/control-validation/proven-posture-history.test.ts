@@ -33,6 +33,7 @@ const edge = (
   function: fn,
   source: state === 'added' ? 'tenant' : 'catalogue',
   state,
+  effects: [],
 });
 
 const cell = (techniqueId: string, fn: CapabilityFunction, validatedVotes: number, totalVotes: number): ValidationCell => ({

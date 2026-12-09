@@ -4,6 +4,8 @@ import {
   controlCapabilityEdges,
   controlCapabilityTechniqueOverrides,
   controlProvenPostureHistory,
+  isReadEdge,
+  readEdgeFunctionSql,
   securityPlatformFamilyControls,
   TECHNIQUE_T1027,
 } from '@app/module';
@@ -102,9 +104,9 @@ describe('Proven posture history', () => {
   it('writes one tenant-level line per reachable control and credited function on the first run, tested or not', async () => {
     const reachable = await reachableCapabilityIds();
     const creditedKeys = new Set((await db
-      .selectDistinct({ capabilityId: controlCapabilityEdges.capabilityId, function: controlCapabilityEdges.function })
+      .selectDistinct({ capabilityId: controlCapabilityEdges.capabilityId, function: readEdgeFunctionSql(controlCapabilityEdges) })
       .from(controlCapabilityEdges)
-      .where(inArray(controlCapabilityEdges.capabilityId, [...reachable])))
+      .where(and(inArray(controlCapabilityEdges.capabilityId, [...reachable]), isReadEdge(controlCapabilityEdges))))
       .map((row) => `${row.capabilityId}:${row.function}`));
 
     const outcome = await record();
@@ -164,16 +166,16 @@ describe('Proven posture history', () => {
     await record();
     const [opened] = await edrPreventionLines();
     const catalogueEdges = await db
-      .select({ techniqueId: controlCapabilityEdges.mitreTechniqueId })
+      .select({ techniqueId: controlCapabilityEdges.mitreTechniqueId, effect: controlCapabilityEdges.effect })
       .from(controlCapabilityEdges)
-      .where(and(eq(controlCapabilityEdges.capabilityId, edrCapabilityId), eq(controlCapabilityEdges.function, 'prevent')));
-    await db.insert(controlCapabilityTechniqueOverrides).values(catalogueEdges.map(({ techniqueId }) => ({
+      .where(and(eq(controlCapabilityEdges.capabilityId, edrCapabilityId), isReadEdge(controlCapabilityEdges), eq(readEdgeFunctionSql(controlCapabilityEdges), 'prevent')));
+    await db.insert(controlCapabilityTechniqueOverrides).values(catalogueEdges.map(({ techniqueId, effect }) => ({
       id: uuidv7(),
       tenantId: adminTenantId,
       capabilityId: edrCapabilityId,
       mitreTechniqueId: techniqueId,
       kind: 'removed' as const,
-      function: 'prevent' as const,
+      effect,
     })));
     const removedAt = new Date(NOW.getTime() + HOUR_MS);
 

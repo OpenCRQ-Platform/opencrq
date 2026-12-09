@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readEdgeFunction } from '../edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from './capabilities.generated';
 
 const edgesOf = (externalId: string, fn: 'prevent' | 'detect', technique: string): Array<string> => {
@@ -6,9 +7,9 @@ const edgesOf = (externalId: string, fn: 'prevent' | 'detect', technique: string
   if (!capability) {
     throw new Error(`capability ${externalId} missing from the catalogue`);
   }
-  return controlCapabilityEdgesData
-    .filter((edge) => edge.capabilityId === capability.id && edge.function === fn && edge.techniqueExternalId.startsWith(technique))
-    .map((edge) => edge.techniqueExternalId)
+  return [...new Set(controlCapabilityEdgesData
+    .filter((edge) => edge.capabilityId === capability.id && readEdgeFunction(edge.effect, edge.unusableDuration) === fn && edge.techniqueExternalId.startsWith(technique))
+    .map((edge) => edge.techniqueExternalId))]
     .sort();
 };
 
