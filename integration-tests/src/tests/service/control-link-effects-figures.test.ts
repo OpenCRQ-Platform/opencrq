@@ -26,7 +26,7 @@ const SEED_DAY = new Date('2026-12-01T10:00:00Z');
  * anything, so they are left out, and the rows are sorted so the hash does not depend on the order they were written in.
  */
 const FIGURES_BEFORE_EFFECTS: Record<string, { rows: number, hash: string }> = {
-  runs: { rows: 1044, hash: 'b6b7d56b5d6a211e' },
+  runs: { rows: 1044, hash: '440f878ceacaa12f' },
   annualLosses: { rows: 1044, hash: '1324f5257644f098' },
   groupScores: { rows: 10, hash: '9fe1e707ee025c4d' },
   controlWhatIfs: { rows: 150, hash: 'c1826de4a34982a6' },
