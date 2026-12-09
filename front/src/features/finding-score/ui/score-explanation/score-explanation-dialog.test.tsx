@@ -264,10 +264,13 @@ const withSetAsideControls = (): FindingScoreBreakdown => {
     resistance: {
       exploitation: {
         declared: resistanceRun(T1190, [
-          { capabilityId: PATCHING, strengthRung: 'L3', coverageBucket: 'L3', reason: 'observed_flaw' },
-          { capabilityId: FIREWALL, strengthRung: 'L2', coverageBucket: 'L3', reason: 'priced_access' },
+          { capabilityId: PATCHING, function: 'prevent', strengthRung: 'L3', coverageBucket: 'L3', reason: 'observed_flaw' },
+          { capabilityId: FIREWALL, function: 'prevent', strengthRung: 'L2', coverageBucket: 'L3', reason: 'priced_access' },
         ]),
-        detection: { ...resistanceRun(T1190, []), contributions: [], letThrough: 1, resistance: 0 },
+        detection: {
+          ...resistanceRun(T1190, []),
+          contributions: [{ capabilityId: FIREWALL, strengthRung: 'L2', coverageBucket: 'L3', familyWeight: 1, efficacy: 0.65, rank: 0, credited: 0.65 }],
+        },
       },
       impact: null,
     },
@@ -283,10 +286,11 @@ describe('the controls explanations', () => {
     renderButton('exploitationControls', withSetAsideControls());
     fireEvent.click(screen.getByRole('button', { name: 'How the controls against the exploitation are computed' }));
     const text = screen.getByRole('dialog').textContent;
-    expect(text).toContain('Patch management');
-    expect(text).toContain('Acts on the flaw this finding observes');
-    expect(text).toContain('Network firewall');
-    expect(text).toContain('Acts on the access the exposure already prices');
+    expect(text).toContain('Prevention links not counted: acts on the flaw this finding observes');
+    expect(text.split('Prevention links not counted: acts on the access the exposure already prices')).toHaveLength(2);
+    expect(text).not.toContain('Detection links not counted');
+    // Set aside for its prevention, the firewall still detects: once in the detection run, once in the set-aside list.
+    expect(text.split('Network firewall')).toHaveLength(3);
   });
 
   it('lists the exploitation techniques with the controls of the asset family on them', () => {

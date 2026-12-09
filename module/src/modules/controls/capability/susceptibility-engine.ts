@@ -234,9 +234,10 @@ export interface ControlContribution {
   credited: number,
 }
 
-/** A control that would earn on the technique, but through effects the run does not credit. */
+/** The links of one function a control carries on the technique, none through an effect the run credits. */
 export interface ControlLeftOut {
   capabilityId: string,
+  function: CapabilityFunction,
   strengthRung: StrengthReferenceRung,
   coverageBucket: CoverageBucket,
   effects: Array<ControlLinkEffect>,
@@ -294,12 +295,12 @@ export const explainTechniqueResistance = (
       if (efficacy === 0 && edgeEfficacy(state) * familyWeight > 0) {
         const effects = edgesOnPath(node, index.edgesByCapTechFn, capabilityId, fn).flatMap((edge) => edge.effects);
         if (effects.length > 0) {
-          const known = uncredited.get(capabilityId);
-          uncredited.set(capabilityId, {
+          uncredited.set(`${capabilityId}:${fn}`, {
             capabilityId,
+            function: fn,
             strengthRung: state.strengthRung,
             coverageBucket: state.coverageBucket,
-            effects: CONTROL_LINK_EFFECTS.filter((effect) => effects.includes(effect) || known?.effects.includes(effect)),
+            effects: CONTROL_LINK_EFFECTS.filter((effect) => effects.includes(effect)),
           });
         }
       }
@@ -323,13 +324,12 @@ export const explainTechniqueResistance = (
   // see the same figure here or the explanation contradicts the score it explains.
   const applicable = cve !== undefined && cve > 0 ? Math.min(cve, 1) : null;
 
-  const creditedIds = new Set(contributions.map((contribution) => contribution.capabilityId));
   return {
     techniqueId: node.techniqueId,
     base: STRENGTH_BY_RUNG.L2,
     gamma,
     contributions,
-    leftOut: [...uncredited.values()].filter((control) => !creditedIds.has(control.capabilityId)),
+    leftOut: [...uncredited.values()],
     letThrough,
     cveSusceptibility: applicable,
     resistance: applicable === null ? 1 - letThrough : (1 - letThrough) * (1 - applicable),

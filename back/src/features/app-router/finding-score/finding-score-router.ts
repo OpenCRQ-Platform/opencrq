@@ -160,6 +160,7 @@ const TechniqueResistanceTermsSchema = z.object({
   })),
   leftOut: z.array(z.object({
     capabilityId: z.uuid(),
+    function: z.enum(CAPABILITY_FUNCTIONS),
     strengthRung: z.enum(STRENGTH_REFERENCE_RUNGS),
     coverageBucket: z.enum(COVERAGE_BUCKETS),
     reason: z.enum(SET_ASIDE_REASONS),

@@ -778,11 +778,13 @@ describe('Finding Score Service', () => {
         expect(exploitation?.declared.contributions.map((contribution) => contribution.capabilityId)).toEqual([ids.get('IPS')]);
         expect(exploitation?.declared.leftOut).toHaveLength(2);
         expect(exploitation?.declared.leftOut).toEqual(expect.arrayContaining([
-          expect.objectContaining({ capabilityId: ids.get('PATCH'), reason: 'observed_flaw' }),
-          expect.objectContaining({ capabilityId: ids.get('NGFW'), reason: 'priced_access' }),
+          expect.objectContaining({ capabilityId: ids.get('PATCH'), function: 'prevent', reason: 'observed_flaw' }),
+          expect.objectContaining({ capabilityId: ids.get('NGFW'), function: 'prevent', reason: 'priced_access' }),
         ]));
+        // NGFW's blocking is set aside, its logging of the attempt still counts as detection.
+        expect(exploitation?.detection.leftOut).toEqual([]);
         expect(exploitation?.detection.contributions.map((contribution) => contribution.capabilityId))
-          .toEqual(expect.arrayContaining([ids.get('IPS'), ids.get('EDR')]));
+          .toEqual(expect.arrayContaining([ids.get('IPS'), ids.get('EDR'), ids.get('NGFW')]));
         expect(breakdown?.columns.exploitationTechniques[0]?.preventingCapabilityIds).toEqual([ids.get('IPS')]);
         expect(breakdown?.columns.mitigations?.find((control) => control.capabilityId === ids.get('PATCH'))?.scoredHere).toBe(false);
       });
@@ -794,7 +796,7 @@ describe('Finding Score Service', () => {
 
         expect(exploitation?.declared.contributions.map((contribution) => contribution.capabilityId).sort())
           .toEqual([ids.get('IPS'), ids.get('NGFW')].sort());
-        expect(exploitation?.declared.leftOut).toEqual([expect.objectContaining({ capabilityId: ids.get('PATCH'), reason: 'observed_flaw' })]);
+        expect(exploitation?.declared.leftOut).toEqual([expect.objectContaining({ capabilityId: ids.get('PATCH'), function: 'prevent', reason: 'observed_flaw' })]);
       });
 
       it('should leave the impact side as it credits every effect, whatever the exposure', async () => {

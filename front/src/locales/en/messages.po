@@ -2345,14 +2345,14 @@ msgstr "Actor shares and the loss-driver split are decompositions the engine ass
 msgid "Actors"
 msgstr "Actors"
 
-msgid "Acts on the access the exposure already prices"
-msgstr "Acts on the access the exposure already prices"
+msgid "acts on the access the exposure already prices"
+msgstr "acts on the access the exposure already prices"
 
-msgid "Acts on the flaw this finding observes"
-msgstr "Acts on the flaw this finding observes"
+msgid "acts on the flaw this finding observes"
+msgstr "acts on the flaw this finding observes"
 
-msgid "Acts once the intrusion has happened"
-msgstr "Acts once the intrusion has happened"
+msgid "acts once the intrusion has happened"
+msgstr "acts once the intrusion has happened"
 
 msgid "Add"
 msgstr "Add"
@@ -5192,6 +5192,9 @@ msgstr "Detection and response"
 
 msgid "Detection error"
 msgstr "Detection error"
+
+msgid "Detection links not counted: {why}"
+msgstr "Detection links not counted: {why}"
 
 msgid "Detection results"
 msgstr "Detection results"
@@ -10653,6 +10656,9 @@ msgstr "Prevention"
 msgid "prevention lets through"
 msgstr "prevention lets through"
 
+msgid "Prevention links not counted: {why}"
+msgstr "Prevention links not counted: {why}"
+
 msgid "Prevention results"
 msgstr "Prevention results"
 
@@ -12824,6 +12830,9 @@ msgstr "Software-as-a-Service application"
 msgid "Solid"
 msgstr "Solid"
 
+msgid "Some links of these controls to the technique are not counted here: they act on the flaw this finding observes, on the access the asset's exposure already prices, or once the intrusion has happened. A control keeps whatever its other links earn above."
+msgstr "Some links of these controls to the technique are not counted here: they act on the flaw this finding observes, on the access the asset's exposure already prices, or once the intrusion has happened. A control keeps whatever its other links earn above."
+
 msgid "Some of the XTM Platform could not be read"
 msgstr "Some of the XTM Platform could not be read"
 
@@ -14428,9 +14437,6 @@ msgstr "Their outcome probability, CVEs and techniques fill in once processing e
 
 msgid "Theme"
 msgstr "Theme"
-
-msgid "These controls stand on the technique but earn nothing against this finding: what they do is something the finding shows did not stop the attack, or that another factor already prices."
-msgstr "These controls stand on the technique but earn nothing against this finding: what they do is something the finding shows did not stop the attack, or that another factor already prices."
 
 msgid "These errors could not be read."
 msgstr "These errors could not be read."

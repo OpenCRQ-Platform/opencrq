@@ -36,7 +36,7 @@ type TechniquePath = ControlsFactor['paths'][number];
 type SideTechnique = FindingScoreBreakdown['columns']['exploitationTechniques'][number];
 type ResistanceRuns = NonNullable<FindingScoreBreakdown['resistance']['impact']>;
 type ResistanceRun = ResistanceRuns['declared'];
-type SetAsideReason = ResistanceRun['leftOut'][number]['reason'];
+type SetAside = ResistanceRun['leftOut'][number];
 
 const locale = (): string => i18n.locale || 'en';
 
@@ -338,15 +338,20 @@ const ResistanceRunTerms: FunctionComponent<{
   );
 };
 
-const setAsideReasonLabel = (reason: SetAsideReason): string => {
+const setAsideReasonLabel = (reason: SetAside['reason']): string => {
   switch (reason) {
     case 'observed_flaw':
-      return t`Acts on the flaw this finding observes`;
+      return t`acts on the flaw this finding observes`;
     case 'priced_access':
-      return t`Acts on the access the exposure already prices`;
+      return t`acts on the access the exposure already prices`;
     case 'after_intrusion':
-      return t`Acts once the intrusion has happened`;
+      return t`acts once the intrusion has happened`;
   }
+};
+
+const setAsideLabel = ({ function: fn, reason }: SetAside): string => {
+  const why = setAsideReasonLabel(reason);
+  return fn === 'prevent' ? t`Prevention links not counted: ${why}` : t`Detection links not counted: ${why}`;
 };
 
 const SetAsideTerms: FunctionComponent<{
@@ -362,14 +367,15 @@ const SetAsideTerms: FunctionComponent<{
     <>
       <ExplanationProse>
         <Trans>
-          These controls stand on the technique but earn nothing against this finding: what they do
-          is something the finding shows did not stop the attack, or that another factor already prices.
+          Some links of these controls to the technique are not counted here: they act on the flaw
+          this finding observes, on the access the asset's exposure already prices, or once the
+          intrusion has happened. A control keeps whatever its other links earn above.
         </Trans>
       </ExplanationProse>
       <ExplanationTerms
         terms={leftOut.map((control) => ({
           label: controlNames.get(control.capabilityId) ?? control.capabilityId,
-          source: setAsideReasonLabel(control.reason),
+          source: setAsideLabel(control),
           value: formatWeight(0, at),
         }))}
       />

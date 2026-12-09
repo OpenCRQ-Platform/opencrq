@@ -554,9 +554,10 @@ export interface SideTechnique {
   detectingCapabilityIds: Array<string>,
 }
 
-/** A control the run did not credit on the technique, and why. */
+/** Links of one function a control carries on the technique that the run does not count, and why. */
 export interface ControlSetAside {
   capabilityId: string,
+  function: CapabilityFunction,
   strengthRung: StrengthReferenceRung,
   coverageBucket: CoverageBucket,
   reason: SetAsideReason,

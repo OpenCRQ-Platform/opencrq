@@ -226,7 +226,7 @@ describe('susceptibility-engine', () => {
         { effects: ['resists'] },
       );
       expect(terms.contributions.map((c) => c.capabilityId).sort()).toEqual([MFA, WAF].sort());
-      expect(terms.leftOut).toEqual([{ capabilityId: 'cap-patch', strengthRung: 'L3', coverageBucket: 'L3', effects: ['removes_flaw'] }]);
+      expect(terms.leftOut).toEqual([{ capabilityId: 'cap-patch', function: 'prevent', strengthRung: 'L3', coverageBucket: 'L3', effects: ['removes_flaw'] }]);
     });
 
     it('reports no contribution rather than a zero-strength one for a control at L0', () => {
