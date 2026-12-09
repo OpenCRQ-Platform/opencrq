@@ -344,7 +344,6 @@ const FindingScoreColumnsSchema = z.object({
     exploitationProbability: z.number().nullable(),
     knownExploited: z.boolean(),
     activeThreatCount: z.number().int(),
-    attackComplexity: z.string().nullable(),
   }),
   validation: z.object({
     techniquesTested: z.number().int(),

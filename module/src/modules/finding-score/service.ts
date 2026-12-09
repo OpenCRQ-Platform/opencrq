@@ -456,7 +456,6 @@ export interface FindingScoreColumns {
     knownExploited: boolean,
     /** Distinct active threats citing the flaw. */
     activeThreatCount: number,
-    attackComplexity: string | null,
   },
   /**
    * What the platform's expectation runs observed on the techniques in reach, on this asset.
@@ -1531,7 +1530,6 @@ const assembleColumns = async (
       exploitationProbability: finding.epss,
       knownExploited: finding.knownExploited,
       activeThreatCount,
-      attackComplexity: metrics.find((entry) => entry.metric === 'AC')?.value ?? null,
     },
     potentialImpact: {
       criticality: finding.assetCriticality,
