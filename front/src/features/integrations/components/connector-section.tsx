@@ -3,8 +3,8 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 
 /**
- * One counted, collapsible group of connectors. The design system ships no accordion at the pinned
- * version, so the header is a plain button carrying the chevron and the count.
+ * One counted, collapsible group of connectors. The header is a plain button rather than the design
+ * system Accordion, which insets its content and would narrow the connector cards out of line with the search bar.
  */
 export const ConnectorSectionHeader: FunctionComponent<{
   title: string,

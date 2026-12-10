@@ -59,6 +59,9 @@ const SUPPORTING_ASSET_SOURCE_SCHEMA = z.object({
   reportedSubcategoryId: z.enum(ASSET_SUBCATEGORY_VALUES).nullable(),
   reportedExposure: z.enum(['internet_facing', 'internal', 'unknown']),
   reportedCriticality: z.enum(ASSET_CRITICALITY_VALUES),
+  /** The OpenAEV tenant and kind of the asset an OpenAEV connector registered; `null` for any other source. */
+  openaevTenantId: z.string().nullable(),
+  openaevAssetIsEndpoint: z.boolean().nullable(),
 });
 
 /**
