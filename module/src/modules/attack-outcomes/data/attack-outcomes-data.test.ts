@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mitreTechniquesData } from '../../mitre-attack/data';
+import { mitreTacticsData, mitreTechniquesData } from '../../mitre-attack/data';
 import { TEF_OUTCOME_BY_KEY } from '../../tef-catalog/catalogue-constants';
 import { deriveSeedId } from '../../../seed-ids';
 import * as outcomeIds from './attack-outcomes-ids';
@@ -39,7 +39,9 @@ describe('ATTACK_OUTCOMES', () => {
         'criteriaReached',
         'description',
         'id',
+        'impactTechniqueExternalIds',
         'name',
+        'pqc',
         'referenceDwellDays',
         'relatedTechniqueExternalIds',
         'signatureTechniqueExternalIds',
@@ -55,7 +57,7 @@ describe('ATTACK_OUTCOMES', () => {
       'Data Breach & Resale': { tacticExternalId: 'TA0010' },
       'Financial Fraud & Funds Theft': { tacticExternalId: 'TA0040' },
       'Espionage': { tacticExternalId: 'TA0010' },
-      'Encrypted Data Exfiltration': {
+      'Encrypted Data Exfiltration (HNDL)': {
         harvestTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
       },
       'Service Disruption': { tacticExternalId: 'TA0040' },
@@ -75,6 +77,21 @@ describe('ATTACK_OUTCOMES', () => {
     }
   });
 
+  it('flags only encrypted data exfiltration as post-quantum', () => {
+    expect(ATTACK_OUTCOMES.filter((outcome) => outcome.pqc).map((outcome) => outcome.id)).toEqual([outcomeIds.AttackOutcome_HarvestNowDecryptLater]);
+  });
+
+  it('lists as impact techniques every non-revoked technique of the terminal tactic, or the harvest list', () => {
+    const live = mitreTechniquesData.filter((technique) => !technique.revoked);
+    for (const outcome of ATTACK_OUTCOMES) {
+      const step = outcome.terminalStep;
+      const expected = 'tacticExternalId' in step
+        ? live.filter((technique) => technique.tacticIds.includes(mitreTacticsData.find((tactic) => tactic.externalId === step.tacticExternalId)!.id)).map((technique) => technique.externalId)
+        : harvestTechniquesOf(step);
+      expect(outcome.impactTechniqueExternalIds.toSorted(), outcome.name).toEqual(expected.toSorted());
+    }
+  });
+
   it('grades the criteria each outcome reaches, availability, integrity, confidentiality then traceability', () => {
     expect(Object.fromEntries(ATTACK_OUTCOMES.map(({ name, criteriaReached: c }) => [
       name,
@@ -85,7 +102,7 @@ describe('ATTACK_OUTCOMES', () => {
       'Data Breach & Resale': ['none', 'none', 'full', 'none'],
       'Financial Fraud & Funds Theft': ['none', 'full', 'none', 'lower'],
       'Espionage': ['none', 'none', 'full', 'none'],
-      'Encrypted Data Exfiltration': ['none', 'none', 'full', 'none'],
+      'Encrypted Data Exfiltration (HNDL)': ['none', 'none', 'full', 'none'],
       'Service Disruption': ['full', 'none', 'none', 'none'],
       'Destructive Attack': ['full', 'full', 'none', 'none'],
     });
@@ -109,7 +126,7 @@ describe('ATTACK_OUTCOMES outcome techniques', () => {
     const revoked: Array<string> = [];
 
     for (const outcome of ATTACK_OUTCOMES) {
-      for (const externalId of [...outcome.signatureTechniqueExternalIds, ...outcome.relatedTechniqueExternalIds]) {
+      for (const externalId of [...outcome.signatureTechniqueExternalIds, ...outcome.relatedTechniqueExternalIds, ...outcome.impactTechniqueExternalIds]) {
         const technique = techniqueByExternalId.get(externalId);
         if (!technique) {
           unresolved.push(`${outcome.name}:${externalId}`);
