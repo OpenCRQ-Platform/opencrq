@@ -30,6 +30,11 @@ describe('isSourceStillReporting', () => {
     expect(isSourceStillReporting({ connectorId: 'c1', sourceReportedAt: day(1), enumerationReportedAt: null })).toBe(true);
   });
 
+  it('keeps an XTM One source until XTM One withdraws it, whatever the runs (opencrq #713)', () => {
+    expect(isSourceStillReporting({ connectorId: null, origin: 'xtm_one', withdrawnAt: null, sourceReportedAt: day(1), enumerationReportedAt: null })).toBe(true);
+    expect(isSourceStillReporting({ connectorId: null, origin: 'xtm_one', withdrawnAt: day(2), sourceReportedAt: day(1), enumerationReportedAt: null })).toBe(false);
+  });
+
   it('drops a source a later run left out, and one whose connector is gone', () => {
     expect(isSourceStillReporting({ connectorId: 'c1', sourceReportedAt: day(3), enumerationReportedAt: day(5) })).toBe(false);
     expect(isSourceStillReporting({ connectorId: null, sourceReportedAt: day(9), enumerationReportedAt: null })).toBe(false);

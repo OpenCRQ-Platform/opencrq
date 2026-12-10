@@ -180,6 +180,8 @@ export const appRouter = (
       status: checkDbConnection() ? 'ok' : 'error',
       timestamp: new Date().toISOString(),
       version: platformVersion(),
+      // What an integration may call on this instance; XTM One answers "not supported" without it.
+      features: { pushedEvidence: true },
     })),
     // Read by an integration that calls procedures by name (XTM One): what this instance serves and
     // the input each accepts, which only the running code knows.

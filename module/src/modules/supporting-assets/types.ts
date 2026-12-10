@@ -196,6 +196,32 @@ export interface ConnectorAssetInput {
 }
 
 /**
+ * One finding of an XTM One push (`upsertPushedEvidence`, opencrq #713): a CVE on an asset, as one
+ * scanner, EDR or code scanner XTM One reads reported it. Keyed by (`source`, `externalId`), so a
+ * second push refreshes it; the asset is the one XTM One pushed (`sourceAssetId`) or an OpenCRQ id.
+ */
+export interface PushedEvidenceInput {
+  /** The tool XTM One read it from (`tenable`, `defender_tvm`, `dependabot`). */
+  source: string,
+  /** The finding's id in XTM One, stable across pushes. */
+  externalId: string,
+  /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ asset id it answered. */
+  asset: { sourceAssetId: string } | { supportingAssetId: string },
+  /** The published CVE id, e.g. `CVE-2026-1234`. */
+  cveId: string,
+  /** `fixed` when the source reports it fixed: the source then stands behind a not-exposed verdict. */
+  status: 'open' | 'fixed',
+  observedAt: Date,
+  severity?: string | null,
+  /** Whether the source reads installed versions, so its look counts as patch coverage. */
+  readsVersion?: boolean,
+  externalReference?: string | null,
+}
+
+/** What a push did with one finding: refreshed its own source, joined a finding the tenant held, or created one. */
+export type PushedEvidenceOutcome = 'updated' | 'matched' | 'created' | 'asset_unknown';
+
+/**
  * One asset of an XTM One push (`upsertPushedAssets`, opencrq #669): XTM One's own asset id as
  * `sourceAssetId`, the attributes it holds, and the identifiers the matcher reads, flat; the
  * platform builds the family block from the category, as it does for a connector.

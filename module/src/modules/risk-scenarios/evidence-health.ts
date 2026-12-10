@@ -46,7 +46,8 @@ const newest = (dates: ReadonlyArray<Date | null>): Date | null => dates.reduce<
 
 /** The evidence health of one asset at `now`, against a re-test delay of `maxAgeDays`. */
 export const readEvidenceHealth = (input: EvidenceHealthInput, maxAgeDays: number, now: Date): EvidenceHealthReading => {
-  const connectorSources = input.sources.filter((source) => source.origin === 'connector');
+  // XTM One reads scanners, EDRs and code scanners: its report is a measurement, a person's is not.
+  const connectorSources = input.sources.filter((source) => source.origin !== 'user');
   const lastEvidenceAt = newest([...connectorSources.map((source) => source.lastSeenAt), input.lastVerdictAt]);
   if (input.sources.length === 0) {
     return { state: 'no_source', lastEvidenceAt: input.lastVerdictAt };

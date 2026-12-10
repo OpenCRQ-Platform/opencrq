@@ -214,7 +214,58 @@ const PUSHED_ASSET_SCHEMA = z.object({
   supportingAssetId: z.uuid().optional(),
 });
 
+/** A finding of XTM One's push, keyed by the tool it came from and XTM One's own id (opencrq #713). */
+const PUSHED_FINDING_KEY_SCHEMA = z.object({
+  source: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/),
+  externalId: z.string().min(1).max(256),
+});
+
+const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
+  /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ id a push answered. */
+  asset: z.union([
+    z.object({ sourceAssetId: z.string().min(1).max(256) }),
+    z.object({ supportingAssetId: z.uuid() }),
+  ]),
+  cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i),
+  status: z.enum(['open', 'fixed']),
+  observedAt: z.coerce.date(),
+  severity: z.string().max(32).nullable().optional(),
+  readsVersion: z.boolean().optional(),
+  externalReference: z.string().max(2048).nullable().optional(),
+});
+
 export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
+  /**
+   * XTM One's findings (opencrq #713): one finding per asset and CVE, XTM One one more source on it
+   * beside the connectors, so a CVE several tools report is counted once. Idempotent on the key.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One pushes its findings through it, by name; no screen calls it
+  upsertPushedEvidence: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      findings: z.array(PUSHED_EVIDENCE_SCHEMA).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({
+      items: z.array(z.object({
+        source: z.string(),
+        externalId: z.string(),
+        supportingAssetId: z.uuid().nullable(),
+        outcome: z.enum(['matched', 'created', 'updated', 'asset_unknown']),
+      })),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => ({
+      items: await services.withOrigin(origin).supportingAssets.upsertPushedEvidence(input.findings),
+    })),
+  /** Withdraws XTM One's report of these findings; a finding another source reports stays as it is. */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its findings through it, by name; no screen calls it
+  withdrawPushedEvidence: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      findings: z.array(PUSHED_FINDING_KEY_SCHEMA).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({ withdrawn: z.number().int(), closed: z.number().int() }))
+    .mutation(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).supportingAssets.withdrawPushedEvidence(input.findings)),
   /**
    * An XTM One push (opencrq #669): each asset is resolved through the identity matcher against the
    * tenant's assets, so a host another source already reports is joined, never duplicated.

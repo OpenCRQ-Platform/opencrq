@@ -129,6 +129,14 @@ export const ASSET_SOURCE_ORIGIN_VALUES = ['connector', 'user', 'xtm_one'] as co
 export type AssetSourceOrigin = (typeof ASSET_SOURCE_ORIGIN_VALUES)[number];
 
 /**
+ * What reports an `asset_evidence_sources` row: a connector of this instance, or an XTM One push
+ * (opencrq #713), which has no connector and stands until XTM One withdraws it. One finding holds the
+ * sources of both, so a CVE XTM One, Defender and OpenAEV all report is one finding with three sources.
+ */
+export const EVIDENCE_SOURCE_ORIGIN_VALUES = ['connector', 'xtm_one'] as const;
+export type EvidenceSourceOrigin = (typeof EVIDENCE_SOURCE_ORIGIN_VALUES)[number];
+
+/**
  * A typed link a connector observes between two assets, read from its first end to its second.
  * `primary_user_of` runs from an identity to the device it is the primary user of. It is not a
  * dependency: nothing fails along it, which is why it never shares the dependency link tables.
