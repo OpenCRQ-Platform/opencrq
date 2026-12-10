@@ -142,9 +142,10 @@ export const createPlatformSecurityProcedure = (services: ReturnType<typeof inst
 export type PlatformSecurityProcedure = ReturnType<typeof createPlatformSecurityProcedure>;
 
 /**
- * `groups`, `roles`, `members`, `serviceAccounts`, `crqIndicatorSettings`, `threatRelevanceSettings`
- * and the mutations of `cwe` only. Their policies never tell the caller it was refused: an uncapable
- * update or delete affects no row, an insert fails as an opaque server error, and
+ * `groups`, `roles`, `members`, `serviceAccounts`, `crqIndicatorSettings`, `threatRelevanceSettings`,
+ * the mutations of `cwe` and the dependency rule procedures of `assetDependencies`, whose manual
+ * link procedures stay on the tenant procedure. Their policies never tell the caller it was
+ * refused: an uncapable update or delete affects no row, an insert fails as an opaque server error, and
  * `manageSecurityPolicy` answers a read with an empty result. The two settings tables have no read
  * rule at all, since the engine reads them under any member's origin, so this middleware alone
  * closes their reads. It sits on the base procedure, so it answers `FORBIDDEN` before any input

@@ -6,6 +6,7 @@ import type { DependencyRuleNamePatternKind } from './rule-matching';
 import type { SupportToPrimaryLinkRole } from './link-roles';
 import type { PrimaryToPrimaryLinkStrength } from './link-strengths';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
+import { manageSecurityWritePolicy } from '../../security/policies';
 import { organizations } from '../organizations/schema';
 import { primaryAssets } from '../primary-assets/schema';
 import { supportingAssets, tags } from '../supporting-assets/schema';
@@ -66,7 +67,7 @@ export const dependencyRules = pgTable('dependency_rules', {
   check('dependency_rules_condition_ck', sql`num_nonnulls(${table.categoryId}, ${table.subcategoryId}, ${table.namePattern}, ${table.tagId}, ${table.source}) > 0`),
 ]);
 
-defineSecurityPolicies(dependencyRules, tenantIsolationPolicy);
+defineSecurityPolicies(dependencyRules, tenantIsolationPolicy, manageSecurityWritePolicy);
 
 /**
  * `ruleId` names the rule that wrote the link, null for a link a person made. A person's edit of a
