@@ -22,7 +22,7 @@ import {
   SupportingAssetNotFoundError,
 } from '@app/module';
 import { z } from 'zod';
-import type { TenantProcedure } from '../app-router-router';
+import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pagedOutput } from '../pagination';
 import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
@@ -146,7 +146,7 @@ const PRIMARY_TO_PRIMARY_LINK_ROW_SCHEMA = z.object({
   strength: z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS),
 });
 
-export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
+export const assetDependenciesRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
   /**
    * The supporting assets a manage drawer offers for one relation of one asset, linked ones first and
    * then by name. `assetId` is the supporting asset being edited for `dependsOn` / `providesTo`, which
@@ -212,10 +212,10 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
       .assetDependencies.deleteSupportToPrimaryLinks(input)),
 
   // eslint-disable-next-line app/no-unbounded-list-query -- grows with the rules an administrator writes by hand, a few dozen
-  listDependencyRules: procedure
+  listDependencyRules: securityProcedure
     .output(z.array(DEPENDENCY_RULE_ROW_SCHEMA))
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).assetDependencies.listDependencyRules()),
-  previewDependencyRule: procedure
+  previewDependencyRule: securityProcedure
     .input(DEPENDENCY_RULE_CONDITIONS_INPUT.and(z.object({
       primaryAssetId: z.uuid(),
       limit: z.number().int().min(1).max(DEPENDENCY_RULE_PREVIEW_LIMIT).default(DEPENDENCY_RULE_PREVIEW_LIMIT),
@@ -223,16 +223,16 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
     .output(DEPENDENCY_RULE_PREVIEW_SCHEMA)
     .query(({ input: { limit, ...rule }, ctx: { services, origin } }) => withNotFoundOn(PrimaryAssetNotFoundError, () =>
       withBadRequestOn(DependencyRuleRefusedError, () => services.withOrigin(origin).assetDependencies.previewDependencyRule(rule, limit)))),
-  createDependencyRule: procedure
+  createDependencyRule: securityProcedure
     .input(DEPENDENCY_RULE_CONDITIONS_INPUT.and(DEPENDENCY_RULE_INPUT).and(z.object({ id: z.uuid().optional() })))
     .mutation(({ input, ctx: { services, origin } }) => withNotFoundOn(PrimaryAssetNotFoundError, () =>
       withBadRequestOn(DependencyRuleRefusedError, () => services.withOrigin(origin).assetDependencies.createDependencyRule(input)))),
-  updateDependencyRule: procedure
+  updateDependencyRule: securityProcedure
     .input(DEPENDENCY_RULE_CONDITIONS_INPUT.and(DEPENDENCY_RULE_INPUT).and(z.object({ id: z.uuid() })))
     .mutation(({ input: { id, ...rule }, ctx: { services, origin } }) => withNotFoundOn(PrimaryAssetNotFoundError, () =>
       withNotFoundOn(DependencyRuleNotFoundError, () =>
         withBadRequestOn(DependencyRuleRefusedError, () => services.withOrigin(origin).assetDependencies.updateDependencyRule(id, rule))))),
-  deleteDependencyRules: procedure
+  deleteDependencyRules: securityProcedure
     .input(z.array(z.uuid()).max(MAX_DEPENDENCY_LINKS_PER_WRITE))
     .mutation(({ input, ctx: { services, origin } }) => services.withOrigin(origin).assetDependencies.deleteDependencyRules(input)),
   // eslint-disable-next-line app/no-unbounded-list-query -- grows with the primary assets one supporting asset supports, created by hand

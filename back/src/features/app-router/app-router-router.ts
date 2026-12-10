@@ -218,7 +218,7 @@ export const appRouter = (
     controlValidation: controlValidationRouter(authProcedure),
     primaryAssets: primaryAssetsRouter(authProcedure),
     supportingAssets: supportingAssetsRouter(authProcedure),
-    assetDependencies: assetDependenciesRouter(authProcedure),
+    assetDependencies: assetDependenciesRouter(authProcedure, tenantSecurityProcedure),
     threatRelevanceSettings: threatRelevanceSettingsRouter(tenantSecurityProcedure),
     crqIndicatorSettings: crqIndicatorSettingsRouter(tenantSecurityProcedure),
     crqIndicators: crqIndicatorsRouter(authProcedure, telemetry),
