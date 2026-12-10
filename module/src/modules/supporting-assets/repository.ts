@@ -1842,7 +1842,10 @@ export const supportingAssetsRepository = defineRepository({
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
-  /** The latest observation of this connector's misconfiguration sources under each of the scopes, a scope with none left out. */
+  /**
+   * The latest observation of this connector's misconfiguration sources under each of the scopes and
+   * the scopes they prefix (`<scope>:<port>`), a scope with none left out.
+   */
   findMisconfigurationObservedAtByScope: ({ db, views }, connectorId: string, scopes: ReadonlyArray<string>) =>
     db
       .select({ scope: views.assetEvidenceSources.scope, observedAt: max(views.assetEvidenceSources.evaluatedAt) })
@@ -1851,7 +1854,10 @@ export const supportingAssetsRepository = defineRepository({
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
         isNotNull(views.assetEvidence.misconfigurationKind),
-        sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
+        or(
+          sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
+          sql`${views.assetEvidenceSources.scope} like any(${sql.param(scopes.map((scope) => `${scope.replaceAll(/[\\%_]/g, (character) => `\\${character}`)}:%`))}::text[])`,
+        ),
       ))
       .groupBy(views.assetEvidenceSources.scope),
   /**

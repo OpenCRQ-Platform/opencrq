@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 import type { EventOrigin } from '@app/module';
 import {
   assetEvidence,
+  assetEvidenceHistory,
+  assetEvidenceSources,
+  assetEvidenceVerdicts,
   AttackOutcome_Espionage,
   AttackOutcome_HarvestNowDecryptLater,
   crqIndicatorRuns,
   deriveSeedId,
-  openaevCheckVerdicts,
   openctiStreamObjects,
   organizations,
   PRICE_RUN_PROFILE,
@@ -24,6 +26,7 @@ import {
   ThirdParty_LedgerlineAnalytics,
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
+  TLS_PQC_CHECK_KINDS,
   users,
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
@@ -62,30 +65,34 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(Object.fromEntries(rows.map((row) => [row.name, row.lifetime]))).toEqual({ 'Digital Banking Customer Data': 25, 'Quantitative Research Models': 8 });
   });
 
-  it('should record the post-quantum check on the supporting assets, two waves on some', async () => {
-    const verdicts = await db.select({
-      supportingAssetId: openaevCheckVerdicts.supportingAssetId,
-      verdict: openaevCheckVerdicts.verdict,
-      source: openaevCheckVerdicts.source,
-      misconfigurationKinds: openaevCheckVerdicts.misconfigurationKinds,
-    }).from(openaevCheckVerdicts).where(eq(openaevCheckVerdicts.tenantId, tenantId));
-    const count = (predicate: (row: typeof verdicts[number]) => boolean) => verdicts.filter(predicate).length;
-    expect(verdicts).toHaveLength(13);
-    expect(count((row) => row.misconfigurationKinds === null)).toBe(0);
-    expect(count((row) => row.verdict === 'failed' && (row.misconfigurationKinds ?? []).includes('no_hybrid_key_exchange'))).toBe(6);
-    expect(new Set(verdicts.map((row) => row.supportingAssetId)).size).toBe(10);
-    expect(count((row) => row.verdict === 'skipped')).toBe(1);
-    expect(count((row) => row.source === 'deduction')).toBe(1);
-    expect(count((row) => row.verdict === 'failed')).toBe(6);
-    expect(count((row) => row.verdict === 'passed')).toBe(6);
+  it('should record each run of the post-quantum check on every check of the ports it tested, two waves on some', async () => {
+    const runs = await db.select({
+      supportingAssetId: assetEvidence.supportingAssetId,
+      kind: assetEvidence.misconfigurationKind,
+      isExposed: assetEvidenceVerdicts.isExposed,
+      injectId: assetEvidenceVerdicts.sourceInjectId,
+      openaevScenarioId: assetEvidenceVerdicts.openaevScenarioId,
+    }).from(assetEvidenceVerdicts)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
+      .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
+    expect(runs).toHaveLength(72);
+    expect(new Set(runs.map((row) => row.supportingAssetId)).size).toBe(9);
+    expect(runs.filter((row) => row.kind === 'no_hybrid_key_exchange' && row.isExposed)).toHaveLength(6);
+    expect(runs.every((row) => row.injectId !== null && row.openaevScenarioId !== null)).toBe(true);
   });
 
-  it('should open misconfiguration findings of several kinds, one closed by the later check', async () => {
-    const findings = await db.select({ kind: assetEvidence.misconfigurationKind, state: assetEvidence.currentState }).from(assetEvidence)
+  it('should hold every check of every tested port, passed or failed, a failure fixed by the later wave reading as passed', async () => {
+    const findings = await db.select({ kind: assetEvidence.misconfigurationKind, state: assetEvidence.currentState, origin: assetEvidenceSources.isExposed }).from(assetEvidence)
+      .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
       .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.misconfigurationKind)));
-    expect(findings).toHaveLength(11);
-    expect(new Set(findings.map((finding) => finding.kind))).toEqual(new Set(['no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'key_below_transition_floor']));
-    expect(findings.filter((finding) => finding.state === 'dismissed')).toEqual([{ kind: 'legacy_protocol', state: 'dismissed' }]);
+    expect(findings).toHaveLength(54);
+    expect(new Set(findings.map((finding) => finding.kind))).toEqual(new Set(TLS_PQC_CHECK_KINDS));
+    expect(findings.filter((finding) => finding.state === 'applicable')).toHaveLength(10);
+    expect(findings.every((finding) => (finding.state === 'applicable') === finding.origin)).toBe(true);
+    const history = await db.select({ origin: assetEvidenceHistory.origin }).from(assetEvidenceHistory)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceHistory.assetEvidenceId))
+      .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
+    expect(history.some((row) => row.origin === 'no_longer_reported')).toBe(false);
   });
 
   it('should measure the post-quantum control on the carriers and count the two unlinked tested assets its control\'s Assets tab completes', async () => {
@@ -245,11 +252,14 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     }));
 
     const throughControlPoints = await figures();
-    const scenarioIds = await db.select({ id: openaevCheckVerdicts.id, openaevScenarioId: openaevCheckVerdicts.openaevScenarioId }).from(openaevCheckVerdicts);
+    const scenarioIds = await db.select({ id: assetEvidenceVerdicts.id, openaevScenarioId: assetEvidenceVerdicts.openaevScenarioId }).from(assetEvidenceVerdicts)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
+      .where(eq(assetEvidence.misconfigurationCheck, 'tls-pqc'));
     expect(scenarioIds.every((row) => row.openaevScenarioId !== null)).toBe(true);
-    await db.update(openaevCheckVerdicts).set({ openaevScenarioId: null });
+    const runIds = scenarioIds.map((row) => row.id);
+    await db.update(assetEvidenceVerdicts).set({ openaevScenarioId: null }).where(inArray(assetEvidenceVerdicts.id, runIds));
     const everyVerdict = await figures();
-    await db.update(openaevCheckVerdicts).set({ openaevScenarioId: scenarioIds[0].openaevScenarioId });
+    await db.update(assetEvidenceVerdicts).set({ openaevScenarioId: scenarioIds[0].openaevScenarioId }).where(inArray(assetEvidenceVerdicts.id, runIds));
 
     expect(throughControlPoints.every((scenario) => scenario.aleMean !== null && scenario.measured.length === 1)).toBe(true);
     expect(throughControlPoints).toEqual(everyVerdict);

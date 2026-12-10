@@ -228,6 +228,7 @@ export {
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
+  TLS_PQC_CHECK_KINDS,
   UNCLASSIFIED_ASSET_CATEGORY,
   UNRECOGNISED_LINE_KIND,
 } from './modules/supporting-assets/constants';
@@ -253,6 +254,7 @@ export type {
   MisconfigurationCheck,
   MisconfigurationDefectKind,
   MisconfigurationKind,
+  TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';
 // Type-only: the discriminated per-family properties block a supporting asset's source can carry.
 export type { AssetObservationProperties } from './modules/supporting-assets/types';

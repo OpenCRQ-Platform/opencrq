@@ -776,10 +776,10 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
 defineSecurityPolicies(assetEvidenceHistory, tenantIsolationPolicy);
 
 /**
- * The test results behind a finding, one row each time one of its sources changed verdict: what
- * control validation, the test tallies and the proven posture measure, apart from the state the
- * history derives from the sources. A late result older than its source's current verdict is not
- * a change and is not logged.
+ * The test results behind a finding, one row each time one of its sources changed verdict, and on a
+ * check one row per run: what control validation, the test tallies and the proven posture measure,
+ * apart from the state the history derives from the sources. A late result older than its source's
+ * current verdict is not logged.
  */
 export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   id: uuid('id').primaryKey(),
@@ -793,6 +793,11 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
   /** When the sync delivered it: what a reading of the past at a given instant filters on. */
   recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
+  /** The run the verdict comes from, on a check's verdict: a check logs every run, not only a change. */
+  sourceSimulationId: text('source_simulation_id'),
+  sourceInjectId: text('source_inject_id'),
+  /** The OpenAEV scenario the run's simulation was launched from, null for a one-off test. */
+  openaevScenarioId: text('openaev_scenario_id'),
 }, (table) => [
   foreignKey({
     name: 'asset_evidence_verdicts_evidence_tenant_fk',
@@ -801,6 +806,8 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   }).onDelete('cascade'),
   index('asset_evidence_verdicts_evidence_recorded_idx')
     .on(table.assetEvidenceId, table.recordedAt.desc().nullsFirst()),
+  // A control point's runs are read by their simulation.
+  index('asset_evidence_verdicts_simulation_idx').on(table.tenantId, table.sourceSimulationId).where(sql`${table.sourceSimulationId} IS NOT NULL`),
 ]);
 
 defineSecurityPolicies(assetEvidenceVerdicts, tenantIsolationPolicy);

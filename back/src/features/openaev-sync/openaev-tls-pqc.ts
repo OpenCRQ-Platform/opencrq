@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { uuidv7 } from 'uuidv7';
-import type { CheckVerdict, CheckVerdictSource, MisconfigurationKind } from '@app/module';
-import { TLS_PQC_INJECTOR_TYPE, UNRECOGNISED_LINE_KIND } from '@app/module';
+import type { MisconfigurationKind } from '@app/module';
+import { TLS_PQC_CHECK_KINDS, TLS_PQC_INJECTOR_TYPE, UNRECOGNISED_LINE_KIND } from '@app/module';
 
 /** The statuses of an inject that has not run to its end. */
 const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']);
@@ -36,14 +36,108 @@ export const openaevSimulationSchema = z.looseObject({
   exercise_updated_at: z.string().nullable().optional(),
 });
 
-/** `RelatedFindingOutput`, as `POST /findings/injects/{id}/search` serves it. */
+/**
+ * A finding as `POST /findings/injects/{id}/search` serves it: `finding_asset`, null on no asset,
+ * since OpenAEV's findings rework; `finding_assets` on an older OpenAEV, deprecated since.
+ */
 export const openaevInjectFindingSchema = z.looseObject({
   finding_id: z.string(),
   finding_type: z.string().nullable().optional(),
   finding_value: z.string().nullable().optional(),
-  finding_assets: z.array(z.looseObject({ asset_id: z.string() })).default([]),
+  finding_asset: z.looseObject({ asset_id: z.string() }).nullable().optional(),
+  finding_assets: z.array(z.looseObject({ asset_id: z.string() })).nullable().optional(),
 });
 export type OpenaevInjectFinding = z.infer<typeof openaevInjectFindingSchema>;
+
+/** The OpenAEV assets a finding is on: its `finding_asset`, or its `finding_assets` when the OpenAEV serves no `finding_asset`. */
+export const findingAssetIdsOf = (finding: OpenaevInjectFinding): Array<string> => {
+  if (finding.finding_asset !== undefined) {
+    return finding.finding_asset === null ? [] : [finding.finding_asset.asset_id];
+  }
+  return (finding.finding_assets ?? []).map(({ asset_id: assetId }) => assetId);
+};
+
+const isOnAsset = (finding: OpenaevInjectFinding, openaevAssetId: string): boolean => findingAssetIdsOf(finding).includes(openaevAssetId);
+
+/** One endpoint of the injector's structured report, what proves a port was tested. */
+export interface TlsPqcEndpoint {
+  openaevAssetId: string | null,
+  port: number,
+  reachable: boolean,
+  hybridKeyExchange: boolean,
+  acceptedVersions: ReadonlyArray<string>,
+}
+
+const reportEndpointSchema = z.looseObject({
+  asset_id: z.string().nullable().optional(),
+  port: z.number().int().min(1).max(65_535),
+  reachable: z.boolean(),
+  hybrid_pqc: z.boolean().nullable().optional(),
+  negotiated_group: z.string().nullable().optional(),
+  accepted_versions: z.array(z.string()).nullable().optional(),
+});
+
+const reportSchema = z.looseObject({ endpoints: z.array(z.unknown()) });
+
+/** `GET /injects/status-all-traces`, every trace of an inject with the structured output a recent OpenAEV exposes. */
+export const openaevInjectStatusSchema = z.looseObject({
+  status_main_traces: z.array(z.looseObject({
+    execution_time: z.string().nullable().optional(),
+    execution_structured_output: z.unknown().optional(),
+  })).nullable().optional(),
+});
+export type OpenaevInjectStatus = z.infer<typeof openaevInjectStatusSchema>;
+
+const HYBRID_GROUP = /MLKEM/i;
+
+const toEndpoint = (raw: unknown): TlsPqcEndpoint | null => {
+  const parsed = reportEndpointSchema.safeParse(raw);
+  if (!parsed.success) {
+    return null;
+  }
+  const endpoint = parsed.data;
+  return {
+    openaevAssetId: endpoint.asset_id ?? null,
+    port: endpoint.port,
+    reachable: endpoint.reachable,
+    hybridKeyExchange: endpoint.hybrid_pqc ?? HYBRID_GROUP.test(endpoint.negotiated_group ?? ''),
+    acceptedVersions: endpoint.accepted_versions ?? [],
+  };
+};
+
+const parseReport = (actionOutput: unknown): Array<TlsPqcEndpoint> | null => {
+  let value = actionOutput;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  const report = reportSchema.safeParse(value);
+  return report.success ? report.data.endpoints.flatMap((endpoint) => toEndpoint(endpoint) ?? []) : null;
+};
+
+/**
+ * The endpoints the injector reports in the `action_output` of the newest trace carrying one, null
+ * when no trace carries a structured output: an OpenAEV that does not expose them, whose run proves
+ * no port was tested.
+ */
+export const tlsPqcEndpointsOf = (status: OpenaevInjectStatus): Array<TlsPqcEndpoint> | null => {
+  let newest: { at: string, endpoints: Array<TlsPqcEndpoint> } | null = null;
+  for (const trace of status.status_main_traces ?? []) {
+    const output = trace.execution_structured_output;
+    if (output === null || typeof output !== 'object' || !('action_output' in output)) {
+      continue;
+    }
+    const endpoints = parseReport(output.action_output);
+    const at = trace.execution_time ?? '';
+    if (endpoints !== null && (newest === null || at >= newest.at)) {
+      newest = { at, endpoints };
+    }
+  }
+  return newest?.endpoints ?? null;
+};
 
 const KIND_BY_STATUS: Record<string, MisconfigurationKind> = {
   'handshake failed': 'handshake_failed',
@@ -143,12 +237,15 @@ export interface TlsPqcInjectRun {
   targetAssetIds: ReadonlyArray<string>,
   targetAssetGroupIds: ReadonlyArray<string>,
   findings: ReadonlyArray<OpenaevInjectFinding>,
+  /** The endpoints its structured report names, null when OpenAEV exposed none. */
+  endpoints: ReadonlyArray<TlsPqcEndpoint> | null,
 }
 
 /** The run of a `tls-pqc` inject that went to its end, or null for any other inject or one not finished. */
 export const toTlsPqcInjectRun = (
   inject: OpenaevInjectDetail,
   findings: ReadonlyArray<OpenaevInjectFinding>,
+  endpoints: ReadonlyArray<TlsPqcEndpoint> | null = null,
 ): TlsPqcInjectRun | null => {
   if (inject.inject_injector_contract?.injector_contract_injector_type !== TLS_PQC_INJECTOR_TYPE) {
     return null;
@@ -170,11 +267,11 @@ export const toTlsPqcInjectRun = (
     targetAssetIds: inject.inject_assets ?? [],
     targetAssetGroupIds: inject.inject_asset_groups ?? [],
     findings,
+    endpoints,
   };
 };
 
-const reportedAssetsOf = (run: TlsPqcInjectRun): Array<string> =>
-  run.findings.flatMap((finding) => finding.finding_assets.map(({ asset_id: assetId }) => assetId));
+const reportedAssetsOf = (run: TlsPqcInjectRun): Array<string> => run.findings.flatMap(findingAssetIdsOf);
 
 const finishedAfter = (run: TlsPqcInjectRun, other: TlsPqcInjectRun): boolean =>
   run.finishedAt.getTime() > other.finishedAt.getTime()
@@ -273,18 +370,10 @@ const INFO_TRACE_STATUS = 'INFO';
 // `<asset>: not scanned, <reason> (target property <property>)`. A tested asset's trace never says it.
 const SKIPPED_TRACE_MESSAGE = /: not scanned, /;
 
-// The check could not see the key exchange on a port: the asset reads as untested unless a rule counts the kind.
-const KEY_EXCHANGE_UNSEEN: ReadonlySet<MisconfigurationKind> = new Set(['handshake_failed', 'not_checked']);
-
 const traceStatus = (trace: OpenaevExecutionTrace): string => trace.execution_status?.toUpperCase() ?? '';
 
 const isSkippedTrace = (trace: OpenaevExecutionTrace): boolean =>
   traceStatus(trace) === WARNING_TRACE_STATUS && SKIPPED_TRACE_MESSAGE.test(trace.execution_message ?? '');
-
-const isCheckedTrace = (trace: OpenaevExecutionTrace): boolean => {
-  const status = traceStatus(trace);
-  return !isSkippedTrace(trace) && (status === WARNING_TRACE_STATUS || EXECUTED_TRACE_STATUSES.has(status));
-};
 
 /** A trace saying the check did not test the asset: a skipped target, an error, an agent missing. */
 const isUntestedTrace = (trace: OpenaevExecutionTrace): boolean => {
@@ -295,16 +384,10 @@ const isUntestedTrace = (trace: OpenaevExecutionTrace): boolean => {
 /**
  * Whether a run tested an asset it reached, the one rule its readers share: not when a trace says the
  * asset was not tested and the run reported nothing on it. Such a run leaves the asset's findings as
- * they were and gives it a skipped verdict, which no coverage counts, so the asset's last tested
- * result keeps standing.
+ * they were, so its last tested result keeps standing.
  */
 export const tlsPqcRunTestedAsset = (run: TlsPqcInjectRun, openaevAssetId: string, traces: ReadonlyArray<OpenaevExecutionTrace>): boolean =>
   !traces.some(isUntestedTrace) || reportedAssetsOf(run).includes(openaevAssetId);
-
-/** The kind of each defect the run reported on one OpenAEV asset, a kind found on two ports twice. */
-export const tlsPqcDefectKindsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Array<MisconfigurationKind> => run.findings
-  .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
-  .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
 
 /** The injector's own "passed" line, the only finding value that is neither a defect nor unknown. */
 const READY_LINE = /post-quantum ready/i;
@@ -321,52 +404,19 @@ const unrecognisedValueOf = (finding: OpenaevInjectFinding): string | null => {
  * and not its ready line: wording this reader does not know, which must never read as passed.
  */
 export const unrecognisedTlsPqcFindingsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Array<string> => run.findings
-  .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
+  .filter((finding) => isOnAsset(finding, openaevAssetId))
   .flatMap((finding) => unrecognisedValueOf(finding) ?? []);
 
-export interface TlsPqcAssetVerdict {
-  verdict: CheckVerdict,
-  source: CheckVerdictSource,
-}
-
 /**
- * The verdict of the measured layer for one run on one OpenAEV asset it reached, `traces` being the
- * run's traces on that asset and `countedKinds` the kinds the misconfiguration rules count against
- * the layer. Failed when the run reports a counted kind on the asset on any port, whatever its
- * traces. Otherwise skipped when a trace says the asset was not tested, or when the run reports a
- * port of it not checked or whose handshake failed: the check did not see that port's key exchange,
- * which never reads protected, and likewise when a finding on the asset has wording this reader does not
- * recognise: the verdict fails closed. Passed otherwise: a kind no rule counts against the layer leaves the
- * verdict alone.
- *
- * The source is the trace when the check left one on the asset, the deduction from the run's
- * targets and findings otherwise.
+ * The scope a `tls-pqc` source is reported and enumerated under: the OpenAEV asset, since two folded
+ * onto one OpenCRQ asset are checked apart, and the port, since a run that did not reach a port says
+ * nothing of its checks. A finding naming no port is under the asset alone.
  */
-export const tlsPqcVerdictOf = (
-  run: TlsPqcInjectRun,
-  openaevAssetId: string,
-  traces: ReadonlyArray<OpenaevExecutionTrace>,
-  countedKinds: ReadonlySet<MisconfigurationKind>,
-): TlsPqcAssetVerdict => {
-  if (!tlsPqcRunTestedAsset(run, openaevAssetId, traces)) {
-    return { verdict: 'skipped', source: 'trace' };
-  }
-  const kinds = tlsPqcDefectKindsOf(run, openaevAssetId);
-  // The injector's warning says a defect was found: with none reported, it is a skip whose wording this reader does not know.
-  const unexplainedWarning = kinds.length === 0 && traces.some((trace) => traceStatus(trace) === WARNING_TRACE_STATUS);
-  const untested = traces.some(isUntestedTrace) || unexplainedWarning;
-  const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
-  if (kinds.some((kind) => countedKinds.has(kind))) {
-    return { verdict: 'failed', source };
-  }
-  if (untested || kinds.some((kind) => KEY_EXCHANGE_UNSEEN.has(kind)) || unrecognisedTlsPqcFindingsOf(run, openaevAssetId).length > 0) {
-    return { verdict: 'skipped', source };
-  }
-  return { verdict: 'passed', source };
-};
+export const tlsPqcScope = (openaevAssetId: string, port: number | null = null): string =>
+  (port === null ? `tls-pqc:${openaevAssetId}` : `tls-pqc:${openaevAssetId}:${port}`);
 
-/** The scope a `tls-pqc` source is reported and enumerated under: the OpenAEV asset, since two folded onto one OpenCRQ asset are checked apart. */
-export const tlsPqcScope = (openaevAssetId: string): string => `tls-pqc:${openaevAssetId}`;
+/** The asset scope a `tls-pqc` scope belongs to, its port left out. */
+export const tlsPqcAssetScopeOf = (scope: string): string => scope.split(':').slice(0, 2).join(':');
 
 export interface MisconfigurationEvidenceRow {
   id: string,
@@ -377,37 +427,67 @@ export interface MisconfigurationEvidenceRow {
   misconfigurationCheck: 'tls-pqc',
   misconfigurationKind: MisconfigurationKind,
   misconfigurationPort: number | null,
-  isExposed: true,
+  isExposed: boolean,
   securityPlatformType: null,
   evaluatedAt: Date,
   sourceScenarioId: null,
   sourceScenarioName: null,
   sourceSimulationId: string | null,
   sourceInjectId: string,
+  openaevScenarioId: string | null,
   connectorId: string,
   sourceFindingId: string,
-  externalReference: string,
+  externalReference: string | null,
   scope: string,
-  reason: string,
+  reason: string | null,
 }
 
-/**
- * The misconfiguration rows one run reports on one OpenAEV asset, one per (kind, port): two findings
- * of one kind on one port, such as two legacy protocols, are one defect to fix. The findings whose
- * value this reader does not recognise make one more row, holding their lines; the ready line and an
- * empty value make none.
- */
 const byCodeUnits = (a: string, b: string): number => Number(a > b) - Number(a < b);
 
+const LEGACY_VERSION = /^TLSv1(\.[01])?$/i;
+
+/** The ports the run tested on one OpenAEV asset: those its report names reached, null when the run exposes no report. */
+export const testedPortsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Map<number, TlsPqcEndpoint> | null => (run.endpoints === null
+  ? null
+  : new Map(run.endpoints
+    .filter((endpoint) => endpoint.openaevAssetId === openaevAssetId && endpoint.reachable)
+    .map((endpoint) => [endpoint.port, endpoint])));
+
+/**
+ * The ports an exposure the injector names without its endpoint is on, read from the report: a
+ * classical key exchange where none was hybrid, a legacy protocol where one was accepted. None when
+ * the report places it nowhere, so it stays a finding with no port.
+ */
+const exposurePortsOf = (kind: MisconfigurationKind, tested: ReadonlyMap<number, TlsPqcEndpoint>): Array<number> => [...tested.values()]
+  .filter((endpoint) => (kind === 'no_hybrid_key_exchange'
+    ? !endpoint.hybridKeyExchange
+    : kind === 'legacy_protocol' && endpoint.acceptedVersions.some((version) => LEGACY_VERSION.test(version))))
+  .map((endpoint) => endpoint.port)
+  .sort((a, b) => a - b);
+
+// A failed handshake and a port not checked say the test did not see the port: no check of it moves.
+const NOT_A_CHECK: ReadonlySet<MisconfigurationKind> = new Set(['handshake_failed', 'not_checked']);
+
+/**
+ * The rows one run writes on one OpenAEV asset, one per check and port.
+ *
+ * A defect it reports fails its check on its port; two findings of one kind on one port, such as
+ * two legacy protocols, are one. On each port its report proves it tested, every check it did not
+ * fail passes, except the transition floor of a port whose certificate it reported weak, which the
+ * injector then does not check. A run with no report, or one reporting a line this reader does not
+ * recognise, passes nothing. The unrecognised lines make one more row, holding them; the ready line,
+ * an empty value, a failed handshake and a port not checked make none.
+ */
 export const buildTlsPqcEvidenceRows = (params: {
   run: TlsPqcInjectRun,
   openaevAssetId: string,
   supportingAssetId: string,
   connectorId: string,
+  openaevScenarioId?: string | null,
 }): Array<MisconfigurationEvidenceRow> => {
   const { run, openaevAssetId, supportingAssetId, connectorId } = params;
   const rows = new Map<string, MisconfigurationEvidenceRow>();
-  const toRow = (kind: MisconfigurationKind, port: number | null, findingId: string, reason: string): MisconfigurationEvidenceRow => ({
+  const toRow = (kind: MisconfigurationKind, port: number | null, exposure: { findingId: string, reason: string } | null): MisconfigurationEvidenceRow => ({
     id: uuidv7(),
     supportingAssetId,
     cveId: null,
@@ -416,24 +496,25 @@ export const buildTlsPqcEvidenceRows = (params: {
     misconfigurationCheck: 'tls-pqc',
     misconfigurationKind: kind,
     misconfigurationPort: port,
-    isExposed: true,
+    isExposed: exposure !== null,
     securityPlatformType: null,
     evaluatedAt: run.finishedAt,
     sourceScenarioId: null,
     sourceScenarioName: null,
     sourceSimulationId: run.simulationId,
     sourceInjectId: run.injectId,
+    openaevScenarioId: params.openaevScenarioId ?? null,
     connectorId,
-    // OpenAEV keeps one finding per value and asset across injects: two legacy protocols on one
-    // port are two of its findings, one defect here.
+    // OpenCRQ's own identity of the check, stable across runs whatever ids OpenAEV hands out.
     sourceFindingId: `${openaevAssetId}:tls-pqc:${kind}:${port ?? ''}`,
-    externalReference: findingId,
-    scope: tlsPqcScope(openaevAssetId),
-    reason,
+    externalReference: exposure?.findingId ?? null,
+    scope: tlsPqcScope(openaevAssetId, port),
+    reason: exposure?.reason ?? null,
   });
+  const tested = testedPortsOf(run, openaevAssetId);
   const unrecognised: Array<{ findingId: string, value: string }> = [];
   for (const finding of run.findings) {
-    if (!finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId)) {
+    if (!isOnAsset(finding, openaevAssetId)) {
       continue;
     }
     const defect = parseTlsPqcFindingValue(finding.finding_value, finding.finding_type);
@@ -444,9 +525,25 @@ export const buildTlsPqcEvidenceRows = (params: {
       }
       continue;
     }
-    const key = `${defect.kind}:${defect.port ?? ''}`;
-    if (!rows.has(key)) {
-      rows.set(key, toRow(defect.kind, defect.port, finding.finding_id, defect.line));
+    if (NOT_A_CHECK.has(defect.kind)) {
+      continue;
+    }
+    const placed = defect.port === null && tested !== null ? exposurePortsOf(defect.kind, tested) : [];
+    for (const port of placed.length > 0 ? placed : [defect.port]) {
+      const key = `${defect.kind}:${port ?? ''}`;
+      if (!rows.has(key)) {
+        rows.set(key, toRow(defect.kind, port, { findingId: finding.finding_id, reason: defect.line }));
+      }
+    }
+  }
+  if (tested !== null && unrecognised.length === 0) {
+    for (const port of [...tested.keys()].sort((a, b) => a - b)) {
+      for (const kind of TLS_PQC_CHECK_KINDS) {
+        const floorNotChecked = kind === 'key_below_transition_floor' && rows.has(`weak_certificate:${port}`);
+        if (!rows.has(`${kind}:${port}`) && !floorNotChecked) {
+          rows.set(`${kind}:${port}`, toRow(kind, port, null));
+        }
+      }
     }
   }
   // OpenAEV lists findings in no stable order: the smallest line names the row, so identical lines keep one reference.
@@ -455,7 +552,7 @@ export const buildTlsPqcEvidenceRows = (params: {
     return [...rows.values()];
   }
   const lines = [...new Set(unrecognised.map(({ value }) => value))].sort();
-  return [...rows.values(), toRow(UNRECOGNISED_LINE_KIND, null, first.findingId, lines.join('\n'))];
+  return [...rows.values(), toRow(UNRECOGNISED_LINE_KIND, null, { findingId: first.findingId, reason: lines.join('\n') })];
 };
 
 /**

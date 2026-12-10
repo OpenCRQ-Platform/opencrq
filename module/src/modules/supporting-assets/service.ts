@@ -169,6 +169,8 @@ type BulkEvidenceRow = {
   sourceScenarioName?: string | null,
   sourceSimulationId?: string | null,
   sourceInjectId?: string | null,
+  /** The OpenAEV scenario the run was launched from, which a check's verdict log keeps; null for a one-off test. */
+  openaevScenarioId?: string | null,
   connectorId: string,
   sourceFindingId: string,
   /** Which repeated probe made this assertion, matched against the connector's enumeration marks. */
@@ -235,8 +237,9 @@ type SourceStandingRow = { isExposed: boolean, evaluatedAt: Date | null };
 
 /**
  * The verdicts of a batch that change what their source stands on: its first verdict, then each
- * that differs from the one before it. An observation that does not supersede the verdict its
- * source holds changes nothing, as the source upsert keeps that verdict.
+ * that differs from the one before it, and on a check every later run, which is its occurrence. An
+ * observation that does not supersede the verdict its source holds changes nothing, as the source
+ * upsert keeps that verdict.
  */
 const buildVerdictChanges = (params: {
   evidences: Array<BulkEvidenceRow>,
@@ -271,7 +274,8 @@ const buildVerdictChanges = (params: {
       if (standing && !supersedes(row, standing)) {
         continue;
       }
-      if (standing?.isExposed !== row.isExposed) {
+      const isNewRun = (row.misconfigurationCheck ?? null) !== null && (standing === undefined || isMoreRecent(row.evaluatedAt, standing.evaluatedAt));
+      if (standing?.isExposed !== row.isExposed || isNewRun) {
         changes.push({
           id: uuidv7(),
           tenantId: params.tenantId,
@@ -281,6 +285,9 @@ const buildVerdictChanges = (params: {
           isExposed: row.isExposed,
           observedAt: row.evaluatedAt,
           recordedAt: params.now,
+          sourceSimulationId: row.sourceSimulationId ?? null,
+          sourceInjectId: row.sourceInjectId ?? null,
+          openaevScenarioId: row.openaevScenarioId ?? null,
         });
       }
       standing = { isExposed: row.isExposed, evaluatedAt: row.evaluatedAt };
@@ -2374,8 +2381,9 @@ export const supportingAssetsService = defineService(
     repo.findCveScopePairsSince(connectorId, since, scopes),
 
   /**
-   * When this connector last observed a misconfiguration under each scope, so a check result older
-   * than what a scope already holds is not read as the latest. A scope with no observation is absent.
+   * When this connector last observed a misconfiguration under each scope and each scope it prefixes
+   * (`<scope>:<port>`), so a check result older than what a scope already holds is not read as the
+   * latest. A scope with no observation is absent.
    */
   findMisconfigurationObservedAtByScope: async ({ repo }, connectorId: string, scopes: ReadonlyArray<string>): Promise<Map<string, Date>> => {
     const observed = new Map<string, Date>();

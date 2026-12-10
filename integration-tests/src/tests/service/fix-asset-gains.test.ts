@@ -1,4 +1,4 @@
-import type { CheckVerdictInput, EventOrigin } from '@app/module';
+import type { EventOrigin } from '@app/module';
 import {
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
@@ -14,11 +14,13 @@ import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
+import type { CheckRunInput } from '../../helpers/check-runs';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -40,8 +42,8 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
   let connectorOrigin: EventOrigin;
   let connectorId: string;
 
-  const recordVerdicts = async (verdicts: Array<[string, CheckVerdictInput['verdict']]>) => {
-    await services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({
+  const recordVerdicts = async (verdicts: Array<[string, CheckRunInput['verdict']]>) => {
+    await recordCheckRuns(services.withOrigin(connectorOrigin), {
       connectorId,
       verdicts: verdicts.map(([supportingAssetId, verdict]) => ({
         supportingAssetId,
@@ -51,7 +53,6 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
         simulationId: null,
         openaevScenarioId: null,
         verdict,
-        source: 'trace',
         checkedAt: new Date(),
       })),
     });
