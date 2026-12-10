@@ -577,19 +577,19 @@ const writeScopeOverride = async (
 ): Promise<void> => {
   const postureType = scopeOverrideEventType(before, after);
   const holdsRow = after.strengthRung !== null || after.coverageBucket !== null;
-  const type: AssessmentEventType | null = postureType
-    ?? (holdsRow && before && !sameComment(before.comment, after.comment) ? 'comment_changed' : null);
   // A write that moves neither dimension nor the comment must not touch the row: the upsert would
-  // bump `updated_at` and fire the data-changed trigger for a state nobody changed.
-  if (postureType === null && sameComment(before?.comment, after.comment)) {
+  // bump `updated_at` and fire the data-changed trigger for a state nobody changed. A comment alone
+  // holds no row.
+  if (postureType === null && (!holdsRow || sameComment(before?.comment, after.comment))) {
     return;
   }
-  if (after.strengthRung === null && after.coverageBucket === null) {
+  const type: AssessmentEventType = postureType ?? 'comment_changed';
+  if (!holdsRow) {
     await repo.deleteScopeOverride(key);
   } else {
     await repo.upsertScopeOverrideValues(key, after);
   }
-  if (userId === null || type === null) {
+  if (userId === null) {
     return;
   }
   await repo.insertAssessmentEvent({
@@ -710,17 +710,16 @@ export const controlCapabilityService = defineService(
       ];
       // Decided once per save: each writer only sees the row the other one just updated.
       if (!journaled.some(Boolean) && before && !sameComment(before.comment, reason)) {
-        const held = await atomicRepo.lockAssessmentForUpdate(key);
         await atomicRepo.insertAssessmentEvent({
           id: uuidv7(),
           ...key,
           userId,
           connector: null,
           type: 'comment_changed',
-          oldStrength: held?.strengthRung ?? null,
-          newStrength: held?.strengthRung ?? null,
-          oldCoverage: held?.coverageBucket ?? null,
-          newCoverage: held?.coverageBucket ?? null,
+          oldStrength: before.strengthRung,
+          newStrength: before.strengthRung,
+          oldCoverage: before.coverageBucket,
+          newCoverage: before.coverageBucket,
           comment: reason,
           createdAt: new Date(),
         });

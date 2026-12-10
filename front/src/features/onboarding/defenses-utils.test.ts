@@ -64,36 +64,51 @@ describe('groupCapabilitiesByDomain', () => {
 
 describe('planRowPick', () => {
   const none = { strengthRung: null, coverageBucket: null };
+  const held = { strengthRung: 'L1' as const, coverageBucket: 'L2' as const, strengthMode: 'manual' as const, coverageMode: 'manual' as const };
 
   it('keeps the first pick on an unassessed capability as a draft, since a first declaration names both axes', () => {
-    expect(planRowPick(false, none, { axis: 'strength', rung: 'L2' })).toEqual({
+    expect(planRowPick(null, none, { axis: 'strength', rung: 'L2' })).toEqual({
       kind: 'draft',
       draft: { strengthRung: 'L2', coverageBucket: null },
     });
   });
 
   it('saves both axes once the second one is picked', () => {
-    expect(planRowPick(false, { strengthRung: 'L2', coverageBucket: null }, { axis: 'coverage', bucket: 'L3' })).toEqual({
+    expect(planRowPick(null, { strengthRung: 'L2', coverageBucket: null }, { axis: 'coverage', bucket: 'L3' })).toEqual({
       kind: 'save',
       declaration: { strengthRung: 'L2', coverageBucket: 'L3' },
     });
   });
 
   it('lets the reader change their mind on the drafted axis', () => {
-    expect(planRowPick(false, { strengthRung: 'L2', coverageBucket: null }, { axis: 'strength', rung: 'L1' })).toEqual({
+    expect(planRowPick(null, { strengthRung: 'L2', coverageBucket: null }, { axis: 'strength', rung: 'L1' })).toEqual({
       kind: 'draft',
       draft: { strengthRung: 'L1', coverageBucket: null },
     });
   });
 
   it('saves a pick on its own once the capability is assessed, the other axis left as it stands', () => {
-    expect(planRowPick(true, none, { axis: 'coverage', bucket: 'L1' })).toEqual({
+    expect(planRowPick(held, none, { axis: 'coverage', bucket: 'L1' })).toEqual({
       kind: 'save',
       declaration: { strengthRung: null, coverageBucket: 'L1' },
     });
-    expect(planRowPick(true, none, { axis: 'strength', rung: 'L0' })).toEqual({
+    expect(planRowPick(held, none, { axis: 'strength', rung: 'L0' })).toEqual({
       kind: 'save',
       declaration: { strengthRung: 'L0', coverageBucket: null },
+    });
+  });
+
+  it('saves nothing for a pick on the level the capability already holds', () => {
+    expect(planRowPick(held, none, { axis: 'strength', rung: 'L1' })).toEqual({ kind: 'none' });
+    expect(planRowPick(held, none, { axis: 'coverage', bucket: 'L2' })).toEqual({ kind: 'none' });
+  });
+
+  it('declares a derived axis at the level it already shows, taking it over', () => {
+    const derived = { ...held, strengthMode: 'auto' as const };
+
+    expect(planRowPick(derived, none, { axis: 'strength', rung: 'L1' })).toEqual({
+      kind: 'save',
+      declaration: { strengthRung: 'L1', coverageBucket: null },
     });
   });
 });

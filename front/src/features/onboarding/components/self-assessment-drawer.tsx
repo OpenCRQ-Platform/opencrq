@@ -81,12 +81,16 @@ const CapabilityRow: FunctionComponent<{ capability: Capabilities[number] }> = (
   const waitingForOtherAxis = assessment === null && (draft.strengthRung !== null) !== (draft.coverageBucket !== null);
 
   const pick = (choice: AxisPick) => {
-    const plan = planRowPick(assessment !== null, draft, choice);
+    const plan = planRowPick(assessment, draft, choice);
     if (plan.kind === 'draft') {
       setDraft(plan.draft);
       return;
     }
-    upsertAssessment.mutate({ capabilityId: capability.id, ...plan.declaration, reattach: [], comment: null });
+    if (plan.kind === 'none') {
+      return;
+    }
+    // The save rewrites the stored comment with the one it sends.
+    upsertAssessment.mutate({ capabilityId: capability.id, ...plan.declaration, reattach: [], comment: assessment?.comment ?? null });
   };
 
   return (
