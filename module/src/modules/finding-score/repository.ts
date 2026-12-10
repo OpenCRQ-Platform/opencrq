@@ -21,7 +21,7 @@ import { assetReadable } from '../supporting-assets/asset-readable';
 import { DEFAULT_EVIDENCE_STATE } from '../supporting-assets/constants';
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
-import { findingAsset, findingAssetJoin } from '../supporting-assets/finding-asset';
+import { findingAsset } from '../supporting-assets/finding-asset';
 import { latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
 import {
@@ -487,49 +487,54 @@ const assetPlatforms = ({ views }: Pick<RepositoryContext, 'views'>) => sql<Arra
  * The recompute subscribes to every table its statements touch, so a column joined in here for a
  * surface buys a full-estate recompute on every change of the table it came from.
  */
-const scoringColumns = (views: RepositoryContext['views']) => ({
-  evidenceId: views.assetEvidence.id,
-  supportingAssetId: views.assetEvidence.supportingAssetId,
-  assetExposure: findingAsset().exposure,
-  assetCriticality: findingAsset().criticality,
-  assetCategoryId: findingAsset().categoryId,
-  assetSubcategoryId: findingAsset().subcategoryId,
-  evaluatedAt: views.assetEvidence.evaluatedAt,
-  evidenceCreatedAt: views.assetEvidence.createdAt,
-  cveRowId: views.cve.id,
-  cveId: views.cve.cveId,
-  cvssVector: views.cve.cvssVector,
-  cvssV2UserInteractionRequired: views.cve.cvssV2UserInteractionRequired,
-  epss: views.cve.epss,
-  kevUpdatedAt: views.cve.kevUpdatedAt,
-  currentState: views.assetEvidence.currentState,
-  currentStateSince: views.assetEvidence.currentStateSince,
-});
+const scoringColumns = (views: RepositoryContext['views']) => {
+  const { asset } = findingAsset(views);
+  return {
+    evidenceId: views.assetEvidence.id,
+    supportingAssetId: views.assetEvidence.supportingAssetId,
+    assetExposure: asset.exposure,
+    assetCriticality: asset.criticality,
+    assetCategoryId: asset.categoryId,
+    assetSubcategoryId: asset.subcategoryId,
+    evaluatedAt: views.assetEvidence.evaluatedAt,
+    evidenceCreatedAt: views.assetEvidence.createdAt,
+    cveRowId: views.cve.id,
+    cveId: views.cve.cveId,
+    cvssVector: views.cve.cvssVector,
+    cvssV2UserInteractionRequired: views.cve.cvssV2UserInteractionRequired,
+    epss: views.cve.epss,
+    kevUpdatedAt: views.cve.kevUpdatedAt,
+    currentState: views.assetEvidence.currentState,
+    currentStateSince: views.assetEvidence.currentStateSince,
+  };
+};
 
 const findScoringInputsQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) =>
   db
     .select(scoringColumns(views))
     .from(views.assetEvidence)
-    .innerJoin(...findingAssetJoin(views))
+    .innerJoin(...findingAsset(views).join)
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
     .$dynamic();
 
-const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) =>
-  db
+const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) => {
+  const { asset, join } = findingAsset(views);
+  return db
     .select({
       ...scoringColumns(views),
-      assetName: findingAsset().name,
-      assetDerivedName: findingAsset().derivedName,
-      assetLastSeenAt: findingAsset().lastSeenAt,
+      assetName: asset.name,
+      assetDerivedName: asset.derivedName,
+      assetLastSeenAt: asset.lastSeenAt,
       assetOwnerName: views.users.name,
       sources: reportingSources({ views }),
       cveTitle: views.cve.cveTitle,
     })
     .from(views.assetEvidence)
-    .innerJoin(...findingAssetJoin(views))
-    .leftJoin(views.users, eq(findingAsset().ownerId, views.users.id))
+    .innerJoin(...join)
+    .leftJoin(views.users, eq(asset.ownerId, views.users.id))
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
     .$dynamic();
+};
 
 /**
  * Reads over other modules' views: the finding score owns no table, and every row it scores lives
@@ -561,12 +566,13 @@ export const findingScoreRepository = defineRepository({
   /** Read as a set rather than folded out of the rows, which would mean holding every row. */
   findScoringKeysInScope: async ({ db, views }, scope: EvidenceScope = {}) => {
     const where = evidenceScopeWhere(views, scope);
+    const { asset, join } = findingAsset(views);
     const [cveRows, categoryRows] = await Promise.all([
       db.selectDistinct({ id: views.assetEvidence.cveId }).from(views.assetEvidence).where(where),
       db
-        .selectDistinct({ categoryId: findingAsset().categoryId })
+        .selectDistinct({ categoryId: asset.categoryId })
         .from(views.assetEvidence)
-        .innerJoin(...findingAssetJoin(views))
+        .innerJoin(...join)
         .where(where),
     ]);
     return {
@@ -1390,6 +1396,7 @@ export const findingScoreRepository = defineRepository({
     if (evidenceIds.length === 0) {
       return [];
     }
+    const { asset, join } = findingAsset(views);
     return db
       .select({
         evidenceId: views.assetEvidence.id,
@@ -1401,12 +1408,12 @@ export const findingScoreRepository = defineRepository({
         epss: views.cve.epss,
         kevUpdatedAt: views.cve.kevUpdatedAt,
         threat: views.findingScores.threat,
-        assetExposure: findingAsset().exposure,
+        assetExposure: asset.exposure,
       })
       .from(views.assetEvidence)
       .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .innerJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .innerJoin(...findingAssetJoin(views))
+      .innerJoin(...join)
       .where(inArray(views.assetEvidence.id, evidenceIds));
   },
 
@@ -1462,14 +1469,15 @@ export const findingScoreRepository = defineRepository({
     params: ListedFindingsFilter & { limit: number, offset: number, sortBy: FindingSortKey, sortDesc: boolean },
   ) => {
     const state = views.assetEvidence.currentState;
+    const { asset, join } = findingAsset(views);
     // `name` sorts on whichever column carries it, either being null for half the rows.
     const sortColumns = {
       score: views.findingScores.score,
       name: sql`coalesce(${views.cve.cveId}, ${views.mitreTechniques.externalId}, ${views.assetEvidence.misconfigurationKind})`,
       kind: sql`coalesce(${views.assetEvidence.expectationType}, ${views.assetEvidence.misconfigurationKind})`,
       currentState: state,
-      assetName: findingAsset().displayName,
-      assetCategoryId: findingAsset().categoryId,
+      assetName: asset.displayName,
+      assetCategoryId: asset.categoryId,
       lastEvaluatedAt: views.assetEvidence.evaluatedAt,
       firstSeenAt: views.assetEvidence.createdAt,
     };
@@ -1479,7 +1487,7 @@ export const findingScoreRepository = defineRepository({
     // whichever direction was asked.
     const ordering: Array<SQL> = [
       ...(params.sortBy === 'assetName'
-        ? orderByFolded(findingAsset().displayNameFolded, findingAsset().displayName, params.sortDesc)
+        ? orderByFolded(asset.displayNameFolded, asset.displayName, params.sortDesc)
         : [params.sortDesc ? sql`${sortColumn} desc nulls last` : sql`${sortColumn} asc nulls last`]),
       asc(views.assetEvidence.id),
     ];
@@ -1494,7 +1502,7 @@ export const findingScoreRepository = defineRepository({
         .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
         .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.assetEvidence.mitreTechniqueId))
       : params.sortBy === 'assetName' || params.sortBy === 'assetCategoryId'
-        ? narrowed.innerJoin(...findingAssetJoin(views, { sortsOnAsset: true }))
+        ? narrowed.innerJoin(...findingAsset(views, { sortsOnAsset: true }).join)
         : narrowed;
     const listed = listedFindingsWhere({ db, views }, params);
     const pageIds = params.sortBy === 'score' && params.sortDesc
@@ -1530,12 +1538,12 @@ export const findingScoreRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
-        assetName: findingAsset().name,
-        assetDerivedName: findingAsset().derivedName,
-        assetCategoryId: findingAsset().categoryId,
-        assetCriticality: findingAsset().criticality,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
+        assetCategoryId: asset.categoryId,
+        assetCriticality: asset.criticality,
         assetPlatforms: assetPlatforms({ views }),
-        assetExposure: findingAsset().exposure,
+        assetExposure: asset.exposure,
         sources: reportingSources({ views }),
         // Counted rather than read off `sources`, which names live connectors only: a source whose
         // connector was deleted leaves that array empty while the finding is still reported.
@@ -1549,7 +1557,7 @@ export const findingScoreRepository = defineRepository({
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .innerJoin(...findingAssetJoin(views))
+      .innerJoin(...join)
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.assetEvidence.mitreTechniqueId))
       .leftJoinLateral(latest, LATERAL_ON)
@@ -1579,19 +1587,20 @@ export const findingScoreRepository = defineRepository({
     if (evidenceIds.length === 0) {
       return [];
     }
+    const { asset, join } = findingAsset(views);
     return db
       .select({
         evidenceId: views.findingScores.assetEvidenceId,
         score: views.findingScores.score,
         band: views.findingScores.band,
-        assetCategoryId: findingAsset().categoryId,
+        assetCategoryId: asset.categoryId,
         sources: reportingSources({ views }),
         lastEvaluatedAt: views.assetEvidence.evaluatedAt,
         firstSeenAt: views.assetEvidence.createdAt,
       })
       .from(views.findingScores)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.findingScores.assetEvidenceId))
-      .innerJoin(...findingAssetJoin(views))
+      .innerJoin(...join)
       .where(inUuids(views.findingScores.assetEvidenceId, evidenceIds));
   },
 
@@ -2051,20 +2060,23 @@ export const findingScoreRepository = defineRepository({
   },
 
   /** The CVE's members by the two asset properties its techniques depend on, so the resolution runs per pair, not per finding. */
-  findUniqueCveFindingMemberKinds: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }) => db
-    .select({
-      exposure: findingAsset().exposure,
-      categoryId: findingAsset().categoryId,
-      assetCount: countDistinct(views.assetEvidence.supportingAssetId),
-    })
-    .from(views.assetEvidence)
-    .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-    .innerJoin(...findingAssetJoin(views))
-    .where(and(
-      uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
-      findingsOfVulnerability({ db, views }, { kind: 'cve', cveId: params.cveId }),
-    ))
-    .groupBy(findingAsset().exposure, findingAsset().categoryId),
+  findUniqueCveFindingMemberKinds: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }) => {
+    const { asset, join } = findingAsset(views);
+    return db
+      .select({
+        exposure: asset.exposure,
+        categoryId: asset.categoryId,
+        assetCount: countDistinct(views.assetEvidence.supportingAssetId),
+      })
+      .from(views.assetEvidence)
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(...join)
+      .where(and(
+        uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
+        findingsOfVulnerability({ db, views }, { kind: 'cve', cveId: params.cveId }),
+      ))
+      .groupBy(asset.exposure, asset.categoryId);
+  },
 
   /** Newest first, one line more than the page so its oldest event knows the line it moved from. */
   findUniqueFindingHistoryPage: async (
@@ -2238,17 +2250,18 @@ export const findingScoreRepository = defineRepository({
   ) => {
     const isOpen = eq(views.assetEvidence.currentState, 'applicable');
     const onEstate = findingsOnEstate({ db, views }, params.mappedToOrganizationId);
+    const { asset, join } = findingAsset(views);
     const [totals] = await db
       .select({
         open: count(),
         critical: sql<number>`count(*) filter (where ${eq(views.findingScores.band, 'critical')})`,
-        internetExposed: sql<number>`count(*) filter (where ${eq(findingAsset().exposure, 'internet_facing')})`,
+        internetExposed: sql<number>`count(*) filter (where ${eq(asset.exposure, 'internet_facing')})`,
         knownExploited: sql<number>`count(*) filter (where ${cisaListedSql(views.cve)})`,
         aged: sql<number>`count(*) filter (where ${lt(views.assetEvidence.createdAt, params.firstSeenBefore)})`,
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .innerJoin(...findingAssetJoin(views))
+      .innerJoin(...join)
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .where(and(isListedFinding(views), isOpen, onEstate));
 

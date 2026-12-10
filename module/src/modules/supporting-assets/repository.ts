@@ -21,7 +21,7 @@ import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
-import { findingAsset, findingAssetJoin } from './finding-asset';
+import { findingAsset } from './finding-asset';
 import { findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
@@ -1657,8 +1657,9 @@ export const supportingAssetsRepository = defineRepository({
       )),
   insertEvidenceHistory: ({ db }, values: typeof assetEvidenceHistory.$inferInsert) =>
     db.insert(assetEvidenceHistory).values([values]),
-  findEvidenceById: ({ db, views }, id: string) =>
-    db
+  findEvidenceById: ({ db, views }, id: string) => {
+    const { asset, join } = findingAsset(views);
+    return db
       .select({
         id: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
@@ -1681,17 +1682,18 @@ export const supportingAssetsRepository = defineRepository({
         updatedAt: views.assetEvidence.updatedAt,
         cveDescription: views.cve.cveDescription,
         userName: views.users.name,
-        assetName: findingAsset().name,
-        assetDerivedName: findingAsset().derivedName,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
       })
       .from(views.assetEvidence)
       .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
       .leftJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
       .leftJoin(views.users, eq(views.assetEvidence.userId, views.users.id))
-      .innerJoin(...findingAssetJoin(views))
+      .innerJoin(...join)
       .where(eq(views.assetEvidence.id, id))
       .limit(1)
-      .then((r) => r.at(0) ?? null),
+      .then((r) => r.at(0) ?? null);
+  },
   /** One row per reporting source, for the finding's Sources card and the list's icon stack. */
   findEvidenceSourcesByEvidenceIds: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
@@ -1999,10 +2001,11 @@ export const supportingAssetsRepository = defineRepository({
     params: { flaw: AffectedAssetsFlaw, limit: number, offset: number, sortBy: AffectedAssetSortKey, sortDesc: boolean },
   ) => {
     const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
+    const { asset, join } = findingAsset(views);
     const sortColumns: Record<AffectedAssetSortKey, PgColumn | SQL> = {
-      assetName: findingAsset().displayName,
-      assetCategoryId: findingAsset().categoryId,
-      assetCriticality: rankOf(findingAsset().criticality, ASSET_CRITICALITY_SEVERITY),
+      assetName: asset.displayName,
+      assetCategoryId: asset.categoryId,
+      assetCriticality: rankOf(asset.criticality, ASSET_CRITICALITY_SEVERITY),
       currentState: views.assetEvidence.currentState,
       stateChangedAt: views.assetEvidence.currentStateChangedAt,
       expectationType: views.assetEvidence.expectationType,
@@ -2014,7 +2017,7 @@ export const supportingAssetsRepository = defineRepository({
     // direction, so a backward walk of the index serves the descending order.
     const sortsOnStoredState = params.sortBy === 'currentState' || params.sortBy === 'stateChangedAt';
     const primaryOrder = params.sortBy === 'assetName'
-      ? orderByFolded(findingAsset().displayNameFolded, findingAsset().displayName, params.sortDesc)
+      ? orderByFolded(asset.displayNameFolded, asset.displayName, params.sortDesc)
       : [params.sortDesc ? sql`${sortColumn} desc nulls last` : sql`${sortColumn} asc nulls last`];
     const ordering: Array<SQL> = sortsOnStoredState
       ? [params.sortDesc ? sql`${sortColumn} desc` : sql`${sortColumn} asc`, params.sortDesc ? desc(views.assetEvidence.id) : asc(views.assetEvidence.id)]
@@ -2025,7 +2028,7 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.assetEvidence)
       .$dynamic();
     const sortsOnAsset = params.sortBy === 'assetName' || params.sortBy === 'assetCategoryId' || params.sortBy === 'assetCriticality';
-    const page = (sortsOnAsset ? narrowed.innerJoin(...findingAssetJoin(views, { sortsOnAsset })) : narrowed)
+    const page = (sortsOnAsset ? narrowed.innerJoin(...findingAsset(views, { sortsOnAsset }).join) : narrowed)
       .where(affectedAssetsOfFlaw({ db, views }, params.flaw))
       .orderBy(...ordering)
       .limit(params.limit)
@@ -2036,10 +2039,10 @@ export const supportingAssetsRepository = defineRepository({
       .select({
         evidenceId: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
-        assetName: findingAsset().name,
-        assetDerivedName: findingAsset().derivedName,
-        assetCategoryId: findingAsset().categoryId,
-        assetCriticality: findingAsset().criticality,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
+        assetCategoryId: asset.categoryId,
+        assetCriticality: asset.criticality,
         expectationType: views.assetEvidence.expectationType,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         currentState: views.assetEvidence.currentState,
@@ -2050,7 +2053,7 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(page)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, page.assetEvidenceId))
-      .innerJoin(...findingAssetJoin(views))
+      .innerJoin(...join)
       .leftJoinLateral(latest, LATERAL_ON)
       .orderBy(...ordering);
   },

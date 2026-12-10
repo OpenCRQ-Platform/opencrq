@@ -11,7 +11,7 @@ import { cisaListedSql } from '../cve/cisa-listing';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { familyRunsQuery } from '../crq-indicators/family-runs';
 import { latestRunOf } from '../crq-indicators/latest-run';
-import { findingAsset, findingAssetJoin } from '../supporting-assets/finding-asset';
+import { findingAsset } from '../supporting-assets/finding-asset';
 import { orderByFolded } from '../../db/fold-text';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
@@ -47,14 +47,15 @@ const dedupedFindings = ({ db, views }: ReadContext, organizationId?: string) =>
   // character set is spelled out to keep a tab- or newline-padded id grouping with its clean form.
   const cveKey = sql<string>`upper(btrim(${views.cve.cveId}, E' \\t\\n\\r\\f\\v'))`;
   const recency = sql`greatest(${views.assetEvidence.currentStateChangedAt}, ${views.assetEvidence.createdAt})`;
+  const { asset, join } = findingAsset(views);
 
   // bounded-by: a dedupe its callers read whole as their FROM, never joined on its key
   return db
     .selectDistinctOn([views.assetEvidence.supportingAssetId, cveKey], {
       evidenceId: views.assetEvidence.id,
       supportingAssetId: views.assetEvidence.supportingAssetId,
-      assetName: findingAsset().name,
-      assetDerivedName: findingAsset().derivedName,
+      assetName: asset.name,
+      assetDerivedName: asset.derivedName,
       cveId: views.cve.cveId,
       cveKey: cveKey.as('cve_key'),
       cvss: ratedOrNull(views.cve.cvss).as('cvss'),
@@ -64,7 +65,7 @@ const dedupedFindings = ({ db, views }: ReadContext, organizationId?: string) =>
     })
     .from(views.assetEvidence)
     .innerJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
-    .innerJoin(...findingAssetJoin(views))
+    .innerJoin(...join)
     .where(inScope)
     .orderBy(views.assetEvidence.supportingAssetId, cveKey, desc(recency), desc(views.assetEvidence.id))
     .as('deduped_findings');

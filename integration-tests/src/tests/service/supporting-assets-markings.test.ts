@@ -1,5 +1,5 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
-import { assetEvidence, supportingAssets, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, cve, findingScores, supportingAssets, TECHNIQUE_T1003 } from '@app/module';
 import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -87,6 +87,7 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
   let adminOrigin: EventOrigin;
   let connectorOrigin: EventOrigin;
   let findings: { open: string, red: string };
+  let cveFindings: { open: string, red: string };
 
   const visibleFindings = async (origin: EventOrigin) => {
     const scoped = services.withOrigin(origin);
@@ -94,34 +95,48 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
     return { open: await read(findings.open), red: await read(findings.red) };
   };
 
-  /** The reads that join a finding's asset, each as a list of the finding keys it returns or counts. */
+  /** The reads that join or filter on a finding's asset, each as the asset keys of the findings it returns or counts. */
   const findingsThroughReads = async (origin: EventOrigin) => {
     const scoped = services.withOrigin(origin);
-    const keyOf = new Map([[findings.open, 'open'], [findings.red, 'red']]);
-    const keys = (ids: Array<string>) => ids.map((id) => keyOf.get(id)).sort();
-    const list = await scoped.findingScore.listScoredFindings({
-      page: 1, limit: 50, state: null, source: null, mappedToOrganizationId: null, sortBy: 'assetName', sortDesc: false,
-    });
+    const keyOf = new Map([[findings.open, 'open'], [findings.red, 'red'], [cveFindings.open, 'open'], [cveFindings.red, 'red']]);
+    const keys = (ids: Array<string>) => ids.map((id) => keyOf.get(id));
+    const listParams = { page: 1, limit: 50, state: null, source: null, mappedToOrganizationId: null } as const;
+    const byAsset = await scoped.findingScore.listScoredFindings({ ...listParams, sortBy: 'assetName', sortDesc: false });
+    const byScore = await scoped.findingScore.listScoredFindings({ ...listParams, sortBy: 'score', sortDesc: true });
     const affected = await scoped.supportingAssets.listAffectedAssets({
       flaw: { mitreTechniqueId: TECHNIQUE_T1003 }, page: 1, limit: 50, sortBy: 'assetName', sortDesc: false,
     });
     const [top] = await scoped.findingScore.getTopVulnerabilities(null, 5);
+    const bySource = await scoped.findingScore.getFindingCountsBySource(null);
     return {
-      list: keys(list.items.map((item) => item.evidenceId)),
-      affected: keys(affected.items.map((item) => item.evidenceId)),
+      listByAsset: keys(byAsset.items.map((item) => item.evidenceId)).sort(),
+      listByScore: keys(byScore.items.map((item) => item.evidenceId)),
+      listTotal: byScore.total,
+      countsBySource: bySource.reduce((sum, row) => sum + row.findingCount, 0),
+      affected: keys(affected.items.map((item) => item.evidenceId)).sort(),
       affectedTotal: affected.total,
       topVulnerabilityAssets: top?.impactedAssetCount ?? 0,
       openFindings: (await scoped.findingScore.getOpenFindingFigures(null)).open,
+      dashboardActiveCves: (await scoped.dashboard.getFindingsOverview()).summary.activeCount,
     };
   };
 
-  const throughReads = (visible: Array<'open' | 'red'>) => ({
-    list: visible,
-    affected: visible,
-    affectedTotal: visible.length,
-    topVulnerabilityAssets: visible.length,
-    openFindings: visible.length,
-  });
+  /** Each asset holds a scored CVE finding (the red one scored higher) and an unscored technique finding. */
+  const throughReads = (visible: Array<'open' | 'red'>) => {
+    const seen = (keys: Array<'open' | 'red'>) => keys.filter((key) => visible.includes(key));
+    return {
+      listByAsset: visible.flatMap((key) => [key, key]),
+      // The scored findings by score, then the unscored ones by id, which follows their creation.
+      listByScore: [...seen(['red', 'open']), ...seen(['open', 'red'])],
+      listTotal: 2 * visible.length,
+      countsBySource: 2 * visible.length,
+      affected: visible,
+      affectedTotal: visible.length,
+      topVulnerabilityAssets: visible.length,
+      openFindings: 2 * visible.length,
+      dashboardActiveCves: visible.length,
+    };
+  };
 
   const clearedFor = async (definition: string): Promise<EventOrigin> => {
     const { userId, origin } = await createTenantUser(services, db, adminOrigin);
@@ -155,12 +170,20 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
       properties: { family: 'machine', hostname: `${sourceAssetId}.corp.example` },
     });
     const assetIds = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([asset('open', []), asset('red', [TLP_RED])]);
+    const cveId = uuidv7();
+    await db.insert(cve).values({ id: cveId, tenantId, cveId: 'CVE-2024-3094' });
     findings = { open: uuidv7(), red: uuidv7() };
+    cveFindings = { open: uuidv7(), red: uuidv7() };
     for (const key of ['open', 'red'] as const) {
       await db.insert(assetEvidence).values({
         id: findings[key], supportingAssetId: assetIds.get(key)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(),
       });
+      await db.insert(assetEvidence).values({ id: cveFindings[key], supportingAssetId: assetIds.get(key)!, tenantId, cveId, evaluatedAt: new Date() });
     }
+    await db.insert(findingScores).values([
+      { assetEvidenceId: cveFindings.open, tenantId, score: 6, band: 'medium' },
+      { assetEvidenceId: cveFindings.red, tenantId, score: 9, band: 'critical' },
+    ]);
   });
 
   it('should show both findings to a member cleared for the asset marking', async () => {
