@@ -4,7 +4,7 @@ import type { financialProfileEvents, financialProfiles } from './schema';
 import type { FinancialProfileAnswerField } from './validation';
 import { decodeJournalValue, encodeJournalValue } from '../../db/journal-value';
 import { defineService } from '../../registry';
-import { originUserId, requireTenantId } from '../../security';
+import { originActor, requireTenantId } from '../../security';
 import { deriveRevenueBand, SCOPE_EVENTS_LIMIT } from '../organizations/constants';
 import { organizationsService, RiskScopeNotFoundError } from '../organizations';
 import { financialProfilesRepository } from './repository';
@@ -42,6 +42,8 @@ export interface FinancialProfileEvent {
   readonly after: JournalValue,
   readonly createdAt: Date,
   readonly userName: string | null,
+  readonly serviceAccountId: string | null,
+  readonly serviceAccountName: string | null,
 }
 
 type StoredAnswers = Partial<Record<FinancialProfileAnswerField, string | number | boolean | null>>;
@@ -50,7 +52,7 @@ type StoredAnswers = Partial<Record<FinancialProfileAnswerField, string | number
 const answerEvents = (
   stored: StoredAnswers | undefined,
   answers: FinancialProfileAnswers,
-  scope: { tenantId: string, organizationId: string, userId: string | null },
+  scope: { tenantId: string, organizationId: string, userId: string | null, serviceAccountId: string | null },
 ): Array<typeof financialProfileEvents.$inferInsert> => FINANCIAL_PROFILE_ANSWER_FIELDS.flatMap((field) => {
   const before = encodeJournalValue(stored?.[field] ?? null);
   const sent = answers[field];
@@ -78,6 +80,8 @@ export const financialProfilesService = defineService(
       after: decodeJournalValue(row.newValue),
       createdAt: row.createdAt,
       userName: row.userName,
+      serviceAccountId: row.serviceAccountId,
+      serviceAccountName: row.serviceAccountName,
     })),
 
   /**
@@ -88,7 +92,7 @@ export const financialProfilesService = defineService(
    */
   saveFinancialProfile: async ({ atomic, eventOrigin }, organizationId: string, rawAnswers: FinancialProfileAnswers) => {
     const tenantId = requireTenantId(eventOrigin);
-    const userId = originUserId(eventOrigin) ?? null;
+    const { userId, serviceAccountId } = originActor(eventOrigin);
     const answers = normalizeGatedAnswers(rawAnswers);
 
     await atomic(async ({ repo: atomicRepo, deps }) => {
@@ -96,7 +100,7 @@ export const financialProfilesService = defineService(
         throw new RiskScopeNotFoundError();
       }
       const existing = await atomicRepo.findFinancialProfileByOrganizationId(organizationId);
-      await atomicRepo.insertFinancialProfileEvents(answerEvents(existing, answers, { tenantId, organizationId, userId }));
+      await atomicRepo.insertFinancialProfileEvents(answerEvents(existing, answers, { tenantId, organizationId, userId, serviceAccountId }));
       await atomicRepo.upsertFinancialProfile({
         id: existing?.id ?? uuidv7(),
         tenantId,

@@ -63,9 +63,12 @@ export const financialProfilesRepository = defineRepository({
       newValue: views.financialProfileEvents.newValue,
       createdAt: views.financialProfileEvents.createdAt,
       userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
+      serviceAccountId: views.financialProfileEvents.serviceAccountId,
+      serviceAccountName: views.serviceAccounts.name,
     })
     .from(views.financialProfileEvents)
     .leftJoin(views.users, eq(views.users.id, views.financialProfileEvents.userId))
+    .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, views.financialProfileEvents.serviceAccountId))
     .where(eq(views.financialProfileEvents.organizationId, organizationId))
     .orderBy(desc(views.financialProfileEvents.createdAt), desc(views.financialProfileEvents.id))
     .limit(limit),

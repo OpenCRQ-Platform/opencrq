@@ -6,11 +6,15 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../components/ui/data-table-types';
+import type { ServiceAccountActorRef } from '../../utils/actor-utils';
 import type { DeclaredEstateMove, DeclaredEstateState } from '../declared-estate/declared-estate-utils';
 import type { ScopeEventSource, ScopeEventType } from './scope-events-utils';
 import { AuditLogTable, DisplayDrawer } from '../../components/shared';
+import { ActorName } from '../../components/shared/actor-name';
+import { SECURITY_ENTRY_ICONS } from '../../components/shared/security-scope-utils';
 import { AssetName } from '../../components/shared/asset-name';
 import { useTRPC } from '../../lib';
+import { resolveActor } from '../../utils/actor-utils';
 import { formatDateTime } from '../../utils/date-utils';
 import { declaredEstateAnswerLabel, declaredEstateExposureLabel, declaredEstateKindLabel } from '../declared-estate/declared-estate-labels';
 import { answerShapeOf, eventMovesOf, eventTypeOf } from '../declared-estate/declared-estate-utils';
@@ -39,8 +43,12 @@ interface ScopeEventRow {
   counts: Array<string>,
   createdAt: Date | string,
   userName: string | null,
+  serviceAccount: ServiceAccountActorRef | null,
   mapping: { addedCount: number, removedCount: number } | null,
 }
+
+const serviceAccountOf = (event: { serviceAccountId: string | null, serviceAccountName: string | null }): ServiceAccountActorRef | null =>
+  (event.serviceAccountId === null ? null : { id: event.serviceAccountId, name: event.serviceAccountName });
 
 const declaredEstateMove = (move: DeclaredEstateMove, before: DeclaredEstateState, after: DeclaredEstateState): ScopeEventMove => (move === 'count'
   ? { label: t`Count`, from: declaredEstateAnswerLabel(answerShapeOf(before.bounds)), to: declaredEstateAnswerLabel(answerShapeOf(after.bounds)) }
@@ -76,6 +84,7 @@ const useScopeEventRows = (organizationId: string): { rows: Array<ScopeEventRow>
       counts: [],
       createdAt: event.createdAt,
       userName: event.userName,
+      serviceAccount: serviceAccountOf(event),
       mapping: null,
     })),
     (financialProfile.data ?? []).map((event) => ({
@@ -87,6 +96,7 @@ const useScopeEventRows = (organizationId: string): { rows: Array<ScopeEventRow>
       counts: [],
       createdAt: event.createdAt,
       userName: event.userName,
+      serviceAccount: serviceAccountOf(event),
       mapping: null,
     })),
     (identity.data ?? []).map((event) => ({
@@ -98,6 +108,7 @@ const useScopeEventRows = (organizationId: string): { rows: Array<ScopeEventRow>
       counts: [],
       createdAt: event.createdAt,
       userName: event.userName,
+      serviceAccount: serviceAccountOf(event),
       mapping: null,
     })),
     (assets.data ?? []).map((event) => ({
@@ -109,6 +120,7 @@ const useScopeEventRows = (organizationId: string): { rows: Array<ScopeEventRow>
       counts: mappingCounts(event.addedCount, event.removedCount),
       createdAt: event.createdAt,
       userName: event.userName,
+      serviceAccount: serviceAccountOf(event),
       mapping: { addedCount: event.addedCount, removedCount: event.removedCount },
     })),
   );
@@ -126,9 +138,23 @@ const EventIcon: FunctionComponent<{ type: ScopeEventType }> = ({ type }) => {
   );
 };
 
-const EventAuthor: FunctionComponent<{ userName: string | null }> = ({ userName }) => (userName === null
-  ? <Text as="span" variant="content-compact" className="text-default-secondary">{t`Unknown user`}</Text>
-  : <Avatar name={userName} showName />);
+const EventAuthor: FunctionComponent<{ event: ScopeEventRow }> = ({ event }) => {
+  const actor = resolveActor(event.userName, event.serviceAccount);
+  if (actor === null) {
+    return <Text as="span" variant="content-compact" className="text-default-secondary">{t`Unknown user`}</Text>;
+  }
+  if (actor.kind === 'user') {
+    return <Avatar name={actor.label} showName />;
+  }
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-elevation-default" aria-hidden>
+        <Icon name={SECURITY_ENTRY_ICONS['service-accounts']} size={16} />
+      </span>
+      <Text as="span" variant="content-base-bold" className="min-w-0 truncate text-default-primary"><ActorName actor={actor} showIcon={false} /></Text>
+    </span>
+  );
+};
 
 const SourceChip: FunctionComponent<{ source: ScopeEventSource }> = ({ source }) => <Chip severity="info" label={scopeEventSourceLabel(source)} />;
 
@@ -190,7 +216,7 @@ const EventDetail: FunctionComponent<{ event: ScopeEventRow }> = ({ event }) => 
   <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
       <span className="flex items-center gap-2">
-        <EventAuthor userName={event.userName} />
+        <EventAuthor event={event} />
         <SourceChip source={event.source} />
       </span>
       <Text variant="content-compact" className="text-default-secondary">{formatDateTime(event.createdAt)}</Text>
@@ -214,7 +240,7 @@ export const ScopeEvents: FunctionComponent<{ organizationId: string }> = ({ org
             <EventIcon type={event.type} />
             <div className="flex min-w-0 grow flex-col gap-2">
               <div className="flex min-h-7 flex-wrap items-center gap-2">
-                <EventAuthor userName={event.userName} />
+                <EventAuthor event={event} />
                 <p className="font-semibold">{event.title}</p>
                 <SourceChip source={event.source} />
               </div>
