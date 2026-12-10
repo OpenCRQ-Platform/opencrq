@@ -1,5 +1,5 @@
 {
-  "id": "4dd9b08d-dc5d-4f07-83fa-e322a85f6ce2",
+  "id": "573eeaf5-c577-4f2b-9a65-65bb2fc2a868",
   "prevId": "8386423f-7f89-4331-9c13-aa68b5e0dd91",
   "version": "7",
   "dialect": "postgresql",
@@ -7052,6 +7052,32 @@
           "primaryKey": false,
           "notNull": false
         },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'connector'"
+        },
+        "pushed_source": {
+          "name": "pushed_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reads_version": {
+          "name": "reads_version",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "scope": {
           "name": "scope",
           "type": "text",
@@ -7211,7 +7237,16 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "asset_evidence_sources_origin_ck": {
+          "name": "asset_evidence_sources_origin_ck",
+          "value": "\"asset_evidence_sources\".\"origin\" IN ('connector', 'xtm_one')"
+        },
+        "asset_evidence_sources_pushed_ck": {
+          "name": "asset_evidence_sources_pushed_ck",
+          "value": "\"asset_evidence_sources\".\"origin\" = 'connector' OR \"asset_evidence_sources\".\"connector_id\" IS NULL"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.asset_evidence_verdicts": {
@@ -20493,14 +20528,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "tests": {
-          "name": "tests",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_tests": {
-          "name": "held_tests",
+        "held": {
+          "name": "held",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
