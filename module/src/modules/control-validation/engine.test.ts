@@ -62,6 +62,7 @@ const row = (overrides: Partial<ValidationEvidenceRow> = {}): ValidationEvidence
   evaluatedAt: daysAgo(1),
   runVerdict: 'dismissed',
   runAt: daysAgo(1),
+  onHost: true,
   ...overrides,
 });
 
@@ -412,14 +413,62 @@ describe('control validation derivation', () => {
     });
   });
 
+  describe('tests', () => {
+    it('counts every host result as a test, held where it held, though the scenario vote is lost', () => {
+      const controls = derive({
+        rows: [
+          row({ supportingAssetId: 'asset-1', runVerdict: 'dismissed' }),
+          row({ supportingAssetId: 'asset-2', runVerdict: 'applicable' }),
+          row({ supportingAssetId: 'asset-3', runVerdict: 'applicable' }),
+        ],
+        edges: [edge(CAP_EDR, T1078)],
+      });
+
+      expect(controls[0].cells[0]).toMatchObject({ validatedVotes: 0, totalVotes: 1, tests: 3, heldTests: 1 });
+    });
+
+    it('lets a result off a host vote without counting it as a test', () => {
+      const controls = derive({
+        rows: [row({ supportingAssetId: 'asset-1' }), row({ supportingAssetId: 'web-app', onHost: false })],
+        edges: [edge(CAP_EDR, T1078)],
+      });
+
+      expect(controls[0].cells[0]).toMatchObject({ totalVotes: 1, tests: 1, heldTests: 1 });
+    });
+
+    it('counts a sub-technique test in one cell only', () => {
+      const controls = derive({
+        rows: [row({ mitreTechniqueId: T1078 }), row({ mitreTechniqueId: T1078_004, parentTechniqueId: T1078, runVerdict: 'applicable' })],
+        edges: [edge(CAP_EDR, T1078), edge(CAP_EDR, T1078_004)],
+      });
+
+      expect(controls[0].cells.map(({ techniqueId, tests, heldTests }) => ({ techniqueId, tests, heldTests }))).toEqual([
+        { techniqueId: T1078, tests: 1, heldTests: 1 },
+        { techniqueId: T1078_004, tests: 1, heldTests: 0 },
+      ]);
+    });
+
+    it('counts no test of a result past the validity window', () => {
+      const controls = derive(
+        {
+          rows: [row({ sourceScenarioId: 'scenario-1' }), row({ sourceScenarioId: 'scenario-2', evaluatedAt: daysAgo(90), runAt: daysAgo(90) })],
+          edges: [edge(CAP_EDR, T1078)],
+        },
+        { policy: { measuredValidityDays: 30 }, now: NOW },
+      );
+
+      expect(controls[0].cells[0]).toMatchObject({ tests: 1, heldTests: 1 });
+    });
+  });
+
   describe('folded results', () => {
     it('derives results folded across their assets as it derives their rows', () => {
       const rows = [
         row({ supportingAssetId: 'asset-1', evaluatedAt: daysAgo(3), runAt: daysAgo(3) }),
         row({ supportingAssetId: 'asset-2', runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: daysAgo(2) }),
       ];
-      const { supportingAssetId: _, ...shared } = rows[0];
-      const folded: FoldedValidationResults = { ...shared, runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: null };
+      const { supportingAssetId: _, onHost: __, ...shared } = rows[0];
+      const folded: FoldedValidationResults = { ...shared, runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: null, tests: 2, heldTests: 1 };
       const edges = [edge(CAP_EDR, T1078)];
 
       expect(derive({ rows: [folded], edges })).toEqual(derive({ rows, edges }));

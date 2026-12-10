@@ -22,7 +22,10 @@ import { controlProvenPostureHistory, controlTechniqueTestResults } from './sche
 
 const WRITE_CHUNK_SIZE = 1000;
 
-/** What the derivation reads of a technique result, apart from its verdict. */
+/** The population `N` counts and the results are read on: every host of the estate, however long unseen and whoever reports it. */
+const isHost = ({ views }: Pick<RepositoryContext, 'views'>): SQL => eq(views.supportingAssets.categoryId, 'host');
+
+/** What the derivation reads of a technique result, apart from its verdict. The read joins `views.supportingAssets`. */
 const validationEvidenceColumns = ({ views }: Pick<RepositoryContext, 'views'>) => ({
   supportingAssetId: views.assetEvidence.supportingAssetId,
   mitreTechniqueId: views.mitreTechniques.id,
@@ -32,6 +35,7 @@ const validationEvidenceColumns = ({ views }: Pick<RepositoryContext, 'views'>) 
   sourceScenarioId: views.assetEvidence.sourceScenarioId,
   sourceSimulationId: views.assetEvidence.sourceSimulationId,
   evaluatedAt: views.assetEvidence.evaluatedAt,
+  onHost: sql<boolean>`${isHost({ views })}`,
 });
 
 /** Which of an estate's technique results a read keeps; each list given keeps only the results it names. */
@@ -315,9 +319,6 @@ const lineFilter = (
   securityPlatformType === undefined ? undefined : eq(lines.securityPlatformType, securityPlatformType),
 );
 
-/** The population `N` counts and the results are read on: every host of the estate, however long unseen and whoever reports it. */
-const isHost = ({ views }: Pick<RepositoryContext, 'views'>): SQL => eq(views.supportingAssets.categoryId, 'host');
-
 /**
  * Every row the derivation reads lives in the supporting-assets, controls and mitre-attack modules.
  * The tables this module owns hold what it derived: the history of what it proved, and OpenAEV's
@@ -342,6 +343,7 @@ export const controlValidationRepository = defineRepository({
       .select({ ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+      .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
       .where(and(results, latestRun.spoken, measuredSince({ views }, narrowing.measuredSince)));
   },
 
@@ -358,7 +360,7 @@ export const controlValidationRepository = defineRepository({
     if (keepsNothing(narrowing)) {
       return [];
     }
-    const { where } = freshResults({ db, views }, estate, narrowing);
+    const { latestRun, where } = freshResults({ db, views }, estate, narrowing);
     const rows = await db
       .select({
         mitreTechniqueId: views.mitreTechniques.id,
@@ -369,9 +371,13 @@ export const controlValidationRepository = defineRepository({
         sourceSimulationId: views.assetEvidence.sourceSimulationId,
         runVerdict: verdictState(sql`bool_or(${views.assetEvidence.latestVerdictExposed})`),
         evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        tests: sql<number>`count(*) filter (where ${isHost({ views })})`.mapWith(Number),
+        // The rule `countTechniqueTests` counts held tests on.
+        heldTests: sql<number>`count(*) filter (where ${isHost({ views })} and ${latestRun.state} <> 'applicable')`.mapWith(Number),
       })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+      .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
       .where(where)
       .groupBy(
         views.mitreTechniques.id,
@@ -741,6 +747,7 @@ export const controlValidationRepository = defineRepository({
       .select({ ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+      .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
       .where(and(
         eq(views.assetEvidence.supportingAssetId, supportingAssetId),
         latestRun.spoken,
@@ -914,7 +921,8 @@ export const controlValidationRepository = defineRepository({
         at: history.changedAt,
         credited: history.credited,
         tested: history.tested,
-        held: history.held,
+        tests: history.tests,
+        heldTests: history.heldTests,
       })
       .from(history)
       .where(and(ofLevel, or(
@@ -936,7 +944,8 @@ export const controlValidationRepository = defineRepository({
         function: history.function,
         credited: history.credited,
         tested: history.tested,
-        held: history.held,
+        tests: history.tests,
+        heldTests: history.heldTests,
       })
       .from(history)
       .orderBy(history.capabilityId, history.organizationId, history.function, desc(history.changedAt), desc(history.id));
@@ -971,6 +980,7 @@ export const controlValidationRepository = defineRepository({
       .select({ id: views.assetEvidence.id, ...validationEvidenceColumns({ views }) })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+      .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
       .where(and(
         isNotNull(views.assetEvidence.mitreTechniqueId),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),

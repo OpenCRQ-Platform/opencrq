@@ -4,17 +4,18 @@ import type { EvidenceState } from '../supporting-assets/schema';
 import type { ControlValidation, ValidationEvidenceRow } from './engine';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { isScoredEdge } from '../controls/capability/effective-coverage';
-import { isExpectationMet, PROVEN_POSTURE_HISTORY_RETENTION_DAYS } from './constants';
+import { PROVEN_POSTURE_HISTORY_RETENTION_DAYS } from './constants';
 
 const DAY_MS = 86_400_000;
 
-interface ProvenPostureTriple {
+interface ProvenPostureFigures {
   credited: number,
   tested: number,
-  held: number,
+  tests: number,
+  heldTests: number,
 }
 
-export interface ProvenPostureCounts extends ProvenPostureTriple {
+export interface ProvenPostureCounts extends ProvenPostureFigures {
   capabilityId: string,
   function: CapabilityFunction,
 }
@@ -50,15 +51,16 @@ export const countProvenPosture = (
       function: fn,
       credited: creditedCount,
       tested: cells.length,
-      held: cells.filter(isExpectationMet).length,
+      tests: cells.reduce((sum, cell) => sum + cell.tests, 0),
+      heldTests: cells.reduce((sum, cell) => sum + cell.heldTests, 0),
     }];
   }));
 };
 
-const sameTriple = (left: ProvenPostureTriple, right: ProvenPostureTriple): boolean =>
-  left.credited === right.credited && left.tested === right.tested && left.held === right.held;
+const sameFigures = (left: ProvenPostureFigures, right: ProvenPostureFigures): boolean =>
+  left.credited === right.credited && left.tested === right.tested && left.tests === right.tests && left.heldTests === right.heldTests;
 
-const NOTHING_CREDITED: ProvenPostureTriple = { credited: 0, tested: 0, held: 0 };
+const NOTHING_CREDITED: ProvenPostureFigures = { credited: 0, tested: 0, tests: 0, heldTests: 0 };
 
 /** A key `counts` no longer carries is owed a zero line, or its last line stays in force for coverage that is gone. */
 export const linesOwed = (
@@ -68,10 +70,10 @@ export const linesOwed = (
   const presentKeys = new Set(counts.map((entry) => provenPostureKey(entry.capabilityId, entry.function)));
   const moved = counts.filter((entry) => {
     const last = lastLineByKey.get(provenPostureKey(entry.capabilityId, entry.function));
-    return last === undefined || !sameTriple(last, entry);
+    return last === undefined || !sameFigures(last, entry);
   });
   const withdrawn = [...lastLineByKey]
-    .filter(([key, last]) => !presentKeys.has(key) && !sameTriple(last, NOTHING_CREDITED))
+    .filter(([key, last]) => !presentKeys.has(key) && !sameFigures(last, NOTHING_CREDITED))
     .map(([, last]) => ({ capabilityId: last.capabilityId, function: last.function, ...NOTHING_CREDITED }));
   return [...moved, ...withdrawn];
 };

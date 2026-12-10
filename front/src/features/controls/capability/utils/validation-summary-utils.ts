@@ -1,5 +1,5 @@
 import { plural } from '@lingui/core/macro';
-import { isExpectationMet, MISSED_SHARE_THRESHOLD } from '@app/module/client';
+import { MISSED_SHARE_THRESHOLD } from '@app/module/client';
 import type { ValidationCell } from '../types/validation';
 import { daysSince, formatDate, formatFractionAsPercent } from '../../../../utils';
 
@@ -15,15 +15,17 @@ export const resolvePostureTone = (missedShare: number): PostureTone => {
 };
 
 export interface ProvenPosture {
-  /** Expectations a simulation has run at least once, at the technique and function grain. */
+  /** Techniques a simulation has run at least once on, the proof coverage's numerator. */
   tested: number,
-  met: number,
+  /** OpenAEV tests on those techniques: the success rate's unit. */
+  tests: number,
+  heldTests: number,
   missed: number,
-  /** `met / tested`, and zero when nothing was tested: read it against `tested`, never alone. */
+  /** `heldTests / tests`, and zero when nothing was tested: read it against `tests`, never alone. */
   successRate: number,
   missedShare: number,
   tone: PostureTone,
-  /** Expectations the catalogue credits the control with, tenant removals excluded. */
+  /** Techniques the catalogue credits the control with, tenant removals excluded. */
   credited: number,
   coverageRate: number,
   /** Latest measurement across the counted expectations; null when none carried a date. */
@@ -46,33 +48,32 @@ export const cellSuccessRate = (cell: Pick<ValidationCell, 'validatedVotes' | 't
   share(cell.validatedVotes, cell.totalVotes);
 
 /**
- * What the simulations proved, as a rate over what they tested and a coverage over what the
- * catalogue credits.
+ * What the simulations proved, as a rate over the tests they ran and a coverage over the techniques
+ * the catalogue credits.
  *
  * Both figures are needed and neither survives alone: a rate says whether the control held where
- * anyone looked, the coverage says how little of it was looked at. Counting runs at the expectation
- * grain, one entry per technique and function, which is the grain the credited count uses too.
+ * anyone looked, the coverage says how little of it was looked at. The coverage counts techniques,
+ * the grain the credited count uses, and the rate counts tests, the grain of OpenAEV's result per
+ * technique.
  *
- * An expectation counts as met on the same threshold a single expectation is read on, never on the
- * stored binary state. One scenario in four hundred getting through is the defect the threshold
- * exists to absorb, and a surface counting it as missed would disagree with the very cell it sums.
- *
- * A result with `tested` at zero carries no measurement: its rates are zero by convention and no
- * surface may render them as a verdict.
+ * A result with `tests` at zero carries no measurement: its rate is zero by convention and no
+ * surface may render it as a verdict.
  */
 export const summariseProvenPosture = (
   cells: ReadonlyArray<ValidationCell>,
   credited: number,
 ): ProvenPosture => {
-  const met = cells.filter(isExpectationMet).length;
   const tested = cells.length;
-  const missedShare = share(tested - met, tested);
+  const tests = cells.reduce((sum, cell) => sum + cell.tests, 0);
+  const heldTests = cells.reduce((sum, cell) => sum + cell.heldTests, 0);
+  const missedShare = share(tests - heldTests, tests);
 
   return {
     tested,
-    met,
-    missed: tested - met,
-    successRate: share(met, tested),
+    tests,
+    heldTests,
+    missed: tests - heldTests,
+    successRate: share(heldTests, tests),
     missedShare,
     tone: resolvePostureTone(missedShare),
     credited,
@@ -102,7 +103,7 @@ export const describeProofFreshness = (latestProofAt: string | Date | null): str
  * contradicts what it measures.
  *
  * Proof coverage runs at a fraction of a percent by construction, so `0%` would sit beside a tested
- * count that proves it wrong; a success rate over five hundred expectations rounds the other way, so
+ * count that proves it wrong; a success rate over five hundred tests rounds the other way, so
  * `100%` would sit under an amber meter. Both boundaries read as an inequality instead.
  */
 export const formatBoundedRate = (rate: number): string => {
@@ -118,3 +119,8 @@ export const formatBoundedRate = (rate: number): string => {
 /** Symbols only, so it carries no translatable text and no ordering to get wrong. */
 export const formatRateReadout = (rate: number, part: number, whole: number): string =>
   `${formatBoundedRate(rate)} (${part} / ${whole})`;
+
+export const formatTestRateReadout = (rate: number, heldTests: number, tests: number): string => {
+  const bounded = formatBoundedRate(rate);
+  return plural(tests, { one: `${bounded} (${heldTests} / # test)`, other: `${bounded} (${heldTests} / # tests)` });
+};

@@ -7,15 +7,19 @@ import { buildWindowedLifeline } from '../../../../components/shared/lifeline-ut
 export interface ProvenPostureHistoryLine {
   function: CapabilityFunction,
   at: string | Date,
+  /** Techniques, the proof coverage's unit. */
   credited: number,
   tested: number,
-  held: number,
+  /** Tests, the success rate's unit. */
+  tests: number,
+  heldTests: number,
 }
 
 export interface ProvenPostureCounts {
   credited: number,
   tested: number,
-  held: number,
+  tests: number,
+  heldTests: number,
   /** The last success rate defined before this line, null on the first. */
   previousRate: number | null,
   marked: boolean,
@@ -32,14 +36,16 @@ export interface ProvenPostureLifeline extends Omit<WindowedLifeline<ProvenPostu
   domain: { min: number, max: number },
 }
 
-const rateOf = ({ held, tested }: { held: number, tested: number }): number | null => (tested === 0 ? null : held / tested);
+type TestCounts = Pick<ProvenPostureCounts, 'tests' | 'heldTests'>;
+
+const rateOf = ({ heldTests, tests }: TestCounts): number | null => (tests === 0 ? null : heldTests / tests);
 
 const coverageOf = ({ tested, credited }: { tested: number, credited: number }): number =>
   (credited === 0 ? 0 : tested / credited);
 
 /** Exact, so two rates that round to the same percent still read as a change. */
-const sameRate = (a: { held: number, tested: number }, b: { held: number, tested: number }): boolean =>
-  a.held * b.tested === b.held * a.tested;
+const sameRate = (a: TestCounts, b: TestCounts): boolean =>
+  a.heldTests * b.tests === b.heldTests * a.tests;
 
 /**
  * The success rate of one function, with the proof coverage behind it, across a plot spanning its
@@ -57,7 +63,7 @@ export const buildProvenPostureLifeline = (
     .map((line) => ({ ...line, at: new Date(line.at).getTime() }))
     .toSorted((a, b) => a.at - b.at);
 
-  let lastDefined: { held: number, tested: number } | null = null;
+  let lastDefined: TestCounts | null = null;
   let previousLineRated = false;
   const journal = ordered.map((line) => {
     const rate = rateOf(line);
@@ -65,7 +71,8 @@ export const buildProvenPostureLifeline = (
     const payload: ProvenPostureCounts = {
       credited: line.credited,
       tested: line.tested,
-      held: line.held,
+      tests: line.tests,
+      heldTests: line.heldTests,
       previousRate: lastDefined === null ? null : rateOf(lastDefined),
       marked,
     };

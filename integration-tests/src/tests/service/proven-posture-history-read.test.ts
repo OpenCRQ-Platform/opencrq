@@ -20,7 +20,7 @@ describe('Proven posture history read', () => {
 
   const insertLine = async (line: {
     days: number,
-    held: number,
+    heldTests: number,
     function?: 'prevent' | 'detect',
     organizationId?: string | null,
     tenantId?: string,
@@ -33,7 +33,8 @@ describe('Proven posture history read', () => {
       function: line.function ?? 'prevent',
       credited: 10,
       tested: 4,
-      held: line.held,
+      tests: 6,
+      heldTests: line.heldTests,
       changedAt: daysAgo(line.days),
     });
   };
@@ -54,37 +55,37 @@ describe('Proven posture history read', () => {
   });
 
   it('serves both functions of the tenant level, oldest first, every count declared', async () => {
-    await insertLine({ days: 20, held: 2 });
-    await insertLine({ days: 10, held: 3, function: 'detect' });
+    await insertLine({ days: 20, heldTests: 2 });
+    await insertLine({ days: 10, heldTests: 3, function: 'detect' });
 
     expect(await read()).toEqual([
-      { function: 'prevent', at: expect.any(Date), credited: 10, tested: 4, held: 2 },
-      { function: 'detect', at: expect.any(Date), credited: 10, tested: 4, held: 3 },
+      { function: 'prevent', at: expect.any(Date), credited: 10, tested: 4, tests: 6, heldTests: 2 },
+      { function: 'detect', at: expect.any(Date), credited: 10, tested: 4, tests: 6, heldTests: 3 },
     ]);
   });
 
   it('keeps a scope and the tenant level apart', async () => {
-    await insertLine({ days: 20, held: 1 });
-    await insertLine({ days: 10, held: 4, organizationId });
+    await insertLine({ days: 20, heldTests: 1 });
+    await insertLine({ days: 10, heldTests: 4, organizationId });
 
-    expect((await read()).map((line) => line.held)).toEqual([1]);
-    expect((await read(organizationId)).map((line) => line.held)).toEqual([4]);
+    expect((await read()).map((line) => line.heldTests)).toEqual([1]);
+    expect((await read(organizationId)).map((line) => line.heldTests)).toEqual([4]);
   });
 
   it('keeps the line each function had in force at the retention cut-off, and none older', async () => {
-    await insertLine({ days: PROVEN_POSTURE_HISTORY_RETENTION_DAYS + 30, held: 0 });
-    await insertLine({ days: PROVEN_POSTURE_HISTORY_RETENTION_DAYS + 20, held: 1 });
-    await insertLine({ days: PROVEN_POSTURE_HISTORY_RETENTION_DAYS + 10, held: 2, function: 'detect' });
-    await insertLine({ days: 5, held: 3 });
+    await insertLine({ days: PROVEN_POSTURE_HISTORY_RETENTION_DAYS + 30, heldTests: 0 });
+    await insertLine({ days: PROVEN_POSTURE_HISTORY_RETENTION_DAYS + 20, heldTests: 1 });
+    await insertLine({ days: PROVEN_POSTURE_HISTORY_RETENTION_DAYS + 10, heldTests: 2, function: 'detect' });
+    await insertLine({ days: 5, heldTests: 3 });
 
     const lines = await read();
 
-    expect(lines.map((line) => [line.function, line.held])).toEqual([['prevent', 1], ['detect', 2], ['prevent', 3]]);
+    expect(lines.map((line) => [line.function, line.heldTests])).toEqual([['prevent', 1], ['detect', 2], ['prevent', 3]]);
   });
 
   it('never serves another tenant\'s lines', async () => {
     const otherTenantId = await createTenant(services, userId);
-    await insertLine({ days: 10, held: 4, tenantId: otherTenantId });
+    await insertLine({ days: 10, heldTests: 4, tenantId: otherTenantId });
 
     expect(await read()).toEqual([]);
   });

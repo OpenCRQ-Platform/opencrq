@@ -33,7 +33,8 @@ describe('Proven posture history (HTTP/tRPC)', () => {
       function: 'detect',
       credited: 12,
       tested: 5,
-      held: 4,
+      tests: 9,
+      heldTests: 4,
       changedAt: new Date(),
     });
   });
@@ -44,7 +45,7 @@ describe('Proven posture history (HTTP/tRPC)', () => {
     expect(res.status).toBe(200);
     const [line] = res.json.result.data;
     expect(line.at).toMatch(ISO_DATE);
-    expect(line).toEqual({ function: 'detect', at: line.at, credited: 12, tested: 5, held: 4 });
+    expect(line).toEqual({ function: 'detect', at: line.at, credited: 12, tested: 5, tests: 9, heldTests: 4 });
   });
 
   it('should answer an unknown risk scope as not found', async () => {
