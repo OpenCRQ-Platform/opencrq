@@ -152,6 +152,36 @@ describe('candidateAssetsOf', () => {
   });
 });
 
+describe('the asset of a finding', () => {
+  const NO_HYBRID = 'TLS-PQC-CLASSICAL-KEY-EXCHANGE';
+  const row = (fields: Partial<OpenaevInjectFinding>): OpenaevInjectFinding => ({
+    finding_id: 'finding-1',
+    finding_type: 'cve',
+    finding_value: NO_HYBRID,
+    ...fields,
+  });
+  const assetsOf = (searchRow: OpenaevInjectFinding) => [...candidateAssetsOf(run({ findings: [searchRow] }), new Map())];
+
+  it.each<[string, Partial<OpenaevInjectFinding>, Array<string>]>([
+    ['only finding_asset', { finding_asset: { asset_id: 'asset-a' } }, ['asset-a']],
+    ['only finding_assets', { finding_assets: [{ asset_id: 'asset-a' }] }, ['asset-a']],
+    ['both, finding_asset first', { finding_asset: { asset_id: 'asset-a' }, finding_assets: [{ asset_id: 'asset-b' }] }, ['asset-a']],
+    ['a null finding_asset', { finding_asset: null }, []],
+    ['a null finding_asset and finding_assets', { finding_asset: null, finding_assets: [{ asset_id: 'asset-a' }] }, ['asset-a']],
+  ])('reads the asset of a row with %s', (_shape, fields, expected) => {
+    expect(assetsOf(row(fields))).toEqual(expected);
+  });
+
+  it('never reads passed on an asset finding_asset names with a key exchange defect, finding_assets missing', () => {
+    const defect = row({ finding_asset: { asset_id: 'asset-a' } });
+    const checked: OpenaevExecutionTrace = { execution_status: 'WARNING', execution_message: 'a.example (asset a): not post-quantum ready (a.example:443)' };
+
+    expect(tlsPqcVerdictOf(run({ findings: [defect] }), 'asset-a', [checked])).toEqual({ verdict: 'failed', source: 'trace' });
+    expect(buildTlsPqcEvidenceRows({ run: run({ findings: [defect] }), openaevAssetId: 'asset-a', supportingAssetId: 'sa-a', connectorId: 'connector-1' })
+      .map((evidence) => evidence.misconfigurationKind)).toEqual(['no_hybrid_key_exchange']);
+  });
+});
+
 describe('latestRunPerAssetGroup', () => {
   it('keeps, per group, the run that targeted it and finished last', () => {
     const older = run({ injectId: 'inject-old', finishedAt: new Date('2026-11-01T00:00:00Z'), targetAssetGroupIds: ['group-1', 'group-2'] });
