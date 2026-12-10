@@ -3,7 +3,7 @@ import type { DeclaredEstateKindComparison } from './comparison';
 import type { DeclaredEstateKind } from './constants';
 import type { DeclaredEstateAnswer } from './validation';
 import { defineService } from '../../registry';
-import { originUserId, requireTenantId } from '../../security';
+import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
 import { organizationsService, RiskScopeNotFoundError } from '../organizations';
 import { supportingAssetsService } from '../supporting-assets/service';
 import { compareDeclaredEstate } from './comparison';
@@ -16,6 +16,8 @@ export interface DeclaredEstateKindAnswer {
   readonly internetFacing: boolean | null,
   readonly setAt: Date | null,
   readonly setByName: string | null,
+  readonly setByServiceAccountId: string | null,
+  readonly setByServiceAccountName: string | null,
 }
 
 export interface DeclaredEstateEvent {
@@ -25,6 +27,8 @@ export interface DeclaredEstateEvent {
   readonly after: { readonly bounds: { readonly low: number, readonly high: number } | null, readonly internetFacing: boolean | null },
   readonly createdAt: Date,
   readonly userName: string | null,
+  readonly serviceAccountId: string | null,
+  readonly serviceAccountName: string | null,
 }
 
 export interface DeclaredEstateRow {
@@ -60,6 +64,8 @@ export const declaredEstateService = defineService(
         internetFacing: row?.internetFacing ?? null,
         setAt: row?.setAt ?? null,
         setByName: row?.setByName ?? null,
+        setByServiceAccountId: row?.setByServiceAccountId ?? null,
+        setByServiceAccountName: row?.setByServiceAccountName ?? null,
       };
     });
   },
@@ -103,6 +109,8 @@ export const declaredEstateService = defineService(
       after: { bounds: boundsOf(row.newLow, row.newHigh), internetFacing: row.newInternetFacing },
       createdAt: row.createdAt,
       userName: row.userName,
+      serviceAccountId: row.serviceAccountId,
+      serviceAccountName: row.serviceAccountName,
     })),
 
   /**
@@ -113,6 +121,7 @@ export const declaredEstateService = defineService(
   saveDeclaredEstate: async ({ atomic, eventOrigin }, organizationId: string, answers: ReadonlyArray<DeclaredEstateAnswer>) => {
     const tenantId = requireTenantId(eventOrigin);
     const userId = originUserId(eventOrigin) ?? null;
+    const serviceAccountId = originServiceAccountId(eventOrigin) ?? null;
     await atomic(async ({ repo }) => {
       if (!await repo.lockScopeForUpdate(organizationId)) {
         throw new RiskScopeNotFoundError();
@@ -135,6 +144,7 @@ export const declaredEstateService = defineService(
             high: answer.bounds.high,
             internetFacing: answer.internetFacing,
             setByUserId: userId,
+            setByServiceAccountId: serviceAccountId,
           });
         }
         events.push({
@@ -143,6 +153,7 @@ export const declaredEstateService = defineService(
           organizationId,
           kind: answer.kind,
           userId,
+          serviceAccountId,
           oldLow: before?.low ?? null,
           oldHigh: before?.high ?? null,
           oldInternetFacing: before?.internetFacing ?? null,

@@ -11761,6 +11761,9 @@ msgstr "Save changes"
 msgid "Saved by {savedBy} on {savedAt}"
 msgstr "Saved by {savedBy} on {savedAt}"
 
+msgid "Saved by <0/> on {savedAt}"
+msgstr "Saved by <0/> on {savedAt}"
+
 msgid "Saved meanwhile"
 msgstr "Saved meanwhile"
 

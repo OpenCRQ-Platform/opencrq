@@ -1,4 +1,5 @@
-import { boolean, doublePrecision, foreignKey, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, check, doublePrecision, foreignKey, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type {
   CardTransactionsBand,
   ContractedRevenueBand,
@@ -23,6 +24,7 @@ import { journalCreatedAt } from '../../db/journal-value';
 import { defineSecurityPolicies, organizationTenantIsolationPolicy, tenantIsolationPolicy } from '../../security';
 import { organizations } from '../organizations/schema';
 import { tenants } from '../tenants';
+import { serviceAccounts } from '../service-accounts/schema';
 import { users } from '../users/schema';
 
 /**
@@ -106,6 +108,7 @@ export const financialProfileEvents = pgTable('financial_profile_events', {
   organizationId: uuid('organization_id').notNull(),
   field: text('field').notNull().$type<FinancialProfileAnswerField>(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  serviceAccountId: uuid('service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
   oldValue: text('old_value'),
   newValue: text('new_value'),
   createdAt: journalCreatedAt(),
@@ -115,6 +118,7 @@ export const financialProfileEvents = pgTable('financial_profile_events', {
     columns: [table.organizationId, table.tenantId],
     foreignColumns: [organizations.id, organizations.tenantId],
   }).onDelete('cascade'),
+  check('financial_profile_events_one_actor_ck', sql`NOT (${table.userId} IS NOT NULL AND ${table.serviceAccountId} IS NOT NULL)`),
   index('financial_profile_events_organization_date_idx').on(table.organizationId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 

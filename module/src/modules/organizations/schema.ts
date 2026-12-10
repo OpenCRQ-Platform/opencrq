@@ -11,6 +11,7 @@ import {
 } from '../../security';
 import { countries } from '../countries/schema';
 import { sectors } from '../sectors/schema';
+import { serviceAccounts } from '../service-accounts/schema';
 import { supportingAssets } from '../supporting-assets/schema';
 import { tenants } from '../tenants';
 import { users } from '../users/schema';
@@ -142,6 +143,7 @@ export const organizationIdentityEvents = pgTable('organization_identity_events'
   organizationId: uuid('organization_id').notNull(),
   field: text('field').notNull().$type<OrganizationIdentityField>(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  serviceAccountId: uuid('service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
   oldValue: text('old_value'),
   newValue: text('new_value'),
   createdAt: journalCreatedAt(),
@@ -151,6 +153,7 @@ export const organizationIdentityEvents = pgTable('organization_identity_events'
     columns: [table.organizationId, table.tenantId],
     foreignColumns: [organizations.id, organizations.tenantId],
   }).onDelete('cascade'),
+  check('organization_identity_events_one_actor_ck', sql`NOT (${table.userId} IS NOT NULL AND ${table.serviceAccountId} IS NOT NULL)`),
   index('organization_identity_events_organization_date_idx').on(table.organizationId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 
@@ -165,6 +168,7 @@ export const organizationAssetMappingEvents = pgTable('organization_asset_mappin
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   organizationId: uuid('organization_id').notNull(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  serviceAccountId: uuid('service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
   addedCount: integer('added_count').notNull(),
   removedCount: integer('removed_count').notNull(),
   oldEstateMode: text('old_estate_mode').$type<EstateMode>(),
@@ -177,6 +181,7 @@ export const organizationAssetMappingEvents = pgTable('organization_asset_mappin
     columns: [table.organizationId, table.tenantId],
     foreignColumns: [organizations.id, organizations.tenantId],
   }).onDelete('cascade'),
+  check('organization_asset_mapping_events_one_actor_ck', sql`NOT (${table.userId} IS NOT NULL AND ${table.serviceAccountId} IS NOT NULL)`),
   index('organization_asset_mapping_events_organization_date_idx').on(table.organizationId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 

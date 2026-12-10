@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { financialProfileEvents, organizationAssetMappingEvents, organizationIdentityEvents } from '@app/module';
+import { declaredEstate, declaredEstateEvents, financialProfileEvents, organizationAssetMappingEvents, organizationIdentityEvents, serviceAccounts } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -13,6 +13,7 @@ const services = createTestServices(db);
 describe('Risk scope change journals', () => {
   let adminOrigin: EventOrigin;
   let adminUserId: string;
+  let tenantId: string;
   let organizationId: string;
 
   const createAsset = async (name: string, mapIntoOrganizationId: string | null = null) => {
@@ -28,6 +29,7 @@ describe('Risk scope change journals', () => {
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
     adminUserId = setup.userId;
+    tenantId = setup.tenantId;
     organizationId = uuidv7();
     await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: organizationId, name: 'Scope' }]);
   });
@@ -196,6 +198,100 @@ describe('Risk scope change journals', () => {
       await services.withOrigin(adminOrigin).organizations.deleteOrganizations([organizationId]);
 
       expect(await db.select().from(organizationAssetMappingEvents).where(eq(organizationAssetMappingEvents.organizationId, organizationId))).toEqual([]);
+    });
+  });
+
+  describe('a change made with a service account', () => {
+    let serviceAccountId: string;
+    let connectorOrigin: EventOrigin;
+
+    beforeEach(async () => {
+      serviceAccountId = uuidv7();
+      await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Sync Bot' });
+      connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
+    });
+
+    const bySa = () => services.withOrigin(connectorOrigin);
+    const asAdmin = () => services.withOrigin(adminOrigin);
+
+    const makeChanges = async (scoped: ReturnType<typeof bySa>) => {
+      await scoped.financialProfiles.saveFinancialProfile(organizationId, { ...EMPTY_ANSWERS, grossMarginPct: 40 });
+      await scoped.organizations.updateOrganization(organizationId, { name: 'Renamed', mapping: { added: [await createAsset('a')], removed: [] } });
+      await scoped.declaredEstate.saveDeclaredEstate(organizationId, [{ kind: 'servers', bounds: { low: 11, high: 50 }, internetFacing: null }]);
+    };
+
+    const actorsOf = async () => ({
+      financial: (await asAdmin().financialProfiles.getFinancialProfileHistory(organizationId)),
+      identity: (await asAdmin().organizations.getIdentityHistory(organizationId)),
+      mapping: (await asAdmin().organizations.getAssetMappingHistory(organizationId)),
+      estate: (await asAdmin().declaredEstate.getDeclaredEstateHistory(organizationId)),
+    });
+
+    it('should be stored with the service account as actor and read back with its name', async () => {
+      await makeChanges(bySa());
+
+      const { financial, identity, mapping, estate } = await actorsOf();
+      for (const events of [financial, identity, mapping, estate]) {
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.every((event) => event.userName === null && event.serviceAccountId === serviceAccountId && event.serviceAccountName === 'Sync Bot')).toBe(true);
+      }
+      const stored = [
+        ...await db.select().from(financialProfileEvents),
+        ...await db.select().from(organizationIdentityEvents),
+        ...await db.select().from(organizationAssetMappingEvents),
+        ...await db.select().from(declaredEstateEvents),
+      ];
+      expect(stored.every((row) => row.userId === null && row.serviceAccountId === serviceAccountId)).toBe(true);
+    });
+
+    it('should leave a change made by a user without a service account', async () => {
+      await makeChanges(asAdmin());
+
+      const { financial, identity, mapping, estate } = await actorsOf();
+      for (const events of [financial, identity, mapping, estate]) {
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.every((event) => event.userName !== null && event.serviceAccountId === null && event.serviceAccountName === null)).toBe(true);
+      }
+    });
+
+    it('should keep its events with no actor once the service account is deleted', async () => {
+      await makeChanges(bySa());
+      await db.delete(serviceAccounts).where(eq(serviceAccounts.id, serviceAccountId));
+
+      const { financial, identity, mapping, estate } = await actorsOf();
+      for (const events of [financial, identity, mapping, estate]) {
+        expect(events.length).toBeGreaterThan(0);
+        expect(events.every((event) => event.userName === null && event.serviceAccountId === null && event.serviceAccountName === null)).toBe(true);
+      }
+    });
+
+    it('should name the service account that set a declared answer until a user sets it again', async () => {
+      const answers = (low: number) => [{ kind: 'servers' as const, bounds: { low, high: 50 }, internetFacing: null }];
+      const read = async () => (await asAdmin().declaredEstate.getDeclaredEstate(organizationId)).find((row) => row.kind === 'servers');
+
+      await bySa().declaredEstate.saveDeclaredEstate(organizationId, answers(11));
+      expect(await read()).toMatchObject({ setByName: null, setByServiceAccountId: serviceAccountId, setByServiceAccountName: 'Sync Bot' });
+
+      await asAdmin().declaredEstate.saveDeclaredEstate(organizationId, answers(12));
+      expect(await read()).toMatchObject({ setByServiceAccountId: null, setByServiceAccountName: null });
+      expect((await read())?.setByName).not.toBeNull();
+
+      await bySa().declaredEstate.saveDeclaredEstate(organizationId, answers(13));
+      expect(await read()).toMatchObject({ setByName: null, setByServiceAccountId: serviceAccountId });
+
+      await db.delete(serviceAccounts).where(eq(serviceAccounts.id, serviceAccountId));
+      expect(await read()).toMatchObject({ setByName: null, setByServiceAccountId: null, setByServiceAccountName: null });
+    });
+
+    it('should be refused when an event carries both a user and a service account', async () => {
+      const both = { id: uuidv7(), tenantId, organizationId, userId: adminUserId, serviceAccountId };
+      await expect(db.insert(financialProfileEvents).values({ ...both, field: 'grossMarginPct' })).rejects.toThrow();
+      await expect(db.insert(organizationIdentityEvents).values({ ...both, field: 'name' })).rejects.toThrow();
+      await expect(db.insert(organizationAssetMappingEvents).values({ ...both, addedCount: 1, removedCount: 0 })).rejects.toThrow();
+      await expect(db.insert(declaredEstateEvents).values({ ...both, kind: 'servers' })).rejects.toThrow();
+      await expect(db.insert(declaredEstate).values({
+        tenantId, organizationId, kind: 'servers', low: 1, high: 2, setByUserId: adminUserId, setByServiceAccountId: serviceAccountId,
+      })).rejects.toThrow();
     });
   });
 });
