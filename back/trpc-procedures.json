@@ -12667,6 +12667,121 @@
       }
     },
     {
+      "path": "supportingAssets.upsertPushedEvidence",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "xtm_one"
+          },
+          "findings": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9_.-]+$"
+                },
+                "externalId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "asset": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "sourceAssetId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "sourceAssetId"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "supportingAssetId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": [
+                        "supportingAssetId"
+                      ]
+                    }
+                  ]
+                },
+                "cveId": {
+                  "type": "string",
+                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "fixed"
+                  ]
+                },
+                "observedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "severity": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "readsVersion": {
+                  "type": "boolean"
+                },
+                "externalReference": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2048
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "externalId",
+                "asset",
+                "cveId",
+                "status",
+                "observedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "findings"
+        ]
+      }
+    },
+    {
       "path": "supportingAssets.withdrawPushedAssets",
       "type": "mutation",
       "input": {
@@ -12689,6 +12804,47 @@
         "required": [
           "origin",
           "sourceAssetIds"
+        ]
+      }
+    },
+    {
+      "path": "supportingAssets.withdrawPushedEvidence",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "xtm_one"
+          },
+          "findings": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9_.-]+$"
+                },
+                "externalId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "source",
+                "externalId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "findings"
         ]
       }
     },
