@@ -3,7 +3,7 @@ import { assetEvidence, assetEvidenceVerdicts, supportingAssetSources } from '@a
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectStatus } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -234,6 +234,39 @@ describe('OpenAEV tls-pqc checks', () => {
     const checks = await checksOf(portalId);
     expect(checks).toContain('weak_certificate:443 applicable');
     expect(checks.some((state) => state.startsWith('key_below_transition_floor'))).toBe(false);
+  });
+
+  it('retires a migrated key exchange finding with no port at the first run testing a port of its asset, which then reads from its ports alone', async () => {
+    const migratedAt = hoursAgo(48);
+    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
+      id: uuidv7(),
+      supportingAssetId: portalId,
+      cveId: null,
+      mitreTechniqueId: null,
+      expectationType: null,
+      misconfigurationCheck: 'tls-pqc',
+      misconfigurationKind: 'no_hybrid_key_exchange',
+      misconfigurationPort: null,
+      isExposed: true,
+      evaluatedAt: migratedAt,
+      sourceInjectId: 'inject-migrated',
+      sourceSimulationId: null,
+      openaevScenarioId: null,
+      connectorId,
+      sourceFindingId: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:',
+      scope: 'tls-pqc:oaev-portal',
+      reason: null,
+    }]);
+    expect(await layerVerdict(portalId)).toBe('failed');
+
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
+
+    expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange: dismissed']);
+    const [portless] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, portalId), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'), isNull(assetEvidence.misconfigurationPort)));
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(portless.id);
+    expect(detail?.history.at(-1)).toMatchObject({ state: 'dismissed', origin: 'no_longer_reported' });
+    expect(await layerVerdict(portalId)).toBe('passed');
   });
 
   it('writes the defects alone on an OpenAEV that exposes no structured output, passing nothing', async () => {

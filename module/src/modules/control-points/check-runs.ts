@@ -1,6 +1,6 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationKind } from '../supporting-assets/constants';
@@ -47,6 +47,19 @@ const kindCountedAgainst = (
     inArray(views.controlCapabilities.externalId, [...capabilityExternalIds]),
   )));
 
+/**
+ * Whether a finding's latest history row retires it: no source reports it any more, as a check with
+ * no port its asset's first tested port superseded. Its runs are history, never its current result.
+ */
+const isRetired = ({ db, views }: ReadContext, findingId: SQLWrapper): SQL => {
+  const history = views.assetEvidenceHistory;
+  const latestOrigin = db.select({ origin: history.origin }).from(history)
+    .where(sql`${history.assetEvidenceId} = ${findingId}`)
+    .orderBy(desc(history.stateChangedAt), desc(history.id))
+    .limit(1);
+  return sql`coalesce((${latestOrigin}), '') = 'no_longer_reported'`;
+};
+
 /** The OpenAEV asset a check's source names first in its identity, `<asset>:<check>:<kind>:<port>`. */
 const openaevAssetIdOf = (sourceFindingId: SQLWrapper) => sql<string>`split_part(${sourceFindingId}, ':', 1)`;
 
@@ -69,10 +82,10 @@ export interface AssetCheckVerdict {
 
 /**
  * Each asset's result for the control or layer `measure` names, read from its checks: of each check
- * whose kind a rule counts against it, the latest run that counts for it (`verdictCountsFor`); failed
- * when one of them failed, the worst winning, passed when all passed. With no control named, every
- * check of the asset and its latest run. `assetFilter` narrows the assets on the finding's asset
- * column. An asset no counting run tested has no row.
+ * whose kind a rule counts against it and that no run retired, the latest run that counts for it
+ * (`verdictCountsFor`); failed when one of them failed, the worst winning, passed when all passed.
+ * With no control named, every such check of the asset and its latest run. `assetFilter` narrows the
+ * assets on the finding's asset column. An asset no counting run tested has no row.
  */
 export const findAssetCheckVerdicts = async (
   context: ReadContext,
@@ -107,6 +120,7 @@ export const findAssetCheckVerdicts = async (
     .where(and(
       eq(evidence.misconfigurationCheck, measure.checkName),
       isNotNull(runs.sourceInjectId),
+      not(isRetired(context, evidence.id)),
       measure.capabilityExternalId === null ? undefined : kindCountedAgainst(context, evidence.misconfigurationKind, measure.checkName, [measure.capabilityExternalId]),
       measure.capabilityExternalId === null ? undefined : verdictCountsFor(context, runs, measure.capabilityExternalId),
       assetFilter(evidence.supportingAssetId),
