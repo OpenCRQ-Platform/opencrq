@@ -3,7 +3,7 @@ import { attackOutcomeMitreTechniques, attackOutcomes, TECHNIQUE_T1003 } from '@
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
-import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -204,6 +204,93 @@ describe('Control Capability Service', () => {
       await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(idp.id, 'L2', 'L3', null);
       const events = await services.withOrigin(adminOrigin).controlCapabilities.getCapabilityEvents(idp.id);
       expect(events).toHaveLength(1);
+    });
+  });
+
+  describe('a comment-only save', () => {
+    const tenantEvents = async (capabilityId: string) =>
+      services.withOrigin(adminOrigin).controlCapabilities.getCapabilityEvents(capabilityId);
+
+    it('writes one comment_changed event and moves the last assessed by and at to it, whoever saves', async () => {
+      const idp = await getIdp(adminOrigin);
+      const other = await createTenantUser(services, db, adminOrigin);
+      await services.withOrigin(adminOrigin).controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'First reason');
+
+      await services.withOrigin(other.origin).controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'Second reason');
+
+      const events = await tenantEvents(idp.id);
+      expect(events).toHaveLength(2);
+      expect(events[0]).toMatchObject({
+        type: 'comment_changed',
+        userId: other.userId,
+        connector: null,
+        oldStrength: 'L1',
+        newStrength: 'L1',
+        oldCoverage: 'L0',
+        newCoverage: 'L0',
+        comment: 'Second reason',
+      });
+      expect(events[1].comment).toBe('First reason');
+      const listed = await getIdp(adminOrigin);
+      expect(listed.lastAssessedBy?.userId).toBe(other.userId);
+      expect(listed.lastAssessedAt?.getTime()).toBe(events[0].createdAt.getTime());
+    });
+
+    it('journals a comment removed, and writes nothing when a save changes nothing', async () => {
+      const idp = await getIdp(adminOrigin);
+      const controlCapabilities = services.withOrigin(adminOrigin).controlCapabilities;
+      await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'Reason');
+      await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'Reason');
+      await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', '   ');
+      await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', null);
+
+      const events = await tenantEvents(idp.id);
+      expect(events.map((event) => event.type)).toEqual(['comment_changed', 'assessment_set']);
+      expect(events[0].comment).toBeNull();
+    });
+
+    it('writes one event, not two, when the save also moves a value', async () => {
+      const idp = await getIdp(adminOrigin);
+      const controlCapabilities = services.withOrigin(adminOrigin).controlCapabilities;
+      await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'First');
+      await controlCapabilities.upsertAssessment(idp.id, 'L2', 'L0', 'Second');
+
+      expect((await tenantEvents(idp.id)).map((event) => event.type)).toEqual(['strength_change', 'assessment_set']);
+    });
+
+    describe('on an organization scope', () => {
+      const organizationId = uuidv7();
+
+      beforeEach(async () => {
+        await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: organizationId, name: 'Payments platform' }]);
+      });
+
+      it('writes one comment_changed event for each comment change and none for an unchanged save', async () => {
+        const idp = await getIdp(adminOrigin);
+        const controlCapabilities = services.withOrigin(adminOrigin).controlCapabilities;
+        const declare = (comment: string | null) =>
+          controlCapabilities.declareScopePosture(organizationId, idp.id, { strengthRung: 'L2', coverageBucket: null, comment });
+        await declare('First');
+        await declare('First');
+        await declare('Second');
+
+        const events = (await controlCapabilities.getCapabilityEvents(idp.id, organizationId))
+          .filter((event) => event.organizationId === organizationId);
+        expect(events.map((event) => event.type)).toEqual(['comment_changed', 'assessment_set']);
+        expect(events[0]).toMatchObject({ userId: adminUserId, comment: 'Second', oldStrength: 'L2', newStrength: 'L2' });
+      });
+
+      it('books no posture move, on the tenant or the scope', async () => {
+        const idp = await getIdp(adminOrigin);
+        const controlCapabilities = services.withOrigin(adminOrigin).controlCapabilities;
+        await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'First');
+        await controlCapabilities.declareScopePosture(organizationId, idp.id, { strengthRung: 'L2', coverageBucket: null, comment: 'First' });
+        const from = new Date(Date.now() - 1000);
+        await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'Second');
+        await controlCapabilities.declareScopePosture(organizationId, idp.id, { strengthRung: 'L2', coverageBucket: null, comment: 'Second' });
+
+        expect(await controlCapabilities.getScopePostureMoves(organizationId, from, new Date(Date.now() + 1000))).toEqual([]);
+      });
     });
   });
 

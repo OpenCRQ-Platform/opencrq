@@ -426,6 +426,9 @@ const writeAssessmentRow = async (
   return written;
 };
 
+const sameComment = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  (a ?? null) === (b ?? null);
+
 const writeDeclaration = async (
   repo: Repo,
   key: { capabilityId: string, tenantId: string },
@@ -458,7 +461,9 @@ const writeDeclaration = async (
   }
   await repo.deleteAssessmentSources(written.id, declaredAxes);
   const detached = autoAxesOf(existing).some((axis) => declaredAxes.includes(axis));
-  const type = classifyPostureChange(existing, next) ?? (detached ? 'sources_changed' : null);
+  const commentChanged = existing !== undefined && !sameComment(existing.comment, comment);
+  const type = classifyPostureChange(existing, next)
+    ?? (detached ? 'sources_changed' : commentChanged ? 'comment_changed' : null);
   if (type !== null) {
     await repo.insertAssessmentEvent({
       id: uuidv7(),
@@ -514,6 +519,21 @@ const writeReattach = async (
     || existing.coverageMode !== next.coverageMode
     || sourceKeys(previousSources.filter((row) => derivedAxes.includes(row.axis))) !== sourceKeys(nextSources);
   if (!moved) {
+    if (existing && !sameComment(existing.comment, comment)) {
+      await repo.insertAssessmentEvent({
+        id: uuidv7(),
+        ...key,
+        userId,
+        connector: DERIVATION_WRITER,
+        type: 'comment_changed',
+        oldStrength: existing.strengthRung,
+        newStrength: existing.strengthRung,
+        oldCoverage: existing.coverageBucket,
+        newCoverage: existing.coverageBucket,
+        comment,
+        createdAt: new Date(),
+      });
+    }
     return;
   }
   const eventId = uuidv7();
@@ -570,10 +590,13 @@ const writeScopeOverride = async (
   after: ScopePostureDeclaration,
   journalComment: string | null,
 ): Promise<void> => {
-  const type = scopeOverrideEventType(before, after);
+  const postureType = scopeOverrideEventType(before, after);
+  const holdsRow = after.strengthRung !== null || after.coverageBucket !== null;
+  const type: AssessmentEventType | null = postureType
+    ?? (holdsRow && before && !sameComment(before.comment, after.comment) ? 'comment_changed' : null);
   // A write that moves neither dimension nor the comment must not touch the row: the upsert would
   // bump `updated_at` and fire the data-changed trigger for a state nobody changed.
-  if (type === null && (before?.comment ?? null) === after.comment) {
+  if (postureType === null && sameComment(before?.comment, after.comment)) {
     return;
   }
   if (after.strengthRung === null && after.coverageBucket === null) {
