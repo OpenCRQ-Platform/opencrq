@@ -373,7 +373,7 @@ registerPlatformSeed('supporting-assets', async ({ db, now }) => {
   ]);
 
   // One ai-target-properties row, reusing its source's own id (one-to-one), demoing the
-  // "AI target connection" card and its collapsed system prompt.
+  // "AI target connection" card and its truncated, expandable system prompt.
   await db.insert(supportingAssetAiTargetProperties).values([
     {
       id: supportingAssetSourceId(2),

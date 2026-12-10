@@ -78,18 +78,20 @@ type TableWithSupportingAssetId = PgTableWithColumns<any> & { supportingAssetId:
  * as `threatAnalysisMarkingPolicy` names its threat, since the asset schema imports this module.
  * `update` and `delete` fall back to `read`; jobs and connectors are not narrowed.
  *
- * The asset is looked up in the set of the tenant's assets the reader may read: a correlated `exists`
+ * The row's asset is looked up in the set of the assets the reader may read: a correlated `exists`
  * ORed beside the bypass runs as one hashed set but is priced as one probe per finding, which plans a
  * tenant-wide read past the JIT thresholds, while this `in`, ANDed with the row's other conditions, is
  * a semi-join priced as it runs. The bypass sits inside the set, since an `in` under an `or` cannot
- * become a semi-join.
+ * become a semi-join. The set names no tenant, not even the row's own, from which PostgreSQL would
+ * carry the tenant policy's constant over to the asset and price it as a second, independent cut of
+ * the rows: `asset_evidence_asset_tenant_fk` already keeps the asset in the row's tenant.
  */
 export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportingAssetId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where marked_asset.tenant_id = ${reader.tenantId} and (${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where ${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
   },
 };
 

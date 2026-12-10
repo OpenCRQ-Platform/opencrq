@@ -1,5 +1,5 @@
 {
-  "id": "50cfcfea-7ee3-4f33-bf81-199fbfe5e43b",
+  "id": "8386423f-7f89-4331-9c13-aa68b5e0dd91",
   "prevId": "2c422505-2ffd-45ba-8af9-b34e814ab84e",
   "version": "7",
   "dialect": "postgresql",
@@ -6568,6 +6568,27 @@
           ],
           "isUnique": false,
           "where": "\"asset_evidence\".\"mitre_technique_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_tenant_idx": {
+          "name": "asset_evidence_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -19944,7 +19965,35 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "finding_scores_tenant_score_idx": {
+          "name": "finding_scores_tenant_score_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "score",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_evidence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "finding_scores_asset_evidence_id_asset_evidence_id_fk": {
           "name": "finding_scores_asset_evidence_id_asset_evidence_id_fk",
@@ -20444,14 +20493,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "tests": {
-          "name": "tests",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_tests": {
-          "name": "held_tests",
+        "held": {
+          "name": "held",
           "type": "integer",
           "primaryKey": false,
           "notNull": true

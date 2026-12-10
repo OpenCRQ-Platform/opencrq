@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import type { EventOrigin } from './policy';
 import * as schema from '../modules/schema';
 import { threatAnalysisMarkingPolicy } from './policies/marking-policies';
-import { threatAnalysisTenantIsolationPolicy } from './policies/tenant-policies';
+import { nativeMarkingPolicy, supportingAssetMarkingPolicy } from './policies/native-marking-policies';
+import { tenantIsolationPolicy, threatAnalysisTenantIsolationPolicy } from './policies/tenant-policies';
 import { getSecurityPolicies } from './policy';
 
 const SHARED_CATALOGUE = 'Reference data every tenant reads alike.';
@@ -287,6 +288,38 @@ describe('tenancy conventions', () => {
       sorted(childrenWithoutMarkings(['supporting_assets', 'asset_evidence'])),
       'A table keyed on an asset or a finding gives its rows to a reader the asset or the finding hides. Give it a marking policy that follows its asset or finding (supportingAssetMarkingPolicy follows an asset), or list it with the reason no hidden row reaches a member.',
     ).toEqual(sorted(Object.keys(ASSET_CHILDREN_WITHOUT_MARKING_POLICY)));
+  });
+
+  it('should keep the asset of an admitted finding read raw only while the finding\'s rules check the asset', () => {
+    const assets = schema.supportingAssets;
+    const findings = schema.assetEvidence;
+    const why = 'findingAsset (supporting-assets/finding-asset.ts) joins a finding\'s asset without its policies, relying on the finding\'s to check it.';
+
+    expect(getSecurityPolicies(assets), `${why} A policy added to the asset would be skipped there: apply it to the finding too, then list it here.`)
+      .toEqual([tenantIsolationPolicy, nativeMarkingPolicy]);
+    expect(getSecurityPolicies(findings), `${why} The finding must keep the policies that check its tenant and its asset's markings.`)
+      .toEqual(expect.arrayContaining([tenantIsolationPolicy, supportingAssetMarkingPolicy]));
+    expect(
+      getTableConfig(findings).foreignKeys.map((foreignKey) => foreignKey.reference()).filter((reference) => nameOf(reference.foreignTable) === 'supporting_assets')
+        .map((reference) => reference.columns.map((column) => column.name)),
+      `${why} Neither that join nor the finding's asset rule names the tenant: only the key naming it keeps the asset in the finding's tenant.`,
+    ).toEqual([['supporting_asset_id', 'tenant_id']]);
+
+    const access = { userId: 'opencti-user', individualId: null, organizationIds: [], groupIds: ['group'], bypass: false, platformOrganizationId: null };
+    const origins: Array<EventOrigin> = [
+      { type: 'client', userId: 'user', tenantId: 'tenant' },
+      { type: 'client', userId: 'user', tenantId: 'tenant', markings: ['marking'], openctiAccess: access },
+      { type: 'connector', serviceAccountId: 'account', tenantId: 'tenant' },
+      { type: 'job', tenantId: 'tenant', jobKind: 'noop', interactive: false },
+      { type: 'platform', userId: 'user' },
+      { type: 'system' },
+    ];
+    for (const origin of origins) {
+      expect(
+        supportingAssetMarkingPolicy.read?.(origin, findings) === undefined,
+        `${why} The finding's asset rule must narrow exactly the origins the asset's marking rule narrows (${origin.type}).`,
+      ).toBe(nativeMarkingPolicy.read?.(origin, assets) === undefined);
+    }
   });
 
   it('should check nothing but the parent row in the read rules of a table read joined to its admitted parent', () => {

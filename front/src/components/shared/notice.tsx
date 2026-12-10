@@ -1,7 +1,6 @@
 import type { FunctionComponent, ReactNode } from 'react';
-import { Spinner, Text } from '@filigran/design-system';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Spinner, Text } from '@filigran/design-system';
 import { cn } from '../../utils';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../legacy-ui';
 
 type NoticeTone = 'warning' | 'info';
 
@@ -46,11 +45,10 @@ export const Notice: FunctionComponent<PlainNotice | CollapsibleNotice> = ({ ton
   <div role={role} className={cn('rounded-l-sm border-l-2 bg-[var(--bg-elevation-default-layer-1)]', RULE[tone])}>
     {collapsible ? (
       <Accordion type="single" collapsible defaultValue="notice">
-        <AccordionItem value="notice" className="border-none">
-          <AccordionTrigger className="min-h-12 px-4 hover:no-underline!">
-            <Text as="span" variant="title-sm" className={TITLE[tone]}>{title}</Text>
-          </AccordionTrigger>
-          <AccordionContent className="px-4 pt-2 pb-4">{children}</AccordionContent>
+        {/* A notice is one card, not a stack of sections: the item's separator would draw a second line under it. */}
+        <AccordionItem value="notice" className="border-b-0">
+          <AccordionTrigger><span className={TITLE[tone]}>{title}</span></AccordionTrigger>
+          <AccordionContent>{children}</AccordionContent>
         </AccordionItem>
       </Accordion>
     ) : (

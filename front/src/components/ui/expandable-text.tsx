@@ -46,7 +46,7 @@ export const ExpandableText = ({ text, className: classNameProp, lineClamp: line
         variant="content-base"
         id={textId}
         ref={textRef}
-        className={cn(isExpanded ? 'line-clamp-none' : 'line-clamp-(--line-clamp)', className)}
+        className={cn('whitespace-pre-wrap break-words', isExpanded ? 'line-clamp-none' : 'line-clamp-(--line-clamp)', className)}
         style={isExpanded ? undefined : clampStyle}
       >
         {text}

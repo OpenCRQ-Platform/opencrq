@@ -3,7 +3,6 @@ export * from './error-boundary';
 export * from './error-page';
 export * from './audit-log-table';
 export * from './capabilities-checklist';
-export * from './collapsible-field';
 export * from './combobox-panel';
 export * from './display-logo';
 export * from './edit-entity-drawer';

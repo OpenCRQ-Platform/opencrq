@@ -629,6 +629,9 @@ export const assetEvidence = pgTable('asset_evidence', {
   index('asset_evidence_cve_state_idx').on(table.cveId, table.currentState, table.id).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_cve_changed_idx').on(table.cveId, table.currentStateChangedAt, table.id).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_technique_state_idx').on(table.mitreTechniqueId, table.tenantId, table.currentState, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
+  // A tenant's findings read whole: the finding's asset rule names no tenant, so no index of the
+  // asset leads to them, and a small tenant would otherwise scan every tenant's findings.
+  index('asset_evidence_tenant_idx').on(table.tenantId, table.id),
   // The findings list narrowed to misconfigurations, which no flaw table indexes.
   index('asset_evidence_misconfiguration_tenant_idx').on(table.tenantId, table.misconfigurationKind).where(sql`${table.misconfigurationKind} IS NOT NULL`),
   index('asset_evidence_technique_changed_idx').on(table.mitreTechniqueId, table.tenantId, table.currentStateChangedAt, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),

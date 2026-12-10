@@ -1,5 +1,5 @@
 # renovate: datasource=npm depName=corepack
-ARG COREPACK_VERSION=0.36.0
+ARG COREPACK_VERSION=0.37.0
 
 FROM node:26-alpine AS builder
 

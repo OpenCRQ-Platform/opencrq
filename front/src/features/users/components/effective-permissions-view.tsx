@@ -1,5 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import { Icon, SearchField, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Chip, Icon, Paper, SearchField, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
@@ -7,7 +7,6 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { EffectivePermissionRow, Provenance } from '../effective-permissions-utils';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../../components/legacy-ui';
 import { TooltipHintProvider } from '../../../components/shared';
 import { provenanceByCapability, provenanceKey, summarizeEffectivePermissions } from '../effective-permissions-utils';
 
@@ -138,83 +137,72 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
         fullWidth
       />
 
-      <Accordion
-        type="multiple"
-        defaultValue={filteredCategories.map((c) => c.categoryKey)}
-        className="space-y-2"
-      >
-        {filteredCategories.map((category) => (
-          <AccordionItem
-            key={category.categoryKey}
-            value={category.categoryKey}
-            className="overflow-hidden rounded-lg border"
-          >
-            <AccordionTrigger className="px-4 py-3 hover:no-underline">
-              <div className="flex flex-1 items-center justify-between pr-4">
-                <span className="font-semibold">{category.categoryLabel}</span>
-                <span className="text-sm text-default-secondary">
-                  {category.grantedCount}/{category.totalCount}
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-0 pb-0">
-              <div className="flex flex-col">
-                {category.capabilities.map((cap, index) => (
-                  <div key={cap.id}>
-                    <div className="flex items-start gap-3 px-4 py-3">
-                      {cap.granted
-                        ? <Icon name="check" size={16} className="mt-0.5 shrink-0 text-feedback-success-primary" />
-                        : <Icon name="x" size={16} className="mt-0.5 shrink-0 text-default-secondary" />}
-                      <div className="flex flex-1 flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className={cap.granted ? 'text-sm font-semibold' : 'text-sm text-default-secondary'}>
-                            {cap.displayName}
-                          </span>
-                          {cap.description && (
-                            <TooltipHintProvider>
-                              <Tooltip>
-                                <TooltipTrigger>
-                                  <Icon name="info" size={16} className="text-default-secondary" />
-                                </TooltipTrigger>
-                                <TooltipContent side="top">{cap.description}</TooltipContent>
-                              </Tooltip>
-                            </TooltipHintProvider>
+      <Paper padding={0}>
+        <Accordion type="multiple" defaultValue={filteredCategories.map((c) => c.categoryKey)}>
+          {filteredCategories.map((category) => (
+            <AccordionItem key={category.categoryKey} value={category.categoryKey}>
+              <AccordionTrigger meta={<Chip label={`${category.grantedCount}/${category.totalCount}`} />}>
+                {category.categoryLabel}
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="flex flex-col">
+                  {category.capabilities.map((cap, index) => (
+                    <div key={cap.id}>
+                      <div className="flex items-start gap-3 px-4 py-3">
+                        {cap.granted
+                          ? <Icon name="check" size={16} className="mt-0.5 shrink-0 text-feedback-success-primary" />
+                          : <Icon name="x" size={16} className="mt-0.5 shrink-0 text-default-secondary" />}
+                        <div className="flex flex-1 flex-col gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className={cap.granted ? 'text-sm font-semibold' : 'text-sm text-default-secondary'}>
+                              {cap.displayName}
+                            </span>
+                            {cap.description && (
+                              <TooltipHintProvider>
+                                <Tooltip>
+                                  <TooltipTrigger>
+                                    <Icon name="info" size={16} className="text-default-secondary" />
+                                  </TooltipTrigger>
+                                  <TooltipContent side="top">{cap.description}</TooltipContent>
+                                </Tooltip>
+                              </TooltipHintProvider>
+                            )}
+                          </div>
+                          {cap.granted && cap.provenance.length > 0 && (
+                            <div className="flex flex-col gap-0.5">
+                              {cap.provenance.map((p) => (p.kind === 'super_administrator'
+                                ? (
+                                  <span key={provenanceKey(p)} className="text-xs text-default-secondary">
+                                    <Trans>via <span className="font-medium text-default-primary">Super administrator (XTM One)</span></Trans>
+                                  </span>
+                                )
+                                : (
+                                  <span key={provenanceKey(p)} className="text-xs text-default-secondary">
+                                    {t`via`}{' '}
+                                    <span className="font-medium text-default-primary">{p.groupName}</span>
+                                    {' → '}
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditRoleId(p.roleId)}
+                                      className="font-medium text-filigran-brand-primary underline hover:no-underline"
+                                    >
+                                      {p.roleName}
+                                    </button>
+                                  </span>
+                                )))}
+                            </div>
                           )}
                         </div>
-                        {cap.granted && cap.provenance.length > 0 && (
-                          <div className="flex flex-col gap-0.5">
-                            {cap.provenance.map((p) => (p.kind === 'super_administrator'
-                              ? (
-                                <span key={provenanceKey(p)} className="text-xs text-default-secondary">
-                                  <Trans>via <span className="font-medium text-default-primary">Super administrator (XTM One)</span></Trans>
-                                </span>
-                              )
-                              : (
-                                <span key={provenanceKey(p)} className="text-xs text-default-secondary">
-                                  {t`via`}{' '}
-                                  <span className="font-medium text-default-primary">{p.groupName}</span>
-                                  {' → '}
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditRoleId(p.roleId)}
-                                    className="font-medium text-filigran-brand-primary underline hover:no-underline"
-                                  >
-                                    {p.roleName}
-                                  </button>
-                                </span>
-                              )))}
-                          </div>
-                        )}
                       </div>
+                      {index < category.capabilities.length - 1 && <Separator />}
                     </div>
-                    {index < category.capabilities.length - 1 && <Separator />}
-                  </div>
-                ))}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Paper>
 
       {editRoleId && renderRoleEditor(editRoleId, () => setEditRoleId(undefined))}
     </div>
