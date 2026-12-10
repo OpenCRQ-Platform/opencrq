@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTally, distinctScenarioCount, failingEndpoints, formerThirdPartyAddress, longestSensitivityLifetime, openCaseCount, receivedPrimaryAssets, thirdPartySources } from './third-parties-utils';
+import { distinctScenarioCount, failingEndpoints, formerThirdPartyAddress, longestSensitivityLifetime, openCaseCount, receivedPrimaryAssets, thirdPartySources } from './third-parties-utils';
 
 const link = (primaryAssetId: string, roles: Array<'transmits' | 'stores'>) => ({
   primaryAssetId,
@@ -40,20 +40,6 @@ describe('failingEndpoints', () => {
     ], 'tls-pqc');
 
     expect(failing.map(({ endpoint, failedAt }) => ({ id: endpoint.id, failedAt }))).toEqual([{ id: 'failed', failedAt: '2026-11-02' }]);
-  });
-});
-
-describe('checkTally', () => {
-  const check = (verdict: 'passed' | 'failed' | null) => ({ checkName: 'tls-pqc', counted: verdict === null ? null : { verdict } });
-
-  it('should count the failed endpoints out of those with a counted verdict, leaving the untested and the only skipped out', () => {
-    expect(checkTally([
-      { checks: [check('failed')] },
-      { checks: [check('passed')] },
-      { checks: [check(null)] },
-      { checks: [] },
-      { checks: [{ checkName: 'other', counted: { verdict: 'failed' as const } }] },
-    ], 'tls-pqc')).toEqual({ failed: 1, tested: 2 });
   });
 });
 

@@ -43,7 +43,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       cell: ({ row }): ReactElement => (
         <EvidenceStateChip
           state={row.original.currentState}
-          kind={row.original.kind === 'vulnerability' || row.original.kind === 'misconfiguration' ? 'cve' : 'technique'}
+          kind={row.original.kind === 'vulnerability' ? 'cve' : 'technique'}
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />
