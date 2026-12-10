@@ -1,5 +1,5 @@
 {
-  "id": "3aa8e691-21d6-4553-81e9-1eeda4ec2601",
+  "id": "b8ccc525-a808-4632-b88a-6572a9f30219",
   "prevId": "573eeaf5-c577-4f2b-9a65-65bb2fc2a868",
   "version": "7",
   "dialect": "postgresql",
@@ -1228,6 +1228,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service_account_id": {
+          "name": "service_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "added_count": {
           "name": "added_count",
           "type": "integer",
@@ -1316,6 +1322,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "organization_asset_mapping_events_service_account_id_service_accounts_id_fk": {
+          "name": "organization_asset_mapping_events_service_account_id_service_accounts_id_fk",
+          "tableFrom": "organization_asset_mapping_events",
+          "tableTo": "service_accounts",
+          "columnsFrom": [
+            "service_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "organization_asset_mapping_events_organization_tenant_fk": {
           "name": "organization_asset_mapping_events_organization_tenant_fk",
           "tableFrom": "organization_asset_mapping_events",
@@ -1344,7 +1363,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "organization_asset_mapping_events_one_actor_ck": {
+          "name": "organization_asset_mapping_events_one_actor_ck",
+          "value": "NOT (\"organization_asset_mapping_events\".\"user_id\" IS NOT NULL AND \"organization_asset_mapping_events\".\"service_account_id\" IS NOT NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.organization_assets": {
@@ -1579,6 +1603,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service_account_id": {
+          "name": "service_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "old_value": {
           "name": "old_value",
           "type": "text",
@@ -1655,6 +1685,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "organization_identity_events_service_account_id_service_accounts_id_fk": {
+          "name": "organization_identity_events_service_account_id_service_accounts_id_fk",
+          "tableFrom": "organization_identity_events",
+          "tableTo": "service_accounts",
+          "columnsFrom": [
+            "service_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "organization_identity_events_organization_tenant_fk": {
           "name": "organization_identity_events_organization_tenant_fk",
           "tableFrom": "organization_identity_events",
@@ -1674,7 +1717,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "organization_identity_events_one_actor_ck": {
+          "name": "organization_identity_events_one_actor_ck",
+          "value": "NOT (\"organization_identity_events\".\"user_id\" IS NOT NULL AND \"organization_identity_events\".\"service_account_id\" IS NOT NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.organization_risk_tolerances": {
@@ -3604,6 +3652,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service_account_id": {
+          "name": "service_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "old_value": {
           "name": "old_value",
           "type": "text",
@@ -3680,6 +3734,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "financial_profile_events_service_account_id_service_accounts_id_fk": {
+          "name": "financial_profile_events_service_account_id_service_accounts_id_fk",
+          "tableFrom": "financial_profile_events",
+          "tableTo": "service_accounts",
+          "columnsFrom": [
+            "service_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "financial_profile_events_organization_tenant_fk": {
           "name": "financial_profile_events_organization_tenant_fk",
           "tableFrom": "financial_profile_events",
@@ -3699,7 +3766,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "financial_profile_events_one_actor_ck": {
+          "name": "financial_profile_events_one_actor_ck",
+          "value": "NOT (\"financial_profile_events\".\"user_id\" IS NOT NULL AND \"financial_profile_events\".\"service_account_id\" IS NOT NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.financial_profiles": {
@@ -4001,6 +4073,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "set_by_service_account_id": {
+          "name": "set_by_service_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "set_at": {
           "name": "set_at",
           "type": "timestamp with time zone",
@@ -4030,6 +4108,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "set_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "declared_estate_set_by_service_account_id_service_accounts_id_fk": {
+          "name": "declared_estate_set_by_service_account_id_service_accounts_id_fk",
+          "tableFrom": "declared_estate",
+          "tableTo": "service_accounts",
+          "columnsFrom": [
+            "set_by_service_account_id"
           ],
           "columnsTo": [
             "id"
@@ -4068,6 +4159,10 @@
         "declared_estate_bounds_ck": {
           "name": "declared_estate_bounds_ck",
           "value": "0 <= \"declared_estate\".\"low\" AND \"declared_estate\".\"low\" <= \"declared_estate\".\"high\""
+        },
+        "declared_estate_one_setter_ck": {
+          "name": "declared_estate_one_setter_ck",
+          "value": "NOT (\"declared_estate\".\"set_by_user_id\" IS NOT NULL AND \"declared_estate\".\"set_by_service_account_id\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -4102,6 +4197,12 @@
         },
         "user_id": {
           "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "service_account_id": {
+          "name": "service_account_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -4206,6 +4307,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "declared_estate_events_service_account_id_service_accounts_id_fk": {
+          "name": "declared_estate_events_service_account_id_service_accounts_id_fk",
+          "tableFrom": "declared_estate_events",
+          "tableTo": "service_accounts",
+          "columnsFrom": [
+            "service_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "declared_estate_events_organization_tenant_fk": {
           "name": "declared_estate_events_organization_tenant_fk",
           "tableFrom": "declared_estate_events",
@@ -4225,7 +4339,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "declared_estate_events_one_actor_ck": {
+          "name": "declared_estate_events_one_actor_ck",
+          "value": "NOT (\"declared_estate_events\".\"user_id\" IS NOT NULL AND \"declared_estate_events\".\"service_account_id\" IS NOT NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.attack_surface_mitre_techniques": {
@@ -20528,14 +20647,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "tests": {
-          "name": "tests",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_tests": {
-          "name": "held_tests",
+        "held": {
+          "name": "held",
           "type": "integer",
           "primaryKey": false,
           "notNull": true

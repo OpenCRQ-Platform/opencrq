@@ -39,7 +39,7 @@ const capability = (id: string, domain: string, position: number, assessment: ob
   lastAssessedConnector: null,
 });
 
-const MANUAL_L1 = { strengthRung: 'L1', coverageBucket: 'L1', strengthMode: 'manual', coverageMode: 'manual', coverageBasis: 'declared', comment: null };
+const MANUAL_L1 = { strengthRung: 'L1', coverageBucket: 'L1', strengthMode: 'manual', coverageMode: 'manual', coverageBasis: 'declared', comment: 'Rolled out in Q3' };
 const DERIVED_L2 = { strengthRung: 'L2', coverageBucket: 'L2', strengthMode: 'auto', coverageMode: 'auto', coverageBasis: 'declared', comment: null };
 
 const CATALOGUE = [
@@ -120,8 +120,18 @@ describe('SelfAssessmentDrawer', () => {
     fireEvent.click((await row('Control mfa')).getByRole('button', { name: 'Master' }));
 
     await vi.waitFor(() => {
-      expect(upserts).toEqual([{ capabilityId: 'mfa', strengthRung: 'L3', coverageBucket: null, reattach: [], comment: null }]);
+      expect(upserts).toEqual([{ capabilityId: 'mfa', strengthRung: 'L3', coverageBucket: null, reattach: [], comment: 'Rolled out in Q3' }]);
     });
+  });
+
+  it('saves nothing when the pick is the level the capability already holds', async () => {
+    const { upserts } = renderDrawer();
+    await openDomain('Identities');
+
+    fireEvent.click((await row('Control mfa')).getByRole('button', { name: 'Basic' }));
+    fireEvent.click((await row('Control mfa')).getByRole('button', { name: 'Basic' }));
+
+    expect(upserts).toEqual([]);
   });
 
   it('keeps the first pick on an unassessed capability and saves both axes with the second one', async () => {

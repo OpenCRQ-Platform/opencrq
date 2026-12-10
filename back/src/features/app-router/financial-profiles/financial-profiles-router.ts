@@ -61,6 +61,8 @@ const FinancialProfileEventSchema = z.object({
   after: journalValueSchema,
   createdAt: z.date(),
   userName: z.string().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  serviceAccountName: z.string().nullable(),
 });
 
 export const financialProfilesRouter = (procedure: TenantProcedure) => router({

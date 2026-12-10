@@ -4050,6 +4050,9 @@ msgstr "Bientôt disponible"
 msgid "Comment"
 msgstr "Commentaire"
 
+msgid "Comment changed."
+msgstr "Commentaire modifié."
+
 msgid "Community Edition"
 msgstr "Community Edition"
 

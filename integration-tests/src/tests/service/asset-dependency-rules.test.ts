@@ -1,9 +1,9 @@
 import type { DependencyRuleInput, EventOrigin } from '@app/module';
-import { DependencyRuleNotFoundError, DependencyRuleRefusedError, PrimaryAssetNotFoundError, primaryAssetReach, supportingAssetTags, supportToPrimaryLinks, tags } from '@app/module';
+import { Capability_ManageSecurity, DependencyRuleNotFoundError, DependencyRuleRefusedError, dependencyRules, PrimaryAssetNotFoundError, primaryAssetReach, supportingAssetTags, supportToPrimaryLinks, tags } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenantWithAdmin } from '../../helpers/factories';
+import { createTenantUser, createTenantWithAdmin, grantCapability } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -344,6 +344,58 @@ describe('dependency rules', () => {
 
     it('refuses to update a rule that does not exist', async () => {
       await expect(admin().updateDependencyRule(uuidv7(), rule({ categoryId: 'host' }))).rejects.toThrow(DependencyRuleNotFoundError);
+    });
+  });
+
+  describe('security policy', () => {
+    const storedRules = () => db.select({ id: dependencyRules.id, name: dependencyRules.name }).from(dependencyRules).where(eq(dependencyRules.tenantId, tenantId));
+
+    it('should refuse a member without the security capability to create a rule', async () => {
+      const member = await createTenantUser(services, db, adminOrigin);
+
+      await expect(as(member.origin).assetDependencies.createDependencyRule(rule({ categoryId: 'host' }))).rejects.toThrow('Access Denied');
+
+      expect(await storedRules()).toEqual([]);
+    });
+
+    it('should leave a rule unchanged when a member without the security capability updates it', async () => {
+      const { id } = await admin().createDependencyRule(rule({ name: 'Hosts', categoryId: 'host' }));
+      const member = await createTenantUser(services, db, adminOrigin);
+
+      await expect(as(member.origin).assetDependencies.updateDependencyRule(id, rule({ name: 'Renamed', categoryId: 'host' }))).rejects.toThrow(DependencyRuleNotFoundError);
+
+      expect(await storedRules()).toEqual([{ id, name: 'Hosts' }]);
+    });
+
+    it('should leave a rule in place when a member without the security capability deletes it', async () => {
+      const { id } = await admin().createDependencyRule(rule({ name: 'Hosts', categoryId: 'host' }));
+      const member = await createTenantUser(services, db, adminOrigin);
+
+      await as(member.origin).assetDependencies.deleteDependencyRules([id]);
+
+      expect(await storedRules()).toEqual([{ id, name: 'Hosts' }]);
+    });
+
+    it('should let a member holding the security capability create, update and delete a rule', async () => {
+      const manager = await createTenantUser(services, db, adminOrigin);
+      await grantCapability(services, adminOrigin, manager.userId, Capability_ManageSecurity);
+      const scoped = as(manager.origin).assetDependencies;
+
+      const { id } = await scoped.createDependencyRule(rule({ name: 'Hosts', categoryId: 'host' }));
+      await scoped.updateDependencyRule(id, rule({ name: 'Renamed', categoryId: 'host' }));
+      expect(await storedRules()).toEqual([{ id, name: 'Renamed' }]);
+
+      await scoped.deleteDependencyRules([id]);
+      expect(await storedRules()).toEqual([]);
+    });
+
+    it('should let a member without the security capability read the rules', async () => {
+      const { id } = await admin().createDependencyRule(rule({ name: 'Hosts', categoryId: 'host' }));
+      const member = await createTenantUser(services, db, adminOrigin);
+
+      const rules = await as(member.origin).assetDependencies.listDependencyRules();
+
+      expect(rules.map((row) => row.id)).toEqual([id]);
     });
   });
 });

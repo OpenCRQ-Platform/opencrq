@@ -1,0 +1,15 @@
+ALTER TABLE "organization_asset_mapping_events" ADD COLUMN "service_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "organization_identity_events" ADD COLUMN "service_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "financial_profile_events" ADD COLUMN "service_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "declared_estate" ADD COLUMN "set_by_service_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "declared_estate_events" ADD COLUMN "service_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "organization_asset_mapping_events" ADD CONSTRAINT "organization_asset_mapping_events_service_account_id_service_accounts_id_fk" FOREIGN KEY ("service_account_id") REFERENCES "public"."service_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organization_identity_events" ADD CONSTRAINT "organization_identity_events_service_account_id_service_accounts_id_fk" FOREIGN KEY ("service_account_id") REFERENCES "public"."service_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "financial_profile_events" ADD CONSTRAINT "financial_profile_events_service_account_id_service_accounts_id_fk" FOREIGN KEY ("service_account_id") REFERENCES "public"."service_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "declared_estate" ADD CONSTRAINT "declared_estate_set_by_service_account_id_service_accounts_id_fk" FOREIGN KEY ("set_by_service_account_id") REFERENCES "public"."service_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "declared_estate_events" ADD CONSTRAINT "declared_estate_events_service_account_id_service_accounts_id_fk" FOREIGN KEY ("service_account_id") REFERENCES "public"."service_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organization_asset_mapping_events" ADD CONSTRAINT "organization_asset_mapping_events_one_actor_ck" CHECK (NOT ("organization_asset_mapping_events"."user_id" IS NOT NULL AND "organization_asset_mapping_events"."service_account_id" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "organization_identity_events" ADD CONSTRAINT "organization_identity_events_one_actor_ck" CHECK (NOT ("organization_identity_events"."user_id" IS NOT NULL AND "organization_identity_events"."service_account_id" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "financial_profile_events" ADD CONSTRAINT "financial_profile_events_one_actor_ck" CHECK (NOT ("financial_profile_events"."user_id" IS NOT NULL AND "financial_profile_events"."service_account_id" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "declared_estate" ADD CONSTRAINT "declared_estate_one_setter_ck" CHECK (NOT ("declared_estate"."set_by_user_id" IS NOT NULL AND "declared_estate"."set_by_service_account_id" IS NOT NULL));--> statement-breakpoint
+ALTER TABLE "declared_estate_events" ADD CONSTRAINT "declared_estate_events_one_actor_ck" CHECK (NOT ("declared_estate_events"."user_id" IS NOT NULL AND "declared_estate_events"."service_account_id" IS NOT NULL));

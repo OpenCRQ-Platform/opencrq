@@ -34,19 +34,34 @@ export interface AxisLevels {
   coverageBucket: CoverageBucket | null,
 }
 
+export interface StoredAxisLevels extends AxisLevels {
+  strengthMode: AssessmentMode,
+  coverageMode: AssessmentMode,
+}
+
 export type AxisPick = { axis: 'strength', rung: StrengthRung } | { axis: 'coverage', bucket: CoverageBucket };
 
 export type RowPlan =
   | { kind: 'draft', draft: AxisLevels }
-  | { kind: 'save', declaration: AxisLevels };
+  | { kind: 'save', declaration: AxisLevels }
+  | { kind: 'none' };
 
 /**
  * A first declaration needs both axes (the backend refuses one), so the first pick on an unassessed
  * capability waits as a draft for the other; once the capability holds an assessment a pick is
- * saved alone and the other axis is left as it stands.
+ * saved alone and the other axis is left as it stands. A pick on the level an axis is already
+ * declared at saves nothing: it would only journal a change nobody made. The same pick on a derived
+ * axis still declares it, taking it over at that level. `stored` is null while the capability holds
+ * no assessment.
  */
-export const planRowPick = (assessed: boolean, draft: AxisLevels, pick: AxisPick): RowPlan => {
-  if (assessed) {
+export const planRowPick = (stored: StoredAxisLevels | null, draft: AxisLevels, pick: AxisPick): RowPlan => {
+  if (stored !== null) {
+    const unchanged = pick.axis === 'strength'
+      ? stored.strengthMode === 'manual' && stored.strengthRung === pick.rung
+      : stored.coverageMode === 'manual' && stored.coverageBucket === pick.bucket;
+    if (unchanged) {
+      return { kind: 'none' };
+    }
     return {
       kind: 'save',
       declaration: pick.axis === 'strength'

@@ -78,6 +78,8 @@ const IdentityEventSchema = z.object({
   after: journalValueSchema,
   createdAt: z.date(),
   userName: z.string().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  serviceAccountName: z.string().nullable(),
 });
 
 const AssetMappingEventSchema = z.object({
@@ -87,6 +89,8 @@ const AssetMappingEventSchema = z.object({
   estateMode: z.object({ from: z.enum(ESTATE_MODE_VALUES), to: z.enum(ESTATE_MODE_VALUES) }).nullable(),
   createdAt: z.date(),
   userName: z.string().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  serviceAccountName: z.string().nullable(),
 });
 
 const AssetMappingEventAssetSchema = z.object({
