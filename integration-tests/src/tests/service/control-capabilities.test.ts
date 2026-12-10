@@ -285,11 +285,13 @@ describe('Control Capability Service', () => {
         const controlCapabilities = services.withOrigin(adminOrigin).controlCapabilities;
         await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'First');
         await controlCapabilities.declareScopePosture(organizationId, idp.id, { strengthRung: 'L2', coverageBucket: null, comment: 'First' });
-        const from = new Date(Date.now() - 1000);
+        const everything = () => controlCapabilities.getScopePostureMoves(organizationId, new Date(0), new Date('2100-01-01'));
+        const setUp = await everything();
+        expect(setUp).not.toEqual([]);
         await controlCapabilities.upsertAssessment(idp.id, 'L1', 'L0', 'Second');
         await controlCapabilities.declareScopePosture(organizationId, idp.id, { strengthRung: 'L2', coverageBucket: null, comment: 'Second' });
 
-        expect(await controlCapabilities.getScopePostureMoves(organizationId, from, new Date(Date.now() + 1000))).toEqual([]);
+        expect(await everything()).toEqual(setUp);
       });
     });
   });

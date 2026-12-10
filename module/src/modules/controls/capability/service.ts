@@ -435,7 +435,7 @@ const writeDeclaration = async (
   userId: string,
   declaration: AssessmentDeclaration,
   comment: string | null,
-): Promise<void> => {
+): Promise<boolean> => {
   const { strengthRung, coverageBucket } = declaration;
   const existing = await repo.lockAssessmentForUpdate(key);
   if (!existing && (strengthRung === null || coverageBucket === null)) {
@@ -461,9 +461,7 @@ const writeDeclaration = async (
   }
   await repo.deleteAssessmentSources(written.id, declaredAxes);
   const detached = autoAxesOf(existing).some((axis) => declaredAxes.includes(axis));
-  const commentChanged = existing !== undefined && !sameComment(existing.comment, comment);
-  const type = classifyPostureChange(existing, next)
-    ?? (detached ? 'sources_changed' : commentChanged ? 'comment_changed' : null);
+  const type = classifyPostureChange(existing, next) ?? (detached ? 'sources_changed' : null);
   if (type !== null) {
     await repo.insertAssessmentEvent({
       id: uuidv7(),
@@ -480,6 +478,7 @@ const writeDeclaration = async (
       createdAt: new Date(),
     });
   }
+  return type !== null;
 };
 
 /**
@@ -494,7 +493,7 @@ const writeReattach = async (
   axes: ReadonlyArray<AssessmentAxis>,
   declared: DeclaredAxes,
   comment: string | null,
-): Promise<void> => {
+): Promise<boolean> => {
   const existing = await repo.lockAssessmentForUpdate(key);
   const fedAxes = fedAxesOf(entry);
   const declaredAxes = ASSESSMENT_AXES.filter((axis) => (axis === 'strength' ? declared.strengthRung : declared.coverageBucket) !== null);
@@ -519,22 +518,7 @@ const writeReattach = async (
     || existing.coverageMode !== next.coverageMode
     || sourceKeys(previousSources.filter((row) => derivedAxes.includes(row.axis))) !== sourceKeys(nextSources);
   if (!moved) {
-    if (existing && !sameComment(existing.comment, comment)) {
-      await repo.insertAssessmentEvent({
-        id: uuidv7(),
-        ...key,
-        userId,
-        connector: DERIVATION_WRITER,
-        type: 'comment_changed',
-        oldStrength: existing.strengthRung,
-        newStrength: existing.strengthRung,
-        oldCoverage: existing.coverageBucket,
-        newCoverage: existing.coverageBucket,
-        comment,
-        createdAt: new Date(),
-      });
-    }
-    return;
+    return false;
   }
   const eventId = uuidv7();
   await repo.insertAssessmentEvent({
@@ -552,6 +536,7 @@ const writeReattach = async (
     createdAt: new Date(),
   });
   await repo.insertAssessmentEventSources(eventSourceRowsOf(eventId, key.tenantId, entry, derivedAxes));
+  return true;
 };
 
 /** The entry that feeds every one of `axes`. */
@@ -719,11 +704,26 @@ export const controlCapabilityService = defineService(
     return await atomic(async ({ repo: atomicRepo }) => {
       const key = { capabilityId, tenantId };
       const before = await atomicRepo.lockAssessmentForUpdate(key);
-      if (entry !== null) {
-        await writeReattach(atomicRepo, key, userId, entry, pooledAxes, { strengthRung, coverageBucket }, reason);
-      }
-      if (declared.length > 0) {
-        await writeDeclaration(atomicRepo, key, userId, { strengthRung, coverageBucket }, reason);
+      const journaled = [
+        entry !== null && await writeReattach(atomicRepo, key, userId, entry, pooledAxes, { strengthRung, coverageBucket }, reason),
+        declared.length > 0 && await writeDeclaration(atomicRepo, key, userId, { strengthRung, coverageBucket }, reason),
+      ];
+      // Decided once per save: each writer only sees the row the other one just updated.
+      if (!journaled.some(Boolean) && before && !sameComment(before.comment, reason)) {
+        const held = await atomicRepo.lockAssessmentForUpdate(key);
+        await atomicRepo.insertAssessmentEvent({
+          id: uuidv7(),
+          ...key,
+          userId,
+          connector: null,
+          type: 'comment_changed',
+          oldStrength: held?.strengthRung ?? null,
+          newStrength: held?.strengthRung ?? null,
+          oldCoverage: held?.coverageBucket ?? null,
+          newCoverage: held?.coverageBucket ?? null,
+          comment: reason,
+          createdAt: new Date(),
+        });
       }
       const after = await atomicRepo.findTenantPosture(capabilityId, tenantId);
       return crossingOf(capabilityId, before, after);
