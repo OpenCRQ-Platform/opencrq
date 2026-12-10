@@ -1,5 +1,6 @@
 import { newError } from '@app/utils';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import { uuidv7 } from 'uuidv7';
 import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName, OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import type { RepositoryContext } from '../../registry';
@@ -613,16 +614,36 @@ export const openaevConnectorRepository = defineRepository({
     { db, views }, recentSince: Date,
   ): Promise<ScanCoverageCounts> => {
     const scans = views.openaevScanMeasurements;
-    // The latest scan of each asset across its scenarios decides whether it is clean. Counted whole,
-    // never joined on a key: the aggregate reads every row of the subquery anyway.
-    // bounded-by: the tenant view, one row per (connector, asset, scenario) of the caller's tenant
-    const latest = db.selectDistinctOn([scans.supportingAssetId], {
-      supportingAssetId: scans.supportingAssetId,
-      evaluatedAt: scans.evaluatedAt,
-      result: scans.result,
+    const sources = views.assetEvidenceSources;
+    // Any source that reads installed versions (a scanner, an EDR, a code scanner XTM One reads,
+    // opencrq #713) looked at the asset too: its latest verdict on any of the asset's findings is a
+    // scan, clean when it no longer reports the finding exposed.
+    // bounded-by: the tenant view, the version-reading sources of the caller's tenant
+    const versionReads = db.select({
+      supportingAssetId: sql<string>`${views.assetEvidence.supportingAssetId}`.as('supporting_asset_id'),
+      evaluatedAt: sql<Date>`coalesce(${sources.evaluatedAt}, ${sources.lastReportedAt})`.as('evaluated_at'),
+      result: sql<string>`case when ${sources.isExposed} then 'findings' else 'clean' end`.as('result'),
     })
-      .from(scans)
-      .orderBy(scans.supportingAssetId, sql`${scans.evaluatedAt} desc`)
+      .from(sources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, sources.assetEvidenceId))
+      .where(and(eq(sources.readsVersion, true), isNull(sources.withdrawnAt)));
+    // bounded-by: the tenant view, one row per (connector, asset, scenario) of the caller's tenant
+    const scanReads = db.select({
+      supportingAssetId: sql<string>`${scans.supportingAssetId}`.as('supporting_asset_id'),
+      evaluatedAt: sql<Date>`${scans.evaluatedAt}`.as('evaluated_at'),
+      result: sql<string>`${scans.result}`.as('result'),
+    }).from(scans);
+    const reads = unionAll(scanReads, versionReads).as('reads');
+    // The latest read of each asset across its scans and sources decides whether it is clean. Counted
+    // whole, never joined on a key: the aggregate reads every row of the subquery anyway.
+    // bounded-by: the tenant views of both reads above
+    const latest = db.selectDistinctOn([reads.supportingAssetId], {
+      supportingAssetId: reads.supportingAssetId,
+      evaluatedAt: reads.evaluatedAt,
+      result: reads.result,
+    })
+      .from(reads)
+      .orderBy(reads.supportingAssetId, sql`${reads.evaluatedAt} desc`)
       .as('latest_scan');
     const [counts] = await db
       .select({

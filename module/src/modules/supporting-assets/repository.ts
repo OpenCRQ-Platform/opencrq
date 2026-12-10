@@ -1820,6 +1820,8 @@ export const supportingAssetsRepository = defineRepository({
         id: views.assetEvidenceSources.id,
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
+        origin: views.assetEvidenceSources.origin,
+        withdrawnAt: views.assetEvidenceSources.withdrawnAt,
         isExposed: views.assetEvidenceSources.isExposed,
         reason: views.assetEvidenceSources.reason,
         sourceReportedAt: views.assetEvidenceSources.lastReportedAt,
@@ -2157,12 +2159,71 @@ export const supportingAssetsRepository = defineRepository({
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
       lastReportedAt: sql`excluded.last_reported_at`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
+      // A push that names the finding again stands behind it again, whatever its date.
+      withdrawnAt: sql`excluded.withdrawn_at`,
+      readsVersion: sql`excluded.reads_version`,
+      pushedSource: sql`excluded.pushed_source`,
     };
     await db.insert(assetEvidenceSources).values(rows).onConflictDoUpdate({
       target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
       set: { ...written, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
       setWhere: valuesChange(assetEvidenceSources, written),
     });
+  },
+  /**
+   * The findings XTM One reports under these keys (`xtm_one:<source>:<finding id>`, opencrq #713),
+   * with the asset each stands on: what a withdrawal re-derives.
+   */
+  findPushedEvidenceSources: ({ db, views }, sourceFindingIds: Array<string>) => {
+    if (sourceFindingIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return db
+      .select({
+        id: views.assetEvidenceSources.id,
+        assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
+        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        withdrawnAt: views.assetEvidenceSources.withdrawnAt,
+      })
+      .from(views.assetEvidenceSources)
+      .where(and(
+        eq(views.assetEvidenceSources.origin, 'xtm_one'),
+        isNull(views.assetEvidenceSources.connectorId),
+        inArray(views.assetEvidenceSources.sourceFindingId, sourceFindingIds),
+      ));
+  },
+  /** The ids among these the tenant holds an asset under, read through the asset view. */
+  findHeldAssetIds: async ({ db, views }, ids: Array<string>) => {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await db.select({ id: views.supportingAssets.id })
+      .from(views.supportingAssets)
+      .where(inUuids(views.supportingAssets.id, ids));
+    return rows.map((row) => row.id);
+  },
+  /** The CVE findings already on file among these (asset, CVE) pairs, as `<asset id>:<cve row id>`. */
+  findCveFindingKeys: async ({ db, views }, pairs: Array<{ supportingAssetId: string, cveId: string }>) => {
+    if (pairs.length === 0) {
+      return [];
+    }
+    const wanted = new Set(pairs.map((p) => `${p.supportingAssetId}:${p.cveId}`));
+    const rows = await db.select({ supportingAssetId: views.assetEvidence.supportingAssetId, cveId: views.assetEvidence.cveId })
+      .from(views.assetEvidence)
+      .where(and(
+        inUuids(views.assetEvidence.supportingAssetId, [...new Set(pairs.map((p) => p.supportingAssetId))]),
+        inUuids(views.assetEvidence.cveId, [...new Set(pairs.map((p) => p.cveId))]),
+      ));
+    return rows.map((row) => `${row.supportingAssetId}:${row.cveId}`).filter((key) => wanted.has(key));
+  },
+  /** Marks XTM One's report of these findings withdrawn; a row already withdrawn keeps its first date. */
+  withdrawPushedEvidenceSources: async ({ db }, ids: Array<string>, withdrawnAt: Date) => {
+    if (ids.length === 0) {
+      return;
+    }
+    await db.update(assetEvidenceSources)
+      .set({ withdrawnAt, updatedAt: withdrawnAt })
+      .where(and(inArray(assetEvidenceSources.id, ids), isNull(assetEvidenceSources.withdrawnAt)));
   },
   /** The mark a run leaves on an asset it walked whole, which is what dates the sources' silence. */
   upsertAssetEnumerationBatch: async ({ db }, rows: Array<typeof assetEnumerations.$inferInsert>) => {

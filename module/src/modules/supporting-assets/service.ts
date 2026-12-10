@@ -20,10 +20,10 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, ReportedSoftware } from './types';
+import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, PushedEvidenceOutcome, ReportedSoftware } from './types';
 import type { IdentityFamily } from './identity-families';
 import type { FindingStateRow, SourceStanding } from './finding-state';
 import type { DependencyCandidateScope } from './repository';
@@ -169,8 +169,12 @@ type BulkEvidenceRow = {
   sourceScenarioName?: string | null,
   sourceSimulationId?: string | null,
   sourceInjectId?: string | null,
-  connectorId: string,
+  /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`). */
+  connectorId: string | null,
   sourceFindingId: string,
+  origin?: EvidenceSourceOrigin,
+  pushedSource?: string | null,
+  readsVersion?: boolean,
   /** Which repeated probe made this assertion, matched against the connector's enumeration marks. */
   scope?: string,
   externalReference?: string | null,
@@ -442,6 +446,10 @@ const upsertEvidenceBatch = async (
       assetEvidenceId: upserted.id,
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
+      origin: e.origin ?? 'connector',
+      pushedSource: e.pushedSource ?? null,
+      readsVersion: e.readsVersion ?? false,
+      withdrawnAt: null,
       scope: e.scope ?? '',
       isExposed: e.isExposed,
       reason: e.reason ?? null,
@@ -461,9 +469,11 @@ const upsertEvidenceBatch = async (
   }
   const softwareReports = sourceReports.flatMap(({ row, software }) => {
     const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-    return software === undefined || (standing && !supersedes(row, standing)) ? [] : [{
+    // Only a connector names software; an XTM One push carries none.
+    const { connectorId } = row;
+    return software === undefined || connectorId === null || (standing && !supersedes(row, standing)) ? [] : [{
       assetEvidenceId: row.assetEvidenceId,
-      connectorId: row.connectorId,
+      connectorId,
       sourceFindingId: row.sourceFindingId,
       software,
     }];
@@ -1135,6 +1145,9 @@ const NO_RETIRING_CONNECTOR = '00000000-0000-0000-0000-000000000000';
  * own observation, keyed by the asset id under the same null connector.
  */
 const xtmOneObservationId = (xtmOneAssetId: string) => `${XTM_ONE_SOURCE}:${xtmOneAssetId}`;
+
+/** The source key of an XTM One finding: the tool it came from and XTM One's own id, under no connector. */
+const xtmOneFindingId = (source: string, externalId: string) => `${XTM_ONE_SOURCE}:${source}:${externalId}`;
 
 /** The family block of a pushed asset, from the identifiers XTM One holds, for the family of its category. */
 const pushedProperties = (a: PushedAssetInput): ConnectorAssetProperties | undefined => {
@@ -2263,6 +2276,110 @@ export const supportingAssetsService = defineService(
       await reprojectAssets(atomicRepo, affectedIds.filter((id) => stillObserved.has(id)));
       return { sources: rows.length, assets: removableIds.length };
     }),
+
+  /**
+   * Files XTM One's findings (opencrq #713) on the one finding per asset and CVE, as one more source
+   * beside the connectors': a CVE XTM One, Defender and OpenAEV all report is one finding with three
+   * sources. Keyed by (source, external id), so a second push refreshes its source and never adds a
+   * finding. The asset is the one XTM One pushed, or an OpenCRQ id; a finding on an asset this tenant
+   * does not hold answers `asset_unknown` and writes nothing.
+   */
+  upsertPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<PushedEvidenceInput>) => {
+    requireTenantId(eventOrigin);
+    // The last entry of a finding listed twice wins, as the asset push does.
+    const byKey = new Map(findings.map((f) => [xtmOneFindingId(f.source, f.externalId), f]));
+    return atomic(async (ctx) => {
+      const { repo: atomicRepo, deps } = ctx;
+      const pushedAssetKeys = [...byKey.values()].flatMap((f) => ('sourceAssetId' in f.asset ? [xtmOneObservationId(f.asset.sourceAssetId)] : []));
+      const bySourceAssetId = new Map((await atomicRepo.findSourcesByConnectorAndSourceAssetIds(null, pushedAssetKeys, 'xtm_one'))
+        .map((row) => [row.sourceAssetId, row.supportingAssetId]));
+      const namedIds = [...byKey.values()].flatMap((f) => ('supportingAssetId' in f.asset ? [f.asset.supportingAssetId] : []));
+      const heldIds = new Set(await atomicRepo.findHeldAssetIds(namedIds));
+      const assetOf = (f: PushedEvidenceInput): string | undefined => {
+        if ('sourceAssetId' in f.asset) {
+          return bySourceAssetId.get(xtmOneObservationId(f.asset.sourceAssetId)) ?? undefined;
+        }
+        return heldIds.has(f.asset.supportingAssetId) ? f.asset.supportingAssetId : undefined;
+      };
+
+      const cveIds = new Map<string, string | null>();
+      for (const f of byKey.values()) {
+        const published = f.cveId.trim().toUpperCase();
+        if (!cveIds.has(published)) {
+          // Held until the finding commits: the daily purge deletes a CVE nothing carries.
+          cveIds.set(published, await deps.cve.holdCve(published));
+        }
+      }
+
+      const rows: Array<BulkEvidenceRow & { cveId: string }> = [];
+      const items: Array<{ source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome }> = [];
+      for (const [key, f] of byKey) {
+        const supportingAssetId = assetOf(f);
+        const cveId = cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
+        if (supportingAssetId === undefined || cveId === null) {
+          items.push({ source: f.source, externalId: f.externalId, supportingAssetId: null, outcome: 'asset_unknown' });
+          continue;
+        }
+        rows.push({
+          id: uuidv7(),
+          supportingAssetId,
+          cveId,
+          mitreTechniqueId: null,
+          expectationType: null,
+          isExposed: f.status === 'open',
+          evaluatedAt: f.observedAt,
+          connectorId: null,
+          sourceFindingId: key,
+          origin: 'xtm_one',
+          pushedSource: f.source,
+          readsVersion: f.readsVersion ?? false,
+          externalReference: f.externalReference ?? null,
+          reportedSeverity: f.severity ?? null,
+          reason: f.status === 'open' ? `Reported by ${f.source} through XTM One` : `Reported fixed by ${f.source} through XTM One`,
+        });
+        items.push({ source: f.source, externalId: f.externalId, supportingAssetId, outcome: 'updated' });
+      }
+      const known = new Set((await atomicRepo.findPushedEvidenceSources(rows.map((r) => r.sourceFindingId))).map((r) => r.sourceFindingId));
+      const heldBefore = new Set(await atomicRepo.findCveFindingKeys(rows.map((r) => ({ supportingAssetId: r.supportingAssetId, cveId: r.cveId }))));
+      await upsertEvidenceBatch(ctx, rows);
+      const rowByKey = new Map(rows.map((r) => [r.sourceFindingId, r]));
+      return items.map((item) => {
+        const row = rowByKey.get(xtmOneFindingId(item.source, item.externalId));
+        if (item.outcome === 'asset_unknown' || row === undefined) {
+          return item;
+        }
+        let outcome: PushedEvidenceOutcome = 'created';
+        if (known.has(row.sourceFindingId)) {
+          outcome = 'updated';
+        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId}`)) {
+          outcome = 'matched';
+        }
+        return { ...item, outcome };
+      });
+    });
+  },
+
+  /**
+   * Withdraws XTM One's report of these findings (source and external id) and nothing else: a
+   * finding another source still reports keeps its state, and one left with no source standing
+   * closes as no longer reported. An unknown or already withdrawn key is ignored, so a replay is harmless.
+   */
+  withdrawPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<{ source: string, externalId: string }>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    return atomic(async ({ repo: atomicRepo }) => {
+      const rows = (await atomicRepo.findPushedEvidenceSources(findings.map((f) => xtmOneFindingId(f.source, f.externalId))))
+        .filter((row) => row.withdrawnAt === null);
+      if (rows.length === 0) {
+        return { withdrawn: 0, closed: 0 };
+      }
+      await claimFindingLocks(atomicRepo);
+      await atomicRepo.withdrawPushedEvidenceSources(rows.map((row) => row.id), new Date());
+      const evidenceIds = [...new Set(rows.map((row) => row.assetEvidenceId))];
+      const written = await rederiveFindings(atomicRepo, tenantId, { evidenceIds }, 'Withdrawn by XTM One');
+      const closed = written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
+      return { withdrawn: rows.length, closed };
+    });
+  },
 
   /**
    * The description, url and linked person each of the connector's sources currently reports, keyed

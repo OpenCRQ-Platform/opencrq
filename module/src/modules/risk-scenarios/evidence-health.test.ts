@@ -25,6 +25,12 @@ describe('readEvidenceHealth', () => {
     expect(readEvidenceHealth(input({ sources: [manual] }), 30, NOW).state).toBe('attested_only');
   });
 
+  it('counts an XTM One source as a measurement, not an attestation (opencrq #713)', () => {
+    const pushed: EvidenceHealthSource = { connectorId: null, origin: 'xtm_one', lastSeenAt: null };
+    expect(readEvidenceHealth(input({ sources: [pushed] }), 30, NOW).state).toBe('never_measured');
+    expect(readEvidenceHealth(input({ sources: [pushed], lastVerdictAt: daysAgo(1) }), 30, NOW).state).toBe('current');
+  });
+
   it('reads a connector source that never dated an observation as never measured', () => {
     expect(readEvidenceHealth(input({ sources: [connector(null)] }), 30, NOW)).toEqual({ state: 'never_measured', lastEvidenceAt: null });
   });
