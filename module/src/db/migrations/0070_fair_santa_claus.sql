@@ -1,0 +1,3 @@
+ALTER TABLE "attack_outcome_mitre_techniques" DROP CONSTRAINT "attack_outcome_mitre_techniques_attack_outcome_id_mitre_technique_id_pk";--> statement-breakpoint
+ALTER TABLE "attack_outcome_mitre_techniques" ADD CONSTRAINT "attack_outcome_mitre_techniques_attack_outcome_id_mitre_technique_id_category_pk" PRIMARY KEY("attack_outcome_id","mitre_technique_id","category");--> statement-breakpoint
+ALTER TABLE "attack_outcomes" ADD COLUMN "pqc" boolean DEFAULT false NOT NULL;

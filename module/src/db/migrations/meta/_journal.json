@@ -489,6 +489,13 @@
       "when": 1797206995230,
       "tag": "0069_outside_source_asset_pairings",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797239924688,
+      "tag": "0070_fair_santa_claus",
+      "breakpoints": true
     }
   ],
   "version": "7",

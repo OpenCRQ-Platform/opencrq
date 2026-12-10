@@ -311,6 +311,6 @@ describe('Loss driver activation grid read', () => {
     const regulated = missing.filter((cell) => cell.businessValueCategoryCode === 'regulated-function-or-data');
     expect(regulated).toHaveLength(8);
     expect(missing.filter((cell) => !regulated.includes(cell)).map((cell) => cell.attackOutcomeName))
-      .toEqual(['Encrypted Data Exfiltration', 'Encrypted Data Exfiltration', 'Encrypted Data Exfiltration']);
+      .toEqual(['Encrypted Data Exfiltration (HNDL)', 'Encrypted Data Exfiltration (HNDL)', 'Encrypted Data Exfiltration (HNDL)']);
   });
 });
