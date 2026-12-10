@@ -3,7 +3,7 @@ import type { DeclaredEstateKindComparison } from './comparison';
 import type { DeclaredEstateKind } from './constants';
 import type { DeclaredEstateAnswer } from './validation';
 import { defineService } from '../../registry';
-import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
+import { originActor, requireTenantId } from '../../security';
 import { organizationsService, RiskScopeNotFoundError } from '../organizations';
 import { supportingAssetsService } from '../supporting-assets/service';
 import { compareDeclaredEstate } from './comparison';
@@ -120,8 +120,7 @@ export const declaredEstateService = defineService(
    */
   saveDeclaredEstate: async ({ atomic, eventOrigin }, organizationId: string, answers: ReadonlyArray<DeclaredEstateAnswer>) => {
     const tenantId = requireTenantId(eventOrigin);
-    const userId = originUserId(eventOrigin) ?? null;
-    const serviceAccountId = originServiceAccountId(eventOrigin) ?? null;
+    const { userId, serviceAccountId } = originActor(eventOrigin);
     await atomic(async ({ repo }) => {
       if (!await repo.lockScopeForUpdate(organizationId)) {
         throw new RiskScopeNotFoundError();

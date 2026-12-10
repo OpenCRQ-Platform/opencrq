@@ -4,7 +4,7 @@ import type { financialProfileEvents, financialProfiles } from './schema';
 import type { FinancialProfileAnswerField } from './validation';
 import { decodeJournalValue, encodeJournalValue } from '../../db/journal-value';
 import { defineService } from '../../registry';
-import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
+import { originActor, requireTenantId } from '../../security';
 import { deriveRevenueBand, SCOPE_EVENTS_LIMIT } from '../organizations/constants';
 import { organizationsService, RiskScopeNotFoundError } from '../organizations';
 import { financialProfilesRepository } from './repository';
@@ -92,8 +92,7 @@ export const financialProfilesService = defineService(
    */
   saveFinancialProfile: async ({ atomic, eventOrigin }, organizationId: string, rawAnswers: FinancialProfileAnswers) => {
     const tenantId = requireTenantId(eventOrigin);
-    const userId = originUserId(eventOrigin) ?? null;
-    const serviceAccountId = originServiceAccountId(eventOrigin) ?? null;
+    const { userId, serviceAccountId } = originActor(eventOrigin);
     const answers = normalizeGatedAnswers(rawAnswers);
 
     await atomic(async ({ repo: atomicRepo, deps }) => {

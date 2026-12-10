@@ -17,14 +17,14 @@ afterEach(() => {
   cleanup();
 });
 
-const renderActor = (actor: Actor) => {
+const renderActor = (actor: Actor, showIcon?: boolean) => {
   const rootRoute = createRootRoute({ component: Outlet });
   const scopeRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/$tenantId/{-$organizationId}',
     component: (): ReactNode => (
       <I18nProvider i18n={i18n}>
-        <ActorName actor={actor} />
+        <ActorName actor={actor} showIcon={showIcon} />
       </I18nProvider>
     ),
   });
@@ -36,6 +36,17 @@ const renderActor = (actor: Actor) => {
 };
 
 describe('ActorName', () => {
+  it('draws the service account icon unless the caller draws its own', async () => {
+    const { container, unmount } = renderActor({ kind: 'serviceAccount', id: 'sa-1', name: 'Sync Bot' });
+    await screen.findByText('Sync Bot');
+    expect(container.querySelector('svg')).not.toBeNull();
+    unmount();
+
+    const bare = renderActor({ kind: 'serviceAccount', id: 'sa-1', name: 'Sync Bot' }, false);
+    await screen.findByText('Sync Bot');
+    expect(bare.container.querySelector('svg')).toBeNull();
+  });
+
   it('renders a user as plain text, without a link', async () => {
     const { container } = renderActor({ kind: 'user', label: 'Jamie Doe' });
 

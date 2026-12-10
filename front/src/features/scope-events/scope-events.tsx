@@ -11,6 +11,7 @@ import type { DeclaredEstateMove, DeclaredEstateState } from '../declared-estate
 import type { ScopeEventSource, ScopeEventType } from './scope-events-utils';
 import { AuditLogTable, DisplayDrawer } from '../../components/shared';
 import { ActorName } from '../../components/shared/actor-name';
+import { SECURITY_ENTRY_ICONS } from '../../components/shared/security-scope-utils';
 import { AssetName } from '../../components/shared/asset-name';
 import { useTRPC } from '../../lib';
 import { resolveActor } from '../../utils/actor-utils';
@@ -142,9 +143,17 @@ const EventAuthor: FunctionComponent<{ event: ScopeEventRow }> = ({ event }) => 
   if (actor === null) {
     return <Text as="span" variant="content-compact" className="text-default-secondary">{t`Unknown user`}</Text>;
   }
-  return actor.kind === 'user'
-    ? <Avatar name={actor.label} showName />
-    : <Text as="span" variant="content-compact"><ActorName actor={actor} /></Text>;
+  if (actor.kind === 'user') {
+    return <Avatar name={actor.label} showName />;
+  }
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-elevation-default" aria-hidden>
+        <Icon name={SECURITY_ENTRY_ICONS['service-accounts']} size={16} />
+      </span>
+      <Text as="span" variant="content-base-bold" className="min-w-0 truncate text-default-primary"><ActorName actor={actor} showIcon={false} /></Text>
+    </span>
+  );
 };
 
 const SourceChip: FunctionComponent<{ source: ScopeEventSource }> = ({ source }) => <Chip severity="info" label={scopeEventSourceLabel(source)} />;

@@ -11761,9 +11761,6 @@ msgstr "Enregistrer les modifications"
 msgid "Saved by {savedBy} on {savedAt}"
 msgstr "Enregistré par {savedBy} le {savedAt}"
 
-msgid "Saved by <0/> on {savedAt}"
-msgstr "Enregistré par <0/> le {savedAt}"
-
 msgid "Saved meanwhile"
 msgstr "Enregistré entre-temps"
 

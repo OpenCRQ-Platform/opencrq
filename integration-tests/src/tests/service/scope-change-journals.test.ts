@@ -3,7 +3,7 @@ import { declaredEstate, declaredEstateEvents, financialProfileEvents, organizat
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { EMPTY_ANSWERS } from '../../helpers/financial-profile-answers';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -285,13 +285,36 @@ describe('Risk scope change journals', () => {
 
     it('should be refused when an event carries both a user and a service account', async () => {
       const both = { id: uuidv7(), tenantId, organizationId, userId: adminUserId, serviceAccountId };
-      await expect(db.insert(financialProfileEvents).values({ ...both, field: 'grossMarginPct' })).rejects.toThrow();
-      await expect(db.insert(organizationIdentityEvents).values({ ...both, field: 'name' })).rejects.toThrow();
-      await expect(db.insert(organizationAssetMappingEvents).values({ ...both, addedCount: 1, removedCount: 0 })).rejects.toThrow();
-      await expect(db.insert(declaredEstateEvents).values({ ...both, kind: 'servers' })).rejects.toThrow();
-      await expect(db.insert(declaredEstate).values({
+      const refusedBy = async (statement: PromiseLike<unknown>) => statement.then(() => undefined, (error: unknown) => error);
+
+      expect(await refusedBy(db.insert(financialProfileEvents).values({ ...both, field: 'grossMarginPct' })))
+        .toMatchObject({ cause: { constraint: 'financial_profile_events_one_actor_ck' } });
+      expect(await refusedBy(db.insert(organizationIdentityEvents).values({ ...both, field: 'name' })))
+        .toMatchObject({ cause: { constraint: 'organization_identity_events_one_actor_ck' } });
+      expect(await refusedBy(db.insert(organizationAssetMappingEvents).values({ ...both, addedCount: 1, removedCount: 0 })))
+        .toMatchObject({ cause: { constraint: 'organization_asset_mapping_events_one_actor_ck' } });
+      expect(await refusedBy(db.insert(declaredEstateEvents).values({ ...both, kind: 'servers' })))
+        .toMatchObject({ cause: { constraint: 'declared_estate_events_one_actor_ck' } });
+      expect(await refusedBy(db.insert(declaredEstate).values({
         tenantId, organizationId, kind: 'servers', low: 1, high: 2, setByUserId: adminUserId, setByServiceAccountId: serviceAccountId,
-      })).rejects.toThrow();
+      }))).toMatchObject({ cause: { constraint: 'declared_estate_one_setter_ck' } });
+    });
+
+    it('should hide the name of the service account from a member who cannot manage security, and keep its id', async () => {
+      await makeChanges(bySa());
+      const member = services.withOrigin((await createTenantUser(services, db, adminOrigin)).origin);
+
+      const [financialEvent] = await member.financialProfiles.getFinancialProfileHistory(organizationId);
+      expect(financialEvent).toMatchObject({ userName: null, serviceAccountId, serviceAccountName: null });
+      const [estateEvent] = await member.declaredEstate.getDeclaredEstateHistory(organizationId);
+      expect(estateEvent).toMatchObject({ serviceAccountId, serviceAccountName: null });
+      const servers = (await member.declaredEstate.getDeclaredEstate(organizationId)).find((row) => row.kind === 'servers');
+      expect(servers).toMatchObject({ setByName: null, setByServiceAccountId: serviceAccountId, setByServiceAccountName: null });
+
+      const [adminEvent] = await asAdmin().financialProfiles.getFinancialProfileHistory(organizationId);
+      expect(adminEvent).toMatchObject({ serviceAccountId, serviceAccountName: 'Sync Bot' });
+      const adminServers = (await asAdmin().declaredEstate.getDeclaredEstate(organizationId)).find((row) => row.kind === 'servers');
+      expect(adminServers).toMatchObject({ setByServiceAccountId: serviceAccountId, setByServiceAccountName: 'Sync Bot' });
     });
   });
 });

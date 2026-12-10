@@ -9,7 +9,7 @@ import type { AssetCategory } from '../supporting-assets/constants';
 import { decodeJournalValue, encodeJournalValue } from '../../db/journal-value';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
-import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
+import { originActor, requireTenantId } from '../../security';
 import { ORGANIZATION_IDENTITY_FIELDS, SCOPE_EVENTS_LIMIT } from './constants';
 import { RiskScopeAlreadyExistsError, RiskScopeNotFoundError } from './errors';
 import { ORGANIZATIONS_ID_TENANT_UNIQUE, ORGANIZATIONS_PKEY } from './schema';
@@ -192,7 +192,7 @@ export const organizationsService = defineService(
   {
     createOrganizations: async ({ atomic, eventOrigin }, values: Array<CreateOrganizationValues>) => {
       const tenantId = requireTenantId(eventOrigin);
-      const actor = { userId: originUserId(eventOrigin) ?? null, serviceAccountId: originServiceAccountId(eventOrigin) ?? null };
+      const actor = originActor(eventOrigin);
       await atomic(async ({ repo: atomicRepo }) => {
         await atomicRepo.validateFirmographyIds(firmographyIds(values));
         try {
@@ -225,7 +225,7 @@ export const organizationsService = defineService(
       const { mapping, countryIds, ...columns } = values;
       await repo.validateFirmographyIds(firmographyIds([{ sectorId: columns.sectorId, countryIds }]));
       const tenantId = requireTenantId(eventOrigin);
-      const scope = { tenantId, organizationId: id, userId: originUserId(eventOrigin) ?? null, serviceAccountId: originServiceAccountId(eventOrigin) ?? null };
+      const scope = { tenantId, organizationId: id, ...originActor(eventOrigin) };
       return await atomic(async ({ repo: atomicRepo }) => {
         const before = await atomicRepo.lockOrganizationForUpdate(id);
         if (!before) {
@@ -278,7 +278,7 @@ export const organizationsService = defineService(
         return;
       }
       const tenantId = requireTenantId(eventOrigin);
-      const actor = { userId: originUserId(eventOrigin) ?? null, serviceAccountId: originServiceAccountId(eventOrigin) ?? null };
+      const actor = originActor(eventOrigin);
       await atomic(async ({ repo: atomicRepo }) => {
         await atomicRepo.lockOrganizationForUpdate(organizationId);
         const added = await insertMappingRows(atomicRepo, organizationId, tenantId, supportingAssetIds);

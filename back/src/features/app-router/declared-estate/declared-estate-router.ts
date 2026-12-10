@@ -16,7 +16,7 @@ const DeclaredEstateKindSchema = z.object({
   setAt: z.date().nullable().describe('When the answer was last saved.'),
   setByName: z.string().nullable().describe('Who last saved the answer, when a person did.'),
   setByServiceAccountId: z.uuid().nullable().describe('The service account that last saved the answer, when one did.'),
-  setByServiceAccountName: z.string().nullable(),
+  setByServiceAccountName: z.string().nullable().describe('The name of the service account that last saved the answer, null when unknown or hidden.'),
 });
 
 const DeclaredEstateAnswerStateSchema = z.object({

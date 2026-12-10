@@ -34,15 +34,13 @@ const KindField: FunctionComponent<{ kind: DeclaredEstateKind, answer: StoredAns
     answer?.setByName ?? null,
     answer?.setByServiceAccountId == null ? null : { id: answer.setByServiceAccountId, name: answer.setByServiceAccountName },
   );
-  const savedBy = t`Unknown user`;
+  const savedBy = actor === null ? t`Unknown user` : <ActorName actor={actor} />;
   return (
     <CardField title={declaredEstateKindLabel(kind)}>
       <p>{answer === undefined || answer.bounds === null ? EMPTY_VALUE : declaredEstateStateLabel(answer)}</p>
       {savedAt !== null && answer?.bounds !== null && (
         <Text as="p" variant="content-caption" className="text-default-secondary">
-          {actor === null
-            ? <Trans>Saved by {savedBy} on {savedAt}</Trans>
-            : <Trans>Saved by <ActorName actor={actor} /> on {savedAt}</Trans>}
+          <Trans>Saved by {savedBy} on {savedAt}</Trans>
         </Text>
       )}
     </CardField>
