@@ -254,6 +254,43 @@ describe('Published assessments feeding the controls', () => {
             .rejects.toThrow('No source feeds this control');
         }));
 
+      describe('a save that changes the comment', () => {
+        const savedFrom = async (save: () => Promise<unknown>) => {
+          await publish([4, 4, 4, 4]);
+          await admin().controlCapabilities.upsertAssessment(edrId, 'L2', null, 'First', ['coverage']);
+          const before = (await admin().controlCapabilities.getCapabilityEvents(edrId)).length;
+          await save();
+          const events = await admin().controlCapabilities.getCapabilityEvents(edrId);
+          return events.slice(0, events.length - before);
+        };
+
+        it('should journal it once when the declaration of the same save moves a value', () =>
+          typeAsCoverage(edrRequirements, async () => {
+            const added = await savedFrom(() => admin().controlCapabilities.upsertAssessment(edrId, 'L3', null, 'Second', ['coverage']));
+
+            expect(added).toHaveLength(1);
+            expect(added[0]).toMatchObject({ type: 'strength_change', comment: 'Second' });
+          }));
+
+        it('should journal it once when the save moves no value', () =>
+          typeAsCoverage(edrRequirements, async () => {
+            const added = await savedFrom(() => admin().controlCapabilities.upsertAssessment(edrId, 'L2', null, 'Second', ['coverage']));
+
+            expect(added).toHaveLength(1);
+            expect(added[0]).toMatchObject({
+              type: 'comment_changed', connector: null, userId: adminUserId, comment: 'Second', oldStrength: 'L2', newStrength: 'L2',
+            });
+          }));
+
+        it('should journal it once on a re-attach alone', () =>
+          typeAsCoverage(edrRequirements, async () => {
+            const added = await savedFrom(() => admin().controlCapabilities.upsertAssessment(edrId, null, null, 'Second', ['coverage']));
+
+            expect(added).toHaveLength(1);
+            expect(added[0]).toMatchObject({ type: 'comment_changed', comment: 'Second' });
+          }));
+      });
+
       it('should clear a derived strength its capability answers stopped feeding while the coverage answers go on', () =>
         typeAsCoverage(edrRequirements.slice(0, 1), async () => {
           await publish([3, 3, 3, 3]);

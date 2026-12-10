@@ -109,6 +109,9 @@ const scopeEventSentence = (event: EventSentenceFields, withValues: boolean, run
 };
 
 const sentenceOf = (event: EventSentenceFields, withValues: boolean, rungName: RungName): string => {
+  if (event.type === 'comment_changed') {
+    return t`Comment changed.`;
+  }
   if (event.organizationId !== null) {
     return scopeEventSentence(event, withValues, rungName);
   }

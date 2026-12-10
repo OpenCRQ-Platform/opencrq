@@ -426,13 +426,16 @@ const writeAssessmentRow = async (
   return written;
 };
 
+const sameComment = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  (a ?? null) === (b ?? null);
+
 const writeDeclaration = async (
   repo: Repo,
   key: { capabilityId: string, tenantId: string },
   userId: string,
   declaration: AssessmentDeclaration,
   comment: string | null,
-): Promise<void> => {
+): Promise<boolean> => {
   const { strengthRung, coverageBucket } = declaration;
   const existing = await repo.lockAssessmentForUpdate(key);
   if (!existing && (strengthRung === null || coverageBucket === null)) {
@@ -475,6 +478,7 @@ const writeDeclaration = async (
       createdAt: new Date(),
     });
   }
+  return type !== null;
 };
 
 /**
@@ -489,7 +493,7 @@ const writeReattach = async (
   axes: ReadonlyArray<AssessmentAxis>,
   declared: DeclaredAxes,
   comment: string | null,
-): Promise<void> => {
+): Promise<boolean> => {
   const existing = await repo.lockAssessmentForUpdate(key);
   const fedAxes = fedAxesOf(entry);
   const declaredAxes = ASSESSMENT_AXES.filter((axis) => (axis === 'strength' ? declared.strengthRung : declared.coverageBucket) !== null);
@@ -514,7 +518,7 @@ const writeReattach = async (
     || existing.coverageMode !== next.coverageMode
     || sourceKeys(previousSources.filter((row) => derivedAxes.includes(row.axis))) !== sourceKeys(nextSources);
   if (!moved) {
-    return;
+    return false;
   }
   const eventId = uuidv7();
   await repo.insertAssessmentEvent({
@@ -532,6 +536,7 @@ const writeReattach = async (
     createdAt: new Date(),
   });
   await repo.insertAssessmentEventSources(eventSourceRowsOf(eventId, key.tenantId, entry, derivedAxes));
+  return true;
 };
 
 /** The entry that feeds every one of `axes`. */
@@ -570,18 +575,21 @@ const writeScopeOverride = async (
   after: ScopePostureDeclaration,
   journalComment: string | null,
 ): Promise<void> => {
-  const type = scopeOverrideEventType(before, after);
+  const postureType = scopeOverrideEventType(before, after);
+  const holdsRow = after.strengthRung !== null || after.coverageBucket !== null;
   // A write that moves neither dimension nor the comment must not touch the row: the upsert would
-  // bump `updated_at` and fire the data-changed trigger for a state nobody changed.
-  if (type === null && (before?.comment ?? null) === after.comment) {
+  // bump `updated_at` and fire the data-changed trigger for a state nobody changed. A comment alone
+  // holds no row.
+  if (postureType === null && (!holdsRow || sameComment(before?.comment, after.comment))) {
     return;
   }
-  if (after.strengthRung === null && after.coverageBucket === null) {
+  const type: AssessmentEventType = postureType ?? 'comment_changed';
+  if (!holdsRow) {
     await repo.deleteScopeOverride(key);
   } else {
     await repo.upsertScopeOverrideValues(key, after);
   }
-  if (userId === null || type === null) {
+  if (userId === null) {
     return;
   }
   await repo.insertAssessmentEvent({
@@ -696,11 +704,25 @@ export const controlCapabilityService = defineService(
     return await atomic(async ({ repo: atomicRepo }) => {
       const key = { capabilityId, tenantId };
       const before = await atomicRepo.lockAssessmentForUpdate(key);
-      if (entry !== null) {
-        await writeReattach(atomicRepo, key, userId, entry, pooledAxes, { strengthRung, coverageBucket }, reason);
-      }
-      if (declared.length > 0) {
-        await writeDeclaration(atomicRepo, key, userId, { strengthRung, coverageBucket }, reason);
+      const journaled = [
+        entry !== null && await writeReattach(atomicRepo, key, userId, entry, pooledAxes, { strengthRung, coverageBucket }, reason),
+        declared.length > 0 && await writeDeclaration(atomicRepo, key, userId, { strengthRung, coverageBucket }, reason),
+      ];
+      // Decided once per save: each writer only sees the row the other one just updated.
+      if (!journaled.some(Boolean) && before && !sameComment(before.comment, reason)) {
+        await atomicRepo.insertAssessmentEvent({
+          id: uuidv7(),
+          ...key,
+          userId,
+          connector: null,
+          type: 'comment_changed',
+          oldStrength: before.strengthRung,
+          newStrength: before.strengthRung,
+          oldCoverage: before.coverageBucket,
+          newCoverage: before.coverageBucket,
+          comment: reason,
+          createdAt: new Date(),
+        });
       }
       const after = await atomicRepo.findTenantPosture(capabilityId, tenantId);
       return crossingOf(capabilityId, before, after);
