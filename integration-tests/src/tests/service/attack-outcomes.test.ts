@@ -17,7 +17,7 @@ import {
   THREAT_RELEVANCE_DEFAULTS,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
@@ -102,7 +102,7 @@ describe('Attack Outcomes Service', () => {
       expect(outcomes.find((o) => o.id === outcomeRowId(AttackOutcome_DataBreachResale))!.name)
         .toBe('Data Breach & Resale');
       expect(outcomes.find((o) => o.id === outcomeRowId(AttackOutcome_HarvestNowDecryptLater)))
-        .toMatchObject({ name: 'Encrypted Data Exfiltration', terminalTactic: 'harvest' });
+        .toMatchObject({ name: 'Encrypted Data Exfiltration (HNDL)', terminalTactic: 'harvest', pqc: true });
     });
 
     it('should carry a reference dwell on every outcome', async () => {
@@ -187,6 +187,21 @@ describe('Attack Outcomes Service', () => {
         expect(technique.name).toBeTruthy();
         expect(technique.revoked).toBe(false);
       }
+    });
+
+    it('should return the impact techniques apart from the curated ones, and the pqc flag', async () => {
+      const outcomeId = outcomeRowId(AttackOutcome_Ransomware);
+      const [curated, impact] = [
+        await services.withOrigin(adminOrigin).attackOutcomes.getCuratedMitreTechniquesForOutcome(outcomeId),
+        await services.withOrigin(adminOrigin).attackOutcomes.getImpactMitreTechniquesForOutcome(outcomeId),
+      ];
+      expect(curated.map((technique) => technique.category)).not.toContain('impact');
+      expect(impact.map((technique) => technique.externalId)).toContain('T1486');
+      expect(impact.map((technique) => technique.externalId).toSorted())
+        .toEqual(ATTACK_OUTCOMES.find((outcome) => outcome.id === AttackOutcome_Ransomware)!.impactTechniqueExternalIds.toSorted());
+
+      const outcomes = await services.withOrigin(adminOrigin).attackOutcomes.getAttackOutcomes();
+      expect(outcomes.filter((outcome) => outcome.pqc).map((outcome) => outcome.id)).toEqual([outcomeRowId(AttackOutcome_HarvestNowDecryptLater)]);
     });
   });
 
@@ -843,8 +858,8 @@ const seedWithCatalog = async (outcomes: ReadonlyArray<AttackOutcomeReference>):
 const externalIdByTechniqueId = new Map(mitreTechniquesData.map((technique) => [technique.id, technique.externalId]));
 const techniqueIdByExternalId = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique.id]));
 
-/** The tenant's curated technique links, as `outcome row id -> technique external id -> category`. */
-const outcomeTechniques = async (tenantId: string): Promise<Map<string, Map<string, string>>> => {
+/** The tenant's technique links of one kind of category, as `outcome row id -> technique external id -> category`. */
+const outcomeTechniques = async (tenantId: string, categories: Array<'signature' | 'related' | 'impact'> = ['signature', 'related']): Promise<Map<string, Map<string, string>>> => {
   const rows = await db
     .select({
       attackOutcomeId: attackOutcomeMitreTechniques.attackOutcomeId,
@@ -853,7 +868,7 @@ const outcomeTechniques = async (tenantId: string): Promise<Map<string, Map<stri
     })
     .from(attackOutcomeMitreTechniques)
     .innerJoin(attackOutcomesTable, eq(attackOutcomesTable.id, attackOutcomeMitreTechniques.attackOutcomeId))
-    .where(eq(attackOutcomesTable.tenantId, tenantId));
+    .where(and(eq(attackOutcomesTable.tenantId, tenantId), inArray(attackOutcomeMitreTechniques.category, categories)));
 
   const byOutcome = new Map<string, Map<string, string>>();
   for (const row of rows) {
@@ -927,6 +942,17 @@ describe('Attack Outcomes re-seed', () => {
       // A CRQ run on an outcome with no active signature technique fails non-retryably.
       expect([...links!.values()].filter((category) => category === 'signature').length).toBeGreaterThan(0);
     }
+  });
+
+  it('should link the impact techniques of every outcome, beside the curated ones', async () => {
+    const impact = await outcomeTechniques(tenantId, ['impact']);
+    for (const outcome of ATTACK_OUTCOMES) {
+      expect([...impact.get(deriveSeedId(tenantId, outcome.id))!.keys()].toSorted()).toEqual(outcome.impactTechniqueExternalIds.toSorted());
+    }
+    // A signature technique that is also an impact one keeps both rows.
+    const ransomwareRowId = deriveSeedId(tenantId, AttackOutcome_Ransomware);
+    expect((await outcomeTechniques(tenantId)).get(ransomwareRowId)!.get('T1486')).toBe('signature');
+    expect(impact.get(ransomwareRowId)!.get('T1486')).toBe('impact');
   });
 
   it('should propagate a technique list edited in the reference', async () => {

@@ -441,6 +441,10 @@ export const attackOutcomesService = defineService(
     getCuratedMitreTechniquesForOutcome: async ({ repo }, attackOutcomeId: string): Promise<Array<CuratedTechnique>> =>
       repo.findMitreTechniquesForOutcome(attackOutcomeId),
 
+    /** The techniques whose success realizes the outcome, the impact rows of its junction. */
+    getImpactMitreTechniquesForOutcome: async ({ repo }, attackOutcomeId: string) =>
+      repo.findImpactMitreTechniquesForOutcome(attackOutcomeId),
+
     getAllAttackOutcomeIds: async ({ repo }) => {
       const rows = await repo.findAllAttackOutcomeIds();
       return rows.map((r) => r.id);

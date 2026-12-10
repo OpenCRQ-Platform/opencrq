@@ -25,6 +25,7 @@ export const buildAttackOutcomeRows = (tenantId: string): Array<typeof attackOut
     description: outcome.description,
     referenceDwellDays: outcome.referenceDwellDays,
     terminalTactic: terminalStepKeyOf(outcome.terminalStep),
+    pqc: outcome.pqc,
     reachesAvailability: outcome.criteriaReached.availability,
     reachesIntegrity: outcome.criteriaReached.integrity,
     reachesConfidentiality: outcome.criteriaReached.confidentiality,
@@ -62,21 +63,32 @@ export const borrowedFrequencyOf = (
 
 const TECHNIQUE_ID_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique.id]));
 
+type JunctionCategory = typeof attackOutcomeMitreTechniques.$inferInsert['category'];
+
 /**
  * The MITRE techniques an outcome curates, resolved against the vendored dataset.
- * External ids the dataset does not carry are skipped, and a technique listed twice keeps its first
- * category, so `signature` wins over `related` and the result never collides on the junction key.
+ * External ids the dataset does not carry are skipped. A technique listed as both signature and
+ * related keeps `signature`, and one listed as `impact` as well keeps both rows: the category is
+ * part of the junction key.
  */
-const resolveOutcomeTechniques = (outcome: AttackOutcomeReference): Array<{ mitreTechniqueId: string, category: 'signature' | 'related' }> => {
-  const resolved = new Map<string, { mitreTechniqueId: string, category: 'signature' | 'related' }>();
+const resolveOutcomeTechniques = (outcome: AttackOutcomeReference): Array<{ mitreTechniqueId: string, category: JunctionCategory }> => {
+  const resolved = new Map<string, { mitreTechniqueId: string, category: JunctionCategory }>();
   const curated = [
     ...outcome.signatureTechniqueExternalIds.map((externalId) => ({ externalId, category: 'signature' as const })),
     ...outcome.relatedTechniqueExternalIds.map((externalId) => ({ externalId, category: 'related' as const })),
   ];
+  const curatedKeys = new Set<string>();
   for (const { externalId, category } of curated) {
     const mitreTechniqueId = TECHNIQUE_ID_BY_EXTERNAL_ID.get(externalId);
-    if (mitreTechniqueId && !resolved.has(mitreTechniqueId)) {
-      resolved.set(mitreTechniqueId, { mitreTechniqueId, category });
+    if (mitreTechniqueId && !curatedKeys.has(mitreTechniqueId)) {
+      curatedKeys.add(mitreTechniqueId);
+      resolved.set(`${mitreTechniqueId}:${category}`, { mitreTechniqueId, category });
+    }
+  }
+  for (const externalId of outcome.impactTechniqueExternalIds) {
+    const mitreTechniqueId = TECHNIQUE_ID_BY_EXTERNAL_ID.get(externalId);
+    if (mitreTechniqueId) {
+      resolved.set(`${mitreTechniqueId}:impact`, { mitreTechniqueId, category: 'impact' });
     }
   }
   return [...resolved.values()];
@@ -100,6 +112,7 @@ const outcomeUpdate = {
   description: sql`excluded.description`,
   referenceDwellDays: sql`excluded.reference_dwell_days`,
   terminalTactic: sql`excluded.terminal_tactic`,
+  pqc: sql`excluded.pqc`,
   reachesAvailability: sql`excluded.reaches_availability`,
   reachesIntegrity: sql`excluded.reaches_integrity`,
   reachesConfidentiality: sql`excluded.reaches_confidentiality`,
@@ -109,13 +122,11 @@ const outcomeDiverged = sql`${attackOutcomes.name} IS DISTINCT FROM excluded.nam
   OR ${attackOutcomes.description} IS DISTINCT FROM excluded.description
   OR ${attackOutcomes.referenceDwellDays} IS DISTINCT FROM excluded.reference_dwell_days
   OR ${attackOutcomes.terminalTactic} IS DISTINCT FROM excluded.terminal_tactic
+  OR ${attackOutcomes.pqc} IS DISTINCT FROM excluded.pqc
   OR ${attackOutcomes.reachesAvailability} IS DISTINCT FROM excluded.reaches_availability
   OR ${attackOutcomes.reachesIntegrity} IS DISTINCT FROM excluded.reaches_integrity
   OR ${attackOutcomes.reachesConfidentiality} IS DISTINCT FROM excluded.reaches_confidentiality
   OR ${attackOutcomes.reachesTraceability} IS DISTINCT FROM excluded.reaches_traceability`;
-
-const techniqueCategoryUpdate = { category: sql`excluded.category` };
-const techniqueCategoryDiverged = sql`${attackOutcomeMitreTechniques.category} IS DISTINCT FROM excluded.category`;
 
 /**
  * Reprovisions the closed attack-outcome catalog and the outcome/technique junction it owns into
@@ -137,28 +148,22 @@ export const seedAttackOutcomes: SeedFunction = async (db) => {
     await db.insert(attackOutcomes).values(outcomeRows)
       .onConflictDoUpdate({ target: attackOutcomes.id, set: outcomeUpdate, setWhere: outcomeDiverged });
 
-    // The junction has no updatable payload beyond `category`, so the upsert exists only to move a
-    // pair that changed side between `signature` and `related`.
+    // The category is part of the junction key, so a row has no payload to update.
     if (techniqueRows.length > 0) {
-      await db.insert(attackOutcomeMitreTechniques).values(techniqueRows)
-        .onConflictDoUpdate({
-          target: [attackOutcomeMitreTechniques.attackOutcomeId, attackOutcomeMitreTechniques.mitreTechniqueId],
-          set: techniqueCategoryUpdate,
-          setWhere: techniqueCategoryDiverged,
-        });
+      await db.insert(attackOutcomeMitreTechniques).values(techniqueRows).onConflictDoNothing();
     }
 
     /*
      * Prune what left the reference, junction first. When tenant editing is unlocked, this delete
      * must skip rows the tenant owns, which is why the unlock needs a provenance marker on the row.
-     * The junction delete is scoped to this tenant's derived outcome ids and then to the pairs the
+     * The junction delete is scoped to this tenant's derived outcome ids and then to the rows the
      * catalog no longer curates, so no other tenant and no other outcome can ever be reached.
      */
-    const curatedPairs = techniqueRows.map((row) => sql`(${row.attackOutcomeId}::uuid, ${row.mitreTechniqueId}::uuid)`);
+    const curatedKeys = techniqueRows.map((row) => sql`(${row.attackOutcomeId}::uuid, ${row.mitreTechniqueId}::uuid, ${row.category})`);
     await db.delete(attackOutcomeMitreTechniques).where(and(
       inArray(attackOutcomeMitreTechniques.attackOutcomeId, outcomeRows.map((row) => row.id)),
-      curatedPairs.length > 0
-        ? sql`(${attackOutcomeMitreTechniques.attackOutcomeId}, ${attackOutcomeMitreTechniques.mitreTechniqueId}) NOT IN (${sql.join(curatedPairs, sql`, `)})`
+      curatedKeys.length > 0
+        ? sql`(${attackOutcomeMitreTechniques.attackOutcomeId}, ${attackOutcomeMitreTechniques.mitreTechniqueId}, ${attackOutcomeMitreTechniques.category}) NOT IN (${sql.join(curatedKeys, sql`, `)})`
         : undefined,
     ));
     await db.delete(attackOutcomes)

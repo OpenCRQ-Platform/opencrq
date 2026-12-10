@@ -21,6 +21,8 @@ export const attackOutcomes = pgTable('attack_outcomes', {
   referenceDwellDays: doublePrecision('reference_dwell_days').notNull(),
   /** Nullable only until the boot seeder has reprovisioned the row from the catalog. */
   terminalTactic: text('terminal_tactic').$type<TerminalStepKey>(),
+  /** Encryption does not stop the capture: what was taken is a loss as far as it is readable while still sensitive. */
+  pqc: boolean('pqc').notNull().default(false),
   reachesAvailability: text('reaches_availability').$type<CriterionInheritance>().notNull().default('none'),
   reachesIntegrity: text('reaches_integrity').$type<CriterionInheritance>().notNull().default('none'),
   reachesConfidentiality: text('reaches_confidentiality').$type<CriterionInheritance>().notNull().default('none'),
@@ -35,9 +37,10 @@ defineSecurityPolicies(attackOutcomes, tenantIsolationPolicy);
 export const attackOutcomeMitreTechniques = pgTable('attack_outcome_mitre_techniques', {
   attackOutcomeId: uuid('attack_outcome_id').notNull().references(() => attackOutcomes.id, { onDelete: 'cascade' }),
   mitreTechniqueId: uuid('mitre_technique_id').notNull().references(() => mitreTechniques.id, { onDelete: 'cascade' }),
-  category: text('category').notNull().$type<'signature' | 'related'>(),
+  category: text('category').notNull().$type<'signature' | 'related' | 'impact'>(),
 }, (table) => [
-  primaryKey({ columns: [table.attackOutcomeId, table.mitreTechniqueId] }),
+  // The category belongs to the key: a technique can be a signature of an outcome and one of its impact techniques.
+  primaryKey({ columns: [table.attackOutcomeId, table.mitreTechniqueId, table.category] }),
 ]);
 
 defineSecurityPolicies(attackOutcomeMitreTechniques, attackOutcomeTenantIsolationPolicy);
