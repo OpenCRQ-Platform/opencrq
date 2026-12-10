@@ -32,7 +32,10 @@ export const findingScores = pgTable('finding_scores', {
   weakestTechniqueId: uuid('weakest_technique_id').references(() => mitreTechniques.id, { onDelete: 'set null' }),
   /** When the score last moved, not when it was last checked: an unchanged row is not rewritten. */
   scoreChangedAt: timestamp('score_changed_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  // The findings list's default order, walked to the page's end rather than sorting the tenant.
+  index('finding_scores_tenant_score_idx').on(table.tenantId, table.score.desc().nullsLast(), table.assetEvidenceId),
+]);
 
 defineSecurityPolicies(findingScores, tenantIsolationPolicy);
 

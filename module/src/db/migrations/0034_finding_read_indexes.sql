@@ -1,0 +1,2 @@
+CREATE INDEX "asset_evidence_tenant_idx" ON "asset_evidence" USING btree ("tenant_id","id");--> statement-breakpoint
+CREATE INDEX "finding_scores_tenant_score_idx" ON "finding_scores" USING btree ("tenant_id","score" DESC NULLS LAST,"asset_evidence_id");
