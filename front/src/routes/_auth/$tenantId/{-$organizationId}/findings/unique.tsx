@@ -8,7 +8,7 @@ import { Trans } from '@lingui/react/macro';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
 import { UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS, uniqueFindingsListSearchSchema } from '../../../../../features/findings-home/unique-findings-list-search';
-import { FindingsListShell, FindingSourceSelect, FindingTypeFilter, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
+import { FindingsListShell, FindingSourceFilter, FindingTypeFilter, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
 import { useTRPC } from '../../../../../lib';
 import { useCounterparts, XtmRowMarks } from '../../../../../features/xtm/xtm-counterparts';
@@ -113,7 +113,7 @@ const UniqueFindingsList = () => {
                 setPage(1);
               }}
             />
-            <FindingSourceSelect
+            <FindingSourceFilter
               value={resolvedSource}
               sourceCounts={sourceCounts}
               onChange={(value) => {

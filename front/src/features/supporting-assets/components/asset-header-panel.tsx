@@ -129,11 +129,11 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
       <KpiTile icon="custom/globe-line" tone={EXPOSURE_TONE[exposure]} caption={t`Exposure`} value={<AssetExposureChip exposure={exposure} categoryId={categoryId} />} />
       {isOpenableCount(applicableEvidenceCount)
         ? (
-          <HeroStat asChild icon="bug" value={formatNumber(applicableEvidenceCount)} label={t`Findings`}>
+          <HeroStat asChild icon="bug" value={formatNumber(applicableEvidenceCount)} label={t`Applicable findings`}>
             <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings" params={{ tenantId, supportingAssetId }} />
           </HeroStat>
         )
-        : <HeroStat icon="bug" value={formatNumber(applicableEvidenceCount)} label={t`Findings`} />}
+        : <HeroStat icon="bug" value={formatNumber(applicableEvidenceCount)} label={t`Applicable findings`} />}
       {isOpenableCount(ttpCount)
         ? (
           <HeroStat asChild icon="custom/target" value={formatNumber(ttpCount)} label={t`Category TTPs`}>

@@ -44,9 +44,15 @@ describe('supportingAssetFindingsListSearchSchema', () => {
   });
 
   it('should fall back to the applicable findings for a state that names none', async () => {
-    const router = await at('/findings?state=resolved');
+    const router = await at('/findings?state=bogus');
 
     expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable' });
+  });
+
+  it('should read the checked states in the order the filter lists them', async () => {
+    const router = await at('/findings?state=resolved,applicable');
+
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,resolved' });
   });
 
   it('should drop a technique the server would refuse', async () => {

@@ -633,6 +633,7 @@ const seedFindings = async (
         currentState,
         currentStateChangedAt: currentStateSince,
         currentStateSince,
+        currentStateOrigin: dismissed ? 'no_longer_reported' : 'exposed',
         latestVerdictExposed: true,
         latestVerdictObservedAt: createdAt,
       });

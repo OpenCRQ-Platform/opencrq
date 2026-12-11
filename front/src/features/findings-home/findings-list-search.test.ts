@@ -19,6 +19,8 @@ const findingsRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([findingsRoute]);
 
+const ALL_STATES = 'applicable,passed,resolved,set_aside';
+
 const at = async (pathname: string) => {
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [pathname] }) });
   await router.load();
@@ -40,10 +42,10 @@ describe('findingsListSearchSchema', () => {
     expect(new URLSearchParams(router.history.location.href.split('?')[1] ?? '').toString()).toBe('');
   });
 
-  it('should read a state and a source from the address', async () => {
+  it('should read every state from an address written before the states split, and a source', async () => {
     const router = await at('/findings?state=all&source=drata');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'all', source: 'drata', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: ALL_STATES, source: 'drata', type: 'all' });
   });
 
   it('should read a numeric search back as the text that was typed', async () => {
@@ -73,7 +75,7 @@ describe('findingsListSearchSchema', () => {
   it.each(['CVE-2023-4966', 'T1059.001:detection', 'T1003:prevention'])('should read the vulnerability %j from the address', async (token) => {
     const router = await at(`/findings?state=all&vulnerability=${encodeURIComponent(token)}`);
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'all', source: 'all', type: 'all', vulnerability: token });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: ALL_STATES, source: 'all', type: 'all', vulnerability: token });
   });
 
   it('should read a finding type from the address', async () => {

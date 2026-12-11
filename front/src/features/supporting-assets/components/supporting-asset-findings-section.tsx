@@ -15,11 +15,9 @@ import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dia
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { DebouncedSearchField, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
-import { dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
-import { findingsTableColumns, toFindingSort, toFindingTableRow } from '../../findings-home';
+import { FindingListStateFilter, findingsTableColumns, toFindingSort, toFindingTableRow } from '../../findings-home';
 import { useTRPC } from '../../../lib';
-import { isEvidenceStateFilter } from '../../../utils';
+import { DEFAULT_FINDING_LIST_STATES, formatFindingListStates, parseFindingListStates } from '../../../utils';
 import { supportingAssetFindingsListSearchSchema } from '../supporting-asset-findings-list-search';
 import { ApplicableFindingsLifelineCard } from './applicable-findings-lifeline-card';
 import { AttachCveDrawer } from './attach-cve-drawer';
@@ -71,13 +69,15 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   const [page, setPage] = useState(1);
   const [activeSort] = sorting;
   const search = filters.search.trim();
+  const states = parseFindingListStates(filters.state);
 
   const { data: findingPage, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.findingScore.listAssetFindings.queryOptions(
     {
       supportingAssetId,
       page,
       limit: pageSize,
-      state: filters.state === 'all' ? null : filters.state,
+      state: null,
+      states,
       mitreTechniqueExternalId: filters.technique ?? null,
       expectationType: filters.expectation ?? null,
       search: search === '' ? null : search,
@@ -91,7 +91,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   }));
 
   const columns: Array<ColumnDefWithOptionsHeader<AssetFindingRow, unknown>> = [
-    ...findingsTableColumns<AssetFindingRow>({ showState: filters.state !== 'applicable', showAsset: false }),
+    ...findingsTableColumns<AssetFindingRow>({ showState: filters.state !== DEFAULT_FINDING_LIST_STATES, showAsset: false, showReappearances: true }),
     {
       id: 'actions',
       enableHiding: false,
@@ -169,25 +169,15 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
                 maxLength={FINDINGS_SEARCH_MAX_LENGTH}
                 className="w-80"
               />
-              <Select
-                value={filters.state}
-                onValueChange={(value) => {
-                  if (isEvidenceStateFilter(value)) {
-                    setFilters({ state: value });
-                    // Page 3 of the old filter is a slice of a list that no longer exists.
-                    setPage(1);
-                  }
+              <FindingListStateFilter
+                value={states}
+                counts={findingPage?.stateCounts}
+                onChange={(checked) => {
+                  setFilters({ state: formatFindingListStates(checked) });
+                  // Page 3 of the old filter is a slice of a list that no longer exists.
+                  setPage(1);
                 }}
-              >
-                <SelectTrigger className="w-80" aria-label={t`Filter by state`}>
-                  <SelectValue placeholder={t`Filter by state`} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="applicable"><Trans>Applicable</Trans></SelectItem>
-                  <SelectItem value="dismissed">{dismissedStateFilterLabel('both')}</SelectItem>
-                  <SelectItem value="all"><Trans>All states</Trans></SelectItem>
-                </SelectContent>
-              </Select>
+              />
               {(filters.technique !== undefined || filters.expectation !== undefined) && (
                 <Chip
                   label={resultsFilterLabel(filters.technique, filters.expectation)}

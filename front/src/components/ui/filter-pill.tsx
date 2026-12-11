@@ -1,4 +1,4 @@
-import { Button, Icon, Menu, MenuContent, MenuTrigger, Text } from '@filigran/design-system';
+import { Button, Checkbox, Icon, Menu, MenuContent, MenuItem, MenuTrigger, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -51,6 +51,30 @@ export const FilterPill: FunctionComponent<FilterPillProps> = ({ label, valueLab
     </Menu>
   );
 };
+
+interface FilterPillCheckboxItemProps {
+  checked: boolean,
+  onToggle: () => void,
+  children: ReactNode,
+}
+
+/**
+ * One choice of a filter that takes several at once. The menu stays open on a toggle, so several are
+ * checked in one visit; the box is drawn only, the row being the control.
+ */
+export const FilterPillCheckboxItem: FunctionComponent<FilterPillCheckboxItemProps> = ({ checked, onToggle, children }) => (
+  <MenuItem
+    role="menuitemcheckbox"
+    aria-checked={checked}
+    startIcon={<Checkbox checked={checked} tabIndex={-1} aria-hidden className="pointer-events-none" />}
+    onSelect={(event) => {
+      event.preventDefault();
+      onToggle();
+    }}
+  >
+    {children}
+  </MenuItem>
+);
 
 interface FilterClearAllProps {
   /** How many filters are set; nothing is drawn while none is. */

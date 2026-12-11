@@ -6,15 +6,14 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../components/ui/select';
-import { dismissedStateFilterLabel } from '../../../../../features/finding-detail';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
 import { ListEmptyCard } from '../../../../../components/ui/list-empty-card';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { FINDINGS_LIST_SEARCH_DEFAULTS, findingsListSearchSchema } from '../../../../../features/findings-home/findings-list-search';
 import {
+  FindingListStateFilter,
   FindingsListShell,
-  FindingSourceSelect,
+  FindingSourceFilter,
   findingsTableColumns,
   FindingTypeFilter,
   parseVulnerabilityToken,
@@ -25,7 +24,7 @@ import {
 import { ManageScopeAssetsButton } from '../../../../../features/organizations';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
 import { useTRPC } from '../../../../../lib';
-import { isEvidenceStateFilter, resolveOptionFilter } from '../../../../../utils';
+import { DEFAULT_FINDING_LIST_STATES, formatFindingListStates, parseFindingListStates, resolveOptionFilter } from '../../../../../utils';
 
 const TABLE_ID = 'findings';
 const PAGE_LIMIT = 50;
@@ -78,12 +77,14 @@ const FindingsPage = () => {
   const resolvedSource = resolveOptionFilter(filters.source, sourceCounts?.map((c) => c.source), 'all');
   const vulnerability = filters.vulnerability === undefined ? null : parseVulnerabilityToken(filters.vulnerability);
   const search = filters.search.trim();
+  const states = parseFindingListStates(filters.state);
 
   const { data, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.findingScore.listScoredFindings.queryOptions(
     {
       page,
       limit: pageSize,
-      state: filters.state === 'all' ? null : filters.state,
+      state: null,
+      states,
       source: resolvedSource === 'all' ? null : resolvedSource,
       vulnerability,
       type: filters.type === 'all' ? null : filters.type,
@@ -100,7 +101,7 @@ const FindingsPage = () => {
   ));
 
   const rows = (data?.items ?? []).map((finding) => toFindingTableRow(finding));
-  const columns = findingsTableColumns({ showState: filters.state !== 'applicable', showAsset: true });
+  const columns = findingsTableColumns({ showState: filters.state !== DEFAULT_FINDING_LIST_STATES, showAsset: true, showReappearances: true });
   const total = data?.total ?? 0;
   const unscored = data?.unscored ?? 0;
 
@@ -128,7 +129,7 @@ const FindingsPage = () => {
           ? undefined
           // `total` is narrowed by the state, the source, the type, the vulnerability, the search and the
           // scope alike, so only the view that narrows by none of them can say the tenant has collected nothing at all.
-          : (filters.state === 'applicable' && resolvedSource === 'all' && filters.type === 'all' && vulnerability === null && search === '' && organizationId === undefined && total === 0
+          : (filters.state === DEFAULT_FINDING_LIST_STATES && resolvedSource === 'all' && filters.type === 'all' && vulnerability === null && search === '' && organizationId === undefined && total === 0
             ? <FindingsEmptyState />
             : <NoFindingInStateEmptyState searched={search !== ''} />)}
         leftHeaderContent={(
@@ -149,25 +150,15 @@ const FindingsPage = () => {
                 {plural(unscored, { one: '# finding is still being scored.', other: '# findings are still being scored.' })}
               </Text>
             )}
-            <Select
-              value={filters.state}
-              onValueChange={(value) => {
-                if (isEvidenceStateFilter(value)) {
-                  setFilters({ state: value });
-                  // Page 3 of the old filter is a slice of a list that no longer exists.
-                  setPage(1);
-                }
+            <FindingListStateFilter
+              value={states}
+              counts={data?.stateCounts}
+              onChange={(checked) => {
+                setFilters({ state: formatFindingListStates(checked) });
+                // Page 3 of the old filter is a slice of a list that no longer exists.
+                setPage(1);
               }}
-            >
-              <SelectTrigger className="w-80" aria-label={t`Filter by state`}>
-                <SelectValue placeholder={t`Filter by state`} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="applicable"><Trans>Applicable</Trans></SelectItem>
-                <SelectItem value="dismissed">{dismissedStateFilterLabel('both')}</SelectItem>
-                <SelectItem value="all"><Trans>All states</Trans></SelectItem>
-              </SelectContent>
-            </Select>
+            />
             <FindingTypeFilter
               value={filters.type}
               onChange={(type) => {
@@ -175,7 +166,7 @@ const FindingsPage = () => {
                 setPage(1);
               }}
             />
-            <FindingSourceSelect
+            <FindingSourceFilter
               value={resolvedSource}
               sourceCounts={sourceCounts}
               onChange={(value) => {
