@@ -2557,7 +2557,7 @@ export const findingScoreRepository = defineRepository({
       .select({ value: count() })
       .from(views.supportingAssets)
       .where(estateFilter({ db, views }, estate, views.supportingAssets.id));
-    // The volumes count what the findings list lists, technique findings included: only the bands need a score.
+    // The volumes count the findings with a risk of their own, CVE and technique findings: misconfigurations are not among them.
     const [totals] = await db
       .select({
         findings: count(),
@@ -2597,7 +2597,7 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * Present counts only: the known exploited flag and an asset's exposure keep no history. Open is
-   * an applicable finding as `findFindingsPanelCounts` counts it, so both agree with the findings list.
+   * an applicable finding as `findFindingsPanelCounts` counts it, so both count the same findings.
    */
   findOpenFindingFigures: async (
     { db, views },
