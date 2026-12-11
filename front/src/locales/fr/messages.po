@@ -3655,9 +3655,6 @@ msgstr "Entre {low} et {high}"
 msgid "Between 1 and {maxYears} whole years, or empty for the full spend."
 msgstr "Entre 1 et {maxYears} années entières, ou vide pour la dépense entière."
 
-msgid "Beyond the day a quantum computer can decrypt"
-msgstr "Au-delà du jour où un ordinateur quantique peut déchiffrer"
-
 msgid "Beyond the depth"
 msgstr "Au-delà de la profondeur"
 
@@ -7634,6 +7631,9 @@ msgctxt "a supporting asset ... a primary asset"
 msgid "keeps available"
 msgstr "assure la disponibilité de"
 
+msgid "Keeps stolen data unreadable"
+msgstr "Rend illisible ce qui est volé"
+
 msgid "KEV"
 msgstr "KEV"
 
@@ -11418,6 +11418,9 @@ msgstr "publiée le {publishedOn} par {publishedBy}"
 msgid "Quantify risk"
 msgstr "Quantifier le risque"
 
+msgid "Quantum-proof"
+msgstr "Résiste au quantique"
+
 msgid "Questionnaire"
 msgstr "Questionnaire"
 
@@ -11875,9 +11878,6 @@ msgstr "Renommer le tag"
 
 msgid "Rename the tenant"
 msgstr "Renommer le tenant"
-
-msgid "Renders unusable"
-msgstr "Rend inutilisable"
 
 msgid "Reopen"
 msgstr "Rouvrir"
@@ -15988,8 +15988,8 @@ msgctxt "post-quantum TLS check verdict"
 msgid "Untested"
 msgstr "Non testé"
 
-msgid "Until a quantum computer can decrypt"
-msgstr "Jusqu'à ce qu'un ordinateur quantique puisse déchiffrer"
+msgid "Until quantum computers"
+msgstr "Jusqu'aux ordinateurs quantiques"
 
 msgid "Update"
 msgstr "Modifier"

@@ -75,7 +75,7 @@ export const LayerDrawer: FunctionComponent<{
             <Chip label={t`Protect`} />
           </CardField>
           <CardField title={t`Effect at this level`}>
-            <Text as="p" variant="content-base-medium">{level === null || level === 'L0' ? t`None` : t`Renders unusable`}</Text>
+            <Text as="p" variant="content-base-medium">{level === null || level === 'L0' ? t`None` : t`Keeps stolen data unreadable`}</Text>
             {level !== null && level !== 'L0' && (
               <Text as="p" variant="content-caption" className="text-default-secondary">
                 {t`Against harvest now, decrypt later only: the data taken stays unreadable beyond the day a quantum computer can decrypt.`}
