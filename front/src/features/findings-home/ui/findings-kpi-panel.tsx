@@ -99,13 +99,13 @@ interface FindingsKpiPanelProps {
   baselines: FindingBaselines | null | undefined,
   isLoading: boolean,
   /** The applicable findings figure follows the list's Type filter, which the baselines cannot: it then shows no trend. */
-  narrowedByType?: boolean,
+  narrowedByType: boolean,
 }
 
 /**
  * The five-second state of play, above a findings list this panel never touches.
  */
-export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ counts, baselines, isLoading, narrowedByType = false }) => {
+export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ counts, baselines, isLoading, narrowedByType }) => {
   if (isLoading || counts === undefined || baselines === undefined) {
     return <PanelSkeleton />;
   }
