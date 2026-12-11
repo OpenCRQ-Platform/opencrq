@@ -203,7 +203,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7]
     services:
       postgres:
-        image: pgvector/pgvector:0.8.7-pg17
+        image: pgvector/pgvector:1.0.0-pg17
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: admin
