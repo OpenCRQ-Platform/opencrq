@@ -4,12 +4,13 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
+import { configurationCheckTypeLabel } from '../../finding-detail/misconfiguration-vocabulary';
 
 export const findingTypeLabel = (type: FindingType): string => {
   switch (type) {
     case 'vulnerability': return t`Vulnerability`;
     case 'technique': return t`Control Response`;
-    case 'misconfiguration': return t`Misconfiguration`;
+    case 'misconfiguration': return configurationCheckTypeLabel();
     default: return type satisfies never;
   }
 };

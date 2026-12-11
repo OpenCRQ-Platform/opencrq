@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import type { MisconfigurationKind } from '@app/module/client';
 import { formatDate } from '../../utils';
 import { assetNameText } from '../../utils/asset-name-utils';
-import { misconfigurationLabel } from '../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationDefectLabel } from '../finding-detail/misconfiguration-vocabulary';
 
 export interface RequestedEndpoint {
   name: string | null,
@@ -22,7 +22,7 @@ export const thirdPartyRequestText = (endpoints: ReadonlyArray<RequestedEndpoint
     const checkedOn = formatDate(endpoint.checkedAt);
     const defects = endpoint.misconfigurations.length === 0
       ? t`fails the post-quantum TLS check`
-      : endpoint.misconfigurations.map((defect) => misconfigurationLabel(defect.kind, defect.port)).join('; ');
+      : endpoint.misconfigurations.map((defect) => misconfigurationDefectLabel(defect.kind, defect.port)).join('; ');
     return t`- ${name} (checked on ${checkedOn}): ${defects}`;
   });
   return [

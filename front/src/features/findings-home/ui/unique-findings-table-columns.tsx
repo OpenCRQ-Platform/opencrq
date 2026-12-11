@@ -11,7 +11,7 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { ScoreGaugeMark, severityBandFigureColor, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { getExpectationTypeLabel } from '../../../utils';
 import { formatNumber } from '../../../utils/format-number';
-import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName } from '../../finding-detail/misconfiguration-vocabulary';
 import { findingTypeLabel } from './finding-type-filter';
 
 const FINDING_TYPE_OF_KIND = { cve: 'vulnerability', technique: 'technique', misconfiguration: 'misconfiguration' } as const;
@@ -21,7 +21,7 @@ const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?:
     return <EmptyValue />;
   }
   if (row.misconfigurationKind !== null) {
-    return <span className="truncate font-medium">{misconfigurationKindLabel(row.misconfigurationKind)}</span>;
+    return <span className="truncate font-medium">{configurationCheckName(row.misconfigurationKind)}</span>;
   }
   if (row.kind === 'technique') {
     return (

@@ -188,10 +188,6 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       expect.objectContaining({ thirdParty: expect.objectContaining({ id: ThirdParty_LedgerlineAnalytics }), lever: expect.objectContaining({ state: 'amount' }) }),
     ]);
 
-    const [gateway] = await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.name, 'Customer API Gateway'));
-    const gains = await scoped().crqIndicators.getFixAssetGains({ supportingAssetId: gateway.id, checkName: 'tls-pqc', kind: 'no_hybrid_key_exchange' });
-    expect(gains.length).toBe(2);
-    expect(gains.every((gain) => gain.gain.state === 'amount')).toBe(true);
   });
 
   it('should keep every third party, operated asset, lever and notify trigger through the migration that renamed suppliers', async () => {

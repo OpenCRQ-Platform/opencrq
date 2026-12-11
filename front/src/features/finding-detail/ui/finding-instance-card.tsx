@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
 import type { VulnerableSoftwareVersion } from '../vulnerable-software-utils';
+import type { FlawKind } from '../dismissal-vocabulary';
 import { MetricInfo } from '../../../components/shared';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
@@ -35,6 +36,8 @@ interface FindingInstanceCardProps {
   dismissalType: DismissalType | null,
   dismissalReasonCode: DismissalReasonCode | null,
   stateDuration: string | null,
+  /** How a dismissed state reads: a test's pass is no retirement. */
+  kind?: FlawKind,
   className?: string,
 }
 
@@ -74,6 +77,7 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
   dismissalType,
   dismissalReasonCode,
   stateDuration,
+  kind,
   className,
 }) => (
   <DossierCard label={t`Asset`} className={className}>
@@ -137,7 +141,7 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
           : <span>{formatDate(lastSeen)}</span>}
       </DossierField>
       <DossierField label={t`State`}>
-        <EvidenceStateChip state={state} kind="cve" origin={stateOrigin} dismissalType={dismissalType} />
+        <EvidenceStateChip state={state} kind={kind ?? 'cve'} origin={stateOrigin} dismissalType={dismissalType} />
         {stateDuration !== null && <span className="text-default-secondary">{stateDuration}</span>}
       </DossierField>
       {dismissalReasonCode != null && (

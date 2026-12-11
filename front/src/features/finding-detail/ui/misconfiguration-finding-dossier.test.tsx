@@ -55,19 +55,6 @@ const LAYER_TARGET = {
   measured: true,
 };
 
-const gainRow = (id: string, mean: number) => ({
-  id,
-  name: `Scenario ${id}`,
-  organizationId: '00000000-0000-0000-0000-00000000000e',
-  aleMean: 1_000_000,
-  controlName: 'Post-quantum key exchange',
-  thirdParty: null,
-  lever: { state: 'amount', failingAssets: 2, mean: mean * 2, p10: null, p90: null },
-  gain: { state: 'amount', failingAssets: 2, mean, p10: null, p90: null },
-  computedAt: null,
-  olderThanHeadline: false,
-});
-
 const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationKind = 'no_hybrid_key_exchange') => {
   const rootRoute = createRootRoute({ component: Outlet });
   const findingRoute = createRoute({
@@ -79,7 +66,7 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
   });
   const tab = (path: string) => createRoute({ getParentRoute: () => findingRoute, path, component: (): ReactNode => null });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([findingRoute.addChildren([tab('overview'), tab('activity'), tab('events')])]),
+    routeTree: rootRoute.addChildren([findingRoute.addChildren([tab('overview'), tab('controls'), tab('activity'), tab('events')])]),
     history: createMemoryHistory({ initialEntries: [`/${TENANT_ID}/findings/${EVIDENCE_ID}/overview`] }),
   });
   return renderWithTrpc(<RouterProvider router={router} />, {
@@ -87,11 +74,11 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
       'supportingAssets.getEvidenceDetail': FINDING,
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
-      'crqIndicators.getFixAssetGains': [gainRow('a', 310_000), gainRow('b', 85_000)],
       'findingScore.getUniqueMisconfigurationFinding': {
         check: 'tls-pqc',
         kind: 'no_hybrid_key_exchange',
         affectedAssetCount: 6,
+        passedAssetCount: 3,
         thirdPartyAssetCount: 2,
         ports: [443],
         sources: ['openaev'],
@@ -107,46 +94,41 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
 const hrefOf = (text: string): string | null | undefined => screen.getByText(text).closest('a')?.getAttribute('href');
 
 describe('MisconfigurationFindingDossier', () => {
-  it('should open on the hero of a misconfiguration: its kind, the defect on its asset and the test\'s reading with the port', async () => {
+  it('should open on a configuration check named by its untranslated identifier and its port, on its asset', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Misconfiguration')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('No hybrid post-quantum key exchange on Legacy Partner Portal');
-    expect(screen.getAllByText('key exchange negotiated X25519 only, X25519MLKEM768 not offered (port 443)').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Configuration check')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange (port 443) on Legacy Partner Portal');
     expect(screen.queryByText(/finding score/i)).toBeNull();
     expect(screen.queryByText('No effect on the engine')).toBeNull();
   });
 
-  it('should show the lines of an unrecognised line whole, and say a finding no enabled rule counts has no effect on the engine', async () => {
-    const lines = 'portal.example:443: hybrid key agreement missing\nportal.example:8443: hybrid key agreement missing';
+  it('should name an unrecognised line as such, and say a finding no enabled rule counts has no effect on the engine', async () => {
     renderDossier({
       'supportingAssets.getEvidenceDetail': {
         ...FINDING,
         misconfigurationKind: 'unrecognised_line',
         misconfigurationPort: null,
-        sources: [{ ...FINDING.sources[0], sourceFindingId: 'oaev-portal:tls-pqc:unrecognised_line:', reason: lines }],
+        sources: [{ ...FINDING.sources[0], sourceFindingId: 'oaev-portal:tls-pqc:unrecognised_line:', reason: 'portal.example:443: hybrid key agreement missing' }],
       },
       'measurementRules.getMisconfigurationTargets': [],
     }, 'unrecognised_line');
 
     expect(await screen.findByText('No effect on the engine')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Unrecognised line on Legacy Partner Portal');
-    expect(screen.getAllByText('portal.example:443: hybrid key agreement missing | portal.example:8443: hybrid key agreement missing').length).toBeGreaterThan(0);
   });
 
-  it('should read the state, the asset, what it counts against, the fix gain and the sources, each opening its page', async () => {
+  it('should read the state, the asset and the sources, with neither a fix gain nor what it counts against', async () => {
     renderDossier({});
 
     expect(await screen.findByText('Applicable')).toBeTruthy();
     expect(hrefOf('Web application asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
-    expect(screen.getByText('Counts against')).toBeTruthy();
-    expect(hrefOf('Post-quantum key exchange')).toBe(`/${TENANT_ID}/controls/${LAYER_ID}`);
-    expect(await screen.findByText(/^.\$395K per year$/)).toBeTruthy();
-    expect(hrefOf('Fix gain, 2 scenarios')).toBe(`/${TENANT_ID}/findings/${EVIDENCE_ID}/overview#fix-gains`);
     expect(screen.getByText('1 source')).toBeTruthy();
+    expect(screen.queryByText(/fix gain/i)).toBeNull();
+    expect(screen.queryByText('Counts against')).toBeNull();
   });
 
-  it('should count the other assets carrying the same misconfiguration and open its unique finding', async () => {
+  it('should count the other assets carrying the same check and open its unique finding', async () => {
     renderDossier({});
 
     expect(await screen.findByText('other impacted assets')).toBeTruthy();
@@ -154,32 +136,17 @@ describe('MisconfigurationFindingDossier', () => {
     expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange/overview`);
   });
 
-  it('should say a misconfiguration no rule attaches counts against nothing, with no link', async () => {
-    renderDossier({ 'measurementRules.getMisconfigurationTargets': [] });
-
-    expect(await screen.findByText('Nothing')).toBeTruthy();
-    expect(screen.getByText('Nothing').closest('a')).toBeNull();
-  });
-
-  it('should offer to rerun the test in OpenAEV beside the state actions when OpenAEV is configured', async () => {
+  it('should offer the state actions and no rerun in OpenAEV', async () => {
     renderDossier({});
-
-    expect(await screen.findByText('Rerun in OpenAEV')).toBeTruthy();
-    expect(hrefOf('Rerun in OpenAEV')).toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1');
-    expect(screen.getByRole('button', { name: /set aside/i })).toBeTruthy();
-  });
-
-  it('should leave out the rerun action when no OpenAEV link can be built', async () => {
-    renderDossier({ 'integrations.getConnectorsStatus': { openaev: { url: null } } });
 
     expect(await screen.findByRole('button', { name: /set aside/i })).toBeTruthy();
     expect(screen.queryByText('Rerun in OpenAEV')).toBeNull();
   });
 
-  it('should have the three tabs of a finding a test observed', async () => {
+  it('should have the tabs of a CVE finding but its Remediation', async () => {
     renderDossier({});
 
     expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Activity', 'Events']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Controls', 'Activity', 'Events']);
   });
 });

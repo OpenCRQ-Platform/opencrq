@@ -141,7 +141,7 @@ describe('RiskScenarioFindings, by finding', () => {
     renderTab({ 'riskScenarios.listFindingsForRiskScenario': page([finding({}), MISCONFIGURATION], true) });
 
     const misconfiguration = await screen.findByTestId('row-f-misc');
-    expect(within(misconfiguration).getByText('No hybrid post-quantum key exchange (port 443)')).toBeTruthy();
+    expect(within(misconfiguration).getByText('Hybrid key exchange (port 443)')).toBeTruthy();
     expect(within(misconfiguration).getByText('Ledgerline Analytics')).toBeTruthy();
     expect(within(misconfiguration).getByText('openaev')).toBeTruthy();
     expect(within(screen.getByTestId('row-f-cve')).getByText('You')).toBeTruthy();

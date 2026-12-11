@@ -1,29 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import type { MisconfigurationFixLeverRow } from './unique-misconfiguration-finding-utils';
-import { failingAssetsOf, fixLeversTotalOf } from './unique-misconfiguration-finding-utils';
+import { monthlyTestSeries, scenariosOfLevers } from './unique-misconfiguration-finding-utils';
 
-const amount = (mean: number, failingAssets = 2): MisconfigurationFixLeverRow['lever'] => ({ state: 'amount', failingAssets, mean, p10: null, p90: null });
-
-describe('fixLeversTotalOf', () => {
-  it('should add the tenant\'s and the third parties\' levers and count each scenario once', () => {
-    expect(fixLeversTotalOf([
-      { id: 's1', lever: amount(1_900_000) },
-      { id: 's1', lever: amount(395_000, 1) },
-      { id: 's2', lever: amount(340_000) },
-    ])).toEqual({ state: 'amount', mean: 2_635_000, scenarios: 2 });
-  });
-
-  it('should read the state the rows agree on when none is priced', () => {
-    expect(fixLeversTotalOf([{ id: 's1', lever: { state: 'zero', failingAssets: 2 } }, { id: 's2', lever: { state: 'not-computed' } }])).toEqual({ state: 'zero' });
-    expect(fixLeversTotalOf([{ id: 's1', lever: { state: 'no-ale' } }])).toEqual({ state: 'not-computed' });
-    expect(fixLeversTotalOf([{ id: 's1', lever: { state: 'no-rule' } }])).toEqual({ state: 'none' });
-    expect(fixLeversTotalOf([])).toEqual({ state: 'none' });
+describe('scenariosOfLevers', () => {
+  it('should keep each scenario once, in the order the levers list them', () => {
+    expect(scenariosOfLevers([
+      { id: 's1', name: 'Partner contracts', organizationId: 'o0', aleMean: 412_000 },
+      { id: 's2', name: 'Accounting exports', organizationId: 'o1', aleMean: null },
+      { id: 's1', name: 'Partner contracts', organizationId: 'o0', aleMean: 412_000 },
+    ])).toEqual([
+      { id: 's1', name: 'Partner contracts', organizationId: 'o0', aleMean: 412_000 },
+      { id: 's2', name: 'Accounting exports', organizationId: 'o1', aleMean: null },
+    ]);
   });
 });
 
-describe('failingAssetsOf', () => {
-  it('should read the failing assets the run priced, else the affected assets of the row', () => {
-    expect(failingAssetsOf({ lever: amount(10, 6), affectedAssets: 4 })).toBe(6);
-    expect(failingAssetsOf({ lever: { state: 'not-measured' }, affectedAssets: 4 })).toBe(4);
+describe('monthlyTestSeries', () => {
+  it('should lay twelve months out to the current one, oldest first, a month without a run at zero', () => {
+    const series = monthlyTestSeries([
+      { month: '2026-12', failed: 2, passed: 3 },
+      { month: '2026-01', failed: 1, passed: 0 },
+      { month: '2025-11', failed: 9, passed: 9 },
+    ], new Date(2026, 11, 11));
+
+    expect(series).toHaveLength(12);
+    expect(series.at(0)).toEqual({ month: '2026-01', failed: 1, passed: 0 });
+    expect(series.at(1)).toEqual({ month: '2026-02', failed: 0, passed: 0 });
+    expect(series.at(-1)).toEqual({ month: '2026-12', failed: 2, passed: 3 });
+  });
+
+  it('should cross a year back from January', () => {
+    expect(monthlyTestSeries([], new Date(2027, 0, 3)).map((row) => row.month).slice(0, 2)).toEqual(['2026-02', '2026-03']);
   });
 });

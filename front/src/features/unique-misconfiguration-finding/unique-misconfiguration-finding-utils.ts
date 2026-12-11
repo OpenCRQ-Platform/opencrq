@@ -1,37 +1,40 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import type { FixGainTotal } from '../finding-detail/misconfiguration-reading-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type UniqueMisconfigurationFinding = RouterOutputs['findingScore']['getUniqueMisconfigurationFinding'];
 export type MisconfigurationFixLeverRow = RouterOutputs['crqIndicators']['getMisconfigurationFixLevers'][number];
 export type UniqueMisconfigurationAsset = RouterOutputs['findingScore']['listUniqueMisconfigurationAssets']['items'][number];
 export type UniqueMisconfigurationEvent = RouterOutputs['findingScore']['listUniqueMisconfigurationEvents']['items'][number];
+export type MonthlyTests = RouterOutputs['findingScore']['getUniqueMisconfigurationMonthlyTests'][number];
 
-/**
- * What fixing the misconfiguration on every asset carrying it is worth: the sum of the whole levers
- * priced, the tenant's and its third parties', over the scenarios they price, else the one reading
- * the rows agree on, `none` when no row prices a fix at all.
- */
-export const fixLeversTotalOf = (rows: ReadonlyArray<Pick<MisconfigurationFixLeverRow, 'id' | 'lever'>>): FixGainTotal => {
-  const priced = rows.flatMap((row) => (row.lever.state === 'amount' ? [{ id: row.id, mean: row.lever.mean }] : []));
-  if (priced.length > 0) {
-    return {
-      state: 'amount',
-      mean: priced.reduce((sum, row) => sum + row.mean, 0),
-      scenarios: new Set(priced.map((row) => row.id)).size,
-    };
+export interface CheckScenario {
+  id: string,
+  name: string,
+  organizationId: string,
+  aleMean: number | null,
+}
+
+/** The risk scenarios whose data the check's assets carry, once each: the levers list a scenario once per owner of a fix. */
+export const scenariosOfLevers = (rows: ReadonlyArray<Pick<MisconfigurationFixLeverRow, 'id' | 'name' | 'organizationId' | 'aleMean'>>): Array<CheckScenario> => {
+  const byId = new Map<string, CheckScenario>();
+  for (const { id, name, organizationId, aleMean } of rows) {
+    if (!byId.has(id)) {
+      byId.set(id, { id, name, organizationId, aleMean });
+    }
   }
-  const states = new Set(rows.map((row) => row.lever.state));
-  if (states.has('zero')) {
-    return { state: 'zero' };
-  }
-  if (states.has('none-failing')) {
-    return { state: 'none-failing' };
-  }
-  return states.has('no-ale') || states.has('not-computed') ? { state: 'not-computed' } : { state: 'none' };
+  return [...byId.values()];
 };
 
-/** How many failing assets the row's lever fixes, as its run counted them, else the affected assets of its owner. */
-export const failingAssetsOf = (row: Pick<MisconfigurationFixLeverRow, 'lever' | 'affectedAssets'>): number =>
-  (row.lever.state === 'amount' || row.lever.state === 'zero' ? row.lever.failingAssets : row.affectedAssets);
+const monthKeyOf = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+export const MONTHLY_TESTS_MONTHS = 12;
+
+/** The twelve months ending with the reader's current one, oldest first, a month no run tested at zero. */
+export const monthlyTestSeries = (rows: ReadonlyArray<MonthlyTests>, now: Date): Array<MonthlyTests> => {
+  const byMonth = new Map(rows.map((row) => [row.month, row]));
+  return Array.from({ length: MONTHLY_TESTS_MONTHS }, (_, index) => {
+    const month = monthKeyOf(new Date(now.getFullYear(), now.getMonth() - (MONTHLY_TESTS_MONTHS - 1 - index), 1));
+    return byMonth.get(month) ?? { month, failed: 0, passed: 0 };
+  });
+};

@@ -5,7 +5,7 @@ import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-
 import { useQuery } from '@tanstack/react-query';
 import { EntityUnavailable } from '../../../../../../../../components/layout';
 import { RouteTabs } from '../../../../../../../../components/shared';
-import { misconfigurationKindLabel } from '../../../../../../../../features/finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName } from '../../../../../../../../features/finding-detail/misconfiguration-vocabulary';
 import { UniqueMisconfigurationFindingHeader } from '../../../../../../../../features/unique-misconfiguration-finding';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../../../../lib';
 
@@ -17,7 +17,7 @@ const isKind = (value: string): value is MisconfigurationKind => (MISCONFIGURATI
 
 const UniqueMisconfigurationFindingLayout = () => {
   const trpc = useTRPC();
-  const { tenantId, organizationId } = Route.useParams();
+  const { organizationId } = Route.useParams();
   const { finding: initialData } = Route.useLoaderData();
   const { data: finding } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(
     { check: initialData.check, kind: initialData.kind, organizationId: organizationId ?? null },
@@ -33,14 +33,11 @@ const UniqueMisconfigurationFindingLayout = () => {
   return (
     <div className="flex flex-col gap-6">
       <UniqueMisconfigurationFindingHeader
-        tenantId={tenantId}
-        organizationId={organizationId ?? null}
-        check={finding.check}
         kind={finding.kind}
         affectedAssetCount={finding.affectedAssetCount}
+        passedAssetCount={finding.passedAssetCount}
         thirdPartyAssetCount={finding.thirdPartyAssetCount}
         sources={finding.sources}
-        latestEvidenceId={finding.latestEvidenceId}
       />
       <RouteTabs tabs={tabs} />
       <Outlet />
@@ -70,7 +67,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
     if (!finding) {
       throw notFound();
     }
-    return { finding, crumb: misconfigurationKindLabel(params.kind) };
+    return { finding, crumb: configurationCheckName(params.kind) };
   },
   notFoundComponent: UniqueMisconfigurationFindingNotFound,
   component: UniqueMisconfigurationFindingLayout,

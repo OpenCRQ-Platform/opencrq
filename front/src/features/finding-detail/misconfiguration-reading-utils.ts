@@ -4,38 +4,29 @@ import type { ExternalFindingLinks } from '../supporting-assets/connectors-utils
 import { buildLinks } from '../supporting-assets/connectors-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
-export type FixAssetScenarioRow = RouterOutputs['crqIndicators']['getFixAssetGains'][number];
 export type MisconfigurationTarget = RouterOutputs['measurementRules']['getMisconfigurationTargets'][number];
+export type CheckRun = RouterOutputs['supportingAssets']['listEvidenceRuns'][number];
 
-// The injector opens each line with the endpoint it tested, an IPv6 host in brackets: `host:443: ...`.
-const LEADING_ENDPOINT = /^(?:\[[^\]]+\]|[^\s:[\]]+):\d{1,5}:\s*/;
-
-/** What the test said about the asset, without the endpoint it opens with, which the page names apart. */
-export const testReadingOf = (reason: string): string => reason.replace(LEADING_ENDPOINT, '').trim();
+export type CheckRunReading = 'first-failed' | 'first-passed' | 'failed' | 'failed-again' | 'passed' | 'passed-again';
 
 /**
- * What fixing a misconfiguration is worth over every scenario whose data its asset carries: the sum
- * of the shares priced, else the one reading the scenarios agree on, `none` when no scenario prices a
- * fix of this asset at all.
+ * Each run read against the one before it, in the order given, newest first. The oldest run reads as
+ * the first only when `complete` says no older run was left out.
  */
-export type FixGainTotal =
-  | { state: 'amount', mean: number, scenarios: number }
-  | { state: 'zero' | 'none-failing' | 'not-computed' | 'none' };
-
-export const fixGainTotalOf = (rows: ReadonlyArray<Pick<FixAssetScenarioRow, 'gain'>>): FixGainTotal => {
-  const priced = rows.flatMap(({ gain }) => (gain.state === 'amount' ? [gain.mean] : []));
-  if (priced.length > 0) {
-    return { state: 'amount', mean: priced.reduce((sum, mean) => sum + mean, 0), scenarios: priced.length };
-  }
-  const states = new Set(rows.map(({ gain }) => gain.state));
-  if (states.has('zero')) {
-    return { state: 'zero' };
-  }
-  if (states.has('none-failing')) {
-    return { state: 'none-failing' };
-  }
-  return states.has('no-ale') || states.has('not-computed') ? { state: 'not-computed' } : { state: 'none' };
-};
+export const checkRunReadings = (runs: ReadonlyArray<Pick<CheckRun, 'isExposed'>>, complete: boolean): Array<CheckRunReading> =>
+  runs.map((run, index) => {
+    const previous = runs.at(index + 1);
+    if (previous === undefined) {
+      if (complete) {
+        return run.isExposed ? 'first-failed' : 'first-passed';
+      }
+      return run.isExposed ? 'failed' : 'passed';
+    }
+    if (run.isExposed) {
+      return previous.isExposed ? 'failed-again' : 'failed';
+    }
+    return previous.isExposed ? 'passed' : 'passed-again';
+  });
 
 interface TestedFinding {
   sourceScenarioId: string | null,

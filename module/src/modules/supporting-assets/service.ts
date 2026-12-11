@@ -2227,6 +2227,8 @@ export const supportingAssetsService = defineService(
     };
   },
 
+  listEvidenceRuns: ({ repo }, params: { evidenceId: string, limit: number }) => repo.findEvidenceRuns(params),
+
   getApplicableTechniquesForAsset: ({ repo }, assetId: string) =>
     repo.findApplicableTechniquesForAsset(assetId),
 

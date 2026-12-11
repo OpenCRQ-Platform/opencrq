@@ -1,9 +1,31 @@
 import { t } from '@lingui/core/macro';
+import type { TRPCRouter } from '@app/back/src/types/trpc-router';
+import type { inferRouterOutputs } from '@trpc/server';
+import type { ComponentProps } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { FindingActivityCard, FindingHistoryCard, FindingSourcesCard } from '../../../../../../features/finding-detail';
+import { CHECK_RUNS_LIMIT, CheckRunHistoryCard, FindingActivityCard, FindingHistoryCard, FindingSourcesCard, MISCONFIGURATION_FLAW_KIND } from '../../../../../../features/finding-detail';
 import { buildLinks } from '../../../../../../features/supporting-assets/connectors-utils';
 import { useTRPC } from '../../../../../../lib';
+
+type FindingDetail = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['getEvidenceDetail']>;
+
+/** A check logs every run: its history is the runs, not the source reports. */
+const CheckActivityTab = ({ evidenceId, history, sources }: {
+  evidenceId: string,
+  history: FindingDetail['history'],
+  sources: ComponentProps<typeof FindingSourcesCard>['sources'],
+}) => {
+  const trpc = useTRPC();
+  const { data: runs } = useQuery(trpc.supportingAssets.listEvidenceRuns.queryOptions({ evidenceId, limit: CHECK_RUNS_LIMIT }));
+  return (
+    <div className="flex flex-col gap-5">
+      <FindingActivityCard history={history} kind={MISCONFIGURATION_FLAW_KIND} />
+      {sources.length > 0 && <FindingSourcesCard sources={sources} />}
+      <CheckRunHistoryCard runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} />
+    </div>
+  );
+};
 
 const FindingActivityTab = () => {
   const trpc = useTRPC();
@@ -13,9 +35,6 @@ const FindingActivityTab = () => {
 
   if (!finding) {
     return null;
-  }
-  if (finding.misconfigurationKind !== null) {
-    return <FindingActivityCard history={finding.history} />;
   }
   if (finding.expectationType !== null) {
     return <FindingActivityCard history={finding.history} kind="technique" />;
@@ -35,6 +54,10 @@ const FindingActivityTab = () => {
       openaevTenantId: source.openaevTenantId,
     }).finding ?? null,
   }));
+
+  if (finding.misconfigurationKind !== null) {
+    return <CheckActivityTab evidenceId={evidenceId} history={finding.history} sources={sourcesWithLinks} />;
+  }
 
   return (
     <div className="flex flex-col gap-5">

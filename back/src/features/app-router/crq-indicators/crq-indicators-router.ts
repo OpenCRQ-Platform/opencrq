@@ -301,26 +301,6 @@ const CveScenarioGainsSchema = z.object({
   })),
 });
 
-const FixAssetGainSchema = z.discriminatedUnion('state', [
-  ...FailingFixLeverSchema.options,
-  z.object({ state: z.literal('asset-passes') }),
-  z.object({ state: z.literal('not-measured') }),
-  z.object({ state: z.literal('no-rule') }),
-]);
-
-const FixAssetScenarioGainSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  organizationId: z.uuid(),
-  aleMean: z.number().nullable(),
-  controlName: z.string().nullable(),
-  thirdParty: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-  lever: FailingFixLeverSchema,
-  gain: FixAssetGainSchema,
-  computedAt: z.date().nullable(),
-  olderThanHeadline: z.boolean(),
-});
-
 const MisconfigurationFixLeverSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -337,8 +317,6 @@ const MisconfigurationFixLeverSchema = z.object({
   computedAt: z.date().nullable(),
   olderThanHeadline: z.boolean(),
 });
-
-const FIX_ASSETS_GAINS_MAX_ASSETS = 100;
 
 const ThirdPartyPostQuantumSchema = z.object({
   endpoints: z.array(z.object({
@@ -717,22 +695,6 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.enum(CONTROL_ASSET_VERDICTS).nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getAssetControlVerdict(input)),
-  // bounded-by: the harvest scenarios whose data one asset carries, once per control its check measures
-  getFixAssetGains: procedure
-    .input(z.object({ supportingAssetId: z.uuid(), checkName: z.enum(OPENAEV_CHECK_NAMES), kind: z.enum(MISCONFIGURATION_KIND_VALUES) }))
-    .output(z.array(FixAssetScenarioGainSchema))
-    .query(async ({ input, ctx: { services, origin } }) =>
-      await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),
-  // bounded-by: one page of assets, and the harvest scenarios whose data they carry
-  getFixAssetsGains: procedure
-    .input(z.object({
-      supportingAssetIds: z.array(z.uuid()).max(FIX_ASSETS_GAINS_MAX_ASSETS),
-      checkName: z.enum(OPENAEV_CHECK_NAMES),
-      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
-    }))
-    .output(z.array(z.object({ supportingAssetId: z.uuid(), scenarios: z.array(FixAssetScenarioGainSchema) })))
-    .query(async ({ input, ctx: { services, origin } }) =>
-      await services.withOrigin(origin).crqIndicators.getFixAssetsGains(input)),
   // bounded-by: the assets one misconfiguration kind was found on, and the harvest scenarios whose data they carry
   getMisconfigurationFixLevers: procedure
     .input(estateInput.extend({ checkName: z.enum(OPENAEV_CHECK_NAMES), kind: z.enum(MISCONFIGURATION_KIND_VALUES) }))
