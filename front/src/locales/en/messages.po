@@ -2638,10 +2638,6 @@ msgctxt "control asset result filter"
 msgid "All"
 msgstr "All"
 
-#~ msgctxt "control asset verdict filter"
-#~ msgid "All"
-#~ msgstr "All"
-
 msgid "All assessment statuses"
 msgstr "All assessment statuses"
 
@@ -3907,9 +3903,6 @@ msgstr "Carried over from the control the catalogue split into layers."
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Carried over when the catalogue moved this layer under another control."
-
-#~ msgid "Carries the data of"
-#~ msgstr "Carries the data of"
 
 msgid "Case"
 msgstr "Case"
@@ -6185,10 +6178,6 @@ msgctxt "control asset result"
 msgid "Expired"
 msgstr "Expired"
 
-#~ msgctxt "control asset verdict"
-#~ msgid "Expired"
-#~ msgstr "Expired"
-
 msgctxt "post-quantum TLS check verdict"
 msgid "Expired (counts as untested)"
 msgstr "Expired (counts as untested)"
@@ -6319,10 +6308,6 @@ msgstr "Failed"
 msgctxt "control asset result"
 msgid "Failed"
 msgstr "Failed"
-
-#~ msgctxt "control asset verdict"
-#~ msgid "Failed"
-#~ msgstr "Failed"
 
 msgctxt "control result"
 msgid "Failed"
@@ -6473,9 +6458,6 @@ msgstr "Filter by technique"
 
 msgid "Filter by type"
 msgstr "Filter by type"
-
-#~ msgid "Filter by verdict"
-#~ msgstr "Filter by verdict"
 
 msgid "Filter detection by result"
 msgstr "Filter detection by result"
@@ -9443,9 +9425,6 @@ msgstr "No OpenAEV scenario measures this control. Attach one here, or add a mea
 msgid "No OpenAEV scenario measures this layer."
 msgstr "No OpenAEV scenario measures this layer."
 
-#~ msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
-#~ msgstr "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
-
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
 
@@ -10426,9 +10405,6 @@ msgstr "Open the simulation of {label} in OpenAEV"
 msgid "Open the test in OpenAEV"
 msgstr "Open the test in OpenAEV"
 
-#~ msgid "Open the test of {label} in OpenAEV"
-#~ msgstr "Open the test of {label} in OpenAEV"
-
 msgid "Open the test of {name} in OpenAEV"
 msgstr "Open the test of {name} in OpenAEV"
 
@@ -10517,9 +10493,6 @@ msgstr "OpenAEV scenarios"
 
 msgid "OpenAEV scenarios its conditions match"
 msgstr "OpenAEV scenarios its conditions match"
-
-#~ msgid "OpenAEV simulation"
-#~ msgstr "OpenAEV simulation"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
@@ -10951,10 +10924,6 @@ msgstr "Passed"
 msgctxt "control asset result"
 msgid "Passed"
 msgstr "Passed"
-
-#~ msgctxt "control asset verdict"
-#~ msgid "Passed"
-#~ msgstr "Passed"
 
 msgctxt "control result"
 msgid "Passed"
@@ -12113,9 +12082,6 @@ msgstr "Result stays valid for (days)"
 
 msgid "Results for “{search}”"
 msgstr "Results for “{search}”"
-
-#~ msgid "Results on {controlFilter}"
-#~ msgstr "Results on {controlFilter}"
 
 msgid "Results on {controlFilterLabel}"
 msgstr "Results on {controlFilterLabel}"
@@ -15548,9 +15514,6 @@ msgstr "This user has been deleted or is no longer accessible."
 msgid "This vector"
 msgstr "This vector"
 
-#~ msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
-#~ msgstr "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
-
 msgid "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 msgstr "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 
@@ -16117,10 +16080,6 @@ msgstr "Untested"
 msgctxt "control asset result"
 msgid "Untested"
 msgstr "Untested"
-
-#~ msgctxt "control asset verdict"
-#~ msgid "Untested"
-#~ msgstr "Untested"
 
 msgctxt "control result"
 msgid "Untested"
@@ -16791,9 +16750,6 @@ msgstr "Why this result expired"
 
 msgid "Why this step?"
 msgstr "Why this step?"
-
-#~ msgid "Why this verdict expired"
-#~ msgstr "Why this verdict expired"
 
 msgid "Wildcard (* and ?)"
 msgstr "Wildcard (* and ?)"

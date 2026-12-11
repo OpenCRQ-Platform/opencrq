@@ -2638,10 +2638,6 @@ msgctxt "control asset result filter"
 msgid "All"
 msgstr "Tous"
 
-#~ msgctxt "control asset verdict filter"
-#~ msgid "All"
-#~ msgstr "Tous"
-
 msgid "All assessment statuses"
 msgstr "Tous les statuts d'évaluation"
 
@@ -3907,9 +3903,6 @@ msgstr "Reprise du contrôle que le catalogue a scindé en couches."
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Reprise quand le catalogue a rattaché cette couche à un autre contrôle."
-
-#~ msgid "Carries the data of"
-#~ msgstr "Porte les données de"
 
 msgid "Case"
 msgstr "Cas"
@@ -6185,10 +6178,6 @@ msgctxt "control asset result"
 msgid "Expired"
 msgstr "Périmé"
 
-#~ msgctxt "control asset verdict"
-#~ msgid "Expired"
-#~ msgstr "Périmé"
-
 msgctxt "post-quantum TLS check verdict"
 msgid "Expired (counts as untested)"
 msgstr "Expiré (compte comme non testé)"
@@ -6319,10 +6308,6 @@ msgstr "Échoué"
 msgctxt "control asset result"
 msgid "Failed"
 msgstr "Échoué"
-
-#~ msgctxt "control asset verdict"
-#~ msgid "Failed"
-#~ msgstr "Échoué"
 
 msgctxt "control result"
 msgid "Failed"
@@ -6473,9 +6458,6 @@ msgstr "Filtrer par technique"
 
 msgid "Filter by type"
 msgstr "Filtrer par type"
-
-#~ msgid "Filter by verdict"
-#~ msgstr "Filtrer par verdict"
 
 msgid "Filter detection by result"
 msgstr "Filtrer la détection par résultat"
@@ -9443,9 +9425,6 @@ msgstr "Aucun scénario OpenAEV ne mesure ce contrôle. Rattachez-en un ici, ou 
 msgid "No OpenAEV scenario measures this layer."
 msgstr "Aucun scénario OpenAEV ne mesure cette couche."
 
-#~ msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
-#~ msgstr "Aucun test OpenAEV n'a atteint d'actif pour ce contrôle, et aucun scénario harvest now, decrypt later ne fait porter ses données par un actif."
-
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "Aucun test OpenAEV n’a encore atteint l’un de vos actifs."
 
@@ -10426,9 +10405,6 @@ msgstr "Ouvrir la simulation du {label} dans OpenAEV"
 msgid "Open the test in OpenAEV"
 msgstr "Ouvrir le test dans OpenAEV"
 
-#~ msgid "Open the test of {label} in OpenAEV"
-#~ msgstr "Ouvrir le test de {label} dans OpenAEV"
-
 msgid "Open the test of {name} in OpenAEV"
 msgstr "Ouvrir le test de {name} dans OpenAEV"
 
@@ -10517,9 +10493,6 @@ msgstr "Scénarios OpenAEV"
 
 msgid "OpenAEV scenarios its conditions match"
 msgstr "Scénarios OpenAEV qui remplissent ses conditions"
-
-#~ msgid "OpenAEV simulation"
-#~ msgstr "Simulation OpenAEV"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV teste {control} sur cette technique, que {control} ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
@@ -10951,10 +10924,6 @@ msgstr "Réussi"
 msgctxt "control asset result"
 msgid "Passed"
 msgstr "Réussi"
-
-#~ msgctxt "control asset verdict"
-#~ msgid "Passed"
-#~ msgstr "Réussi"
 
 msgctxt "control result"
 msgid "Passed"
@@ -12113,9 +12082,6 @@ msgstr "Validité d'un résultat (jours)"
 
 msgid "Results for “{search}”"
 msgstr "Résultats pour « {search} »"
-
-#~ msgid "Results on {controlFilter}"
-#~ msgstr "Résultats sur {controlFilter}"
 
 msgid "Results on {controlFilterLabel}"
 msgstr "Résultats sur {controlFilterLabel}"
@@ -15548,9 +15514,6 @@ msgstr "Cet utilisateur a été supprimé ou n'est plus accessible."
 msgid "This vector"
 msgstr "Ce vecteur"
 
-#~ msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
-#~ msgstr "Ce verdict est plus ancien que la validité d'un résultat de test fixée dans les paramètres ({validityDays} jours)."
-
 msgid "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 msgstr "Cette version de XTM One annonce l'Enterprise Edition sans la licence Filigran signée qui la prouve. Mettez XTM One à jour vers une version qui la transmet."
 
@@ -16117,10 +16080,6 @@ msgstr "Non testés"
 msgctxt "control asset result"
 msgid "Untested"
 msgstr "Non testé"
-
-#~ msgctxt "control asset verdict"
-#~ msgid "Untested"
-#~ msgstr "Non testé"
 
 msgctxt "control result"
 msgid "Untested"
@@ -16791,9 +16750,6 @@ msgstr "Pourquoi ce résultat a expiré"
 
 msgid "Why this step?"
 msgstr "Pourquoi cette étape ?"
-
-#~ msgid "Why this verdict expired"
-#~ msgstr "Pourquoi ce verdict est périmé"
 
 msgid "Wildcard (* and ?)"
 msgstr "Jokers (* et ?)"
