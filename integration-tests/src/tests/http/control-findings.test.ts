@@ -1,6 +1,5 @@
 import type { EventOrigin } from '@app/module';
 import { controlCapabilities } from '@app/module';
-import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
