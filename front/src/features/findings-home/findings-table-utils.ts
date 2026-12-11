@@ -12,6 +12,8 @@ export interface FindingMisconfiguration {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
   port: number | null,
+  /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
+  detail: string | null,
 }
 
 export interface FindingTableRow {
@@ -49,6 +51,7 @@ export interface FindingTableSource {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationPort: number | null,
+  misconfigurationDetail?: string | null,
   currentState: EvidenceState,
   stateOrigin: EvidenceHistoryOrigin | null,
   dismissalType: DismissalType | null,
@@ -105,7 +108,12 @@ export const resolveFindingKind = (cveId: string | null, expectationType: Expect
 const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguration | null =>
   (finding.misconfigurationCheck === null || finding.misconfigurationKind === null
     ? null
-    : { check: finding.misconfigurationCheck, kind: finding.misconfigurationKind, port: finding.misconfigurationPort });
+    : {
+      check: finding.misconfigurationCheck,
+      kind: finding.misconfigurationKind,
+      port: finding.misconfigurationPort,
+      detail: finding.misconfigurationDetail ?? null,
+    });
 
 export const toFindingTableRow = (finding: FindingTableSource, now: Date = new Date()): FindingTableRow => ({
   id: finding.evidenceId,

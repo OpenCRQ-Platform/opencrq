@@ -1538,6 +1538,7 @@ export const findingScoreRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
+        misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
         assetName: asset.name,
         assetDerivedName: asset.derivedName,
         assetCategoryId: asset.categoryId,

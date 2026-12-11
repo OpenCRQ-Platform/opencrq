@@ -53,6 +53,7 @@ export const ASSET_EVIDENCE_KEY = [
   { column: 'misconfigurationCheck', type: 'text' },
   { column: 'misconfigurationKind', type: 'text' },
   { column: 'misconfigurationPort', type: 'integer' },
+  { column: 'misconfigurationDetail', type: 'text' },
 ] as const;
 export const TAG_NAME_UNIQUE = 'tags_tenant_name_uq';
 const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
@@ -566,6 +567,11 @@ export const assetEvidence = pgTable('asset_evidence', {
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
   /** The port the check found the misconfiguration on, null when it named none. */
   misconfigurationPort: integer('misconfiguration_port'),
+  /**
+   * What the check named the defect in its own words, when its kind alone does not tell two defects
+   * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
+   */
+  misconfigurationDetail: text('misconfiguration_detail'),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
   sourceScenarioId: text('source_scenario_id'),
@@ -616,6 +622,7 @@ export const assetEvidence = pgTable('asset_evidence', {
     table.misconfigurationCheck,
     table.misconfigurationKind,
     table.misconfigurationPort,
+    table.misconfigurationDetail,
   ).nullsNotDistinct(),
   // The CVE and technique pages read the findings of one flaw. A CVE row belongs to one tenant; a
   // technique is shared by every tenant, hence the tenant beside it. They prefix the state indexes

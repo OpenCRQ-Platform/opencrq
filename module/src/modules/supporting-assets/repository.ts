@@ -1680,6 +1680,7 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
+        misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         evaluatedAt: views.assetEvidence.evaluatedAt,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
@@ -1857,7 +1858,8 @@ export const supportingAssetsRepository = defineRepository({
   },
   /**
    * Every distinct (asset, scope) this connector reported CVE evidence under since the given
-   * instant: what it already wrote, read back rather than accumulated in memory across pages.
+   * instant, or a weakness of OpenAEV's vulnerability stream, which is scoped and retired as a CVE
+   * of that stream is: what it already wrote, read back rather than accumulated in memory across pages.
    * `scopes` is bound as one array parameter, since it can hold a whole estate's asset ids.
    */
   findCveScopePairsSince: ({ db, views }, connectorId: string, since: Date, scopes?: ReadonlyArray<string>) =>
@@ -1867,7 +1869,7 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
-        isNotNull(views.assetEvidence.cveId),
+        or(isNotNull(views.assetEvidence.cveId), eq(views.assetEvidence.misconfigurationCheck, 'openaev-weakness')),
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
@@ -2137,6 +2139,7 @@ export const supportingAssetsRepository = defineRepository({
       misconfigurationCheck: row.misconfigurationCheck,
       misconfigurationKind: row.misconfigurationKind,
       misconfigurationPort: row.misconfigurationPort,
+      misconfigurationDetail: row.misconfigurationDetail,
     }));
   },
   upsertAssetEvidenceSourceBatch: async ({ db }, rows: Array<typeof assetEvidenceSources.$inferInsert>) => {

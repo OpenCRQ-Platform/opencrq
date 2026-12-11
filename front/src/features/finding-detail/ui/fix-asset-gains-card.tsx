@@ -151,7 +151,7 @@ const FixAssetGainsInfoTooltip: FunctionComponent = () => (
 
 interface FixAssetGainsCardProps {
   supportingAssetId: string,
-  checkName: MisconfigurationCheck,
+  checkName: Extract<MisconfigurationCheck, 'tls-pqc'>,
 }
 
 /** What fixing a misconfiguration is worth in each harvest now, decrypt later scenario whose data its asset carries. */

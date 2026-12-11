@@ -145,6 +145,7 @@ export interface ScoredFindingPage {
     misconfigurationCheck: MisconfigurationCheck | null,
     misconfigurationKind: MisconfigurationKind | null,
     misconfigurationPort: number | null,
+    misconfigurationDetail: string | null,
     assetName: string | null,
     assetDerivedName: string | null,
     assetCategoryId: AssetCategory,

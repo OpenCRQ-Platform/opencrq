@@ -81,7 +81,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       size: 260,
       cell: ({ row }): ReactElement => {
         const { name, misconfiguration } = row.original;
-        const detail = misconfiguration === null ? row.original.detail : misconfigurationLabel(misconfiguration.kind, misconfiguration.port);
+        const detail = misconfiguration === null ? row.original.detail : misconfigurationLabel(misconfiguration.kind, misconfiguration.port, misconfiguration.detail);
         return name === ''
           ? <EmptyValue />
           : (
