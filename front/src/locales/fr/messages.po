@@ -259,14 +259,6 @@ msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'ac
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
-#. placeholder {0}: total.scenarios
-msgid "{0, plural, one {Fix gain, # scenario} other {Fix gain, # scenarios}}"
-msgstr "{0, plural, one {Gain de la correction, # scénario} other {Gain de la correction, # scénarios}}"
-
-#. placeholder {0}: total.scenarios
-msgid "{0, plural, one {Fixing every asset, # scenario} other {Fixing every asset, # scenarios}}"
-msgstr "{0, plural, one {En corrigeant tous les actifs, # scénario} other {En corrigeant tous les actifs, # scénarios}}"
-
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {S'il corrige son point d'accès en échec} other {S'il corrige ses # points d'accès en échec}}"
@@ -380,6 +372,9 @@ msgstr "{addedCount, plural, one {# membre a été ajouté à l'administration d
 
 msgid "{affectedAssetCount, plural, one {Affected asset} other {Affected assets}}"
 msgstr "{affectedAssetCount, plural, one {Actif affecté} other {Actifs affectés}}"
+
+msgid "{affectedAssetCount, plural, one {Applicable asset} other {Applicable assets}}"
+msgstr "{affectedAssetCount, plural, one {Actif applicable} other {Actifs applicables}}"
 
 msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 msgstr "{affectedAssetCount, plural, one {Pire finding : {worstScore}, sur # actif.} other {Pire finding : {worstScore}, sur # actifs.}}"
@@ -832,12 +827,6 @@ msgstr "{externalId} {name} : prévention {prevention}, détection {detection}, 
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# changement n'a pas pu être enregistré. Il reste en attente.} other {# changements n'ont pas pu être enregistrés. Ils restent en attente.}}"
 
-msgid "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
-msgstr "{failingAssets, plural, one {Demander à {thirdPartyName} : c’est son seul point d’accès en échec sur {controlName}.} other {Demander à {thirdPartyName} : ≈1/# de {total}, le gain s’il corrige ses # points d’accès en échec}}"
-
-msgid "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
-msgstr "{failingAssets, plural, one {Tout le levier de {controlName} : c’est son seul actif en échec.} other {≈1/# de {total}, en corrigeant les # actifs en échec}}"
-
 msgid "{familyCount} independent families"
 msgstr "{familyCount} familles indépendantes"
 
@@ -1112,9 +1101,6 @@ msgstr "Il y a {minutes}m"
 msgid "{mirroredObjectCount} objects imported so far"
 msgstr "{mirroredObjectCount} objets importés pour le moment"
 
-msgid "{misconfiguration} <0>on</0> <1/>"
-msgstr "{misconfiguration} <0>sur</0> <1/>"
-
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} sur {assetName}"
 
@@ -1141,6 +1127,9 @@ msgstr "{name} (inactif)"
 
 msgid "{name} (this concerns you)"
 msgstr "{name} (cela vous concerne)"
+
+msgid "{name} <0>on</0> <1/>"
+msgstr "{name} <0>sur</0> <1/>"
 
 msgid "{name} could not be reached. Try again later."
 msgstr "{name} est injoignable. Réessayez plus tard."
@@ -1300,6 +1289,9 @@ msgstr "{ownThreats, plural, one {Sa # menace est retirée de ce tenant, et vos 
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {dont # avec son propre seuil} other {dont # avec leur propre seuil}}"
 
+msgid "{passedAssetCount, plural, one {Passed asset} other {Passed assets}}"
+msgstr "{passedAssetCount, plural, one {Actif réussi} other {Actifs réussis}}"
+
 msgid "{peakPct}% seasonal peak"
 msgstr "pic saisonnier de {peakPct} %"
 
@@ -1378,9 +1370,6 @@ msgstr "{reach} %"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Son seul actif primaire} other {Somme de ses # actifs primaires}}"
-
-msgid "{reading} (port {port})"
-msgstr "{reading} (port {port})"
 
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Preuves Drata · # prêt sur {supportCount}} other {Preuves Drata · # prêts sur {supportCount}}}"
@@ -1592,9 +1581,6 @@ msgstr "{text}, nom déduit des propriétés de l'actif"
 
 msgid "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
 msgstr "{thirdPartyFailed, plural, one {# point d’accès de tiers sous Demander au tiers} other {# points d’accès de tiers sous Demander au tiers}}"
-
-msgid "{thirdPartyRows, plural, one {One row is for a third party to fix: ask it to fix every one of its failing endpoints.} other {# rows are for third parties to fix: ask each one to fix every one of its failing endpoints.}}"
-msgstr "{thirdPartyRows, plural, one {Une ligne revient à un tiers : demandez-lui de corriger chacun de ses endpoints en échec.} other {# lignes reviennent à des tiers : demandez à chacun de corriger chacun de ses endpoints en échec.}}"
 
 msgid "{threatName} is attributed to it"
 msgstr "{threatName} lui est attribuée"
@@ -2222,9 +2208,6 @@ msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans l
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "Une technique dit ce que la faille permet, jamais que quelqu'un l'a fait ici."
-
-msgid "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
-msgstr "Le point d'accès d'un tiers est à lui de le corriger : sa part est celle de la demande à ce tiers de corriger tous ses points d'accès en échec au contrôle, jamais celle de votre propre levier."
 
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "Un acteur pèse moins à mesure que sa dernière activité connue vieillit. La demi-vie est le nombre de jours au bout duquel ce poids est divisé par deux. Les ancrages observés proviennent de la date de début ou de fin rapportée d'une activité, les ancrages déclarés uniquement de la date de rédaction de la relation de renseignement, ils méritent donc une décroissance plus lente."
@@ -3243,8 +3226,14 @@ msgstr "Actifs retirés"
 msgid "Assets skipped"
 msgstr "Actifs ignorés"
 
+msgid "Assets tested over 12 months"
+msgstr "Actifs testés sur 12 mois"
+
 msgid "Assets that failed it"
 msgstr "Actifs en échec"
+
+msgid "Assets the check tested per month over the last 12 months, applicable and passed"
+msgstr "Actifs testés par la vérification chaque mois sur les 12 derniers mois, applicables et réussis"
 
 msgid "Assets to sync"
 msgstr "Actifs à synchroniser"
@@ -3982,6 +3971,9 @@ msgstr "Vérifiez que XTM_ONE__URL pointe vers XTM One et que sa version est com
 msgid "Checked on"
 msgstr "Vérifié le"
 
+msgid "Checked on {checkedOn}"
+msgstr "Vérifié le {checkedOn}"
+
 msgid "Checking"
 msgstr "Vérification en cours"
 
@@ -4303,6 +4295,9 @@ msgstr "Confidentialité"
 
 msgid "Configuration and triggering happen on {name}'s own page."
 msgstr "La configuration et le déclenchement se font sur la page de {name}."
+
+msgid "Configuration check"
+msgstr "Vérification de configuration"
 
 msgid "Configure"
 msgstr "Configurer"
@@ -5171,6 +5166,9 @@ msgstr "Langue par défaut"
 msgid "Default threats for a tenant without a threat feed of its own: threat groups and campaigns derived from MITRE ATT&CK, following its releases."
 msgstr "Menaces par défaut pour un tenant sans flux de renseignement sur la menace : modes opératoires et campagnes dérivés de MITRE ATT&CK, au fil de ses versions."
 
+msgid "Defect seen"
+msgstr "Défaut vu"
+
 msgid "Defense sources"
 msgstr "Sources de défenses"
 
@@ -5452,9 +5450,6 @@ msgstr "Désactiver {connectorName}"
 msgid "Disable the rule {ruleName}"
 msgstr "Désactiver la règle {ruleName}"
 
-msgid "Disable TLS 1.0 and TLS 1.1"
-msgstr "Désactiver TLS 1.0 et TLS 1.1"
-
 msgid "Disabled"
 msgstr "Désactivé"
 
@@ -5590,9 +5585,6 @@ msgstr "Chaque contrôle vaut une efficacité : une base de catalogue, multipli�
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Chaque jour d'activité compte {baseWeight}, divisé par deux tous les {halfLife} jours d'ancienneté. Les jours se combinent de sorte que le total tende vers 1 sans jamais l'atteindre."
 
-msgid "Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly."
-msgstr "Chaque gain vaut environ 1/N de la correction des N actifs en échec de son scénario, et les parts ne s’additionnent pas exactement."
-
 msgid "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 msgstr "Chaque gain est la perte annuelle moyenne que corriger la CVE sur tous les actifs qui la portent supprime, évaluée exactement sur les mondes de la simulation, avec sa dispersion en dessous. Il compte l'accès initial et les étapes suivantes où un acteur qui cite la CVE l'exploite."
 
@@ -5628,9 +5620,6 @@ msgstr "La vraisemblance, la perte annuelle attendue et les contrôles à améli
 
 msgid "Each risk scope's figures add up its scenarios exactly as its own Aggregate risk does: the mean annual loss exposure of each scenario's latest simulation, a likelihood of 1 − e^−LEF and a loss magnitude of the exposure divided by the LEF. The change compares today with the first day of the last 12 months that has a figure. The row shows as many risk scopes as its width holds, and the last card sums up the rest."
 msgstr "Les chiffres de chaque périmètre de risque additionnent ses scénarios exactement comme son propre Risque agrégé : la perte annuelle attendue moyenne de la dernière simulation de chaque scénario, une vraisemblance de 1 − e^−LEF et une magnitude de la perte égale à la perte annuelle attendue divisée par la LEF. La variation compare aujourd'hui au premier jour des 12 derniers mois qui a un chiffre. La rangée montre autant de périmètres de risque que sa largeur le permet, et la dernière carte additionne les autres."
-
-msgid "Each row is the annual loss the scenario would lose if every failing asset of that control passed: your own assets on one row, each third party's endpoints on a row of their own, since they are that third party's to fix."
-msgstr "Chaque ligne est la perte annuelle que le scénario perdrait si tous les actifs en échec de ce contrôle passaient : vos propres actifs sur une ligne, les endpoints de chaque tiers sur une ligne à part, puisque c'est à ce tiers de les corriger."
 
 msgid "Each scenario's latest simulation prices every one-step move of every control. A row keeps the move whose reduction, summed over the scenarios it applies to, is the largest: the step, the scenario count and the reduction all belong to that move."
 msgstr "La dernière simulation de chaque scénario chiffre chaque changement d'un cran de chaque contrôle. Une ligne retient le changement dont la réduction, additionnée sur les scénarios où il s'applique, est la plus forte : le pas, le nombre de scénarios et la réduction appartiennent tous à ce changement."
@@ -5808,9 +5797,6 @@ msgstr "Activer"
 
 msgid "Enable the rule {ruleName}"
 msgstr "Activer la règle {ruleName}"
-
-msgid "Enable TLS 1.3"
-msgstr "Activer TLS 1.3"
 
 msgid "Enabled"
 msgstr "Activé"
@@ -6297,9 +6283,6 @@ msgstr "Échec du chargement du graphe de dépendances"
 msgid "Failing"
 msgstr "En échec"
 
-msgid "Failing assets"
-msgstr "Actifs en échec"
-
 msgctxt "short column header"
 msgid "Failing endpoints"
 msgstr "Points d'accès en échec"
@@ -6599,6 +6582,12 @@ msgstr "Première observation"
 msgid "First seen: {firstSeen}"
 msgstr "Vu pour la première fois : {firstSeen}"
 
+msgid "First test: no defect seen, the check passes."
+msgstr "Premier test : aucun défaut vu, la vérification est réussie."
+
+msgid "First test: the defect is seen, the finding is applicable."
+msgstr "Premier test : le défaut est vu, le finding est applicable."
+
 msgid "First-year cost"
 msgstr "Coût de la première année"
 
@@ -6617,26 +6606,14 @@ msgstr "Correction"
 msgid "Fix gain"
 msgstr "Gain de la correction"
 
-msgid "Fix gain (asset's share)"
-msgstr "Gain de la correction (part de l'actif)"
-
-msgid "Fix gain (share)"
-msgstr "Gain de la correction (part)"
-
 msgid "Fix the name pattern to see the matching assets."
 msgstr "Corrigez le motif de nom pour voir les actifs correspondants."
 
 msgid "Fix the name pattern to see the matching scenarios."
 msgstr "Corrigez le motif de nom pour voir les scénarios correspondants."
 
-msgid "Fix what the line reports"
-msgstr "Corriger ce que signale la ligne"
-
 msgid "Fix your failing assets"
 msgstr "Corriger vos actifs en échec"
-
-msgid "Fixed by"
-msgstr "Corrigé par"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Figé à la création du scénario : les hypothèses de délai et le renseignement sur la menace rattachés à ce scénario en découlent."
@@ -6646,9 +6623,6 @@ msgstr "Corrections du périmètre de risque, classées par ce que chacune retir
 
 msgid "Fixes that lower the loss"
 msgstr "Correctifs qui baissent la perte"
-
-msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
-msgstr "Corriger tous les actifs en échec de ce contrôle ne réduit pas la perte annuelle simulée de ce scénario, donc aucun actif seul ne la réduit non plus."
 
 msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario."
 msgstr "Corriger chaque actif en échec de ce contrôle ne réduit pas la perte annuelle simulée de ce scénario."
@@ -6682,9 +6656,6 @@ msgstr "Achemine le trafic entre réseaux"
 
 msgid "Found"
 msgstr "Trouvé"
-
-msgid "Found by the {check} test"
-msgstr "Trouvée par le test {check}"
 
 msgid "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 msgstr "Quatre colonnes, chacune une répartition du même total : la largeur des rubans s'additionne donc à chaque étape. Sélectionnez un nœud pour l'ouvrir. À côté de chaque valeur figure un chiffre supplémentaire : le V d'un acteur est la vulnérabilité conditionnelle à cet acteur, une issue d'attaque indique combien de scénarios l'alimentent, et une technique affiche les findings de technique ouverts enregistrés contre elle. La barre d'une technique est sa résistance : la part des tentatives que l'ensemble de contrôles actuel devrait arrêter."
@@ -7723,6 +7694,9 @@ msgstr "Dernière réponse : {at} ({ago})."
 msgid "Last attempt"
 msgstr "Dernière tentative"
 
+msgid "Last check"
+msgstr "Dernière vérification"
+
 msgid "Last declared"
 msgstr "Dernière déclaration"
 
@@ -7855,9 +7829,6 @@ msgstr "Raison sociale"
 
 msgid "Less"
 msgstr "Moins"
-
-msgid "Let the test reach the endpoint"
-msgstr "Laisser le test atteindre l'endpoint"
 
 msgid "Level"
 msgstr "Niveau"
@@ -8183,9 +8154,6 @@ msgstr "Navigation principale"
 
 msgid "Mainframe"
 msgstr "Mainframe"
-
-msgid "Make the endpoint complete a TLS handshake"
-msgstr "Faire aboutir la négociation TLS de l'endpoint"
 
 msgid "Malware"
 msgstr "Code malveillant"
@@ -8677,9 +8645,6 @@ msgctxt "a lever of a measured control"
 msgid "Move"
 msgstr "Mesure"
 
-msgid "Move the chain to a certificate authority on a stronger key"
-msgstr "Passer la chaîne sur une autorité de certification à clé plus forte"
-
 msgid "Move to"
 msgstr "Passer en"
 
@@ -9122,6 +9087,12 @@ msgstr "Aucun contrôle déclaré ne détecte cette technique."
 msgid "No declared control prevents this technique, so prevention holds nothing back here."
 msgstr "Aucun contrôle déclaré ne prévient cette technique, donc la prévention ne retient rien ici."
 
+msgid "No defect seen"
+msgstr "Aucun défaut vu"
+
+msgid "No defect seen: the check passes."
+msgstr "Aucun défaut vu : la vérification est réussie."
+
 msgid "No dependency is declared for {primaryAssetName}."
 msgstr "Aucune dépendance déclarée pour {primaryAssetName}."
 
@@ -9343,9 +9314,6 @@ msgstr "Aucune correspondance : {joinedDimensions}"
 
 msgid "No matching business function"
 msgstr "Aucune fonction métier correspondante"
-
-msgid "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
-msgstr "Aucune règle de mesure ne compte ce type de mauvaise configuration contre un contrôle : la corriger ne change aucun chiffre de risque."
 
 msgid "No measurement rules yet"
 msgstr "Aucune règle de mesure pour l'instant"
@@ -9644,6 +9612,9 @@ msgstr "Aucune technique résolue pour cette CVE"
 msgid "No techniques found"
 msgstr "Aucune technique trouvée"
 
+msgid "No test has reported on this check yet."
+msgstr "Aucun test n'a encore porté sur cette vérification."
+
 msgid "No threat actors"
 msgstr "Aucun acteur"
 
@@ -9744,8 +9715,8 @@ msgstr "Aucun mesuré"
 msgid "none needed"
 msgstr "aucun requis"
 
-msgid "None of the affected assets carries the data of an encrypted data exfiltration scenario, so fixing them lowers none of their risk. Link them to the primary assets whose data they transmit or store."
-msgstr "Aucun des actifs touchés ne porte les données d'un scénario d'exfiltration de données chiffrées : les corriger n'en réduit aucun risque. Reliez-les aux actifs primaires dont ils transmettent ou stockent les données."
+msgid "None of the assets this check applies to carries the data of a risk scenario."
+msgstr "Aucun des actifs où cette vérification s'applique ne porte les données d'un scénario de risque."
 
 msgid "None of the locations this threat targets is a known country."
 msgstr "Aucune des localisations ciblées par cette menace n'est un pays connu."
@@ -10008,6 +9979,9 @@ msgstr "Non testable par OpenAEV"
 msgid "Not tested"
 msgstr "Non testé"
 
+msgid "Not tested yet"
+msgstr "Pas encore testée"
+
 msgid "Not tested: OpenAEV has no result on the assets of this scope."
 msgstr "Non testé : OpenAEV n'a aucun résultat sur les actifs de ce périmètre."
 
@@ -10059,8 +10033,8 @@ msgstr "Rien n'a été daté sur cette CVE sur la fenêtre affichée. La citatio
 msgid "Nothing you can do here. Ask an administrator to add the credentials."
 msgstr "Rien à faire de votre côté. Demandez à un administrateur d'ajouter les identifiants."
 
-msgid "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
-msgstr "Rien : aucune règle de mesure ne compte ce type de mauvaise configuration contre un contrôle, elle ne change donc aucun chiffre de risque."
+msgid "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
+msgstr "Rien : aucune règle de mesure ne compte cette vérification contre un contrôle, elle ne change donc aucun chiffre de risque."
 
 msgid "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
 msgstr "Rien : la plateforme de sécurité {securityPlatformType} n'est lue dans aucun contrôle, ce résultat ne change donc aucun chiffre de risque."
@@ -10137,9 +10111,6 @@ msgstr "Dont {techniques} techniques, sans score ni historique."
 msgid "of which <0/> by the build work"
 msgstr "dont <0/> par les travaux"
 
-msgid "Offer a hybrid key exchange group"
-msgstr "Proposer un groupe d'échange de clés hybride"
-
 msgid "Older lines are not kept."
 msgstr "Les lignes plus anciennes ne sont pas conservées."
 
@@ -10148,9 +10119,6 @@ msgstr "Les exécutions plus anciennes ne sont pas conservées."
 
 msgid "Older than the ALE"
 msgstr "Antérieur à l'ALE"
-
-msgid "Older than the ALE, computed on {computedOn}"
-msgstr "Antérieur à l’ALE, calculé le {computedOn}"
 
 msgid "Older than the ALE: priced before the scenario's latest simulation."
 msgstr "Antérieur à l’ALE : chiffré avant la dernière simulation du scénario."
@@ -10163,6 +10131,9 @@ msgstr "Chacun de ces jours, la dernière simulation chiffre le périmètre dans
 
 msgid "On the affected assets"
 msgstr "Sur les actifs touchés"
+
+msgid "On the applicable assets"
+msgstr "Sur les actifs applicables"
 
 msgid "On the asset families: {families}."
 msgstr "Sur les familles d'actifs : {families}."
@@ -11089,14 +11060,8 @@ msgstr "Automate (PLC)"
 msgid "Point of sale"
 msgstr "Point de vente"
 
-msgid "Port"
-msgstr "Port"
-
 msgid "Portable computer used by one person"
 msgstr "Ordinateur portable utilisé par une personne"
-
-msgid "Ports"
-msgstr "Ports"
 
 msgid "possibly true (40)"
 msgstr "peut-être vrai (40)"
@@ -11756,9 +11721,6 @@ msgstr "Chiffre d'affaires réglementé"
 msgid "Regulatory regime"
 msgstr "Régime réglementaire"
 
-msgid "Reissue the certificate on a key above the transition floor"
-msgstr "Réémettre le certificat sur une clé au-dessus du seuil de transition"
-
 msgid "Related"
 msgstr "Associées"
 
@@ -11898,9 +11860,6 @@ msgstr "Rouvrir l'évaluation ?"
 
 msgid "Repeatable"
 msgstr "Reproductible"
-
-msgid "Replace the weak certificate"
-msgstr "Remplacer le certificat faible"
 
 msgid "Report"
 msgstr "Rapport"
@@ -13557,6 +13516,9 @@ msgstr "Statut"
 msgid "Step"
 msgstr "Pas"
 
+msgid "Still no defect seen: the check still passes."
+msgstr "Toujours aucun défaut vu : la vérification reste réussie."
+
 msgid "Still seen"
 msgstr "Encore vu"
 
@@ -14062,9 +14024,6 @@ msgstr "Test"
 msgid "Test in OpenAEV, link unavailable"
 msgstr "Test dans OpenAEV, lien indisponible"
 
-msgid "Test reading"
-msgstr "Lecture du test"
-
 msgid "Tested"
 msgstr "Testés"
 
@@ -14079,6 +14038,9 @@ msgstr "testés ici"
 
 msgid "Tested in the fleet"
 msgstr "Testé dans le parc"
+
+msgid "Tested on"
+msgstr "Testée le"
 
 msgid "Tested on this asset"
 msgstr "Testé sur cet actif"
@@ -14262,9 +14224,6 @@ msgstr "La constante enregistrée par le calcul. Ce qu'elle vaut sur un tirage d
 msgid "The control capabilities, how many are not assessed, and how many sit at each strength rung."
 msgstr "Les capacités de contrôle, combien ne sont pas évaluées, et combien se trouvent à chaque niveau de robustesse."
 
-msgid "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
-msgstr "Les leviers des contrôles ont été calculés alors que ce scénario n'avait pas d'exposition annuelle aux pertes : aucune correction n'a pu être chiffrée. Donnez au scénario une fréquence d'événements de menace et une ampleur de perte, puis recalculez-les."
-
 msgid "The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "Les leviers des contrôles ont été calculés alors que ce scénario n'avait pas d'exposition annuelle aux pertes. Donnez au scénario une fréquence d'événements de menace et une ampleur de perte, puis recalculez-les."
 
@@ -14330,6 +14289,12 @@ msgstr "Le lien profond résout l'identifiant STIX stocké sur la plateforme Ope
 
 msgid "The default threats are listed beside yours, and a group both know counts once in a simulation. Disable them once your stream covers your threats."
 msgstr "Les menaces par défaut sont listées à côté des vôtres, et un mode opératoire connu des deux ne compte qu'une fois dans une simulation. Désactivez-les dès que votre flux couvre vos menaces."
+
+msgid "The defect is seen again: the finding stays applicable."
+msgstr "Le défaut est revu : le finding reste applicable."
+
+msgid "The defect is seen: the finding becomes applicable."
+msgstr "Le défaut est vu : le finding devient applicable."
 
 msgid "The dependencies of this asset could not be loaded."
 msgstr "Les dépendances de cet actif n'ont pas pu être chargées."
@@ -14484,17 +14449,11 @@ msgstr "La réponse publiée la plus récente de chaque exigence liée à ce con
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "La dernière simulation n'a conservé aucune distribution des pertes annuelles : il n'y a pas de courbe à tracer. Lancez une simulation pour la tracer."
 
-msgid "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
-msgstr "La dernière simulation de ce scénario n'a compté aucun actif en échec pour ce contrôle : le test a échoué après elle. Recalculez les leviers des contrôles du scénario pour chiffrer cette correction."
-
 msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 msgstr "La dernière simulation de ce scénario n'a compté aucun actif en échec pour ce contrôle. Recalculez les leviers des contrôles du scénario pour évaluer cette correction."
 
 msgid "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
 msgstr "La dernière simulation de ce scénario n'a compté aucun point d'accès de ce tiers en échec. Recalculez les leviers des contrôles du scénario pour évaluer cette demande."
-
-msgid "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
-msgstr "Le levier est la perte annuelle que le scénario perdrait si tous vos actifs en échec au contrôle le réussissaient, évaluée sur les mondes de l'exécution. La part le divise par le nombre d'actifs en échec, quelles que soient les données de chacun."
 
 msgid "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 msgstr "La ligne est la valeur attendue à chaque date échantillonnée : la moyenne de la simulation la plus récente de chaque scénario à cette date, additionnée. Elle est plate entre deux simulations plutôt qu'interpolée. La zone grisée à droite est réservée aux projections."
@@ -15055,12 +15014,6 @@ msgstr "Cette évaluation est publiée : ses réponses ne peuvent plus changer t
 msgid "this asset"
 msgstr "cet actif"
 
-msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk."
-msgstr "Cet actif négocie déjà un échange de clés hybride post-quantique ; corriger ceci ne change pas le risque d'exfiltration de données chiffrées."
-
-msgid "This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
-msgstr "Cet actif ne porte les données d'aucun de vos scénarios d'exfiltration de données chiffrées : le corriger ne réduit le risque d'aucun d'eux. Liez-le aux actifs primaires dont il transmet ou stocke les données."
-
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "Cet actif a été supprimé ou n'est plus accessible."
 
@@ -15166,9 +15119,6 @@ msgstr "Ce filtre utilise des conditions que cette plateforme n'évalue pas : el
 msgid "This finding"
 msgstr "Ce finding"
 
-msgid "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
-msgstr "Ce finding ne porte pas de risque propre : le risque vient du contrôle contre lequel une règle de mesure compte son type. Chaque gain est une part du levier de ce contrôle, pas une évaluation exacte de cet actif."
-
 msgid "This finding has been deleted or is no longer accessible."
 msgstr "Ce finding a été supprimé ou n'est plus accessible."
 
@@ -15213,15 +15163,6 @@ msgstr "Cette carte ne peut pas s'afficher : ses données cartographiques n'ont 
 
 msgid "This map cannot be displayed: your browser does not support WebGL2 or has it disabled."
 msgstr "Cette carte ne peut pas s'afficher : votre navigateur ne prend pas en charge WebGL2 ou l'a désactivé."
-
-msgid "This misconfiguration carries no risk of its own: the risk comes from the control a measurement rule counts its kind against."
-msgstr "Cette mauvaise configuration ne porte aucun risque propre : le risque vient du contrôle contre lequel une règle de mesure compte son type."
-
-msgid "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no lever priced per asset."
-msgstr "Cette mauvaise configuration compte contre {controlName} : elle abaisse l'efficacité testée de ce contrôle dans chaque scénario de son périmètre, sans levier chiffré par actif."
-
-msgid "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
-msgstr "Cette mauvaise configuration compte contre {controlName} : elle abaisse l'efficacité testée de ce contrôle dans chaque scénario de son périmètre, sans part chiffrée par actif."
 
 msgid "This mitigation addresses no technique."
 msgstr "Cette mesure ne traite aucune technique."
@@ -15891,6 +15832,9 @@ msgstr "Annuler une fusion dans « {name} »"
 msgid "Undo a merge…"
 msgstr "Annuler une fusion…"
 
+msgid "Unique configuration check"
+msgstr "Vérification de configuration unique"
+
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"
 
@@ -15915,9 +15859,6 @@ msgstr "Score du finding unique : aucun"
 
 msgid "Unique findings"
 msgstr "Findings uniques"
-
-msgid "Unique misconfiguration finding"
-msgstr "Finding unique de mauvaise configuration"
 
 msgid "Unique technique finding"
 msgstr "Finding unique de technique"
@@ -16351,12 +16292,6 @@ msgstr "Ce qu'exige chaque échelon de robustesse"
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "Ce que chaque technique coûte en perte annuelle attendue, cumulé sur les scénarios de risque du périmètre."
 
-msgid "What fixes it"
-msgstr "Ce qui la corrige"
-
-msgid "What fixing it is worth"
-msgstr "Ce que vaut sa correction"
-
 msgid "What gets through on average over the techniques, detailed on the controls tile."
 msgstr "Ce qui passe en moyenne sur les techniques, détaillé sur la tuile des contrôles."
 
@@ -16464,9 +16399,6 @@ msgstr "Ce qu'est la tolérance au risque"
 
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "Ce que l'actif support fait de l'actif primaire. Un lien peut porter plusieurs rôles."
-
-msgid "What the test saw"
-msgstr "Ce que le test a vu"
 
 msgid "What the third party does for you, and which data it receives."
 msgstr "Ce que le tiers fait pour vous, et quelles données il reçoit."

@@ -259,14 +259,6 @@ msgstr "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
 
-#. placeholder {0}: total.scenarios
-msgid "{0, plural, one {Fix gain, # scenario} other {Fix gain, # scenarios}}"
-msgstr "{0, plural, one {Fix gain, # scenario} other {Fix gain, # scenarios}}"
-
-#. placeholder {0}: total.scenarios
-msgid "{0, plural, one {Fixing every asset, # scenario} other {Fixing every asset, # scenarios}}"
-msgstr "{0, plural, one {Fixing every asset, # scenario} other {Fixing every asset, # scenarios}}"
-
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
@@ -380,6 +372,9 @@ msgstr "{addedCount, plural, one {# member was added to the platform administrat
 
 msgid "{affectedAssetCount, plural, one {Affected asset} other {Affected assets}}"
 msgstr "{affectedAssetCount, plural, one {Affected asset} other {Affected assets}}"
+
+msgid "{affectedAssetCount, plural, one {Applicable asset} other {Applicable assets}}"
+msgstr "{affectedAssetCount, plural, one {Applicable asset} other {Applicable assets}}"
 
 msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 msgstr "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
@@ -832,12 +827,6 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
-msgid "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
-msgstr "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
-
-msgid "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
-msgstr "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {≈1/# of {total}, fixing all # failing assets}}"
-
 msgid "{familyCount} independent families"
 msgstr "{familyCount} independent families"
 
@@ -1112,9 +1101,6 @@ msgstr "{minutes}m ago"
 msgid "{mirroredObjectCount} objects imported so far"
 msgstr "{mirroredObjectCount} objects imported so far"
 
-msgid "{misconfiguration} <0>on</0> <1/>"
-msgstr "{misconfiguration} <0>on</0> <1/>"
-
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} on {assetName}"
 
@@ -1141,6 +1127,9 @@ msgstr "{name} (inactive)"
 
 msgid "{name} (this concerns you)"
 msgstr "{name} (this concerns you)"
+
+msgid "{name} <0>on</0> <1/>"
+msgstr "{name} <0>on</0> <1/>"
 
 msgid "{name} could not be reached. Try again later."
 msgstr "{name} could not be reached. Try again later."
@@ -1300,6 +1289,9 @@ msgstr "{ownThreats, plural, one {Its # threat is removed from this tenant, and 
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 
+msgid "{passedAssetCount, plural, one {Passed asset} other {Passed assets}}"
+msgstr "{passedAssetCount, plural, one {Passed asset} other {Passed assets}}"
+
 msgid "{peakPct}% seasonal peak"
 msgstr "{peakPct}% seasonal peak"
 
@@ -1378,9 +1370,6 @@ msgstr "{reach}%"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
-
-msgid "{reading} (port {port})"
-msgstr "{reading} (port {port})"
 
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
@@ -1592,9 +1581,6 @@ msgstr "{text}, name deduced from the asset's properties"
 
 msgid "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
 msgstr "{thirdPartyFailed, plural, one {# third-party endpoint under Ask the third party} other {# third-party endpoints under Ask the third party}}"
-
-msgid "{thirdPartyRows, plural, one {One row is for a third party to fix: ask it to fix every one of its failing endpoints.} other {# rows are for third parties to fix: ask each one to fix every one of its failing endpoints.}}"
-msgstr "{thirdPartyRows, plural, one {One row is for a third party to fix: ask it to fix every one of its failing endpoints.} other {# rows are for third parties to fix: ask each one to fix every one of its failing endpoints.}}"
 
 msgid "{threatName} is attributed to it"
 msgstr "{threatName} is attributed to it"
@@ -2222,9 +2208,6 @@ msgstr "A technique out of category stays visible but never counts in the tiles.
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
-
-msgid "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
-msgstr "A third party's endpoint is theirs to fix: its share is of asking that third party to fix every one of its endpoints failing the check, never of your own lever."
 
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
@@ -3243,8 +3226,14 @@ msgstr "Assets removed"
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
+msgid "Assets tested over 12 months"
+msgstr "Assets tested over 12 months"
+
 msgid "Assets that failed it"
 msgstr "Assets that failed it"
+
+msgid "Assets the check tested per month over the last 12 months, applicable and passed"
+msgstr "Assets the check tested per month over the last 12 months, applicable and passed"
 
 msgid "Assets to sync"
 msgstr "Assets to sync"
@@ -3982,6 +3971,9 @@ msgstr "Check that XTM_ONE__URL points to XTM One and that its version is compat
 msgid "Checked on"
 msgstr "Checked on"
 
+msgid "Checked on {checkedOn}"
+msgstr "Checked on {checkedOn}"
+
 msgid "Checking"
 msgstr "Checking"
 
@@ -4303,6 +4295,9 @@ msgstr "Confidentiality"
 
 msgid "Configuration and triggering happen on {name}'s own page."
 msgstr "Configuration and triggering happen on {name}'s own page."
+
+msgid "Configuration check"
+msgstr "Configuration check"
 
 msgid "Configure"
 msgstr "Configure"
@@ -5171,6 +5166,9 @@ msgstr "Default language"
 msgid "Default threats for a tenant without a threat feed of its own: threat groups and campaigns derived from MITRE ATT&CK, following its releases."
 msgstr "Default threats for a tenant without a threat feed of its own: threat groups and campaigns derived from MITRE ATT&CK, following its releases."
 
+msgid "Defect seen"
+msgstr "Defect seen"
+
 msgid "Defense sources"
 msgstr "Defense sources"
 
@@ -5452,9 +5450,6 @@ msgstr "Disable {connectorName}"
 msgid "Disable the rule {ruleName}"
 msgstr "Disable the rule {ruleName}"
 
-msgid "Disable TLS 1.0 and TLS 1.1"
-msgstr "Disable TLS 1.0 and TLS 1.1"
-
 msgid "Disabled"
 msgstr "Disabled"
 
@@ -5590,9 +5585,6 @@ msgstr "Each control is worth an efficacy: a catalogue base, times its declared 
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 
-msgid "Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly."
-msgstr "Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly."
-
 msgid "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 msgstr "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 
@@ -5628,9 +5620,6 @@ msgstr "Each risk scenario's likelihood, annual loss exposure and the controls t
 
 msgid "Each risk scope's figures add up its scenarios exactly as its own Aggregate risk does: the mean annual loss exposure of each scenario's latest simulation, a likelihood of 1 − e^−LEF and a loss magnitude of the exposure divided by the LEF. The change compares today with the first day of the last 12 months that has a figure. The row shows as many risk scopes as its width holds, and the last card sums up the rest."
 msgstr "Each risk scope's figures add up its scenarios exactly as its own Aggregate risk does: the mean annual loss exposure of each scenario's latest simulation, a likelihood of 1 − e^−LEF and a loss magnitude of the exposure divided by the LEF. The change compares today with the first day of the last 12 months that has a figure. The row shows as many risk scopes as its width holds, and the last card sums up the rest."
-
-msgid "Each row is the annual loss the scenario would lose if every failing asset of that control passed: your own assets on one row, each third party's endpoints on a row of their own, since they are that third party's to fix."
-msgstr "Each row is the annual loss the scenario would lose if every failing asset of that control passed: your own assets on one row, each third party's endpoints on a row of their own, since they are that third party's to fix."
 
 msgid "Each scenario's latest simulation prices every one-step move of every control. A row keeps the move whose reduction, summed over the scenarios it applies to, is the largest: the step, the scenario count and the reduction all belong to that move."
 msgstr "Each scenario's latest simulation prices every one-step move of every control. A row keeps the move whose reduction, summed over the scenarios it applies to, is the largest: the step, the scenario count and the reduction all belong to that move."
@@ -5808,9 +5797,6 @@ msgstr "Enable"
 
 msgid "Enable the rule {ruleName}"
 msgstr "Enable the rule {ruleName}"
-
-msgid "Enable TLS 1.3"
-msgstr "Enable TLS 1.3"
 
 msgid "Enabled"
 msgstr "Enabled"
@@ -6297,9 +6283,6 @@ msgstr "Failed to load the dependency graph"
 msgid "Failing"
 msgstr "Failing"
 
-msgid "Failing assets"
-msgstr "Failing assets"
-
 msgctxt "short column header"
 msgid "Failing endpoints"
 msgstr "Failing endpoints"
@@ -6599,6 +6582,12 @@ msgstr "First Seen"
 msgid "First seen: {firstSeen}"
 msgstr "First seen: {firstSeen}"
 
+msgid "First test: no defect seen, the check passes."
+msgstr "First test: no defect seen, the check passes."
+
+msgid "First test: the defect is seen, the finding is applicable."
+msgstr "First test: the defect is seen, the finding is applicable."
+
 msgid "First-year cost"
 msgstr "First-year cost"
 
@@ -6617,26 +6606,14 @@ msgstr "Fix"
 msgid "Fix gain"
 msgstr "Fix gain"
 
-msgid "Fix gain (asset's share)"
-msgstr "Fix gain (asset's share)"
-
-msgid "Fix gain (share)"
-msgstr "Fix gain (share)"
-
 msgid "Fix the name pattern to see the matching assets."
 msgstr "Fix the name pattern to see the matching assets."
 
 msgid "Fix the name pattern to see the matching scenarios."
 msgstr "Fix the name pattern to see the matching scenarios."
 
-msgid "Fix what the line reports"
-msgstr "Fix what the line reports"
-
 msgid "Fix your failing assets"
 msgstr "Fix your failing assets"
-
-msgid "Fixed by"
-msgstr "Fixed by"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
@@ -6646,9 +6623,6 @@ msgstr "Fixes of the risk scope, ranked by what each one removes from the annual
 
 msgid "Fixes that lower the loss"
 msgstr "Fixes that lower the loss"
-
-msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
-msgstr "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either."
 
 msgid "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario."
 msgstr "Fixing every failing asset of this control does not lower the simulated annual loss of this scenario."
@@ -6682,9 +6656,6 @@ msgstr "Forwards traffic between networks"
 
 msgid "Found"
 msgstr "Found"
-
-msgid "Found by the {check} test"
-msgstr "Found by the {check} test"
 
 msgid "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 msgstr "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
@@ -7723,6 +7694,9 @@ msgstr "Last answer: {at} ({ago})."
 msgid "Last attempt"
 msgstr "Last attempt"
 
+msgid "Last check"
+msgstr "Last check"
+
 msgid "Last declared"
 msgstr "Last declared"
 
@@ -7855,9 +7829,6 @@ msgstr "Legal Entity Name"
 
 msgid "Less"
 msgstr "Less"
-
-msgid "Let the test reach the endpoint"
-msgstr "Let the test reach the endpoint"
 
 msgid "Level"
 msgstr "Level"
@@ -8183,9 +8154,6 @@ msgstr "Main navigation"
 
 msgid "Mainframe"
 msgstr "Mainframe"
-
-msgid "Make the endpoint complete a TLS handshake"
-msgstr "Make the endpoint complete a TLS handshake"
 
 msgid "Malware"
 msgstr "Malware"
@@ -8677,9 +8645,6 @@ msgctxt "a lever of a measured control"
 msgid "Move"
 msgstr "Move"
 
-msgid "Move the chain to a certificate authority on a stronger key"
-msgstr "Move the chain to a certificate authority on a stronger key"
-
 msgid "Move to"
 msgstr "Move to"
 
@@ -9122,6 +9087,12 @@ msgstr "No declared control detects this technique."
 msgid "No declared control prevents this technique, so prevention holds nothing back here."
 msgstr "No declared control prevents this technique, so prevention holds nothing back here."
 
+msgid "No defect seen"
+msgstr "No defect seen"
+
+msgid "No defect seen: the check passes."
+msgstr "No defect seen: the check passes."
+
 msgid "No dependency is declared for {primaryAssetName}."
 msgstr "No dependency is declared for {primaryAssetName}."
 
@@ -9343,9 +9314,6 @@ msgstr "No match on {joinedDimensions}"
 
 msgid "No matching business function"
 msgstr "No matching business function"
-
-msgid "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
-msgstr "No measurement rule counts this kind of misconfiguration against a control, so fixing it changes no risk figure."
 
 msgid "No measurement rules yet"
 msgstr "No measurement rules yet"
@@ -9644,6 +9612,9 @@ msgstr "No technique resolved for this CVE"
 msgid "No techniques found"
 msgstr "No techniques found"
 
+msgid "No test has reported on this check yet."
+msgstr "No test has reported on this check yet."
+
 msgid "No threat actors"
 msgstr "No threat actors"
 
@@ -9744,8 +9715,8 @@ msgstr "None measured"
 msgid "none needed"
 msgstr "none needed"
 
-msgid "None of the affected assets carries the data of an encrypted data exfiltration scenario, so fixing them lowers none of their risk. Link them to the primary assets whose data they transmit or store."
-msgstr "None of the affected assets carries the data of an encrypted data exfiltration scenario, so fixing them lowers none of their risk. Link them to the primary assets whose data they transmit or store."
+msgid "None of the assets this check applies to carries the data of a risk scenario."
+msgstr "None of the assets this check applies to carries the data of a risk scenario."
 
 msgid "None of the locations this threat targets is a known country."
 msgstr "None of the locations this threat targets is a known country."
@@ -10008,6 +9979,9 @@ msgstr "Not testable by OpenAEV"
 msgid "Not tested"
 msgstr "Not tested"
 
+msgid "Not tested yet"
+msgstr "Not tested yet"
+
 msgid "Not tested: OpenAEV has no result on the assets of this scope."
 msgstr "Not tested: OpenAEV has no result on the assets of this scope."
 
@@ -10059,8 +10033,8 @@ msgstr "Nothing was dated on this CVE over the drawn window. The most recent cit
 msgid "Nothing you can do here. Ask an administrator to add the credentials."
 msgstr "Nothing you can do here. Ask an administrator to add the credentials."
 
-msgid "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
-msgstr "Nothing: no measurement rule counts this kind of misconfiguration against a control, so it changes no risk figure."
+msgid "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
+msgstr "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
 
 msgid "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
 msgstr "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
@@ -10137,9 +10111,6 @@ msgstr "Of which {techniques} techniques, with no score and no history."
 msgid "of which <0/> by the build work"
 msgstr "of which <0/> by the build work"
 
-msgid "Offer a hybrid key exchange group"
-msgstr "Offer a hybrid key exchange group"
-
 msgid "Older lines are not kept."
 msgstr "Older lines are not kept."
 
@@ -10148,9 +10119,6 @@ msgstr "Older runs are not kept."
 
 msgid "Older than the ALE"
 msgstr "Older than the ALE"
-
-msgid "Older than the ALE, computed on {computedOn}"
-msgstr "Older than the ALE, computed on {computedOn}"
 
 msgid "Older than the ALE: priced before the scenario's latest simulation."
 msgstr "Older than the ALE: priced before the scenario's latest simulation."
@@ -10163,6 +10131,9 @@ msgstr "On each of those days, the latest simulation prices the scope at that da
 
 msgid "On the affected assets"
 msgstr "On the affected assets"
+
+msgid "On the applicable assets"
+msgstr "On the applicable assets"
 
 msgid "On the asset families: {families}."
 msgstr "On the asset families: {families}."
@@ -11089,14 +11060,8 @@ msgstr "PLC"
 msgid "Point of sale"
 msgstr "Point of sale"
 
-msgid "Port"
-msgstr "Port"
-
 msgid "Portable computer used by one person"
 msgstr "Portable computer used by one person"
-
-msgid "Ports"
-msgstr "Ports"
 
 msgid "possibly true (40)"
 msgstr "possibly true (40)"
@@ -11756,9 +11721,6 @@ msgstr "Regulated revenue"
 msgid "Regulatory regime"
 msgstr "Regulatory regime"
 
-msgid "Reissue the certificate on a key above the transition floor"
-msgstr "Reissue the certificate on a key above the transition floor"
-
 msgid "Related"
 msgstr "Related"
 
@@ -11898,9 +11860,6 @@ msgstr "Reopen the assessment?"
 
 msgid "Repeatable"
 msgstr "Repeatable"
-
-msgid "Replace the weak certificate"
-msgstr "Replace the weak certificate"
 
 msgid "Report"
 msgstr "Report"
@@ -13557,6 +13516,9 @@ msgstr "Status"
 msgid "Step"
 msgstr "Step"
 
+msgid "Still no defect seen: the check still passes."
+msgstr "Still no defect seen: the check still passes."
+
 msgid "Still seen"
 msgstr "Still seen"
 
@@ -14062,9 +14024,6 @@ msgstr "Test"
 msgid "Test in OpenAEV, link unavailable"
 msgstr "Test in OpenAEV, link unavailable"
 
-msgid "Test reading"
-msgstr "Test reading"
-
 msgid "Tested"
 msgstr "Tested"
 
@@ -14079,6 +14038,9 @@ msgstr "tested here"
 
 msgid "Tested in the fleet"
 msgstr "Tested in the fleet"
+
+msgid "Tested on"
+msgstr "Tested on"
 
 msgid "Tested on this asset"
 msgstr "Tested on this asset"
@@ -14262,9 +14224,6 @@ msgstr "The constant the run recorded. What it is worth to a given draw depends 
 msgid "The control capabilities, how many are not assessed, and how many sit at each strength rung."
 msgstr "The control capabilities, how many are not assessed, and how many sit at each strength rung."
 
-msgid "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
-msgstr "The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
-
 msgid "The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "The control levers were computed while this scenario had no annual loss exposure. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 
@@ -14330,6 +14289,12 @@ msgstr "The deep link resolves the stored STIX id on the tenant's connected Open
 
 msgid "The default threats are listed beside yours, and a group both know counts once in a simulation. Disable them once your stream covers your threats."
 msgstr "The default threats are listed beside yours, and a group both know counts once in a simulation. Disable them once your stream covers your threats."
+
+msgid "The defect is seen again: the finding stays applicable."
+msgstr "The defect is seen again: the finding stays applicable."
+
+msgid "The defect is seen: the finding becomes applicable."
+msgstr "The defect is seen: the finding becomes applicable."
 
 msgid "The dependencies of this asset could not be loaded."
 msgstr "The dependencies of this asset could not be loaded."
@@ -14484,17 +14449,11 @@ msgstr "The latest published answer of each requirement linked to this control. 
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 
-msgid "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
-msgstr "The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix."
-
 msgid "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 msgstr "The latest simulation of this scenario counted no failing asset for this control. Recompute the scenario's control levers to price this fix."
 
 msgid "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
 msgstr "The latest simulation of this scenario counted none of this third party's endpoints failing. Recompute the scenario's control levers to price this request."
-
-msgid "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
-msgstr "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 
 msgid "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 msgstr "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
@@ -15055,12 +15014,6 @@ msgstr "This assessment is published: its answers can no longer change until it 
 msgid "this asset"
 msgstr "this asset"
 
-msgid "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk."
-msgstr "This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the encrypted data exfiltration risk."
-
-msgid "This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
-msgstr "This asset carries the data of none of your encrypted data exfiltration scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores."
-
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
 
@@ -15166,9 +15119,6 @@ msgstr "This filter uses conditions this platform does not evaluate, so it canno
 msgid "This finding"
 msgstr "This finding"
 
-msgid "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
-msgstr "This finding carries no risk of its own: the risk comes from the control a measurement rule counts its kind against. Each gain is a share of that control's lever, not an exact evaluation of this asset."
-
 msgid "This finding has been deleted or is no longer accessible."
 msgstr "This finding has been deleted or is no longer accessible."
 
@@ -15213,15 +15163,6 @@ msgstr "This map cannot be displayed: its map data could not be loaded."
 
 msgid "This map cannot be displayed: your browser does not support WebGL2 or has it disabled."
 msgstr "This map cannot be displayed: your browser does not support WebGL2 or has it disabled."
-
-msgid "This misconfiguration carries no risk of its own: the risk comes from the control a measurement rule counts its kind against."
-msgstr "This misconfiguration carries no risk of its own: the risk comes from the control a measurement rule counts its kind against."
-
-msgid "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no lever priced per asset."
-msgstr "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no lever priced per asset."
-
-msgid "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
-msgstr "This misconfiguration counts against {controlName}: it lowers that control's tested efficacy in every scenario of its scope, with no share priced per asset."
 
 msgid "This mitigation addresses no technique."
 msgstr "This mitigation addresses no technique."
@@ -15891,6 +15832,9 @@ msgstr "Undo a merge into “{name}”"
 msgid "Undo a merge…"
 msgstr "Undo a merge…"
 
+msgid "Unique configuration check"
+msgstr "Unique configuration check"
+
 msgid "Unique CVE finding"
 msgstr "Unique CVE finding"
 
@@ -15915,9 +15859,6 @@ msgstr "Unique finding score: none"
 
 msgid "Unique findings"
 msgstr "Unique findings"
-
-msgid "Unique misconfiguration finding"
-msgstr "Unique misconfiguration finding"
 
 msgid "Unique technique finding"
 msgstr "Unique technique finding"
@@ -16351,12 +16292,6 @@ msgstr "What each strength rung demands"
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 
-msgid "What fixes it"
-msgstr "What fixes it"
-
-msgid "What fixing it is worth"
-msgstr "What fixing it is worth"
-
 msgid "What gets through on average over the techniques, detailed on the controls tile."
 msgstr "What gets through on average over the techniques, detailed on the controls tile."
 
@@ -16464,9 +16399,6 @@ msgstr "What the risk tolerance is"
 
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "What the supporting asset does with the primary asset. A link can carry several roles."
-
-msgid "What the test saw"
-msgstr "What the test saw"
 
 msgid "What the third party does for you, and which data it receives."
 msgstr "What the third party does for you, and which data it receives."

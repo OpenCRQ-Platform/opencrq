@@ -7,7 +7,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { FixGainTotal } from '../../finding-detail/misconfiguration-reading-utils';
 import type { UniqueMisconfigurationAsset } from '../unique-misconfiguration-finding-utils';
 import type { MisconfigurationOperatorFilter } from '../unique-misconfiguration-finding-list-search';
 import type { EvidenceStateFilter } from '../../../utils/evidence-state-utils';
@@ -18,32 +17,19 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { usePersistedPageSize } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { formatDate, formatDollarChange, getAssetCategoryLabel } from '../../../utils';
+import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { EVIDENCE_STATE_FILTERS } from '../../../utils/evidence-state-utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { daysSince } from '../../../utils/date-utils';
 import { dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
-import { fixGainTotalOf } from '../../finding-detail/misconfiguration-reading-utils';
 import { MISCONFIGURATION_FLAW_KIND } from '../../finding-detail/misconfiguration-vocabulary';
 import { EvidenceStateChip } from '../../finding-detail/ui/finding-chips';
-import { fixGainValue } from '../../finding-detail/ui/misconfiguration-finding-dossier';
 import { MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
 
 const TABLE_ID = 'unique-misconfiguration-finding.assets';
 const PAGE_LIMIT = 50;
 
-/** `gain` is null while loading and on an asset's later ports: the share is the asset's, shown once. */
-type AssetRow = UniqueMisconfigurationAsset & { id: string, gain: FixGainTotal | null };
-
-const ShareCell: FunctionComponent<{ row: AssetRow }> = ({ row }) => {
-  if (row.gain === null) {
-    return <EmptyValue />;
-  }
-  if (row.gain.state !== 'amount') {
-    return <span className="text-default-secondary">{fixGainValue(row.gain)}</span>;
-  }
-  return <span className="font-medium tabular-nums">{formatDollarChange(-row.gain.mean)}</span>;
-};
+type AssetRow = UniqueMisconfigurationAsset & { id: string };
 
 const columns = (): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
   {
@@ -61,13 +47,6 @@ const columns = (): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
     cell: ({ row }): ReactElement => <Chip label={getAssetCategoryLabel(row.original.assetCategoryId)} />,
   },
   {
-    id: 'port',
-    accessorFn: (row) => row.port,
-    header: t`Port`,
-    size: 90,
-    cell: ({ row }): ReactElement => (row.original.port === null ? <EmptyValue /> : <span className="font-mono">{row.original.port}</span>),
-  },
-  {
     id: 'operatedBy',
     accessorFn: (row) => row.thirdParty?.name ?? null,
     header: t`Operated by`,
@@ -77,18 +56,12 @@ const columns = (): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
       : <Chip label={row.original.thirdParty.name} />),
   },
   {
-    id: 'gain',
-    accessorFn: (row) => (row.gain?.state === 'amount' ? row.gain.mean : null),
-    header: t`Fix gain (asset's share)`,
-    size: 190,
-    cell: ({ row }): ReactElement => <ShareCell row={row.original} />,
-  },
-  {
     id: 'currentState',
     accessorFn: (row) => row.currentState,
     header: t`State`,
     size: 150,
-    cell: ({ row }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={MISCONFIGURATION_FLAW_KIND} origin={null} dismissalType={null} />,
+    // A passed asset reads as its test left it; a finding set aside by a person reads as set aside.
+    cell: ({ row }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={MISCONFIGURATION_FLAW_KIND} origin={row.original.passed ? 'not_exposed' : null} dismissalType={null} />,
   },
   {
     id: 'duration',
@@ -121,7 +94,7 @@ const operatorLabel = (operator: MisconfigurationOperatorFilter): string => {
 const stateLabel = (state: EvidenceStateFilter): string | undefined => {
   switch (state) {
     case 'applicable': return t`Applicable`;
-    case 'dismissed': return dismissedStateFilterLabel('cve');
+    case 'dismissed': return dismissedStateFilterLabel(MISCONFIGURATION_FLAW_KIND);
     case 'all': return undefined;
   }
 };
@@ -135,7 +108,7 @@ interface UniqueMisconfigurationAssetsProps {
   onFiltersChange: (filters: { state?: EvidenceStateFilter, operatedBy?: MisconfigurationOperatorFilter }) => void,
 }
 
-/** Every finding of the kind, one per asset and port; a row opens that finding. */
+/** Each asset the check covers, in the state of its worst port; a row opens that port's finding. */
 export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurationAssetsProps> = ({
   check, kind, organizationId, state, operatedBy, onFiltersChange,
 }) => {
@@ -156,24 +129,10 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
     },
     { placeholderData: keepPreviousData },
   ));
-  const assetIds = [...new Set((data?.items ?? []).map((item) => item.supportingAssetId))];
-  const { data: gains } = useQuery(trpc.crqIndicators.getFixAssetsGains.queryOptions(
-    { supportingAssetIds: assetIds, checkName: check, kind },
-    { enabled: assetIds.length > 0, placeholderData: keepPreviousData },
-  ));
-  const gainByAsset = new Map((gains ?? []).map((entry) => [entry.supportingAssetId, entry.scenarios]));
-  // Rows come sorted by asset, so an asset's ports follow each other.
-  const pricedAssets = new Set<string>();
-  const rows: Array<AssetRow> = (data?.items ?? []).map((item) => {
-    const scenarios = pricedAssets.has(item.supportingAssetId) ? undefined : gainByAsset.get(item.supportingAssetId);
-    if (scenarios !== undefined) {
-      pricedAssets.add(item.supportingAssetId);
-    }
-    return { ...item, id: item.evidenceId, gain: scenarios === undefined ? null : fixGainTotalOf(scenarios) };
-  });
+  const rows: Array<AssetRow> = (data?.items ?? []).map((item) => ({ ...item, id: item.evidenceId }));
 
   return (
-    <SectionCard title={t`Affected assets`}>
+    <SectionCard title={t`Tested assets`}>
       <DataPageLayout
         data={rows}
         total={data?.total ?? 0}

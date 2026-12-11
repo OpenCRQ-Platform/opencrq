@@ -6,7 +6,7 @@ import type { FindingKind, FindingMisconfiguration, FindingTableRow } from '../f
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
-import { EvidenceStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
+import { configurationCheckTypeLabel, EvidenceStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -17,7 +17,7 @@ const findingKindLabel = (kind: FindingKind): string => {
     case 'detection_response': return t`Control Response: Detection`;
     case 'prevention_response': return t`Control Response: Prevention`;
     case 'control_response': return t`Control Response`;
-    case 'misconfiguration': return t`Misconfiguration`;
+    case 'misconfiguration': return configurationCheckTypeLabel();
   }
 };
 
@@ -84,7 +84,16 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       size: 480,
       cell: ({ row }): ReactElement => {
         const { name, misconfiguration } = row.original;
-        const detail = misconfiguration === null ? row.original.detail : misconfigurationDetail(misconfiguration);
+        if (misconfiguration !== null) {
+          const checkName = misconfigurationDetail(misconfiguration);
+          return (
+            <span className="flex items-center gap-2 min-w-0">
+              <Text as="span" variant="content-base" className="font-medium truncate" title={checkName}>{checkName}</Text>
+              {!misconfiguration.counted && <Chip label={noEngineEffectLabel()} className="shrink-0" />}
+            </span>
+          );
+        }
+        const detail = row.original.detail;
         return name === ''
           ? <EmptyValue />
           : (
@@ -92,9 +101,6 @@ export const findingsTableColumns = <T extends FindingTableRow>(
               <span className="font-mono font-medium shrink-0">{name}</span>
               {detail && (
                 <Text as="span" variant="content-compact" className="text-default-secondary truncate" title={detail}>{detail}</Text>
-              )}
-              {misconfiguration !== null && !misconfiguration.counted && (
-                <Chip label={noEngineEffectLabel()} className="shrink-0" />
               )}
             </span>
           );
