@@ -258,14 +258,12 @@ describe('OpenAEV control points', () => {
     const rules = (await admin().controlPoints.listMeasurementRules()).filter((rule) => rule.type === 'misconfiguration');
     expect(rules.map(({ misconfigurationKind, capabilityExternalId, enabled, isDefault }) => ({ misconfigurationKind, capabilityExternalId, enabled, isDefault }))
       .sort((one, other) => one.misconfigurationKind!.localeCompare(other.misconfigurationKind!))).toEqual([
-      { misconfigurationKind: 'ca_on_p256', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
-      { misconfigurationKind: 'key_below_transition_floor', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
       { misconfigurationKind: 'legacy_protocol', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
       { misconfigurationKind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC', enabled: true, isDefault: true },
-      { misconfigurationKind: 'no_tls13', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
+      { misconfigurationKind: 'no_tls13', capabilityExternalId: 'DIT-PQC', enabled: true, isDefault: true },
       { misconfigurationKind: 'weak_certificate', capabilityExternalId: 'DIT', enabled: true, isDefault: true },
     ]);
-    expect(rules.filter((rule) => rule.enabled)).toHaveLength(6);
+    expect(rules.filter((rule) => rule.enabled)).toHaveLength(4);
   });
 
   it('gives a tenant created before the weak certificate rule that rule at the next boot, and leaves it disabled once its tenant disabled it', async () => {
@@ -282,14 +280,14 @@ describe('OpenAEV control points', () => {
     expect((await admin().controlPoints.listMeasurementRules()).filter((candidate) => candidate.enabled && candidate.misconfigurationKind === 'weak_certificate')).toEqual([]);
   });
 
-  it('measures the layer through the checks a rule counts against it only: none once its rule is disabled, failing again once enabled', async () => {
+  it('measures the layer through the checks a rule counts against it only: the TLS 1.3 check alone once the hybrid rule is disabled, failing again once enabled', async () => {
     await sync();
     const rule = (await admin().controlPoints.listMeasurementRules()).find((candidate) => candidate.misconfigurationKind === 'no_hybrid_key_exchange')!;
     const input = { name: rule.name, capabilityId: rule.capabilityId, check: 'tls-pqc' as const, kind: 'no_hybrid_key_exchange' as const };
 
     await admin().controlPoints.updateMisconfigurationRule(rule.id, { ...input, enabled: false });
     await sync();
-    expect(await counted()).toEqual({ passed: 0, failed: 0, inScope: 0 });
+    expect(await counted()).toEqual({ passed: 3, failed: 0, inScope: 3 });
 
     await admin().controlPoints.updateMisconfigurationRule(rule.id, { ...input, enabled: true });
     await sync();
@@ -318,7 +316,7 @@ describe('OpenAEV control points', () => {
 
     expect(await other.getControlPointsOfCapability(layerId)).toEqual([]);
     const otherRules = await other.listMeasurementRules();
-    expect(otherRules).toHaveLength(8);
+    expect(otherRules).toHaveLength(6);
     expect(otherRules.every((rule) => rule.isDefault)).toBe(true);
     expect(otherRules.map((rule) => rule.id)).not.toContain((await defaultRule()).id);
     expect(await other.listLiveControlPointScenarios({ connectorId, openaevTenantId: 'oaev-tenant' })).toEqual([]);

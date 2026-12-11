@@ -126,7 +126,7 @@ export const CapabilityLayersSection: FunctionComponent<{
         const count = row.original.detail?.rendersUnusable.length;
         return (
           <span className="flex flex-col">
-            <span>{t`Renders unusable`}</span>
+            <span>{t`Keeps stolen data unreadable`}</span>
             {count !== undefined && (
               <Text as="span" variant="content-caption" className="text-default-secondary">{plural(count, { one: '# technique', other: '# techniques' })}</Text>
             )}

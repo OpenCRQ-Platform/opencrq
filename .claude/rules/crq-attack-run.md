@@ -831,9 +831,11 @@ comes back at the declared posture.
 
 **A misconfiguration counts against a control through a rule.** A `misconfiguration` measurement
 rule (`control-points` module) says that one kind a source reports (`tls-pqc` today) counts against
-one control or layer; every tenant gets six enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`): no
-hybrid key exchange against `DIT-PQC`, legacy protocol, no TLS 1.3, CA on P-256, key below the
-transition floor and weak certificate against `DIT`. Each kind is a check of its own, one finding per
+one control or layer; every tenant gets four enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`), each
+against the protection the defect breaks: no hybrid key exchange and no TLS 1.3 (which rules out a
+hybrid key exchange) against `DIT-PQC`, legacy protocol and weak certificate against `DIT`. CA on P-256
+and key below the transition floor have no default rule: safe until a quantum computer exists, they
+stay findings with no effect on the engine. Each kind is a check of its own, one finding per
 asset and port, passed or failed (`buildTlsPqcEvidenceRows`); a failed handshake and a port not checked
 are no checks and leave the port's checks as they were, and a kind no rule names moves no figure. For
 the measured layer the rules are read at every reading (`findAssetCheckVerdicts`), so a rule change

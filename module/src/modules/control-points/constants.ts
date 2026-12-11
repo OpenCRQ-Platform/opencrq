@@ -34,8 +34,12 @@ export const DEFAULT_SCAN_MEASUREMENT_RULE = {
 } as const;
 
 /**
- * The misconfiguration rules every tenant starts with. A failed handshake and a port not checked have
- * none: the check could not see the key exchange, so they read as untested.
+ * The misconfiguration rules every tenant starts with, each counting a defect against the one
+ * protection it breaks: no TLS 1.3 opens nothing today but rules out a hybrid key exchange. A failed
+ * handshake and a port not checked have none, the check could not see the key exchange, so they read
+ * as untested. A certificate authority on P-256 and a key below the transition floor have none on
+ * purpose: safe until a quantum computer exists and no control promises a quantum-proof identity, so
+ * they stay findings that lower nothing.
  */
 export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   readonly name: string,
@@ -44,10 +48,8 @@ export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   readonly capabilityExternalId: string,
 }> = [
   { name: 'tls-pqc: no hybrid key exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC' },
+  { name: 'tls-pqc: no TLS 1.3', check: 'tls-pqc', kind: 'no_tls13', capabilityExternalId: 'DIT-PQC' },
   { name: 'tls-pqc: legacy protocol accepted', check: 'tls-pqc', kind: 'legacy_protocol', capabilityExternalId: 'DIT' },
-  { name: 'tls-pqc: no TLS 1.3', check: 'tls-pqc', kind: 'no_tls13', capabilityExternalId: 'DIT' },
-  { name: 'tls-pqc: certificate authority on P-256', check: 'tls-pqc', kind: 'ca_on_p256', capabilityExternalId: 'DIT' },
-  { name: 'tls-pqc: key below the transition floor', check: 'tls-pqc', kind: 'key_below_transition_floor', capabilityExternalId: 'DIT' },
   { name: 'tls-pqc: weak certificate', check: 'tls-pqc', kind: 'weak_certificate', capabilityExternalId: 'DIT' },
 ];
 

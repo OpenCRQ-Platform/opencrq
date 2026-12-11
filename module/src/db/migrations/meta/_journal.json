@@ -370,6 +370,13 @@
       "when": 1797118784490,
       "tag": "0052_findings_list_states",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797119178023,
+      "tag": "0053_default_rules_follow_the_promise",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -74,7 +74,8 @@ const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519ML
 const LEGACY_TLS10 = 'portal.example:443: legacy protocol TLSv1 accepted [legacy protocol]';
 const LEGACY_TLS11 = 'portal.example:443: legacy protocol TLSv1.1 accepted [legacy protocol]';
 const CA_ON_P256 = 'portal.example:443: CA certificate \'WE2\' uses an ECDSA P-256 key, distrusted by Chrome from 2027-03-15 [CA on P-256]';
-const NOT_CHECKED = 'portal.example:443: not checked (scan time limit reached) [not checked]';
+const NO_TLS13 = 'portal.example:443: TLS 1.3 not supported [no TLS 1.3]';
+const NOT_CHECKED ='portal.example:443: not checked (scan time limit reached) [not checked]';
 const HANDSHAKE_FAILED = 'portal.example:443: TLS handshake failed (no answer) [handshake failed]';
 const MAIL_NO_HYBRID = 'portal.example:993: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
 
@@ -190,6 +191,22 @@ describe('OpenAEV tls-pqc checks', () => {
 
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange:8443 applicable']);
     expect(await layerVerdict(portalId)).toBe('failed');
+  });
+
+  it('fails the layer on an asset without TLS 1.3 as on one without the hybrid key exchange, and passes it on one with both', async () => {
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal', 'oaev-backoffice', 'oaev-mail'] }, [
+      finding(['oaev-portal'], NO_TLS13),
+      finding(['oaev-backoffice'], NO_HYBRID),
+    ], undefined, [
+      endpoint('oaev-portal', 443, { accepted_versions: ['TLSv1.2'] }),
+      endpoint('oaev-backoffice', 443, { hybrid_pqc: false, negotiated_group: 'x25519' }),
+      endpoint('oaev-mail', 443),
+    ])]));
+
+    expect((await checksOf(portalId)).filter((state) => state.startsWith('no_'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_tls13:443 applicable']);
+    expect(await layerVerdict(portalId)).toBe('failed');
+    expect(await layerVerdict(backofficeId)).toBe('failed');
+    expect(await layerVerdict(mailId)).toBe('passed');
   });
 
   it('reads a failed check that passes on the next run as not exposed, never as no longer reported, with one run each', async () => {
