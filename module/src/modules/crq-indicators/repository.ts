@@ -1366,19 +1366,19 @@ export const crqIndicatorsRepository = defineRepository({
     if (evidenceIds.length === 0) {
       return [];
     }
-    return db
-      .select({
-        evidenceId: views.assetEvidence.id,
-        listState: findingListState(views),
-        sources: sql<Array<string>>`(
-          select coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])
-          from ${views.assetEvidenceSources}
-          left join ${views.integrationSettings} on ${views.integrationSettings.id} = ${views.assetEvidenceSources.connectorId}
-          where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
-        )`,
-      })
-      .from(views.assetEvidence)
-      .where(inUuids(views.assetEvidence.id, [...evidenceIds]));
+    const [states, sources] = await Promise.all([
+      db
+        .select({ evidenceId: views.assetEvidence.id, listState: findingListState(views) })
+        .from(views.assetEvidence)
+        .where(inUuids(views.assetEvidence.id, [...evidenceIds])),
+      db
+        .selectDistinct({ evidenceId: views.assetEvidenceSources.assetEvidenceId, source: views.integrationSettings.source })
+        .from(views.assetEvidenceSources)
+        .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+        .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...evidenceIds])),
+    ]);
+    const sourcesOf = Map.groupBy(sources, (row) => row.evidenceId);
+    return states.map((row) => ({ ...row, sources: (sourcesOf.get(row.evidenceId) ?? []).map((source) => source.source) }));
   },
 
   /** The control and its layers, the control first; a layer's id gives the layer alone. */

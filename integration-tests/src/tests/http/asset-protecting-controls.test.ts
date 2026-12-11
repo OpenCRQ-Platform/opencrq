@@ -188,6 +188,16 @@ describe('Asset protecting controls (HTTP/tRPC)', () => {
       expect(idp.json.result.data.items.map((item: { evidenceId: string }) => item.evidenceId)).toEqual([counted]);
     });
 
+    it('should list the findings behind any of several controls at once', async () => {
+      const counted = await insertResult('T1110', 'ISPM');
+      await insertResult('T1110', 'EDR');
+
+      const res = await listFindings({ controlExternalIds: ['NOPE', 'IDP'] });
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data.items.map((item: { evidenceId: string }) => item.evidenceId)).toEqual([counted]);
+    });
+
     it('should list nothing for a control the tab does not list', async () => {
       await insertResult('T1110', 'ISPM');
 
