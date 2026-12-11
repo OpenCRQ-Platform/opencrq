@@ -370,6 +370,32 @@ describe('buildTlsPqcEvidenceRows', () => {
     expect(rows.find((row) => row.misconfigurationKind === 'no_hybrid_key_exchange' && row.isExposed)?.externalReference).toBe('e-1');
   });
 
+  it('passes no check of a port the run reports a failed handshake or no check on, whatever its report says', () => {
+    const rows = build([
+      finding('example.com:8443: TLS handshake failed (no answer)', ['asset-a']),
+      finding('example.com:9443: not checked (scan time limit reached)', ['asset-a']),
+    ], [endpoint(443), endpoint(8443), endpoint(9443)]);
+
+    expect(new Set(rows.map((row) => row.misconfigurationPort))).toEqual(new Set([443]));
+  });
+
+  it.each(['TLSv1', 'TLSv1.0', 'TLSv1.1', 'SSLv3', 'SSLv2'])('places a legacy protocol exposure on a port that accepts %s', (version) => {
+    const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_asset: { asset_id: 'asset-a' } }], [
+      endpoint(443),
+      endpoint(8443, { acceptedVersions: [version, 'TLSv1.2'] }),
+    ]);
+
+    expect(states(rows).filter((state) => state.startsWith('legacy_protocol'))).toEqual(['legacy_protocol:8443:failed', 'legacy_protocol:443:passed']);
+  });
+
+  it('places no legacy protocol exposure on a port accepting TLS 1.2 and 1.3 only, keeping it with no port', () => {
+    const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_asset: { asset_id: 'asset-a' } }], [
+      endpoint(443, { acceptedVersions: ['TLSv1.2', 'TLSv1.3'] }),
+    ]);
+
+    expect(states(rows).filter((state) => state.startsWith('legacy_protocol'))).toEqual(['legacy_protocol::failed', 'legacy_protocol:443:passed']);
+  });
+
   it('keeps an exposure with no port when the run exposes no report, and passes nothing then', () => {
     const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_assets: [{ asset_id: 'asset-a' }] }]);
 

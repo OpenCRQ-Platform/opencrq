@@ -444,14 +444,33 @@ export interface MisconfigurationEvidenceRow {
 
 const byCodeUnits = (a: string, b: string): number => Number(a > b) - Number(a < b);
 
-const LEGACY_VERSION = /^TLSv1(\.[01])?$/i;
+// The injector lists TLS 1.0 and 1.1 as `TLSv1.0` and `TLSv1.1` and probes no SSL, which a report would list as `SSLv2` or `SSLv3`.
+const LEGACY_VERSION = /^(?:TLSv1(?:\.[01])?|SSLv[23])$/i;
 
-/** The ports the run tested on one OpenAEV asset: those its report names reached, null when the run exposes no report. */
-export const testedPortsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Map<number, TlsPqcEndpoint> | null => (run.endpoints === null
-  ? null
-  : new Map(run.endpoints
-    .filter((endpoint) => endpoint.openaevAssetId === openaevAssetId && endpoint.reachable)
-    .map((endpoint) => [endpoint.port, endpoint])));
+// A failed handshake and a port not checked say the test did not see the port: no check of it moves.
+const NOT_A_CHECK: ReadonlySet<MisconfigurationKind> = new Set(['handshake_failed', 'not_checked']);
+
+/** The ports a run reports a failed handshake or no check on, for one OpenAEV asset: whatever its report says, it did not see them. */
+const unseenPortsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Set<number> => new Set(run.findings
+  .filter((finding) => isOnAsset(finding, openaevAssetId))
+  .flatMap((finding) => {
+    const defect = parseTlsPqcFindingValue(finding.finding_value, finding.finding_type);
+    return defect !== null && NOT_A_CHECK.has(defect.kind) && defect.port !== null ? [defect.port] : [];
+  }));
+
+/**
+ * The ports the run tested on one OpenAEV asset: those its report names reached, but a port the run
+ * also reports a failed handshake or no check on; null when the run exposes no report.
+ */
+export const testedPortsOf = (run: TlsPqcInjectRun, openaevAssetId: string): Map<number, TlsPqcEndpoint> | null => {
+  if (run.endpoints === null) {
+    return null;
+  }
+  const unseen = unseenPortsOf(run, openaevAssetId);
+  return new Map(run.endpoints
+    .filter((endpoint) => endpoint.openaevAssetId === openaevAssetId && endpoint.reachable && !unseen.has(endpoint.port))
+    .map((endpoint) => [endpoint.port, endpoint]));
+};
 
 /**
  * The ports an exposure the injector names without its endpoint is on, read from the report: a
@@ -464,9 +483,6 @@ const exposurePortsOf = (kind: MisconfigurationKind, tested: ReadonlyMap<number,
     : kind === 'legacy_protocol' && endpoint.acceptedVersions.some((version) => LEGACY_VERSION.test(version))))
   .map((endpoint) => endpoint.port)
   .sort((a, b) => a - b);
-
-// A failed handshake and a port not checked say the test did not see the port: no check of it moves.
-const NOT_A_CHECK: ReadonlySet<MisconfigurationKind> = new Set(['handshake_failed', 'not_checked']);
 
 /**
  * The rows one run writes on one OpenAEV asset, one per check and port.
