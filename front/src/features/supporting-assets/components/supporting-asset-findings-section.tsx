@@ -2,7 +2,7 @@ import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import type { ExpectationType } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -52,6 +52,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
 }) => {
   const trpc = useTRPC();
   const navigate = useNavigate();
+  const { organizationId } = useParams({ strict: false });
   const { filters, setFilters } = useUrlListFilters(supportingAssetFindingsListSearchSchema);
   const [attachCveOpen, setAttachCveOpen] = useState(false);
   const [stateDialog, setStateDialog] = useState<{
@@ -70,6 +71,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   const [activeSort] = sorting;
   const search = filters.search.trim();
   const states = parseFindingListStates(filters.state);
+  const controlFilter = filters.control;
 
   const { data: findingPage, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.findingScore.listAssetFindings.queryOptions(
     {
@@ -80,6 +82,8 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
       states,
       mitreTechniqueExternalId: filters.technique ?? null,
       expectationType: filters.expectation ?? null,
+      controlExternalId: filters.control ?? null,
+      organizationId: organizationId ?? null,
       search: search === '' ? null : search,
       ...toFindingSort(activeSort),
     },
@@ -186,6 +190,16 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
                     setPage(1);
                   }}
                   deleteLabel={t`Clear the technique filter`}
+                />
+              )}
+              {controlFilter !== undefined && (
+                <Chip
+                  label={t`Results on ${controlFilter}`}
+                  onDelete={() => {
+                    setFilters({ control: undefined });
+                    setPage(1);
+                  }}
+                  deleteLabel={t`Clear the control filter`}
                 />
               )}
             </div>

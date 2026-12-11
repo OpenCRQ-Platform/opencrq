@@ -1,7 +1,7 @@
 import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { PostureSource } from '@app/module/client';
+import type { ControlResult, PostureSource } from '@app/module/client';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ProtectingControl, Tally, Verdicts } from '../protected-by-utils';
 import { coverageLabel } from '../../controls/capability/ui/coverage-label';
@@ -9,8 +9,9 @@ import { effectivenessLabel, effectivenessTextClass, isScoredBand } from '../../
 import { strengthLabel } from '../../controls/capability/ui/strength-label';
 import { computeSoloEffectiveness, formatEffectivenessPercent } from '../../controls/capability/utils/capability-effectiveness';
 import { StrengthCells } from '../../finding-score';
-import { cn, formatDate } from '../../../utils';
-import { coverageCellsFilled, hasLetThrough, strengthCellsFilled, tallyLetThrough, testedTechniqueIds } from '../protected-by-utils';
+import { SourceStack } from '../../integrations/components/source-stack';
+import { cn, EMPTY_VALUE, formatDate } from '../../../utils';
+import { coverageCellsFilled, strengthCellsFilled, tallyLetThrough } from '../protected-by-utils';
 
 const preventionText = ({ held, total }: Tally): string => t`Prevented ${held}/${total}`;
 
@@ -105,24 +106,42 @@ export const EffectivenessCell: FunctionComponent<{ control: ProtectingControl }
   );
 };
 
-export const TestedOnAssetCell: FunctionComponent<{ control: ProtectingControl, namesTechniques: boolean }> = ({ control, namesTechniques }) => {
-  if (!control.testable) {
-    return <span className="text-default-secondary">{t`Not testable by OpenAEV`}</span>;
+export const controlResultLabel = (result: ControlResult): string => {
+  switch (result) {
+    case 'failed': return t({ message: 'Failed', context: 'control result' });
+    case 'passed': return t({ message: 'Passed', context: 'control result' });
+    case 'untested': return t({ message: 'Untested', context: 'control result' });
   }
-  const tested = control.testedHere;
-  if (tested === null) {
-    return <span className="text-default-secondary">{t`Never tested here`}</span>;
+};
+
+export const ResultCell: FunctionComponent<{ result: ControlResult }> = ({ result }) => {
+  if (result === 'untested') {
+    return <span className="text-default-secondary">{controlResultLabel(result)}</span>;
   }
-  const date = tested.lastRunAt === null ? null : formatDate(tested.lastRunAt);
-  const techniques = namesTechniques ? testedTechniqueIds(control).join(', ') : null;
-  const caption = [techniques, date].filter((part): part is string => part !== null && part !== '').join(' · ');
+  return <Chip severity={result === 'failed' ? 'critical' : 'low'} label={controlResultLabel(result)} />;
+};
+
+const Empty: FunctionComponent = () => <span className="text-default-secondary">{EMPTY_VALUE}</span>;
+
+export const TallyCell: FunctionComponent<{ tally: Tally | null }> = ({ tally }) => {
+  if (tally === null) {
+    return <Empty />;
+  }
   return (
-    <span className="flex flex-col gap-0.5">
-      <span className={cn('flex flex-wrap gap-x-3 tabular-nums', hasLetThrough(tested) && 'text-icon-warning')}>
-        {tested.prevention !== null && <span>{preventionText(tested.prevention)}</span>}
-        {tested.detection !== null && <span>{detectionText(tested.detection)}</span>}
-      </span>
-      {caption !== '' && <Text as="span" variant="content-compact" className="text-default-secondary">{caption}</Text>}
+    <span className={cn('tabular-nums', tallyLetThrough(tally) && 'font-medium text-icon-warning')}>
+      {tally.held}/{tally.total}
     </span>
   );
 };
+
+export const CountCell: FunctionComponent<{ count: number | null, warns: boolean }> = ({ count, warns }) => {
+  if (count === null) {
+    return <Empty />;
+  }
+  return <span className={cn('tabular-nums', warns && count > 0 && 'font-medium text-icon-warning')}>{count}</span>;
+};
+
+export const DateCell: FunctionComponent<{ at: string | Date | null }> = ({ at }) => (at === null ? <Empty /> : <span>{formatDate(at)}</span>);
+
+export const SourcesCell: FunctionComponent<{ sources: ReadonlyArray<string> }> = ({ sources }) =>
+  (sources.length === 0 ? <Empty /> : <SourceStack sources={sources} />);

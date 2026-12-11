@@ -1,5 +1,7 @@
+import { assetEvidence, mitreTechniquesData } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTrpcTestClient } from '../../helpers/trpc-client';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -88,5 +90,59 @@ describe('Asset protecting controls (HTTP/tRPC)', () => {
     const res = await client.query('supportingAssets.getProtectingControls', { supportingAssetId });
 
     expect(res.json.error.data.code).toBe('BAD_REQUEST');
+  });
+
+  describe('the findings list filtered on a control', () => {
+    const insertResult = async (technique: string, securityPlatformType: string): Promise<string> => {
+      const evidenceId = uuidv7();
+      const evaluatedAt = new Date(Date.now() - 86_400_000);
+      await db.insert(assetEvidence).values([{
+        id: evidenceId,
+        supportingAssetId,
+        tenantId,
+        mitreTechniqueId: mitreTechniquesData.find((entry) => entry.externalId === technique)!.id,
+        expectationType: 'prevention',
+        securityPlatformType,
+        sourceScenarioId: 'scenario-1',
+        sourceScenarioName: 'Credential attack drill',
+        sourceSimulationId: 'simulation-1',
+        evaluatedAt,
+      }]);
+      await insertSyncedVerdict(evidenceId, 'applicable', evaluatedAt);
+      return evidenceId;
+    };
+
+    const listFindings = (input: Record<string, unknown>) => client.query('findingScore.listAssetFindings', {
+      supportingAssetId, page: 1, limit: 50, states: ['applicable', 'passed', 'resolved', 'set_aside'], ...input,
+    }, { tenantId });
+
+    it('should list only the findings behind the control results on the asset', async () => {
+      // ISPM implements IDP and the EDR family does not, so only the first result speaks for IDP.
+      const counted = await insertResult('T1110', 'ISPM');
+      await insertResult('T1110', 'EDR');
+
+      const all = await listFindings({});
+      const idp = await listFindings({ controlExternalId: 'IDP' });
+
+      expect(all.json.result.data.total).toBe(2);
+      expect(idp.status).toBe(200);
+      expect(idp.json.result.data.items.map((item: { evidenceId: string }) => item.evidenceId)).toEqual([counted]);
+    });
+
+    it('should list nothing for a control the tab does not list', async () => {
+      await insertResult('T1110', 'ISPM');
+
+      const res = await listFindings({ controlExternalId: 'NOPE' });
+
+      expect(res.json.result.data.items).toEqual([]);
+    });
+
+    it('should surface NOT_FOUND for an asset the tenant does not hold', async () => {
+      const res = await client.query('findingScore.listAssetFindings', {
+        supportingAssetId: uuidv7(), page: 1, limit: 50, controlExternalId: 'IDP',
+      }, { tenantId });
+
+      expect(res.json.error.data.code).toBe('NOT_FOUND');
+    });
   });
 });
