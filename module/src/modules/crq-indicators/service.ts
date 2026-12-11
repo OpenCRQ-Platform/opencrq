@@ -2097,7 +2097,8 @@ export const crqIndicatorsService = defineService(
     ]);
     const carriedByAssetId = Map.groupBy(carried, (row) => row.supportingAssetId);
     const scenarioCountByAssetId = new Map(scenarioCounts.map((row) => [row.supportingAssetId, row.scenarios]));
-    const leverByCheck = new Map(levers.flatMap((entry) => {
+    // Keyed by every misconfiguration check: one no measured control reads (an OpenAEV weakness) has no lever.
+    const leverByCheck = new Map<MisconfigurationCheck, (typeof levers)[number]>(levers.flatMap((entry) => {
       const checkName = measuredCheckOf(entry.capabilityExternalId);
       return checkName === null ? [] : [[checkName, entry] as const];
     }));

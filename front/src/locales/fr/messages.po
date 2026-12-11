@@ -9882,6 +9882,9 @@ msgstr "Actifs OpenAEV trouvés"
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV n'a pas testé le contrôle {control} sur cette technique : l'efficacité est le déclaré, {declared}."
 
+msgid "OpenAEV injector weakness (openaev-weakness)"
+msgstr "Faiblesse d'un injecteur OpenAEV (openaev-weakness)"
+
 msgid "OpenAEV posture"
 msgstr "Posture OpenAEV"
 
@@ -15584,6 +15587,9 @@ msgstr "Chemin le plus faible"
 
 msgid "Weakness classes (CWE)"
 msgstr "Classes de faiblesse (CWE)"
+
+msgid "Weakness reported by OpenAEV"
+msgstr "Faiblesse signalée par OpenAEV"
 
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "CWE réinitialisé sur les techniques livrées."

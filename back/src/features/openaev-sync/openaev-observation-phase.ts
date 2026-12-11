@@ -2,9 +2,9 @@ import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps,
 import { isFullWalkDue } from '@app/module';
 import type { createOpenaevClient } from './openaev-api-client';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
-import type { AttackObservation, CveEvidenceRow, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation } from './openaev-types';
+import type { AttackObservation, CveEvidenceRow, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
 import { createLogger } from '../../utils/logger';
-import { buildAttackEvidenceRows, buildScanMeasurements, buildVulnerabilityEvidenceRows, cveIdentifierOfObservation } from './openaev-mapping-utils';
+import { buildAttackEvidenceRows, buildScanMeasurements, buildVulnerabilityEvidenceRows, buildWeaknessEvidenceRows, cveIdentifierOfObservation, weaknessOfObservation } from './openaev-mapping-utils';
 
 const { logTrace } = createLogger({ feature: 'openaev-sync' });
 
@@ -39,7 +39,7 @@ export interface ObservationPhaseServices {
     upsertScanMeasurements: (input: { connectorId: string, measurements: Array<ScanMeasurementInput> }) => Promise<void>,
   },
   supportingAssets: {
-    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow | CveEvidenceRow>) => Promise<unknown>,
+    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow | CveEvidenceRow | WeaknessEvidenceRow>) => Promise<unknown>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -246,8 +246,16 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const usable = observations.filter((observation) => assetIdMap.has(observation.asset_id));
     const cveIds = [...new Set(usable.flatMap((observation) => cveIdentifierOfObservation(observation) ?? []))];
     counts.read += observations.length;
+    // A weakness is a misconfiguration, never a CVE: it needs no CVE row, and is never scored.
+    const weaknessRows = buildWeaknessEvidenceRows({ observations: usable, assetIdMap, connectorId });
+    if (weaknessRows.length > 0) {
+      await svc.supportingAssets.bulkUpsertEvidence(weaknessRows);
+    }
+    counts.written += weaknessRows.length;
+    // An observation on a known asset naming a CVE or a weakness wrote something: it is not a skip.
+    counts.skipped += observations.length
+      - usable.filter((observation) => cveIdentifierOfObservation(observation) !== null || weaknessOfObservation(observation) !== null).length;
     if (cveIds.length === 0) {
-      counts.skipped += observations.length;
       return true;
     }
     const evidenceRows = await inCveFindingsTransaction(async (tx) => {
@@ -261,8 +269,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       return rows;
     });
     counts.written += evidenceRows.length;
-    counts.skipped += observations.length - usable.filter((observation) => cveIdentifierOfObservation(observation) !== null).length;
-    logTrace('Vulnerability observations written', { openaevTenantId, observations: observations.length, evidenceRows: evidenceRows.length });
+    logTrace('Vulnerability observations written', { openaevTenantId, observations: observations.length, evidenceRows: evidenceRows.length, weaknessRows: weaknessRows.length });
     return true;
   };
 

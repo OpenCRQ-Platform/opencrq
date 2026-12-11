@@ -97,6 +97,7 @@ const assertValidEvidenceFinding = (row: {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationPort?: number | null,
+  misconfigurationDetail?: string | null,
 }) => {
   const misconfigured = Boolean(row.misconfigurationKind);
   if ([Boolean(row.cveId), Boolean(row.mitreTechniqueId), misconfigured].filter(Boolean).length !== 1) {
@@ -108,8 +109,9 @@ const assertValidEvidenceFinding = (row: {
   if (row.mitreTechniqueId && !row.expectationType) {
     throw newError('assetEvidence: expectationType must be set when mitreTechniqueId is set');
   }
-  if (misconfigured !== Boolean(row.misconfigurationCheck) || (!misconfigured && (row.misconfigurationPort ?? null) !== null)) {
-    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check or a port');
+  if (misconfigured !== Boolean(row.misconfigurationCheck)
+    || (!misconfigured && ((row.misconfigurationPort ?? null) !== null || (row.misconfigurationDetail ?? null) !== null))) {
+    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check, a port or a detail');
   }
 };
 
@@ -126,6 +128,7 @@ const evidenceUniqueKey = (row: {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationPort?: number | null,
+  misconfigurationDetail?: string | null,
 }): string => JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column] ?? null));
 
 // `a` counts as more recent than `b` when it has a later timestamp; a null/undefined
@@ -161,6 +164,7 @@ type BulkEvidenceRow = {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationPort?: number | null,
+  misconfigurationDetail?: string | null,
   isExposed: boolean,
   securityPlatformType?: string | null,
   /** When the connector observed it. Required, or the verdict log and the source would date it differently. */
@@ -196,6 +200,7 @@ type UpsertedEvidenceRow = {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationPort: number | null,
+  misconfigurationDetail: string | null,
 };
 
 type EvidenceSourceRefsUpdateRow = {

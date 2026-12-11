@@ -419,6 +419,8 @@ const FindingListRowSchema = z.object({
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   misconfigurationPort: z.number().int().nullable(),
+  /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
+  misconfigurationDetail: z.string().nullable(),
   assetName: z.string().nullable(),
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),

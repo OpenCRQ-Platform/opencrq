@@ -257,6 +257,11 @@ export const vulnerabilityObservationSchema = z.looseObject({
   finding_type: z.string(),
   finding_value: z.string(),
   last_verified_at: z.string(),
+  /**
+   * The type of the injector whose inject reported the finding, null for a finding of no inject.
+   * Absent from an OpenAEV older than openaev #10543, which streams CVE findings alone.
+   */
+  injector_type: z.string().nullable().optional(),
 });
 export type VulnerabilityObservation = z.infer<typeof vulnerabilityObservationSchema>;
 
@@ -293,6 +298,31 @@ export interface ExpectationEvidenceRow {
   sourceFindingId: string,
   scope: string,
   reason: string | null,
+}
+
+/** An OpenAEV weakness read from the vulnerability stream: a misconfiguration named in the injector's own words, never scored. */
+export interface WeaknessEvidenceRow {
+  id: string,
+  supportingAssetId: string,
+  cveId: null,
+  mitreTechniqueId: null,
+  expectationType: null,
+  misconfigurationCheck: 'openaev-weakness',
+  misconfigurationKind: 'openaev_weakness',
+  misconfigurationPort: null,
+  misconfigurationDetail: string,
+  isExposed: true,
+  securityPlatformType: null,
+  evaluatedAt: Date,
+  sourceScenarioId: null,
+  sourceScenarioName: null,
+  sourceSimulationId: string | null,
+  sourceInjectId: null,
+  connectorId: string,
+  sourceFindingId: string,
+  externalReference: string | null,
+  scope: string,
+  reason: string,
 }
 
 export interface CveEvidenceRow {

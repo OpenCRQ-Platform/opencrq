@@ -9,6 +9,7 @@ import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
+import { MEASURED_CONTROLS } from '../controls/capability/measured-coverage';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
@@ -1114,7 +1115,8 @@ export const crqIndicatorsRepository = defineRepository({
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
       .where(and(
         inArray(evidence.supportingAssetId, carriers),
-        isNotNull(evidence.misconfigurationKind),
+        // A measured control's check alone has a lever to fix: an OpenAEV weakness measures none.
+        inArray(evidence.misconfigurationCheck, MEASURED_CONTROLS.map((control) => control.checkName)),
         ne(evidence.currentState, 'dismissed'),
       ));
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
@@ -1272,7 +1274,8 @@ export const crqIndicatorsRepository = defineRepository({
       .from(evidence)
       .where(and(
         inUuids(evidence.supportingAssetId, [...supportingAssetIds]),
-        isNotNull(evidence.misconfigurationKind),
+        // A supplier endpoint is judged on a measured control's check alone, never on an OpenAEV weakness.
+        inArray(evidence.misconfigurationCheck, MEASURED_CONTROLS.map((control) => control.checkName)),
         ne(evidence.currentState, 'dismissed'),
       ))
       .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.misconfigurationPort, evidence.id);

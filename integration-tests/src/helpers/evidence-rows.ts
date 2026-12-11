@@ -19,6 +19,8 @@ export const evidenceRowsOfAsset = async (supportingAssetId: string) => {
       evaluatedAt: assetEvidence.evaluatedAt,
       sourceScenarioId: assetEvidence.sourceScenarioId,
       sourceSimulationId: assetEvidence.sourceSimulationId,
+      misconfigurationCheck: assetEvidence.misconfigurationCheck,
+      misconfigurationDetail: assetEvidence.misconfigurationDetail,
     })
     .from(assetEvidence)
     .leftJoin(cve, eq(assetEvidence.cveId, cve.id))

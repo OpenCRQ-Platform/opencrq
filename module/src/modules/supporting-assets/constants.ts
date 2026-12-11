@@ -203,7 +203,11 @@ export const EXPECTATION_TYPE_VALUES = ['detection', 'prevention'] as const;
 export type ExpectationType = (typeof EXPECTATION_TYPE_VALUES)[number];
 
 /** The checks a misconfiguration finding comes from. Two checks never share a finding: their defects are their own vocabularies. */
-export const MISCONFIGURATION_CHECK_VALUES = ['tls-pqc'] as const;
+export const MISCONFIGURATION_CHECK_VALUES = [
+  'tls-pqc',
+  /** A weakness any OpenAEV injector but tls-pqc reported, read from OpenAEV's vulnerability stream. */
+  'openaev-weakness',
+] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
 
 export const MISCONFIGURATION_KIND_VALUES = [
@@ -216,6 +220,8 @@ export const MISCONFIGURATION_KIND_VALUES = [
   /** A certificate weak today (expired, SHA-1 or MD5 signature, RSA or DSA under 2048 bits, a curve under 256 bits): an OpenAEV weakness. */
   'weak_certificate',
   'not_checked',
+  /** A weakness of an `openaev-weakness` finding, named by its `misconfigurationDetail`: the injector's own words. */
+  'openaev_weakness',
 ] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 

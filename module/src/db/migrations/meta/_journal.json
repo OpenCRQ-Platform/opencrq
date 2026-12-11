@@ -272,6 +272,13 @@
       "when": 1796988172656,
       "tag": "0038_threat_repertoire_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796990831943,
+      "tag": "0039_asset_evidence_misconfiguration_detail",
+      "breakpoints": true
     }
   ],
   "version": "7",
