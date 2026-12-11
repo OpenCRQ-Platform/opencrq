@@ -8,6 +8,8 @@ export interface TechniqueReadings {
   inCategory: boolean,
   /** A finding, or a person's susceptibility, gives the technique a score on this asset. */
   vulnerable: boolean,
+  /** A misconfiguration the function filter keeps opens the technique on this asset. */
+  misconfigured: boolean,
   prevention: TestTally | null,
   detection: TestTally | null,
 }
@@ -33,7 +35,7 @@ export const techniqueVerdict = (readings: TechniqueReadings): TechniqueVerdict 
   if (tested && (isFullyHeld(readings.prevention) || isFullyHeld(readings.detection))) {
     return 'held';
   }
-  if (readings.vulnerable) {
+  if (readings.vulnerable || readings.misconfigured) {
     return tested ? 'exposed' : 'open_untested';
   }
   return tested ? 'not_held' : 'not_assessed';
@@ -49,16 +51,27 @@ export const countVerdicts = (verdicts: Iterable<TechniqueVerdict>): Record<Tech
   return counts;
 };
 
+/** Why a technique is relevant on the asset: its category carries it, or a proven door opens it there. */
+export type TechniquePertinence = 'category' | 'vulnerability' | 'misconfiguration';
+
 /**
- * An unclassified asset lists no category technique yet carries them all, and a finding scores only
- * a carried technique.
+ * An unclassified asset lists no category technique yet carries them all. A technique a finding
+ * scores or a misconfiguration opens is relevant on that asset whatever its category.
  */
-export const isCarriedByCategory = (
+export const techniquePertinence = (
   categoryId: AssetCategory,
   categoryTechniqueIds: ReadonlySet<string>,
   techniqueId: string,
-  isScored: boolean,
-): boolean => categoryId === UNCLASSIFIED_ASSET_CATEGORY || isScored || categoryTechniqueIds.has(techniqueId);
+  opened: { vulnerable: boolean, misconfigured: boolean },
+): TechniquePertinence | null => {
+  if (categoryId === UNCLASSIFIED_ASSET_CATEGORY || categoryTechniqueIds.has(techniqueId)) {
+    return 'category';
+  }
+  if (opened.vulnerable) {
+    return 'vulnerability';
+  }
+  return opened.misconfigured ? 'misconfiguration' : null;
+};
 
 /** A sub-technique the category carries also carries its parent, as the applicability the backend resolves reads it. */
 export const withCarriedParents = (

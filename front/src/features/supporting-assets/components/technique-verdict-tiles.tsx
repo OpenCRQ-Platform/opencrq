@@ -86,6 +86,10 @@ export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }
       <Trans>Vulnerability</Trans>
     </span>
     <span className="flex items-center gap-1.5">
+      <Icon name="sliders-horizontal" size={LEGEND_ICON_SIZE} />
+      <Trans>Misconfiguration</Trans>
+    </span>
+    <span className="flex items-center gap-1.5">
       <Icon name="shield" size={LEGEND_ICON_SIZE} />
       <Trans>Prevention</Trans>
     </span>

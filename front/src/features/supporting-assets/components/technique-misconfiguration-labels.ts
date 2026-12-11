@@ -1,0 +1,15 @@
+import { plural, t } from '@lingui/core/macro';
+import type { TechniqueMisconfiguration } from './technique-function-utils';
+import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { openingFindingCount } from './technique-function-utils';
+
+/** The one misconfiguration opening the technique by its defect, or how many do. */
+export const misconfigurationsValue = (misconfigurations: ReadonlyArray<TechniqueMisconfiguration>): string => {
+  const count = openingFindingCount(misconfigurations);
+  if (count === 0) {
+    return t`No misconfiguration`;
+  }
+  return count === 1
+    ? misconfigurationKindLabel(misconfigurations[0].kind)
+    : plural(count, { one: '# misconfiguration', other: '# misconfigurations' });
+};

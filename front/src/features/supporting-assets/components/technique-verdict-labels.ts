@@ -4,7 +4,7 @@ import type { ExpectationType } from '@app/module/client';
 import type { ComponentProps } from 'react';
 import type { FeedbackFamily } from '../../finding-score';
 import type { TestTally } from './technique-tests-utils';
-import type { TechniqueVerdict, TestStatus, TileVerdict } from './technique-verdict-utils';
+import type { TechniquePertinence, TechniqueVerdict, TestStatus, TileVerdict } from './technique-verdict-utils';
 
 type ChipSeverity = NonNullable<ComponentProps<typeof Chip>['severity']>;
 
@@ -21,8 +21,8 @@ export const verdictLabel = (verdict: TechniqueVerdict): string => {
 
 export const tileSubtitle = (verdict: TileVerdict): string => {
   switch (verdict) {
-    case 'exposed': return t`opened by a vulnerability, neither prevented nor detected`;
-    case 'open_untested': return t`opened by a vulnerability, never tested here`;
+    case 'exposed': return t`opened by a vulnerability or a misconfiguration, neither prevented nor detected`;
+    case 'open_untested': return t`opened by a vulnerability or a misconfiguration, never tested here`;
     case 'not_held': return t`tested, neither prevented nor detected`;
     case 'held': return t`tested, every prevention or every detection test held`;
     case 'not_assessed': return t`carried by the category, no finding and no test here`;
@@ -83,6 +83,16 @@ export const VERDICT_CHIP_SEVERITY: Record<TechniqueVerdict, ChipSeverity> = {
 export const notAssessedLegendLabel = (categoryLabel: string): string => t`Not assessed (${categoryLabel} category)`;
 
 export const categoryCarriesLabel = (categoryLabel: string): string => t`${categoryLabel} category`;
+
+/** Why the technique is relevant here; out of category when nothing makes it so. */
+export const pertinenceLabel = (pertinence: TechniquePertinence | null, categoryLabel: string): string => {
+  switch (pertinence) {
+    case 'category': return categoryCarriesLabel(categoryLabel);
+    case 'vulnerability': return t`Opened by a vulnerability`;
+    case 'misconfiguration': return t`Opened by a misconfiguration`;
+    case null: return verdictLabel('out_of_category');
+  }
+};
 
 export const outOfCategoryBanner = (categoryLabel: string): string =>
   t`The ${categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading.`;

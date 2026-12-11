@@ -2,17 +2,18 @@ import type { SQL } from 'drizzle-orm';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, max, notExists, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
-import type { MeasurementRuleType } from './constants';
+import type { MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { RunVerdict } from './control-point-runs';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
+import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { defineRepository } from '../../registry';
 import { namePatternRegex } from '../asset-dependencies/rule-matching';
 import { findCheckRunVerdicts } from './check-runs';
-import { controlPointAttachments, controlPointSuppressions, measurementRules, openaevControlPoints } from './schema';
+import { controlPointAttachments, controlPointSuppressions, measurementRules, measurementRuleTechniques, openaevControlPoints } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
 const dbNow = () => sql`now()` as unknown as Date;
@@ -368,7 +369,12 @@ export const controlPointsRepository = defineRepository({
     .orderBy(asc(views.measurementRules.name), asc(views.measurementRules.id)),
 
   findMeasurementRule: async ({ db, views }, id: string) => {
-    const [row] = await db.select({ id: views.measurementRules.id, type: views.measurementRules.type, isDefault: views.measurementRules.isDefault })
+    const [row] = await db.select({
+      id: views.measurementRules.id,
+      type: views.measurementRules.type,
+      isDefault: views.measurementRules.isDefault,
+      capabilityId: views.measurementRules.capabilityId,
+    })
       .from(views.measurementRules).where(eq(views.measurementRules.id, id)).limit(1);
     return row ?? null;
   },
@@ -418,6 +424,120 @@ export const controlPointsRepository = defineRepository({
     ]));
     const [row] = await db.select(columns).from(points);
     return new Map(rules.map((rule, index) => [rule.id, row?.[`rule${index}`] ?? 0]));
+  },
+
+  findRuleTechniques: async ({ db, views }) => db
+    .select({
+      ruleId: views.measurementRuleTechniques.ruleId,
+      techniqueExternalId: views.measurementRuleTechniques.techniqueExternalId,
+      function: views.measurementRuleTechniques.function,
+    })
+    .from(views.measurementRuleTechniques)
+    .orderBy(asc(views.measurementRuleTechniques.ruleId), asc(views.measurementRuleTechniques.techniqueExternalId), asc(views.measurementRuleTechniques.function)),
+
+  findCapabilityEdges: async ({ db, views }, capabilityId: string) => db
+    .select({
+      mitreTechniqueId: views.controlCapabilityEdges.mitreTechniqueId,
+      techniqueExternalId: views.controlCapabilityEdges.techniqueExternalId,
+      name: views.mitreTechniques.name,
+      function: views.controlCapabilityEdges.function,
+    })
+    .from(views.controlCapabilityEdges)
+    .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.controlCapabilityEdges.mitreTechniqueId))
+    .where(eq(views.controlCapabilityEdges.capabilityId, capabilityId))
+    .orderBy(asc(views.controlCapabilityEdges.techniqueExternalId), asc(views.controlCapabilityEdges.function)),
+
+  /** Makes the rule name exactly these techniques, leaving the pairs it keeps untouched. */
+  setRuleTechniques: async ({ db, views }, tenantId: string, ruleId: string, techniques: ReadonlyArray<MeasurementRuleTechnique>): Promise<void> => {
+    const held = await db
+      .select({ techniqueExternalId: views.measurementRuleTechniques.techniqueExternalId, function: views.measurementRuleTechniques.function })
+      .from(views.measurementRuleTechniques)
+      .where(eq(views.measurementRuleTechniques.ruleId, ruleId));
+    const keyOf = (technique: MeasurementRuleTechnique) => `${technique.techniqueExternalId}:${technique.function}`;
+    const { stale, missing } = diffRows(held, techniques, keyOf, keyOf);
+    if (stale.length > 0) {
+      await db.delete(measurementRuleTechniques).where(and(
+        eq(measurementRuleTechniques.ruleId, ruleId),
+        or(...stale.map((technique) => and(
+          eq(measurementRuleTechniques.techniqueExternalId, technique.techniqueExternalId),
+          eq(measurementRuleTechniques.function, technique.function),
+        ))),
+      ));
+    }
+    if (missing.length > 0) {
+      await db.insert(measurementRuleTechniques).values(missing.map((technique) => ({
+        tenantId,
+        ruleId,
+        techniqueExternalId: technique.techniqueExternalId,
+        function: technique.function,
+      })));
+    }
+  },
+
+  /**
+   * The techniques the asset's applicable misconfigurations open through the enabled rules counting
+   * their kind, one row per finding, technique and function however many rules name the pair.
+   */
+  findAssetMisconfigurationTechniques: async ({ db, views }, supportingAssetId: string) => {
+    const evidence = views.assetEvidence;
+    const rules = views.measurementRules;
+    const named = views.measurementRuleTechniques;
+    const techniques = views.mitreTechniques;
+    return db
+      .selectDistinct({
+        evidenceId: evidence.id,
+        check: sql<MisconfigurationCheck>`${evidence.misconfigurationCheck}`,
+        kind: sql<MisconfigurationKind>`${evidence.misconfigurationKind}`,
+        port: evidence.misconfigurationPort,
+        sources: sql<Array<string>>`(
+          select coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])
+          from ${views.assetEvidenceSources}
+          left join ${views.integrationSettings} on ${views.integrationSettings.id} = ${views.assetEvidenceSources.connectorId}
+          where ${views.assetEvidenceSources.assetEvidenceId} = ${evidence.id}
+        )`,
+        mitreTechniqueId: techniques.id,
+        techniqueExternalId: named.techniqueExternalId,
+        name: techniques.name,
+        function: named.function,
+      })
+      .from(evidence)
+      .innerJoin(rules, and(
+        eq(rules.type, 'misconfiguration'),
+        eq(rules.enabled, true),
+        eq(rules.misconfigurationCheck, evidence.misconfigurationCheck),
+        eq(rules.misconfigurationKind, evidence.misconfigurationKind),
+      ))
+      .innerJoin(named, eq(named.ruleId, rules.id))
+      .innerJoin(techniques, eq(techniques.externalId, named.techniqueExternalId))
+      .where(and(
+        eq(evidence.supportingAssetId, supportingAssetId),
+        isNotNull(evidence.misconfigurationKind),
+        eq(evidence.currentState, 'applicable'),
+      ))
+      .orderBy(asc(named.techniqueExternalId), asc(named.function), asc(evidence.misconfigurationKind), asc(evidence.misconfigurationPort), asc(evidence.id));
+  },
+
+  findKindTechniques: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationDefectKind) => {
+    const rules = views.measurementRules;
+    const named = views.measurementRuleTechniques;
+    const techniques = views.mitreTechniques;
+    return db
+      .selectDistinct({
+        mitreTechniqueId: techniques.id,
+        techniqueExternalId: named.techniqueExternalId,
+        name: techniques.name,
+        function: named.function,
+      })
+      .from(rules)
+      .innerJoin(named, eq(named.ruleId, rules.id))
+      .innerJoin(techniques, eq(techniques.externalId, named.techniqueExternalId))
+      .where(and(
+        eq(rules.type, 'misconfiguration'),
+        eq(rules.enabled, true),
+        eq(rules.misconfigurationCheck, check),
+        eq(rules.misconfigurationKind, kind),
+      ))
+      .orderBy(asc(named.techniqueExternalId), asc(named.function));
   },
 
   /** Per source and kind, the misconfiguration findings still applicable. */

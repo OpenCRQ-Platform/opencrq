@@ -5,6 +5,7 @@ import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-m
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
 import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
 import type { MisconfigurationTarget } from './misconfiguration-rules';
+import type { MeasurementRuleTechnique } from './constants';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -13,6 +14,7 @@ import { measuredCheckOf, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/m
 import { NUCLEI_INJECTOR_TYPE } from '../controls/capability/scan-reading';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { validityStart } from '../crq-indicator-settings/test-result-validity';
+import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
 import { isMeasurableCapability } from './constants';
 import { assetVerdictInRun, controlPointRunsOf } from './control-point-runs';
 import { nextRunOf } from './next-run';
@@ -38,6 +40,8 @@ export interface MisconfigurationRuleInput {
   enabled: boolean,
   check: MisconfigurationCheck,
   kind: MisconfigurationDefectKind,
+  /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new rule names none and an edited one keeps its own. */
+  techniques?: ReadonlyArray<MeasurementRuleTechnique>,
 }
 
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
@@ -110,6 +114,19 @@ const checkMisconfigurationRuleInput = async (repo: Repo, input: Misconfiguratio
   }
   if ((await repo.findCapabilityExternalId(input.capabilityId)) === null) {
     throw new CapabilityNotFoundError(input.capabilityId);
+  }
+};
+
+const techniqueKey = (technique: MeasurementRuleTechnique) => `${technique.techniqueExternalId}:${technique.function}`;
+
+/** A misconfiguration opens only what its target could have stopped: a pair outside its edges is refused. */
+const checkRuleTechniques = async (repo: Repo, capabilityId: string, techniques: ReadonlyArray<MeasurementRuleTechnique>): Promise<void> => {
+  if (techniques.length === 0) {
+    return;
+  }
+  const edges = new Set((await repo.findCapabilityEdges(capabilityId)).map(techniqueKey));
+  if (techniques.some((technique) => !edges.has(techniqueKey(technique)))) {
+    throw new MeasurementRuleRefusedError('A rule names only techniques its control or layer acts on');
   }
 };
 
@@ -345,8 +362,9 @@ export const controlPointsService = defineService(
    * Each rule with what it matches now: the OpenAEV scenarios its conditions match, enabled or not,
    * or the applicable findings of its kind.
    */
-  listMeasurementRulesWithMatches: async ({ repo }): Promise<Array<MeasurementRuleRow & { matchCount: number }>> => {
+  listMeasurementRulesWithMatches: async ({ repo }): Promise<Array<MeasurementRuleRow & { matchCount: number, techniques: Array<MeasurementRuleTechnique> }>> => {
     const rules = await repo.listMeasurementRules();
+    const techniquesByRule = Map.groupBy(await repo.findRuleTechniques(), (row) => row.ruleId);
     const findings = new Map((await repo.countApplicableMisconfigurations()).map((row) => [misconfigurationKey(row.check, row.kind), row.findings]));
     const scenarios = await repo.countMeasurementRuleMatches(rules.filter((rule) => rule.type === 'openaev_scenario'));
     return rules.map((rule) => ({
@@ -354,6 +372,7 @@ export const controlPointsService = defineService(
       matchCount: rule.type === 'openaev_scenario'
         ? scenarios.get(rule.id) ?? 0
         : findings.get(misconfigurationKey(rule.misconfigurationCheck ?? '', rule.misconfigurationKind ?? '')) ?? 0,
+      techniques: (techniquesByRule.get(rule.id) ?? []).map(({ techniqueExternalId, function: fn }) => ({ techniqueExternalId, function: fn })),
     }));
   },
 
@@ -400,6 +419,25 @@ export const controlPointsService = defineService(
       scenarios: attached.slice(0, limit),
     };
   },
+
+  /** What a misconfiguration rule on this control or layer may name: its catalogue edges. */
+  getCapabilityTechniques: async ({ repo }, capabilityId: string) => {
+    if ((await repo.findCapabilityExternalId(capabilityId)) === null) {
+      throw new CapabilityNotFoundError(capabilityId);
+    }
+    return repo.findCapabilityEdges(capabilityId);
+  },
+
+  /** The techniques the enabled rules counting one kind say it opens, once per technique and function. */
+  getMisconfigurationTechniques: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }) =>
+    (isMisconfigurationDefectKind(input.kind) ? repo.findKindTechniques(input.check, input.kind) : []),
+
+  /**
+   * The techniques the asset's applicable misconfigurations open, one row per finding, technique and
+   * function. The engine never reads them: the rule's target stays lowered on all its techniques.
+   */
+  getAssetMisconfigurationTechniques: async ({ repo }, supportingAssetId: string) =>
+    repo.findAssetMisconfigurationTechniques(supportingAssetId),
 
   /** The applicable findings a misconfiguration rule of this kind counts, the first `limit` by asset. */
   previewMisconfigurationRule: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }, limit: number) => {
@@ -482,6 +520,8 @@ export const controlPointsService = defineService(
     const id = uuidv7();
     return atomic(async ({ repo }) => {
       await checkMisconfigurationRuleInput(repo, input);
+      const techniques = input.techniques ?? [];
+      await checkRuleTechniques(repo, input.capabilityId, techniques);
       await writeRule(() => repo.insertMeasurementRule({
         id,
         tenantId,
@@ -492,19 +532,30 @@ export const controlPointsService = defineService(
         misconfigurationCheck: input.check,
         misconfigurationKind: input.kind,
       }));
+      await repo.setRuleTechniques(tenantId, id, techniques);
       return { id };
     });
   },
 
-  /** A default rule keeps its name, kind and target; only whether it is enabled changes. */
-  updateMisconfigurationRule: async ({ atomic }, id: string, input: MisconfigurationRuleInput): Promise<void> => {
+  /** A default rule keeps its name, kind and target; only whether it is enabled and its techniques change. */
+  updateMisconfigurationRule: async ({ atomic, eventOrigin }, id: string, input: MisconfigurationRuleInput): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
       const rule = await ruleOfType(repo, id, 'misconfiguration');
       if (rule.isDefault) {
+        if (input.techniques !== undefined) {
+          await checkRuleTechniques(repo, rule.capabilityId, input.techniques);
+          await repo.setRuleTechniques(tenantId, id, input.techniques);
+        }
         await repo.updateMeasurementRule(id, { enabled: input.enabled });
         return;
       }
       await checkMisconfigurationRuleInput(repo, input);
+      // A rule moved to another target cannot keep techniques picked among the former one's edges.
+      const techniques = input.techniques ?? (input.capabilityId === rule.capabilityId ? undefined : []);
+      if (techniques !== undefined) {
+        await checkRuleTechniques(repo, input.capabilityId, techniques);
+      }
       await writeRule(() => repo.updateMeasurementRule(id, {
         name: input.name.trim(),
         capabilityId: input.capabilityId,
@@ -512,6 +563,9 @@ export const controlPointsService = defineService(
         misconfigurationCheck: input.check,
         misconfigurationKind: input.kind,
       }));
+      if (techniques !== undefined) {
+        await repo.setRuleTechniques(tenantId, id, techniques);
+      }
     });
   },
 

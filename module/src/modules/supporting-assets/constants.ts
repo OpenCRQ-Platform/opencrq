@@ -213,6 +213,10 @@ export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
 ] as const;
 export type MisconfigurationDefectKind = (typeof MISCONFIGURATION_DEFECT_KIND_VALUES)[number];
 
+/** A line the connector does not recognise names no defect, so no rule counts it. */
+export const isMisconfigurationDefectKind = (kind: string): kind is MisconfigurationDefectKind =>
+  (MISCONFIGURATION_DEFECT_KIND_VALUES as ReadonlyArray<string>).includes(kind);
+
 /**
  * What the `tls-pqc` test checks on every port it reaches, each a finding of its own per asset and
  * port, passed when the run tested the port without reporting the defect. A failed handshake and a

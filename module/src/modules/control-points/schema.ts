@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
+import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { ControlPointAttachmentOrigin, MeasurementRuleType } from './constants';
 import type { MisconfigurationCheck, MisconfigurationDefectKind } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_DEFECT_KIND_VALUES } from '../supporting-assets/constants';
+import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
 import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
 import { tenants } from '../tenants';
@@ -100,6 +102,30 @@ export const measurementRules = pgTable('measurement_rules', {
 ]);
 
 defineSecurityPolicies(measurementRules, tenantIsolationPolicy);
+
+/**
+ * The techniques a misconfiguration rule says its defect opens on the asset carrying it, each through
+ * one function of the rule's control or layer: a subset of that target's catalogue edges, kept by
+ * external id. They place the defect on the asset's techniques and never reach the engine, which
+ * keeps lowering the target on every technique it acts on.
+ */
+export const measurementRuleTechniques = pgTable('measurement_rule_techniques', {
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  ruleId: uuid('rule_id').notNull(),
+  techniqueExternalId: text('technique_external_id').notNull(),
+  function: text('function').notNull().$type<CatalogueEdgeFunction>(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ name: 'measurement_rule_techniques_pk', columns: [table.ruleId, table.techniqueExternalId, table.function] }),
+  foreignKey({
+    name: 'measurement_rule_techniques_rule_fk',
+    columns: [table.ruleId, table.tenantId],
+    foreignColumns: [measurementRules.id, measurementRules.tenantId],
+  }).onDelete('cascade'),
+  check('measurement_rule_techniques_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
+]);
+
+defineSecurityPolicies(measurementRuleTechniques, tenantIsolationPolicy);
 
 /**
  * The OpenAEV scenarios that measure a control or a layer: a verdict counts for it only through one

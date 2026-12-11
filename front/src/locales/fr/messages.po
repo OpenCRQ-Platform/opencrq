@@ -637,6 +637,9 @@ msgstr "{count, plural, one {# moyenne} other {# moyennes}}"
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# membre} other {# membres}}"
 
+msgid "{count, plural, one {# misconfiguration} other {# misconfigurations}}"
+msgstr "{count, plural, one {# mauvaise configuration} other {# mauvaises configurations}}"
+
 msgid "{count, plural, one {# other driver} other {# other drivers}}"
 msgstr "{count, plural, one {# autre inducteur} other {# autres inducteurs}}"
 
@@ -687,6 +690,9 @@ msgstr "{count, plural, one {Alimente # contrôle} other {Alimente # contrôles}
 
 msgid "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgstr "{count, plural, one {Masquer son contrôle} other {Masquer ses # contrôles}}"
+
+msgid "{count, plural, one {Misconfiguration: # opens it here} other {Misconfiguration: # open it here}}"
+msgstr "{count, plural, one {Mauvaise configuration : # l'ouvre ici} other {Mauvaise configuration : # l'ouvrent ici}}"
 
 msgid "{count, plural, one {other impacted asset} other {other impacted assets}}"
 msgstr "{count, plural, one {autre actif impacté} other {autres actifs impactés}}"
@@ -1440,6 +1446,9 @@ msgstr "{selectedCount, plural, one {# sélectionné sur {estateTotal}} other {#
 msgid "{selectedCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectedCount, plural, one {# selectionné} other {# selectionnés}}"
 
+msgid "{selectedCount} of {edgeCount} selected"
+msgstr "{selectedCount} sur {edgeCount} sélectionnées"
+
 msgid "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
 msgstr "{setAsideCount, plural, one {# mise de côté : pas un vecteur sur un actif de type {categoryLabel}} other {# mises de côté : pas un vecteur sur un actif de type {categoryLabel}}}"
 
@@ -1990,6 +1999,9 @@ msgstr "Un bilan budgétaire met en regard la dépense de sécurité d'un exerci
 msgid "A build line's work"
 msgstr "Travaux d'une ligne"
 
+msgid "A built-in rule: only whether it is enabled and the techniques it opens can change."
+msgstr "Une règle intégrée : seuls son activation et les techniques qu'elle ouvre peuvent changer."
+
 msgid "A built-in rule: only whether it is enabled can change."
 msgstr "Une règle intégrée : seule son activation peut changer."
 
@@ -2082,6 +2094,9 @@ msgstr "Une borne basse, en connaissance de cause : le taux de découverte est a
 
 msgid "A medium worst finding, or a breadth lifting a low one into this band."
 msgstr "Un pire finding moyen, ou une largeur qui y porte un pire finding faible."
+
+msgid "A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgstr "Une mauvaise configuration ouvre les techniques que nomme sa règle de mesure, chacune par une fonction du contrôle de la règle. Le filtre de fonction dit ce qui compte : une mauvaise configuration quand sa fonction est retenue, un test de prévention quand Prévenir l'est, un test de détection quand Détecter l'est, une vulnérabilité toujours."
 
 msgid "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
 msgstr "Le gain d'une mauvaise configuration est ce que retire la correction de chaque actif en échec de ce contrôle, sur vos actifs ou sur les points d'accès du tiers qui doit les corriger."
@@ -2203,8 +2218,8 @@ msgstr "Un tag « {targetName} » existe déjà. Fusionner « {name} » dans « 
 msgid "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 msgstr "Un tag apparaît ici dès qu'un actif est tagué à la main ou qu'un connecteur en signale un."
 
-msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
-msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans les tuiles. Une icône pâle est une absence de donnée, jamais une technique sûre."
+msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data or a reading the filter leaves out, never a safe technique."
+msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans les tuiles. Une icône pâle est une absence de donnée ou une lecture que le filtre écarte, jamais une technique sûre."
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "Une technique dit ce que la faille permet, jamais que quelqu'un l'a fait ici."
@@ -2742,6 +2757,9 @@ msgstr "Compte aussi contre"
 
 msgid "Also read into"
 msgstr "Lu aussi dans"
+
+msgid "Among the techniques {capabilityLabel} acts on, one row per technique and function. Each one shows on the TTP matrix of an asset carrying this misconfiguration."
+msgstr "Parmi les techniques sur lesquelles agit {capabilityLabel}, une ligne par technique et fonction. Chacune apparaît sur la matrice TTP d'un actif portant cette mauvaise configuration."
 
 msgid "amortized {percent}"
 msgstr "amorti {percent}"
@@ -4003,6 +4021,9 @@ msgstr "Choisissez un scénario OpenAEV"
 
 msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 msgstr "Choisissez quelle part de l'attaque le scénario chiffre et où elle commence. Les deux peuvent être modifiés plus tard sur le scénario."
+
+msgid "Choose the control or layer first: a rule names only techniques it acts on."
+msgstr "Choisissez d'abord le contrôle ou la couche : une règle ne nomme que des techniques sur lesquelles il agit."
 
 msgid "Choose the control or layer it measures"
 msgstr "Choisissez le contrôle ou la couche qu’il mesure"
@@ -5435,6 +5456,9 @@ msgstr "Détection : détecté {held}/{total} sur cet actif"
 msgid "Detection: never tested here"
 msgstr "Détection : jamais testé ici"
 
+msgid "Detection: not counted by the filter"
+msgstr "Détection : non comptée par le filtre"
+
 msgid "Detective"
 msgstr "Détectif"
 
@@ -6622,6 +6646,9 @@ msgstr "Exercice {label}"
 msgid "Fiscal year start"
 msgstr "Début de l'exercice"
 
+msgid "Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Cinq lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité ou une mauvaise configuration l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
+
 msgid "Fix"
 msgstr "Correction"
 
@@ -6684,9 +6711,6 @@ msgstr "Trouvé"
 
 msgid "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 msgstr "Quatre colonnes, chacune une répartition du même total : la largeur des rubans s'additionne donc à chaque étape. Sélectionnez un nœud pour l'ouvrir. À côté de chaque valeur figure un chiffre supplémentaire : le V d'un acteur est la vulnérabilité conditionnelle à cet acteur, une issue d'attaque indique combien de scénarios l'alimentent, et une technique affiche les findings de technique ouverts enregistrés contre elle. La barre d'une technique est sa résistance : la part des tentatives que l'ensemble de contrôles actuel devrait arrêter."
-
-msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-msgstr "Quatre lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
 
 msgid "Framework"
 msgstr "Référentiel"
@@ -8547,6 +8571,12 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Mauvaise configuration"
 
+msgid "Misconfiguration: none opens it here"
+msgstr "Mauvaise configuration : aucune ne l'ouvre ici"
+
+msgid "Misconfiguration: not counted by the filter"
+msgstr "Mauvaise configuration : non comptée par le filtre"
+
 msgid "Misconfigurations"
 msgstr "Misconfigurations"
 
@@ -9340,11 +9370,20 @@ msgstr "Aucune correspondance : {joinedDimensions}"
 msgid "No matching business function"
 msgstr "Aucune fonction métier correspondante"
 
+msgid "No measurement rule names a technique this misconfiguration opens."
+msgstr "Aucune règle de mesure ne nomme de technique que cette mauvaise configuration ouvre."
+
 msgid "No measurement rules yet"
 msgstr "Aucune règle de mesure pour l'instant"
 
+msgid "No misconfiguration"
+msgstr "Aucune mauvaise configuration"
+
 msgid "No misconfiguration kind counts against this control."
 msgstr "Aucune sorte de misconfiguration ne compte contre ce contrôle."
+
+msgid "No misconfiguration opens it here"
+msgstr "Aucune mauvaise configuration ne l'ouvre ici"
 
 msgid "No month found"
 msgstr "Aucun mois trouvé"
@@ -10530,14 +10569,23 @@ msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut 
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI ou XTM One n'a pas répondu : OpenCRQ n'affiche donc les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Elles reviennent dès que la réponse revient. Si cela dure, prévenez un administrateur."
 
-msgid "opened by a vulnerability, neither prevented nor detected"
-msgstr "ouvertes par une vulnérabilité, ni bloquées ni détectées"
+msgid "Opened by a misconfiguration"
+msgstr "Ouverte par une mauvaise configuration"
 
-msgid "opened by a vulnerability, never tested here"
-msgstr "ouvertes par une vulnérabilité, jamais testées ici"
+msgid "Opened by a vulnerability"
+msgstr "Ouverte par une vulnérabilité"
+
+msgid "opened by a vulnerability or a misconfiguration, neither prevented nor detected"
+msgstr "ouvertes par une vulnérabilité ou une mauvaise configuration, ni bloquées ni détectées"
+
+msgid "opened by a vulnerability or a misconfiguration, never tested here"
+msgstr "ouvertes par une vulnérabilité ou une mauvaise configuration, jamais testées ici"
 
 msgid "Opened on"
 msgstr "Ouvert le"
+
+msgid "Opens {externalId} through {functionLabel}"
+msgstr "Ouvre {externalId} par {functionLabel}"
 
 msgid "Opens the evidence behind this threat's score"
 msgstr "Ouvre les preuves derrière le score de cette menace"
@@ -11197,6 +11245,9 @@ msgstr "Prévention depuis le {date} : taux de réussite de {first} à {last}, c
 
 msgid "Prevention: never tested here"
 msgstr "Prévention : jamais testé ici"
+
+msgid "Prevention: not counted by the filter"
+msgstr "Prévention : non comptée par le filtre"
 
 msgid "Prevention: prevented {held}/{total} on this asset"
 msgstr "Prévention : bloqué {held}/{total} sur cet actif"
@@ -12622,6 +12673,9 @@ msgstr "Rechercher une tactique..."
 msgid "Search tags..."
 msgstr "Rechercher des tags..."
 
+msgid "Search techniques"
+msgstr "Rechercher des techniques"
+
 msgid "Search techniques..."
 msgstr "Rechercher une technique..."
 
@@ -13988,6 +14042,9 @@ msgstr "Techniques sélectionnées sur cette issue, l'ensemble de référence au
 msgid "Techniques identified as enabling compromise of this asset."
 msgstr "Techniques identifiées comme permettant de compromettre cet actif."
 
+msgid "Techniques it opens"
+msgstr "Techniques qu'elle ouvre"
+
 msgid "Techniques made possible"
 msgstr "Techniques rendues possibles"
 
@@ -14410,8 +14467,8 @@ msgstr "Le décompte de findings sur une technique est une corroboration, pas un
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas pour autant sans finding."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
-msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, jamais testée ici. Non tenue : testée, tenue par aucun, sans vulnérabilité. Non évaluée : aucun de ces cas."
+msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique et rien ne l'ouvre ici. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité ou une mauvaise configuration, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité ou une mauvaise configuration, jamais testée ici. Non tenue : testée, tenue par aucun, rien ne l'ouvre. Non évaluée : aucun de ces cas."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "La première prise par un worker, pas la mise en file."
