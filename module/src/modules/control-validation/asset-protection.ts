@@ -3,12 +3,13 @@ import type { EffectiveEdge } from '../controls/capability/effective-coverage';
 import type { PostureSource } from '../controls/capability/scope-posture';
 import type { MeasuredValidityPolicy } from '../finding-score/engine';
 import type { TechniqueTestRecord, TechniqueTestScope, TestTally } from '../finding-score/service';
-import type { AssetCategory, ExpectationType } from '../supporting-assets/constants';
+import type { AssetCategory, ExpectationType, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetResultLineType, ControlResult } from './constants';
 import type { PlatformFamilyControl, ValidationEvidenceRow } from './engine';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { DEFAULT_COVERAGE_BUCKET, DEFAULT_STRENGTH_RUNG } from '../controls/capability/scope-posture';
 import { isFreshMeasurement, resolveMeasuredResult } from '../finding-score/engine';
-import { UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
+import { TLS_PQC_CHECK_KINDS, UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
 import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
 import { indexPlatformControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
 
@@ -42,9 +43,46 @@ export interface AssetProtectionInput {
   postures: ReadonlyArray<ProtectionPosture>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
   /** This asset's results. */
-  rows: ReadonlyArray<ValidationEvidenceRow>,
+  rows: ReadonlyArray<ValidationEvidenceRow & { evidenceId: string }>,
   /** The fresh results of the scope's estate on the techniques above, this asset's included. */
   fleet: FleetFolds,
+  /**
+   * This asset's checks of a test that reports a pass, each under a control or layer a rule counts
+   * its kind against, with the run that decides it; only those a fresh result decides.
+   */
+  checks: ReadonlyArray<AssetCheckResult>,
+  /** This asset's applicable misconfigurations no run reports passed, under each control or layer a rule counts them against. */
+  defects: ReadonlyArray<AssetDefect>,
+  /** The connectors reporting each finding above, by their source slug. */
+  evidenceSources: ReadonlyMap<string, ReadonlyArray<string>>,
+}
+
+export interface AssetCheckResult {
+  capabilityId: string,
+  evidenceId: string,
+  kind: MisconfigurationKind,
+  isExposed: boolean,
+  observedAt: Date,
+}
+
+export interface AssetDefect {
+  capabilityId: string,
+  evidenceId: string,
+  kind: MisconfigurationKind,
+  changedAt: Date,
+}
+
+/** One kind of result counting for or against a control on the asset, as its drawer lists them. */
+export interface AssetResultLine {
+  type: AssetResultLineType,
+  /** The check's or the defect's kind; null for the simulated attacks. */
+  misconfigurationKind: MisconfigurationKind | null,
+  /** Ports where the check failed, attacks let through, or defects. */
+  failing: number,
+  /** Null for a defect, which no run reports passed. */
+  passed: number | null,
+  lastResultAt: Date | null,
+  sources: Array<string>,
 }
 
 export interface FleetPair {
@@ -95,6 +133,17 @@ export interface ProtectingControl extends ProtectionPosture {
   /** Null when no fresh result on this asset speaks for it. */
   testedHere: TechniqueTestScope | null,
   standsOn: Array<ProtectingTechnique>,
+  /** Failed when a defect, a failed check or an attack let through counts, passed when results count and none failed. */
+  result: ControlResult,
+  /** The checks passed out of those run, null when no check counts. */
+  compliance: TestTally | null,
+  defectCount: number,
+  lastResultAt: Date | null,
+  /** The connectors the counting results come from, by their source slug. */
+  sources: Array<string>,
+  results: Array<AssetResultLine>,
+  /** The findings behind every counting result. */
+  findingIds: Array<string>,
 }
 
 const emptyReading = (): TechniqueTestScope => ({ prevention: null, detection: null, lastRunAt: null });
@@ -192,6 +241,7 @@ export const deriveAssetProtection = (
     return reading;
   };
   const testedHereTechniques = new Map<string, Set<string>>();
+  const countedRows = new Map<string, Array<string>>();
 
   for (const row of input.rows) {
     const measured = resolveMeasuredResult(row);
@@ -213,8 +263,14 @@ export const deriveAssetProtection = (
       const tested = testedHereTechniques.get(capabilityId) ?? new Set<string>();
       tested.add(row.mitreTechniqueId);
       testedHereTechniques.set(capabilityId, tested);
+      countedRows.set(capabilityId, [...countedRows.get(capabilityId) ?? [], row.evidenceId]);
     }
   }
+
+  const checksByCapability = Map.groupBy(input.checks, (check) => check.capabilityId);
+  const defectsByCapability = Map.groupBy(input.defects, (defect) => defect.capabilityId);
+  const sourcesOf = (evidenceIds: ReadonlyArray<string>): Array<string> =>
+    [...new Set(evidenceIds.flatMap((evidenceId) => input.evidenceSources.get(evidenceId) ?? []))];
 
   const postureByCapability = new Map(input.postures.map((posture) => [posture.capabilityId, posture]));
   const protectingIds = new Set(input.protectedFamilies
@@ -223,7 +279,10 @@ export const deriveAssetProtection = (
   const standingIds = new Set(input.edges.map((edge) => edge.capabilityId));
 
   return input.capabilities.flatMap((capability): Array<ProtectingControl> => {
-    if (!standingIds.has(capability.id) && !testedHereTechniques.has(capability.id)) {
+    const checks = checksByCapability.get(capability.id) ?? [];
+    const defects = defectsByCapability.get(capability.id) ?? [];
+    const readHere = checks.length > 0 || defects.length > 0;
+    if (!standingIds.has(capability.id) && !testedHereTechniques.has(capability.id) && !readHere) {
       return [];
     }
     const protectsAssetCategory = input.categoryId === UNCLASSIFIED_ASSET_CATEGORY || protectingIds.has(capability.id);
@@ -242,13 +301,25 @@ export const deriveAssetProtection = (
     }).sort(byReadingThenId);
 
     const tested = standsOn.filter((technique) => isTested(technique.here));
-    const listed = protectsAssetCategory ? assetTechniques.length > 0 : tested.length > 0;
+    const listed = readHere || (protectsAssetCategory ? assetTechniques.length > 0 : tested.length > 0);
     if (!listed) {
       return [];
     }
 
     const posture = postureByCapability.get(capability.id);
     const lastRuns = tested.flatMap((technique) => (technique.here.lastRunAt === null ? [] : [technique.here.lastRunAt.getTime()]));
+    const testedHere: TechniqueTestScope | null = tested.length === 0 ? null : {
+      prevention: sumTallies(tested.map((technique) => technique.here.prevention)),
+      detection: sumTallies(tested.map((technique) => technique.here.detection)),
+      lastRunAt: lastRuns.length === 0 ? null : new Date(Math.max(...lastRuns)),
+    };
+    const attackRows = countedRows.get(capability.id) ?? [];
+    const results = [
+      ...checkLines(checks, sourcesOf),
+      ...(testedHere === null ? [] : [attacksLine(testedHere, sourcesOf(attackRows))]),
+      ...defectLines(defects, sourcesOf),
+    ];
+    const resultDates = results.flatMap((line) => (line.lastResultAt === null ? [] : [line.lastResultAt.getTime()]));
     return [{
       capabilityId: capability.id,
       externalId: capability.externalId,
@@ -266,12 +337,72 @@ export const deriveAssetProtection = (
       protectsAssetCategory,
       testable: testableIds.has(capability.id),
       assetTechniqueCount: assetTechniques.length,
-      testedHere: tested.length === 0 ? null : {
-        prevention: sumTallies(tested.map((technique) => technique.here.prevention)),
-        detection: sumTallies(tested.map((technique) => technique.here.detection)),
-        lastRunAt: lastRuns.length === 0 ? null : new Date(Math.max(...lastRuns)),
-      },
+      testedHere,
       standsOn,
+      result: resultOf(results),
+      compliance: checks.length === 0 ? null : { held: checks.filter((check) => !check.isExposed).length, total: checks.length },
+      defectCount: defects.length,
+      lastResultAt: resultDates.length === 0 ? null : new Date(Math.max(...resultDates)),
+      sources: [...new Set(results.flatMap((line) => line.sources))],
+      results,
+      findingIds: [...new Set([...checks.map((check) => check.evidenceId), ...attackRows, ...defects.map((defect) => defect.evidenceId)])],
     }];
   }).sort((a, b) => a.externalId.localeCompare(b.externalId));
+};
+
+const latestOf = (dates: ReadonlyArray<Date>): Date | null =>
+  (dates.length === 0 ? null : new Date(Math.max(...dates.map((date) => date.getTime()))));
+
+/** One line per kind of check, its ports folded, in the order its test runs them. */
+const checkLines = (
+  checks: ReadonlyArray<AssetCheckResult>,
+  sourcesOf: (evidenceIds: ReadonlyArray<string>) => Array<string>,
+): Array<AssetResultLine> => [...Map.groupBy(checks, (check) => check.kind)]
+  .sort(([a], [b]) => checkOrder(a) - checkOrder(b))
+  .map(([kind, ports]) => ({
+    type: 'check',
+    misconfigurationKind: kind,
+    failing: ports.filter((port) => port.isExposed).length,
+    passed: ports.filter((port) => !port.isExposed).length,
+    lastResultAt: latestOf(ports.map((port) => port.observedAt)),
+    sources: sourcesOf(ports.map((port) => port.evidenceId)),
+  }));
+
+const checkOrder = (kind: MisconfigurationKind): number => {
+  const order = (TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).indexOf(kind);
+  return order === -1 ? TLS_PQC_CHECK_KINDS.length : order;
+};
+
+const attacksLine = (testedHere: TechniqueTestScope, sources: Array<string>): AssetResultLine => {
+  const tallies = [testedHere.prevention, testedHere.detection].filter((tally): tally is TestTally => tally !== null);
+  const held = tallies.reduce((sum, tally) => sum + tally.held, 0);
+  return {
+    type: 'simulated-attacks',
+    misconfigurationKind: null,
+    failing: tallies.reduce((sum, tally) => sum + tally.total, 0) - held,
+    passed: held,
+    lastResultAt: testedHere.lastRunAt,
+    sources,
+  };
+};
+
+const defectLines = (
+  defects: ReadonlyArray<AssetDefect>,
+  sourcesOf: (evidenceIds: ReadonlyArray<string>) => Array<string>,
+): Array<AssetResultLine> => [...Map.groupBy(defects, (defect) => defect.kind)]
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([kind, found]) => ({
+    type: 'defect',
+    misconfigurationKind: kind,
+    failing: found.length,
+    passed: null,
+    lastResultAt: latestOf(found.map((defect) => defect.changedAt)),
+    sources: sourcesOf(found.map((defect) => defect.evidenceId)),
+  }));
+
+const resultOf = (results: ReadonlyArray<AssetResultLine>): ControlResult => {
+  if (results.length === 0) {
+    return 'untested';
+  }
+  return results.some((line) => line.failing > 0) ? 'failed' : 'passed';
 };

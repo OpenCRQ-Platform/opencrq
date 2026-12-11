@@ -2,6 +2,7 @@ import {
   ASSET_CATEGORY_VALUES,
   ASSET_CRITICALITY_VALUES,
   CAPABILITY_FUNCTIONS,
+  CONTROL_EXTERNAL_ID_MAX_LENGTH,
   COVERAGE_BUCKETS,
   CVE_ID_PATTERN,
   DECLARED_CRITICALITY_VALUES,
@@ -18,9 +19,11 @@ import {
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_KIND_VALUES,
   MISCONFIGURATION_OPERATORS,
+  RiskScopeNotFoundError,
   SEVERITY_BANDS,
   STRENGTH_REFERENCE_RUNGS,
   STRENGTH_RUNGS,
+  SupportingAssetNotFoundError,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
   TECHNIQUE_EXTERNAL_ID_PATTERN,
   UNIQUE_FINDING_PAGE_SORT_KEYS,
@@ -34,6 +37,7 @@ import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { TIME_ZONE_INPUT } from '../time-zone';
 import { UniqueFindingRowSchema } from '../unique-finding-row';
 import { pagedInput, pagedOutput } from '../pagination';
+import { withNotFoundOn } from '../structured-error-conflict';
 import { router } from '../../../trpc';
 
 // Closed vocabularies are restated here: the select-schema helper widens union text columns back
@@ -937,11 +941,21 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       states: ListStatesFilterSchema,
       mitreTechniqueExternalId: z.string().min(1).max(TECHNIQUE_EXTERNAL_ID_MAX_LENGTH).nullable().default(null),
       expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable().default(null),
+      /** A control's catalogue id: the findings behind its results on the asset, as its Protected by tab counts them. */
+      controlExternalId: z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH).nullable().default(null),
+      organizationId: z.uuid().nullish(),
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
     }))
     .output(pagedOutput(FindingListRowSchema).extend({ stateCounts: ListStateCountsSchema }))
-    .query(({ input, ctx: { services, origin } }) =>
-      services.withOrigin(origin).findingScore.listAssetFindings({ ...input, sortBy: input.sortBy ?? 'score' })),
+    .query(async ({ input: { controlExternalId, organizationId, ...input }, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const evidenceIds = controlExternalId === null ? null : await withNotFoundOn(SupportingAssetNotFoundError, () => withNotFoundOn(RiskScopeNotFoundError, () => svc.controlValidation.getAssetControlFindingIds({
+        supportingAssetId: input.supportingAssetId,
+        capabilityExternalId: controlExternalId,
+        organizationId,
+      })));
+      return svc.findingScore.listAssetFindings({ ...input, evidenceIds, sortBy: input.sortBy ?? 'score' });
+    }),
 
   getAssetPosture: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))

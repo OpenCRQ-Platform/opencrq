@@ -111,6 +111,8 @@ export type AffectedAssetSortKey = (typeof TECHNIQUE_AFFECTED_ASSET_SORT_KEYS)[n
 export const FINDINGS_SEARCH_MAX_LENGTH = 200;
 /** The longest ATT&CK technique id a findings filter takes. */
 export const TECHNIQUE_EXTERNAL_ID_MAX_LENGTH = 32;
+/** The longest control catalogue id a findings filter takes. */
+export const CONTROL_EXTERNAL_ID_MAX_LENGTH = 32;
 /** A CVE by its identifier (`CVE-2021-44228`), a technique by its row id. */
 export type AffectedAssetsFlaw = { cveId: string } | { mitreTechniqueId: string };
 /** What an activity heatmap counts the findings of: a flaw across the estate, or one asset. */

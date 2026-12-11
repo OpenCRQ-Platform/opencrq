@@ -3,8 +3,9 @@ import type { ProtectingControl } from './protected-by-utils';
 import {
   coverageCellsFilled,
   fleetTotal,
-  hasLetThrough,
-  splitByTesting,
+  matchesProtectedByFilter,
+  resultCounts,
+  sourceCounts,
   splitProtectingControls,
   strengthCellsFilled,
   testedTechniqueIds,
@@ -42,6 +43,13 @@ const control = (overrides: Partial<ProtectingControl>): ProtectingControl => ({
   assetTechniqueCount: 1,
   testedHere: null,
   standsOn: [],
+  result: 'untested',
+  compliance: null,
+  defectCount: 0,
+  lastResultAt: null,
+  sources: [],
+  results: [],
+  findingCount: 0,
   ...overrides,
 });
 
@@ -80,17 +88,6 @@ describe('level cells', () => {
   });
 });
 
-describe('hasLetThrough', () => {
-  it('warns when one run on either side got through', () => {
-    expect(hasLetThrough({ prevention: { held: 1, total: 2 }, detection: null })).toBe(true);
-    expect(hasLetThrough({ prevention: { held: 1, total: 1 }, detection: { held: 0, total: 1 } })).toBe(true);
-  });
-
-  it('stays quiet when every run held', () => {
-    expect(hasLetThrough({ prevention: { held: 2, total: 2 }, detection: null })).toBe(false);
-  });
-});
-
 describe('fleetTotal', () => {
   it('adds up each function across the techniques a run reached in the fleet', () => {
     const total = fleetTotal(control({
@@ -115,19 +112,27 @@ describe('fleetTotal', () => {
   });
 });
 
-describe('splitByTesting', () => {
-  it('keeps a technique run in the fleet only among the tested ones', () => {
-    const ran = { prevention: { held: 1, total: 1 }, detection: null, lastRunAt: null };
-    const { tested, neverTested } = splitByTesting(control({
-      standsOn: [
-        technique('T1110', ran, ran),
-        technique('T1110.001', NEVER, ran),
-        technique('T1110.003', NEVER, NEVER, 0),
-      ],
-    }));
+describe('filters', () => {
+  const failedByOpenaev = control({ externalId: 'DIT', result: 'failed', sources: ['openaev'] });
+  const passedByDefender = control({ externalId: 'PATCH', result: 'passed', sources: ['microsoft_graph', 'openaev'] });
+  const untested = control({ externalId: 'IDP' });
 
-    expect(tested.map((entry) => entry.externalId)).toEqual(['T1110', 'T1110.001']);
-    expect(neverTested.map((entry) => entry.externalId)).toEqual(['T1110.003']);
+  it('keeps the controls of the result and the connector chosen', () => {
+    const controls = [failedByOpenaev, passedByDefender, untested];
+    const kept = (filter: Parameters<typeof matchesProtectedByFilter>[1]) =>
+      controls.filter((entry) => matchesProtectedByFilter(entry, filter)).map((entry) => entry.externalId);
+
+    expect(kept({})).toEqual(['DIT', 'PATCH', 'IDP']);
+    expect(kept({ result: 'untested' })).toEqual(['IDP']);
+    expect(kept({ source: 'openaev' })).toEqual(['DIT', 'PATCH']);
+    expect(kept({ result: 'passed', source: 'openaev' })).toEqual(['PATCH']);
+  });
+
+  it('counts the controls per result, and per connector the most read first', () => {
+    const controls = [failedByOpenaev, passedByDefender, untested];
+
+    expect(resultCounts(controls)).toEqual({ failed: 1, passed: 1, untested: 1 });
+    expect(sourceCounts(controls)).toEqual([{ source: 'openaev', count: 2 }, { source: 'microsoft_graph', count: 1 }]);
   });
 });
 

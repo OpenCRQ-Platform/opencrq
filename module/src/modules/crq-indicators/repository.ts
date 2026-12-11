@@ -12,7 +12,7 @@ import type { MeasuredAssetVerdict, MeasuredReading } from '../controls/capabili
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
-import { findAssetCheckVerdicts } from '../control-points/check-runs';
+import { findAssetCheckVerdicts, findMisconfigurationRuleTargets } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -1046,22 +1046,8 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /** The enabled misconfiguration rules, with the name of the control or layer each counts a kind against. */
-  findMisconfigurationRuleTargets: async ({ db, views }): Promise<Array<MisconfigurationRuleTarget & { capabilityName: string }>> => {
-    const rules = views.measurementRules;
-    const rows = await db
-      .select({
-        check: rules.misconfigurationCheck,
-        kind: rules.misconfigurationKind,
-        capabilityId: rules.capabilityId,
-        capabilityExternalId: views.controlCapabilities.externalId,
-        capabilityName: views.controlCapabilities.name,
-      })
-      .from(rules)
-      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
-      .where(and(eq(rules.type, 'misconfiguration'), eq(rules.enabled, true)))
-      .orderBy(asc(rules.name), asc(rules.id));
-    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
-  },
+  findMisconfigurationRuleTargets: async ({ db, views }): Promise<Array<MisconfigurationRuleTarget & { capabilityName: string }>> =>
+    findMisconfigurationRuleTargets({ db, views }),
 
   /** The estate's assets per family. */
   findEstateAssetCountsByCategory: async ({ db, views }, tenantId: string, estate: ResolvedEstate) => db
