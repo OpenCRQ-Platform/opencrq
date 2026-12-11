@@ -3,7 +3,7 @@ import type { ESLint } from 'eslint';
 import pluginLingui from 'eslint-plugin-lingui';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
-import { linguiRules, localeFormattingSelectors, queryInvalidationSelectors, routeSearchSchemaImportSelectors } from 'eslint-rules/src/rules';
+import { linguiRules, localeFormattingSelectors, pageReloadSelectors, queryInvalidationSelectors, routeSearchSchemaImportSelectors } from 'eslint-rules/src/rules';
 import { defineConfig } from 'eslint/config';
 import { createNodeResolver } from 'eslint-plugin-import-x';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,7 @@ const restrictedSyntaxRules = [
     selector: 'JSXOpeningElement[name.name="SkeletonGroup"]:not(:has(JSXAttribute[name.name="label"]))',
     message: 'Pass ``label={t`Loading`}`` (or a more precise translated label): the FDS default is an untranslated "Loading…".',
   },
+  ...pageReloadSelectors,
   ...queryInvalidationSelectors,
   ...localeFormattingSelectors,
 ];

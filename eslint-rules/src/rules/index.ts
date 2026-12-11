@@ -8,6 +8,7 @@ export * from './javascript-only';
 export * from './lingui';
 export * from './locale-formatting';
 export * from './node';
+export * from './page-reload';
 export * from './query-invalidation';
 export * from './repository-security';
 export * from './route-search-schema-import';
