@@ -365,9 +365,12 @@ export const organizationsRepository = defineRepository({
       newValue: views.organizationIdentityEvents.newValue,
       createdAt: views.organizationIdentityEvents.createdAt,
       userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
+      serviceAccountId: views.organizationIdentityEvents.serviceAccountId,
+      serviceAccountName: views.serviceAccounts.name,
     })
     .from(views.organizationIdentityEvents)
     .leftJoin(views.users, eq(views.users.id, views.organizationIdentityEvents.userId))
+    .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, views.organizationIdentityEvents.serviceAccountId))
     .where(eq(views.organizationIdentityEvents.organizationId, organizationId))
     .orderBy(desc(views.organizationIdentityEvents.createdAt), desc(views.organizationIdentityEvents.id))
     .limit(limit),
@@ -388,9 +391,12 @@ export const organizationsRepository = defineRepository({
       newEstateMode: views.organizationAssetMappingEvents.newEstateMode,
       createdAt: views.organizationAssetMappingEvents.createdAt,
       userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
+      serviceAccountId: views.organizationAssetMappingEvents.serviceAccountId,
+      serviceAccountName: views.serviceAccounts.name,
     })
     .from(views.organizationAssetMappingEvents)
     .leftJoin(views.users, eq(views.users.id, views.organizationAssetMappingEvents.userId))
+    .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, views.organizationAssetMappingEvents.serviceAccountId))
     .where(eq(views.organizationAssetMappingEvents.organizationId, organizationId))
     .orderBy(desc(views.organizationAssetMappingEvents.createdAt), desc(views.organizationAssetMappingEvents.id))
     .limit(limit),

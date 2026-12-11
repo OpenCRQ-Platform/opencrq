@@ -24,7 +24,8 @@ const SYNC_WRITES: Record<string, string> = {
     kev = NOT coalesce(kev, false), kev_updated_at = ${LATER}, cve_title = 'changed', cve_description = 'changed', updated_at = ${LATER}`,
   cve_source_observations: `cvss = 1.5, cvss_vector = 'changed', cvss_updated_at = ${LATER}, epss = 0.123, epss_updated_at = ${LATER},
     kev = NOT coalesce(kev, false), kev_updated_at = ${LATER}, last_modified_at = ${LATER}, updated_at = ${LATER}`,
-  finding_scores: `score = 1.5, band = 'low', exploitability = 0.123, impact = 0.123, potential_impact = 0.123,
+  // Not `score`, which the findings list sorts on through `finding_scores_tenant_score_idx`.
+  finding_scores: `band = 'low', exploitability = 0.123, impact = 0.123, potential_impact = 0.123,
     exploitation_let_through = 0.123, impact_let_through = 0.123, reachability = 0.123, threat = 0.123, score_changed_at = ${LATER}`,
   // Not `score`, which the unique findings list sorts on through `unique_finding_scores_scope_score_idx`.
   unique_finding_scores: 'band = \'low\', worst_score = 1.5, affected_asset_count = affected_asset_count + 1',

@@ -67,7 +67,7 @@ describe('the attack run engine on a real tenant', () => {
       `  ALE with the detection accumulator off ${money(result.calibration.memorylessAle)}`,
       ...result.calibration.cornerConstants.map((corner) => `  at a corner: ${corner}`),
       '  actors',
-      ...result.actors.map((actor) => `    ${actor.name} (${actor.actorClass}, ${actor.attackRunDays} days) share ${share(actor.share)}`
+      ...result.actors.map((actor) => `    ${actor.actorClass} (${actor.attackRunDays} days) share ${share(actor.share)}`
         + ` vulnerability ${share(actor.vulnerability.mean)} ALE ${money(actor.aleMean)}`
         + ` reaction time over every remaining window in ${actor.reactionTimeExceededShare === null ? 'no window' : share(actor.reactionTimeExceededShare)} of worlds${
           actor.unplayableObstacleKeys.length === 0 ? '' : ` unplayable: ${actor.unplayableObstacleKeys.join(', ')}`}`),

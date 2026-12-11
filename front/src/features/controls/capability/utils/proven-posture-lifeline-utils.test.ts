@@ -7,11 +7,12 @@ const DAY_MS = 86_400_000;
 const NOW = new Date(Date.UTC(2026, 9, 6, 12));
 const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * DAY_MS);
 
+/** As many tests as tested techniques unless `tested` says otherwise. */
 const line = (
   days: number,
-  [held, tested, credited]: [number, number, number],
+  [heldTests, tests, credited, tested = tests]: [number, number, number, number?],
   capabilityFunction: CapabilityFunction = 'prevent',
-): ProvenPostureHistoryLine => ({ function: capabilityFunction, at: daysAgo(days).toISOString(), credited, tested, held });
+): ProvenPostureHistoryLine => ({ function: capabilityFunction, at: daysAgo(days).toISOString(), credited, tested, tests, heldTests });
 
 describe('buildProvenPostureLifeline', () => {
   it('should return nothing when no line was recorded', () => {
@@ -29,7 +30,7 @@ describe('buildProvenPostureLifeline', () => {
     expect(lifeline.start).toEqual(daysAgo(90));
     expect(lifeline.end).toEqual(NOW);
     expect(lifeline.marks).toHaveLength(1);
-    expect(lifeline.marks[0]).toMatchObject({ value: 0.6, previous: 0.5, payload: { held: 6, tested: 10, credited: 40 } });
+    expect(lifeline.marks[0]).toMatchObject({ value: 0.6, previous: 0.5, payload: { heldTests: 6, tests: 10, tested: 10, credited: 40 } });
   });
 
   it('should mark the first rate of the period when nothing was in force before it', () => {
@@ -86,6 +87,13 @@ describe('buildProvenPostureLifeline', () => {
     expect(lifeline.values).toEqual([0.5, 0.5, 0.5]);
     expect(lifeline.coverage).toEqual([0.5, 1, 1]);
     expect(lifeline.marks).toHaveLength(1);
+  });
+
+  it('should read the rate in tests and the coverage in techniques', () => {
+    const lifeline = buildProvenPostureLifeline([line(40, [3, 32, 147, 15])], 'prevent', '90d', NOW)!;
+
+    expect(lifeline.values).toEqual([3 / 32, 3 / 32]);
+    expect(lifeline.coverage).toEqual([15 / 147, 15 / 147]);
   });
 
   it('should mark rates that round to one percent but differ', () => {

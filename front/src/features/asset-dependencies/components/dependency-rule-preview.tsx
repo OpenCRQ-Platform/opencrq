@@ -8,7 +8,7 @@ import type { DependencyRuleConditionsDraft } from '../dependency-rules-utils';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
-import { hasAnyCondition, isReadableRegex, toConditionsInput } from '../dependency-rules-utils';
+import { hasAnyCondition, isReadableRegex, previewSummary, toConditionsInput } from '../dependency-rules-utils';
 
 const PREVIEW_DEBOUNCE_MS = 400;
 
@@ -41,14 +41,11 @@ export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps
   } else if (preview.data === undefined) {
     body = <Spinner label={t`Reading the matching assets`} />;
   } else {
-    const { total, alreadyManual, suppressed, assets } = preview.data;
+    const { assets } = preview.data;
+    const listable = preview.data.total - preview.data.hidden.total;
     body = (
       <div className="flex flex-col gap-3">
-        <Text variant="content-compact">
-          {plural(total, { one: 'Links # supporting asset.', other: 'Links # supporting assets.' })}
-          {alreadyManual > 0 && ` ${plural(alreadyManual, { one: '# more already linked by hand is left as it is.', other: '# more already linked by hand are left as they are.' })}`}
-          {suppressed > 0 && ` ${plural(suppressed, { one: '# more a person unlinked is never linked again.', other: '# more a person unlinked are never linked again.' })}`}
-        </Text>
+        <Text variant="content-compact">{previewSummary(preview.data)}</Text>
         {assets.length > 0 && (
           <ul aria-label={t`Matching assets`} className="flex flex-col divide-y divide-[color:var(--border-elevation-subtle)] rounded border border-elevation-subtle">
             {assets.map((asset) => (
@@ -59,7 +56,7 @@ export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps
             ))}
           </ul>
         )}
-        {total > assets.length && (
+        {listable > assets.length && (
           <Text variant="content-compact" className="text-default-secondary">
             {plural(assets.length, { one: 'The first # is shown.', other: 'The first # are shown.' })}
           </Text>

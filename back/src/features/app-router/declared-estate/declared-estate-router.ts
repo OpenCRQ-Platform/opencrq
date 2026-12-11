@@ -14,7 +14,9 @@ const DeclaredEstateKindSchema = z.object({
   bounds: BoundsSchema.describe('The declared number of assets, null when the kind is unanswered.'),
   internetFacing: z.boolean().nullable().describe('Whether at least one asset of the kind is reachable from the Internet, null when unanswered.'),
   setAt: z.date().nullable().describe('When the answer was last saved.'),
-  setByName: z.string().nullable().describe('Who last saved the answer.'),
+  setByName: z.string().nullable().describe('Who last saved the answer, when a person did.'),
+  setByServiceAccountId: z.uuid().nullable().describe('The service account that last saved the answer, when one did.'),
+  setByServiceAccountName: z.string().nullable().describe('The name of the service account that last saved the answer, null when unknown or hidden.'),
 });
 
 const DeclaredEstateAnswerStateSchema = z.object({
@@ -29,6 +31,8 @@ const DeclaredEstateEventSchema = z.object({
   after: DeclaredEstateAnswerStateSchema,
   createdAt: z.date(),
   userName: z.string().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  serviceAccountName: z.string().nullable(),
 });
 
 const DeclaredEstateComparisonSchema = z.object({

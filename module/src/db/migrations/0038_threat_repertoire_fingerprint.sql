@@ -1,0 +1,1 @@
+ALTER TABLE "crq_indicator_runs" ADD COLUMN "threat_repertoire_fingerprint" text;

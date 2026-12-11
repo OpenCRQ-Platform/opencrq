@@ -5,9 +5,15 @@
  */
 export const isSourceStillReporting = (source: {
   connectorId: string | null,
+  /** Absent on a connector's row; an XTM One push stands until XTM One withdraws it (opencrq #713). */
+  origin?: 'connector' | 'xtm_one',
+  withdrawnAt?: Date | null,
   sourceReportedAt: Date,
   enumerationReportedAt: Date | null,
 }): boolean => {
+  if (source.origin === 'xtm_one') {
+    return source.withdrawnAt == null;
+  }
   // No connector left to ever refresh the row, so its verdict would outlive every sync.
   if (source.connectorId === null) {
     return false;
@@ -28,8 +34,13 @@ export const sourceVerdictAt = (source: {
   sourceReportedAt: Date,
   evaluatedAt: Date | null,
   enumerationReportedAt: Date | null,
+  /** An XTM One withdrawal is the source's last word, like the run that leaves a connector's source out. */
+  withdrawnAt?: Date | null,
 }): Date => {
   const observedAt = source.evaluatedAt ?? source.sourceReportedAt;
+  if (source.withdrawnAt != null && source.withdrawnAt.getTime() > observedAt.getTime()) {
+    return source.withdrawnAt;
+  }
   const retiredAt = source.enumerationReportedAt !== null && source.sourceReportedAt.getTime() < source.enumerationReportedAt.getTime()
     ? source.enumerationReportedAt
     : null;

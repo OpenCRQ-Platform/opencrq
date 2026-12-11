@@ -5,7 +5,9 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { CardField, SectionCard } from '../../components/shared';
+import { ActorName } from '../../components/shared/actor-name';
 import { useTRPC } from '../../lib';
+import { resolveActor } from '../../utils/actor-utils';
 import { formatDateTime } from '../../utils/date-utils';
 import { EMPTY_VALUE } from '../../utils/empty-value';
 import { declaredEstateKindLabel, declaredEstateStateLabel } from './declared-estate-labels';
@@ -22,11 +24,17 @@ interface StoredAnswer {
   internetFacing: boolean | null,
   setAt: string | Date | null,
   setByName: string | null,
+  setByServiceAccountId: string | null,
+  setByServiceAccountName: string | null,
 }
 
 const KindField: FunctionComponent<{ kind: DeclaredEstateKind, answer: StoredAnswer | undefined }> = ({ kind, answer }) => {
   const savedAt = answer?.setAt === null || answer?.setAt === undefined ? null : formatDateTime(answer.setAt);
-  const savedBy = answer?.setByName ?? t`Unknown user`;
+  const actor = resolveActor(
+    answer?.setByName ?? null,
+    answer?.setByServiceAccountId == null ? null : { id: answer.setByServiceAccountId, name: answer.setByServiceAccountName },
+  );
+  const savedBy = actor === null ? t`Unknown user` : <ActorName actor={actor} />;
   return (
     <CardField title={declaredEstateKindLabel(kind)}>
       <p>{answer === undefined || answer.bounds === null ? EMPTY_VALUE : declaredEstateStateLabel(answer)}</p>

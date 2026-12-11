@@ -172,15 +172,76 @@ capability check without a `tenant_users` row or a group, through the uncorrelat
 `userIsSuperAdmin` predicate the policies OR beside each check: see the
 [XTM One sign-in](.github/instructions/feature-xtm-one-sign-in.instructions.md) feature doc.
 
-At the HTTP boundary, `tenantScopedProcedure` rejects a tenant-less call with `BAD_REQUEST`. Every API router is built on it except six. `platformGroups`/`platformRoles` take `PlatformSecurityProcedure` (`PlatformProcedure` plus a `PlatformCapability_ManageUsers` check, on a `platform` origin even when the call carries `x-tenant-id`, so a header never narrows `views.users` there), `notifications` takes `PlatformProcedure`, `tenants` takes it too except for `setTenantDefaultLocale`, a write to the tenant on the header that takes the tenant procedure, and `users` and `platformCapabilities` take both: `PlatformSecurityProcedure` for their reads of the platform group/role tables about any user (`listPlatformUsers`, `getUserPlatformEffectivePermissions`), since those tables have no `read` rule, and for the users the platform screens read (`getPlatformUsers`, `getPlatformUser`), which `getUsers` and `getUser` would narrow to the members of the tenant the header names, and `PlatformProcedure` for the rest. `groups`, `roles`, `members`, `serviceAccounts`, `crqIndicatorSettings` and `threatRelevanceSettings` take `TenantSecurityProcedure`, the tenant procedure plus a `MANAGE_SECURITY` check, `platformMembers` takes `PlatformSecurityProcedure`, and `cwe` takes both, as `users` and `platformCapabilities` do on the platform side: the tenant procedure for `list` and `get`, `TenantSecurityProcedure` for its four mutations. Read the acting user with `originUserId(origin)`, never `origin.type === 'client'`, which now excludes the platform surface.
+At the HTTP boundary, `tenantScopedProcedure` rejects a tenant-less call with `BAD_REQUEST`. Every API router is built on it except six. `platformGroups`/`platformRoles` take `PlatformSecurityProcedure` (`PlatformProcedure` plus a `PlatformCapability_ManageUsers` check, on a `platform` origin even when the call carries `x-tenant-id`, so a header never narrows `views.users` there), `notifications` takes `PlatformProcedure`, `tenants` takes it too except for `setTenantDefaultLocale`, a write to the tenant on the header that takes the tenant procedure, and `users` and `platformCapabilities` take both: `PlatformSecurityProcedure` for their reads of the platform group/role tables about any user (`listPlatformUsers`, `getUserPlatformEffectivePermissions`), since those tables have no `read` rule, and for the users the platform screens read (`getPlatformUsers`, `getPlatformUser`), which `getUsers` and `getUser` would narrow to the members of the tenant the header names, and `PlatformProcedure` for the rest. `groups`, `roles`, `members`, `serviceAccounts`, `crqIndicatorSettings` and `threatRelevanceSettings` take `TenantSecurityProcedure`, the tenant procedure plus a `MANAGE_SECURITY` check, `platformMembers` takes `PlatformSecurityProcedure`, and `cwe` and `assetDependencies` take both, as `users` and `platformCapabilities` do on the platform side: `cwe` the tenant procedure for `list` and `get` and `TenantSecurityProcedure` for its four mutations, `assetDependencies` the tenant procedure for its manual link procedures and `TenantSecurityProcedure` for its five dependency rule procedures (the ones whose path holds `DependencyRule`). Read the acting user with `originUserId(origin)`, never `origin.type === 'client'`, which now excludes the platform surface.
 
 Read the tenant the same way, with `originTenantId(origin)` or `requireTenantId(origin)`: a service account's token reaches every tenant router as a `connector` origin, so a `client`-only test answers it with a 500 or with data silently missing its tenant's rows. `requireClientTenantId` is for the writes a connector must never make, and their procedures take the `userSessionOnly` middleware (`back/src/features/app-router/user-session-only.ts`) so the refusal reaches the caller as `FORBIDDEN`.
+
+### What a marking hides
+
+A marking hides a record: an asset, a finding, a threat, a stored STIX file. A
+person whose clearance leaves it out reads none of its rows, its id, its name, nor what a person set
+on it (`native-marking-policies.ts`). It is no reason to narrow a count or a figure computed from
+records: a narrow count may tell that a hidden record exists, never what it holds, and filtering a
+count on the reader's markings costs each member's read the markings check of every row counted. So
+no read joins a secured view only to narrow what it counts or computes.
+
+What a count holds then follows the table it reads. One read from a table carrying the tenant policy
+alone counts every record, the hidden ones included: the records ingested of assets and findings,
+the assets per tag, group, connector or scope, the providers and the ways in of the graphs and of a
+scenario's findings, a run's annual loss, an asset's stored posture. One read from a table carrying
+a marking policy of its own (the asset, finding, scenario and threat tables, the OpenCTI mirror, a
+threat's CVE claims) counts only what the reader sees, since its secured view is the only way to
+read that table: the hand-made assets per source, the dashboard and treatment plan totals, which
+start from the scenario view, a scenario's finding counts. Two figures on one screen can therefore
+disagree for a member.
+
+So a finding follows its asset (`supportingAssetMarkingPolicy`), and the other tables keyed on an
+asset or a finding (sources, links, reach, tags, groups, scores, histories, postures, lifts, scans)
+carry the tenant policy only: on
+`supporting_asset_sources` and `asset_evidence_sources`, a marking policy repeated, for every source
+row, the check the asset or finding view already makes, and measured on the large estate it made a
+member's finding and asset reads 1.4 to 21 times slower.
+
+A read of one of them that returns rows, ids or names, or the figures of one record named by its id
+(a finding's score history, an asset's posture history), therefore joins `views.supportingAssets` or
+`views.assetEvidence` in its own statement, on the end it returns, or takes its ids from a read that
+did; an id the caller typed is no such read. A read that only counts, or reads figures computed over
+several records, needs no join, and says so where a reader would expect one. A read reachable only
+from a job or a connector origin needs neither, since those read every row whatever its markings.
+`tenancy-conventions.test.ts` names every table keyed on an asset or a finding, directly or through
+another table, that carries no marking policy, with the reason it may, and
+`asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
+
+A write keyed on an id the caller sends (a link, a finding) first reads that id through the same
+view, locking the finding when the write follows it, and treats an id the read leaves out like one
+that names nothing: these tables' policies fall back to the tenant for `update` and `delete`, so
+the write itself would reach a row the reader cannot see.
+
+An asset's posture and its TTP tab count the asset's hidden findings too, though the finding table
+carries a marking policy, and name one only to a reader cleared for it. The posture
+(`findAssetPostureInputs`) is read past the finding view through `rawDb()`, gated on the asset view,
+and its worst finding's id and CVE are null when the reader's markings hide it. A cell held by one
+finding is that finding's content, not a figure: which technique a flaw opens on an asset is what
+the finding says. The TTP tab therefore leaves such a cell out of its list and its matrix, and the
+server sends its verdict alone, with no technique id, so the tiles still count it
+(`getAssetTechniqueScores`, `hidden`); the rows both sides list follow `listedTechniqueIds`. A cell
+keeps the worst finding opening its technique alone (`holdWorstOpening`), so when a hidden finding
+holds it, a visible finding opening the same technique scores nothing on the reader's row.
+
+A count announcing what a write will do counts what the write reaches, which a reader's markings do
+not narrow. A dependency rule links every asset its conditions match, so its preview counts them
+past the asset view, through `rawDb()` and the tenant filter, says how many of each count the
+reader's markings hide, and lists only the assets the reader sees (`countDependencyRuleMatches`,
+`findDependencyRulePreviewAssets`).
+
+Risk scenario markings are outside this rule: a scenario's markings hide the scenario row alone, and
+every table hanging off it, its inputs and its runs included, carries the tenant policy only.
 
 ### Two locks for a table a capability lookup itself reads through
 
 A capability policy that reads through the very tables it guards (`platformCapabilityHeld`, behind `hasPlatformCapability`, reads `platform_group_users` / `platform_group_roles` / `platform_role_capabilities`) cannot carry a `read` rule: filtering those rows would make every caller — including the capability holder — come back uncapable, locking out the surface fresh installs included. Such a policy declares `create` / `update` / `delete` only, and leaves `read` `undefined` (see `platformSecurityPolicy` in `platform-policies.ts`).
 
-That policy is still only the floor, not the whole gate, because the write gate ANDs its condition into the statement's `WHERE`: a refused `update`/`delete` is a silent 0-row no-op, not an error, and a refused `insert` throws a bare `Error` that the tRPC error formatter turns into an opaque `INTERNAL_SERVER_ERROR`. A boundary procedure is what turns an uncapable call into an explicit `FORBIDDEN`, for both a mutation and a read — the policy is the check no future endpoint can forget, and the procedure is what makes the refusal visible. `createPlatformSecurityProcedure` is that procedure for the platform routers, and `createTenantSecurityProcedure` for the tenant routers gated by `manageSecurityPolicy`, whose `read` rule would otherwise answer an uncapable read with an empty result. The tables behind `crqIndicatorSettings` and `threatRelevanceSettings`, and `cweTechniqueOverrides` behind `cwe`, carry `manageSecurityWritePolicy` and not `manageSecurityPolicy`: the engine services read them under the origin of every member, so their `read` stays open. The procedure alone closes the reads of the first two routers, while `cwe` keeps its reads open to every member and puts only its mutations behind it. Both procedures sit on the base procedure, so the refusal comes before any input is validated, and `integration-tests/src/tests/http/tenant-security-routers.test.ts` calls every procedure of the seven tenant routers to keep it so, as `cwe-router.test.ts` does for the four mutations of `cwe`.
+That policy is still only the floor, not the whole gate, because the write gate ANDs its condition into the statement's `WHERE`: a refused `update`/`delete` is a silent 0-row no-op, not an error, and a refused `insert` throws a bare `Error` that the tRPC error formatter turns into an opaque `INTERNAL_SERVER_ERROR`. A boundary procedure is what turns an uncapable call into an explicit `FORBIDDEN`, for both a mutation and a read — the policy is the check no future endpoint can forget, and the procedure is what makes the refusal visible. `createPlatformSecurityProcedure` is that procedure for the platform routers, and `createTenantSecurityProcedure` for the tenant routers gated by `manageSecurityPolicy`, whose `read` rule would otherwise answer an uncapable read with an empty result. The tables behind `crqIndicatorSettings` and `threatRelevanceSettings`, `cweTechniqueOverrides` behind `cwe` and `dependency_rules` behind `assetDependencies`, carry `manageSecurityWritePolicy` and not `manageSecurityPolicy`: the engine services and the rule apply job read them under the origin of every member, so their `read` stays open. The procedure alone closes the reads of the first two routers, while `cwe` keeps its reads open to every member and puts only its mutations behind it, and `assetDependencies` puts its rule reads and writes behind it. Both procedures sit on the base procedure, so the refusal comes before any input is validated, and `integration-tests/src/tests/http/tenant-security-routers.test.ts` calls every procedure of the seven tenant routers to keep it so, as `cwe-router.test.ts` does for the four mutations of `cwe` and `asset-dependency-rules-authorization.test.ts` for the rule procedures of `assetDependencies`, and `cwe-link.test.ts` and `asset-dependency-rules.test.ts` check the table policy itself from the service.
 
 The four tenant RBAC link tables (`groupUsers`, `groupRoles`, `roleCapabilities`, `serviceAccountGroups`) follow the same rule for the same reason, since the capability chain reads them: their link policies in `link-policies.ts` declare writes only.
 
@@ -248,6 +309,7 @@ Repository security is enforced at **two levels**:
 - **Cross-tenant reads** (e.g., finding the account of a person being added, by email or XTM One id, in `members`) — document the bypass reason.
 - **Bootstrapping** (e.g., `createTenantWithAdmin`) — bulk insert during tenant creation.
 - **A child table joined to its parent's secured view** — read the child raw, joined in the same statement to the parent rows `views.<parent>` admitted, when the child's policies only re-check that parent: through the child's own view they run once per child row, a cost the plan prices and JIT then compiles. It holds only while the child carries nothing but parent-scoped policies, which check the parent row and nothing of the child's. Each table read this way gets its entry in `READ_JOINED_TO_ADMITTED_PARENT` (`module/src/security/tenancy-conventions.test.ts`), which fails when a read rule names a column of the child besides its parent key. `findTargetingClaimPairs` and `findRelevantForScenario` read `threat_analysis_locations` and `threat_analysis_sectors` so; the eight other claim tables of a threat carry the same pair of policies.
+- **A finding's asset, joined to `views.assetEvidence`** — the converse: the finding's `supportingAssetMarkingPolicy` already checks its asset, so joining `views.supportingAssets` filters the asset twice, which PostgreSQL reads as two independent conditions, underestimating the rows and probing an index per finding. A read of findings that needs the asset's columns takes `{ asset, join }` from `findingAsset(views)` (`supporting-assets/finding-asset.ts`), which hands the table out only with its join on the finding's asset id, and one that needs none joins no asset at all. A page ordered on the asset's columns passes `sortsOnAsset`, which names the tenant on both sides so the sort walks the asset's tenant-led indexes. The finding's asset rule names no tenant either, for the same reason, and leans on the key naming the tenant from a finding to its asset (`asset_evidence_asset_tenant_fk`): `tenancy-conventions.test.ts` fails when either table's policies, or that key, stop allowing it. With no asset index leading to a tenant's findings anymore, `asset_evidence_tenant_idx` does, or a small tenant's counts would scan every tenant's findings.
 
 ### Exception: the capability chain reads `groups` directly, never through `views.groups`
 

@@ -30,6 +30,8 @@ const cell = (
   state: met ? 'validated' : 'contradicted',
   validatedVotes: met ? 1 : 0,
   totalVotes: 1,
+  tests: 1,
+  heldTests: met ? 1 : 0,
   latestProofAt,
 });
 

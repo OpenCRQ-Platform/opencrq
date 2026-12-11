@@ -367,6 +367,9 @@ msgstr "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asse
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 
+msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is} other {# more already linked by hand are left as they are}}, {hiddenManual, plural, one {# hidden} other {# hidden}}."
+msgstr "{alreadyManual, plural, one {# more already linked by hand is left as it is} other {# more already linked by hand are left as they are}}, {hiddenManual, plural, one {# hidden} other {# hidden}}."
+
 msgid "{amount, plural, one {About once every # month} other {About once every # months}}"
 msgstr "{amount, plural, one {About once every # month} other {About once every # months}}"
 
@@ -561,6 +564,9 @@ msgstr "{count, plural, one {# from {fromLabel} to no posture} other {# from {fr
 
 msgid "{count, plural, one {# from no posture to {toLabel}} other {# from no posture to {toLabel}}}"
 msgstr "{count, plural, one {# from no posture to {toLabel}} other {# from no posture to {toLabel}}}"
+
+msgid "{count, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{count, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
 
 msgid "{count, plural, one {# high} other {# high}}"
 msgstr "{count, plural, one {# high} other {# high}}"
@@ -804,8 +810,8 @@ msgstr "{feed} · updated {date}"
 msgid "{figure} · {verdict}"
 msgstr "{figure} · {verdict}"
 
-msgid "{figure} moved with no input, model or estate change recorded between these runs"
-msgstr "{figure} moved with no input, model or estate change recorded between these runs"
+msgid "{figure} moved more than the input, model or estate changes recorded between these runs explain"
+msgstr "{figure} moved more than the input, model or estate changes recorded between these runs explain"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -886,9 +892,6 @@ msgstr "{head}, {rest}"
 msgid "{head}, and {tail}"
 msgstr "{head}, and {tail}"
 
-msgid "{held, plural, one {# of {tested} tested techniques held} other {# of {tested} tested techniques held}}"
-msgstr "{held, plural, one {# of {tested} tested techniques held} other {# of {tested} tested techniques held}}"
-
 msgid "{held} detection results out of {total} detected the attack"
 msgstr "{held} detection results out of {total} detected the attack"
 
@@ -900,6 +903,9 @@ msgstr "{hidden, plural, one {# more control} other {# more controls}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
+
+msgid "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
+msgstr "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
 
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, assigned to {other}, which gives it {band}."
@@ -1063,11 +1069,11 @@ msgstr "{misconfiguration} on {assetName}"
 msgid "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
 msgstr "{misconfigurations, plural, one {# misconfiguration on your assets carrying its data is to fix first.} other {# misconfigurations on your assets carrying its data are to fix first.}}"
 
-msgid "{missed, plural, one {# not detected} other {# not detected}}"
-msgstr "{missed, plural, one {# not detected} other {# not detected}}"
+msgid "{missed, plural, one {# test not detected} other {# tests not detected}}"
+msgstr "{missed, plural, one {# test not detected} other {# tests not detected}}"
 
-msgid "{missed, plural, one {# not prevented} other {# not prevented}}"
-msgstr "{missed, plural, one {# not prevented} other {# not prevented}}"
+msgid "{missed, plural, one {# test not prevented} other {# tests not prevented}}"
+msgstr "{missed, plural, one {# test not prevented} other {# tests not prevented}}"
 
 msgid "{months, plural, one {# month} other {# months}}"
 msgstr "{months, plural, one {# month} other {# months}}"
@@ -1480,6 +1486,9 @@ msgstr "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 
+msgid "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
+msgstr "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
+
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} on {family} assets can now be contested by a capability of the catalogue"
 
@@ -1491,6 +1500,12 @@ msgstr "{technique} on {family} assets is no longer contested by any control of 
 
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} on {family} assets is now contested by a control of the estate"
+
+msgid "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
+msgstr "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
+
+msgid "{tests, plural, one {{heldTests} of # test held} other {{heldTests} of # tests held}}"
+msgstr "{tests, plural, one {{heldTests} of # test held} other {{heldTests} of # tests held}}"
 
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
@@ -1540,6 +1555,9 @@ msgstr "{total, plural, one {# asset · sorted with the linked first} other {# a
 
 msgid "{total, plural, one {# asset} other {# assets}}"
 msgstr "{total, plural, one {# asset} other {# assets}}"
+
+msgid "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
+msgstr "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
 
 msgid "{total, plural, one {# event} other {# events}}"
 msgstr "{total, plural, one {# event} other {# events}}"
@@ -2324,6 +2342,9 @@ msgstr "Activity window opens {opens}, still open"
 msgid "Activity window still open, with no opening date"
 msgstr "Activity window still open, with no opening date"
 
+msgid "Actor repertoires"
+msgstr "Actor repertoires"
+
 msgid "Actor shares and the loss-driver split are decompositions the engine asserts. The technique column is an attribution by persisted exposure: it is what makes the ribbons add up, and the engine does not assert it."
 msgstr "Actor shares and the loss-driver split are decompositions the engine asserts. The technique column is an attribution by persisted exposure: it is what makes the ribbons add up, and the engine does not assert it."
 
@@ -2669,8 +2690,8 @@ msgstr "An error occurred while reading the access relations. Please try again."
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
-msgid "an identity no longer in the inventory, which gave {band}"
-msgstr "an identity no longer in the inventory, which gave {band}"
+msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
+msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 
 msgid "an unnamed producer"
 msgstr "an unnamed producer"
@@ -4031,6 +4052,9 @@ msgstr "Coming soon"
 
 msgid "Comment"
 msgstr "Comment"
+
+msgid "Comment changed."
+msgstr "Comment changed."
 
 msgid "Community Edition"
 msgstr "Community Edition"
@@ -7562,6 +7586,9 @@ msgstr "Linked by"
 msgid "Links"
 msgstr "Links"
 
+msgid "Links {total, plural, one {# supporting asset} other {# supporting assets}}, {hiddenTotal, plural, one {# hidden by your clearance} other {# hidden by your clearance}}."
+msgstr "Links {total, plural, one {# supporting asset} other {# supporting assets}}, {hiddenTotal, plural, one {# hidden by your clearance} other {# hidden by your clearance}}."
+
 msgid "Linux"
 msgstr "Linux"
 
@@ -9854,6 +9881,9 @@ msgstr "OpenAEV assets found"
 
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
+
+msgid "OpenAEV injector weakness (openaev-weakness)"
+msgstr "OpenAEV injector weakness (openaev-weakness)"
 
 msgid "OpenAEV posture"
 msgstr "OpenAEV posture"
@@ -12445,6 +12475,15 @@ msgstr "Set by {name}, the worst of {total} applicable findings, which alone tak
 msgid "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
 msgstr "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
 
+msgid "Set by a finding hidden by your clearance, the only applicable finding."
+msgstr "Set by a finding hidden by your clearance, the only applicable finding."
+
+msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
+msgstr "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
+
+msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
+msgstr "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
+
 msgid "Set by an answer in the risk scope's financial questionnaire."
 msgstr "Set by an answer in the risk scope's financial questionnaire."
 
@@ -14197,6 +14236,9 @@ msgstr "The technique readings could not be loaded."
 msgid "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 msgstr "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 
+msgid "The techniques, CVEs or weights of the admitted actors changed"
+msgstr "The techniques, CVEs or weights of the admitted actors changed"
+
 msgid "The TEF is now read for country {to}, it was {from}"
 msgstr "The TEF is now read for country {to}, it was {from}"
 
@@ -15546,6 +15588,9 @@ msgstr "Weakest path"
 msgid "Weakness classes (CWE)"
 msgstr "Weakness classes (CWE)"
 
+msgid "Weakness reported by OpenAEV"
+msgstr "Weakness reported by OpenAEV"
+
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "Weakness reset to the shipped techniques successfully."
 
@@ -15987,6 +16032,9 @@ msgstr "Worst case must be ≥ typical case"
 msgid "Worst finding"
 msgstr "Worst finding"
 
+msgid "Worst finding hidden by your clearance"
+msgstr "Worst finding hidden by your clearance"
+
 msgid "Worst finding: {from} → {to}."
 msgstr "Worst finding: {from} → {to}."
 
@@ -16107,6 +16155,9 @@ msgstr "You're all caught up! No unread notifications."
 
 msgid "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
 msgstr "Your assets and their vulnerabilities tell OpenCRQ where an attacker can get in."
+
+msgid "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
+msgstr "Your clearance hides every endpoint of this supplier. Choose more among the assets synchronised from OpenAEV."
 
 msgid "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."
 msgstr "Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments."

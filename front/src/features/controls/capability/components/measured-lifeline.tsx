@@ -29,8 +29,8 @@ const toPoints = (rate: number): number => roundPercentPoints(rate, 0);
 
 const previousLabel = (previous: string): string => t`from ${previous}`;
 
-const heldLine = (held: number, tested: number): string =>
-  plural(held, { one: `# of ${tested} tested techniques held`, other: `# of ${tested} tested techniques held` });
+const heldLine = (heldTests: number, tests: number): string =>
+  plural(tests, { one: `${heldTests} of # test held`, other: `${heldTests} of # tests held` });
 
 const coverageLine = ({ credited, tested }: { credited: number, tested: number }): string => {
   const readout = formatRateReadout(credited === 0 ? 0 : tested / credited, tested, credited);
@@ -59,7 +59,7 @@ const markAnnouncement = (mark: ProvenPostureMark): string => {
     formatBoundedRate(mark.value),
     change === null || mark.previous === null ? null : `${change} ${previousLabel(formatBoundedRate(mark.previous))}`,
   ].filter((part) => part !== null).join(', ');
-  return `${summary}. ${heldLine(mark.payload.held, mark.payload.tested)}. ${coverageLine(mark.payload)}.`;
+  return `${summary}. ${heldLine(mark.payload.heldTests, mark.payload.tests)}. ${coverageLine(mark.payload)}.`;
 };
 
 const MarkTooltip: FunctionComponent<{ mark: ProvenPostureMark }> = ({ mark }) => {
@@ -78,7 +78,7 @@ const MarkTooltip: FunctionComponent<{ mark: ProvenPostureMark }> = ({ mark }) =
           </>
         )}
       </div>
-      <Text as="span" variant="content-compact">{heldLine(mark.payload.held, mark.payload.tested)}</Text>
+      <Text as="span" variant="content-compact">{heldLine(mark.payload.heldTests, mark.payload.tests)}</Text>
       <Text as="span" variant="content-compact" className="text-default-secondary">{coverageLine(mark.payload)}</Text>
     </>
   );

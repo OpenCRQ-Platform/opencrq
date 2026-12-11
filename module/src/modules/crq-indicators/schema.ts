@@ -14,10 +14,8 @@ import { cve } from '../cve/schema';
 import { mitreTechniques } from '../mitre-attack/schema';
 import {
   budgetReviewTenantIsolationPolicy,
-  crqIndicatorRunMarkingPolicy,
   crqIndicatorRunTenantIsolationPolicy,
   defineSecurityPolicies,
-  riskScenarioMarkingPolicy,
   riskScenarioTenantIsolationPolicy,
   treatmentPlanTenantIsolationPolicy,
 } from '../../security';
@@ -57,6 +55,13 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
    * Null on a run older than this column.
    */
   resultFingerprint: text('result_fingerprint'),
+  /**
+   * A digest of the threat the run read per actor (`threatRepertoireFingerprintOf`): its played
+   * techniques, the CVEs it claims, its class and its share. The class shares stored per run do not see
+   * a change inside a class, so the change explainer reads this to name a repertoire change. Null on a
+   * run older than this column.
+   */
+  threatRepertoireFingerprint: text('threat_repertoire_fingerprint'),
   /** Worlds drawn. */
   iterations: integer('iterations').notNull(),
   /** The probability an attack lands an impact, mixture-weighted. */
@@ -205,17 +210,14 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
   index('crq_indicator_runs_risk_scenario_created_idx').on(table.riskScenarioId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 
-defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy);
 
 /**
  * One row per attacker the run simulated, with its share, its own vulnerability and the facts
  * about its race that the surface owes a reader per attacker rather than per run. An attacker is an
  * actor class standing for its admitted actors, so `groupName` and `groupEntityType` are null on it.
- *
- * `groupKey` pairs the row with its unplayable obstacles. A row naming a single actor holds the
- * threat id there with NO foreign key on purpose: a run is a dated snapshot of what the evidence
- * said, and a re-ingestion that drops an analysis must not silently rewrite the history of the runs
- * that were computed from it.
+ * `groupKey` is an id drawn for the run, naming no threat, that pairs the row with its unplayable
+ * obstacles.
  */
 export const crqIndicatorGroupScores = pgTable('crq_indicator_group_scores', {
   id: uuid('id').primaryKey(),
@@ -242,7 +244,7 @@ export const crqIndicatorGroupScores = pgTable('crq_indicator_group_scores', {
   index('crq_indicator_group_scores_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorGroupScores, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorGroupScores, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * Which of the two reach gaps a pair fell into. `estate`: a playable pair the tenant's declared
@@ -261,12 +263,12 @@ export const crqIndicatorRunReachGaps = pgTable('crq_indicator_run_reach_gaps', 
   index('crq_indicator_run_reach_gaps_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * One obstacle an attacker's repertoire could not play at all, per attacker. An attack run stops
  * there rather than scoring zero, so the surface names the obstacle instead of showing a silent
- * zero. `groupKey` follows the same no-foreign-key rule as the group scores.
+ * zero. `groupKey` is the key of the attacker's group score row.
  */
 export const crqIndicatorRunUnplayableObstacles = pgTable('crq_indicator_run_unplayable_obstacles', {
   id: uuid('id').primaryKey(),
@@ -277,7 +279,7 @@ export const crqIndicatorRunUnplayableObstacles = pgTable('crq_indicator_run_unp
   index('crq_indicator_run_unplayable_obstacles_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunUnplayableObstacles, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRunUnplayableObstacles, crqIndicatorRunTenantIsolationPolicy);
 
 export type CrqControlWhatIfKind = 'capability';
 
@@ -327,7 +329,7 @@ export const crqControlWhatIfResults = pgTable('crq_control_what_if_results', {
   index('crq_control_what_if_results_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqControlWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqControlWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 export const CRQ_PLAN_WHAT_IF_RUN_PLAN_UNIQUE = 'crq_plan_what_if_results_run_plan_uniq';
 
@@ -359,7 +361,7 @@ export const crqPlanWhatIfResults = pgTable('crq_plan_what_if_results', {
   index('crq_plan_what_if_results_plan_idx').on(table.planId),
 ]);
 
-defineSecurityPolicies(crqPlanWhatIfResults, treatmentPlanTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqPlanWhatIfResults, treatmentPlanTenantIsolationPolicy);
 
 /**
  * What one figure of a budget review is worth on one run: a paired difference between two postures
@@ -388,7 +390,7 @@ export const crqBudgetReviewResults = pgTable('crq_budget_review_results', {
   index('crq_budget_review_results_line_idx').on(table.lineId),
 ]);
 
-defineSecurityPolicies(crqBudgetReviewResults, budgetReviewTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqBudgetReviewResults, budgetReviewTenantIsolationPolicy);
 
 /**
  * The annual loss of one run at each posture a budget review's risk tolerance is read at, in the shape
@@ -413,7 +415,7 @@ export const crqBudgetReviewAnnualLosses = pgTable('crq_budget_review_annual_los
   check('crq_budget_review_annual_losses_posture_ck', sql`${table.posture} IN ('reference', 'without-build')`),
 ]);
 
-defineSecurityPolicies(crqBudgetReviewAnnualLosses, budgetReviewTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqBudgetReviewAnnualLosses, budgetReviewTenantIsolationPolicy);
 
 /**
  * What interdicting one technique is worth, one row per technique the run scored, summed over the
@@ -433,7 +435,7 @@ export const crqTechniqueWhatIfResults = pgTable('crq_technique_what_if_results'
   index('crq_technique_what_if_results_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * What fixing one flaw is worth, one row per CVE of the run's door whose threat rises above a
@@ -463,7 +465,7 @@ export const crqCveWhatIfResults = pgTable('crq_cve_what_if_results', {
   index('crq_cve_what_if_results_cve_idx').on(table.cveId),
 ]);
 
-defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * A measured control's fix lever on one run: the euros the run's own `ale_mean` drops by when the
@@ -494,7 +496,7 @@ export const crqFailingFixWhatIfResults = pgTable('crq_failing_fix_what_if_resul
   check('crq_failing_fix_what_if_results_failing_ck', sql`${table.failingAssets} > 0`),
 ]);
 
-defineSecurityPolicies(crqFailingFixWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqFailingFixWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * A measured control's move to its top strength rung on one run, its coverage and verdicts held.
@@ -514,7 +516,7 @@ export const crqTopRungWhatIfResults = pgTable('crq_top_rung_what_if_results', {
   index('crq_top_rung_what_if_results_control_idx').on(table.controlId),
 ]);
 
-defineSecurityPolicies(crqTopRungWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqTopRungWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * What one harvest run's ALE drops by when the scenario's data stays sensitive `lifetime_years` after
@@ -533,7 +535,7 @@ export const crqRetentionWhatIfResults = pgTable('crq_retention_what_if_results'
   check('crq_retention_what_if_results_lifetime_ck', sql`${table.lifetimeYears} > 0`),
 ]);
 
-defineSecurityPolicies(crqRetentionWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqRetentionWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * The distribution of one run's annual loss, one row per run, its `id` reusing the run's. The
@@ -557,7 +559,7 @@ export const crqIndicatorRunAnnualLosses = pgTable('crq_indicator_run_annual_los
   foreignKey({ name: 'crq_indicator_run_annual_losses_run_fk', columns: [table.runId], foreignColumns: [crqIndicatorRuns.id] }).onDelete('cascade'),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunAnnualLosses, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRunAnnualLosses, crqIndicatorRunTenantIsolationPolicy);
 
 export const crqIndicatorTefInputs = pgTable('crq_indicator_tef_inputs', {
   riskScenarioId: uuid('risk_scenario_id').primaryKey().references(() => riskScenarios.id, { onDelete: 'cascade' }),
@@ -567,7 +569,7 @@ export const crqIndicatorTefInputs = pgTable('crq_indicator_tef_inputs', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-defineSecurityPolicies(crqIndicatorTefInputs, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(crqIndicatorTefInputs, riskScenarioTenantIsolationPolicy);
 
 export const TEF_FALLBACK_REASONS = ['incomplete_firmography', 'unmapped_sector', 'unmapped_country'] as const;
 export type TefFallbackReason = typeof TEF_FALLBACK_REASONS[number];
@@ -624,4 +626,4 @@ export const tefEstimates = pgTable('tef_estimates', {
   )`),
 ]);
 
-defineSecurityPolicies(tefEstimates, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(tefEstimates, riskScenarioTenantIsolationPolicy);

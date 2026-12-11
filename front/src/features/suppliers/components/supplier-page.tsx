@@ -45,7 +45,7 @@ export const SupplierPage: FunctionComponent<{ supplier: Supplier, children: Rea
           victim={supplier.openctiOrganizationStixId === null || !signal ? null : { count: signal.count, lastAt: signal.lastAt }}
           openCtemCaseCount={xtmOneCases === null ? null : openCaseCount(xtmOneCases)}
           harvestScenarioCount={distinctScenarioCount(postQuantum?.scenarios ?? [])}
-          sources={supplierSources(endpoints?.length ?? 0, supplier.openctiOrganizationStixId, xtmOneCases?.length ?? 0)}
+          sources={supplierSources((endpoints?.length ?? 0) + supplier.hiddenEndpointCount, supplier.openctiOrganizationStixId, xtmOneCases?.length ?? 0)}
           actions={(
             <>
               <AskArianeAction />

@@ -48,7 +48,7 @@ describe('Proven posture history', () => {
   const edrPreventionLines = async (organizationId: string | null = null) => (await linesOf()).filter((line) =>
     line.capabilityId === edrCapabilityId && line.function === 'prevent' && line.organizationId === organizationId);
 
-  const createAsset = async (name: string): Promise<string> => {
+  const createAsset = async (name: string, categoryId: 'host' | 'web_application' = 'host'): Promise<string> => {
     const id = uuidv7();
     await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
       id,
@@ -56,7 +56,7 @@ describe('Proven posture history', () => {
       description: null,
       ownerId: null,
       exposure: 'unknown',
-      categoryId: 'host',
+      categoryId,
       criticality: 'unknown',
     });
     return id;
@@ -112,7 +112,7 @@ describe('Proven posture history', () => {
     const lines = await linesOf();
     expect(new Set(lines.map((line) => `${line.capabilityId}:${line.function}`))).toEqual(creditedKeys);
     expect(lines).toHaveLength(creditedKeys.size);
-    expect(lines.every((line) => line.organizationId === null && line.tested === 0 && line.held === 0 && !line.replayed)).toBe(true);
+    expect(lines.every((line) => line.organizationId === null && line.tested === 0 && line.tests === 0 && line.heldTests === 0 && !line.replayed)).toBe(true);
     expect(lines.every((line) => line.credited > 0 && line.changedAt.getTime() === NOW.getTime())).toBe(true);
     expect(outcome).toEqual({ lines: creditedKeys.size, replayedLines: 0, replayedDays: 0 });
   });
@@ -153,11 +153,22 @@ describe('Proven posture history', () => {
       function: 'prevent',
       organizationId: null,
       tested: 1,
-      held: 0,
+      tests: 1,
+      heldTests: 0,
       changedAt: later,
       replayed: false,
     })]);
     expect(added[0].credited).toBe(before.find((line) => line.capabilityId === edrCapabilityId && line.function === 'prevent')!.credited);
+  });
+
+  it('counts the success rate in host tests, each held or not, and the coverage in techniques', async () => {
+    await insertResult(await createAsset('Workstation A'), [{ state: 'dismissed', at: new Date(NOW.getTime() - HOUR_MS) }]);
+    await insertResult(await createAsset('Workstation B'), [{ state: 'applicable', at: new Date(NOW.getTime() - HOUR_MS) }]);
+    await insertResult(await createAsset('Portal', 'web_application'), [{ state: 'dismissed', at: new Date(NOW.getTime() - HOUR_MS) }]);
+
+    await record();
+
+    expect(await edrPreventionLines()).toEqual([expect.objectContaining({ tested: 1, tests: 2, heldTests: 1 })]);
   });
 
   it('closes a control’s line when the tenant removes its last credited technique, and reopens it when the coverage returns', async () => {
@@ -183,10 +194,10 @@ describe('Proven posture history', () => {
     const restoredAt = new Date(NOW.getTime() + 3 * HOUR_MS);
     await record(adminTenantId, restoredAt);
 
-    expect((await edrPreventionLines()).map(({ credited, tested, held, changedAt }) => ({ credited, tested, held, changedAt }))).toEqual([
-      { credited: opened.credited, tested: 0, held: 0, changedAt: NOW },
-      { credited: 0, tested: 0, held: 0, changedAt: removedAt },
-      { credited: opened.credited, tested: 0, held: 0, changedAt: restoredAt },
+    expect((await edrPreventionLines()).map(({ credited, tested, tests, changedAt }) => ({ credited, tested, tests, changedAt }))).toEqual([
+      { credited: opened.credited, tested: 0, tests: 0, changedAt: NOW },
+      { credited: 0, tested: 0, tests: 0, changedAt: removedAt },
+      { credited: opened.credited, tested: 0, tests: 0, changedAt: restoredAt },
     ]);
   });
 
@@ -219,9 +230,9 @@ describe('Proven posture history', () => {
 
     await record();
 
-    expect(await edrPreventionLines(null)).toEqual([expect.objectContaining({ tested: 1, held: 0 })]);
-    expect(await edrPreventionLines(openId)).toEqual([expect.objectContaining({ tested: 1, held: 0 })]);
-    expect(await edrPreventionLines(closedId)).toEqual([expect.objectContaining({ tested: 1, held: 1 })]);
+    expect(await edrPreventionLines(null)).toEqual([expect.objectContaining({ tested: 1, tests: 2, heldTests: 1 })]);
+    expect(await edrPreventionLines(openId)).toEqual([expect.objectContaining({ tested: 1, tests: 2, heldTests: 1 })]);
+    expect(await edrPreventionLines(closedId)).toEqual([expect.objectContaining({ tested: 1, tests: 1, heldTests: 1 })]);
   });
 
   it('trims the lines past a year but keeps the one in force at the cut-off', async () => {
@@ -233,7 +244,8 @@ describe('Proven posture history', () => {
       function: 'prevent' as const,
       credited: 5,
       tested: 0,
-      held: 0,
+      tests: 0,
+      heldTests: 0,
       changedAt,
     });
     await db.insert(controlProvenPostureHistory).values([line(daysAgo(400)), line(daysAgo(380)), line(daysAgo(10))]);
@@ -254,10 +266,10 @@ describe('Proven posture history', () => {
 
     const outcome = await record();
 
-    expect((await edrPreventionLines()).map(({ tested, held, changedAt, replayed }) => ({ tested, held, changedAt, replayed }))).toEqual([
-      { tested: 1, held: 1, changedAt: midnightOf(daysAgo(29)), replayed: true },
-      { tested: 1, held: 0, changedAt: midnightOf(daysAgo(9)), replayed: true },
-      { tested: 1, held: 1, changedAt: NOW, replayed: false },
+    expect((await edrPreventionLines()).map(({ tested, tests, heldTests, changedAt, replayed }) => ({ tested, tests, heldTests, changedAt, replayed }))).toEqual([
+      { tested: 1, tests: 1, heldTests: 1, changedAt: midnightOf(daysAgo(29)), replayed: true },
+      { tested: 1, tests: 1, heldTests: 0, changedAt: midnightOf(daysAgo(9)), replayed: true },
+      { tested: 1, tests: 1, heldTests: 1, changedAt: NOW, replayed: false },
     ]);
     expect(outcome.replayedDays).toBe(30);
   });

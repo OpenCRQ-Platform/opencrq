@@ -11,12 +11,13 @@ export type AssetNamesById = ReadonlyMap<string, { name: string | null, derivedN
 /**
  * What the reach holds about the assets a page of findings sits on, over the scenario's primary
  * assets: the asset's shortest depth, its links to those primary assets and, for a provider, how
- * many of its dependents are first reached one level above it and the smallest of them.
+ * many of its dependents are first reached one level above it and the smallest of them the reader
+ * sees, null when it sees none.
  */
 export interface ReachWaysIn {
   depths: ReadonlyArray<{ supportingAssetId: string, depth: number }>,
   directLinks: ReadonlyArray<{ supportingAssetId: string, primaryAssetId: string }>,
-  dependentWays: ReadonlyArray<{ providerAssetId: string, count: number, firstDependentAssetId: string }>,
+  dependentWays: ReadonlyArray<{ providerAssetId: string, count: number, firstDependentAssetId: string | null }>,
 }
 
 interface WayIn {
@@ -59,6 +60,9 @@ export const placeFindingRows = <T extends { supportingAssetId: string }>(
     const ways = dependentWaysById.get(assetId);
     if (ways === undefined) {
       return NO_WAY_IN;
+    }
+    if (ways.firstDependentAssetId === null) {
+      return { firstPath: null, pathCount: ways.count };
     }
     const via = names.get(ways.firstDependentAssetId);
     return {

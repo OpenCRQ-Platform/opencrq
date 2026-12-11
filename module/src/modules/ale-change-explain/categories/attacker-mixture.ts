@@ -1,5 +1,5 @@
 import type { ActorClass } from '../../threat-analyses/actor-classes';
-import type { ChangeCategory, ChangeEvent, ComparedRunRow } from '../types';
+import type { CategoryResolverInput, ChangeCategory, ChangeEvent, ComparedRunRow } from '../types';
 import { directionOf, valuesDiffer } from '../change-values';
 
 type ShareRow = Pick<ComparedRunRow['groupScores'][number], 'actorClass' | 'share'>;
@@ -95,6 +95,43 @@ export const attackerMixtureCategory: ChangeCategory = {
         values: { format: 'count', before: admittedBefore, after: admittedAfter },
       }];
 
-    return [...admittedEvents, ...shareEvents];
+    return [...admittedEvents, ...shareEvents, ...repertoireEvents(before.run, after.run, window)];
   },
+};
+
+type RepertoireRun = Pick<ComparedRunRow, 'id' | 'threatRepertoireFingerprint'>;
+
+/**
+ * The class shares are summed per class, so they do not see a change inside a class: an actor gaining
+ * techniques or CVEs, or weight moving between two actors of one class. Each run stores a digest of the
+ * threat it read per actor; a digest that differs between the two runs is that change, named as such
+ * and hung on the earliest run of the window that read the later run's threat. A run older than the
+ * digest says nothing of it.
+ */
+const repertoireEvents = (before: RepertoireRun, after: RepertoireRun, window: CategoryResolverInput['window']): Array<ChangeEvent> => {
+  const from = before.threatRepertoireFingerprint;
+  const to = after.threatRepertoireFingerprint;
+  if (from === null || to === null || from === to) {
+    return [];
+  }
+  const inner = window.filter((run) => run.id !== before.id && run.id !== after.id);
+  let anchor = after.id;
+  for (let index = inner.length - 1; index >= 0; index--) {
+    const digest = inner[index].threatRepertoireFingerprint;
+    if (digest === null) {
+      continue;
+    }
+    if (digest !== to) {
+      break;
+    }
+    anchor = inner[index].id;
+  }
+  return [{
+    category: 'attacker-mixture',
+    moment: { kind: 'run', runId: anchor },
+    direction: 'none',
+    item: { kind: 'run-figure', key: 'threat-repertoire', label: null, link: { kind: 'scenario-tab', tab: 'threat' } },
+    sentence: { key: 'threat-repertoire-changed', parts: {} },
+    values: null,
+  }];
 };

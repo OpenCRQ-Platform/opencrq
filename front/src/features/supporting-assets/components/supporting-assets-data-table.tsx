@@ -8,6 +8,7 @@ import { i18n } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, AssetCriticality, AssetSortKey, AssetSubcategory } from '@app/module/client';
+import type { XtmCounterpart, XtmProduct } from '../../xtm/xtm-counterparts';
 import { ASSET_CATEGORY_VALUES, postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { AssetName } from '../../../components/shared/asset-name';
 import { ConfirmDialog } from '../../../components/shared/confirm-dialog';
@@ -33,6 +34,9 @@ import { exposureIsNotApplicable } from '../exposure-utils';
 import { identityGlanceOf } from '../identity-glance-utils';
 import { SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS, supportingAssetsListSearchSchema } from '../supporting-assets-list-search';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { assetCounterpartKeys } from '../../xtm/asset-counterpart-keys';
+import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../xtm/xtm-counterparts';
+import { assetSourcedCounterparts } from '../asset-sourced-counterparts';
 import { postureBandWord } from './posture-band-word';
 import { SupportingAssetCreateSheet } from './supporting-asset-create-sheet';
 
@@ -54,6 +58,10 @@ interface SupportingAsset {
   owner: { id: string | null, name: string | null } | null,
   sources: Array<string>,
   groups: Array<{ id: string, name: string }>,
+  /** Every key XTM One, OpenCTI or OpenAEV may hold for the asset, as its hero looks it up. */
+  counterpartKeys: Array<string>,
+  /** The XTM products the asset came from, as its source rows open it there (the hero's rule). */
+  sourced: Partial<Record<XtmProduct, XtmCounterpart>>,
 }
 
 const TABLE_ID = 'supportingAssets';
@@ -131,6 +139,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
   ));
   const { data: comparison } = useQuery(trpc.declaredEstate.comparison.queryOptions({ organizationId: organizationId ?? null }));
   const { data: techniqueCounts } = useQuery(trpc.supportingAssets.getTechniqueCountPerCategory.queryOptions());
+  const { data: connectors } = useQuery(trpc.connectors.listConnectors.queryOptions());
   const countByCategory = new Map<string, number>(
     (techniqueCounts ?? []).map((r) => [r.categoryId, r.techniqueCount]),
   );
@@ -138,7 +147,15 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     ...asset,
     techniqueCount: countByCategory.get(asset.categoryId) ?? 0,
     sources: asset.sources.flatMap((s) => (s.source ? [s.source] : [])),
+    counterpartKeys: assetCounterpartKeys(asset),
+    // A repository, a package or a web application OpenAEV reported has no hostname its lookup matches:
+    // the product it came from is marked from its source link first.
+    sourced: assetSourcedCounterparts(asset.sources, connectors, { key: null, name: asset.name ?? asset.derivedName, objectType: t`Asset` }),
   }));
+  // The same assets in XTM One, OpenCTI and OpenAEV: one batched lookup per page (chunked to fit a
+  // URL), the keys the asset hero uses; nothing while not connected or unavailable, never an error.
+  // A source link is a key too (`openaev:<asset id>`), so an asset that came from a product is found there.
+  const counterparts = useCounterparts('ASSET', enrichedData.flatMap((asset) => asset.counterpartKeys));
   const total = data?.total ?? 0;
   const observationCount = data?.totalObservations ?? 0;
 
@@ -170,7 +187,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
                   : <Icon name="bot" size={16} className="text-default-secondary" aria-label={t`Non-human identity`} />}
               </span>
             )}
-            <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" />
+            <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" titleOnName />
+            <XtmRowMarks counterparts={rowCounterparts('ASSET', counterparts, row.original.counterpartKeys, row.original.sourced)} />
           </span>
         );
       },

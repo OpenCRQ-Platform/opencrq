@@ -18,6 +18,7 @@ import {
   DOCS_FACTORY,
   linkedNumbers,
   readIssue,
+  removePullRequests,
   STATUS,
   syncIssue,
   targets,
@@ -590,6 +591,7 @@ describe('addDocsIssues', () => {
   });
   const boardCard = (number, overrides = {}) => ({
     id: `card-I${number}`,
+    type: 'ISSUE',
     isArchived: false,
     fieldValueByName: { name: STATUS.backlog },
     content: { number, repository: { nameWithOwner: 'Docs/Repo' } },
@@ -599,8 +601,9 @@ describe('addDocsIssues', () => {
     const cards = [
       boardCard(1, { isArchived: true, fieldValueByName: null }),
       boardCard(5),
-      { id: 'other', content: { number: 2, repository: { nameWithOwner: 'org/repo' } } },
-      { id: 'draft', content: null },
+      { id: 'other', type: 'ISSUE', content: { number: 2, repository: { nameWithOwner: 'org/repo' } } },
+      { id: 'docs-pr', type: 'PULL_REQUEST', isArchived: false, fieldValueByName: null, content: { number: 2, repository: { nameWithOwner: 'Docs/Repo' } } },
+      { id: 'draft', type: 'DRAFT_ISSUE', content: null },
     ];
     const calls = [];
     let fail = failStatusOnce;
@@ -670,6 +673,83 @@ describe('addDocsIssues', () => {
       `docs/repo#2: [dry run] add to the board -> ${STATUS.inbox}`,
       `docs/repo#3: [dry run] add to the board -> ${STATUS.inbox}`,
     ]);
+  });
+});
+
+describe('removePullRequests', () => {
+  const pullCard = (id, repo, number, overrides = {}) => ({
+    id, type: 'PULL_REQUEST', content: { number, repository: { nameWithOwner: repo } }, ...overrides,
+  });
+  const fakeBoard = ({ failOn = null } = {}) => {
+    const cards = [
+      pullCard('pr-7', 'Org/Repo', 7),
+      pullCard('pr-8', 'org/repo', 8),
+      pullCard('pr-other', 'org/elsewhere', 3),
+      { id: 'issue-2', type: 'ISSUE', content: {} },
+      { id: 'draft', type: 'DRAFT_ISSUE', content: {} },
+      { id: 'unreadable', type: 'REDACTED', content: null },
+    ];
+    const calls = [];
+    const gh = {
+      graphql: async (query, variables) => {
+        calls.push({ query, variables });
+        if (query.includes('archivedStates')) {
+          return { node: { items: page(cards.map((entry) => ({ ...entry }))) } };
+        }
+        if (query.includes('deleteProjectV2Item')) {
+          if (variables.item === failOn) {
+            throw new Error('transient failure');
+          }
+          return { deleteProjectV2Item: { deletedItemId: variables.item } };
+        }
+        return {};
+      },
+    };
+    const deleted = () => calls.filter(({ query }) => query.includes('deleteProjectV2Item')).map(({ variables }) => variables.item);
+    return { gh, calls, deleted };
+  };
+  const project = { id: 'P', statusFieldId: 'F', options: {} };
+
+  it('deletes every pull request card, archived ones included, and leaves the issue, draft and unreadable cards', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const board = fakeBoard();
+    assert.equal(await removePullRequests(board.gh, project, ['org/repo'], false), 0);
+    assert.deepEqual(board.deleted(), ['pr-7', 'pr-8', 'pr-other']);
+    assert.match(board.calls[0].query, /archivedStates: \[ARCHIVED, NOT_ARCHIVED\]/);
+  });
+
+  it('names the cards of the run\'s repositories and only counts the others', async (t) => {
+    const logged = [];
+    t.mock.method(console, 'log', (line) => logged.push(line));
+    await removePullRequests(fakeBoard().gh, project, ['org/repo'], false);
+    assert.deepEqual(logged, [
+      'Org/Repo#7: delete the pull request card',
+      'org/repo#8: delete the pull request card',
+      'delete 1 pull request card(s) of other repositories',
+    ]);
+  });
+
+  it('writes nothing on a dry run', async (t) => {
+    const logged = [];
+    t.mock.method(console, 'log', (line) => logged.push(line));
+    const board = fakeBoard();
+    await removePullRequests(board.gh, project, ['org/repo'], true);
+    assert.ok(!board.calls.some(({ query }) => query.includes('mutation')));
+    assert.deepEqual(logged, [
+      'Org/Repo#7: [dry run] delete the pull request card',
+      'org/repo#8: [dry run] delete the pull request card',
+      '[dry run] delete 1 pull request card(s) of other repositories',
+    ]);
+  });
+
+  it('reports a card it could not delete, without naming another repository, and deletes the rest', async (t) => {
+    const logged = [];
+    t.mock.method(console, 'log', (line) => logged.push(line));
+    const board = fakeBoard({ failOn: 'pr-other' });
+    assert.equal(await removePullRequests(board.gh, project, ['org/repo'], false), 1);
+    assert.deepEqual(board.deleted(), ['pr-7', 'pr-8', 'pr-other']);
+    assert.ok(logged.includes('::error::a pull request card of another repository: transient failure'));
+    assert.ok(!logged.some((line) => line.includes('elsewhere')));
   });
 });
 

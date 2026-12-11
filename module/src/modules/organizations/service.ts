@@ -9,7 +9,7 @@ import type { AssetCategory } from '../supporting-assets/constants';
 import { decodeJournalValue, encodeJournalValue } from '../../db/journal-value';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
-import { originUserId, requireTenantId } from '../../security';
+import { originActor, requireTenantId } from '../../security';
 import { ORGANIZATION_IDENTITY_FIELDS, SCOPE_EVENTS_LIMIT } from './constants';
 import { RiskScopeAlreadyExistsError, RiskScopeNotFoundError } from './errors';
 import { ORGANIZATIONS_ID_TENANT_UNIQUE, ORGANIZATIONS_PKEY } from './schema';
@@ -74,6 +74,7 @@ interface JournalScope {
   tenantId: string,
   organizationId: string,
   userId: string | null,
+  serviceAccountId: string | null,
 }
 
 interface MappingChange {
@@ -161,6 +162,8 @@ export interface OrganizationIdentityEvent {
   readonly after: JournalValue,
   readonly createdAt: Date,
   readonly userName: string | null,
+  readonly serviceAccountId: string | null,
+  readonly serviceAccountName: string | null,
 }
 
 export interface AssetMappingEvent {
@@ -170,6 +173,8 @@ export interface AssetMappingEvent {
   readonly estateMode: { readonly from: EstateMode, readonly to: EstateMode } | null,
   readonly createdAt: Date,
   readonly userName: string | null,
+  readonly serviceAccountId: string | null,
+  readonly serviceAccountName: string | null,
 }
 
 export interface AssetMappingEventAsset {
@@ -187,7 +192,7 @@ export const organizationsService = defineService(
   {
     createOrganizations: async ({ atomic, eventOrigin }, values: Array<CreateOrganizationValues>) => {
       const tenantId = requireTenantId(eventOrigin);
-      const userId = originUserId(eventOrigin) ?? null;
+      const actor = originActor(eventOrigin);
       await atomic(async ({ repo: atomicRepo }) => {
         await atomicRepo.validateFirmographyIds(firmographyIds(values));
         try {
@@ -206,7 +211,7 @@ export const organizationsService = defineService(
           [...new Set(organization.countryIds ?? [])].map((countryId) => ({ organizationId: organization.id, countryId, tenantId }))));
         for (const organization of values) {
           const added = await insertMappingRows(atomicRepo, organization.id, tenantId, organization.mappedAssetIds ?? []);
-          await journalMapping(atomicRepo, { tenantId, organizationId: organization.id, userId }, { added, removed: [], estateMode: null });
+          await journalMapping(atomicRepo, { tenantId, organizationId: organization.id, ...actor }, { added, removed: [], estateMode: null });
         }
       });
     },
@@ -220,7 +225,7 @@ export const organizationsService = defineService(
       const { mapping, countryIds, ...columns } = values;
       await repo.validateFirmographyIds(firmographyIds([{ sectorId: columns.sectorId, countryIds }]));
       const tenantId = requireTenantId(eventOrigin);
-      const scope = { tenantId, organizationId: id, userId: originUserId(eventOrigin) ?? null };
+      const scope = { tenantId, organizationId: id, ...originActor(eventOrigin) };
       return await atomic(async ({ repo: atomicRepo }) => {
         const before = await atomicRepo.lockOrganizationForUpdate(id);
         if (!before) {
@@ -273,12 +278,12 @@ export const organizationsService = defineService(
         return;
       }
       const tenantId = requireTenantId(eventOrigin);
-      const userId = originUserId(eventOrigin) ?? null;
+      const actor = originActor(eventOrigin);
       await atomic(async ({ repo: atomicRepo }) => {
         await atomicRepo.lockOrganizationForUpdate(organizationId);
         const added = await insertMappingRows(atomicRepo, organizationId, tenantId, supportingAssetIds);
         if (added.length > 0) {
-          await journalMapping(atomicRepo, { tenantId, organizationId, userId }, { added, removed: [], estateMode: null });
+          await journalMapping(atomicRepo, { tenantId, organizationId, ...actor }, { added, removed: [], estateMode: null });
           await atomicRepo.updateOrganization(organizationId, { estateChangedAt: new Date() });
         }
       });
@@ -291,6 +296,8 @@ export const organizationsService = defineService(
         after: decodeJournalValue(row.newValue),
         createdAt: row.createdAt,
         userName: row.userName,
+        serviceAccountId: row.serviceAccountId,
+        serviceAccountName: row.serviceAccountName,
       })),
     getAssetMappingHistory: async ({ repo }, organizationId: string): Promise<Array<AssetMappingEvent>> =>
       (await repo.findAssetMappingEvents(organizationId, SCOPE_EVENTS_LIMIT)).map((row) => ({
@@ -300,6 +307,8 @@ export const organizationsService = defineService(
         estateMode: row.oldEstateMode === null || row.newEstateMode === null ? null : { from: row.oldEstateMode, to: row.newEstateMode },
         createdAt: row.createdAt,
         userName: row.userName,
+        serviceAccountId: row.serviceAccountId,
+        serviceAccountName: row.serviceAccountName,
       })),
     getAssetMappingEventAssets: async ({ repo }, eventId: string): Promise<Array<AssetMappingEventAsset>> =>
       await repo.findAssetMappingEventAssets(eventId),

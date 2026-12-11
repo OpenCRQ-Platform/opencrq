@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { XtmCounterpart, XtmEmblemInput } from './xtm-counterparts';
 import { FAILED, renderWithTrpc } from '../../providers/trpc-test-harness';
-import { emblemProducts, factValueLabel, howItGetsThere, safeCounterpartUrl, visibleSurfaceSections, XtmConnectTeaser, xtmEmblemState, XtmPivotEmblems, XtmPivotPreview, XtmRowMarks, xtmSourceProducts } from './xtm-counterparts';
+import { emblemProducts, factValueLabel, howItGetsThere, rowCounterparts, safeCounterpartUrl, visibleSurfaceSections, XtmConnectTeaser, xtmEmblemState, XtmPivotEmblems, XtmPivotPreview, XtmRowMarks, xtmSourceProducts } from './xtm-counterparts';
 
 const canConfigure = vi.fn<() => boolean>();
 vi.mock('../../hooks/utils/use-has-manage-security', () => ({ useHasManageSecurity: () => canConfigure() }));
@@ -337,5 +337,58 @@ describe('XtmRowMarks', () => {
     await waitFor(() => expect(link.querySelector<HTMLElement>('[data-testid="xtm-mark"]')?.style.width).toBe('16px'));
     // Found: the design system's highlight ink, the same for every product.
     expect(link.querySelector('[data-testid="xtm-mark"]')?.className).toContain('text-icon-highlight');
+  });
+});
+
+describe('rowCounterparts on asset rows', () => {
+  const asset = (product: 'xtmone' | 'opencti' | 'openaev', key: string, objectId = `${product}-1`): XtmCounterpart => ({
+    key, product, objectId, objectType: 'Asset', objectName: key, objectUrl: `https://${product}.example/${objectId}`, facts: [],
+  });
+
+  it('orders the marks XTM One, OpenCTI, OpenAEV, whatever order the lookup answered in', () => {
+    const answered = [asset('openaev', 'web-01'), asset('opencti', 'web-01'), asset('xtmone', 'web-01')];
+    expect(rowCounterparts('ASSET', answered, ['Web-01']).map((c) => c.product)).toEqual(['xtmone', 'opencti', 'openaev']);
+  });
+
+  it('shows only the products found for one of the row keys, one mark each', () => {
+    const answered = [
+      asset('openaev', 'openaev:a1', 'a1'),
+      asset('openaev', 'web-01', 'a2'),
+      asset('opencti', 'db-01'),
+      asset('xtmone', 'web-02'),
+    ];
+    const marks = rowCounterparts('ASSET', answered, ['openaev:a1', 'web-01', null]);
+    expect(marks.map((c) => [c.product, c.objectId])).toEqual([['openaev', 'a1']]);
+  });
+
+  it('draws nothing for a row with no key or no match', () => {
+    expect(rowCounterparts('ASSET', [asset('xtmone', 'web-01')], [])).toEqual([]);
+    expect(rowCounterparts('ASSET', [asset('xtmone', 'web-01')], ['db-01'])).toEqual([]);
+    expect(rowCounterparts('ASSET', [], ['web-01'])).toEqual([]);
+  });
+
+  it('leaves XTM One out on a kind it holds nothing for', () => {
+    const answered = [asset('xtmone', 'CVE-2024-3400'), { ...MATCH }];
+    expect(rowCounterparts('VULNERABILITY', answered, ['cve-2024-3400']).map((c) => c.product)).toEqual(['opencti']);
+  });
+
+  it('marks a product the row came from by its source link, though the lookup found nothing (a repository)', () => {
+    const sourced = { openaev: asset('openaev', 'repo-1', 'repo-1') };
+    expect(rowCounterparts('ASSET', [], ['openaev:repo-1'], sourced).map((c) => [c.product, c.objectUrl]))
+      .toEqual([['openaev', 'https://openaev.example/repo-1']]);
+  });
+
+  it('keeps the source link of a sourced row and takes the facts the lookup answered for that product', () => {
+    const facts = [{ key: 'findings', value: '3' }];
+    const sourced = { openaev: asset('openaev', 'repo-1', 'repo-1') };
+    const answered = [{ ...asset('openaev', 'openaev:repo-1', 'other'), facts }, asset('xtmone', 'openaev:repo-1')];
+    const marks = rowCounterparts('ASSET', answered, ['openaev:repo-1'], sourced);
+    expect(marks.map((c) => [c.product, c.objectId])).toEqual([['xtmone', 'xtmone-1'], ['openaev', 'repo-1']]);
+    expect(marks[1]?.facts).toEqual(facts);
+  });
+
+  it('renders the row marks in that order, XTM One first', () => {
+    renderWithTrpc(<XtmRowMarks counterparts={rowCounterparts('ASSET', [asset('opencti', 'web-01'), asset('xtmone', 'web-01')], ['web-01'])} />);
+    expect(screen.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual(['Open in XTM One', 'Open in OpenCTI']);
   });
 });

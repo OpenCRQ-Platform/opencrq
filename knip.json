@@ -24,12 +24,9 @@
       "entry": [
         "src/routes/**/*.{ts,tsx}",
         "src/lib/lingui-po-module.ts",
-        "local.eslint.config.ts",
-        "lingui.config.ts",
-        "vite.config.ts"
+        "local.eslint.config.ts"
       ],
-      "ignoreDependencies": ["flag-icons"],
-      "vite": false
+      "ignoreDependencies": ["flag-icons"]
     },
     "module": {
       "entry": [
@@ -44,11 +41,8 @@
       "entry": ["src/tests/**/*.test.ts"]
     }
   },
-  "ignoreWorkspaces": ["docs", "website"],
+  "ignoreWorkspaces": ["docs"],
   "ignoreBinaries": ["run", "podman"],
-  "ignoreDependencies": [
-    "@tanstack/table-core"
-  ],
   "exclude": ["optionalPeerDependencies"],
   "ignoreExportsUsedInFile": true
 }

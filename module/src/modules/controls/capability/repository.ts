@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, min, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, min, notInArray, or, sql } from 'drizzle-orm';
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type {
@@ -1051,7 +1051,7 @@ export const controlCapabilityRepository = defineRepository({
       .from(views.controlCapabilityAssessmentEvents)
       .where(and(
         eq(views.controlCapabilityAssessmentEvents.tenantId, tenantId),
-        ne(views.controlCapabilityAssessmentEvents.type, 'sources_changed'),
+        notInArray(views.controlCapabilityAssessmentEvents.type, ['sources_changed', 'comment_changed']),
         or(
           isNull(views.controlCapabilityAssessmentEvents.organizationId),
           eq(views.controlCapabilityAssessmentEvents.organizationId, organizationId),

@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
@@ -10,7 +10,7 @@ import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -53,9 +53,10 @@ export const ASSET_EVIDENCE_KEY = [
   { column: 'misconfigurationCheck', type: 'text' },
   { column: 'misconfigurationKind', type: 'text' },
   { column: 'misconfigurationPort', type: 'integer' },
+  { column: 'misconfigurationDetail', type: 'text' },
 ] as const;
 export const TAG_NAME_UNIQUE = 'tags_tenant_name_uq';
-export const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
+const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
 
 /**
  * The canonical asset: one row per real machine, whatever number of connectors report it.
@@ -162,6 +163,7 @@ export const supportingAssetSources = pgTable('supporting_asset_sources', {
   check('supporting_asset_sources_criticality_rule_ck', sql`${table.reportedCriticalityRule} IN (${literals(ASSET_CRITICALITY_RULE_VALUES)})`),
 ]);
 
+// No marking policy: a read joins views.supportingAssets instead, a policy here measured far slower (domain-modules deep-dive).
 defineSecurityPolicies(supportingAssetSources, tenantIsolationPolicy);
 
 /**
@@ -553,7 +555,7 @@ defineSecurityPolicies(supportingAssetCriticalityLifts, tenantIsolationPolicy);
 
 export const assetEvidence = pgTable('asset_evidence', {
   id: uuid('id').primaryKey(),
-  supportingAssetId: uuid('supporting_asset_id').notNull().references(() => supportingAssets.id, { onDelete: 'cascade' }),
+  supportingAssetId: uuid('supporting_asset_id').notNull(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   // Exactly one of cveId, mitreTechniqueId or misconfigurationKind is non-null (check constraint below)
   cveId: uuid('cve_id'),
@@ -565,6 +567,11 @@ export const assetEvidence = pgTable('asset_evidence', {
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
   /** The port the check found the misconfiguration on, null when it named none. */
   misconfigurationPort: integer('misconfiguration_port'),
+  /**
+   * What the check named the defect in its own words, when its kind alone does not tell two defects
+   * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
+   */
+  misconfigurationDetail: text('misconfiguration_detail'),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
   sourceScenarioId: text('source_scenario_id'),
@@ -615,6 +622,7 @@ export const assetEvidence = pgTable('asset_evidence', {
     table.misconfigurationCheck,
     table.misconfigurationKind,
     table.misconfigurationPort,
+    table.misconfigurationDetail,
   ).nullsNotDistinct(),
   // The CVE and technique pages read the findings of one flaw. A CVE row belongs to one tenant; a
   // technique is shared by every tenant, hence the tenant beside it. They prefix the state indexes
@@ -628,11 +636,19 @@ export const assetEvidence = pgTable('asset_evidence', {
   index('asset_evidence_cve_state_idx').on(table.cveId, table.currentState, table.id).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_cve_changed_idx').on(table.cveId, table.currentStateChangedAt, table.id).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_technique_state_idx').on(table.mitreTechniqueId, table.tenantId, table.currentState, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
+  // A tenant's findings read whole: the finding's asset rule names no tenant, so no index of the
+  // asset leads to them, and a small tenant would otherwise scan every tenant's findings.
+  index('asset_evidence_tenant_idx').on(table.tenantId, table.id),
   // The findings list narrowed to misconfigurations, which no flaw table indexes.
   index('asset_evidence_misconfiguration_tenant_idx').on(table.tenantId, table.misconfigurationKind).where(sql`${table.misconfigurationKind} IS NOT NULL`),
   index('asset_evidence_technique_changed_idx').on(table.mitreTechniqueId, table.tenantId, table.currentStateChangedAt, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_id_tenant_id_uq').on(table.id, table.tenantId),
+  foreignKey({
+    name: 'asset_evidence_asset_tenant_fk',
+    columns: [table.supportingAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
+  }).onDelete('cascade'),
   foreignKey({
     name: 'asset_evidence_cve_tenant_fk',
     columns: [table.cveId, table.tenantId],
@@ -659,6 +675,17 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
    */
   sourceFindingId: text('source_finding_id'),
   /**
+   * Who reports it: a connector of this instance, or an XTM One push (no connector, `sourceFindingId`
+   * `xtm_one:<source>:<XTM One finding id>`), which stands until XTM One withdraws it.
+   */
+  origin: text('origin').notNull().default('connector').$type<EvidenceSourceOrigin>(),
+  /** The scanner, EDR or code scanner XTM One read the finding from (`tenable`, `dependabot`); null for a connector. */
+  pushedSource: text('pushed_source'),
+  /** Whether the source reads installed versions, so its look at the asset counts as patch coverage. */
+  readsVersion: boolean('reads_version').notNull().default(false),
+  /** When XTM One withdrew its report: the source then no longer stands behind any verdict. */
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  /**
    * Which repeated probe made this assertion, matching `assetEnumerations.scope`: the scenario for
    * OpenAEV, empty for a connector whose sync walks an asset whole.
    */
@@ -683,6 +710,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique('asset_evidence_sources_uq').on(table.assetEvidenceId, table.connectorId, table.sourceFindingId).nullsNotDistinct(),
+  check('asset_evidence_sources_origin_ck', sql`${table.origin} IN (${literals(EVIDENCE_SOURCE_ORIGIN_VALUES)})`),
+  check('asset_evidence_sources_pushed_ck', sql`${table.origin} = 'connector' OR ${table.connectorId} IS NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),
   // The tenant-wide reads count and join a tenant's findings from this index alone.
@@ -694,6 +723,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   }).onDelete('cascade'),
 ]);
 
+// No marking policy: a read joins views.assetEvidence instead, a policy here measured far slower (domain-modules deep-dive).
 defineSecurityPolicies(assetEvidenceSources, tenantIsolationPolicy);
 
 /** One row per product version a source names as carrying its finding. A source naming no software has none. */

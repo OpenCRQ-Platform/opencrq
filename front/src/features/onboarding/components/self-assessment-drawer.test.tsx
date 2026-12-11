@@ -39,7 +39,7 @@ const capability = (id: string, domain: string, position: number, assessment: ob
   lastAssessedConnector: null,
 });
 
-const MANUAL_L1 = { strengthRung: 'L1', coverageBucket: 'L1', strengthMode: 'manual', coverageMode: 'manual', coverageBasis: 'declared', comment: null };
+const MANUAL_L1 = { strengthRung: 'L1', coverageBucket: 'L1', strengthMode: 'manual', coverageMode: 'manual', coverageBasis: 'declared', comment: 'Rolled out in Q3' };
 const DERIVED_L2 = { strengthRung: 'L2', coverageBucket: 'L2', strengthMode: 'auto', coverageMode: 'auto', coverageBasis: 'declared', comment: null };
 
 const CATALOGUE = [
@@ -83,7 +83,7 @@ describe('SelfAssessmentDrawer', () => {
   it('groups the capabilities by domain in the catalogue order, each with its assessed count', async () => {
     renderDrawer();
 
-    const triggers = (await screen.findAllByRole('button', { name: /assessed$/ })).map((button) => button.textContent);
+    const triggers = (await screen.findAllByRole('button', { description: /assessed$/ })).map((button) => button.textContent);
     expect(triggers).toEqual(['Endpoints and servers1 of 1 assessed', 'Network0 of 1 assessed', 'Identities1 of 2 assessed']);
   });
 
@@ -92,6 +92,16 @@ describe('SelfAssessmentDrawer', () => {
 
     expect(await screen.findByText('Control edr')).toBeTruthy();
     expect(screen.queryByText('Control mfa')).toBeNull();
+  });
+
+  it('keeps a domain open while another one is opened', async () => {
+    renderDrawer();
+    await openDomain('Network');
+    await openDomain('Identities');
+
+    expect(screen.getByText('Control edr')).toBeTruthy();
+    expect(screen.getByText('Control waf')).toBeTruthy();
+    expect(screen.getByText('Control mfa')).toBeTruthy();
   });
 
   it('shows the saved levels of an assessed capability and marks a derived axis as Auto', async () => {
@@ -110,8 +120,18 @@ describe('SelfAssessmentDrawer', () => {
     fireEvent.click((await row('Control mfa')).getByRole('button', { name: 'Master' }));
 
     await vi.waitFor(() => {
-      expect(upserts).toEqual([{ capabilityId: 'mfa', strengthRung: 'L3', coverageBucket: null, reattach: [], comment: null }]);
+      expect(upserts).toEqual([{ capabilityId: 'mfa', strengthRung: 'L3', coverageBucket: null, reattach: [], comment: 'Rolled out in Q3' }]);
     });
+  });
+
+  it('saves nothing when the pick is the level the capability already holds', async () => {
+    const { upserts } = renderDrawer();
+    await openDomain('Identities');
+
+    fireEvent.click((await row('Control mfa')).getByRole('button', { name: 'Basic' }));
+    fireEvent.click((await row('Control mfa')).getByRole('button', { name: 'Basic' }));
+
+    expect(upserts).toEqual([]);
   });
 
   it('keeps the first pick on an unassessed capability and saves both axes with the second one', async () => {

@@ -237,6 +237,8 @@ export { POSTURE_BANDS, postureBandForScore, postureBandRange, postureSeverityBa
 export type { PostureBand, SeverityBand } from './modules/finding-score/bands';
 export { partFigure } from './modules/finding-score/engine';
 export type { ScorePart, ScoreTermKey } from './modules/finding-score/engine';
+export { isCarriedByCategory, isFullyHeld, isTested, listedTechniqueIds, TECHNIQUE_VERDICTS, techniqueVerdict, withCarriedParents } from './modules/finding-score/technique-verdict';
+export type { HiddenTechniqueVerdict, TechniqueReadings, TechniqueVerdict, VerdictTestTally } from './modules/finding-score/technique-verdict';
 export { CVE_ID_MAX_LENGTH, CVE_ID_PATTERN, TECHNIQUE_EXTERNAL_ID_PATTERN } from './modules/finding-score/vulnerability-filter';
 export type { VulnerabilityFilter } from './modules/finding-score/vulnerability-filter';
 export { MAPPING_LANE_CONFIDENCE } from './modules/technique-mapping/constants';
@@ -264,7 +266,7 @@ export { THREAT_SOURCE_KINDS } from './modules/threat-analyses/source-kinds';
 export type { ThreatSourceKind } from './modules/threat-analyses/source-kinds';
 export { HARVEST_LABEL } from './modules/threat-analyses/harvest-admission';
 export type { HarvestAdmissionReason } from './modules/threat-analyses/harvest-admission';
-export { EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES, isExpectationMet } from './modules/control-validation/constants';
+export { EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES } from './modules/control-validation/constants';
 export type { EvidenceLineSortKey, ValidationState } from './modules/control-validation/constants';
 export {
   CONFIDENCE_GATE_LEVELS,

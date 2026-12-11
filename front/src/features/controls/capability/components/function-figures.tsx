@@ -8,12 +8,12 @@ import type { ProvenPosture } from '../utils/validation-summary-utils';
 import { ProofMeter } from '../ui/proof-meter';
 import { measuredPosture } from '../utils/function-posture-utils';
 import { coveredTechniquesForFunction } from '../utils/technique-matrix-utils';
-import { describeProofFreshness, formatRateReadout } from '../utils/validation-summary-utils';
+import { describeProofFreshness, formatRateReadout, formatTestRateReadout } from '../utils/validation-summary-utils';
 
 const describeMisses = (isPrevention: boolean, missed: number): string =>
   (isPrevention
-    ? plural(missed, { one: '# not prevented', other: '# not prevented' })
-    : plural(missed, { one: '# not detected', other: '# not detected' }));
+    ? plural(missed, { one: '# test not prevented', other: '# tests not prevented' })
+    : plural(missed, { one: '# test not detected', other: '# tests not detected' }));
 
 interface FunctionFiguresProps {
   capabilityFunction: CapabilityFunction,
@@ -72,15 +72,14 @@ export const FunctionFigures: FunctionComponent<FunctionFiguresProps> = ({
         </div>
       )}
 
-      {/* A function nothing has tested carries no rate at all: the coverage row above already
-          reads `0 / 502`, and a rate over an empty sample would be a figure with no measurement
-          behind it. */}
-      {measured !== null && measured.tested > 0 && (
+      {/* A function no test reached carries no rate at all: a rate over an empty sample would be a
+          figure with no measurement behind it. */}
+      {measured !== null && measured.tests > 0 && (
         <div className="mt-3 flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
             <Text as="span" variant="content-compact" className="uppercase text-default-secondary"><Trans>Success rate</Trans></Text>
             <Text as="span" variant="content-compact" className="tabular-nums">
-              {formatRateReadout(measured.successRate, measured.met, measured.tested)}
+              {formatTestRateReadout(measured.successRate, measured.heldTests, measured.tests)}
             </Text>
           </div>
           <ProofMeter ratio={measured.successRate} tone={measured.tone} />

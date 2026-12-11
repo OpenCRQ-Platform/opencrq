@@ -28,10 +28,10 @@ export interface AssetPostureComposition {
 
 export interface AssetPosture {
   score: number,
-  /** Its exploitability, its impact and its score, all three on 0 to 100. */
+  /** Its exploitability, its impact and its score, all three on 0 to 100; its id and CVE null when the reader's markings hide it. */
   worstFinding: {
-    evidenceId: string,
-    name: string,
+    evidenceId: string | null,
+    name: string | null,
     exploitability: number,
     impact: number,
     score: number,

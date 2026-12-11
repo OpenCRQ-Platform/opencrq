@@ -1,0 +1,56 @@
+/** @vitest-environment jsdom */
+import { i18n } from '@lingui/core';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AssetSourcesCard } from './asset-sources-card';
+
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useQuery: () => ({ data: [] }),
+}));
+
+vi.mock('../../../lib', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useTRPC: () => ({ connectors: { listConnectors: { queryOptions: () => ({}) } } }),
+}));
+
+beforeAll(() => {
+  i18n.load('en', {});
+  i18n.activate('en');
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+type Entry = Parameters<typeof AssetSourcesCard>[0]['sources'][number];
+
+const entry = (overrides: Partial<Entry>): Entry => ({
+  connectorId: null,
+  origin: 'connector',
+  source: null,
+  sourceAssetId: 'asset-1',
+  firstSeenAt: null,
+  lastSeenAt: null,
+  reportedName: null,
+  reportedCategoryId: 'host',
+  reportedExposure: 'unknown',
+  reportedCriticality: 'unknown',
+  ...overrides,
+});
+
+describe('AssetSourcesCard', () => {
+  it('draws the XTM One mark on the row an XTM One push reports', () => {
+    render(<AssetSourcesCard sources={[entry({ origin: 'xtm_one', sourceAssetId: 'xtm_one:lab-xtm-5' })]} />);
+    expect(screen.getByText('XTM One')).toBeTruthy();
+    expect(screen.getByTestId('xtm-mark')).toBeTruthy();
+    expect(screen.queryByTestId('asset-source-logo-slot')).toBeNull();
+  });
+
+  it('keeps an empty 20 px logo slot on a row with no logo, so the names line up', () => {
+    render(<AssetSourcesCard sources={[entry({ origin: 'user' })]} />);
+    expect(screen.getByText('Set by hand')).toBeTruthy();
+    expect(screen.getByTestId('asset-source-logo-slot').className).toContain('h-5 w-5');
+    expect(screen.queryByTestId('xtm-mark')).toBeNull();
+  });
+});

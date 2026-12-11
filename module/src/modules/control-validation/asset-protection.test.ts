@@ -32,6 +32,7 @@ const row = (overrides: Partial<ValidationEvidenceRow>): ValidationEvidenceRow =
   evaluatedAt: new Date('2026-09-28T12:00:00Z'),
   runVerdict: 'dismissed',
   runAt: new Date('2026-09-28T12:00:00Z'),
+  onHost: false,
   ...overrides,
 });
 

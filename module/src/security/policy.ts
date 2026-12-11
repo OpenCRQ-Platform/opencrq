@@ -83,6 +83,12 @@ export const originUserId = (origin: EventOrigin): string | undefined =>
 export const originServiceAccountId = (origin: EventOrigin): string | undefined =>
   (origin.type === 'connector' ? origin.serviceAccountId : undefined);
 
+/** The one actor of a change, as the pair of nullable columns a journal row stores. */
+export const originActor = (origin: EventOrigin): { userId: string | null, serviceAccountId: string | null } => ({
+  userId: originUserId(origin) ?? null,
+  serviceAccountId: originServiceAccountId(origin) ?? null,
+});
+
 /**
  * Who asked for a job, read off whoever books it: `user` for a request a person made, `connector`
  * for one a service account made, `system` for anything else. Attribution only — whether anybody

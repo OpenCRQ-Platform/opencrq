@@ -20,6 +20,7 @@ import { computePoolName, instrumentPoolAcquisition, recordReconnectionAttempt, 
 import { readDatabaseStatistics, registerDbTableMetrics } from './db-table-metrics';
 import { findSeedSkipReason, resetDatabaseIfVersionChanged, restorePreservedMetadata, storeCurrentVersion, storeSeededBoot } from './db-reset';
 import { ensureDefaultPlatformRolesAndGroups } from './default-platform-roles-and-groups';
+import { poolReleasingFailedBegin } from './failed-begin-release';
 import { ensureInitialTenant } from './initial-tenant';
 import { xtmOneSeedDirectoryFromConfig } from './xtm-one-seed-accounts';
 
@@ -28,6 +29,7 @@ const logger = createLogger({ engine: DB_ENGINE_KEY });
 const { logTrace, logWarn, logWarnFromError, logError, logFromError, logErrorFromError, logFromFatalError } = logger;
 
 const reconnecting = new Set<Pool>();
+let stopping = false;
 
 const onConnect = (client: ClientBase) => onPoolClientConnect(client, logger);
 
@@ -52,8 +54,8 @@ instrumentPoolAcquisition(controlPool, CONTROL_POOL_NAME);
 let statementObserver: StatementObserver | null = null;
 let tableMetricsRegistered = false;
 
-const drizzleDB = drizzle(pool, { schema, logger: { logQuery: (query, params) => statementObserver?.logQuery(query, params) } });
-const controlDB = drizzle(controlPool, { schema });
+const drizzleDB = drizzle(poolReleasingFailedBegin(pool), { schema, logger: { logQuery: (query, params) => statementObserver?.logQuery(query, params) } });
+const controlDB = drizzle(poolReleasingFailedBegin(controlPool), { schema });
 
 const waitForDatabase = async (maxRetries = 30, delayMs = 1_000) => {
   let lastErr: unknown;
@@ -93,6 +95,7 @@ const fenceOlderReleases = async ({ record }: { record: boolean }) => {
 };
 
 const startDbEngine = async () => {
+  stopping = false;
   logTrace('Starting database initialization...');
   const serverVersion = await waitForDatabase();
   logTrace('Database is ready.', { postgres: serverVersion ?? 'unknown' });
@@ -222,7 +225,7 @@ const startDbEngine = async () => {
     logTrace('Attempting to reconnect to the database...', { pool: name });
 
     let failures = 0;
-    while (true) {
+    while (!stopping) {
       recordReconnectionAttempt(target, name);
       try {
         await probeConnection(target);
@@ -231,12 +234,16 @@ const startDbEngine = async () => {
         reconnecting.delete(target);
         return;
       } catch (e) {
+        if (stopping) {
+          break;
+        }
         failures += 1;
         const log = reconnectFailureLevel(e, failures) === 'warn' ? logWarnFromError : logErrorFromError;
         log(e, 'Could not reconnect to the database. Retrying in 5 seconds...', { pool: name, failures });
         await sleep(5_000);
       }
     }
+    reconnecting.delete(target);
   };
 
   /*
@@ -244,6 +251,9 @@ const startDbEngine = async () => {
    * on the Pool itself, and a Pool with no listener for it throws where nothing can catch it.
    */
   const watch = (target: Pool, name: string) => target.on('error', (e) => {
+    if (stopping) {
+      return;
+    }
     logFromError(e, 'A database error occurred. The pool will attempt to reconnect.', { pool: name });
     reconnect(target, name);
   });
@@ -253,6 +263,8 @@ const startDbEngine = async () => {
   return {
     // Every other engine has stopped by now, so nothing new reaches these pools. A client still held keeps `end()` waiting.
     stop: async () => {
+      // An ended pool can only fail a probe, and the loop would log that failure as an outage.
+      stopping = true;
       await controlPool.end();
       await pool.end();
     },

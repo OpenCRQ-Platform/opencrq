@@ -16,9 +16,12 @@ export const declaredEstateRepository = defineRepository({
       setAt: views.declaredEstate.setAt,
       setByUserId: views.declaredEstate.setByUserId,
       setByName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
+      setByServiceAccountId: views.declaredEstate.setByServiceAccountId,
+      setByServiceAccountName: views.serviceAccounts.name,
     })
     .from(views.declaredEstate)
     .leftJoin(views.users, eq(views.users.id, views.declaredEstate.setByUserId))
+    .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, views.declaredEstate.setByServiceAccountId))
     .where(eq(views.declaredEstate.organizationId, organizationId)),
 
   /**
@@ -55,9 +58,12 @@ export const declaredEstateRepository = defineRepository({
       createdAt: views.declaredEstateEvents.createdAt,
       userId: views.declaredEstateEvents.userId,
       userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
+      serviceAccountId: views.declaredEstateEvents.serviceAccountId,
+      serviceAccountName: views.serviceAccounts.name,
     })
     .from(views.declaredEstateEvents)
     .leftJoin(views.users, eq(views.users.id, views.declaredEstateEvents.userId))
+    .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, views.declaredEstateEvents.serviceAccountId))
     .where(eq(views.declaredEstateEvents.organizationId, organizationId))
     .orderBy(desc(views.declaredEstateEvents.createdAt), desc(views.declaredEstateEvents.id))
     .limit(limit),

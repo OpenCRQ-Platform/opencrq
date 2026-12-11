@@ -11,6 +11,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'key_below_transition_floor': return t`Key below the transition floor`;
     case 'weak_certificate': return t`Weak certificate`;
     case 'not_checked': return t`Not checked`;
+    case 'openaev_weakness': return t`Weakness reported by OpenAEV`;
     default: return kind satisfies never;
   }
 };
@@ -18,12 +19,16 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
 export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string => {
   switch (check) {
     case 'tls-pqc': return t`TLS and post-quantum readiness (tls-pqc)`;
+    case 'openaev-weakness': return t`OpenAEV injector weakness (openaev-weakness)`;
     default: return check satisfies never;
   }
 };
 
-/** The defect and where it was found, as one line: a port is part of what to fix. */
-export const misconfigurationLabel = (kind: MisconfigurationKind, port: number | null): string => {
-  const label = misconfigurationKindLabel(kind);
+/**
+ * The defect and where it was found, as one line: a port is part of what to fix. A defect its kind
+ * alone does not name (an OpenAEV weakness) is named by its detail, the injector's own words.
+ */
+export const misconfigurationLabel = (kind: MisconfigurationKind, port: number | null, detail: string | null = null): string => {
+  const label = detail ?? misconfigurationKindLabel(kind);
   return port === null ? label : t`${label} (port ${port})`;
 };

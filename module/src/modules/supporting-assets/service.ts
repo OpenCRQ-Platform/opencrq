@@ -20,10 +20,10 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ManualAssetProperties, ReportedSoftware } from './types';
+import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, PushedEvidenceOutcome, ReportedSoftware } from './types';
 import type { IdentityFamily } from './identity-families';
 import type { FindingStateRow, SourceStanding } from './finding-state';
 import type { DependencyCandidateScope } from './repository';
@@ -31,7 +31,7 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { EventOrigin } from '../../security';
-import { isForeignKeyViolationOf, isUniqueViolationOf } from '../../db/pg-errors';
+import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
@@ -41,7 +41,7 @@ import { identityFamilyOf } from './identity-families';
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, EVIDENCE_HISTORY_TENANT_FK, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
 import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-freshness';
@@ -75,16 +75,16 @@ export class ConnectorBackedEvidenceError extends StructuredError {
   }
 }
 
-// The policy proves only the row's own tenant: a finding outside it is refused by the foreign key that names the tenant.
-const refusingForeignEvidence = async (write: () => PromiseLike<unknown>): Promise<void> => {
-  try {
-    await write();
-  } catch (error) {
-    if (isForeignKeyViolationOf(error, EVIDENCE_HISTORY_TENANT_FK)) {
-      throw newError('Evidence not found');
-    }
-    throw error;
+// A finding the caller cannot read answers as one that names nothing. It is locked, so its own
+// markings cannot change before the row is written.
+const refusingUnreadableEvidence = async (
+  lock: () => PromiseLike<ReadonlyArray<unknown>>,
+  write: () => PromiseLike<unknown>,
+): Promise<void> => {
+  if ((await lock()).length === 0) {
+    throw newError('Evidence not found');
   }
+  await write();
 };
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`
@@ -97,6 +97,7 @@ const assertValidEvidenceFinding = (row: {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationPort?: number | null,
+  misconfigurationDetail?: string | null,
 }) => {
   const misconfigured = Boolean(row.misconfigurationKind);
   if ([Boolean(row.cveId), Boolean(row.mitreTechniqueId), misconfigured].filter(Boolean).length !== 1) {
@@ -108,8 +109,9 @@ const assertValidEvidenceFinding = (row: {
   if (row.mitreTechniqueId && !row.expectationType) {
     throw newError('assetEvidence: expectationType must be set when mitreTechniqueId is set');
   }
-  if (misconfigured !== Boolean(row.misconfigurationCheck) || (!misconfigured && (row.misconfigurationPort ?? null) !== null)) {
-    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check or a port');
+  if (misconfigured !== Boolean(row.misconfigurationCheck)
+    || (!misconfigured && ((row.misconfigurationPort ?? null) !== null || (row.misconfigurationDetail ?? null) !== null))) {
+    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check, a port or a detail');
   }
 };
 
@@ -126,6 +128,7 @@ const evidenceUniqueKey = (row: {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationPort?: number | null,
+  misconfigurationDetail?: string | null,
 }): string => JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column] ?? null));
 
 // `a` counts as more recent than `b` when it has a later timestamp; a null/undefined
@@ -161,6 +164,7 @@ type BulkEvidenceRow = {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationPort?: number | null,
+  misconfigurationDetail?: string | null,
   isExposed: boolean,
   securityPlatformType?: string | null,
   /** When the connector observed it. Required, or the verdict log and the source would date it differently. */
@@ -169,8 +173,12 @@ type BulkEvidenceRow = {
   sourceScenarioName?: string | null,
   sourceSimulationId?: string | null,
   sourceInjectId?: string | null,
-  connectorId: string,
+  /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`). */
+  connectorId: string | null,
   sourceFindingId: string,
+  origin?: EvidenceSourceOrigin,
+  pushedSource?: string | null,
+  readsVersion?: boolean,
   /** Which repeated probe made this assertion, matched against the connector's enumeration marks. */
   scope?: string,
   externalReference?: string | null,
@@ -192,6 +200,7 @@ type UpsertedEvidenceRow = {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationPort: number | null,
+  misconfigurationDetail: string | null,
 };
 
 type EvidenceSourceRefsUpdateRow = {
@@ -442,6 +451,10 @@ const upsertEvidenceBatch = async (
       assetEvidenceId: upserted.id,
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
+      origin: e.origin ?? 'connector',
+      pushedSource: e.pushedSource ?? null,
+      readsVersion: e.readsVersion ?? false,
+      withdrawnAt: null,
       scope: e.scope ?? '',
       isExposed: e.isExposed,
       reason: e.reason ?? null,
@@ -461,9 +474,11 @@ const upsertEvidenceBatch = async (
   }
   const softwareReports = sourceReports.flatMap(({ row, software }) => {
     const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-    return software === undefined || (standing && !supersedes(row, standing)) ? [] : [{
+    // Only a connector names software; an XTM One push carries none.
+    const { connectorId } = row;
+    return software === undefined || connectorId === null || (standing && !supersedes(row, standing)) ? [] : [{
       assetEvidenceId: row.assetEvidenceId,
-      connectorId: row.connectorId,
+      connectorId,
       sourceFindingId: row.sourceFindingId,
       software,
     }];
@@ -803,10 +818,10 @@ const deleteAssetsAndStampEstate = async (
 };
 
 /** Narrows a connector input's properties to the `machine` variant, for the identity set builder. */
-const machineProps = (a: ConnectorAssetInput) => (a.properties?.family === 'machine' ? a.properties : undefined);
+const machineProps = (a: Pick<ConnectorAssetInput, 'properties'>) => (a.properties?.family === 'machine' ? a.properties : undefined);
 
 /** One machine identifier off a connector input, as a 0-or-1-element array ready for `flatMap`. */
-const machinePropValue = (a: ConnectorAssetInput, key: 'hardwareUuid' | 'directoryDeviceId' | 'cloudVmId' | 'cloudResourceId' | 'agentExternalReference'): Array<string> => {
+const machinePropValue = (a: Pick<ConnectorAssetInput, 'properties'>, key: 'hardwareUuid' | 'directoryDeviceId' | 'cloudVmId' | 'cloudResourceId' | 'agentExternalReference'): Array<string> => {
   const value = machineProps(a)?.[key];
   return value ? [value] : [];
 };
@@ -1113,6 +1128,380 @@ const writeManualAssetTags = async (repo: SupportingAssetsRepo, eventOrigin: Eve
     }
   }
   await repo.setAssetTagsBatch(tenantId, null, [{ supportingAssetId: assetId, tagIds }], pushedByXtmOne);
+};
+
+/**
+ * One observation to write: a connector's input, or an XTM One push (no connector, `connectorId`
+ * null). `supersededSourceAssetId` is set on a Defender self-merge remapped onto its survivor.
+ */
+type ObservationInput = Omit<ConnectorAssetInput, 'connectorId'> & { connectorId: string | null, supersededSourceAssetId?: string };
+
+/** What a push did with one asset: its own observation was on file, it joined an asset the tenant held, or it created one. */
+export type PushOutcome = 'updated' | 'matched' | 'created';
+
+/** The `source` slug an XTM One observation carries: it names no connector of the tenant. */
+const XTM_ONE_SOURCE = 'xtm_one';
+
+/** A nil UUID no relation's connector ever holds: a withdrawal retires no connector. */
+const NO_RETIRING_CONNECTOR = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The key an XTM One observation is stored under: prefixed, so it never collides with a person's
+ * own observation, keyed by the asset id under the same null connector.
+ */
+const xtmOneObservationId = (xtmOneAssetId: string) => `${XTM_ONE_SOURCE}:${xtmOneAssetId}`;
+
+/** The source key of an XTM One finding: the tool it came from and XTM One's own id, under no connector. */
+const xtmOneFindingId = (source: string, externalId: string) => `${XTM_ONE_SOURCE}:${source}:${externalId}`;
+
+/** The family block of a pushed asset, from the identifiers XTM One holds, for the family of its category. */
+const pushedProperties = (a: PushedAssetInput): ConnectorAssetProperties | undefined => {
+  const p = a.properties;
+  if (!p) {
+    return undefined;
+  }
+  const family = identityFamilyOf(a.categoryId);
+  if (family === 'machine') {
+    return {
+      family: 'machine',
+      hostname: p.hostname ?? p.fqdn ?? null,
+      ipAddresses: p.ipAddresses ?? [],
+      macAddresses: p.macAddresses ?? [],
+      hardwareUuid: p.hardwareUuid ?? null,
+      directoryDeviceId: p.directoryDeviceId ?? null,
+      cloudResourceId: p.cloudResourceId ?? null,
+    };
+  }
+  if (family === 'ai_target') {
+    return { family: 'ai_target', endpointUrl: p.endpointUrl ?? null };
+  }
+  if (family === 'identity') {
+    return {
+      family: 'identity',
+      directoryObjectId: p.directoryObjectId ?? null,
+      userPrincipalName: p.userPrincipalName ?? null,
+      cloudSid: p.cloudSid ?? null,
+      onPremSid: p.onPremSid ?? null,
+    };
+  }
+  return undefined;
+};
+
+/** The key an observation is stored under, `(connector, source id)`; an XTM One observation has no connector. */
+const observationKey = (a: { connectorId: string | null, sourceAssetId: string }) => `${a.connectorId}::${a.sourceAssetId}`;
+
+/**
+ * Writes a batch of observations of one provenance (a connector's sync, or an XTM One push) and
+ * resolves each through the identity matcher: the observation already on file under its own key
+ * keeps its asset, one the matcher ties to an asset the tenant holds joins that asset, and only one
+ * that matches nothing creates an asset. Shared by `bulkUpsertAssets` and `upsertPushedAssets`, so
+ * a push is normalised and matched exactly as a connector's report is.
+ */
+const writeAssetObservations = async (
+  atomicRepo: SupportingAssetsRepo,
+  tenantId: string,
+  deduped: ReadonlyArray<ObservationInput>,
+  supersededAliases: ReadonlyMap<string, string>,
+  origin: Exclude<AssetSourceOrigin, 'user'>,
+): Promise<{ sourceAssetIdToAssetId: Map<string, string>, outcomes: Map<string, PushOutcome> }> => {
+  // Bounded by what this batch itself carries, never the whole tenant: a row sharing none of
+  // these could never be chosen by the matcher below regardless of what else it holds.
+  // `sourceAssetIds` is family-independent — it is what lets a resync of an existing row (of
+  // any family, with or without properties) find its own key again — while the per-family
+  // blocks carry only what that family's matcher tiers read.
+  const machineAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'machine');
+  const aiTargetAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'ai_target');
+  const identityAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'identity');
+  const identityProps = (a: Pick<ConnectorAssetInput, 'properties'>) => (a.properties?.family === 'identity' ? a.properties : undefined);
+  const identities = {
+    sourceAssetIds: [...new Set(deduped.map((a) => a.sourceAssetId))],
+    externalReferences: [...new Set(deduped.flatMap((a) => (a.externalReference ? [a.externalReference] : [])))],
+    machine: machineAssets.length === 0 ? undefined : {
+      hostnames: [...new Set(machineAssets.flatMap((a) => normalizeHostname(machineProps(a)?.hostname) ?? []))],
+      hardwareUuids: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'hardwareUuid')))],
+      directoryDeviceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'directoryDeviceId')))],
+      cloudVmIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudVmId')))],
+      cloudResourceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudResourceId')))],
+      macAddresses: [...new Set(machineAssets.flatMap((a) => normalizeMacs(machineProps(a)?.macAddresses)))],
+      agentExternalReferences: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'agentExternalReference')))],
+    },
+    aiTarget: aiTargetAssets.length === 0 ? undefined : {
+      normalizedEndpointUrls: [...new Set(aiTargetAssets.flatMap((a) => (
+        a.properties?.family === 'ai_target' ? normalizeEndpointUrl(a.properties.endpointUrl) ?? [] : []
+      )))],
+    },
+    identity: identityAssets.length === 0 ? undefined : {
+      directoryObjectIds: [...new Set(identityAssets.flatMap((a) => normalizeIdentifier(identityProps(a)?.directoryObjectId) ?? []))],
+      // Both columns are searched against this one list: a SID names one principal whichever
+      // of the two a source happened to report it under.
+      sids: [...new Set(identityAssets.flatMap((a) => [
+        normalizeSid(identityProps(a)?.cloudSid) ?? [],
+        normalizeSid(identityProps(a)?.onPremSid) ?? [],
+      ].flat()))],
+    },
+  };
+  const candidates = await atomicRepo.findCandidateAssetObservationsForIdentities(tenantId, identities);
+  const existingAssetIdByKey = new Map(candidates.map((c) => [observationKey(c), c.supportingAssetId]));
+  // Only a source whose category belongs to the asset's current family is matched on. An asset
+  // a person moved to another family keeps the old family's properties on file, so moving it
+  // back restores them, but those must not pull the old family's observations onto it.
+  const index = buildAssetIdentityIndex(candidates
+    .filter((c) => identityFamilyOf(c.reportedCategoryId) === identityFamilyOf(c.assetCategoryId))
+    .map((c) => ({ assetId: c.supportingAssetId, observation: toAssetObservation(c) })));
+
+  const sourceAssetIdToAssetId = new Map<string, string>();
+  const outcomes = new Map<string, PushOutcome>();
+  const newAssetRows: Array<{ id: string, tenantId: string, name: string | null, exposure: SupportingAssetExposure, categoryId: AssetCategory, criticality: AssetCriticality, firstSeenAt: Date | null, lastSeenAt: Date | null }> = [];
+  const observationRows: Array<typeof supportingAssetSources.$inferInsert> = [];
+  // Keyed the same way as observationRows, so the property row can be built from the id
+  // `.returning()` hands back rather than the (possibly conflicting) generated one above.
+  const machinePropertiesByKey = new Map<string, Omit<typeof supportingAssetMachineProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
+  const aiTargetPropertiesByKey = new Map<string, Omit<typeof supportingAssetAiTargetProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
+  const identityPropertiesByKey = new Map<string, Omit<typeof supportingAssetIdentityProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
+  const touchedAssetIds = new Set<string>();
+  const knownAssetIds = new Set(candidates.map((c) => c.supportingAssetId));
+
+  for (const a of deduped) {
+    const key = observationKey(a);
+    // A merged device only describes its survivor until an observation is on file under the
+    // survivor's id: past that, writing it would overwrite the survivor's name, last seen and addresses.
+    const survivorAssetId = a.supersededSourceAssetId === undefined ? undefined : existingAssetIdByKey.get(key);
+    if (survivorAssetId !== undefined) {
+      sourceAssetIdToAssetId.set(a.sourceAssetId, survivorAssetId);
+      continue;
+    }
+    let properties: AssetObservation['properties'];
+    if (a.properties?.family === 'machine') {
+      properties = { family: 'machine', ...normalizeMachineProperties(a.properties) };
+    } else if (a.properties?.family === 'ai_target') {
+      properties = { family: 'ai_target', ...normalizeAiTargetProperties(a.properties) };
+    } else if (a.properties?.family === 'identity') {
+      properties = { family: 'identity', ...normalizeIdentityProperties(a.properties) };
+    } else {
+      properties = undefined;
+    }
+    const observation: AssetObservation = {
+      id: a.sourceAssetId,
+      connectorId: a.connectorId,
+      // A connector's sync or an XTM One push, never a manual entry: `origin` says which.
+      origin,
+      source: a.source,
+      sourceAssetId: a.sourceAssetId,
+      reportedName: a.name?.trim() || null,
+      reportedCategoryId: a.categoryId,
+      reportedSubcategoryId: a.subcategoryId ?? null,
+      reportedDescription: a.description ?? null,
+      reportedExposure: a.exposure ?? 'unknown',
+      reportedCriticality: a.criticality ?? 'unknown',
+      // Normalised like every other identifier the matcher reads: the common tier joins on
+      // equality alone, so a source serializing an absent reference as `""` would have every
+      // asset sharing that absence collide on it.
+      externalReference: normalizeIdentifier(a.externalReference),
+      reportedUrl: a.url?.trim() || null,
+      reportedLinkedPerson: normalizeIdentifier(a.linkedPerson),
+      // Raw, unlike newAssetRows below: a connector's null here (no observation) must reach
+      // the per-source upsert as NULL, not as a fabricated "now" overwriting a real value.
+      firstSeenAt: a.firstSeenAt ?? null,
+      lastSeenAt: a.lastSeenAt ?? null,
+      // Unused by the identity matcher this feeds; attribute resolution always re-reads the
+      // upserted row for its real value instead.
+      sourceLastActivityAt: new Date(),
+      properties,
+    };
+
+    const existingAssetId = existingAssetIdByKey.get(key);
+    const resolvedAssetId = existingAssetId ?? index.resolve(observation) ?? uuidv7();
+
+    if (!existingAssetId) {
+      index.register(resolvedAssetId, observation);
+    }
+    outcomes.set(a.sourceAssetId, existingAssetId ? 'updated' : (knownAssetIds.has(resolvedAssetId) ? 'matched' : 'created'));
+    if (!knownAssetIds.has(resolvedAssetId)) {
+      knownAssetIds.add(resolvedAssetId);
+      newAssetRows.push({
+        id: resolvedAssetId,
+        tenantId,
+        name: observation.reportedName,
+        exposure: observation.reportedExposure,
+        categoryId: observation.reportedCategoryId,
+        criticality: observation.reportedCriticality,
+        // Reprojected from the observations further below before this transaction commits, so
+        // this row's own value is never read: no fallback here to fabricate an honest null.
+        firstSeenAt: observation.firstSeenAt,
+        lastSeenAt: observation.lastSeenAt,
+      });
+    }
+
+    sourceAssetIdToAssetId.set(a.sourceAssetId, resolvedAssetId);
+    touchedAssetIds.add(resolvedAssetId);
+    observationRows.push({
+      id: uuidv7(),
+      supportingAssetId: resolvedAssetId,
+      tenantId,
+      connectorId: a.connectorId,
+      origin,
+      sourceAssetId: a.sourceAssetId,
+      reportedName: observation.reportedName,
+      reportedCategoryId: observation.reportedCategoryId,
+      reportedSubcategoryId: observation.reportedSubcategoryId,
+      reportedDescription: observation.reportedDescription,
+      reportedExposure: observation.reportedExposure,
+      reportedCriticality: observation.reportedCriticality,
+      reportedCriticalityRule: a.criticalityRule ?? null,
+      externalReference: observation.externalReference,
+      reportedUrl: observation.reportedUrl,
+      reportedLinkedPerson: observation.reportedLinkedPerson,
+      reportedMarkingRefs: [...new Set(a.markingRefs ?? [])].sort(),
+      firstSeenAt: observation.firstSeenAt,
+      lastSeenAt: observation.lastSeenAt,
+    });
+    if (properties?.family === 'machine') {
+      machinePropertiesByKey.set(key, {
+        tenantId,
+        hostname: properties.hostname,
+        ipAddresses: [...properties.ipAddresses],
+        macAddresses: [...properties.macAddresses],
+        seenIp: properties.seenIp,
+        hardwareUuid: properties.hardwareUuid,
+        directoryDeviceId: properties.directoryDeviceId,
+        cloudVmId: properties.cloudVmId,
+        cloudResourceId: properties.cloudResourceId,
+        cloudProvider: properties.cloudProvider,
+        cloudNativeType: properties.cloudNativeType,
+        cloudRegion: properties.cloudRegion,
+        platform: properties.platform,
+        arch: properties.arch,
+        vendor: properties.vendor,
+        model: properties.model,
+        operatingSystem: properties.operatingSystem,
+        osVersion: properties.osVersion,
+        isEol: properties.isEol,
+        agentExternalReference: properties.agentExternalReference,
+        agentExecutorType: properties.agentExecutorType,
+      });
+    } else if (properties?.family === 'ai_target') {
+      aiTargetPropertiesByKey.set(key, {
+        tenantId,
+        provider: properties.provider,
+        endpointUrl: properties.endpointUrl,
+        normalizedEndpointUrl: properties.normalizedEndpointUrl,
+        model: properties.model,
+        modality: properties.modality,
+        // ai_target_token and ai_target_configuration are never carried this far: neither field
+        // exists on ConnectorAssetProperties, so there is nothing here that could persist them.
+        systemPrompt: properties.systemPrompt,
+      });
+    } else if (properties?.family === 'identity') {
+      identityPropertiesByKey.set(key, {
+        tenantId,
+        directoryObjectId: properties.directoryObjectId,
+        cloudSid: properties.cloudSid,
+        onPremSid: properties.onPremSid,
+        userPrincipalName: properties.userPrincipalName,
+        accountDomain: properties.accountDomain,
+        accountName: properties.accountName,
+        directoryType: properties.directoryType,
+        identityProvider: properties.identityProvider,
+        department: properties.department,
+        jobTitle: properties.jobTitle,
+        isEnabled: properties.isEnabled,
+        assignedRoles: [...properties.assignedRoles],
+        privilegedPimRoles: [...properties.privilegedPimRoles],
+      });
+    }
+  }
+
+  // A device Defender merged away is still the id the caller holds: its findings must resolve
+  // to the surviving asset rather than be dropped for want of a key. Applied after the loop,
+  // from the survivor's own final resolution, so it never depends on which of the two rows
+  // sharing the remapped key the earlier dedup happened to keep. The observation still keyed
+  // on the superseded id stays on file: deleting it alone would leave its asset with no source
+  // at all, which the detail page reads as hand-created, while the duplicate asset row itself
+  // survives — retiring that row means repointing its evidence onto the survivor first.
+  for (const [supersededSourceAssetId, survivorSourceAssetId] of supersededAliases) {
+    const finalAssetId = sourceAssetIdToAssetId.get(survivorSourceAssetId);
+    if (finalAssetId !== undefined) {
+      sourceAssetIdToAssetId.set(supersededSourceAssetId, finalAssetId);
+    }
+  }
+
+  for (let i = 0; i < newAssetRows.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.insertSupportingAssetBatch(newAssetRows.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+
+  // The parent source row first: PostgreSQL returns the *existing* row on conflict, so the
+  // property row below is keyed off what this hands back, never off the uuidv7() generated
+  // above — that one is only ever right for a genuine insert. A row the upsert found unchanged
+  // is skipped and comes back with nothing: its id is read separately, since its property
+  // block may still have changed.
+  const upsertedSourceRows: Array<{ id: string, connectorId: string | null, sourceAssetId: string }> = [];
+  for (let i = 0; i < observationRows.length; i += BATCH_CHUNK_SIZE) {
+    upsertedSourceRows.push(...await atomicRepo.upsertSupportingAssetSourceBatch(observationRows.slice(i, i + BATCH_CHUNK_SIZE)));
+  }
+  const sourceRowIdByKey = new Map(upsertedSourceRows.map((r) => [observationKey(r), r.id]));
+  // One call writes one provenance, so every row shares one connector (null for an XTM One push).
+  const skippedSourceAssetIds = observationRows
+    .filter((row) => !sourceRowIdByKey.has(observationKey({ connectorId: row.connectorId ?? null, sourceAssetId: row.sourceAssetId })))
+    .map((row) => row.sourceAssetId);
+  const batchConnectorId = observationRows.at(0)?.connectorId ?? null;
+  for (let i = 0; i < skippedSourceAssetIds.length; i += BATCH_CHUNK_SIZE) {
+    const skippedRows = await atomicRepo.findSourcesByConnectorAndSourceAssetIds(batchConnectorId, skippedSourceAssetIds.slice(i, i + BATCH_CHUNK_SIZE), origin);
+    for (const skipped of skippedRows) {
+      sourceRowIdByKey.set(observationKey({ connectorId: batchConnectorId, sourceAssetId: skipped.sourceAssetId }), skipped.id);
+    }
+  }
+
+  const machinePropertyRows = [...machinePropertiesByKey.entries()].flatMap(([key, properties]) => {
+    const sourceRowId = sourceRowIdByKey.get(key);
+    // Reuses the source row's own id: the two are one-to-one and always written together.
+    return sourceRowId === undefined ? [] : [{ id: sourceRowId, supportingAssetSourceId: sourceRowId, ...properties }];
+  });
+  for (let i = 0; i < machinePropertyRows.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.upsertMachinePropertiesBatch(machinePropertyRows.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+
+  const aiTargetPropertyRows = [...aiTargetPropertiesByKey.entries()].flatMap(([key, properties]) => {
+    const sourceRowId = sourceRowIdByKey.get(key);
+    return sourceRowId === undefined ? [] : [{ id: sourceRowId, supportingAssetSourceId: sourceRowId, ...properties }];
+  });
+  for (let i = 0; i < aiTargetPropertyRows.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.upsertAiTargetPropertiesBatch(aiTargetPropertyRows.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+
+  const identityPropertyRows = [...identityPropertiesByKey.entries()].flatMap(([key, properties]) => {
+    const sourceRowId = sourceRowIdByKey.get(key);
+    return sourceRowId === undefined ? [] : [{ id: sourceRowId, supportingAssetSourceId: sourceRowId, ...properties }];
+  });
+  for (let i = 0; i < identityPropertyRows.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.upsertIdentityPropertiesBatch(identityPropertyRows.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+
+  // A connector's source that changed family would otherwise leave the other families' rows
+  // behind, back on the asset's card the day a person moves the asset to one of them: only a
+  // person's own blocks outlive a family change (`writeManualAssetProperties`). Every family
+  // therefore clears the other two for the sources it just wrote. A source reporting no family
+  // at all is left untouched — a detail call that simply did not return its row must not erase
+  // an identity the matcher still needs.
+  const sourceIdsOf = (rows: ReadonlyArray<{ supportingAssetSourceId: string }>) => rows.map((row) => row.supportingAssetSourceId);
+  const machineSourceIds = sourceIdsOf(machinePropertyRows);
+  const aiTargetSourceIds = sourceIdsOf(aiTargetPropertyRows);
+  const identitySourceIds = sourceIdsOf(identityPropertyRows);
+
+  const staleMachineSourceIds = [...aiTargetSourceIds, ...identitySourceIds];
+  for (let i = 0; i < staleMachineSourceIds.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.deleteMachinePropertiesBySourceIds(staleMachineSourceIds.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+  const staleAiTargetSourceIds = [...machineSourceIds, ...identitySourceIds];
+  for (let i = 0; i < staleAiTargetSourceIds.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.deleteAiTargetPropertiesBySourceIds(staleAiTargetSourceIds.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+  const staleIdentitySourceIds = [...machineSourceIds, ...aiTargetSourceIds];
+  for (let i = 0; i < staleIdentitySourceIds.length; i += BATCH_CHUNK_SIZE) {
+    await atomicRepo.deleteIdentityPropertiesBySourceIds(staleIdentitySourceIds.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+
+  await reprojectAssets(atomicRepo, [...touchedAssetIds]);
+  return { sourceAssetIdToAssetId, outcomes };
 };
 
 export const supportingAssetsService = defineService(
@@ -1603,7 +1992,7 @@ export const supportingAssetsService = defineService(
    * both are required. One dismissed state carries both types: the type is what the chip, the
    * instance field and the history row report.
    */
-  dismissEvidence: async ({ repo, eventOrigin }, params: {
+  dismissEvidence: async ({ atomic, eventOrigin }, params: {
     evidenceId: string,
     dismissalType: DismissalType,
     reasonCode: DismissalReasonCode,
@@ -1620,7 +2009,7 @@ export const supportingAssetsService = defineService(
     if (reason.length === 0) {
       throw newError('A rationale is required to set a finding aside');
     }
-    await refusingForeignEvidence(() => repo.insertEvidenceHistory({
+    await atomic(({ repo }) => refusingUnreadableEvidence(() => repo.lockAssetEvidence(params.evidenceId), () => repo.insertEvidenceHistory({
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
@@ -1631,14 +2020,14 @@ export const supportingAssetsService = defineService(
       dismissalReasonCode: params.reasonCode,
       changedByUserId: params.changedByUserId ?? null,
       origin: 'user',
-    }));
+    })));
   },
 
-  markEvidenceApplicable: async ({ repo, eventOrigin }, params: {
+  markEvidenceApplicable: async ({ atomic, eventOrigin }, params: {
     evidenceId: string,
     changedByUserId?: string | null,
   }) => {
-    await refusingForeignEvidence(() => repo.insertEvidenceHistory({
+    await atomic(({ repo }) => refusingUnreadableEvidence(() => repo.lockAssetEvidence(params.evidenceId), () => repo.insertEvidenceHistory({
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
@@ -1647,7 +2036,7 @@ export const supportingAssetsService = defineService(
       reason: null,
       changedByUserId: params.changedByUserId ?? null,
       origin: 'user',
-    }));
+    })));
   },
 
   // Hands control back to the connector without altering the current state or rewriting history:
@@ -1812,308 +2201,191 @@ export const supportingAssetsService = defineService(
       }
     }
 
+    return atomic(async ({ repo: atomicRepo }) =>
+      (await writeAssetObservations(atomicRepo, tenantId, deduped, supersededAliases, 'connector')).sourceAssetIdToAssetId);
+  },
+
+  /**
+   * An XTM One push (opencrq #669): each asset is written as an XTM One observation, keyed
+   * `xtm_one:<XTM One asset id>` with no connector, normalised as `bulkUpsertAssets` normalises a
+   * connector's report, and resolved through the same identity matcher: a pushed host OpenAEV or
+   * Microsoft Graph already reports joins that asset instead of duplicating it. A second push of the
+   * same asset updates its observation. Tags and groups keep their `xtm_one` authorship.
+   */
+  upsertPushedAssets: async ({ atomic, eventOrigin }, assets: Array<PushedAssetInput>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    if (assets.length === 0) {
+      return [];
+    }
+    // The last entry of an asset listed twice wins, as a connector's page dedup keeps its last row.
+    const bySourceAssetId = new Map(assets.map((a) => [a.sourceAssetId, a]));
+    const deduped: Array<ObservationInput> = [...bySourceAssetId.values()].map((a) => ({
+      sourceAssetId: xtmOneObservationId(a.sourceAssetId),
+      connectorId: null,
+      source: XTM_ONE_SOURCE,
+      categoryId: a.categoryId,
+      subcategoryId: a.subcategoryId ?? null,
+      name: a.name ?? null,
+      description: a.description ?? null,
+      exposure: a.exposure,
+      criticality: a.criticality,
+      externalReference: a.externalReference ?? null,
+      url: a.url ?? null,
+      linkedPerson: a.ownerName ?? null,
+      properties: pushedProperties(a),
+    }));
     return atomic(async ({ repo: atomicRepo }) => {
-      // Bounded by what this batch itself carries, never the whole tenant: a row sharing none of
-      // these could never be chosen by the matcher below regardless of what else it holds.
-      // `sourceAssetIds` is family-independent — it is what lets a resync of an existing row (of
-      // any family, with or without properties) find its own key again — while the per-family
-      // blocks carry only what that family's matcher tiers read.
-      const machineAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'machine');
-      const aiTargetAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'ai_target');
-      const identityAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'identity');
-      const identityProps = (a: ConnectorAssetInput) => (a.properties?.family === 'identity' ? a.properties : undefined);
-      const identities = {
-        sourceAssetIds: [...new Set(deduped.map((a) => a.sourceAssetId))],
-        externalReferences: [...new Set(deduped.flatMap((a) => (a.externalReference ? [a.externalReference] : [])))],
-        machine: machineAssets.length === 0 ? undefined : {
-          hostnames: [...new Set(machineAssets.flatMap((a) => normalizeHostname(machineProps(a)?.hostname) ?? []))],
-          hardwareUuids: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'hardwareUuid')))],
-          directoryDeviceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'directoryDeviceId')))],
-          cloudVmIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudVmId')))],
-          cloudResourceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudResourceId')))],
-          macAddresses: [...new Set(machineAssets.flatMap((a) => normalizeMacs(machineProps(a)?.macAddresses)))],
-          agentExternalReferences: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'agentExternalReference')))],
-        },
-        aiTarget: aiTargetAssets.length === 0 ? undefined : {
-          normalizedEndpointUrls: [...new Set(aiTargetAssets.flatMap((a) => (
-            a.properties?.family === 'ai_target' ? normalizeEndpointUrl(a.properties.endpointUrl) ?? [] : []
-          )))],
-        },
-        identity: identityAssets.length === 0 ? undefined : {
-          directoryObjectIds: [...new Set(identityAssets.flatMap((a) => normalizeIdentifier(identityProps(a)?.directoryObjectId) ?? []))],
-          // Both columns are searched against this one list: a SID names one principal whichever
-          // of the two a source happened to report it under.
-          sids: [...new Set(identityAssets.flatMap((a) => [
-            normalizeSid(identityProps(a)?.cloudSid) ?? [],
-            normalizeSid(identityProps(a)?.onPremSid) ?? [],
-          ].flat()))],
-        },
-      };
-      const candidates = await atomicRepo.findCandidateAssetObservationsForIdentities(tenantId, identities);
-      const existingAssetIdByKey = new Map(candidates.map((c) => [`${c.connectorId}::${c.sourceAssetId}`, c.supportingAssetId]));
-      // Only a source whose category belongs to the asset's current family is matched on. An asset
-      // a person moved to another family keeps the old family's properties on file, so moving it
-      // back restores them, but those must not pull the old family's observations onto it.
-      const index = buildAssetIdentityIndex(candidates
-        .filter((c) => identityFamilyOf(c.reportedCategoryId) === identityFamilyOf(c.assetCategoryId))
-        .map((c) => ({ assetId: c.supportingAssetId, observation: toAssetObservation(c) })));
-
-      const sourceAssetIdToAssetId = new Map<string, string>();
-      const newAssetRows: Array<{ id: string, tenantId: string, name: string | null, exposure: SupportingAssetExposure, categoryId: AssetCategory, criticality: AssetCriticality, firstSeenAt: Date | null, lastSeenAt: Date | null }> = [];
-      const observationRows: Array<typeof supportingAssetSources.$inferInsert> = [];
-      // Keyed the same way as observationRows, so the property row can be built from the id
-      // `.returning()` hands back rather than the (possibly conflicting) generated one above.
-      const machinePropertiesByKey = new Map<string, Omit<typeof supportingAssetMachineProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
-      const aiTargetPropertiesByKey = new Map<string, Omit<typeof supportingAssetAiTargetProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
-      const identityPropertiesByKey = new Map<string, Omit<typeof supportingAssetIdentityProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
-      const touchedAssetIds = new Set<string>();
-      const knownAssetIds = new Set(candidates.map((c) => c.supportingAssetId));
-
-      for (const a of deduped) {
-        const key = `${a.connectorId}::${a.sourceAssetId}`;
-        // A merged device only describes its survivor until an observation is on file under the
-        // survivor's id: past that, writing it would overwrite the survivor's name, last seen and addresses.
-        const survivorAssetId = a.supersededSourceAssetId === undefined ? undefined : existingAssetIdByKey.get(key);
-        if (survivorAssetId !== undefined) {
-          sourceAssetIdToAssetId.set(a.sourceAssetId, survivorAssetId);
+      const { sourceAssetIdToAssetId, outcomes } = await writeAssetObservations(atomicRepo, tenantId, deduped, new Map(), 'xtm_one');
+      const items: Array<{ sourceAssetId: string, supportingAssetId: string, outcome: PushOutcome }> = [];
+      for (const a of bySourceAssetId.values()) {
+        const key = xtmOneObservationId(a.sourceAssetId);
+        const supportingAssetId = sourceAssetIdToAssetId.get(key);
+        const outcome = outcomes.get(key);
+        if (supportingAssetId === undefined || outcome === undefined) {
           continue;
         }
-        let properties: AssetObservation['properties'];
-        if (a.properties?.family === 'machine') {
-          properties = { family: 'machine', ...normalizeMachineProperties(a.properties) };
-        } else if (a.properties?.family === 'ai_target') {
-          properties = { family: 'ai_target', ...normalizeAiTargetProperties(a.properties) };
-        } else if (a.properties?.family === 'identity') {
-          properties = { family: 'identity', ...normalizeIdentityProperties(a.properties) };
-        } else {
-          properties = undefined;
+        if (a.tags) {
+          await writeManualAssetTags(atomicRepo, eventOrigin, tenantId, supportingAssetId, a.tags);
         }
-        const observation: AssetObservation = {
-          id: a.sourceAssetId,
-          connectorId: a.connectorId,
-          // Every observation built from a connector's own input, never a manual one.
-          origin: 'connector',
-          source: a.source,
-          sourceAssetId: a.sourceAssetId,
-          reportedName: a.name?.trim() || null,
-          reportedCategoryId: a.categoryId,
-          reportedSubcategoryId: a.subcategoryId ?? null,
-          reportedDescription: a.description ?? null,
-          reportedExposure: a.exposure ?? 'unknown',
-          reportedCriticality: a.criticality ?? 'unknown',
-          // Normalised like every other identifier the matcher reads: the common tier joins on
-          // equality alone, so a source serializing an absent reference as `""` would have every
-          // asset sharing that absence collide on it.
-          externalReference: normalizeIdentifier(a.externalReference),
-          reportedUrl: a.url?.trim() || null,
-          reportedLinkedPerson: normalizeIdentifier(a.linkedPerson),
-          // Raw, unlike newAssetRows below: a connector's null here (no observation) must reach
-          // the per-source upsert as NULL, not as a fabricated "now" overwriting a real value.
-          firstSeenAt: a.firstSeenAt ?? null,
-          lastSeenAt: a.lastSeenAt ?? null,
-          // Unused by the identity matcher this feeds; attribute resolution always re-reads the
-          // upserted row for its real value instead.
-          sourceLastActivityAt: new Date(),
-          properties,
-        };
-
-        const existingAssetId = existingAssetIdByKey.get(key);
-        const resolvedAssetId = existingAssetId ?? index.resolve(observation) ?? uuidv7();
-
-        if (!existingAssetId) {
-          index.register(resolvedAssetId, observation);
+        if (a.groups) {
+          await writeAssetGroupsOfPush(atomicRepo, eventOrigin, tenantId, supportingAssetId, a.groups);
         }
-        if (!knownAssetIds.has(resolvedAssetId)) {
-          knownAssetIds.add(resolvedAssetId);
-          newAssetRows.push({
-            id: resolvedAssetId,
-            tenantId,
-            name: observation.reportedName,
-            exposure: observation.reportedExposure,
-            categoryId: observation.reportedCategoryId,
-            criticality: observation.reportedCriticality,
-            // Reprojected from the observations further below before this transaction commits, so
-            // this row's own value is never read: no fallback here to fabricate an honest null.
-            firstSeenAt: observation.firstSeenAt,
-            lastSeenAt: observation.lastSeenAt,
-          });
-        }
-
-        sourceAssetIdToAssetId.set(a.sourceAssetId, resolvedAssetId);
-        touchedAssetIds.add(resolvedAssetId);
-        observationRows.push({
-          id: uuidv7(),
-          supportingAssetId: resolvedAssetId,
-          tenantId,
-          connectorId: a.connectorId,
-          sourceAssetId: a.sourceAssetId,
-          reportedName: observation.reportedName,
-          reportedCategoryId: observation.reportedCategoryId,
-          reportedSubcategoryId: observation.reportedSubcategoryId,
-          reportedDescription: observation.reportedDescription,
-          reportedExposure: observation.reportedExposure,
-          reportedCriticality: observation.reportedCriticality,
-          reportedCriticalityRule: a.criticalityRule ?? null,
-          externalReference: observation.externalReference,
-          reportedUrl: observation.reportedUrl,
-          reportedLinkedPerson: observation.reportedLinkedPerson,
-          reportedMarkingRefs: [...new Set(a.markingRefs ?? [])].sort(),
-          firstSeenAt: observation.firstSeenAt,
-          lastSeenAt: observation.lastSeenAt,
-        });
-        if (properties?.family === 'machine') {
-          machinePropertiesByKey.set(key, {
-            tenantId,
-            hostname: properties.hostname,
-            ipAddresses: [...properties.ipAddresses],
-            macAddresses: [...properties.macAddresses],
-            seenIp: properties.seenIp,
-            hardwareUuid: properties.hardwareUuid,
-            directoryDeviceId: properties.directoryDeviceId,
-            cloudVmId: properties.cloudVmId,
-            cloudResourceId: properties.cloudResourceId,
-            cloudProvider: properties.cloudProvider,
-            cloudNativeType: properties.cloudNativeType,
-            cloudRegion: properties.cloudRegion,
-            platform: properties.platform,
-            arch: properties.arch,
-            vendor: properties.vendor,
-            model: properties.model,
-            operatingSystem: properties.operatingSystem,
-            osVersion: properties.osVersion,
-            isEol: properties.isEol,
-            agentExternalReference: properties.agentExternalReference,
-            agentExecutorType: properties.agentExecutorType,
-          });
-        } else if (properties?.family === 'ai_target') {
-          aiTargetPropertiesByKey.set(key, {
-            tenantId,
-            provider: properties.provider,
-            endpointUrl: properties.endpointUrl,
-            normalizedEndpointUrl: properties.normalizedEndpointUrl,
-            model: properties.model,
-            modality: properties.modality,
-            // ai_target_token and ai_target_configuration are never carried this far: neither field
-            // exists on ConnectorAssetProperties, so there is nothing here that could persist them.
-            systemPrompt: properties.systemPrompt,
-          });
-        } else if (properties?.family === 'identity') {
-          identityPropertiesByKey.set(key, {
-            tenantId,
-            directoryObjectId: properties.directoryObjectId,
-            cloudSid: properties.cloudSid,
-            onPremSid: properties.onPremSid,
-            userPrincipalName: properties.userPrincipalName,
-            accountDomain: properties.accountDomain,
-            accountName: properties.accountName,
-            directoryType: properties.directoryType,
-            identityProvider: properties.identityProvider,
-            department: properties.department,
-            jobTitle: properties.jobTitle,
-            isEnabled: properties.isEnabled,
-            assignedRoles: [...properties.assignedRoles],
-            privilegedPimRoles: [...properties.privilegedPimRoles],
-          });
-        }
+        items.push({ sourceAssetId: a.sourceAssetId, supportingAssetId, outcome });
       }
-
-      // A device Defender merged away is still the id the caller holds: its findings must resolve
-      // to the surviving asset rather than be dropped for want of a key. Applied after the loop,
-      // from the survivor's own final resolution, so it never depends on which of the two rows
-      // sharing the remapped key the earlier dedup happened to keep. The observation still keyed
-      // on the superseded id stays on file: deleting it alone would leave its asset with no source
-      // at all, which the detail page reads as hand-created, while the duplicate asset row itself
-      // survives — retiring that row means repointing its evidence onto the survivor first.
-      for (const [supersededSourceAssetId, survivorSourceAssetId] of supersededAliases) {
-        const finalAssetId = sourceAssetIdToAssetId.get(survivorSourceAssetId);
-        if (finalAssetId !== undefined) {
-          sourceAssetIdToAssetId.set(supersededSourceAssetId, finalAssetId);
-        }
-      }
-
-      for (let i = 0; i < newAssetRows.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.insertSupportingAssetBatch(newAssetRows.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-
-      // The parent source row first: PostgreSQL returns the *existing* row on conflict, so the
-      // property row below is keyed off what this hands back, never off the uuidv7() generated
-      // above — that one is only ever right for a genuine insert. A row the upsert found unchanged
-      // is skipped and comes back with nothing: its id is read separately, since its property
-      // block may still have changed.
-      const upsertedSourceRows: Array<{ id: string, connectorId: string | null, sourceAssetId: string }> = [];
-      for (let i = 0; i < observationRows.length; i += BATCH_CHUNK_SIZE) {
-        upsertedSourceRows.push(...await atomicRepo.upsertSupportingAssetSourceBatch(observationRows.slice(i, i + BATCH_CHUNK_SIZE)));
-      }
-      const sourceRowIdByKey = new Map(upsertedSourceRows.map((r) => [`${r.connectorId}::${r.sourceAssetId}`, r.id]));
-      const skippedSourceAssetIdsByConnectorId = new Map<string, Array<string>>();
-      for (const row of observationRows) {
-        if (row.connectorId != null && !sourceRowIdByKey.has(`${row.connectorId}::${row.sourceAssetId}`)) {
-          skippedSourceAssetIdsByConnectorId.set(row.connectorId, [...skippedSourceAssetIdsByConnectorId.get(row.connectorId) ?? [], row.sourceAssetId]);
-        }
-      }
-      for (const [skippedConnectorId, skippedSourceAssetIds] of skippedSourceAssetIdsByConnectorId) {
-        for (let i = 0; i < skippedSourceAssetIds.length; i += BATCH_CHUNK_SIZE) {
-          const skippedRows = await atomicRepo.findSourcesByConnectorAndSourceAssetIds(skippedConnectorId, skippedSourceAssetIds.slice(i, i + BATCH_CHUNK_SIZE));
-          for (const skipped of skippedRows) {
-            sourceRowIdByKey.set(`${skippedConnectorId}::${skipped.sourceAssetId}`, skipped.id);
-          }
-        }
-      }
-
-      const machinePropertyRows = [...machinePropertiesByKey.entries()].flatMap(([key, properties]) => {
-        const sourceRowId = sourceRowIdByKey.get(key);
-        // Reuses the source row's own id: the two are one-to-one and always written together.
-        return sourceRowId === undefined ? [] : [{ id: sourceRowId, supportingAssetSourceId: sourceRowId, ...properties }];
-      });
-      for (let i = 0; i < machinePropertyRows.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.upsertMachinePropertiesBatch(machinePropertyRows.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-
-      const aiTargetPropertyRows = [...aiTargetPropertiesByKey.entries()].flatMap(([key, properties]) => {
-        const sourceRowId = sourceRowIdByKey.get(key);
-        return sourceRowId === undefined ? [] : [{ id: sourceRowId, supportingAssetSourceId: sourceRowId, ...properties }];
-      });
-      for (let i = 0; i < aiTargetPropertyRows.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.upsertAiTargetPropertiesBatch(aiTargetPropertyRows.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-
-      const identityPropertyRows = [...identityPropertiesByKey.entries()].flatMap(([key, properties]) => {
-        const sourceRowId = sourceRowIdByKey.get(key);
-        return sourceRowId === undefined ? [] : [{ id: sourceRowId, supportingAssetSourceId: sourceRowId, ...properties }];
-      });
-      for (let i = 0; i < identityPropertyRows.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.upsertIdentityPropertiesBatch(identityPropertyRows.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-
-      // A connector's source that changed family would otherwise leave the other families' rows
-      // behind, back on the asset's card the day a person moves the asset to one of them: only a
-      // person's own blocks outlive a family change (`writeManualAssetProperties`). Every family
-      // therefore clears the other two for the sources it just wrote. A source reporting no family
-      // at all is left untouched — a detail call that simply did not return its row must not erase
-      // an identity the matcher still needs.
-      const sourceIdsOf = (rows: ReadonlyArray<{ supportingAssetSourceId: string }>) => rows.map((row) => row.supportingAssetSourceId);
-      const machineSourceIds = sourceIdsOf(machinePropertyRows);
-      const aiTargetSourceIds = sourceIdsOf(aiTargetPropertyRows);
-      const identitySourceIds = sourceIdsOf(identityPropertyRows);
-
-      const staleMachineSourceIds = [...aiTargetSourceIds, ...identitySourceIds];
-      for (let i = 0; i < staleMachineSourceIds.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.deleteMachinePropertiesBySourceIds(staleMachineSourceIds.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-      const staleAiTargetSourceIds = [...machineSourceIds, ...identitySourceIds];
-      for (let i = 0; i < staleAiTargetSourceIds.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.deleteAiTargetPropertiesBySourceIds(staleAiTargetSourceIds.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-      const staleIdentitySourceIds = [...machineSourceIds, ...aiTargetSourceIds];
-      for (let i = 0; i < staleIdentitySourceIds.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.deleteIdentityPropertiesBySourceIds(staleIdentitySourceIds.slice(i, i + BATCH_CHUNK_SIZE));
-      }
-
-      await reprojectAssets(atomicRepo, [...touchedAssetIds]);
-
-      return sourceAssetIdToAssetId;
+      return items;
     });
   },
+
+  /**
+   * Withdraws XTM One's observation of these assets (XTM One asset ids) and nothing else: an asset
+   * another source still observes is re-derived from what is left, and an asset left with no
+   * source is removed only when nobody put anything into it, the rule a connector leaving follows.
+   */
+  withdrawPushedAssets: async ({ atomic }, sourceAssetIds: Array<string>) =>
+    atomic(async ({ repo: atomicRepo, deps }) => {
+      const rows = await atomicRepo.findSourcesByConnectorAndSourceAssetIds(null, sourceAssetIds.map(xtmOneObservationId), 'xtm_one');
+      if (rows.length === 0) {
+        return { sources: 0, assets: 0 };
+      }
+      const affectedIds = [...new Set(rows.map((row) => row.supportingAssetId))];
+      await atomicRepo.lockSupportingAssetsForDeletion(affectedIds);
+      await atomicRepo.deleteSupportingAssetSourcesByIds(rows.map((row) => row.id));
+      const stillObserved = new Set(await atomicRepo.findAssetIdsWithConnectorSource(affectedIds));
+      const orphanIds = affectedIds.filter((id) => !stillObserved.has(id));
+      // No connector is retiring: every relation still counts as an investment.
+      const investedIds = new Set(await atomicRepo.findInvestedAssetIds({ assetIds: orphanIds, retiringConnectorId: NO_RETIRING_CONNECTOR }));
+      const removableIds = orphanIds.filter((id) => !investedIds.has(id));
+      if (removableIds.length > 0) {
+        await deleteAssetsAndStampEstate(atomicRepo, deps, removableIds);
+      }
+      await reprojectAssets(atomicRepo, affectedIds.filter((id) => stillObserved.has(id)));
+      return { sources: rows.length, assets: removableIds.length };
+    }),
+
+  /**
+   * Files XTM One's findings (opencrq #713) on the one finding per asset and CVE, as one more source
+   * beside the connectors': a CVE XTM One, Defender and OpenAEV all report is one finding with three
+   * sources. Keyed by (source, external id), so a second push refreshes its source and never adds a
+   * finding. The asset is the one XTM One pushed, or an OpenCRQ id; a finding on an asset this tenant
+   * does not hold answers `asset_unknown` and writes nothing.
+   */
+  upsertPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<PushedEvidenceInput>) => {
+    requireTenantId(eventOrigin);
+    // The last entry of a finding listed twice wins, as the asset push does.
+    const byKey = new Map(findings.map((f) => [xtmOneFindingId(f.source, f.externalId), f]));
+    return atomic(async (ctx) => {
+      const { repo: atomicRepo, deps } = ctx;
+      const pushedAssetKeys = [...byKey.values()].flatMap((f) => ('sourceAssetId' in f.asset ? [xtmOneObservationId(f.asset.sourceAssetId)] : []));
+      const bySourceAssetId = new Map((await atomicRepo.findSourcesByConnectorAndSourceAssetIds(null, pushedAssetKeys, 'xtm_one'))
+        .map((row) => [row.sourceAssetId, row.supportingAssetId]));
+      const namedIds = [...byKey.values()].flatMap((f) => ('supportingAssetId' in f.asset ? [f.asset.supportingAssetId] : []));
+      const heldIds = new Set(await atomicRepo.findHeldAssetIds(namedIds));
+      const assetOf = (f: PushedEvidenceInput): string | undefined => {
+        if ('sourceAssetId' in f.asset) {
+          return bySourceAssetId.get(xtmOneObservationId(f.asset.sourceAssetId)) ?? undefined;
+        }
+        return heldIds.has(f.asset.supportingAssetId) ? f.asset.supportingAssetId : undefined;
+      };
+
+      const cveIds = new Map<string, string | null>();
+      for (const f of byKey.values()) {
+        const published = f.cveId.trim().toUpperCase();
+        if (!cveIds.has(published)) {
+          // Held until the finding commits: the daily purge deletes a CVE nothing carries.
+          cveIds.set(published, await deps.cve.holdCve(published));
+        }
+      }
+
+      const rows: Array<BulkEvidenceRow & { cveId: string }> = [];
+      const items: Array<{ source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome }> = [];
+      for (const [key, f] of byKey) {
+        const supportingAssetId = assetOf(f);
+        const cveId = cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
+        if (supportingAssetId === undefined || cveId === null) {
+          items.push({ source: f.source, externalId: f.externalId, supportingAssetId: null, outcome: 'asset_unknown' });
+          continue;
+        }
+        rows.push({
+          id: uuidv7(),
+          supportingAssetId,
+          cveId,
+          mitreTechniqueId: null,
+          expectationType: null,
+          isExposed: f.status === 'open',
+          evaluatedAt: f.observedAt,
+          connectorId: null,
+          sourceFindingId: key,
+          origin: 'xtm_one',
+          pushedSource: f.source,
+          readsVersion: f.readsVersion ?? false,
+          externalReference: f.externalReference ?? null,
+          reportedSeverity: f.severity ?? null,
+          reason: f.status === 'open' ? `Reported by ${f.source} through XTM One` : `Reported fixed by ${f.source} through XTM One`,
+        });
+        items.push({ source: f.source, externalId: f.externalId, supportingAssetId, outcome: 'updated' });
+      }
+      const known = new Set((await atomicRepo.findPushedEvidenceSources(rows.map((r) => r.sourceFindingId))).map((r) => r.sourceFindingId));
+      const heldBefore = new Set(await atomicRepo.findCveFindingKeys(rows.map((r) => ({ supportingAssetId: r.supportingAssetId, cveId: r.cveId }))));
+      await upsertEvidenceBatch(ctx, rows);
+      const rowByKey = new Map(rows.map((r) => [r.sourceFindingId, r]));
+      return items.map((item) => {
+        const row = rowByKey.get(xtmOneFindingId(item.source, item.externalId));
+        if (item.outcome === 'asset_unknown' || row === undefined) {
+          return item;
+        }
+        let outcome: PushedEvidenceOutcome = 'created';
+        if (known.has(row.sourceFindingId)) {
+          outcome = 'updated';
+        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId}`)) {
+          outcome = 'matched';
+        }
+        return { ...item, outcome };
+      });
+    });
+  },
+
+  /**
+   * Withdraws XTM One's report of these findings (source and external id) and nothing else: a
+   * finding another source still reports keeps its state, and one left with no source standing
+   * closes as no longer reported. An unknown or already withdrawn key is ignored, so a replay is harmless.
+   */
+  withdrawPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<{ source: string, externalId: string }>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    return atomic(async ({ repo: atomicRepo }) => {
+      const rows = (await atomicRepo.findPushedEvidenceSources(findings.map((f) => xtmOneFindingId(f.source, f.externalId))))
+        .filter((row) => row.withdrawnAt === null);
+      if (rows.length === 0) {
+        return { withdrawn: 0, closed: 0 };
+      }
+      await claimFindingLocks(atomicRepo);
+      await atomicRepo.withdrawPushedEvidenceSources(rows.map((row) => row.id), new Date());
+      const evidenceIds = [...new Set(rows.map((row) => row.assetEvidenceId))];
+      const written = await rederiveFindings(atomicRepo, tenantId, { evidenceIds }, 'Withdrawn by XTM One');
+      const closed = written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
+      return { withdrawn: rows.length, closed };
+    });
+  },
+
   /**
    * The description, url and linked person each of the connector's sources currently reports, keyed
    * by the connector's own `sourceAssetId`: the fields only a generic asset's `GET /assets/{id}`

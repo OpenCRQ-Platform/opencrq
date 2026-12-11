@@ -74,7 +74,8 @@ export interface ProvenPostureHistoryLine {
   at: Date,
   credited: number,
   tested: number,
-  held: number,
+  tests: number,
+  heldTests: number,
 }
 
 export interface ControlValidationDetail {
@@ -634,7 +635,8 @@ export const controlValidationService = defineService(
         function: counts.function,
         credited: counts.credited,
         tested: counts.tested,
-        held: counts.held,
+        tests: counts.tests,
+        heldTests: counts.heldTests,
         changedAt,
         replayed,
       });

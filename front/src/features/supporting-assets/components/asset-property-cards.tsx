@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetObservationProperties } from '@app/module/client';
-import { CardField, CollapsibleField, InfoField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
+import { CardField, DescriptionField, InfoField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { BadgeGroup } from '../../../components/ui/badge-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import {
@@ -100,7 +100,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
           />
           <InfoField title={propertyFieldTitle(t`Model`, isManualPropertyValue(manualAiTarget?.model))} value={properties.model} />
           <InfoField title={propertyFieldTitle(t`Endpoint URL`, isManualPropertyValue(manualAiTarget?.endpointUrl))} value={properties.endpointUrl} />
-          <CollapsibleField
+          <DescriptionField
             className="col-span-2"
             title={propertyFieldTitle(t`System prompt`, isManualPropertyValue(manualAiTarget?.systemPrompt))}
             value={properties.systemPrompt}
@@ -111,8 +111,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
       {properties?.family === 'machine' && (
         <>
           <SectionCard title={t`Network`} contentClassName="grid grid-cols-2">
-            {/* A grid cell never breaks inside a token by itself: a long FQDN would spill over the next column. */}
-            <InfoField className="min-w-0 [overflow-wrap:anywhere]" title={propertyFieldTitle(t`Hostname`, isManualPropertyValue(manualMachine?.hostname))} value={properties.hostname} />
+            <InfoField title={propertyFieldTitle(t`Hostname`, isManualPropertyValue(manualMachine?.hostname))} value={properties.hostname} />
             <AddressListField
               title={propertyFieldTitle(t`Seen IP`, isManualPropertyValue(manualMachine?.seenIp))}
               addresses={properties.seenIp === null ? [] : [properties.seenIp]}

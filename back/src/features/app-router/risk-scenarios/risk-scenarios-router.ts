@@ -210,7 +210,7 @@ const EvidenceHealthSchema = z.object({
     impact: z.number(),
     state: z.enum(EVIDENCE_HEALTH_STATES),
     lastEvidenceAt: z.date().nullable(),
-    sources: z.array(z.object({ connectorId: z.uuid().nullable(), origin: z.enum(['connector', 'user']), lastSeenAt: z.date().nullable() })),
+    sources: z.array(z.object({ connectorId: z.uuid().nullable(), origin: z.enum(['connector', 'user', 'xtm_one']), lastSeenAt: z.date().nullable() })),
   })),
   counts: z.record(z.enum(EVIDENCE_HEALTH_STATES), z.number().int()),
   /** The scenario's own markings (STIX ids), for the same reason. */

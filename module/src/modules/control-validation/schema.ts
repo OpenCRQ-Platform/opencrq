@@ -21,9 +21,12 @@ export const controlProvenPostureHistory = pgTable('control_proven_posture_histo
   // Which level the line speaks for; null is the tenant level.
   organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }),
   function: text('function').notNull().$type<CapabilityFunction>(),
+  // Techniques, the proof coverage's unit.
   credited: integer('credited').notNull(),
   tested: integer('tested').notNull(),
-  held: integer('held').notNull(),
+  // Tests, the success rate's unit.
+  tests: integer('tests').notNull(),
+  heldTests: integer('held_tests').notNull(),
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
   // Rebuilt from the stored changes of state rather than recorded on the day, so only approximate.
   replayed: boolean('replayed').notNull().default(false),

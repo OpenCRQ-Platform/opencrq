@@ -1,0 +1,3 @@
+ALTER TABLE "asset_evidence" DROP CONSTRAINT "asset_evidence_uq";--> statement-breakpoint
+ALTER TABLE "asset_evidence" ADD COLUMN "misconfiguration_detail" text;--> statement-breakpoint
+ALTER TABLE "asset_evidence" ADD CONSTRAINT "asset_evidence_uq" UNIQUE NULLS NOT DISTINCT("supporting_asset_id","cve_id","mitre_technique_id","expectation_type","security_platform_type","source_scenario_id","misconfiguration_check","misconfiguration_kind","misconfiguration_port","misconfiguration_detail");

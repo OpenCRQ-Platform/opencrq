@@ -32,7 +32,9 @@ import type {
   OpenaevAgent,
   OpenaevUser,
   VulnerabilityObservation,
+  WeaknessEvidenceRow,
 } from './openaev-types';
+import { TLS_PQC_INJECTOR_TYPE } from './openaev-tls-pqc';
 
 const isAssetCategory = (value: string): value is AssetCategory =>
   (ASSET_CATEGORY_VALUES as ReadonlyArray<string>).includes(value);
@@ -588,4 +590,76 @@ export const buildVulnerabilityEvidenceRows = (params: {
   }
 
   return rows;
+};
+
+/** The longest weakness value kept as a finding's detail: an injector's line, never a report. */
+export const WEAKNESS_DETAIL_MAX_LENGTH = 500;
+
+/**
+ * The weakness a vulnerability observation names: `finding_type` equal to `weakness` in any case, its
+ * value trimmed and cut to `WEAKNESS_DETAIL_MAX_LENGTH`. Null for any other type, an empty value, and
+ * a weakness of the `tls-pqc` injector, whose findings the tls-pqc phase reads per inject in its own
+ * vocabulary (imported twice, one defect would show as two findings).
+ */
+export const weaknessOfObservation = (observation: VulnerabilityObservation): string | null => {
+  if (observation.finding_type.toLowerCase() !== 'weakness' || observation.injector_type === TLS_PQC_INJECTOR_TYPE) {
+    return null;
+  }
+  const value = observation.finding_value.trim().slice(0, WEAKNESS_DETAIL_MAX_LENGTH);
+  return value.length === 0 ? null : value;
+};
+
+/**
+ * Builds one `openaev-weakness` misconfiguration row per vulnerability observation naming a weakness
+ * (`weaknessOfObservation`) on a resolved asset: the weakness value is the finding's detail and its
+ * reason names OpenAEV and the simulation, never the injector type key (`openaev_nmap` is no name a
+ * person reads, and the stream carries no injector display name). Never scored: a weakness is no
+ * CVE. `sourceFindingId` and `scope` follow the CVE rows, so the reconciliation of the stream
+ * retires a weakness OpenAEV no longer reports for that asset alone. An OpenAEV that streams no
+ * weakness writes nothing new.
+ */
+export const buildWeaknessEvidenceRows = (params: {
+  observations: ReadonlyArray<VulnerabilityObservation>,
+  assetIdMap: ReadonlyMap<string, string>,
+  connectorId: string,
+}): Array<WeaknessEvidenceRow> => {
+  const { observations, assetIdMap, connectorId } = params;
+  const rows = new Map<string, WeaknessEvidenceRow>();
+  for (const observation of observations) {
+    const weakness = weaknessOfObservation(observation);
+    const supportingAssetId = assetIdMap.get(observation.asset_id);
+    if (weakness === null || !supportingAssetId) {
+      continue;
+    }
+    const sourceFindingId = `${observation.asset_id}:weakness:${weakness}`;
+    if (rows.has(sourceFindingId)) {
+      continue;
+    }
+    const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
+    const by = 'Reported by OpenAEV';
+    rows.set(sourceFindingId, {
+      id: uuidv7(),
+      supportingAssetId,
+      cveId: null,
+      mitreTechniqueId: null,
+      expectationType: null,
+      misconfigurationCheck: 'openaev-weakness',
+      misconfigurationKind: 'openaev_weakness',
+      misconfigurationPort: null,
+      misconfigurationDetail: weakness,
+      isExposed: true,
+      securityPlatformType: null,
+      evaluatedAt: new Date(observation.last_verified_at),
+      sourceScenarioId: null,
+      sourceScenarioName: null,
+      sourceSimulationId: observation.last_simulation_id,
+      sourceInjectId: null,
+      connectorId,
+      sourceFindingId,
+      externalReference: observation.last_finding_id,
+      scope: observation.asset_id,
+      reason: simulationLabel ? `${by} in simulation ${simulationLabel}` : by,
+    });
+  }
+  return [...rows.values()];
 };

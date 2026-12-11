@@ -4,6 +4,7 @@ import {
 } from '@app/module';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
+import { poolReleasingFailedBegin } from '../db/failed-begin-release';
 
 export interface RunObservation {
   db: DrizzleDB,
@@ -19,7 +20,7 @@ export const createRunObservation = (pool: Pool): RunObservation => {
     const result = await pool.query(sqlText, params);
     return result.rows;
   });
-  return { db: drizzle(pool, { schema, logger: recorder }), recorder };
+  return { db: drizzle(poolReleasingFailedBegin(pool), { schema, logger: recorder }), recorder };
 };
 
 /**
@@ -46,7 +47,7 @@ export const finalizeRunObservation = async (
     reads: resolved.reads ?? [SUBSCRIBE_ALL_SENTINEL],
     writes: resolved.writes,
   };
-  const services = createServices([jobDependenciesService], drizzle(pool, { schema }))
+  const services = createServices([jobDependenciesService], drizzle(poolReleasingFailedBegin(pool), { schema }))
     .withOrigin({ type: 'job', tenantId, jobKind: kind, interactive });
   if (widen) {
     return services.jobDependencies.mergeObservation(kind, tenantId, persisted);

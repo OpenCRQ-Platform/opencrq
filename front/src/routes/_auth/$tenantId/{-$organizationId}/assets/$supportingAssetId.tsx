@@ -4,16 +4,15 @@ import { Trans } from '@lingui/react/macro';
 import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { XtmCounterpart, XtmProduct } from '../../../../../features/xtm/xtm-counterparts';
 import { EntityUnavailable } from '../../../../../components/layout';
 import { RouteTabs } from '../../../../../components/shared';
 import { AssetActionsMenu, AssetHeaderPanel, assetManualAttributeLabel, AssetResyncAction, manualPropertyFieldLabels } from '../../../../../features/supporting-assets';
 import { SupportingAssetUpdateSheet } from '../../../../../features';
 import { canResyncWithConnectors } from '../../../../../features/supporting-assets/connectors-utils';
-import { sourceExternalUrl } from '../../../../../features/supporting-assets/source-external-url';
+import { assetSourcedCounterparts } from '../../../../../features/supporting-assets/asset-sourced-counterparts';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { assetNameText } from '../../../../../utils/asset-name-utils';
-import { XTM_PRODUCTS, XtmPivotEmblems } from '../../../../../features/xtm/xtm-counterparts';
+import { XtmPivotEmblems } from '../../../../../features/xtm/xtm-counterparts';
 import { assetCounterpartKeys } from '../../../../../features/xtm/asset-counterpart-keys';
 
 const assetHostname = (properties: unknown): string | null => {
@@ -68,23 +67,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets
     // Every key another product may hold: a web application has no hostname, its name and source reference find it.
     const counterpartKeys = assetCounterpartKeys(supportingAsset);
     // A product the asset came from is found from its source link first; the hostname lookup is the fallback.
-    const sourced: Partial<Record<XtmProduct, XtmCounterpart>> = {};
-    for (const product of XTM_PRODUCTS) {
-      const row = supportingAsset.sources.find((s) => s.source === product);
-      const connectorUrl = connectors?.find((c) => c.source === product)?.url ?? null;
-      const objectUrl = row ? sourceExternalUrl(row.source, row.sourceAssetId, connectorUrl, row.reportedCategoryId, row) : null;
-      if (row && objectUrl !== null) {
-        sourced[product] = {
-          key: hostname ?? row.sourceAssetId,
-          product,
-          objectId: row.sourceAssetId,
-          objectType: t`Asset`,
-          objectName: row.reportedName ?? hostname,
-          objectUrl,
-          facts: [],
-        };
-      }
-    }
+    const sourced = assetSourcedCounterparts(supportingAsset.sources, connectors, { key: hostname, name: hostname, objectType: t`Asset` });
     const manualFields = [
       ...supportingAsset.manualValues.map((v) => assetManualAttributeLabel(v.attribute)),
       ...manualPropertyFieldLabels(supportingAsset.manualProperties),

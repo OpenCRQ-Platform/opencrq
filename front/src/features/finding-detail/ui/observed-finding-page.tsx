@@ -105,7 +105,7 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
             {misconfigurationKind !== null && (
               <>
                 <CardField title={t`Misconfiguration`}>
-                  <p>{misconfigurationKindLabel(misconfigurationKind)}</p>
+                  <p>{finding.misconfigurationDetail ?? misconfigurationKindLabel(misconfigurationKind)}</p>
                   {primarySource?.reason && (
                     <Text variant="content-compact" className="text-default-secondary">{primarySource.reason}</Text>
                   )}
@@ -266,7 +266,8 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
             </CardField>
           </SectionCard>
 
-          {misconfigurationCheck !== null && (
+          {/* Only a measured control's check has a lever to fix: an OpenAEV weakness measures none. */}
+          {misconfigurationCheck === 'tls-pqc' && (
             <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} />
           )}
 

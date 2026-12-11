@@ -4,7 +4,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, EvidenceActivityScope } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
 import type { OwnerCandidate } from './owner-resolution';
@@ -19,7 +19,9 @@ import { isIntegrationSource } from '../integration-settings/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
+import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
+import { findingAsset } from './finding-asset';
 import { findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
@@ -248,7 +250,7 @@ const buildNoObservationFilter = ({ db, views }: Pick<RepositoryContext, 'db' | 
       .from(views.supportingAssetSources)
       .where(and(
         eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id),
-        eq(views.supportingAssetSources.origin, 'connector'),
+        inArray(views.supportingAssetSources.origin, ['connector', 'xtm_one']),
       )),
   );
 
@@ -313,11 +315,12 @@ const selectDependencyLinkedIds = (
   dependency: DependencyCandidateScope,
 ) => {
   const s2s = views.supportToSupportLinks;
+  const scopeReadable = assetReadable({ db, views }, dependency.assetId);
   switch (dependency.relation) {
     case 'dependsOn':
-      return db.select({ id: s2s.providerAssetId }).from(s2s).where(eq(s2s.dependentAssetId, dependency.assetId));
+      return db.select({ id: s2s.providerAssetId }).from(s2s).where(and(eq(s2s.dependentAssetId, dependency.assetId), scopeReadable));
     case 'providesTo':
-      return db.select({ id: s2s.dependentAssetId }).from(s2s).where(eq(s2s.providerAssetId, dependency.assetId));
+      return db.select({ id: s2s.dependentAssetId }).from(s2s).where(and(eq(s2s.providerAssetId, dependency.assetId), scopeReadable));
     case 'supportsPrimary':
       return db.select({ id: views.supportToPrimaryLinks.supportingAssetId })
         .from(views.supportToPrimaryLinks)
@@ -678,11 +681,11 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(views.supportingAssetSources)
       .innerJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
-      // The sources carry no marking policy of their own: the join keeps an asset the reader cannot see out of the count.
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetSources.supportingAssetId))
+      // No join to views.supportingAssets: a marking hides an asset, not a count (domain-modules deep-dive).
       .where(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId))
       .groupBy(views.integrationSettings.source);
 
+    // The asset view is the only read of a hand-made asset, so its markings narrow this bucket.
     const userRows = await db
       .select({ value: count() })
       .from(views.supportingAssets)
@@ -794,7 +797,10 @@ export const supportingAssetsRepository = defineRepository({
       // between two identical requests.
       .orderBy(asc(views.supportingAssetSources.firstSeenAt), asc(views.supportingAssetSources.id));
   },
-  /** The same rows without either family block: what a list page's source icon stack reads. */
+  /**
+   * The same rows without either family block: what a list page's source icon stack reads, plus the
+   * OpenAEV tenant and kind of an asset an OpenAEV connector registered, so a row links it in OpenAEV.
+   */
   findSourceSummariesByAssetIds: ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return Promise.resolve([]);
@@ -813,9 +819,15 @@ export const supportingAssetsRepository = defineRepository({
         reportedSubcategoryId: views.supportingAssetSources.reportedSubcategoryId,
         reportedExposure: views.supportingAssetSources.reportedExposure,
         reportedCriticality: views.supportingAssetSources.reportedCriticality,
+        openaevTenantId: views.openaevAssets.openaevTenantId,
+        openaevAssetIsEndpoint: views.openaevAssets.isEndpoint,
       })
       .from(views.supportingAssetSources)
       .leftJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
+      .leftJoin(views.openaevAssets, and(
+        eq(views.openaevAssets.connectorId, views.supportingAssetSources.connectorId),
+        eq(views.openaevAssets.sourceAssetId, views.supportingAssetSources.sourceAssetId),
+      ))
       .where(inArray(views.supportingAssetSources.supportingAssetId, assetIds))
       .orderBy(asc(views.supportingAssetSources.firstSeenAt), asc(views.supportingAssetSources.id));
   },
@@ -1223,7 +1235,13 @@ export const supportingAssetsRepository = defineRepository({
     await db.delete(supportingAssetIdentityProperties)
       .where(inArray(supportingAssetIdentityProperties.supportingAssetSourceId, sourceIds));
   },
-  findSourcesByConnectorAndSourceAssetIds: async ({ db, views }, connectorId: string, sourceAssetIds: Array<string>) => {
+  /**
+   * The observations one provenance holds under these source ids. A null `connectorId` reads the
+   * XTM One push's own rows (`origin` `xtm_one`, no connector), never a manual one.
+   */
+  findSourcesByConnectorAndSourceAssetIds: async (
+    { db, views }, connectorId: string | null, sourceAssetIds: Array<string>, origin: Exclude<AssetSourceOrigin, 'user'> = 'connector',
+  ) => {
     if (sourceAssetIds.length === 0) {
       return [];
     }
@@ -1231,7 +1249,8 @@ export const supportingAssetsRepository = defineRepository({
       .select({ id: views.supportingAssetSources.id, supportingAssetId: views.supportingAssetSources.supportingAssetId, sourceAssetId: views.supportingAssetSources.sourceAssetId })
       .from(views.supportingAssetSources)
       .where(and(
-        eq(views.supportingAssetSources.connectorId, connectorId),
+        connectorId === null ? isNull(views.supportingAssetSources.connectorId) : eq(views.supportingAssetSources.connectorId, connectorId),
+        eq(views.supportingAssetSources.origin, origin),
         inArray(views.supportingAssetSources.sourceAssetId, sourceAssetIds),
       ));
   },
@@ -1241,7 +1260,11 @@ export const supportingAssetsRepository = defineRepository({
     }
     await db.delete(supportingAssetSources).where(inArray(supportingAssetSources.id, ids));
   },
-  /** Of these assets, the ones a connector still observes: a source of `connector` origin remains. */
+  /**
+   * Of these assets, the ones a source still observes: an observation of `connector` or `xtm_one`
+   * origin remains, so a connector leaving never removes an asset XTM One still pushes, nor the
+   * other way round.
+   */
   findAssetIdsWithConnectorSource: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return [];
@@ -1251,7 +1274,7 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetSources)
       .where(and(
         inArray(views.supportingAssetSources.supportingAssetId, assetIds),
-        eq(views.supportingAssetSources.origin, 'connector'),
+        inArray(views.supportingAssetSources.origin, ['connector', 'xtm_one']),
       ));
     return rows.map((row) => row.id);
   },
@@ -1465,11 +1488,14 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetCriticalityLifts)
       .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds));
   },
-  /** An asset's lift with the identity it comes from, for the detail; null when it carries none. */
+  /**
+   * An asset's lift with the identity it comes from, for the detail; null when it carries none. An
+   * identity the caller cannot read gives no id, as a deleted one does.
+   */
   findCriticalityLiftByAssetId: ({ db, views }, assetId: string) => db
     .select({
       criticality: views.supportingAssetCriticalityLifts.criticality,
-      fromAssetId: views.supportingAssetCriticalityLifts.fromAssetId,
+      fromAssetId: views.supportingAssets.id,
       fromAssetName: views.supportingAssets.name,
       fromAssetDerivedName: views.supportingAssets.derivedName,
       fromAssetCriticality: views.supportingAssets.criticality,
@@ -1640,8 +1666,9 @@ export const supportingAssetsRepository = defineRepository({
       )),
   insertEvidenceHistory: ({ db }, values: typeof assetEvidenceHistory.$inferInsert) =>
     db.insert(assetEvidenceHistory).values([values]),
-  findEvidenceById: ({ db, views }, id: string) =>
-    db
+  findEvidenceById: ({ db, views }, id: string) => {
+    const { asset, join } = findingAsset(views);
+    return db
       .select({
         id: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
@@ -1653,6 +1680,7 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
+        misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         evaluatedAt: views.assetEvidence.evaluatedAt,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
@@ -1664,17 +1692,18 @@ export const supportingAssetsRepository = defineRepository({
         updatedAt: views.assetEvidence.updatedAt,
         cveDescription: views.cve.cveDescription,
         userName: views.users.name,
-        assetName: views.supportingAssets.name,
-        assetDerivedName: views.supportingAssets.derivedName,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
       })
       .from(views.assetEvidence)
       .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
       .leftJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
       .leftJoin(views.users, eq(views.assetEvidence.userId, views.users.id))
-      .leftJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
+      .innerJoin(...join)
       .where(eq(views.assetEvidence.id, id))
       .limit(1)
-      .then((r) => r.at(0) ?? null),
+      .then((r) => r.at(0) ?? null);
+  },
   /** One row per reporting source, for the finding's Sources card and the list's icon stack. */
   findEvidenceSourcesByEvidenceIds: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
@@ -1792,6 +1821,8 @@ export const supportingAssetsRepository = defineRepository({
         id: views.assetEvidenceSources.id,
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
+        origin: views.assetEvidenceSources.origin,
+        withdrawnAt: views.assetEvidenceSources.withdrawnAt,
         isExposed: views.assetEvidenceSources.isExposed,
         reason: views.assetEvidenceSources.reason,
         sourceReportedAt: views.assetEvidenceSources.lastReportedAt,
@@ -1827,7 +1858,8 @@ export const supportingAssetsRepository = defineRepository({
   },
   /**
    * Every distinct (asset, scope) this connector reported CVE evidence under since the given
-   * instant: what it already wrote, read back rather than accumulated in memory across pages.
+   * instant, or a weakness of OpenAEV's vulnerability stream, which is scoped and retired as a CVE
+   * of that stream is: what it already wrote, read back rather than accumulated in memory across pages.
    * `scopes` is bound as one array parameter, since it can hold a whole estate's asset ids.
    */
   findCveScopePairsSince: ({ db, views }, connectorId: string, since: Date, scopes?: ReadonlyArray<string>) =>
@@ -1837,7 +1869,7 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
-        isNotNull(views.assetEvidence.cveId),
+        or(isNotNull(views.assetEvidence.cveId), eq(views.assetEvidence.misconfigurationCheck, 'openaev-weakness')),
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
@@ -1982,10 +2014,11 @@ export const supportingAssetsRepository = defineRepository({
     params: { flaw: AffectedAssetsFlaw, limit: number, offset: number, sortBy: AffectedAssetSortKey, sortDesc: boolean },
   ) => {
     const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
+    const { asset, join } = findingAsset(views);
     const sortColumns: Record<AffectedAssetSortKey, PgColumn | SQL> = {
-      assetName: views.supportingAssets.displayName,
-      assetCategoryId: views.supportingAssets.categoryId,
-      assetCriticality: rankOf(views.supportingAssets.criticality, ASSET_CRITICALITY_SEVERITY),
+      assetName: asset.displayName,
+      assetCategoryId: asset.categoryId,
+      assetCriticality: rankOf(asset.criticality, ASSET_CRITICALITY_SEVERITY),
       currentState: views.assetEvidence.currentState,
       stateChangedAt: views.assetEvidence.currentStateChangedAt,
       expectationType: views.assetEvidence.expectationType,
@@ -1997,7 +2030,7 @@ export const supportingAssetsRepository = defineRepository({
     // direction, so a backward walk of the index serves the descending order.
     const sortsOnStoredState = params.sortBy === 'currentState' || params.sortBy === 'stateChangedAt';
     const primaryOrder = params.sortBy === 'assetName'
-      ? orderByFolded(views.supportingAssets.displayNameFolded, views.supportingAssets.displayName, params.sortDesc)
+      ? orderByFolded(asset.displayNameFolded, asset.displayName, params.sortDesc)
       : [params.sortDesc ? sql`${sortColumn} desc nulls last` : sql`${sortColumn} asc nulls last`];
     const ordering: Array<SQL> = sortsOnStoredState
       ? [params.sortDesc ? sql`${sortColumn} desc` : sql`${sortColumn} asc`, params.sortDesc ? desc(views.assetEvidence.id) : asc(views.assetEvidence.id)]
@@ -2006,10 +2039,9 @@ export const supportingAssetsRepository = defineRepository({
     const narrowed = db
       .select({ assetEvidenceId: views.assetEvidence.id })
       .from(views.assetEvidence)
-      // Kept when nothing sorts on it: it drops a finding whose asset the caller cannot see.
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
       .$dynamic();
-    const page = narrowed
+    const sortsOnAsset = params.sortBy === 'assetName' || params.sortBy === 'assetCategoryId' || params.sortBy === 'assetCriticality';
+    const page = (sortsOnAsset ? narrowed.innerJoin(...findingAsset(views, { sortsOnAsset }).join) : narrowed)
       .where(affectedAssetsOfFlaw({ db, views }, params.flaw))
       .orderBy(...ordering)
       .limit(params.limit)
@@ -2020,10 +2052,10 @@ export const supportingAssetsRepository = defineRepository({
       .select({
         evidenceId: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
-        assetName: views.supportingAssets.name,
-        assetDerivedName: views.supportingAssets.derivedName,
-        assetCategoryId: views.supportingAssets.categoryId,
-        assetCriticality: views.supportingAssets.criticality,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
+        assetCategoryId: asset.categoryId,
+        assetCriticality: asset.criticality,
         expectationType: views.assetEvidence.expectationType,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         currentState: views.assetEvidence.currentState,
@@ -2034,7 +2066,7 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(page)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, page.assetEvidenceId))
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .innerJoin(...join)
       .leftJoinLateral(latest, LATERAL_ON)
       .orderBy(...ordering);
   },
@@ -2042,7 +2074,6 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db
       .select({ value: count() })
       .from(views.assetEvidence)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
       .where(affectedAssetsOfFlaw({ db, views }, flaw));
     return rows.at(0)?.value ?? 0;
   },
@@ -2108,6 +2139,7 @@ export const supportingAssetsRepository = defineRepository({
       misconfigurationCheck: row.misconfigurationCheck,
       misconfigurationKind: row.misconfigurationKind,
       misconfigurationPort: row.misconfigurationPort,
+      misconfigurationDetail: row.misconfigurationDetail,
     }));
   },
   upsertAssetEvidenceSourceBatch: async ({ db }, rows: Array<typeof assetEvidenceSources.$inferInsert>) => {
@@ -2130,12 +2162,71 @@ export const supportingAssetsRepository = defineRepository({
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
       lastReportedAt: sql`excluded.last_reported_at`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
+      // A push that names the finding again stands behind it again, whatever its date.
+      withdrawnAt: sql`excluded.withdrawn_at`,
+      readsVersion: sql`excluded.reads_version`,
+      pushedSource: sql`excluded.pushed_source`,
     };
     await db.insert(assetEvidenceSources).values(rows).onConflictDoUpdate({
       target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
       set: { ...written, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
       setWhere: valuesChange(assetEvidenceSources, written),
     });
+  },
+  /**
+   * The findings XTM One reports under these keys (`xtm_one:<source>:<finding id>`, opencrq #713),
+   * with the asset each stands on: what a withdrawal re-derives.
+   */
+  findPushedEvidenceSources: ({ db, views }, sourceFindingIds: Array<string>) => {
+    if (sourceFindingIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return db
+      .select({
+        id: views.assetEvidenceSources.id,
+        assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
+        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        withdrawnAt: views.assetEvidenceSources.withdrawnAt,
+      })
+      .from(views.assetEvidenceSources)
+      .where(and(
+        eq(views.assetEvidenceSources.origin, 'xtm_one'),
+        isNull(views.assetEvidenceSources.connectorId),
+        inArray(views.assetEvidenceSources.sourceFindingId, sourceFindingIds),
+      ));
+  },
+  /** The ids among these the tenant holds an asset under, read through the asset view. */
+  findHeldAssetIds: async ({ db, views }, ids: Array<string>) => {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await db.select({ id: views.supportingAssets.id })
+      .from(views.supportingAssets)
+      .where(inUuids(views.supportingAssets.id, ids));
+    return rows.map((row) => row.id);
+  },
+  /** The CVE findings already on file among these (asset, CVE) pairs, as `<asset id>:<cve row id>`. */
+  findCveFindingKeys: async ({ db, views }, pairs: Array<{ supportingAssetId: string, cveId: string }>) => {
+    if (pairs.length === 0) {
+      return [];
+    }
+    const wanted = new Set(pairs.map((p) => `${p.supportingAssetId}:${p.cveId}`));
+    const rows = await db.select({ supportingAssetId: views.assetEvidence.supportingAssetId, cveId: views.assetEvidence.cveId })
+      .from(views.assetEvidence)
+      .where(and(
+        inUuids(views.assetEvidence.supportingAssetId, [...new Set(pairs.map((p) => p.supportingAssetId))]),
+        inUuids(views.assetEvidence.cveId, [...new Set(pairs.map((p) => p.cveId))]),
+      ));
+    return rows.map((row) => `${row.supportingAssetId}:${row.cveId}`).filter((key) => wanted.has(key));
+  },
+  /** Marks XTM One's report of these findings withdrawn; a row already withdrawn keeps its first date. */
+  withdrawPushedEvidenceSources: async ({ db }, ids: Array<string>, withdrawnAt: Date) => {
+    if (ids.length === 0) {
+      return;
+    }
+    await db.update(assetEvidenceSources)
+      .set({ withdrawnAt, updatedAt: withdrawnAt })
+      .where(and(inArray(assetEvidenceSources.id, ids), isNull(assetEvidenceSources.withdrawnAt)));
   },
   /** The mark a run leaves on an asset it walked whole, which is what dates the sources' silence. */
   upsertAssetEnumerationBatch: async ({ db }, rows: Array<typeof assetEnumerations.$inferInsert>) => {

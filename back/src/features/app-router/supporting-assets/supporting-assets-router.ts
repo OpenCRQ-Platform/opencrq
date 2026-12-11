@@ -59,6 +59,9 @@ const SUPPORTING_ASSET_SOURCE_SCHEMA = z.object({
   reportedSubcategoryId: z.enum(ASSET_SUBCATEGORY_VALUES).nullable(),
   reportedExposure: z.enum(['internet_facing', 'internal', 'unknown']),
   reportedCriticality: z.enum(ASSET_CRITICALITY_VALUES),
+  /** The OpenAEV tenant and kind of the asset an OpenAEV connector registered; `null` for any other source. */
+  openaevTenantId: z.string().nullable(),
+  openaevAssetIsEndpoint: z.boolean().nullable(),
 });
 
 /**
@@ -176,7 +179,125 @@ const TECHNIQUE_AFFECTED_ASSET_ROW_SCHEMA = AFFECTED_ASSET_ROW_SCHEMA.extend({
 
 const EVIDENCE_ACTIVITY_OUTPUT = z.array(z.object({ day: z.iso.date(), count: z.number().int() })).max(EVIDENCE_ACTIVITY_DAYS);
 
+/** The most assets one XTM One push call carries: a larger sync is cut into calls by XTM One. */
+const PUSHED_ASSETS_MAX = 200;
+
+const PUSHED_ASSET_SCHEMA = z.object({
+  /** XTM One's own asset id: the observation's stable key, so a second push updates it. */
+  sourceAssetId: z.string().min(1).max(256),
+  name: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  categoryId: z.enum(ASSET_CATEGORY_VALUES),
+  subcategoryId: z.enum(ASSET_SUBCATEGORY_VALUES).nullable().optional(),
+  criticality: z.enum(ASSET_CRITICALITY_VALUES).optional(),
+  exposure: z.enum(['internet_facing', 'internal', 'unknown']).optional(),
+  externalReference: z.string().nullable().optional(),
+  ownerName: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
+  tags: z.array(z.string()).optional(),
+  groups: z.array(ASSET_GROUP_REF_SCHEMA).optional(),
+  properties: z.object({
+    hostname: z.string().nullable().optional(),
+    fqdn: z.string().nullable().optional(),
+    ipAddresses: z.array(z.string()).optional(),
+    macAddresses: z.array(z.string()).optional(),
+    hardwareUuid: z.string().nullable().optional(),
+    directoryDeviceId: z.string().nullable().optional(),
+    cloudResourceId: z.string().nullable().optional(),
+    endpointUrl: z.string().nullable().optional(),
+    directoryObjectId: z.string().nullable().optional(),
+    userPrincipalName: z.string().nullable().optional(),
+    cloudSid: z.string().nullable().optional(),
+    onPremSid: z.string().nullable().optional(),
+  }).optional(),
+  /** XTM One's hint of the asset it believes this is; read for nothing, the identity matcher decides. */
+  supportingAssetId: z.uuid().optional(),
+});
+
+/** A finding of XTM One's push, keyed by the tool it came from and XTM One's own id (opencrq #713). */
+const PUSHED_FINDING_KEY_SCHEMA = z.object({
+  source: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/),
+  externalId: z.string().min(1).max(256),
+});
+
+const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
+  /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ id a push answered. */
+  asset: z.union([
+    z.object({ sourceAssetId: z.string().min(1).max(256) }),
+    z.object({ supportingAssetId: z.uuid() }),
+  ]),
+  cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i),
+  status: z.enum(['open', 'fixed']),
+  observedAt: z.coerce.date(),
+  severity: z.string().max(32).nullable().optional(),
+  readsVersion: z.boolean().optional(),
+  externalReference: z.string().max(2048).nullable().optional(),
+});
+
 export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
+  /**
+   * XTM One's findings (opencrq #713): one finding per asset and CVE, XTM One one more source on it
+   * beside the connectors, so a CVE several tools report is counted once. Idempotent on the key.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One pushes its findings through it, by name; no screen calls it
+  upsertPushedEvidence: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      findings: z.array(PUSHED_EVIDENCE_SCHEMA).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({
+      items: z.array(z.object({
+        source: z.string(),
+        externalId: z.string(),
+        supportingAssetId: z.uuid().nullable(),
+        outcome: z.enum(['matched', 'created', 'updated', 'asset_unknown']),
+      })),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => ({
+      items: await services.withOrigin(origin).supportingAssets.upsertPushedEvidence(input.findings),
+    })),
+  /** Withdraws XTM One's report of these findings; a finding another source reports stays as it is. */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its findings through it, by name; no screen calls it
+  withdrawPushedEvidence: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      findings: z.array(PUSHED_FINDING_KEY_SCHEMA).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({ withdrawn: z.number().int(), closed: z.number().int() }))
+    .mutation(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).supportingAssets.withdrawPushedEvidence(input.findings)),
+  /**
+   * An XTM One push (opencrq #669): each asset is resolved through the identity matcher against the
+   * tenant's assets, so a host another source already reports is joined, never duplicated.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One pushes its assets through it, by name; no screen calls it
+  upsertPushedAssets: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      assets: z.array(PUSHED_ASSET_SCHEMA).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({
+      items: z.array(z.object({
+        sourceAssetId: z.string(),
+        supportingAssetId: z.uuid(),
+        outcome: z.enum(['matched', 'created', 'updated']),
+      })),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      const assets = input.assets.map(({ supportingAssetId: _hint, ...asset }) => asset);
+      const items = await withBadRequestOn(InvalidAssetClassificationError, () =>
+        services.withOrigin(origin).supportingAssets.upsertPushedAssets(assets));
+      return { items };
+    }),
+  /** Withdraws XTM One's observation of these assets; an asset another source reports stays. */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its assets through it, by name; no screen calls it
+  withdrawPushedAssets: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      sourceAssetIds: z.array(z.string().min(1).max(256)).max(PUSHED_ASSETS_MAX),
+    }))
+    .mutation(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).supportingAssets.withdrawPushedAssets(input.sourceAssetIds)),
   createSupportingAsset: procedure
     .input(z.object({
       id: z.uuid(),
@@ -311,15 +432,15 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
   // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One's CTEM cases read it through their OpenCRQ tool, by name
   getAttackPathReach: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
-      .assetDependencies.getAttackPathReach(input.supportingAssetId)),
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => services.withOrigin(origin)
+      .assetDependencies.getAttackPathReach(input.supportingAssetId))),
   getSupportingAssetRelationGraph: procedure
     .input(z.object({
       supportingAssetId: z.uuid(),
       depth: z.number().int().min(1).max(DEPENDENCY_GRAPH_MAX_DEPTH).default(1),
     }))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
-      .assetDependencies.getSupportingAssetRelationGraph(input.supportingAssetId, input.depth)),
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => services.withOrigin(origin)
+      .assetDependencies.getSupportingAssetRelationGraph(input.supportingAssetId, input.depth))),
 
   /** Server-paged, searched and source-filtered — the contract `findingScore.listScoredFindings` already uses. */
   listSupportingAssets: procedure

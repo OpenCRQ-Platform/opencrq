@@ -10,6 +10,11 @@ describe('openaevLink', () => {
       .toBe(`${BASE}/${TENANT}/admin/assets/endpoints/asset-1`);
   });
 
+  it('opens any other asset kind on the generic asset page, in the OpenAEV tenant it came from', () => {
+    expect(openaevLink(BASE, TENANT, { kind: 'asset', assetId: 'repo-1' }))
+      .toBe(`${BASE}/${TENANT}/admin/assets/repo-1`);
+  });
+
   it('opens an inject outside any simulation as an atomic testing, on its findings', () => {
     expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: null }))
       .toBe(`${BASE}/${TENANT}/admin/atomic_testings/inject-1/findings`);

@@ -58,7 +58,6 @@ const control = (capabilityExternalId: string, prevent: ReadonlyArray<string>, d
 
 const actor = (over: Partial<EngineRunActor> = {}): EngineRunActor => ({
   key: 'actor-1',
-  name: 'Ransomware crew',
   actorClass: 'ransomware_operator',
   knobs: { capability: 0.7, stealth: 0.4, patience: 0.2, attackRunDays: 5 },
   share: 1,

@@ -119,13 +119,22 @@ export type EvidenceActivityScope = AffectedAssetsFlaw | { supportingAssetId: st
 export const EVIDENCE_ACTIVITY_DAYS = 364;
 
 /**
- * What produced a `supporting_asset_sources` row: a connector's own observation, or a person's
+ * What produced a `supporting_asset_sources` row: a connector's own observation, an XTM One push
+ * (no connector; its `sourceAssetId` is `xtm_one:` and XTM One's asset id), or a person's
  * manual entry — recorded as one more observation so it can be adopted by a matching connector
  * later, same as any other source. See `supportingAssetSources.origin` (schema.ts) for why this
  * cannot be read off `connectorId` instead.
  */
-export const ASSET_SOURCE_ORIGIN_VALUES = ['connector', 'user'] as const;
+export const ASSET_SOURCE_ORIGIN_VALUES = ['connector', 'user', 'xtm_one'] as const;
 export type AssetSourceOrigin = (typeof ASSET_SOURCE_ORIGIN_VALUES)[number];
+
+/**
+ * What reports an `asset_evidence_sources` row: a connector of this instance, or an XTM One push
+ * (opencrq #713), which has no connector and stands until XTM One withdraws it. One finding holds the
+ * sources of both, so a CVE XTM One, Defender and OpenAEV all report is one finding with three sources.
+ */
+export const EVIDENCE_SOURCE_ORIGIN_VALUES = ['connector', 'xtm_one'] as const;
+export type EvidenceSourceOrigin = (typeof EVIDENCE_SOURCE_ORIGIN_VALUES)[number];
 
 /**
  * A typed link a connector observes between two assets, read from its first end to its second.
@@ -194,7 +203,11 @@ export const EXPECTATION_TYPE_VALUES = ['detection', 'prevention'] as const;
 export type ExpectationType = (typeof EXPECTATION_TYPE_VALUES)[number];
 
 /** The checks a misconfiguration finding comes from. Two checks never share a finding: their defects are their own vocabularies. */
-export const MISCONFIGURATION_CHECK_VALUES = ['tls-pqc'] as const;
+export const MISCONFIGURATION_CHECK_VALUES = [
+  'tls-pqc',
+  /** A weakness any OpenAEV injector but tls-pqc reported, read from OpenAEV's vulnerability stream. */
+  'openaev-weakness',
+] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
 
 export const MISCONFIGURATION_KIND_VALUES = [
@@ -207,6 +220,8 @@ export const MISCONFIGURATION_KIND_VALUES = [
   /** A certificate weak today (expired, SHA-1 or MD5 signature, RSA or DSA under 2048 bits, a curve under 256 bits): an OpenAEV weakness. */
   'weak_certificate',
   'not_checked',
+  /** A weakness of an `openaev-weakness` finding, named by its `misconfigurationDetail`: the injector's own words. */
+  'openaev_weakness',
 ] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 

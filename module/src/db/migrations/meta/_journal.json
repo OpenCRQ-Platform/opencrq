@@ -230,6 +230,55 @@
       "when": 1796500486711,
       "tag": "0032_harvest_now_decrypt_later",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796665418633,
+      "tag": "0033_asset_evidence_asset_tenant_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796892433399,
+      "tag": "0034_finding_read_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796905560117,
+      "tag": "0035_pushed_evidence_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796916479026,
+      "tag": "0036_scope_journal_service_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796918517852,
+      "tag": "0037_proven_posture_history_tests",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796988172656,
+      "tag": "0038_threat_repertoire_fingerprint",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796990831943,
+      "tag": "0039_asset_evidence_misconfiguration_detail",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -8,7 +8,8 @@
  *     --pr <owner>/<repo>#<n>      the issues of that repository the pull request closes or is part
  *                                  of, repeatable
  *     --all --repo <owner>/<repo>  every item of the board from these repositories, and their open
- *                                  issues missing from it; --repo is repeatable
+ *                                  issues missing from it; --repo is repeatable. Also deletes every
+ *                                  pull request card of the board the token can read
  *     --docs <owner>/<repo>        the open issues of the documentation repository that concern
  *                                  OpenCRQ, added to the board in Inbox; repeatable
  *
@@ -246,16 +247,20 @@ const PROJECT_ITEMS_QUERY = `query($id: ID!, $after: String) {
 
 // An issue of another organization does not list its card on this board, and adding it again
 // unarchives an archived card: only the board's own list, archived cards included, tells.
-const BOARD_ISSUES_QUERY = `query($id: ID!, $after: String) {
+const BOARD_CARDS_QUERY = `query($id: ID!, $after: String) {
   node(id: $id) {
     ... on ProjectV2 {
       items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
         pageInfo { hasNextPage endCursor }
         nodes {
           id
+          type
           isArchived
           fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-          content { ... on Issue { number repository { nameWithOwner } } }
+          content {
+            ... on Issue { number repository { nameWithOwner } }
+            ... on PullRequest { number repository { nameWithOwner } }
+          }
         }
       }
     }
@@ -547,10 +552,10 @@ export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun)
  * pull requests and assignees of a repository the App is installed on.
  */
 export const addDocsIssues = async (gh, project, repo, dryRun) => {
-  const cards = await paginate(gh, BOARD_ISSUES_QUERY, { id: project.id }, (data) => data.node.items);
+  const cards = await paginate(gh, BOARD_CARDS_QUERY, { id: project.id }, (data) => data.node.items);
   const onBoard = new Map(
     cards
-      .filter(({ content }) => content?.repository?.nameWithOwner.toLowerCase() === repo.toLowerCase())
+      .filter(({ type, content }) => type === 'ISSUE' && content?.repository?.nameWithOwner.toLowerCase() === repo.toLowerCase())
       .map((card) => [card.content.number, card]),
   );
   const issues = await paginate(gh, DOCS_ISSUES_QUERY, splitRepo(repo), (data) => data.repository.issues);
@@ -582,6 +587,48 @@ export const addDocsIssues = async (gh, project, repo, dryRun) => {
   if (changes === 0) {
     console.log(`${repo}: no OpenCRQ issue missing from the board`);
   }
+};
+
+/**
+ * Deletes every pull request card of the board, archived ones included: the board tracks issues, and
+ * nothing here moves a pull request's card. A card the token cannot read comes back `REDACTED` and
+ * stays, since it can just as well be a private issue. A card of a repository outside `repos` is
+ * counted but not named, since that repository may be private and this run's log may not be. Returns
+ * the number of cards that could not be deleted.
+ */
+export const removePullRequests = async (gh, project, repos, dryRun) => {
+  const wanted = new Set(repos.map((repo) => repo.toLowerCase()));
+  const cards = await paginate(gh, BOARD_CARDS_QUERY, { id: project.id }, (data) => data.node.items);
+  const prefix = dryRun ? '[dry run] ' : '';
+  let others = 0;
+  let failures = 0;
+  for (const card of cards.filter(({ type }) => type === 'PULL_REQUEST')) {
+    const repo = card.content?.repository?.nameWithOwner;
+    const named = repo && wanted.has(repo.toLowerCase());
+    if (named) {
+      console.log(`${repo}#${card.content.number}: ${prefix}delete the pull request card`);
+    } else {
+      others += 1;
+    }
+    if (dryRun) {
+      continue;
+    }
+    try {
+      await gh.graphql(
+        `mutation($project: ID!, $item: ID!) {
+          deleteProjectV2Item(input: { projectId: $project, itemId: $item }) { deletedItemId }
+        }`,
+        { project: project.id, item: card.id },
+      );
+    } catch (error) {
+      failures += 1;
+      console.log(`::error::${named ? `${repo}#${card.content.number}` : 'a pull request card of another repository'}: ${error.message}`);
+    }
+  }
+  if (others > 0) {
+    console.log(`${prefix}delete ${others} pull request card(s) of other repositories`);
+  }
+  return failures;
 };
 
 const parseArgs = (argv) => {
@@ -713,6 +760,14 @@ const main = async () => {
     } catch (error) {
       failures += 1;
       console.log(`::error::${target.repo}#${target.number}: ${error.message}`);
+    }
+  }
+  if (args.all) {
+    try {
+      failures += await removePullRequests(gh, project, args.repos, args.dryRun);
+    } catch (error) {
+      failures += 1;
+      console.log(`::error::pull request cards: ${error.message}`);
     }
   }
   for (const repo of args.docs) {

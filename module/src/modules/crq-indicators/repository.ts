@@ -9,6 +9,7 @@ import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
+import { MEASURED_CONTROLS } from '../controls/capability/measured-coverage';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
@@ -100,8 +101,9 @@ export const crqIndicatorsRepository = defineRepository({
   insertRun: ({ db }, values: typeof crqIndicatorRuns.$inferInsert) =>
     db.insert(crqIndicatorRuns).values(values),
 
-  updateRunInputsFingerprint: ({ db }, runId: string, inputsFingerprint: string) =>
-    db.update(crqIndicatorRuns).set({ inputsFingerprint }).where(eq(crqIndicatorRuns.id, runId)),
+  /** The run standing for a later pass over the same result takes that pass's inputs, the threat it read included. */
+  updateRunInputsFingerprint: ({ db }, runId: string, inputsFingerprint: string, threatRepertoireFingerprint: string) =>
+    db.update(crqIndicatorRuns).set({ inputsFingerprint, threatRepertoireFingerprint }).where(eq(crqIndicatorRuns.id, runId)),
 
   /**
    * Deletes up to `limit` runs created before `before` that no reader needs, their rows going by
@@ -1113,7 +1115,8 @@ export const crqIndicatorsRepository = defineRepository({
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
       .where(and(
         inArray(evidence.supportingAssetId, carriers),
-        isNotNull(evidence.misconfigurationKind),
+        // A measured control's check alone has a lever to fix: an OpenAEV weakness measures none.
+        inArray(evidence.misconfigurationCheck, MEASURED_CONTROLS.map((control) => control.checkName)),
         ne(evidence.currentState, 'dismissed'),
       ));
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
@@ -1145,7 +1148,8 @@ export const crqIndicatorsRepository = defineRepository({
   /**
    * The harvest now, decrypt later scenarios whose data the assets carry, one row per asset and
    * scenario: those naming a primary asset the asset is linked to as transmitting or storing it, as
-   * `findScenarioDataCarrierVerdicts` counts it.
+   * `findScenarioDataCarrierVerdicts` counts it. An asset the caller cannot read has no row, so a
+   * typed id says nothing of a hidden asset.
    */
   findHarvestScenariosCarriedByAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
@@ -1160,6 +1164,7 @@ export const crqIndicatorsRepository = defineRepository({
         organizationId: views.riskScenarios.organizationId,
       })
       .from(links)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, links.supportingAssetId))
       .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, links.primaryAssetId))
       .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
       .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
@@ -1269,7 +1274,8 @@ export const crqIndicatorsRepository = defineRepository({
       .from(evidence)
       .where(and(
         inUuids(evidence.supportingAssetId, [...supportingAssetIds]),
-        isNotNull(evidence.misconfigurationKind),
+        // A supplier endpoint is judged on a measured control's check alone, never on an OpenAEV weakness.
+        inArray(evidence.misconfigurationCheck, MEASURED_CONTROLS.map((control) => control.checkName)),
         ne(evidence.currentState, 'dismissed'),
       ))
       .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.misconfigurationPort, evidence.id);
@@ -1915,6 +1921,7 @@ export const crqIndicatorsRepository = defineRepository({
     return db
       .selectDistinct({ objectId: views.primaryAssetReach.supportingAssetId, riskScenarioId: views.riskScenarios.id, aleMean: run.aleMean })
       .from(views.primaryAssetReach)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.primaryAssetReach.supportingAssetId))
       .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, views.primaryAssetReach.primaryAssetId))
       .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
       .leftJoinLateral(run, LATERAL_ON)

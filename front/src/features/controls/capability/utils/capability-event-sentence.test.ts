@@ -53,6 +53,12 @@ describe('capabilityEventSentence, tenant lines', () => {
       .toBe('Derivation sources updated.');
   });
 
+  it('names a comment change on the tenant and on a scope, whatever the values', () => {
+    const same = { oldStrength: 'L1', newStrength: 'L1', oldCoverage: 'L2', newCoverage: 'L2' } as const;
+    expect(capabilityEventSentence(event({ type: 'comment_changed', ...same }))).toBe('Comment changed.');
+    expect(capabilityEventHeadline(event({ type: 'comment_changed', organizationId: 'o1', ...same }))).toBe('Comment changed.');
+  });
+
   it('tells a partial clearing from a full one', () => {
     expect(capabilityEventSentence(event({ type: 'assessment_cleared', newStrength: null, newCoverage: null })))
       .toBe('Assessment cleared: no source feeds it any more.');
