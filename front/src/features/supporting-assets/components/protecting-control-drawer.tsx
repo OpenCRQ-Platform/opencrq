@@ -176,11 +176,11 @@ const ResultsOnAsset: FunctionComponent<{ control: ProtectingControl, supporting
 type TechniqueRow = ProtectingTechnique & { id: string };
 
 const techniqueColumns = (): Array<ColumnDefWithOptionsHeader<TechniqueRow, unknown>> => [
-  { id: 'externalId', header: t`ID`, size: 108, cell: ({ row }): ReactElement => <MonoChip>{row.original.externalId}</MonoChip> },
+  { id: 'externalId', header: t`ID`, size: 120, cell: ({ row }): ReactElement => <MonoChip>{row.original.externalId}</MonoChip> },
   {
     id: 'name',
     header: t`Technique`,
-    size: 172,
+    size: 160,
     cell: ({ row }): ReactElement => <CutText value={row.original.name ?? row.original.externalId} />,
   },
   { id: 'prevented', header: t`Prevented`, size: 84, cell: ({ row }): ReactElement => <TallyCell tally={row.original.here.prevention} /> },
