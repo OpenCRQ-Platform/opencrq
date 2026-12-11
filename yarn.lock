@@ -7243,7 +7243,7 @@ __metadata:
     eslint-plugin-sort: "npm:4.0.0"
     globals: "npm:17.15.0"
     jiti: "npm:2.7.0"
-    knip: "npm:6.53.0"
+    knip: "npm:6.54.0"
     pg: "npm:8.23.1"
     typescript: "npm:6.0.3"
     typescript-eslint: "npm:8.75.0"
@@ -9721,16 +9721,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"get-tsconfig@npm:4.14.3":
-  version: 4.14.3
-  resolution: "get-tsconfig@npm:4.14.3"
-  dependencies:
-    resolve-pkg-maps: "npm:^1.0.0"
-  checksum: 10c0/22119bb5b7e37b922a973bfb50deac89ca845cef50a24cd27b6c628f314e91a2bccceb186e0b5183e231ad6480d7173738912975332caf60678af39b7236eeac
-  languageName: node
-  linkType: hard
-
-"get-tsconfig@npm:^4.14.3, get-tsconfig@npm:^4.7.0, get-tsconfig@npm:^4.8.1":
+"get-tsconfig@npm:4.14.6, get-tsconfig@npm:^4.14.3, get-tsconfig@npm:^4.7.0, get-tsconfig@npm:^4.8.1":
   version: 4.14.6
   resolution: "get-tsconfig@npm:4.14.6"
   dependencies:
@@ -10703,12 +10694,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"knip@npm:6.53.0":
-  version: 6.53.0
-  resolution: "knip@npm:6.53.0"
+"knip@npm:6.54.0":
+  version: 6.54.0
+  resolution: "knip@npm:6.54.0"
   dependencies:
     formatly: "npm:^0.12.3"
-    get-tsconfig: "npm:4.14.3"
+    get-tsconfig: "npm:4.14.6"
     globster: "npm:^1.0.1"
     jiti: "npm:^2.7.0"
     oxc-parser: "npm:^0.161.0"
@@ -10721,7 +10712,7 @@ __metadata:
   bin:
     knip: bin/knip.js
     knip-bun: bin/knip-bun.js
-  checksum: 10c0/6f728da49f4c815dbc3a2f4140f0a5c47abbdab0d173eba9fa1991e82eaab904e21ac4af6ccd0ba7e67ccb032e90e602a56dea772fe9ed7808c8a03cdca0bafc
+  checksum: 10c0/b76960650eec1d18d431c6e91b5fe5b16dcf03cabd4b45659d61233d53a17057d8f4a8e9d5101a5be89f065c008ec460b7b07ff8af69f2657b4e59a8ad5b524c
   languageName: node
   linkType: hard
 
