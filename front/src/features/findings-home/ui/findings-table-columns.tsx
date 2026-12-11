@@ -6,6 +6,8 @@ import type { FindingKind, FindingTableRow } from '../findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
+import { CutText } from '../../../components/shared/cut-text';
+import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { EvidenceStateChip, misconfigurationLabel } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
@@ -88,7 +90,12 @@ export const findingsTableColumns = <T extends FindingTableRow>(
             <span className="flex items-baseline gap-2 min-w-0">
               <span className="font-mono font-medium shrink-0">{name}</span>
               {detail && (
-                <Text as="span" variant="content-compact" className="text-default-secondary truncate">{detail}</Text>
+                // The detail is the only text saying what is wrong (a weakness runs to 500 characters): cut, it is shown whole on hover.
+                <TooltipHintProvider>
+                  <CutText value={detail}>
+                    <Text as="span" variant="content-compact" className="text-default-secondary">{detail}</Text>
+                  </CutText>
+                </TooltipHintProvider>
               )}
             </span>
           );
