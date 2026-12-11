@@ -2,7 +2,7 @@
 
 This page is the contract for every metric OpenCRQ exposes: every family the platform emits, under both the name it carries on each transport, with its type, unit, description and attributes. It also gives a copy-pasteable Prometheus scrape configuration, recording rules to make existing OpenCTI runtime dashboards resolve OpenCRQ's names, and the one alert condition operators should watch for pool saturation.
 
-This page is about **your own monitoring** of an OpenCRQ deployment. It is unrelated to the [Anonymous Usage Telemetry](usage-telemetry.md) OpenCRQ sends to Filigran — that pipeline uses its own metric names, its own destination, and cannot be redirected to your monitoring stack.
+This page is about **your own monitoring** of an OpenCRQ deployment. It is unrelated to the [Anonymous Usage Telemetry](https://filigran.io/docs/opencrq/administer/telemetry/) OpenCRQ sends to Filigran — that pipeline uses its own metric names, its own destination, and cannot be redirected to your monitoring stack.
 
 ## Two independent transports
 

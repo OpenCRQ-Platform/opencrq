@@ -44,7 +44,9 @@ export const droppedInstrumentViews: Array<ViewOptions> = [
   { instrumentName: 'db.client.connection.wait_time', meterName: '@opentelemetry/instrumentation-pg', aggregation: { type: AggregationType.DROP } },
   { instrumentName: 'db.client.connection.use_time', meterName: '@opentelemetry/instrumentation-pg', aggregation: { type: AggregationType.DROP } },
   { instrumentName: 'db.client.connection.timeouts', meterName: '@opentelemetry/instrumentation-pg', aggregation: { type: AggregationType.DROP } },
-  // Three families reporting the same heap spaces `v8js.memory.heap.used` already covers.
+  // Three families reporting the same heap spaces `v8js.memory.heap.used` already covers, a dozen
+  // series each: that one keeps a series per V8 heap space (thirteen on Node 24, a property of V8),
+  // which a panel adds up to read a process's heap.
   { instrumentName: 'v8js.memory.heap.space.*', aggregation: { type: AggregationType.DROP } },
   // The one unbounded-cardinality attribute this endpoint would otherwise carry: whatever libuv
   // resource kinds the process currently holds, growing with what the application does.
