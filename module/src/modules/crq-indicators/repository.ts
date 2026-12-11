@@ -1361,7 +1361,6 @@ export const crqIndicatorsRepository = defineRepository({
       ));
   },
 
-  /** Each finding's list state and the sources reporting it. */
   findFindingListings: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
     if (evidenceIds.length === 0) {
       return [];

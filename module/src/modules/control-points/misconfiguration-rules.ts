@@ -85,7 +85,6 @@ export const countedKinds = (
   .filter((target) => capabilityId === null || target.capabilityId === capabilityId)
   .map(({ check, kind }) => [`${check}:${kind}`, { check, kind }])).values()];
 
-/** The members of `targets` one kind counts against. */
 export const countedAgainstOf = (
   targets: ControlCountedKinds['targets'],
   check: MisconfigurationCheck | null,
