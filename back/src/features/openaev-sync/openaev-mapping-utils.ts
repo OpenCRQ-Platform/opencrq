@@ -612,9 +612,11 @@ export const weaknessOfObservation = (observation: VulnerabilityObservation): st
 /**
  * Builds one `openaev-weakness` misconfiguration row per vulnerability observation naming a weakness
  * (`weaknessOfObservation`) on a resolved asset: the weakness value is the finding's detail and its
- * reason names the injector. Never scored: a weakness is no CVE. `sourceFindingId` and `scope` follow
- * the CVE rows, so the reconciliation of the stream retires a weakness OpenAEV no longer reports for
- * that asset alone. An OpenAEV that streams no weakness, or no `injector_type`, writes nothing new.
+ * reason names OpenAEV and the simulation, never the injector type key (`openaev_nmap` is no name a
+ * person reads, and the stream carries no injector display name). Never scored: a weakness is no
+ * CVE. `sourceFindingId` and `scope` follow the CVE rows, so the reconciliation of the stream
+ * retires a weakness OpenAEV no longer reports for that asset alone. An OpenAEV that streams no
+ * weakness writes nothing new.
  */
 export const buildWeaknessEvidenceRows = (params: {
   observations: ReadonlyArray<VulnerabilityObservation>,
@@ -633,9 +635,8 @@ export const buildWeaknessEvidenceRows = (params: {
     if (rows.has(sourceFindingId)) {
       continue;
     }
-    const injector = observation.injector_type ?? null;
     const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
-    const by = injector === null ? 'Reported by OpenAEV' : `Reported by the OpenAEV injector ${injector}`;
+    const by = 'Reported by OpenAEV';
     rows.set(sourceFindingId, {
       id: uuidv7(),
       supportingAssetId,

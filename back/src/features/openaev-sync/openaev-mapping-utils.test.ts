@@ -900,7 +900,7 @@ describe('buildWeaknessEvidenceRows', () => {
       sourceFindingId: 'asset-1:weakness:SMB signing not required',
       externalReference: 'finding-w1',
       scope: 'asset-1',
-      reason: 'Reported by the OpenAEV injector openaev_nmap in simulation Winter Drill',
+      reason: 'Reported by OpenAEV in simulation Winter Drill',
     }]);
   });
 
@@ -919,6 +919,11 @@ describe('buildWeaknessEvidenceRows', () => {
       weakness({ asset_id: 'asset-unknown' }),
     ];
     expect(buildWeaknessEvidenceRows({ ...baseParams, observations })).toEqual([]);
+  });
+
+  it('never writes the injector type key in the reason', () => {
+    const rows = buildWeaknessEvidenceRows({ ...baseParams, observations: [weakness()] });
+    expect(rows.map((row) => row.reason).join(' ')).not.toContain('openaev_nmap');
   });
 
   it('reads an OpenAEV without injector_type, naming no injector', () => {
