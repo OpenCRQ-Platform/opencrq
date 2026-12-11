@@ -12,7 +12,7 @@ const ControlAssetsPage = () => {
   if (!isMeasuredControl(capability)) {
     return <Navigate from="/$tenantId/{-$organizationId}/controls/$controlId" to="overview" replace />;
   }
-  return <ControlAssets capabilityId={capability.id} />;
+  return <ControlAssets capability={capability} />;
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/controls/$controlId/assets')({

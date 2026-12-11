@@ -676,6 +676,9 @@ msgstr "{count, plural, one {# with no band} other {# with no band}}"
 msgid "{count, plural, one {# with no posture} other {# with no posture}}"
 msgstr "{count, plural, one {# with no posture} other {# with no posture}}"
 
+msgid "{count, plural, one {Carries the data of # scenario} other {Carries the data of # scenarios}}"
+msgstr "{count, plural, one {Carries the data of # scenario} other {Carries the data of # scenarios}}"
+
 msgid "{count, plural, one {control not assessed} other {controls not assessed}}"
 msgstr "{count, plural, one {control not assessed} other {controls not assessed}}"
 
@@ -2616,9 +2619,13 @@ msgstr "Alive {seconds} s ago"
 msgid "All"
 msgstr "All"
 
-msgctxt "control asset verdict filter"
+msgctxt "control asset result filter"
 msgid "All"
 msgstr "All"
+
+#~ msgctxt "control asset verdict filter"
+#~ msgid "All"
+#~ msgstr "All"
 
 msgid "All assessment statuses"
 msgstr "All assessment statuses"
@@ -2631,6 +2638,9 @@ msgstr "All categories"
 
 msgid "All changes · {total}"
 msgstr "All changes · {total}"
+
+msgid "All controls"
+msgstr "All controls"
 
 msgid "All CVEs"
 msgstr "All CVEs"
@@ -3880,8 +3890,8 @@ msgstr "Carried over from the control the catalogue split into layers."
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Carried over when the catalogue moved this layer under another control."
 
-msgid "Carries the data of"
-msgstr "Carries the data of"
+#~ msgid "Carries the data of"
+#~ msgstr "Carries the data of"
 
 msgid "Case"
 msgstr "Case"
@@ -6147,9 +6157,13 @@ msgstr "Expected loss event frequency over the selected window"
 msgid "Expired"
 msgstr "Expired"
 
-msgctxt "control asset verdict"
+msgctxt "control asset result"
 msgid "Expired"
 msgstr "Expired"
+
+#~ msgctxt "control asset verdict"
+#~ msgid "Expired"
+#~ msgstr "Expired"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Expired (counts as untested)"
@@ -6278,9 +6292,13 @@ msgctxt "check verdict"
 msgid "Failed"
 msgstr "Failed"
 
-msgctxt "control asset verdict"
+msgctxt "control asset result"
 msgid "Failed"
 msgstr "Failed"
+
+#~ msgctxt "control asset verdict"
+#~ msgid "Failed"
+#~ msgstr "Failed"
 
 msgctxt "control result"
 msgid "Failed"
@@ -6432,8 +6450,8 @@ msgstr "Filter by technique"
 msgid "Filter by type"
 msgstr "Filter by type"
 
-msgid "Filter by verdict"
-msgstr "Filter by verdict"
+#~ msgid "Filter by verdict"
+#~ msgstr "Filter by verdict"
 
 msgid "Filter detection by result"
 msgstr "Filter detection by result"
@@ -6526,6 +6544,10 @@ msgstr "Finding state updated successfully."
 msgid "Finding unavailable"
 msgstr "Finding unavailable"
 
+msgid "Findings"
+msgstr "Findings"
+
+msgctxt "control tab"
 msgid "Findings"
 msgstr "Findings"
 
@@ -7584,6 +7606,9 @@ msgstr "Its filter leaves out {relationships}, so {losses} will arrive. Widen it
 msgid "Its findings are not scored yet. The score appears once the next recompute has run."
 msgstr "Its findings are not scored yet. The score appears once the next recompute has run."
 
+msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
+msgstr "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
+
 msgid "Its latest test has expired"
 msgstr "Its latest test has expired"
 
@@ -8443,6 +8468,9 @@ msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-qua
 msgid "Measurement rule"
 msgstr "Measurement rule"
 
+msgid "Measurement rules"
+msgstr "Measurement rules"
+
 msgid "Measurement Rules"
 msgstr "Measurement Rules"
 
@@ -9187,6 +9215,12 @@ msgstr "No financial profile"
 msgid "No finding"
 msgstr "No finding"
 
+msgid "No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one."
+msgstr "No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one."
+
+msgid "No finding a measurement rule counts against this control stands in this state."
+msgstr "No finding a measurement rule counts against this control stands in this state."
+
 msgid "No finding affects the assets in this scenario's blast radius."
 msgstr "No finding affects the assets in this scenario's blast radius."
 
@@ -9370,8 +9404,8 @@ msgstr "No OpenAEV scenario measures this control. Attach one here, or add a mea
 msgid "No OpenAEV scenario measures this layer."
 msgstr "No OpenAEV scenario measures this layer."
 
-msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
-msgstr "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+#~ msgid "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
+#~ msgstr "No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one."
 
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
@@ -10338,6 +10372,9 @@ msgstr "Open the control"
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
 
+msgid "Open the layer's findings"
+msgstr "Open the layer's findings"
+
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
 
@@ -10350,8 +10387,8 @@ msgstr "Open the simulation of {label} in OpenAEV"
 msgid "Open the test in OpenAEV"
 msgstr "Open the test in OpenAEV"
 
-msgid "Open the test of {label} in OpenAEV"
-msgstr "Open the test of {label} in OpenAEV"
+#~ msgid "Open the test of {label} in OpenAEV"
+#~ msgstr "Open the test of {label} in OpenAEV"
 
 msgid "Open the test of {name} in OpenAEV"
 msgstr "Open the test of {name} in OpenAEV"
@@ -10863,9 +10900,13 @@ msgctxt "check verdict"
 msgid "Passed"
 msgstr "Passed"
 
-msgctxt "control asset verdict"
+msgctxt "control asset result"
 msgid "Passed"
 msgstr "Passed"
+
+#~ msgctxt "control asset verdict"
+#~ msgid "Passed"
+#~ msgstr "Passed"
 
 msgctxt "control result"
 msgid "Passed"
@@ -10878,6 +10919,12 @@ msgstr "Passed"
 msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
 msgstr "Passed"
+
+msgid "Passed findings"
+msgstr "Passed findings"
+
+msgid "Passed on"
+msgstr "Passed on"
 
 msgid "Passes the control"
 msgstr "Passes the control"
@@ -12003,6 +12050,10 @@ msgstr "Restore test recency"
 msgid "Result"
 msgstr "Result"
 
+msgctxt "control asset column"
+msgid "Result"
+msgstr "Result"
+
 msgid "Result of the test run on {day}"
 msgstr "Result of the test run on {day}"
 
@@ -12012,8 +12063,11 @@ msgstr "Result stays valid for (days)"
 msgid "Results for “{search}”"
 msgstr "Results for “{search}”"
 
-msgid "Results on {controlFilter}"
-msgstr "Results on {controlFilter}"
+#~ msgid "Results on {controlFilter}"
+#~ msgstr "Results on {controlFilter}"
+
+msgid "Results on {controlFilterLabel}"
+msgstr "Results on {controlFilterLabel}"
 
 msgid "Results on {technique}"
 msgstr "Results on {technique}"
@@ -12642,6 +12696,9 @@ msgstr "Search third parties..."
 
 msgid "Search threats..."
 msgstr "Search threats..."
+
+msgid "Search unique findings..."
+msgstr "Search unique findings..."
 
 msgid "Search users..."
 msgstr "Search users..."
@@ -14145,6 +14202,9 @@ msgstr "The annual loss the latest review's controls remove, priced as one baske
 msgid "The annual loss the period's posture changes removed, across the build lines together."
 msgstr "The annual loss the period's posture changes removed, across the build lines together."
 
+msgid "The applicable findings of {name} on this control"
+msgstr "The applicable findings of {name} on this control"
+
 msgid "The applicable findings trend could not be loaded."
 msgstr "The applicable findings trend could not be loaded."
 
@@ -14156,6 +14216,12 @@ msgstr "The asset's display name."
 
 msgid "The asset's web address."
 msgstr "The asset's web address."
+
+msgid "The assets {name} applies to"
+msgstr "The assets {name} applies to"
+
+msgid "The assets {name} passed on"
+msgstr "The assets {name} passed on"
 
 msgid "The assets carrying the most, and the most serious, open findings."
 msgstr "The assets carrying the most, and the most serious, open findings."
@@ -14256,6 +14322,9 @@ msgstr "The configuration turns the usage telemetry off: nothing is counted or s
 
 msgid "The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there."
 msgstr "The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there."
+
+msgid "The control and its layers"
+msgstr "The control and its layers"
 
 msgid "The control capabilities, how many are not assessed, and how many sit at each strength rung."
 msgstr "The control capabilities, how many are not assessed, and how many sit at each strength rung."
@@ -14407,8 +14476,17 @@ msgstr "The Filigran license installed on this instance does not entitle it"
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 
+msgid "The findings a measurement rule counts against this layer, from every source, are on the control's Findings tab."
+msgstr "The findings a measurement rule counts against this layer, from every source, are on the control's Findings tab."
+
+msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
+msgstr "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
+
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "The findings for this scenario are unavailable, so this is not a clean scenario."
+
+msgid "The findings of this control could not be read. Reload the page to try again."
+msgstr "The findings of this control could not be read. Reload the page to try again."
 
 msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
 msgstr "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
@@ -14616,6 +14694,9 @@ msgstr "The p90 is a lower bound: it rests on the unnoticed share, which is itse
 
 msgid "The page you are looking for doesn't exist."
 msgstr "The page you are looking for doesn't exist."
+
+msgid "The passed findings of {name} on this control"
+msgstr "The passed findings of {name} on this control"
 
 msgid "The password linking OpenCRQ to XTM One is still the one shipped with the installation. For security, XTM One keeps the license until it is changed. Ask whoever manages the installation to replace it."
 msgstr "The password linking OpenCRQ to XTM One is still the one shipped with the installation. For security, XTM One keeps the license until it is changed. Ask whoever manages the installation to replace it."
@@ -15410,8 +15491,8 @@ msgstr "This user has been deleted or is no longer accessible."
 msgid "This vector"
 msgstr "This vector"
 
-msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
-msgstr "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+#~ msgid "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
+#~ msgstr "This verdict is older than the {validityDays}-day validity of a test result set in the settings."
 
 msgid "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
 msgstr "This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it."
@@ -15976,9 +16057,13 @@ msgstr "Unscored: {unscored}"
 msgid "Untested"
 msgstr "Untested"
 
-msgctxt "control asset verdict"
+msgctxt "control asset result"
 msgid "Untested"
 msgstr "Untested"
+
+#~ msgctxt "control asset verdict"
+#~ msgid "Untested"
+#~ msgstr "Untested"
 
 msgctxt "control result"
 msgid "Untested"
@@ -16644,11 +16729,14 @@ msgstr "Why this lever is worth nothing"
 msgid "Why this move has no figure"
 msgstr "Why this move has no figure"
 
+msgid "Why this result expired"
+msgstr "Why this result expired"
+
 msgid "Why this step?"
 msgstr "Why this step?"
 
-msgid "Why this verdict expired"
-msgstr "Why this verdict expired"
+#~ msgid "Why this verdict expired"
+#~ msgstr "Why this verdict expired"
 
 msgid "Wildcard (* and ?)"
 msgstr "Wildcard (* and ?)"

@@ -76,4 +76,16 @@ describe('supportingAssetFindingsListSearchSchema', () => {
 
     expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', state: 'applicable' });
   });
+
+  it('should read a control and its layers, and drop a control list the server would refuse', async () => {
+    const both = await at('/findings?control=DIT,DIT-PQC');
+    const tooLong = await at(`/findings?control=DIT,${'X'.repeat(33)}`);
+    const empty = await at('/findings?control=,');
+
+    expect([both, tooLong, empty].map((router) => router.state.matches.at(-1)?.search)).toEqual([
+      { search: '', state: 'applicable', control: 'DIT,DIT-PQC' },
+      { search: '', state: 'applicable' },
+      { search: '', state: 'applicable' },
+    ]);
+  });
 });

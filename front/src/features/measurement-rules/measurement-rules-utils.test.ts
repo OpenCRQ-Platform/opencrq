@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MeasurementRule, MeasurementRuleConditionLabels, MeasurementRuleOptions } from './measurement-rules-utils';
-import { conditionSummaries, draftOf, hasScenarioCondition, targetLabel, targetsFor, toScenarioConditions } from './measurement-rules-utils';
+import { conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, hasScenarioCondition, targetLabel, targetsFor, toScenarioConditions } from './measurement-rules-utils';
 
 const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   id: '00000000-0000-4000-8000-000000000001',
@@ -28,7 +28,7 @@ const labels: MeasurementRuleConditionLabels = {
   misconfiguration: (check, kind) => `${check} ${kind}`,
 };
 
-const target = (id: string, name: string, parentName: string | null = null) => ({ id, externalId: id.toUpperCase(), name, parentName });
+const target = (id: string, name: string, parentName: string | null = null, parentId: string | null = null) => ({ id, externalId: id.toUpperCase(), name, parentId, parentName });
 
 describe('targetLabel', () => {
   it('names a layer after the control it belongs to, and a control by its own name', () => {
@@ -86,5 +86,22 @@ describe('conditionSummaries', () => {
   it('names a misconfiguration rule by its source and kind', () => {
     expect(conditionSummaries(rule({ type: 'misconfiguration', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol' }), labels))
       .toEqual(['tls-pqc legacy_protocol']);
+  });
+});
+
+describe('controlOfTarget and countsAgainstOptions', () => {
+  const targets = [
+    target('dit', 'Data in Transit Encryption'),
+    target('dit-pqc', 'Post-Quantum Key Exchange', 'Data in Transit Encryption', 'dit'),
+    target('pki', 'PKI'),
+  ];
+
+  it('reads a rule on a layer as counting against its control', () => {
+    expect(controlOfTarget('dit-pqc', targets)).toBe('dit');
+    expect(controlOfTarget('pki', targets)).toBe('pki');
+  });
+
+  it('offers each control the rules count against once', () => {
+    expect(countsAgainstOptions([{ capabilityId: 'dit-pqc' }, { capabilityId: 'dit' }], targets)).toEqual([{ value: 'dit', label: 'DIT Data in Transit Encryption' }]);
   });
 });
