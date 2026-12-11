@@ -100,8 +100,9 @@ export const crqIndicatorsRepository = defineRepository({
   insertRun: ({ db }, values: typeof crqIndicatorRuns.$inferInsert) =>
     db.insert(crqIndicatorRuns).values(values),
 
-  updateRunInputsFingerprint: ({ db }, runId: string, inputsFingerprint: string) =>
-    db.update(crqIndicatorRuns).set({ inputsFingerprint }).where(eq(crqIndicatorRuns.id, runId)),
+  /** The run standing for a later pass over the same result takes that pass's inputs, the threat it read included. */
+  updateRunInputsFingerprint: ({ db }, runId: string, inputsFingerprint: string, threatRepertoireFingerprint: string) =>
+    db.update(crqIndicatorRuns).set({ inputsFingerprint, threatRepertoireFingerprint }).where(eq(crqIndicatorRuns.id, runId)),
 
   /**
    * Deletes up to `limit` runs created before `before` that no reader needs, their rows going by

@@ -47,7 +47,7 @@ export const runResultsView: CategoryView = {
   sentence: (event) => {
     const figure = runFigureName(event.item.key);
     return event.sentence.key === 'unattributed-change'
-      ? t`${figure} moved with no input, model or estate change recorded between these runs`
+      ? t`${figure} moved more than the input, model or estate changes recorded between these runs explain`
       : figure;
   },
 };

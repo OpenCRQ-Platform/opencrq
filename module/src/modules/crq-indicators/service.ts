@@ -82,6 +82,7 @@ import { carriedDataValueOf, comparePriorityMisconfigurations } from './priority
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
 import { fingerprintOf } from './run-fingerprint';
 import { resultFingerprintOf } from './result-fingerprint';
+import { threatRepertoireFingerprintOf } from './threat-repertoire-fingerprint';
 import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
@@ -1029,8 +1030,8 @@ const engineRunRows = (params: {
   };
 };
 
-const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerprint: string): Promise<void> => {
-  await repo.insertRun({ ...rows.run, resultFingerprint });
+const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerprint: string, threatRepertoireFingerprint: string): Promise<void> => {
+  await repo.insertRun({ ...rows.run, resultFingerprint, threatRepertoireFingerprint });
   if (rows.annualLoss !== null) {
     await repo.insertAnnualLoss(rows.annualLoss);
   }
@@ -1652,6 +1653,14 @@ const runAttackRunEngine = async (
     : [];
 
   const lossDrivers = lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! }));
+  const mixture = outcomeTechniques.mixtureGroups.map((group) => ({
+    groupKey: group.groupKey,
+    name: group.name,
+    share: group.share,
+    techniqueExternalIds: [...(repertoireByAnalysisId.get(group.groupKey) ?? new Set<string>())],
+    actorClass: classByAnalysisId.get(group.groupKey) ?? DEFAULT_ACTOR_CLASS,
+    cveExternalIds: cvesByAnalysisId.get(group.groupKey) ?? new Set<string>(),
+  }));
   const { inputs, reach } = await resolveAttackRunInputs({
     terminalTacticExternalId,
     ...(harvestTechniqueExternalIds === null ? {} : { terminalTechniqueExternalIds: harvestTechniqueExternalIds }),
@@ -1660,14 +1669,7 @@ const runAttackRunEngine = async (
       decryptLater: { harvestYear: readAt.getUTCFullYear(), sensitivityLifetimeYears: sensitivityLifetimeOfScenario(sensitivityLifetimes) },
     }),
     applicableFamiliesByTechnique,
-    mixture: outcomeTechniques.mixtureGroups.map((group) => ({
-      groupKey: group.groupKey,
-      name: group.name,
-      share: group.share,
-      techniqueExternalIds: [...(repertoireByAnalysisId.get(group.groupKey) ?? new Set<string>())],
-      actorClass: classByAnalysisId.get(group.groupKey) ?? DEFAULT_ACTOR_CLASS,
-      cveExternalIds: cvesByAnalysisId.get(group.groupKey) ?? new Set<string>(),
-    })),
+    mixture,
     controls,
     plans: planTargets.map(({ planId, moves }) => ({ planId, moves })),
     baskets: reviewPricing.baskets,
@@ -1718,6 +1720,7 @@ const runAttackRunEngine = async (
    * runs in full, so its plans enter it: a moved plan is a row the next run writes.
    */
   const { plans: planInputs, baseline } = fingerprintedBaseline(inputs);
+  const threatRepertoireFingerprint = threatRepertoireFingerprintOf(mixture);
   const inputsFingerprint = fingerprintOf({
     appVersion: appVersion ?? null,
     baseline,
@@ -1774,10 +1777,10 @@ const runAttackRunEngine = async (
     // A latest run holding figure families dates them current. A priced run's digest leaves its
     // families out, so it stands for this pass only once a price run already dates them older.
     if (latest !== undefined && latest.resultFingerprint === resultFingerprint && (!rows.priced || latest.profile.length === 0)) {
-      await atomicRepo.updateRunInputsFingerprint(latest.id, inputsFingerprint);
+      await atomicRepo.updateRunInputsFingerprint(latest.id, inputsFingerprint, threatRepertoireFingerprint);
       return null;
     }
-    await storeEngineRun(atomicRepo, rows, resultFingerprint);
+    await storeEngineRun(atomicRepo, rows, resultFingerprint, threatRepertoireFingerprint);
     return { aleBefore: latest?.aleMean ?? null };
   });
   return stored ? { runId, result, reach, ...stored, aleAfter: rows.run.aleMean ?? null } : { skipped: 'same-result' };

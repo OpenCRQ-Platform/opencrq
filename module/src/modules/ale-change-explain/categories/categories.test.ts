@@ -19,6 +19,7 @@ const baseRun: ComparedRunRow = {
   readAt: null,
   inputsFingerprint: null,
   resultFingerprint: null,
+  threatRepertoireFingerprint: null,
   createdAt: new Date('2026-10-01T10:00:00Z'),
   iterations: 10_000,
   vulnerabilityP5: 0.1,
@@ -86,6 +87,7 @@ const windowRun = ({ run }: ComparedRun): WindowRun => ({
   readAt: run.readAt,
   uncontestedPairCount: run.uncontestedPairCount,
   uncontestablePairCount: run.uncontestablePairCount,
+  threatRepertoireFingerprint: run.threatRepertoireFingerprint,
 });
 
 const between = (
@@ -253,6 +255,30 @@ describe('attacker mixture category', () => {
     expect(await attackerMixtureCategory.resolve(between(before, after))).toEqual([]);
   });
 
+  it('names a repertoire change the class shares do not see, on the earliest run that read it', async () => {
+    const from = compared({ id: 'from', threatRepertoireFingerprint: 'digest-a' }, '2026-10-01T09:00:00Z');
+    const to = compared({ id: 'to', threatRepertoireFingerprint: 'digest-b' }, '2026-10-06T09:00:00Z');
+    const inner = [
+      { id: 'old', createdAt: new Date('2026-10-02T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0, threatRepertoireFingerprint: 'digest-a' },
+      { id: 'new', createdAt: new Date('2026-10-03T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0, threatRepertoireFingerprint: 'digest-b' },
+    ];
+
+    const events = await attackerMixtureCategory.resolve(between(from, to, { findGroupSharesByRunIds: () => Promise.resolve([]) }, inner));
+    const repertoire = events.filter((event) => event.item.key === 'threat-repertoire');
+
+    expect(repertoire).toHaveLength(1);
+    expect(repertoire[0].sentence.key).toBe('threat-repertoire-changed');
+    expect(repertoire[0].moment).toEqual({ kind: 'run', runId: 'new' });
+  });
+
+  it('says nothing of the repertoire when a run predates its digest or both read the same one', async () => {
+    const unstored = compared({ id: 'from', threatRepertoireFingerprint: null }, '2026-10-01T09:00:00Z');
+    const same = compared({ id: 'to', threatRepertoireFingerprint: 'digest-a' }, '2026-10-06T09:00:00Z');
+
+    expect(await attackerMixtureCategory.resolve(between(unstored, same))).toEqual([]);
+    expect(await attackerMixtureCategory.resolve(between(compared({ id: 'from', threatRepertoireFingerprint: 'digest-a' }, '2026-10-01T09:00:00Z'), same))).toEqual([]);
+  });
+
   it('lists each actor class whose share moved as an input of the later run, never as a balance', async () => {
     const after = compared({
       id: 'after',
@@ -314,9 +340,9 @@ describe('attacker mixture category', () => {
   it('hangs a share on the earliest run of the window that read the later mixture, skipping a run that stored none', async () => {
     const after = compared({ id: 'after', groupScores: [{ actorClass: 'ransomware_operator', share: 0.48 }, { actorClass: 'state_sponsored', share: 0.22 }] }, '2026-10-06T09:00:00Z');
     const inner = [
-      { id: 'first', createdAt: new Date('2026-10-02T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
-      { id: 'second', createdAt: new Date('2026-10-03T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
-      { id: 'unpriced', createdAt: new Date('2026-10-04T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
+      { id: 'first', createdAt: new Date('2026-10-02T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0, threatRepertoireFingerprint: null },
+      { id: 'second', createdAt: new Date('2026-10-03T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0, threatRepertoireFingerprint: null },
+      { id: 'unpriced', createdAt: new Date('2026-10-04T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0, threatRepertoireFingerprint: null },
     ];
     const findGroupSharesByRunIds = () => Promise.resolve([
       ...shareRows('first', [['ransomware_operator', 0.41], ['state_sponsored', 0.22]]),
@@ -383,6 +409,7 @@ const innerRun = (id: string, stored = true): WindowRun => ({
   readAt: null,
   uncontestedPairCount: stored ? 0 : null,
   uncontestablePairCount: stored ? 0 : null,
+  threatRepertoireFingerprint: null,
 });
 
 describe('technique coverage category', () => {

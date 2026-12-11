@@ -810,8 +810,8 @@ msgstr "{feed} · mis à jour le {date}"
 msgid "{figure} · {verdict}"
 msgstr "{figure} · {verdict}"
 
-msgid "{figure} moved with no input, model or estate change recorded between these runs"
-msgstr "{figure} a bougé sans changement d'entrée, de modèle ou de parc enregistré entre ces exécutions"
+msgid "{figure} moved more than the input, model or estate changes recorded between these runs explain"
+msgstr "{figure} a bougé plus que ne l'expliquent les changements d'entrée, de modèle ou de parc enregistrés entre ces exécutions"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -2341,6 +2341,9 @@ msgstr "Fenêtre d'activité ouverte le {opens}, toujours ouverte"
 
 msgid "Activity window still open, with no opening date"
 msgstr "Fenêtre d'activité toujours ouverte, sans date d'ouverture"
+
+msgid "Actor repertoires"
+msgstr "Répertoires des acteurs"
 
 msgid "Actor shares and the loss-driver split are decompositions the engine asserts. The technique column is an attribution by persisted exposure: it is what makes the ribbons add up, and the engine does not assert it."
 msgstr "Les parts d'acteurs et la répartition par inducteur de pertes sont des décompositions affirmées par le moteur. La colonne des techniques est une attribution fondée sur l'exposition persistée : c'est ce qui permet aux flux de s'additionner, mais le moteur ne l'affirme pas."
@@ -14229,6 +14232,9 @@ msgstr "Les lectures des techniques n'ont pas pu être chargées."
 
 msgid "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 msgstr "Les techniques lues ici sont les répertoires des menaces qui pèsent sur ce scénario, et aucune ne pèse sur {outcomeLink}."
+
+msgid "The techniques, CVEs or weights of the admitted actors changed"
+msgstr "Les techniques, CVE ou poids des acteurs admis ont changé"
 
 msgid "The TEF is now read for country {to}, it was {from}"
 msgstr "TEF désormais lue pour le pays {to}, auparavant {from}"

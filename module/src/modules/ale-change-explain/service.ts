@@ -9,7 +9,7 @@ import { resolveCveChanges } from './categories/findings';
 import { magnitudeOf, susceptibilityOf, tefOf } from './categories/run-results';
 import { changeKindOf, groupEvents, groupRowOf, isGrouped, recordedTime, sortedBy } from './categories/groups';
 import { CHANGE_CATEGORIES } from './categories/registry';
-import { directionOf, roundFigure, valuesDiffer } from './change-values';
+import { directionOf, roundFigure } from './change-values';
 import { aleChangeExplainRepository } from './repository';
 
 interface RunSummary {
@@ -78,16 +78,77 @@ const compare = async (repo: InferRepository<typeof aleChangeExplainRepository>,
 const aleOf = ({ run }: ComparedRun): number | null => (run.aleMean === null ? null : roundFigure(run.aleMean));
 
 /**
- * The engine is deterministic for fixed inputs, so two runs over the same inputs print the same ALE:
- * a printed ALE move that no input explains is a change the explainer cannot attribute, never a
+ * A class-share move below this (one percentage point) cannot by itself carry a large step: the
+ * mixture recompute moves shares that much while the threat stays put.
+ */
+export const SMALL_SHARE_MOVE = 0.01;
+
+/** A relative move of the ALE or of the vulnerability past this is a step a small share move does not explain. */
+export const LARGE_RELATIVE_MOVE = 0.05;
+
+const relativeMove = (from: number, to: number): number => {
+  const scale = Math.max(Math.abs(from), Math.abs(to));
+  return scale === 0 ? 0 : Math.abs(to - from) / scale;
+};
+
+/**
+ * A relative ALE move past this (0.1%) is a step, compared on the full-dollar figures: the compact
+ * rounding the page prints (whole thousands past 999.5) would hide it, and a few dollars of the
+ * engine's float summation between two runs over the same inputs stay under it.
+ */
+export const ALE_MOVE_THRESHOLD = 0.001;
+
+/** Whether two ALEs differ past `ALE_MOVE_THRESHOLD`, never through the printed rounding. */
+export const aleMoved = (from: number, to: number): boolean => relativeMove(from, to) > ALE_MOVE_THRESHOLD;
+
+/** The largest class-share move among the events, `null` when one of them is not a class-share move. */
+const largestShareMove = (events: ReadonlyArray<ChangeEvent>): number | null => {
+  let largest = 0;
+  for (const event of events) {
+    if (event.item.kind === 'actor-class-share' && event.values !== null) {
+      const { before, after } = event.values;
+      largest = Math.max(largest, Math.abs((typeof after === 'number' ? after : 0) - (typeof before === 'number' ? before : 0)));
+    } else if (event.item.key !== 'admitted-actor-count') {
+      return null;
+    }
+  }
+  return largest;
+};
+
+/**
+ * Whether the input events resolved account for the move. None does not; nor do class-share moves
+ * all below `SMALL_SHARE_MOVE` (an admitted-actor count beside them) when the ALE or the vulnerability
+ * moved past `LARGE_RELATIVE_MOVE`: the shares are summed per class and do not see a change inside one.
+ */
+const inputsExplain = ({ before, after }: CategoryResolverInput, inputs: ReadonlyArray<ChangeEvent>, from: number, to: number): boolean => {
+  if (inputs.length === 0) {
+    return false;
+  }
+  if (inputs.some((event) => event.category !== 'attacker-mixture')) {
+    return true;
+  }
+  const share = largestShareMove(inputs);
+  if (share === null || share >= SMALL_SHARE_MOVE) {
+    return true;
+  }
+  const vulnerabilityFrom = before.run.vulnerabilityMean ?? before.run.vulnerabilityP50;
+  const vulnerabilityTo = after.run.vulnerabilityMean ?? after.run.vulnerabilityP50;
+  return relativeMove(from, to) <= LARGE_RELATIVE_MOVE && relativeMove(vulnerabilityFrom, vulnerabilityTo) <= LARGE_RELATIVE_MOVE;
+};
+
+/**
+ * The engine is deterministic for fixed inputs, so two runs over the same inputs compute the same ALE:
+ * an ALE move the resolved inputs cannot explain is a change the explainer cannot attribute, never a
  * Monte Carlo balance. It is said as such, on the later run that first showed it, so a reader does not
  * take a real shift for noise. An input is every event but the figures the engine computed
- * (`run-results`), which are its consequences.
+ * (`run-results`), which are its consequences. The ALE is compared at full dollar, never at the
+ * compact rounding the page prints.
  */
-const unattributedChange = ({ before, after }: CategoryResolverInput, resolved: ReadonlyArray<ChangeEvent>): Array<ChangeEvent> => {
+const unattributedChange = (input: CategoryResolverInput, resolved: ReadonlyArray<ChangeEvent>): Array<ChangeEvent> => {
+  const { before, after } = input;
   const from = aleOf(before);
   const to = aleOf(after);
-  if (from === null || to === null || !valuesDiffer('currency', from, to) || resolved.some((event) => event.category !== 'run-results')) {
+  if (from === null || to === null || !aleMoved(from, to) || inputsExplain(input, resolved.filter((event) => event.category !== 'run-results'), from, to)) {
     return [];
   }
   return [{
@@ -132,7 +193,14 @@ export const aleChangeExplainService = defineService('aleChangeExplain', aleChan
     // Categories sharing a resolver are read once, each of its events naming its own category.
     const resolvers = new Set(categories.map((category) => category.resolve));
     const resolved = (await Promise.all([...resolvers].map((resolve) => resolve(input)))).flat();
-    const listed = [...resolved.filter((event) => !isGrouped(event.category)), ...unattributedChange(input, resolved)];
+    const unattributed = unattributedChange(input, resolved);
+    // A move no input explains is a step of the later run, so its figures are never a Monte Carlo balance.
+    const ungrouped = resolved
+      .filter((event) => !isGrouped(event.category))
+      .map((event): ChangeEvent => (unattributed.length > 0 && event.category === 'run-results' && event.moment.kind === 'balance'
+        ? { ...event, moment: { kind: 'run', runId: after.run.id } }
+        : event));
+    const listed = [...ungrouped, ...unattributed];
 
     const readAtOf = new Map(window.map((run) => [run.id, windowSummary(run).readAt.getTime()]));
     const hung = new Set(listed.flatMap(({ moment }) => (moment.kind === 'run' ? [moment.runId] : [])));

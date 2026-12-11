@@ -48,6 +48,7 @@ export const aleChangeExplainRepository = defineRepository({
         readAt: views.crqIndicatorRuns.readAt,
         uncontestedPairCount: views.crqIndicatorRuns.uncontestedPairCount,
         uncontestablePairCount: views.crqIndicatorRuns.uncontestablePairCount,
+        threatRepertoireFingerprint: views.crqIndicatorRuns.threatRepertoireFingerprint,
       })
       .from(views.crqIndicatorRuns)
       .where(and(
