@@ -95,6 +95,14 @@ export const readDatabaseStatistics = async (pool: Pool): Promise<DatabaseStatis
  * scrape reads the statistics the timer last stored, and `null` reports no series at all. Counters
  * are observed as the cumulative values Postgres keeps, so a statistics reset reads as a counter
  * reset.
+ *
+ * Every container of a deployment reads the one database and so reports the same values: a query
+ * across containers takes their `max`, never their sum, and keeps the label that tells deployments
+ * apart, or it folds several databases into one. Every table is reported, not the largest ones: a
+ * cut-off would make series appear and disappear with the data. The SDK keeps serving a series an
+ * asynchronous instrument once observed, so a table a migration drops stays until the process
+ * restarts, and a failed reading leaves the previous values rather than a gap. One instrument holds
+ * 2,000 series: `opencrq.db.table.size`, three per table, would reach it at about 660 tables.
  */
 export const registerDbTableMetrics = (lastReading: () => DatabaseStatistics | null): void => {
   const observeTables = (observe: (table: TableStatistics) => void): void => {

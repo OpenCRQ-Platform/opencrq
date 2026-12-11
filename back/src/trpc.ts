@@ -153,6 +153,8 @@ export const resolveRequestAuth = (db: DrizzleDB) => async (req: FastifyRequest,
           userId: xtmAuth.user.id,
           expiresAt: xtmAuth.expiresAt,
         };
+        // Counted once per authenticated request, before any procedure runs, so what its procedures
+        // answer is not looked at; a service account token never reaches this branch.
         try {
           onXtmOneCall?.();
         } catch {

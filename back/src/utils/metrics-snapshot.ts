@@ -17,6 +17,11 @@ export const createSnapshotReader = () => {
   // withoutTargetInfo/withoutScopeInfo both true: suppresses the default resource detectors'
   // host/OS/process attributes (not cosmetic, an unauthenticated endpoint should not leak them)
   // and per-instrumentation-scope noise.
+  //
+  // The serializer, not this code, names the scraped families: characters outside `[A-Za-z0-9_]`
+  // become `_`, runs of underscores collapse, a leading digit gets an `_`, `_total` goes after a
+  // monotonic sum that does not end in it, and the unit is never added to the name, only to a
+  // `# UNIT` comment Prometheus ignores.
   const serializer = new PrometheusSerializer(undefined, false, CONSTANT_LABEL_KEYS, true, true);
 
   return {

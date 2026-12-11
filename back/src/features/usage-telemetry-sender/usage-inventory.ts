@@ -28,6 +28,7 @@ export interface InventoryContext {
   workerStaleAfterSeconds: number,
 }
 
+// `users` holds people only: service accounts are their own table, so they never count as active.
 const activeUsersSince = (days: number): SQL => and(
   isNotNull(schema.users.xtmSubject),
   gte(schema.users.lastSignedInAt, sql`now() - make_interval(days => ${days})`),

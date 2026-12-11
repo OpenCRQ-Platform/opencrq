@@ -84,6 +84,10 @@ export const registerDbPoolMetrics = (pool: Pool, poolName: string = computePool
     observableResult.observe(pool.waitingCount, poolAttributes);
   });
 
+  // No state attribute, unlike the count: a query matching the two must use
+  // `ignoring (db_client_connection_state)`, the label as scraped. An `on (pool, process)` list drops
+  // `job` and `instance`, and as the pool name derives from the host, port and database every replica
+  // shares it, so a second scraped container makes the match ambiguous.
   meter.createObservableGauge(METRIC_DB_CLIENT_CONNECTION_LIMIT, {
     description: 'The maximum number of connections the pool is configured to open.',
     unit: '{connection}',
