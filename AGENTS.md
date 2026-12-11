@@ -30,6 +30,28 @@ written. Claude Code, the development assistant, loads it through the `@AGENTS.m
 > **Skills** (`.claude/skills/`, the one directory Claude Code reads for them, since it ignores
 > `.agents/skills/`) — procedural playbooks loaded on demand, each announcing when it applies.
 
+Report a design system gap by opening a *Component gap* issue on the design-system
+repository (label `consumer:gap`), one gap per issue.
+`fds-migration/LIBRARY-FEEDBACK.md` is not a reporting channel: it is the
+ledger of the stopgaps the code carries. When your change adds one, add its
+ledger entry and link the gap issue from it.
+
+<!-- filigran-design-system:begin (managed by install-skills) -->
+## Filigran Design System — usage
+
+Before building or changing UI that uses `@filigran/design-system`, read and follow the
+consumer skill shipped in the package. Path from the repository root:
+
+- UI under `front/`: `node_modules/@filigran/design-system/skills/consumer/fds-code/SKILL.md`
+
+The file exists once the dependencies are installed.
+If it is missing, install them; do not work from memory. `node_modules` is
+ignored by git, so a search may skip it: open this exact path.
+
+Read it before adding a component, styling with tokens, migrating a MUI
+element, rendering an icon, or laying out the application shell.
+<!-- filigran-design-system:end -->
+
 ## Project context
 
 OpenCRQ is an open-source cyber risk quantification platform. Yarn 4 monorepo: `back`
