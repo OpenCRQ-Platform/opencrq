@@ -1,4 +1,4 @@
-import type { CheckVerdictInput, EventOrigin, SupportToPrimaryLinkRole } from '@app/module';
+import type { EventOrigin, SupportToPrimaryLinkRole } from '@app/module';
 import {
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
@@ -10,9 +10,11 @@ import {
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { CheckRunInput } from '../../helpers/check-runs';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -60,7 +62,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
   const link = (supportingAssetId: string, primaryAssetId: string, roles: Array<SupportToPrimaryLinkRole>) =>
     scoped().assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId, primaryAssetId, roles }]);
 
-  const verdict = (supportingAssetId: string, value: CheckVerdictInput['verdict'], checkedAt: Date): CheckVerdictInput => ({
+  const verdict = (supportingAssetId: string, value: CheckRunInput['verdict'], checkedAt: Date): CheckRunInput => ({
     supportingAssetId,
     openaevAssetId: `oaev-${supportingAssetId}`,
     checkName: 'tls-pqc',
@@ -68,12 +70,11 @@ describe('the measured post-quantum coverage of a scenario', () => {
     simulationId: null,
     openaevScenarioId: null,
     verdict: value,
-    source: 'trace',
     checkedAt,
   });
 
-  const record = (verdicts: Array<CheckVerdictInput>) =>
-    services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
+  const record = (verdicts: Array<CheckRunInput>) =>
+    recordCheckRuns(services.withOrigin(connectorOrigin), { connectorId, verdicts });
 
   const measure = async (riskScenarioId: string) => scoped().crqIndicators.getScenarioMeasuredControls(riskScenarioId);
 
@@ -210,7 +211,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
       const stale = await pqcOf(scenarioId);
       expect(stale).toMatchObject({ assets: 4, passed: 1, failed: 1, untested: 2 });
       expect(stale.coverage).toBeCloseTo((0.8 + 0.2 * 0.7 + 0.7 * 2) / 4, 12);
-      expect(stale.carriers.find((carrier) => carrier.name === 'archive')).toMatchObject({ verdict: null, stale: true, skipped: false });
+      expect(stale.carriers.find((carrier) => carrier.name === 'archive')).toMatchObject({ verdict: null, stale: true });
       expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 3, passed: 2, failed: 1 });
     });
 
@@ -232,7 +233,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
         tested: 3,
         passed: 2,
         failed: 1,
-        inScope: 4,
+        inScope: 3,
         provenStrengthRung: 'L1',
         reach: 0.8,
       });

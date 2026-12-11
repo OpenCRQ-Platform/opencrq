@@ -307,6 +307,13 @@
       "when": 1796664973113,
       "tag": "0043_default_measurement_rule_per_control",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796939212318,
+      "tag": "0044_tls_pqc_checks_are_findings",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -1,11 +1,13 @@
-import type { CheckVerdictInput, ControlPointInput, EventOrigin, MisconfigurationKind } from '@app/module';
+import type { ControlPointInput, EventOrigin, MisconfigurationKind } from '@app/module';
 import { controlCapabilities, controlPointSuppressions, openaevControlPoints } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { CheckRunInput } from '../../helpers/check-runs';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -54,20 +56,19 @@ describe('the control points of a control', () => {
   const verdict = (
     supportingAssetId: string,
     run: { injectId: string, simulationId: string | null, openaevScenarioId: string | null, checkedAt: Date },
-    value: CheckVerdictInput['verdict'],
+    value: CheckRunInput['verdict'],
     misconfigurationKinds?: Array<MisconfigurationKind>,
-  ): CheckVerdictInput => ({
+  ): CheckRunInput => ({
     ...run,
     supportingAssetId,
     openaevAssetId: `oaev-${supportingAssetId}`,
     checkName: 'tls-pqc',
     verdict: value,
-    source: 'trace',
     misconfigurationKinds,
   });
 
-  const record = (verdicts: Array<CheckVerdictInput>) =>
-    services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
+  const record = (verdicts: Array<CheckRunInput>) =>
+    recordCheckRuns(services.withOrigin(connectorOrigin), { connectorId, verdicts });
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -117,7 +118,7 @@ describe('the control points of a control', () => {
         origin: 'rule',
         rule: { name: 'Scenarios running the tls-pqc check' },
         capability: { id: layerId, externalId: 'DIT-PQC' },
-        lastRun: { simulationId: 'simulation-new', assets: 3, passed: 1, failed: 1, skipped: 1 },
+        lastRun: { simulationId: 'simulation-new', assets: 2, passed: 1, failed: 1, skipped: 0 },
       });
       expect(point.nextRunAt).not.toBeNull();
       expect(point.nextRunAt?.getUTCDay()).toBe(1);
@@ -129,13 +130,12 @@ describe('the control points of a control', () => {
       const runs = await scoped().getControlPointRuns(await pointIdOf('scenario-weekly'), 50);
 
       expect(runs?.runs).toEqual([
-        { simulationId: 'simulation-new', ranAt: thisWeek, assets: 3, passed: 1, failed: 1, skipped: 1 },
+        { simulationId: 'simulation-new', ranAt: thisWeek, assets: 2, passed: 1, failed: 1, skipped: 0 },
         { simulationId: 'simulation-old', ranAt: lastWeek, assets: 1, passed: 0, failed: 1, skipped: 0 },
       ]);
       expect(runs?.lastRunAssets.map(({ name, verdict: value, misconfigurationKinds, injectId, simulationId }) =>
         ({ name, verdict: value, misconfigurationKinds, injectId, simulationId }))).toEqual([
         { name: 'gateway', verdict: 'failed', misconfigurationKinds: ['no_hybrid_key_exchange', 'no_tls13'], injectId: 'inject-new', simulationId: 'simulation-new' },
-        { name: 'archive', verdict: 'skipped', misconfigurationKinds: null, injectId: 'inject-new', simulationId: 'simulation-new' },
         { name: 'portal', verdict: 'passed', misconfigurationKinds: [], injectId: 'inject-new', simulationId: 'simulation-new' },
       ]);
     });
@@ -173,7 +173,7 @@ describe('the control points of a control', () => {
       const runs = await scoped().getControlPointRuns(await pointIdOf('scenario-weekly'), 1);
 
       expect(runs?.runs.map((run) => run.simulationId)).toEqual(['simulation-new']);
-      expect(runs?.lastRunAssets).toHaveLength(3);
+      expect(runs?.lastRunAssets).toHaveLength(2);
     });
   });
 

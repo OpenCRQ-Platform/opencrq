@@ -11,7 +11,7 @@ import { useOpenCtiBaseUrl } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { buildOpenCtiObjectLink } from '../../supporting-assets/connectors-utils';
 import { XtmOrganizationEmblem } from '../../xtm/xtm-counterparts';
-import { checkTally, CTEM_CASES_STALE_TIME_MS, distinctScenarioCount, longestSensitivityLifetime, openCaseCount, POST_QUANTUM_CHECK, receivedPrimaryAssets, thirdPartySources } from '../third-parties-utils';
+import { CTEM_CASES_STALE_TIME_MS, distinctScenarioCount, longestSensitivityLifetime, openCaseCount, receivedPrimaryAssets, thirdPartySources } from '../third-parties-utils';
 import { ThirdPartyActionsMenu } from './third-party-actions-menu';
 import { ThirdPartyFormDrawer } from './third-party-form-drawer';
 import { ThirdPartyHeaderPanel } from './third-party-header-panel';
@@ -47,7 +47,6 @@ export const ThirdPartyPage: FunctionComponent<{ thirdParty: ThirdParty, childre
           thirdPartyId={thirdParty.id}
           name={thirdParty.name}
           description={thirdParty.description}
-          postQuantum={postQuantum ? checkTally(postQuantum.endpoints, POST_QUANTUM_CHECK) : null}
           receivedPrimaryAssetCount={received.length}
           longestSensitivityLifetimeYears={longestSensitivityLifetime(received)}
           victim={thirdParty.openctiOrganizationStixId === null || !signal ? null : { count: signal.count, lastAt: signal.lastAt }}

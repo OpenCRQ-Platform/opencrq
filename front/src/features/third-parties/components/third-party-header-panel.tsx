@@ -10,7 +10,6 @@ import { SourceStack } from '../../integrations/components/source-stack';
 
 const TAB_PATHS = {
   overview: '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId/overview',
-  endpoints: '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId/endpoints',
   receivedData: '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId/received-data',
   threatIntelligence: '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId/threat-intelligence',
   xtmOne: '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId/xtm-one',
@@ -20,8 +19,6 @@ interface ThirdPartyHeaderPanelProps {
   thirdPartyId: string,
   name: string,
   description: string | null,
-  /** Null while loading. */
-  postQuantum: { failed: number, tested: number } | null,
   receivedPrimaryAssetCount: number,
   longestSensitivityLifetimeYears: number | null,
   /** Null while the third party is matched to no threat intelligence organization: nothing could name it. */
@@ -44,22 +41,10 @@ const tabLink = (thirdPartyId: string, tab: keyof typeof TAB_PATHS): ReactElemen
   />
 );
 
-const postQuantumValue = (tally: { failed: number, tested: number } | null): string => {
-  if (tally === null) {
-    return EMPTY_VALUE;
-  }
-  if (tally.tested === 0) {
-    return t({ message: 'Untested', context: 'post-quantum TLS check verdict' });
-  }
-  const { failed, tested } = tally;
-  return i18n._({ id: '{failed} failed of {tested}', message: '{failed} failed of {tested}', values: { failed, tested } });
-};
-
 export const ThirdPartyHeaderPanel: FunctionComponent<ThirdPartyHeaderPanelProps> = ({
   thirdPartyId,
   name,
   description,
-  postQuantum,
   receivedPrimaryAssetCount,
   longestSensitivityLifetimeYears,
   victim,
@@ -68,7 +53,6 @@ export const ThirdPartyHeaderPanel: FunctionComponent<ThirdPartyHeaderPanelProps
   sources,
   actions,
 }) => {
-  const failed = postQuantum?.failed ?? 0;
   const lifetime = longestSensitivityLifetimeYears === null ? null : plural(longestSensitivityLifetimeYears, { one: '# year', other: '# years' });
   const lastNamed = victim?.lastAt == null ? null : formatDate(victim.lastAt);
 
@@ -80,15 +64,6 @@ export const ThirdPartyHeaderPanel: FunctionComponent<ThirdPartyHeaderPanelProps
       subtitle={description === null || description === '' ? undefined : <Text as="span" variant="content-base" className="text-default-secondary">{description}</Text>}
       actions={actions}
     >
-      <HeroStat
-        asChild
-        icon="lock"
-        severity={failed > 0 ? 'critical' : 'neutral'}
-        value={postQuantumValue(postQuantum)}
-        label={t`Post-quantum TLS check`}
-      >
-        {tabLink(thirdPartyId, 'endpoints')}
-      </HeroStat>
       <HeroStat
         asChild
         icon="database"

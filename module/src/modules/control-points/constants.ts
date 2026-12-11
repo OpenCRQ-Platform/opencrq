@@ -46,9 +46,9 @@ export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   { name: 'tls-pqc: no hybrid key exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityExternalId: 'DIT-PQC' },
   { name: 'tls-pqc: legacy protocol accepted', check: 'tls-pqc', kind: 'legacy_protocol', capabilityExternalId: 'DIT' },
   { name: 'tls-pqc: no TLS 1.3', check: 'tls-pqc', kind: 'no_tls13', capabilityExternalId: 'DIT' },
-  { name: 'tls-pqc: certificate authority on P-256', check: 'tls-pqc', kind: 'ca_on_p256', capabilityExternalId: 'PKI' },
-  { name: 'tls-pqc: key below the transition floor', check: 'tls-pqc', kind: 'key_below_transition_floor', capabilityExternalId: 'PKI' },
-  { name: 'tls-pqc: weak certificate', check: 'tls-pqc', kind: 'weak_certificate', capabilityExternalId: 'PKI' },
+  { name: 'tls-pqc: certificate authority on P-256', check: 'tls-pqc', kind: 'ca_on_p256', capabilityExternalId: 'DIT' },
+  { name: 'tls-pqc: key below the transition floor', check: 'tls-pqc', kind: 'key_below_transition_floor', capabilityExternalId: 'DIT' },
+  { name: 'tls-pqc: weak certificate', check: 'tls-pqc', kind: 'weak_certificate', capabilityExternalId: 'DIT' },
 ];
 
 /**

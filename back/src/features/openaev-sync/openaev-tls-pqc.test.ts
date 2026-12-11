@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { MisconfigurationKind } from '@app/module';
-import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcInjectRun } from './openaev-tls-pqc';
+import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcEndpoint, TlsPqcInjectRun } from './openaev-tls-pqc';
 import {
   assetsCheckedBy,
   buildTlsPqcEvidenceRows,
   candidateAssetsOf,
+  findingAssetIdsOf,
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
+  openaevInjectFindingSchema,
   parseTlsPqcFindingValue,
-  tlsPqcDefectKindsOf,
+  tlsPqcEndpointsOf,
   tlsPqcRunTestedAsset,
-  tlsPqcVerdictOf,
   toTlsPqcInjectRun,
-  unrecognisedTlsPqcFindingsOf,
 } from './openaev-tls-pqc';
 
 const finding = (value: string, assetIds: Array<string>, id = 'finding-1'): OpenaevInjectFinding => ({
@@ -40,6 +39,7 @@ const run = (overrides: Partial<TlsPqcInjectRun> = {}): TlsPqcInjectRun => ({
   targetAssetIds: [],
   targetAssetGroupIds: [],
   findings: [],
+  endpoints: null,
   ...overrides,
 });
 
@@ -114,8 +114,9 @@ describe('parseTlsPqcFindingValue', () => {
 });
 
 describe('toTlsPqcInjectRun', () => {
-  it('reads a finished tls-pqc inject with its finish date, its simulation and its targets', () => {
-    expect(toTlsPqcInjectRun(inject({ inject_asset_groups: ['group-1'] }), [])).toEqual({
+  it('reads a finished tls-pqc inject with its finish date, its simulation, its targets and its report', () => {
+    const endpoints = [{ openaevAssetId: 'asset-a', port: 443, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'] }];
+    expect(toTlsPqcInjectRun(inject({ inject_asset_groups: ['group-1'] }), [], endpoints)).toEqual({
       injectId: 'inject-1',
       simulationId: 'simulation-1',
       finishedAt: new Date('2026-12-01T10:00:00Z'),
@@ -123,6 +124,7 @@ describe('toTlsPqcInjectRun', () => {
       targetAssetIds: ['asset-a'],
       targetAssetGroupIds: ['group-1'],
       findings: [],
+      endpoints,
     });
   });
 
@@ -234,15 +236,64 @@ describe('latestTlsPqcRunPerAsset', () => {
   });
 });
 
+describe('findingAssetIdsOf', () => {
+  it('reads the asset of a finding as an OpenAEV since its findings rework serves it, ignoring the deprecated list beside it', () => {
+    expect(findingAssetIdsOf({ finding_id: 'f', finding_asset: { asset_id: 'asset-a' }, finding_assets: [{ asset_id: 'asset-z' }] })).toEqual(['asset-a']);
+  });
+
+  it('reads a finding on no asset as on none, never falling back to the deprecated list', () => {
+    expect(findingAssetIdsOf({ finding_id: 'f', finding_asset: null, finding_assets: [{ asset_id: 'asset-z' }] })).toEqual([]);
+  });
+
+  it('reads the assets of an older OpenAEV that serves only the deprecated list', () => {
+    expect(findingAssetIdsOf({ finding_id: 'f', finding_assets: [{ asset_id: 'asset-a' }, { asset_id: 'asset-b' }] })).toEqual(['asset-a', 'asset-b']);
+    expect(findingAssetIdsOf({ finding_id: 'f' })).toEqual([]);
+  });
+
+  it('parses both shapes from the search route', () => {
+    expect(findingAssetIdsOf(openaevInjectFindingSchema.parse({ finding_id: 'f', finding_asset: { asset_id: 'asset-a', asset_name: 'a' } }))).toEqual(['asset-a']);
+    expect(findingAssetIdsOf(openaevInjectFindingSchema.parse({ finding_id: 'f', finding_assets: [{ asset_id: 'asset-b' }] }))).toEqual(['asset-b']);
+  });
+});
+
+describe('tlsPqcEndpointsOf', () => {
+  const report = (endpoints: Array<Record<string, unknown>>) => JSON.stringify({ endpoints, not_checked: [], by_asset: {} });
+
+  it('reads the endpoints of the newest trace carrying the injector report, a JSON string or an object', () => {
+    expect(tlsPqcEndpointsOf({
+      status_main_traces: [
+        { execution_time: '2026-12-01T10:00:00Z', execution_structured_output: { action_output: report([{ asset_id: 'asset-a', port: 8443, reachable: true, negotiated_group: 'x25519', accepted_versions: ['TLSv1.2'] }]) } },
+        { execution_time: '2026-12-01T10:05:00Z', execution_structured_output: { action_output: { endpoints: [{ asset_id: 'asset-a', port: 443, reachable: true, negotiated_group: 'X25519MLKEM768', accepted_versions: ['TLSv1.3'] }] } } },
+        { execution_time: '2026-12-01T10:06:00Z', execution_structured_output: { findings: [] } },
+      ],
+    })).toEqual([{ openaevAssetId: 'asset-a', port: 443, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'] }]);
+  });
+
+  it('reads no report from an OpenAEV whose traces carry no structured output', () => {
+    expect(tlsPqcEndpointsOf({ status_main_traces: [{ execution_time: '2026-12-01T10:00:00Z' }] })).toBeNull();
+    expect(tlsPqcEndpointsOf({})).toBeNull();
+  });
+
+  it('prefers the injector own word on the key exchange over the group name', () => {
+    expect(tlsPqcEndpointsOf({ status_main_traces: [{ execution_structured_output: { action_output: report([{ asset_id: 'a', port: 443, reachable: true, hybrid_pqc: false, negotiated_group: 'X25519MLKEM768' }]) } }] }))
+      .toEqual([expect.objectContaining({ hybridKeyExchange: false })]);
+  });
+});
+
 describe('buildTlsPqcEvidenceRows', () => {
-  const build = (findings: Array<OpenaevInjectFinding>) => buildTlsPqcEvidenceRows({
-    run: run({ injectId: 'inject-9', simulationId: 'simulation-9', findings }),
+  const build = (findings: Array<OpenaevInjectFinding>, endpoints: TlsPqcInjectRun['endpoints'] = null) => buildTlsPqcEvidenceRows({
+    run: run({ injectId: 'inject-9', simulationId: 'simulation-9', findings, endpoints }),
     openaevAssetId: 'asset-a',
     supportingAssetId: 'sa-a',
     connectorId: 'connector-1',
+    openaevScenarioId: 'scenario-1',
   });
+  const endpoint = (port: number, overrides: Partial<TlsPqcEndpoint> = {}): TlsPqcEndpoint => ({
+    openaevAssetId: 'asset-a', port, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'], ...overrides,
+  });
+  const states = (rows: ReturnType<typeof build>) => rows.map((row) => `${row.misconfigurationKind}:${row.misconfigurationPort ?? ''}:${row.isExposed ? 'failed' : 'passed'}`);
 
-  it('writes a misconfiguration on the asset, with its kind, its port, the check, the inject and when it ran', () => {
+  it('writes a failed check on the asset, with its kind, its port, the check, the run and the scenario it came from', () => {
     expect(build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')])).toEqual([expect.objectContaining({
       supportingAssetId: 'sa-a',
       cveId: null,
@@ -255,15 +306,16 @@ describe('buildTlsPqcEvidenceRows', () => {
       evaluatedAt: new Date('2026-12-01T10:00:00Z'),
       sourceSimulationId: 'simulation-9',
       sourceInjectId: 'inject-9',
+      openaevScenarioId: 'scenario-1',
       connectorId: 'connector-1',
       sourceFindingId: 'asset-a:tls-pqc:no_tls13:443',
       externalReference: 'finding-7',
-      scope: 'tls-pqc:asset-a',
+      scope: 'tls-pqc:asset-a:443',
       reason: 'example.com:443: TLS 1.3 not supported',
     })]);
   });
 
-  it('keys a finding on what stays the same from one run to the next, never on its OpenAEV id', () => {
+  it('keys a check on its asset, kind and port, never on an OpenAEV id', () => {
     const [first] = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-1')]);
     const [second] = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-2')]);
 
@@ -280,6 +332,77 @@ describe('buildTlsPqcEvidenceRows', () => {
     expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort])).toEqual([['legacy_protocol', 443], ['legacy_protocol', 8443]]);
   });
 
+  it('passes every check of a port the report proves tested and that the run reported no defect on, failing the reported ones', () => {
+    const rows = build([finding('example.com:443: TLS 1.3 not supported', ['asset-a'], 'n-1')], [endpoint(443)]);
+
+    expect(states(rows)).toEqual([
+      'no_tls13:443:failed',
+      'no_hybrid_key_exchange:443:passed',
+      'legacy_protocol:443:passed',
+      'ca_on_p256:443:passed',
+      'key_below_transition_floor:443:passed',
+      'weak_certificate:443:passed',
+    ]);
+    expect(rows[1]).toEqual(expect.objectContaining({ reason: null, externalReference: null, scope: 'tls-pqc:asset-a:443', sourceFindingId: 'asset-a:tls-pqc:no_hybrid_key_exchange:443' }));
+  });
+
+  it('passes nothing on a port the run did not reach, nor on another asset port', () => {
+    const rows = build([], [endpoint(443, { reachable: false }), endpoint(8443, { openaevAssetId: 'asset-b' })]);
+
+    expect(rows).toEqual([]);
+  });
+
+  it('leaves the transition floor of a port whose certificate the run reported weak as it was, the injector not checking it', () => {
+    const rows = build([{ finding_id: 'w-1', finding_type: 'weakness', finding_value: 'api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption', finding_asset: { asset_id: 'asset-a' } }], [endpoint(443)]);
+
+    expect(states(rows)).toContain('weak_certificate:443:failed');
+    expect(states(rows).some((state) => state.startsWith('key_below_transition_floor'))).toBe(false);
+  });
+
+  it('places an exposure named without its endpoint on the ports the report shows it on', () => {
+    const rows = build([
+      { finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_asset: { asset_id: 'asset-a' } },
+      { finding_id: 'e-2', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_asset: { asset_id: 'asset-a' } },
+    ], [endpoint(443), endpoint(8443, { hybridKeyExchange: false, acceptedVersions: ['TLSv1.1', 'TLSv1.2'] })]);
+
+    expect(states(rows).filter((state) => state.endsWith('failed'))).toEqual(['no_hybrid_key_exchange:8443:failed', 'legacy_protocol:8443:failed']);
+    expect(states(rows)).toContain('no_hybrid_key_exchange:443:passed');
+    expect(rows.find((row) => row.misconfigurationKind === 'no_hybrid_key_exchange' && row.isExposed)?.externalReference).toBe('e-1');
+  });
+
+  it('passes no check of a port the run reports a failed handshake or no check on, whatever its report says', () => {
+    const rows = build([
+      finding('example.com:8443: TLS handshake failed (no answer)', ['asset-a']),
+      finding('example.com:9443: not checked (scan time limit reached)', ['asset-a']),
+    ], [endpoint(443), endpoint(8443), endpoint(9443)]);
+
+    expect(new Set(rows.map((row) => row.misconfigurationPort))).toEqual(new Set([443]));
+  });
+
+  it.each(['TLSv1', 'TLSv1.0', 'TLSv1.1', 'SSLv3', 'SSLv2'])('places a legacy protocol exposure on a port that accepts %s', (version) => {
+    const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_asset: { asset_id: 'asset-a' } }], [
+      endpoint(443),
+      endpoint(8443, { acceptedVersions: [version, 'TLSv1.2'] }),
+    ]);
+
+    expect(states(rows).filter((state) => state.startsWith('legacy_protocol'))).toEqual(['legacy_protocol:8443:failed', 'legacy_protocol:443:passed']);
+  });
+
+  it('places no legacy protocol exposure on a port accepting TLS 1.2 and 1.3 only, keeping it with no port', () => {
+    const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_asset: { asset_id: 'asset-a' } }], [
+      endpoint(443, { acceptedVersions: ['TLSv1.2', 'TLSv1.3'] }),
+    ]);
+
+    expect(states(rows).filter((state) => state.startsWith('legacy_protocol'))).toEqual(['legacy_protocol::failed', 'legacy_protocol:443:passed']);
+  });
+
+  it('keeps an exposure with no port when the run exposes no report, and passes nothing then', () => {
+    const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_assets: [{ asset_id: 'asset-a' }] }]);
+
+    expect(states(rows)).toEqual(['no_hybrid_key_exchange::failed']);
+    expect(rows[0].scope).toBe('tls-pqc:asset-a');
+  });
+
   it('writes the weakness, the notes and the exposures of the current injector', () => {
     const rows = build([
       { finding_id: 'w-1', finding_type: 'weakness', finding_value: 'api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption', finding_assets: [{ asset_id: 'asset-a' }] },
@@ -293,6 +416,13 @@ describe('buildTlsPqcEvidenceRows', () => {
       ['legacy_protocol', null, 'e-1'],
     ]);
     expect(rows[0].reason).toBe('api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption');
+  });
+
+  it('writes no check from a failed handshake or a port not checked, which say the run did not see the port', () => {
+    expect(build([
+      finding('example.com:443: TLS handshake failed (no answer) [handshake failed]', ['asset-a']),
+      finding('example.com:8443: not checked (scan time limit reached)', ['asset-a']),
+    ], [endpoint(443, { reachable: false })])).toEqual([]);
   });
 
   it('leaves out the findings of another asset, the ready line and an empty value', () => {
@@ -319,6 +449,12 @@ describe('buildTlsPqcEvidenceRows', () => {
     expect(rows[1].reason).toBe('CVE-2024-1234 [open]\nexample.com:443: hybrid key agreement missing');
   });
 
+  it('passes no check of an asset the run reported a line on that this reader does not recognise', () => {
+    const rows = build([finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-1')], [endpoint(443)]);
+
+    expect(states(rows)).toEqual(['unrecognised_line::failed']);
+  });
+
   it('names the unrecognised row after the finding of its smallest line, whatever order the run lists them in', () => {
     const findings = [
       finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-2'),
@@ -328,13 +464,6 @@ describe('buildTlsPqcEvidenceRows', () => {
     const references = [findings, findings.toReversed()].map((listed) => build(listed).map((row) => row.externalReference));
 
     expect(references).toEqual([['u-1'], ['u-1']]);
-  });
-
-  it('never counts an unrecognised line among the defects a verdict reads', () => {
-    const unknown = run({ findings: [finding('example.com:443: hybrid key agreement missing', ['asset-a'])] });
-
-    expect(tlsPqcDefectKindsOf(unknown, 'asset-a')).toEqual([]);
-    expect(tlsPqcVerdictOf(unknown, 'asset-a', [], new Set<MisconfigurationKind>(['unrecognised_line']))).toEqual({ verdict: 'skipped', source: 'deduction' });
   });
 });
 
@@ -359,101 +488,5 @@ describe('tlsPqcRunTestedAsset', () => {
 
   it('reads an asset the run reported a finding on as tested, whatever its traces', () => {
     expect(tlsPqcRunTestedAsset(run({ findings: [reported] }), 'asset-a', [notScanned])).toBe(true);
-  });
-});
-
-describe('tlsPqcVerdictOf', () => {
-  const trace = (status: string, message: string): OpenaevExecutionTrace => ({ execution_status: status, execution_message: message, execution_action: 'EXECUTION' });
-  const ready = trace('EXECUTED', 'letsencrypt.org (asset letsencrypt.org): post-quantum ready (letsencrypt.org:443)');
-  const notReady = trace('WARNING', 'www.google.com (asset www.google.com): not post-quantum ready (www.google.com:443)');
-  const skippedTrace = trace('WARNING', 'web-02: not scanned, seen IP 127.0.0.1 is loopback (target property seen_ip)');
-  const on = (value: string) => finding(value, ['asset-a']);
-  const noHybrid = on('github.com:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]');
-  const handshakeFailed = on('a.example:443: TLS handshake failed (no answer) [handshake failed]');
-  const otherDefects = [
-    on('www.google.com:443: legacy protocol TLSv1 accepted [legacy protocol]'),
-    on('www.google.com:443: TLS 1.3 not supported [no TLS 1.3]'),
-    on('www.google.com:443: CA certificate \'WE2\' uses an ECDSA P-256 key, distrusted by Chrome from 2027-03-15 [CA on P-256]'),
-    on('www.google.com:443: certificate \'leaf\' key ECDSA P-256 is below the transition floor [key below transition floor]'),
-  ];
-  const notChecked = on('a.example:993: not checked (scan time limit reached) [not checked]');
-  const COUNTED: ReadonlySet<MisconfigurationKind> = new Set(['no_hybrid_key_exchange']);
-
-  it('reads skipped, never passed, an asset with a finding of unknown wording', () => {
-    const reworded = on('a.example:443: hybrid key agreement missing');
-    expect(tlsPqcVerdictOf(run({ findings: [reworded] }), 'asset-a', [ready], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-    expect(unrecognisedTlsPqcFindingsOf(run({ findings: [reworded] }), 'asset-a')).toEqual(['a.example:443: hybrid key agreement missing']);
-  });
-
-  it('reads skipped a warning trace that no reported defect explains, whatever its wording', () => {
-    const reworded = trace('WARNING', 'a.example (asset a): skipped, no target value (target property x)');
-    expect(tlsPqcVerdictOf(run(), 'asset-a', [reworded], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-  });
-
-  it('reads passed on an asset the trace says was checked and that has no key exchange defect, whatever its other defects', () => {
-    expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [ready], COUNTED)).toEqual({ verdict: 'passed', source: 'trace' });
-    expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [notReady], COUNTED)).toEqual({ verdict: 'passed', source: 'trace' });
-  });
-
-  it('reads failed on a checked asset with a kind the rules count, whatever its trace', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid, ...otherDefects] }), 'asset-a', [notReady], COUNTED)).toEqual({ verdict: 'failed', source: 'trace' });
-  });
-
-  it('reads a failed handshake as untested unless a rule counts it', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [handshakeFailed] }), 'asset-a', [ready], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-    expect(tlsPqcVerdictOf(run({ findings: [handshakeFailed] }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'skipped', source: 'deduction' });
-    expect(tlsPqcVerdictOf(run({ findings: [handshakeFailed] }), 'asset-a', [ready], new Set(['handshake_failed']))).toEqual({ verdict: 'failed', source: 'trace' });
-  });
-
-  it('reads a defect no rule counts as leaving the verdict alone', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid] }), 'asset-a', [notReady], new Set())).toEqual({ verdict: 'passed', source: 'trace' });
-    expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [ready], new Set(['legacy_protocol']))).toEqual({ verdict: 'failed', source: 'trace' });
-  });
-
-  it('reads the executed status of an OpenAEV that still calls it a success', () => {
-    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('SUCCESS', 'a.example (asset a): post-quantum ready')], COUNTED))
-      .toEqual({ verdict: 'passed', source: 'trace' });
-  });
-
-  it('reads skipped from the trace of an asset with no target value or in error', () => {
-    expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [skippedTrace], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('ERROR', 'a.example: connection refused')], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-  });
-
-  it('reads failed on a counted kind even when a trace says the asset was not tested', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid] }), 'asset-a', [trace('ERROR', 'a.example: connection reset')], COUNTED)).toEqual({ verdict: 'failed', source: 'trace' });
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid, handshakeFailed] }), 'asset-a', [skippedTrace], COUNTED)).toEqual({ verdict: 'failed', source: 'trace' });
-  });
-
-  it('never reads passed on an asset with a port not checked, whatever its trace', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [notChecked] }), 'asset-a', [ready], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-    expect(tlsPqcVerdictOf(run({ findings: [notChecked, ...otherDefects] }), 'asset-a', [notReady], COUNTED)).toEqual({ verdict: 'skipped', source: 'trace' });
-  });
-
-  it('deduces checked from the targeting when there is no trace, failed on a counted kind only', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid] }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'failed', source: 'deduction' });
-    expect(tlsPqcVerdictOf(run({ findings: otherDefects }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'passed', source: 'deduction' });
-    expect(tlsPqcVerdictOf(run({ findings: [noHybrid] }), 'asset-b', [], COUNTED)).toEqual({ verdict: 'passed', source: 'deduction' });
-  });
-
-  it('deduces skipped from a not checked finding, unless another port of the asset has a counted kind', () => {
-    expect(tlsPqcVerdictOf(run({ findings: [notChecked] }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'skipped', source: 'deduction' });
-    expect(tlsPqcVerdictOf(run({ findings: [notChecked, noHybrid] }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'failed', source: 'deduction' });
-  });
-
-  it('reads failed on a classical key exchange exposure of the current injector, a cve finding with no bracket', () => {
-    const exposure: OpenaevInjectFinding = { finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_assets: [{ asset_id: 'asset-a' }] };
-    const note: OpenaevInjectFinding = { finding_id: 'n-1', finding_type: 'text', finding_value: 'a.example:443: TLS 1.3 not supported', finding_assets: [{ asset_id: 'asset-a' }] };
-    expect(tlsPqcVerdictOf(run({ findings: [exposure, note] }), 'asset-a', [notReady], COUNTED)).toEqual({ verdict: 'failed', source: 'trace' });
-    expect(tlsPqcVerdictOf(run({ findings: [note] }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'passed', source: 'deduction' });
-  });
-
-  it('reads skipped from a not checked note of the current injector', () => {
-    const note: OpenaevInjectFinding = { finding_id: 'n-2', finding_type: 'text', finding_value: 'a.example:993: not checked (scan time limit reached)', finding_assets: [{ asset_id: 'asset-a' }] };
-    expect(tlsPqcVerdictOf(run({ findings: [note] }), 'asset-a', [], COUNTED)).toEqual({ verdict: 'skipped', source: 'deduction' });
-  });
-
-  it('reads an inject-level trace as no word on the asset', () => {
-    expect(tlsPqcVerdictOf(run(), 'asset-a', [trace('INFO', 'a.example: 1 target(s) in one run')], COUNTED)).toEqual({ verdict: 'passed', source: 'deduction' });
   });
 });

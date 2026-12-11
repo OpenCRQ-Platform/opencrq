@@ -36,7 +36,7 @@ import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../bud
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { MeasuredReading } from '../controls/capability/measured-coverage';
-import type { CheckVerdict, CheckVerdictSource, OpenaevCheckName } from '../openaev-connector/schema';
+import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { ControlPointAttachmentOrigin } from '../control-points/constants';
 import type { CheckedAssetRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
@@ -58,6 +58,7 @@ import { attackSurfacesService } from '../attack-surfaces/service';
 import { riskScenariosService } from '../risk-scenarios';
 import { scenarioLossEstimatesService } from '../scenario-loss-estimates';
 import { crqIndicatorSettingsService, freshPhishingFailureRate, MAX_CRQ_ITERATIONS } from '../crq-indicator-settings';
+import { validityStart } from '../crq-indicator-settings/test-result-validity';
 import { cweService } from '../cwe/service';
 import { DEFAULT_ACTOR_CLASS, resolveEffectiveActorClass } from '../threat-analyses/actor-classes';
 import { catalogueMeasuresOutcome, currentTefCatalogue, lookupTefCatalogue, revenueBandSizeClasses, TEF_ANY, TEF_OUTCOME_BY_KEY, TEF_SIZE_CLASSES, tefCatalogueOf } from '../tef-catalog';
@@ -1293,8 +1294,6 @@ const fixAssetGainsOf = async (
 
 export interface MeasuredCarrier extends CheckedAssetRow {
   thirdParties: Array<{ id: string, name: string }>,
-  /** No passed or failed verdict, and the latest run of the check skipped the asset. */
-  skipped: boolean,
   /** The latest verdict is older than the tenant's validity of a test result: `verdict` is null and the asset counts as untested. */
   stale: boolean,
   /** The control point whose simulation gave `verdict`; null for no verdict and for a one-off test. */
@@ -1324,13 +1323,11 @@ const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
 const measuredCarriersOf = async (
   repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { thirdPartyIds: ReadonlyArray<string>, stale: boolean }>, reading: MeasuredReading,
 ): Promise<Array<MeasuredCarrier>> => {
-  const [endpoints, untestedReadings, origins] = await Promise.all([
+  const [endpoints, origins] = await Promise.all([
     repo.findThirdPartiesOfEndpoints(carriers.filter((carrier) => carrier.thirdPartyIds.length > 0).map((carrier) => carrier.supportingAssetId)),
-    repo.findLatestCheckVerdictsOfAssets(carriers.filter((carrier) => carrier.verdict === null && !carrier.stale).map((carrier) => carrier.supportingAssetId), reading),
     repo.findCountedVerdictControlPoints(carriers.filter((carrier) => carrier.verdict !== null).map((carrier) => carrier.supportingAssetId), reading),
   ]);
   const thirdPartiesOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
-  const skipped = new Set(untestedReadings.filter((row) => row.verdict === 'skipped').map((row) => row.supportingAssetId));
   const originOf = new Map(origins.map((row) => [row.supportingAssetId, row]));
   const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
   return carriers
@@ -1343,7 +1340,6 @@ const measuredCarriersOf = async (
         verdict,
         checkedAt,
         thirdParties: (thirdPartiesOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.thirdPartyId, name: row.thirdPartyName })),
-        skipped: verdict === null && skipped.has(supportingAssetId),
         stale,
         controlPoint: origin?.controlPointId == null || origin.controlPointName === null ? null : { id: origin.controlPointId, name: origin.controlPointName },
         oneOffTest: origin !== undefined && origin.controlPointId === null,
@@ -1541,13 +1537,13 @@ const decryptionArrivalOf = (run: ArrivalRunSource | undefined, lifetimeToday: n
 /** A third party with endpoints failing a measured control's check: its "ask the third party" lever and the endpoints it fixes. */
 export interface ThirdPartyEndpointCheck {
   checkName: OpenaevCheckName,
-  /** The latest verdict, a skip included. */
+  /** The worst of the endpoint's checks, each at its latest run: failed when one failed, passed when all passed. */
   verdict: CheckVerdict,
-  source: CheckVerdictSource,
+  /** Its latest run. */
   checkedAt: Date,
-  /** The latest passed or failed verdict, the one the scenarios' pricing counts; null while there is none. */
+  /** Its result for the measured control, the one the scenarios' pricing counts; null while no run counts for it. */
   counted: { verdict: 'passed' | 'failed', checkedAt: Date } | null,
-  /** The OpenAEV test of the latest verdict and the asset it ran on. */
+  /** The OpenAEV test behind the verdict and the asset it ran on. */
   injectId: string,
   simulationId: string | null,
   openaevAssetId: string,
@@ -1634,7 +1630,7 @@ const readControlAssets = async (
     return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
   }
   const [tests, allCarriers, allUnqualifiedLinks, actedOn, rules] = await Promise.all([
-    Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate))),
+    Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate, validityStart(policy, new Date())))),
     repo.findHarvestScenarioCarriers(organizationId, estate),
     repo.findHarvestScenarioUnqualifiedLinks(organizationId, estate),
     repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
@@ -1959,7 +1955,7 @@ const runAttackRunEngine = async (
     ? auditedControls
     : await withMeasuredCoverage(
       auditedControls,
-      (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading),
+      (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading, validityStart(settings, readAt)),
       (checkedAt) => isFreshVerdict(checkedAt, settings.measuredValidityDays, readAt),
     );
 
@@ -2192,14 +2188,14 @@ export const crqIndicatorsService = defineService(
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
         const assetsControlId = posture.parentId ?? posture.id;
         const [carriers, toComplete, points, techniques] = await Promise.all([
-          repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }),
+          repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }, validityStart(settings, now)),
           countToComplete(assetsControlId),
           repo.findControlPointsMeasuring(capabilityExternalId),
           repo.findTechniqueIdsOfCapabilities([posture.id]),
         ]);
         const read = await readMeasuredCarriers(
           capabilityExternalId,
-          (reading) => (reading.checkName === checkName ? Promise.resolve(carriers) : repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading)),
+          (reading) => (reading.checkName === checkName ? Promise.resolve(carriers) : repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading, validityStart(settings, now))),
           isFresh,
         );
         if (read === null) {
@@ -2343,10 +2339,8 @@ export const crqIndicatorsService = defineService(
     if (checkName === null) {
       return null;
     }
-    const [rows, settings] = await Promise.all([
-      repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], { capabilityExternalId: params.capabilityExternalId, checkName }),
-      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
-    ]);
+    const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+    const rows = await repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], { capabilityExternalId: params.capabilityExternalId, checkName }, validityStart(settings, new Date()));
     const latest = rows.map(({ verdict, checkedAt }) => ({ verdict, checkedAt }));
     const counted = rows.flatMap((row) => (row.counted === null ? [] : [row.counted]));
     return controlAssetVerdictOf(latest, counted, { measuredValidityDays: settings.measuredValidityDays }, new Date()).verdict;
@@ -2437,8 +2431,9 @@ export const crqIndicatorsService = defineService(
   },
 
   /**
-   * What a third party's endpoints stand on for the measured controls: each endpoint's latest verdict of
-   * each control's check and its misconfiguration findings not dismissed, then, per harvest now,
+   * What a third party's endpoints stand on for the measured controls: each endpoint's result of each
+   * check, the worst of its checks at their latest run, and its misconfiguration findings not
+   * dismissed, its failed checks among them, then, per harvest now,
    * decrypt later scenario whose data the endpoints carry, the third party's "ask the third party" lever,
    * largest first. Null for a third party the caller cannot read.
    */
@@ -2446,11 +2441,14 @@ export const crqIndicatorsService = defineService(
     if (!(await deps.thirdParties.getThirdParty(thirdPartyId))) {
       return null;
     }
-    const endpoints = await deps.thirdParties.getThirdPartyEndpoints(thirdPartyId);
+    const [endpoints, settings] = await Promise.all([deps.thirdParties.getThirdPartyEndpoints(thirdPartyId), deps.crqIndicatorSettings.getCrqIndicatorSettings()]);
     const endpointIds = endpoints.map((endpoint) => endpoint.id);
-    const [checks, misconfigurations, carried, openaevAssets] = await Promise.all([
+    const freshSince = validityStart(settings, new Date());
+    const checkNames = [...new Set(MEASURED_CONTROLS.map((control) => control.checkName))];
+    const [checks, results, misconfigurations, carried, openaevAssets] = await Promise.all([
       Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, { capabilityExternalId, checkName }) }))),
+        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, { capabilityExternalId, checkName }, freshSince) }))),
+      Promise.all(checkNames.map(async (checkName) => ({ checkName, rows: await repo.findAssetCheckResults(endpointIds, checkName, freshSince) }))),
       repo.findOpenMisconfigurationsOfAssets(endpointIds),
       repo.findHarvestScenariosCarriedByAssets(endpointIds),
       repo.findOpenaevAssetsOfAssets(endpointIds),
@@ -2469,9 +2467,23 @@ export const crqIndicatorsService = defineService(
         derivedName: endpoint.derivedName,
         categoryId: endpoint.categoryId,
         openaevAsset: openaevAssetById.get(endpoint.id) ?? null,
-        checks: checks.flatMap(({ checkName, rows }) => rows
+        checks: results.flatMap(({ checkName, rows }) => rows
           .filter((row) => row.supportingAssetId === endpoint.id)
-          .map(({ supportingAssetId: _supportingAssetId, ...row }) => ({ checkName, ...row }))),
+          .map((row): ThirdPartyEndpointCheck => {
+            const counted = checks.find((check) => check.checkName === checkName)?.rows.find((check) => check.supportingAssetId === endpoint.id);
+            return {
+              checkName,
+              verdict: row.verdict,
+              checkedAt: row.checkedAt,
+              counted: counted === undefined ? null : { verdict: counted.verdict, checkedAt: counted.checkedAt },
+              injectId: row.injectId,
+              simulationId: row.simulationId,
+              openaevAssetId: row.openaevAssetId,
+              openaevTenantId: row.openaevTenantId,
+              openaevAssetIsEndpoint: row.openaevAssetIsEndpoint,
+              injectGone: false,
+            };
+          })),
         misconfigurations: (misconfigurationsByAssetId.get(endpoint.id) ?? [])
           .map(({ supportingAssetId: _supportingAssetId, ...row }) => row),
       })),

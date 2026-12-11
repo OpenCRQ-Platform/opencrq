@@ -1,5 +1,5 @@
 import type { AssetCategory, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
-import type { CheckVerdict, CheckVerdictSource } from '../openaev-connector/schema';
+import type { CheckVerdict } from '../openaev-connector/schema';
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type { ControlAssetVerdict } from './control-asset-verdicts';
 import type { TestResultValidity } from '../crq-indicator-settings/test-result-validity';
@@ -10,7 +10,6 @@ import { protectedFamilies } from './misconfigured-controls';
 /** One test of an asset, with the control point its OpenAEV scenario is, none for a one-off test. */
 export interface ControlAssetTest {
   verdict: CheckVerdict,
-  source: CheckVerdictSource,
   checkedAt: Date,
   injectId: string,
   simulationId: string | null,

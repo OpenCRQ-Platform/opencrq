@@ -1,5 +1,5 @@
-import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, max, notExists, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, max, notExists, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { MeasurementRuleType } from './constants';
@@ -11,6 +11,7 @@ import { inUuids } from '../../db/uuid-array';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { defineRepository } from '../../registry';
 import { namePatternRegex } from '../asset-dependencies/rule-matching';
+import { findCheckRunVerdicts } from './check-runs';
 import { controlPointAttachments, controlPointSuppressions, measurementRules, openaevControlPoints } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
@@ -69,27 +70,7 @@ const ruleMatchConditions = (points: RepositoryContext['views']['openaevControlP
   return where;
 };
 
-/**
- * Whether a verdict counts for the control or layer `capabilityExternalId`: one with no OpenAEV
- * scenario is a one-off test and always counts, one from a scenario counts only while that scenario
- * is attached to it.
- */
-export const verdictCountsFor = (
-  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
-  verdict: { connectorId: SQLWrapper, openaevScenarioId: SQLWrapper },
-  capabilityExternalId: string,
-): SQL => or(
-  isNull(verdict.openaevScenarioId),
-  exists(db.select({ one: sql`1` })
-    .from(views.controlPointAttachments)
-    .innerJoin(views.openaevControlPoints, eq(views.openaevControlPoints.id, views.controlPointAttachments.controlPointId))
-    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.controlPointAttachments.capabilityId))
-    .where(and(
-      sql`${views.openaevControlPoints.connectorId} = ${verdict.connectorId}`,
-      sql`${views.openaevControlPoints.openaevScenarioId} = ${verdict.openaevScenarioId}`,
-      eq(views.controlCapabilities.externalId, capabilityExternalId),
-    ))),
-)!;
+export { verdictCountsFor } from './check-runs';
 
 const CONTROL_POINT_CONFLICT_TARGET = [openaevControlPoints.tenantId, openaevControlPoints.connectorId, openaevControlPoints.openaevScenarioId];
 
@@ -209,23 +190,17 @@ export const controlPointsRepository = defineRepository({
     .where(or(eq(views.controlCapabilities.id, capabilityId), eq(views.controlCapabilities.parentId, capabilityId)))
     .orderBy(sql`${views.controlCapabilities.parentId} is not null`, asc(views.controlCapabilities.externalId)),
 
-  findVerdictsOfSimulations: async ({ db, views }, runs: ReadonlyArray<{ connectorId: string, simulationId: string }>): Promise<Array<RunVerdict & { connectorId: string }>> => {
+  findVerdictsOfSimulations: async (context, runs: ReadonlyArray<{ connectorId: string, simulationId: string }>): Promise<Array<RunVerdict & { connectorId: string }>> => {
     if (runs.length === 0) {
       return [];
     }
-    const verdicts = views.openaevCheckVerdicts;
-    // bounded-by: the assets one simulation per control point reached
-    const rows = await db
-      .select({
-        connectorId: verdicts.connectorId,
-        simulationId: verdicts.simulationId,
-        supportingAssetId: verdicts.supportingAssetId,
-        verdict: verdicts.verdict,
-        checkedAt: verdicts.checkedAt,
-      })
-      .from(verdicts)
-      .where(or(...runs.map((run) => and(eq(verdicts.connectorId, run.connectorId), eq(verdicts.simulationId, run.simulationId)))));
-    return rows.flatMap(({ simulationId, ...row }) => (simulationId === null ? [] : [{ ...row, simulationId }]));
+    const rows = await findCheckRunVerdicts(context, 'tls-pqc', (verdicts) => or(...runs.map((run) => and(
+      sql`${verdicts.connectorId} = ${run.connectorId}`,
+      eq(verdicts.sourceSimulationId, run.simulationId),
+    ))));
+    return rows.flatMap(({ connectorId, simulationId, supportingAssetId, verdict, checkedAt }) => (simulationId === null || connectorId === null
+      ? []
+      : [{ connectorId, simulationId, supportingAssetId, verdict, checkedAt }]));
   },
 
   /**
@@ -233,51 +208,56 @@ export const controlPointsRepository = defineRepository({
    * finished, with the asset and what OpenAEV knows of it; none for a control point out of the
    * caller's reach.
    */
-  findVerdictsOfControlPoint: async ({ db, views }, controlPointId: string, limit: number) => {
-    const verdicts = views.openaevCheckVerdicts;
+  findVerdictsOfControlPoint: async (context, controlPointId: string, limit: number) => {
+    const { db, views } = context;
+    const verdicts = views.assetEvidenceVerdicts;
     const points = views.openaevControlPoints;
-    const assets = views.openaevAssets;
-    const ofThePoint = and(eq(points.id, controlPointId), isNotNull(verdicts.simulationId));
+    const ofThePoint = and(eq(points.id, controlPointId), isNotNull(verdicts.sourceSimulationId), isNotNull(verdicts.sourceInjectId));
     const latest = (await db
-      .select({ simulationId: verdicts.simulationId })
+      .select({ simulationId: verdicts.sourceSimulationId })
       .from(verdicts)
-      .innerJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
+      .innerJoin(points, and(sql`${points.connectorId} = ${verdicts.connectorId}`, eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
       .where(ofThePoint)
-      .groupBy(verdicts.simulationId)
-      .orderBy(desc(max(verdicts.checkedAt)), asc(verdicts.simulationId))
+      .groupBy(verdicts.sourceSimulationId)
+      .orderBy(desc(max(verdicts.observedAt)), asc(verdicts.sourceSimulationId))
       .limit(limit))
       .flatMap((row) => (row.simulationId === null ? [] : [row.simulationId]));
     if (latest.length === 0) {
       return [];
     }
-    // bounded-by: `limit` simulations times the assets each reached
-    const rows = await db
-      .select({
-        simulationId: verdicts.simulationId,
-        supportingAssetId: verdicts.supportingAssetId,
-        name: views.supportingAssets.name,
-        derivedName: views.supportingAssets.derivedName,
-        verdict: verdicts.verdict,
-        checkedAt: verdicts.checkedAt,
-        misconfigurationKinds: verdicts.misconfigurationKinds,
-        injectId: verdicts.injectId,
-        openaevAssetId: verdicts.openaevAssetId,
-        openaevTenantId: assets.openaevTenantId,
-        openaevAssetIsEndpoint: assets.isEndpoint,
-        injectGoneAt: verdicts.injectGoneAt,
+    const [point] = await db.select({ connectorId: points.connectorId, openaevScenarioId: points.openaevScenarioId }).from(points).where(eq(points.id, controlPointId)).limit(1);
+    if (point === undefined) {
+      return [];
+    }
+    const rows = await findCheckRunVerdicts(context, 'tls-pqc', (runs) => and(
+      sql`${runs.connectorId} = ${point.connectorId}`,
+      eq(runs.openaevScenarioId, point.openaevScenarioId),
+      inArray(runs.sourceSimulationId, latest),
+    ));
+    const names = new Map((await db
+      .select({ id: views.supportingAssets.id, name: views.supportingAssets.name, derivedName: views.supportingAssets.derivedName })
+      .from(views.supportingAssets)
+      .where(inUuids(views.supportingAssets.id, [...new Set(rows.map((row) => row.supportingAssetId))])))
+      .map((row) => [row.id, row]));
+    return rows
+      .flatMap((row) => {
+        const asset = names.get(row.supportingAssetId);
+        return row.simulationId === null || asset === undefined ? [] : [{
+          simulationId: row.simulationId,
+          supportingAssetId: row.supportingAssetId,
+          name: asset.name,
+          derivedName: asset.derivedName,
+          verdict: row.verdict,
+          checkedAt: row.checkedAt,
+          misconfigurationKinds: row.misconfigurationKinds,
+          injectId: row.injectId,
+          openaevAssetId: row.openaevAssetId,
+          openaevTenantId: row.openaevTenantId,
+          openaevAssetIsEndpoint: row.openaevAssetIsEndpoint,
+          injectGone: false,
+        }];
       })
-      .from(verdicts)
-      .innerJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, verdicts.supportingAssetId))
-      .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
-      .where(and(ofThePoint, inArray(verdicts.simulationId, latest)))
-      .orderBy(desc(verdicts.checkedAt), asc(verdicts.id));
-    return rows.flatMap(({ simulationId, openaevAssetIsEndpoint, injectGoneAt, ...row }) => (simulationId === null ? [] : [{
-      ...row,
-      simulationId,
-      openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
-      injectGone: injectGoneAt !== null,
-    }]));
+      .sort((one, other) => other.checkedAt.getTime() - one.checkedAt.getTime() || one.supportingAssetId.localeCompare(other.supportingAssetId));
   },
 
   /**
@@ -285,45 +265,34 @@ export const controlPointsRepository = defineRepository({
    * check finished at or after `since` when given, at most `limit`, each with every verdict it gave
    * and what OpenAEV knows of the asset.
    */
-  findOneOffTests: async ({ db, views }, checkNames: ReadonlyArray<OpenaevCheckName>, since: Date | null, limit: number) => {
+  findOneOffTests: async (context, checkNames: ReadonlyArray<OpenaevCheckName>, since: Date | null, limit: number) => {
+    const { db, views } = context;
     if (checkNames.length === 0) {
       return [];
     }
-    const verdicts = views.openaevCheckVerdicts;
-    const oneOff = and(isNull(verdicts.openaevScenarioId), inArray(verdicts.checkName, [...checkNames]));
+    const verdicts = views.assetEvidenceVerdicts;
+    const evidence = views.assetEvidence;
+    const oneOff = and(isNull(verdicts.openaevScenarioId), isNotNull(verdicts.sourceInjectId), inArray(evidence.misconfigurationCheck, [...checkNames]));
     const latest = await db
-      .select({ connectorId: verdicts.connectorId, injectId: verdicts.injectId })
+      .select({ connectorId: verdicts.connectorId, injectId: verdicts.sourceInjectId })
       .from(verdicts)
+      .innerJoin(evidence, eq(evidence.id, verdicts.assetEvidenceId))
       .where(oneOff)
-      .groupBy(verdicts.connectorId, verdicts.injectId)
-      .having(since === null ? undefined : gte(max(verdicts.checkedAt), since))
-      .orderBy(desc(max(verdicts.checkedAt)), asc(verdicts.injectId))
+      .groupBy(verdicts.connectorId, verdicts.sourceInjectId)
+      .having(since === null ? undefined : gte(max(verdicts.observedAt), since))
+      .orderBy(desc(max(verdicts.observedAt)), asc(verdicts.sourceInjectId))
       .limit(limit);
-    if (latest.length === 0) {
+    const tests = latest.flatMap((test) => (test.connectorId === null || test.injectId === null ? [] : [{ connectorId: test.connectorId, injectId: test.injectId }]));
+    if (tests.length === 0) {
       return [];
     }
-    const assets = views.openaevAssets;
-    const rows = await db
-      .select({
-        connectorId: verdicts.connectorId,
-        injectId: verdicts.injectId,
-        supportingAssetId: verdicts.supportingAssetId,
-        verdict: verdicts.verdict,
-        checkedAt: verdicts.checkedAt,
-        injectGoneAt: verdicts.injectGoneAt,
-        openaevAssetId: verdicts.openaevAssetId,
-        openaevTenantId: assets.openaevTenantId,
-        openaevAssetIsEndpoint: assets.isEndpoint,
-      })
-      .from(verdicts)
-      .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
-      .where(and(oneOff, or(...latest.map((test) => and(eq(verdicts.connectorId, test.connectorId), eq(verdicts.injectId, test.injectId))))))
-      .orderBy(desc(verdicts.checkedAt), asc(verdicts.id));
-    return rows.map(({ openaevAssetIsEndpoint, injectGoneAt, ...row }) => ({
-      ...row,
-      openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
-      injectGone: injectGoneAt !== null,
-    }));
+    const rows = (await Promise.all(checkNames.map((checkName) => findCheckRunVerdicts(context, checkName, (runs) => and(
+      isNull(runs.openaevScenarioId),
+      or(...tests.map((test) => and(sql`${runs.connectorId} = ${test.connectorId}`, eq(runs.sourceInjectId, test.injectId)))),
+    ))))).flat();
+    return rows
+      .flatMap(({ connectorId, ...row }) => (connectorId === null ? [] : [{ ...row, connectorId, injectGone: false }]))
+      .sort((one, other) => other.checkedAt.getTime() - one.checkedAt.getTime() || one.injectId.localeCompare(other.injectId));
   },
 
   /**

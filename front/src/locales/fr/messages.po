@@ -832,10 +832,6 @@ msgstr "{externalId} {name} : prévention {prevention}, détection {detection}, 
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# changement n'a pas pu être enregistré. Il reste en attente.} other {# changements n'ont pas pu être enregistrés. Ils restent en attente.}}"
 
-#. js-lingui-explicit-id
-msgid "{failed} failed of {tested}"
-msgstr "{failed} en échec sur {tested}"
-
 msgid "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 msgstr "{failingAssets, plural, one {Demander à {thirdPartyName} : c’est son seul point d’accès en échec sur {controlName}.} other {Demander à {thirdPartyName} : ≈1/# de {total}, le gain s’il corrige ses # points d’accès en échec}}"
 
@@ -3192,9 +3188,6 @@ msgstr "Actif"
 msgid "Asset detail"
 msgstr "Détail de l'actif"
 
-msgid "Asset in OpenAEV"
-msgstr "Actif dans OpenAEV"
-
 msgid "Asset linked to the data."
 msgstr "Actif lié aux données."
 
@@ -5167,9 +5160,6 @@ msgstr "Déclaré : {declaredLevel}"
 
 msgid "Decrypted while still sensitive"
 msgstr "Déchiffrées pendant leur sensibilité"
-
-msgid "Deduced from the check's targets and findings"
-msgstr "Déduit des cibles et des findings du contrôle"
 
 msgctxt "measurement rule"
 msgid "Default"
@@ -10343,9 +10333,6 @@ msgstr "Les findings de technique ouverts regroupés par technique, classés sel
 msgid "Open the asset"
 msgstr "Ouvrir la fiche"
 
-msgid "Open the asset in OpenAEV"
-msgstr "Ouvrir l'actif dans OpenAEV"
-
 msgid "Open the atomic testing in OpenAEV"
 msgstr "Ouvrir l’atomic testing dans OpenAEV"
 
@@ -10357,9 +10344,6 @@ msgstr "Ouvrir le contrôle"
 
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
-
-msgid "Open the endpoint in OpenAEV"
-msgstr "Ouvrir l'endpoint dans OpenAEV"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Ouvrir le scénario OpenAEV de {threatName}"
@@ -10467,9 +10451,6 @@ msgstr "Scénarios OpenAEV qui remplissent ses conditions"
 
 msgid "OpenAEV simulation"
 msgstr "Simulation OpenAEV"
-
-msgid "OpenAEV test id: {testId}"
-msgstr "Identifiant du test OpenAEV : {testId}"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV teste {control} sur cette technique, que {control} ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
@@ -11936,9 +11917,6 @@ msgstr "Signalé par"
 msgid "Reported by {connector}"
 msgstr "Remonté par {connector}"
 
-msgid "Reported by the check for this asset"
-msgstr "Indiqué par le contrôle pour cet actif"
-
 msgid "Reported: {reported}"
 msgstr "Rapporté : {reported}"
 
@@ -13372,10 +13350,6 @@ msgctxt "post-quantum TLS check verdict"
 msgid "Skipped"
 msgstr "Ignoré"
 
-msgctxt "post-quantum TLS check verdict"
-msgid "Skipped (counts as untested)"
-msgstr "Ignoré (compte comme non testé)"
-
 msgid "Slug"
 msgstr "Slug"
 
@@ -13582,9 +13556,6 @@ msgstr "Statut"
 
 msgid "Step"
 msgstr "Pas"
-
-msgid "Still counted as {countedLabel} ({countedOn})"
-msgstr "Toujours compté comme {countedLabel} ({countedOn})"
 
 msgid "Still seen"
 msgstr "Encore vu"
@@ -14103,9 +14074,6 @@ msgstr "Actif testé"
 msgid "Tested assets"
 msgstr "Actifs testés"
 
-msgid "Tested by"
-msgstr "Testé par"
-
 msgid "tested here"
 msgstr "testés ici"
 
@@ -14512,9 +14480,6 @@ msgstr "La dernière exécution a abouti."
 
 msgid "The latest published answer of each requirement linked to this control. A draft assessment never appears."
 msgstr "La réponse publiée la plus récente de chaque exigence liée à ce contrôle. Une évaluation en brouillon n'apparaît jamais."
-
-msgid "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when the asset negotiates a hybrid post-quantum key exchange, failed when it does not or the handshake failed, skipped when it was not tested. Its other defects are listed as findings and do not fail it."
-msgstr "Le dernier résultat du contrôle TLS post-quantique d'OpenAEV sur cet actif : réussi quand l'actif négocie un échange de clés hybride post-quantique, échoué quand il ne le négocie pas ou que la négociation TLS a échoué, ignoré quand il n'a pas été testé. Ses autres défauts sont listés comme findings et ne le font pas échouer."
 
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "La dernière simulation n'a conservé aucune distribution des pertes annuelles : il n'y a pas de courbe à tracer. Lancez une simulation pour la tracer."
@@ -15431,9 +15396,6 @@ msgstr "Ce tenant n'est pas disponible."
 
 msgid "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
 msgstr "Ce tenant détient encore les menaces apportées par sa connexion OpenCTI, mais sans OpenCTI à interroger sur ce que vous avez le droit de voir, OpenCRQ ne les affiche que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur de reconnecter OpenCTI."
-
-msgid "This test was relaunched since and no longer exists in OpenAEV."
-msgstr "Ce test a été relancé depuis et n'existe plus dans OpenAEV."
 
 msgid "This third party has been deleted or is no longer accessible."
 msgstr "Ce tiers a été supprimé ou n'est plus accessible."
@@ -16626,9 +16588,6 @@ msgstr "D'où vient l'impact du vecteur"
 msgid "Where the weakest path's figure comes from"
 msgstr "D'où vient le chiffre du chemin le plus faible"
 
-msgid "Where this verdict comes from"
-msgstr "D'où vient ce verdict"
-
 msgid "Whether an attempt on this flaw is likely to land on this asset. Reachability and threat both answer that question, so they are averaged rather than stacked. What the controls let through on the exploitation techniques then narrows it: that share is a real fraction, so it multiplies."
 msgstr "Si une tentative sur cette faille a des chances d'aboutir sur cet actif. L'atteignabilité et la menace répondent toutes deux à cette question, donc elles sont moyennées plutôt qu'empilées. Ce que les contrôles laissent passer sur les techniques d'exploitation la réduit ensuite : cette part est une vraie fraction, donc elle multiplie."
 
@@ -16637,9 +16596,6 @@ msgstr "Est-ce que quelqu'un exploite réellement cette faille. Le facteur est l
 
 msgid "Whether business lost during downtime comes back later, or is gone."
 msgstr "Si l'activité perdue pendant l'interruption revient plus tard, ou est perdue définitivement."
-
-msgid "Whether the asset was tested is read from the check's own result for this asset when it sends one, otherwise from the latest check that targeted it. The verdict comes from the key exchange findings that check reported on it."
-msgstr "Le fait que l'actif ait été testé est lu dans le résultat propre du contrôle pour cet actif quand il en envoie un, sinon dans le dernier contrôle qui l'a ciblé. Le verdict vient des findings d'échange de clés que ce contrôle a remontés sur lui."
 
 msgid "Whether your team closes findings as fast as they arrive, per severity band."
 msgstr "Si votre équipe ferme les findings aussi vite qu'ils arrivent, par tranche de sévérité."

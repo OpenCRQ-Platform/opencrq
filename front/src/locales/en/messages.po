@@ -832,10 +832,6 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
-#. js-lingui-explicit-id
-msgid "{failed} failed of {tested}"
-msgstr "{failed} failed of {tested}"
-
 msgid "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 msgstr "{failingAssets, plural, one {Ask {thirdPartyName}: this is its only endpoint failing {controlName}.} other {Ask {thirdPartyName}: ≈1/# of {total}, the gain if it fixes all # failing endpoints}}"
 
@@ -3192,9 +3188,6 @@ msgstr "Asset"
 msgid "Asset detail"
 msgstr "Asset detail"
 
-msgid "Asset in OpenAEV"
-msgstr "Asset in OpenAEV"
-
 msgid "Asset linked to the data."
 msgstr "Asset linked to the data."
 
@@ -5167,9 +5160,6 @@ msgstr "Declared: {declaredLevel}"
 
 msgid "Decrypted while still sensitive"
 msgstr "Decrypted while still sensitive"
-
-msgid "Deduced from the check's targets and findings"
-msgstr "Deduced from the check's targets and findings"
 
 msgctxt "measurement rule"
 msgid "Default"
@@ -10343,9 +10333,6 @@ msgstr "Open technique findings grouped by technique, ranked by how many land on
 msgid "Open the asset"
 msgstr "Open the asset"
 
-msgid "Open the asset in OpenAEV"
-msgstr "Open the asset in OpenAEV"
-
 msgid "Open the atomic testing in OpenAEV"
 msgstr "Open the atomic testing in OpenAEV"
 
@@ -10357,9 +10344,6 @@ msgstr "Open the control"
 
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
-
-msgid "Open the endpoint in OpenAEV"
-msgstr "Open the endpoint in OpenAEV"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
@@ -10467,9 +10451,6 @@ msgstr "OpenAEV scenarios its conditions match"
 
 msgid "OpenAEV simulation"
 msgstr "OpenAEV simulation"
-
-msgid "OpenAEV test id: {testId}"
-msgstr "OpenAEV test id: {testId}"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
@@ -11936,9 +11917,6 @@ msgstr "Reported by"
 msgid "Reported by {connector}"
 msgstr "Reported by {connector}"
 
-msgid "Reported by the check for this asset"
-msgstr "Reported by the check for this asset"
-
 msgid "Reported: {reported}"
 msgstr "Reported: {reported}"
 
@@ -13372,10 +13350,6 @@ msgctxt "post-quantum TLS check verdict"
 msgid "Skipped"
 msgstr "Skipped"
 
-msgctxt "post-quantum TLS check verdict"
-msgid "Skipped (counts as untested)"
-msgstr "Skipped (counts as untested)"
-
 msgid "Slug"
 msgstr "Slug"
 
@@ -13582,9 +13556,6 @@ msgstr "Status"
 
 msgid "Step"
 msgstr "Step"
-
-msgid "Still counted as {countedLabel} ({countedOn})"
-msgstr "Still counted as {countedLabel} ({countedOn})"
 
 msgid "Still seen"
 msgstr "Still seen"
@@ -14103,9 +14074,6 @@ msgstr "Tested asset"
 msgid "Tested assets"
 msgstr "Tested assets"
 
-msgid "Tested by"
-msgstr "Tested by"
-
 msgid "tested here"
 msgstr "tested here"
 
@@ -14512,9 +14480,6 @@ msgstr "The last run went through."
 
 msgid "The latest published answer of each requirement linked to this control. A draft assessment never appears."
 msgstr "The latest published answer of each requirement linked to this control. A draft assessment never appears."
-
-msgid "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when the asset negotiates a hybrid post-quantum key exchange, failed when it does not or the handshake failed, skipped when it was not tested. Its other defects are listed as findings and do not fail it."
-msgstr "The latest result of OpenAEV's post-quantum TLS check on this asset: passed when the asset negotiates a hybrid post-quantum key exchange, failed when it does not or the handshake failed, skipped when it was not tested. Its other defects are listed as findings and do not fail it."
 
 msgid "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
 msgstr "The latest simulation kept no annual loss distribution, so there is no curve to draw. Run a simulation to draw it."
@@ -15431,9 +15396,6 @@ msgstr "This tenant isn't available."
 
 msgid "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
 msgstr "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
-
-msgid "This test was relaunched since and no longer exists in OpenAEV."
-msgstr "This test was relaunched since and no longer exists in OpenAEV."
 
 msgid "This third party has been deleted or is no longer accessible."
 msgstr "This third party has been deleted or is no longer accessible."
@@ -16626,9 +16588,6 @@ msgstr "Where the vector impact comes from"
 msgid "Where the weakest path's figure comes from"
 msgstr "Where the weakest path's figure comes from"
 
-msgid "Where this verdict comes from"
-msgstr "Where this verdict comes from"
-
 msgid "Whether an attempt on this flaw is likely to land on this asset. Reachability and threat both answer that question, so they are averaged rather than stacked. What the controls let through on the exploitation techniques then narrows it: that share is a real fraction, so it multiplies."
 msgstr "Whether an attempt on this flaw is likely to land on this asset. Reachability and threat both answer that question, so they are averaged rather than stacked. What the controls let through on the exploitation techniques then narrows it: that share is a real fraction, so it multiplies."
 
@@ -16637,9 +16596,6 @@ msgstr "Whether anyone is actually exploiting this flaw. The factor is the highe
 
 msgid "Whether business lost during downtime comes back later, or is gone."
 msgstr "Whether business lost during downtime comes back later, or is gone."
-
-msgid "Whether the asset was tested is read from the check's own result for this asset when it sends one, otherwise from the latest check that targeted it. The verdict comes from the key exchange findings that check reported on it."
-msgstr "Whether the asset was tested is read from the check's own result for this asset when it sends one, otherwise from the latest check that targeted it. The verdict comes from the key exchange findings that check reported on it."
 
 msgid "Whether your team closes findings as fast as they arrive, per severity band."
 msgstr "Whether your team closes findings as fast as they arrive, per severity band."

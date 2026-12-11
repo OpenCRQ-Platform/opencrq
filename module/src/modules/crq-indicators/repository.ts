@@ -1,5 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from 'drizzle-orm';
 import type { AssetCategory, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
@@ -10,8 +10,9 @@ import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { LayerParentPosture } from '../controls/capability/layers';
 import type { MeasuredAssetVerdict, MeasuredReading } from '../controls/capability/measured-coverage';
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
+import type { OpenaevCheckName } from '../openaev-connector/schema';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
-import { verdictCountsFor } from '../control-points/repository';
+import { findAssetCheckVerdicts } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -1072,10 +1073,10 @@ export const crqIndicatorsRepository = defineRepository({
   /**
    * The supporting assets carrying the scenario's data, those linked to one of its primary assets as
    * transmitting or storing it, third-party endpoints included with their third parties, one row each with
-   * its exposure and its latest verdict of the check. A skipped verdict did not reach the asset and is not one.
+   * its exposure and its result read from its checks (`findAssetCheckVerdicts`).
    */
   findScenarioDataCarrierVerdicts: async (
-    { db, views }, riskScenarioId: string, measure: MeasuredReading,
+    { db, views }, riskScenarioId: string, measure: MeasuredReading, freshSince: Date | null = null,
   ): Promise<Array<CheckedAssetRow & { thirdPartyIds: Array<string>, exposure: SupportingAssetExposure }>> => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
@@ -1095,23 +1096,9 @@ export const crqIndicatorsRepository = defineRepository({
     if (carriers.length === 0) {
       return [];
     }
-    const verdicts = views.openaevCheckVerdicts;
     const carrierIds = carriers.map((row) => row.supportingAssetId);
     const [latest, endpoints] = await Promise.all([
-      db
-        .selectDistinctOn([verdicts.supportingAssetId], {
-          supportingAssetId: verdicts.supportingAssetId,
-          verdict: verdicts.verdict,
-          checkedAt: verdicts.checkedAt,
-        })
-        .from(verdicts)
-        .where(and(
-          inUuids(verdicts.supportingAssetId, carrierIds),
-          eq(verdicts.checkName, measure.checkName),
-          verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
-          ne(verdicts.verdict, 'skipped'),
-        ))
-        .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)),
+      findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, carrierIds), freshSince),
       db
         .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, thirdPartyId: views.thirdPartyAssets.thirdPartyId })
         .from(views.thirdPartyAssets)
@@ -1123,7 +1110,7 @@ export const crqIndicatorsRepository = defineRepository({
       const reading = latestByAsset.get(carrier.supportingAssetId);
       return {
         ...carrier,
-        verdict: reading === undefined || reading.verdict === 'skipped' ? null : reading.verdict,
+        verdict: reading?.verdict ?? null,
         checkedAt: reading?.checkedAt ?? null,
         thirdPartyIds: (thirdPartiesByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.thirdPartyId),
       };
@@ -1208,94 +1195,48 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
-   * Each asset's latest verdict of a check, a skip included, beside the latest passed or failed one,
-   * which is the verdict `findScenarioDataCarrierVerdicts` counts. An asset the check never reached
-   * has no row.
+   * Each asset's result for the control or layer, read from its checks (`findAssetCheckVerdicts`),
+   * with the run behind it. A run that did not test an asset leaves its checks as they were, so the
+   * latest result is the counted one. An asset no counting run tested has no row.
    */
   findLatestCheckVerdictsOfAssets: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading, freshSince: Date | null = null,
   ) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
-    const verdicts = views.openaevCheckVerdicts;
-    const assets = views.openaevAssets;
-    const ofCheck = (countedOnly: boolean) => and(
-      inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
-      eq(verdicts.checkName, measure.checkName),
-      verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
-      countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
-    );
-    const latestFirst = [verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id)] as const;
-    const [latest, counted] = await Promise.all([
-      db
-        .selectDistinctOn([verdicts.supportingAssetId], {
-          supportingAssetId: verdicts.supportingAssetId,
-          verdict: verdicts.verdict,
-          source: verdicts.source,
-          checkedAt: verdicts.checkedAt,
-          injectId: verdicts.injectId,
-          simulationId: verdicts.simulationId,
-          openaevAssetId: verdicts.openaevAssetId,
-          openaevTenantId: assets.openaevTenantId,
-          openaevAssetIsEndpoint: assets.isEndpoint,
-          injectGoneAt: verdicts.injectGoneAt,
-        })
-        .from(verdicts)
-        .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
-        .where(ofCheck(false))
-        .orderBy(...latestFirst),
-      db
-        .selectDistinctOn([verdicts.supportingAssetId], {
-          supportingAssetId: verdicts.supportingAssetId,
-          verdict: verdicts.verdict,
-          checkedAt: verdicts.checkedAt,
-        })
-        .from(verdicts)
-        .where(ofCheck(true))
-        .orderBy(...latestFirst),
-    ]);
-    const countedByAsset = new Map(counted.map((row) => [row.supportingAssetId, row]));
-    return latest.map(({ openaevAssetIsEndpoint, injectGoneAt, ...row }) => {
-      const standing = countedByAsset.get(row.supportingAssetId);
-      return {
-        ...row,
-        openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
-        injectGone: injectGoneAt !== null,
-        counted: standing === undefined || standing.verdict === 'skipped' ? null : { verdict: standing.verdict, checkedAt: standing.checkedAt },
-      };
-    });
+    const rows = await findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
+    return rows.map(({ controlPoint: _controlPoint, ...row }) => ({
+      ...row,
+      injectGone: false,
+      counted: { verdict: row.verdict, checkedAt: row.checkedAt },
+    }));
+  },
+
+  /** Each asset's result for every check of `checkName`, each at its latest run, the worst winning. An asset no run tested has no row. */
+  findAssetCheckResults: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName, freshSince: Date | null = null) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    return findAssetCheckVerdicts({ db, views }, { capabilityExternalId: null, checkName }, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
   },
 
   /**
-   * Where the latest passed or failed verdict of each asset came from: the control point whose
-   * simulation gave it, or no control point for a one-off test. An asset no such verdict reached has
-   * no row.
+   * Where the result of each asset came from: the control point whose simulation gave it, or no
+   * control point for a one-off test. An asset no counting run tested has no row.
    */
   findCountedVerdictControlPoints: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading, freshSince: Date | null = null,
   ) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
-    const verdicts = views.openaevCheckVerdicts;
-    const points = views.openaevControlPoints;
-    // bounded-by: one row per asset given, `DISTINCT ON` the asset
-    return db
-      .selectDistinctOn([verdicts.supportingAssetId], {
-        supportingAssetId: verdicts.supportingAssetId,
-        controlPointId: points.id,
-        controlPointName: points.name,
-      })
-      .from(verdicts)
-      .leftJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
-      .where(and(
-        inUuids(verdicts.supportingAssetId, [...supportingAssetIds]),
-        eq(verdicts.checkName, measure.checkName),
-        verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
-        ne(verdicts.verdict, 'skipped'),
-      ))
-      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id));
+    const rows = await findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
+    return rows.map((row) => ({
+      supportingAssetId: row.supportingAssetId,
+      controlPointId: row.controlPoint?.id ?? null,
+      controlPointName: row.controlPoint?.name ?? null,
+    }));
   },
 
   /** The OpenAEV scenarios attached to a control or layer, by name, with how each was attached. */
@@ -1414,49 +1355,15 @@ export const crqIndicatorsRepository = defineRepository({
     .orderBy(sql`${views.controlCapabilities.parentId} is not null`, asc(views.controlCapabilities.externalId)),
 
   /**
-   * Every asset of the estate a check reached with a verdict counting for `measure`, by its latest
-   * verdict, a skip included, and by its latest passed or failed one, each with the test it comes
-   * from: the control point its OpenAEV scenario is, none for a one-off test.
+   * Every asset of the estate a check tested with a result counting for `measure`, read from its
+   * checks (`findAssetCheckVerdicts`), with the test it comes from: the control point its OpenAEV
+   * scenario is, none for a one-off test. `latest` and `counted` are the same rows, a run that did not
+   * test an asset leaving its checks as they were.
    */
-  findCheckedAssetTests: async ({ db, views }, measure: MeasuredReading, estate: ResolvedEstate) => {
-    const verdicts = views.openaevCheckVerdicts;
-    const assets = views.openaevAssets;
-    const points = views.openaevControlPoints;
-    // bounded-by: the tenant view, one row per asset the check reached
-    const latestOf = (countedOnly: boolean) => db
-      .selectDistinctOn([verdicts.supportingAssetId], {
-        supportingAssetId: verdicts.supportingAssetId,
-        verdict: verdicts.verdict,
-        source: verdicts.source,
-        checkedAt: verdicts.checkedAt,
-        injectId: verdicts.injectId,
-        simulationId: verdicts.simulationId,
-        openaevScenarioId: verdicts.openaevScenarioId,
-        openaevAssetId: verdicts.openaevAssetId,
-        openaevTenantId: assets.openaevTenantId,
-        openaevAssetIsEndpoint: assets.isEndpoint,
-        injectGoneAt: verdicts.injectGoneAt,
-        controlPointId: points.id,
-        controlPointName: points.name,
-      })
-      .from(verdicts)
-      .leftJoin(assets, and(eq(assets.connectorId, verdicts.connectorId), eq(assets.sourceAssetId, verdicts.openaevAssetId)))
-      .leftJoin(points, and(eq(points.connectorId, verdicts.connectorId), eq(points.openaevScenarioId, verdicts.openaevScenarioId)))
-      .where(and(
-        eq(verdicts.checkName, measure.checkName),
-        verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId),
-        countedOnly ? ne(verdicts.verdict, 'skipped') : undefined,
-        estateFilter({ db, views }, estate, verdicts.supportingAssetId),
-      ))
-      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
-      .then((rows) => rows.map(({ openaevAssetIsEndpoint, injectGoneAt, controlPointId, controlPointName, ...row }) => ({
-        ...row,
-        openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false,
-        injectGone: injectGoneAt !== null,
-        controlPoint: controlPointId === null || controlPointName === null ? null : { id: controlPointId, name: controlPointName },
-      })));
-    const [latest, counted] = await Promise.all([latestOf(false), latestOf(true)]);
-    return { latest, counted };
+  findCheckedAssetTests: async ({ db, views }, measure: MeasuredReading, estate: ResolvedEstate, freshSince: Date | null = null) => {
+    const rows = (await findAssetCheckVerdicts({ db, views }, measure, (assetId) => estateFilter({ db, views }, estate, assetId), freshSince))
+      .map((row) => ({ ...row, injectGone: false }));
+    return { latest: rows, counted: rows };
   },
 
   /**
@@ -1592,28 +1499,20 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
-   * How many of the tenant's assets a check reached, by their latest verdict, a skipped one reaching
-   * none, and one checked before `freshSince` counting as reaching none either.
+   * How many of the tenant's assets a check tested, by their result read from their checks, one
+   * tested before `freshSince` counting as tested but neither passed nor failed.
    */
   countLatestCheckVerdicts: async (
     { db, views }, measure: MeasuredReading, freshSince?: Date,
   ): Promise<{ passed: number, failed: number, targeted: number }> => {
-    const verdicts = views.openaevCheckVerdicts;
-    // bounded-by: the tenant view, one row per asset the check reached
-    const latest = db
-      .selectDistinctOn([verdicts.supportingAssetId], { supportingAssetId: verdicts.supportingAssetId, verdict: verdicts.verdict, checkedAt: verdicts.checkedAt })
-      .from(verdicts)
-      .where(and(eq(verdicts.checkName, measure.checkName), verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId), ne(verdicts.verdict, 'skipped')))
-      .orderBy(verdicts.supportingAssetId, desc(verdicts.checkedAt), desc(verdicts.id))
-      .as('latest_check_verdict');
-    const [rows, [targeted]] = await Promise.all([
-      db.select({ verdict: latest.verdict, total: count() }).from(latest)
-        .where(freshSince === undefined ? undefined : gte(latest.checkedAt, freshSince))
-        .groupBy(latest.verdict),
-      db.select({ total: countDistinct(verdicts.supportingAssetId) }).from(verdicts).where(and(eq(verdicts.checkName, measure.checkName), verdictCountsFor({ db, views }, verdicts, measure.capabilityExternalId))),
-    ]);
-    const totalOf = (verdict: 'passed' | 'failed') => rows.find((row) => row.verdict === verdict)?.total ?? 0;
-    return { passed: totalOf('passed'), failed: totalOf('failed'), targeted: targeted?.total ?? 0 };
+    // bounded-by: the tenant view, one row per check of the tenant, each with its latest run
+    const rows = await findAssetCheckVerdicts({ db, views }, measure, () => undefined, freshSince ?? null);
+    const fresh = rows.filter((row) => freshSince === undefined || row.checkedAt >= freshSince);
+    return {
+      passed: fresh.filter((row) => row.verdict === 'passed').length,
+      failed: fresh.filter((row) => row.verdict === 'failed').length,
+      targeted: rows.length,
+    };
   },
 
   /** The scope's resolved posture of the capabilities given by catalogue id, with their name and the catalogue's label of each rung. */

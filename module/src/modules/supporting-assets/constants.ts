@@ -212,6 +212,21 @@ export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
 export type MisconfigurationDefectKind = (typeof MISCONFIGURATION_DEFECT_KIND_VALUES)[number];
 
 /**
+ * What the `tls-pqc` test checks on every port it reaches, each a finding of its own per asset and
+ * port, passed when the run tested the port without reporting the defect. A failed handshake and a
+ * port not checked are no checks: they say the test did not see the port.
+ */
+export const TLS_PQC_CHECK_KINDS = [
+  'no_hybrid_key_exchange',
+  'legacy_protocol',
+  'no_tls13',
+  'ca_on_p256',
+  'key_below_transition_floor',
+  'weak_certificate',
+] as const satisfies ReadonlyArray<MisconfigurationDefectKind>;
+export type TlsPqcCheckKind = (typeof TLS_PQC_CHECK_KINDS)[number];
+
+/**
  * A line of a check the connector does not recognise, kept as a finding holding its text. It names no
  * defect, so no rule may count it and it never reaches the engine.
  */

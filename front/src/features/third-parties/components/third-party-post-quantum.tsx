@@ -1,5 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Button, Chip, Text } from '@filigran/design-system';
+import type { ChipSeverity } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -15,7 +16,6 @@ import { formatDate, formatDollar } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { AleReductionFigure } from '../../risk-scenarios/components/ale-reduction-figure';
-import { TLS_PQC_VERDICT_SEVERITY, tlsPqcSourceLabel, tlsPqcVerdictLabel } from '../../supporting-assets/components/tls-pqc-verdict-card';
 import { thirdPartyRequestText } from '../third-party-request-text';
 import { failingEndpoints, POST_QUANTUM_CHECK } from '../third-parties-utils';
 
@@ -23,30 +23,30 @@ export type ThirdPartyPostQuantum = NonNullable<inferRouterOutputs<TRPCRouter>['
 type PostQuantumEndpoint = ThirdPartyPostQuantum['endpoints'][number];
 type ScenarioLever = ThirdPartyPostQuantum['scenarios'][number];
 
-/**
- * The endpoint's latest post-quantum TLS verdict; where it comes from, and the failure a later skip
- * leaves standing, in its tooltip.
- */
+const VERDICT_SEVERITY: Record<PostQuantumEndpoint['checks'][number]['verdict'], ChipSeverity> = {
+  passed: 'low',
+  failed: 'high',
+  skipped: 'neutral',
+};
+
+const verdictLabel = (verdict: PostQuantumEndpoint['checks'][number]['verdict']): string => {
+  switch (verdict) {
+    case 'passed': return t({ message: 'Passed', context: 'post-quantum TLS check verdict' });
+    case 'failed': return t({ message: 'Failed', context: 'post-quantum TLS check verdict' });
+    case 'skipped': return t({ message: 'Skipped', context: 'post-quantum TLS check verdict' });
+  }
+};
+
+/** The endpoint's TLS check, the worst of its checks: failed when one failed, passed when every check run passed. */
 export const EndpointVerdictCell: FunctionComponent<{ endpoint: PostQuantumEndpoint | undefined }> = ({ endpoint }) => {
   const check = endpoint?.checks.find((entry) => entry.checkName === POST_QUANTUM_CHECK);
   if (check === undefined) {
     return <Chip severity="neutral" label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
   }
-  const counted = check.verdict === 'skipped' ? check.counted : null;
-  const countedLabel = counted === null ? null : tlsPqcVerdictLabel(counted.verdict);
-  const countedOn = counted === null ? null : formatDate(counted.checkedAt);
-  return (
-    <div className="flex items-center gap-1">
-      <Chip severity={TLS_PQC_VERDICT_SEVERITY[check.verdict]} label={tlsPqcVerdictLabel(check.verdict)} />
-      <InfoTooltip label={t`Where this verdict comes from`}>
-        <span>{tlsPqcSourceLabel(check.source)}</span>
-        {countedLabel !== null && <span><Trans>Still counted as {countedLabel} ({countedOn})</Trans></span>}
-      </InfoTooltip>
-    </div>
-  );
+  return <Chip severity={VERDICT_SEVERITY[check.verdict]} label={verdictLabel(check.verdict)} />;
 };
 
-/** The date of the endpoint's latest verdict, opening the OpenAEV test behind it when there is one. */
+/** The date of the endpoint's latest run, opening the OpenAEV test behind its verdict when there is one. */
 export const EndpointCheckedOnCell: FunctionComponent<{ endpoint: PostQuantumEndpoint | undefined, testHref: string | null }> = ({ endpoint, testHref }) => {
   const check = endpoint?.checks.find((entry) => entry.checkName === POST_QUANTUM_CHECK);
   if (check === undefined) {
