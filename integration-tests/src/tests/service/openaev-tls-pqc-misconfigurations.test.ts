@@ -50,6 +50,7 @@ const finding = (value: string, assetIds: Array<string>): OpenaevInjectFinding =
 
 const NO_TLS13 = 'portal.example:443: TLS 1.3 not supported [no TLS 1.3]';
 const WEAK_CERTIFICATE = 'portal.example:443: certificate \'CN=portal\' is weak: signed with sha1WithRSAEncryption';
+const CA_ON_P256 = 'portal.example:443: CA certificate \'WE2\' uses an ECDSA P-256 key, distrusted by Chrome from 2027-03-15 [CA on P-256]';
 const SHORT_KEY = 'portal.example:443: certificate \'CN=portal\' key RSA 2048 bits is below the RSA 3072 transition floor';
 const REWORDED = 'portal.example:443: hybrid key agreement missing';
 const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group x25519): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
@@ -175,16 +176,25 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect((await list({ type: 'technique' })).total).toBe(0);
   });
 
-  it('counts a weak certificate against data in transit encryption on its asset as it counts a key below the transition floor', async () => {
+  it('counts a weak certificate against data in transit encryption and a key below the transition floor against nothing, with no effect on the engine', async () => {
     const [{ id: ditId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
-    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(SHORT_KEY, ['oaev-portal'])])]));
-    const shortKey = await misconfiguredAssetCounts();
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(SHORT_KEY, ['oaev-portal']), finding(CA_ON_P256, ['oaev-portal'])])]));
+
+    expect(await misconfiguredAssetCounts()).toEqual([]);
+    expect(Object.fromEntries((await assetFindings()).map((item) => [item.misconfigurationKind, item.misconfigurationCounted])))
+      .toEqual({ ca_on_p256: false, key_below_transition_floor: false });
 
     await sync(fakeOpenaev([check('inject-2', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(WEAK_CERTIFICATE, ['oaev-portal'])])]));
 
     expect((await assetFindings()).filter((item) => item.currentState === 'applicable').map((item) => item.misconfigurationKind)).toEqual(['weak_certificate']);
-    expect(shortKey).toEqual([{ capabilityId: ditId, categoryId: 'host', assets: 1 }]);
-    expect(await misconfiguredAssetCounts()).toEqual(shortKey);
+    expect(await misconfiguredAssetCounts()).toEqual([{ capabilityId: ditId, categoryId: 'host', assets: 1 }]);
+  });
+
+  it('counts no TLS 1.3 against the post-quantum key exchange layer, never against data in transit encryption', async () => {
+    const [{ id: layerId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
+
+    expect(await misconfiguredAssetCounts()).toEqual([{ capabilityId: layerId, categoryId: 'host', assets: 1 }]);
   });
 
   it('lists a line it does not recognise in the asset\'s findings with its text and no effect on the engine', async () => {
