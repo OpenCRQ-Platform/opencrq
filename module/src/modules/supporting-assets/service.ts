@@ -31,7 +31,7 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { EventOrigin } from '../../security';
-import { isForeignKeyViolationOf, isUniqueViolationOf } from '../../db/pg-errors';
+import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
@@ -41,7 +41,7 @@ import { identityFamilyOf } from './identity-families';
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, EVIDENCE_HISTORY_TENANT_FK, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
 import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-freshness';
@@ -75,9 +75,8 @@ export class ConnectorBackedEvidenceError extends StructuredError {
   }
 }
 
-// A finding the caller cannot read answers as one that names nothing, and is locked so its markings
-// cannot change before the row is written. A caller that reads every tenant (a job, the system)
-// naming another tenant's finding reaches the foreign key that names the tenant instead.
+// A finding the caller cannot read answers as one that names nothing. It is locked, so its own
+// markings cannot change before the row is written.
 const refusingUnreadableEvidence = async (
   lock: () => PromiseLike<ReadonlyArray<unknown>>,
   write: () => PromiseLike<unknown>,
@@ -85,14 +84,7 @@ const refusingUnreadableEvidence = async (
   if ((await lock()).length === 0) {
     throw newError('Evidence not found');
   }
-  try {
-    await write();
-  } catch (error) {
-    if (isForeignKeyViolationOf(error, EVIDENCE_HISTORY_TENANT_FK)) {
-      throw newError('Evidence not found');
-    }
-    throw error;
-  }
+  await write();
 };
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`

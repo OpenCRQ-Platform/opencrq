@@ -629,7 +629,7 @@ export const assetDependenciesService = defineService(
    * it; an invalid role set refuses the batch. The links given the same role set share one statement.
    */
   updateSupportToPrimaryLinks: async ({ atomic }, links: ReadonlyArray<{ id: string, roles: Array<SupportToPrimaryLinkRole> }>): Promise<DependencyWriteOutcome> => {
-    const values = links.map((link) => ({ id: link.id, roles: storableLinkRoles(link.roles) }));
+    const values = links.map((link) => ({ id: link.id.toLowerCase(), roles: storableLinkRoles(link.roles) }));
     if (values.length === 0) {
       return NOTHING_SKIPPED;
     }

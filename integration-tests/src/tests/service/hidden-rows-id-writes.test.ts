@@ -107,6 +107,12 @@ describe('Writes keyed on an id refuse the rows a member cannot read', () => {
     expect(await linkRow()).toMatchObject({ roles: ['stores'], ruleId: null });
   });
 
+  it('updateSupportToPrimaryLinks writes a visible link named in upper case', async () => {
+    const outcome = await services.withOrigin(admin).assetDependencies.updateSupportToPrimaryLinks([{ id: primaryLinkId.toUpperCase(), roles: ['stores'] }]);
+    expect(outcome.skippedIds).toEqual([]);
+    expect(await linkRow()).toMatchObject({ roles: ['stores'] });
+  });
+
   it('deleteSupportToPrimaryLinks keeps the link and records no suppression', async () => {
     await services.withOrigin(member).assetDependencies.deleteSupportToPrimaryLinks([primaryLinkId]);
     expect(await linkRow()).toBeDefined();
