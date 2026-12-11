@@ -75,8 +75,16 @@ export class ConnectorBackedEvidenceError extends StructuredError {
   }
 }
 
-// The policy proves only the row's own tenant: a finding outside it is refused by the foreign key that names the tenant.
-const refusingForeignEvidence = async (write: () => PromiseLike<unknown>): Promise<void> => {
+// A finding the caller cannot read answers as one that names nothing, and is locked so its markings
+// cannot change before the row is written. A caller that reads every tenant (a job, the system)
+// naming another tenant's finding reaches the foreign key that names the tenant instead.
+const refusingUnreadableEvidence = async (
+  lock: () => PromiseLike<ReadonlyArray<unknown>>,
+  write: () => PromiseLike<unknown>,
+): Promise<void> => {
+  if ((await lock()).length === 0) {
+    throw newError('Evidence not found');
+  }
   try {
     await write();
   } catch (error) {
@@ -1987,7 +1995,7 @@ export const supportingAssetsService = defineService(
    * both are required. One dismissed state carries both types: the type is what the chip, the
    * instance field and the history row report.
    */
-  dismissEvidence: async ({ repo, eventOrigin }, params: {
+  dismissEvidence: async ({ atomic, eventOrigin }, params: {
     evidenceId: string,
     dismissalType: DismissalType,
     reasonCode: DismissalReasonCode,
@@ -2004,7 +2012,7 @@ export const supportingAssetsService = defineService(
     if (reason.length === 0) {
       throw newError('A rationale is required to set a finding aside');
     }
-    await refusingForeignEvidence(() => repo.insertEvidenceHistory({
+    await atomic(({ repo }) => refusingUnreadableEvidence(() => repo.lockAssetEvidence(params.evidenceId), () => repo.insertEvidenceHistory({
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
@@ -2015,14 +2023,14 @@ export const supportingAssetsService = defineService(
       dismissalReasonCode: params.reasonCode,
       changedByUserId: params.changedByUserId ?? null,
       origin: 'user',
-    }));
+    })));
   },
 
-  markEvidenceApplicable: async ({ repo, eventOrigin }, params: {
+  markEvidenceApplicable: async ({ atomic, eventOrigin }, params: {
     evidenceId: string,
     changedByUserId?: string | null,
   }) => {
-    await refusingForeignEvidence(() => repo.insertEvidenceHistory({
+    await atomic(({ repo }) => refusingUnreadableEvidence(() => repo.lockAssetEvidence(params.evidenceId), () => repo.insertEvidenceHistory({
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
@@ -2031,7 +2039,7 @@ export const supportingAssetsService = defineService(
       reason: null,
       changedByUserId: params.changedByUserId ?? null,
       origin: 'user',
-    }));
+    })));
   },
 
   // Hands control back to the connector without altering the current state or rewriting history:

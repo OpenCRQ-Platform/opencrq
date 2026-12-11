@@ -206,6 +206,11 @@ from a job or a connector origin needs neither, since those read every row whate
 another table, that carries no marking policy, with the reason it may, and
 `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
 
+A write keyed on an id the caller sends (a link, a finding) first reads that id through the same
+view, locking the finding when the write follows it, and treats an id the read leaves out like one
+that names nothing: these tables' policies fall back to the tenant for `update` and `delete`, so
+the write itself would reach a row the reader cannot see.
+
 An asset's posture and its TTP tab count the asset's hidden findings too, though the finding table
 carries a marking policy, and name one only to a reader cleared for it. The posture
 (`findAssetPostureInputs`) is read past the finding view through `rawDb()`, gated on the asset view,

@@ -106,6 +106,25 @@ export const assetDependenciesRepository = defineRepository({
     return new Set(found.map((row) => row.id));
   },
 
+  /** The ids among `ids` of the links to a primary asset whose supporting asset the caller can see. */
+  findVisibleSupportToPrimaryLinkIds: async ({ db, views }, ids: ReadonlyArray<string>) =>
+    ids.length === 0 ? [] : (await db.select({ id: views.supportToPrimaryLinks.id }).from(views.supportToPrimaryLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
+      .where(inUuids(views.supportToPrimaryLinks.id, ids))).map((row) => row.id),
+  /** The ids among `ids` of the dependencies between supporting assets whose two ends the caller can see. */
+  findVisibleSupportToSupportLinkIds: async ({ db, views }, ids: ReadonlyArray<string>) => {
+    if (ids.length === 0) {
+      return [];
+    }
+    const visibleAssets = db.select({ id: views.supportingAssets.id }).from(views.supportingAssets);
+    return (await db.select({ id: views.supportToSupportLinks.id }).from(views.supportToSupportLinks)
+      .where(and(
+        inUuids(views.supportToSupportLinks.id, ids),
+        inArray(views.supportToSupportLinks.providerAssetId, visibleAssets),
+        inArray(views.supportToSupportLinks.dependentAssetId, visibleAssets),
+      ))).map((row) => row.id);
+  },
+
   /** The ids of the rows inserted: a row whose pair is already linked is left out, the stored link kept. */
   insertSupportToPrimaryLinks: async ({ db }, values: Array<typeof supportToPrimaryLinks.$inferInsert>) =>
     (await db.insert(supportToPrimaryLinks).values(values)
@@ -118,8 +137,11 @@ export const assetDependenciesRepository = defineRepository({
   updateSupportToPrimaryLinkRoles: async ({ db }, ids: Array<string>, roles: Array<SupportToPrimaryLinkRole>) =>
     (await db.update(supportToPrimaryLinks).set({ roles, ruleId: null }).where(inArray(supportToPrimaryLinks.id, ids)).returning())
       .map((row) => row.id),
-  deleteSupportToPrimaryLinks: ({ db }, ids: Array<string>) =>
-    db.delete(supportToPrimaryLinks).where(inArray(supportToPrimaryLinks.id, ids)),
+  deleteSupportToPrimaryLinks: async ({ db }, ids: Array<string>) => {
+    if (ids.length > 0) {
+      await db.delete(supportToPrimaryLinks).where(inArray(supportToPrimaryLinks.id, ids));
+    }
+  },
   findSupportToPrimaryLinksBySupportingAssetId: async ({ db, views }, supportingAssetId: string) =>
     db.select({
       id: views.supportToPrimaryLinks.id,
@@ -584,8 +606,11 @@ export const assetDependenciesRepository = defineRepository({
   insertSupportToSupportLinks: ({ db }, values: Array<typeof supportToSupportLinks.$inferInsert>) =>
     db.insert(supportToSupportLinks).values(values)
       .onConflictDoNothing({ target: [supportToSupportLinks.providerAssetId, supportToSupportLinks.dependentAssetId] }),
-  deleteSupportToSupportLinks: ({ db }, ids: Array<string>) =>
-    db.delete(supportToSupportLinks).where(inArray(supportToSupportLinks.id, ids)),
+  deleteSupportToSupportLinks: async ({ db }, ids: Array<string>) => {
+    if (ids.length > 0) {
+      await db.delete(supportToSupportLinks).where(inArray(supportToSupportLinks.id, ids));
+    }
+  },
   findSupportToSupportLinksAsProvider: async ({ db, views }, assetId: string) =>
     db.select({
       id: views.supportToSupportLinks.id,
