@@ -309,3 +309,13 @@ export type EvidenceHistoryOrigin = (typeof EVIDENCE_HISTORY_ORIGINS)[number];
 
 /** The causes derived from a finding's sources, as opposed to a person's decision or handover. */
 export const SYNC_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported'] as const satisfies ReadonlyArray<EvidenceHistoryOrigin>;
+
+/**
+ * A finding's state as the findings lists filter on it: the dismissed state split by what dismissed
+ * it. A run that proved the check held is `passed`, a source that reports only problems and stopped
+ * reporting this one is `resolved`, and a person's decision, still in force after a handover the
+ * sources have not answered yet, is `set_aside`. A connector reports a CVE exposed or not at all, so a
+ * CVE is never `passed`.
+ */
+export const FINDING_LIST_STATES = ['applicable', 'passed', 'resolved', 'set_aside'] as const;
+export type FindingListState = (typeof FINDING_LIST_STATES)[number];

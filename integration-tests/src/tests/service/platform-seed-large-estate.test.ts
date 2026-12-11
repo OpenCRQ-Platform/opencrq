@@ -369,12 +369,12 @@ describe('Platform Seed - large estate profile', () => {
     let outcome: { changed: number, total: number } | undefined;
     await db.transaction(async (tx) => {
       await tx.execute(sql`create temp table stored_before on commit drop as
-        select id, current_state, current_state_changed_at, current_state_since, latest_verdict_exposed, latest_verdict_observed_at
+        select id, current_state, current_state_changed_at, current_state_since, current_state_origin, reappearance_count, latest_verdict_exposed, latest_verdict_observed_at
         from asset_evidence`);
       await tx.execute(rederiveFindingStates);
       const { rows } = await tx.execute<{ changed: number, total: number }>(sql`
-        select count(*) filter (where (e.current_state, e.current_state_changed_at, e.current_state_since, e.latest_verdict_exposed, e.latest_verdict_observed_at)
-            is distinct from (b.current_state, b.current_state_changed_at, b.current_state_since, b.latest_verdict_exposed, b.latest_verdict_observed_at))::int as changed,
+        select count(*) filter (where (e.current_state, e.current_state_changed_at, e.current_state_since, e.current_state_origin, e.reappearance_count, e.latest_verdict_exposed, e.latest_verdict_observed_at)
+            is distinct from (b.current_state, b.current_state_changed_at, b.current_state_since, b.current_state_origin, b.reappearance_count, b.latest_verdict_exposed, b.latest_verdict_observed_at))::int as changed,
           count(*)::int as total
         from asset_evidence e join stored_before b on b.id = e.id`);
       outcome = rows[0];

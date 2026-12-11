@@ -588,6 +588,17 @@ export const assetEvidence = pgTable('asset_evidence', {
   currentStateChangedAt: timestamp('current_state_changed_at', { withTimezone: true }).notNull().defaultNow(),
   currentStateSince: timestamp('current_state_since', { withTimezone: true }).notNull().defaultNow(),
   /**
+   * Re-derived with the state above. The cause of the latest history row, null with no history: what
+   * splits the dismissed state into the findings lists' states, on every row they filter and count.
+   */
+  currentStateOrigin: text('current_state_origin').$type<EvidenceHistoryOrigin>(),
+  /**
+   * Re-derived with the state above. How many times a source reported the finding exposed again after
+   * a source had closed it: a run proving it held, or its silence. A repeated verdict writes no history
+   * row, so a run does not count.
+   */
+  reappearanceCount: integer('reappearance_count').notNull().default(0),
+  /**
    * The finding's latest test verdict (latest `recorded_at`, then `observed_at`, then `id` of
    * `asset_evidence_verdicts`), re-read by `asset_evidence_verdicts_refresh_latest` after every insert
    * into that table. Both are null while no test has spoken about the finding, which is what tells a

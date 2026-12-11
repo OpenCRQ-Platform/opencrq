@@ -1,0 +1,183 @@
+import type { EventOrigin, EvidenceHistoryOrigin, FindingListState } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, cve, TECHNIQUE_T1003 } from '@app/module';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+const DAY_MS = 86_400_000;
+const NOW = Date.now();
+const daysAgo = (days: number) => new Date(NOW - days * DAY_MS);
+
+const STATE_OF_ORIGIN: Record<EvidenceHistoryOrigin, 'applicable' | 'dismissed'> = {
+  exposed: 'applicable',
+  not_exposed: 'dismissed',
+  no_longer_reported: 'dismissed',
+  user: 'dismissed',
+  reset: 'applicable',
+};
+
+describe('The findings lists by list state', () => {
+  let adminOrigin: EventOrigin;
+  let adminTenantId: string;
+  let assetId: string;
+
+  const insertCve = async (cveId: string): Promise<string> => {
+    const id = uuidv7();
+    await db.insert(cve).values([{ id, tenantId: adminTenantId, cveId }]);
+    return id;
+  };
+
+  const cveFinding = async (cveId: string): Promise<string> => {
+    const id = uuidv7();
+    await db.insert(assetEvidence).values([{ id, supportingAssetId: assetId, tenantId: adminTenantId, cveId: await insertCve(cveId) }]);
+    return id;
+  };
+
+  const techniqueFinding = async (): Promise<string> => {
+    const id = uuidv7();
+    await db.insert(assetEvidence).values([{
+      id, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention',
+    }]);
+    return id;
+  };
+
+  const checkFinding = async (port: number): Promise<string> => {
+    const id = uuidv7();
+    await db.insert(assetEvidence).values([{
+      id, supportingAssetId: assetId, tenantId: adminTenantId,
+      misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: port,
+    }]);
+    return id;
+  };
+
+  /** One history row per cause, a day apart, oldest first: the order the stored fields derive from. */
+  const recordCauses = (evidenceId: string, ...origins: Array<EvidenceHistoryOrigin>) => db.insert(assetEvidenceHistory).values(
+    origins.map((origin, index) => ({
+      id: uuidv7(),
+      tenantId: adminTenantId,
+      assetEvidenceId: evidenceId,
+      state: STATE_OF_ORIGIN[origin],
+      stateChangedAt: daysAgo(origins.length - index),
+      origin,
+      ...(origin === 'user' ? { dismissalType: 'risk_accepted' as const, dismissalReasonCode: 'wont_fix' as const, reason: 'Accepted' } : {}),
+    })),
+  );
+
+  const stored = async (evidenceId: string) => (await db
+    .select({ origin: assetEvidence.currentStateOrigin, reappearances: assetEvidence.reappearanceCount })
+    .from(assetEvidence)
+    .where(eq(assetEvidence.id, evidenceId)))[0];
+
+  const listAsset = (states: Array<FindingListState> | null, search: string | null = null) =>
+    services.withOrigin(adminOrigin).findingScore.listAssetFindings({
+      supportingAssetId: assetId, page: 1, limit: 50, state: null, states, mitreTechniqueExternalId: null, expectationType: null,
+      search, sortBy: 'score', sortDesc: true,
+    });
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    adminTenantId = setup.tenantId;
+    assetId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
+      id: assetId, name: 'srv-pay-gw-01', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
+    });
+  });
+
+  describe('the stored cause and reappearances', () => {
+    it('should count a CVE reported again after it stopped being reported, each time', async () => {
+      const id = await cveFinding('CVE-2024-6387');
+      await recordCauses(id, 'exposed', 'no_longer_reported', 'exposed', 'no_longer_reported', 'exposed');
+
+      expect(await stored(id)).toEqual({ origin: 'exposed', reappearances: 2 });
+    });
+
+    it('should count a check failed again after a run proved it held, never the runs themselves', async () => {
+      const id = await checkFinding(443);
+      await recordCauses(id, 'exposed', 'not_exposed', 'exposed', 'not_exposed');
+
+      expect(await stored(id)).toEqual({ origin: 'not_exposed', reappearances: 1 });
+    });
+
+    it('should not count a finding a person set aside then handed back', async () => {
+      const id = await cveFinding('CVE-2025-32463');
+      await recordCauses(id, 'exposed', 'user', 'reset', 'exposed');
+
+      expect(await stored(id)).toEqual({ origin: 'exposed', reappearances: 0 });
+    });
+
+    it('should forget the cause and the count with the history', async () => {
+      const id = await cveFinding('CVE-2023-38545');
+      await recordCauses(id, 'exposed', 'no_longer_reported', 'exposed');
+      await db.delete(assetEvidenceHistory).where(eq(assetEvidenceHistory.assetEvidenceId, id));
+
+      expect(await stored(id)).toEqual({ origin: null, reappearances: 0 });
+    });
+  });
+
+  describe('the filter and its counts', () => {
+    let applicable: string;
+    let passedCheck: string;
+    let resolvedCve: string;
+    let silentCve: string;
+    let setAside: string;
+
+    beforeEach(async () => {
+      applicable = await cveFinding('CVE-2024-6387');
+      await recordCauses(applicable, 'exposed', 'no_longer_reported', 'exposed');
+      passedCheck = await checkFinding(443);
+      await recordCauses(passedCheck, 'exposed', 'not_exposed');
+      resolvedCve = await cveFinding('CVE-2023-38408');
+      await recordCauses(resolvedCve, 'exposed', 'no_longer_reported');
+      // A source reports a CVE exposed or not at all: its silence is no proof the flaw was tested.
+      silentCve = await cveFinding('CVE-2022-0778');
+      await recordCauses(silentCve, 'exposed', 'not_exposed');
+      setAside = await techniqueFinding();
+      await recordCauses(setAside, 'exposed', 'not_exposed', 'user');
+    });
+
+    it('should read each finding in its list state, a person\'s decision over the source\'s', async () => {
+      const page = await listAsset(null);
+
+      expect(Object.fromEntries(page.items.map((row) => [row.evidenceId, row.listState]))).toEqual({
+        [applicable]: 'applicable',
+        [passedCheck]: 'passed',
+        [resolvedCve]: 'resolved',
+        [silentCve]: 'resolved',
+        [setAside]: 'set_aside',
+      });
+      expect(page.items.find((row) => row.evidenceId === applicable)?.reappearanceCount).toBe(1);
+    });
+
+    it('should list the checked states only, the total adding their counts', async () => {
+      const page = await listAsset(['applicable', 'resolved']);
+
+      expect(page.items.map((row) => row.evidenceId).sort()).toEqual([applicable, resolvedCve, silentCve].sort());
+      expect(page.total).toBe(3);
+      expect(page.stateCounts).toEqual({ applicable: 1, passed: 1, resolved: 2, set_aside: 1 });
+    });
+
+    it('should count each state within the search, whatever states are checked', async () => {
+      const page = await listAsset(['applicable'], 'CVE-202');
+
+      expect(page.total).toBe(1);
+      expect(page.stateCounts).toEqual({ applicable: 1, passed: 0, resolved: 2, set_aside: 0 });
+    });
+
+    it('should count each state within the type and the source on the findings page', async () => {
+      const page = await services.withOrigin(adminOrigin).findingScore.listScoredFindings({
+        page: 1, limit: 50, state: null, states: ['passed'], source: null, type: 'misconfiguration',
+        mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
+      });
+
+      expect(page.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
+      expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
+    });
+  });
+});
