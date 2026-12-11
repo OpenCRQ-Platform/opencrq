@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FindingControlsCard, MisconfigurationControlsCard } from '../../../../../../features/finding-detail';
 import { useTRPC } from '../../../../../../lib';
 
-const ScoredFindingControls = ({ evidenceId, tenantId }: { evidenceId: string, tenantId: string }) => {
+const ScoredFindingControls = ({ evidenceId, tenantId, supportingAssetId }: { evidenceId: string, tenantId: string, supportingAssetId: string }) => {
   const trpc = useTRPC();
   const { data: scored } = useQuery(trpc.findingScore.getFindingScoreBreakdown.queryOptions({ evidenceId }));
 
@@ -19,6 +19,7 @@ const ScoredFindingControls = ({ evidenceId, tenantId }: { evidenceId: string, t
       uncoveredTechniqueExternalIds={scored.columns.uncoveredTechniqueExternalIds}
       categoryId={scored.assetCategoryId}
       tenantId={tenantId}
+      supportingAssetId={supportingAssetId}
     />
   );
 };
@@ -33,7 +34,7 @@ const FindingControlsTab = () => {
   if (finding.misconfigurationCheck !== null && finding.misconfigurationKind !== null) {
     return <MisconfigurationControlsCard evidenceId={evidenceId} tenantId={tenantId} check={finding.misconfigurationCheck} kind={finding.misconfigurationKind} />;
   }
-  return <ScoredFindingControls evidenceId={evidenceId} tenantId={tenantId} />;
+  return <ScoredFindingControls evidenceId={evidenceId} tenantId={tenantId} supportingAssetId={finding.supportingAssetId} />;
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/controls')({

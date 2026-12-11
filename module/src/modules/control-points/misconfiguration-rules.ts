@@ -16,6 +16,7 @@ interface CapabilityRef {
 
 /** A control or layer one kind of misconfiguration counts against, through the rule naming it. */
 export interface MisconfigurationTarget {
+  readonly ruleId: string,
   readonly ruleName: string,
   readonly capability: CapabilityRef,
   /** The control a layer belongs to, null when the target is itself a control. */

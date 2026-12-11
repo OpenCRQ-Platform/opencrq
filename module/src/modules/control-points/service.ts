@@ -435,6 +435,7 @@ export const controlPointsService = defineService(
       }
       const control = capability.parentId === null ? undefined : capabilityById.get(capability.parentId);
       return [{
+        ruleId: rule.id,
         ruleName: rule.name,
         capability: refOf(capability),
         control: control === undefined ? null : refOf(control),

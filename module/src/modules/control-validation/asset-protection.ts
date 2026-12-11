@@ -55,6 +55,8 @@ export interface AssetProtectionInput {
   defects: ReadonlyArray<AssetDefect>,
   /** The connectors reporting each finding above, by their source slug. */
   evidenceSources: ReadonlyMap<string, ReadonlyArray<string>>,
+  /** Controls derived even when nothing would list them, read as untested when nothing speaks for them here. */
+  requiredIds?: ReadonlySet<string>,
 }
 
 export interface AssetCheckResult {
@@ -282,7 +284,8 @@ export const deriveAssetProtection = (
     const checks = checksByCapability.get(capability.id) ?? [];
     const defects = defectsByCapability.get(capability.id) ?? [];
     const readHere = checks.length > 0 || defects.length > 0;
-    if (!standingIds.has(capability.id) && !testedHereTechniques.has(capability.id) && !readHere) {
+    const required = input.requiredIds?.has(capability.id) === true;
+    if (!required && !standingIds.has(capability.id) && !testedHereTechniques.has(capability.id) && !readHere) {
       return [];
     }
     const protectsAssetCategory = input.categoryId === UNCLASSIFIED_ASSET_CATEGORY || protectingIds.has(capability.id);
@@ -301,7 +304,7 @@ export const deriveAssetProtection = (
     }).sort(byReadingThenId);
 
     const tested = standsOn.filter((technique) => isTested(technique.here));
-    const listed = readHere || (protectsAssetCategory ? assetTechniques.length > 0 : tested.length > 0);
+    const listed = required || readHere || (protectsAssetCategory ? assetTechniques.length > 0 : tested.length > 0);
     if (!listed) {
       return [];
     }

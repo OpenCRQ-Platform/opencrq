@@ -1,13 +1,35 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { MisconfigurationControlsCard, MisconfigurationOverview } from './misconfiguration-overview';
 
+interface Column<T> { id: string, cell: (context: { row: { original: T } }) => ReactNode }
+
 vi.mock('../../../components/ui/data-page-layout', () => ({
-  DataPageLayout: (): ReactNode => null,
+  DataPageLayout: <T extends { id: string }>({ data, columns, storageKey, onClickRow }: {
+    data: Array<T>,
+    columns: Array<Column<T>>,
+    storageKey: string,
+    onClickRow?: (row: { original: T }) => void,
+  }) => (storageKey === 'finding-misconfiguration-targets'
+    ? (
+      <div data-testid={storageKey}>
+        {data.map((row) => (
+          <div key={row.id} data-testid="row" onClick={() => onClickRow?.({ original: row })}>
+            {columns.map((column) => <div key={column.id} data-column={column.id}>{column.cell({ row: { original: row } })}</div>)}
+          </div>
+        ))}
+      </div>
+    )
+    : null),
+}));
+
+vi.mock('../../supporting-assets/components/protecting-control-drawer', () => ({
+  ProtectingControlDrawer: ({ control }: { control: { externalId: string } | null }) =>
+    (control === null ? null : <div data-testid="drawer">{control.externalId}</div>),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -15,6 +37,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>();
   return {
     ...actual,
+    useParams: () => ({}),
     Link: ({ to, params, children }: { to: string, params?: Record<string, string>, children: ReactNode }) => (
       <a data-to={to} data-params={JSON.stringify(params ?? {})}>{children}</a>
     ),
@@ -61,6 +84,7 @@ const FINDING = {
 };
 
 const LAYER_TARGET = {
+  ruleId: '00000000-0000-0000-0000-0000000000f1',
   ruleName: 'No hybrid key exchange',
   capability: { id: LAYER_ID, externalId: 'DIT-PQC', name: 'Post-quantum key exchange' },
   control: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' },
@@ -130,22 +154,67 @@ describe('MisconfigurationOverview', () => {
   });
 });
 
+const CONTROL_TARGET = {
+  ruleId: '00000000-0000-0000-0000-0000000000f2', ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
+};
+
+const protectingControl = ({ capabilityId }: { capabilityId: string }) =>
+  ({ capabilityId, externalId: capabilityId === CONTROL_ID ? 'DIT' : 'DIT-PQC' });
+
+const cellOf = (row: HTMLElement, column: string): HTMLElement => {
+  const cell = row.querySelector<HTMLElement>(`[data-column="${column}"]`);
+  if (cell === null) {
+    throw new Error(`no ${column} cell`);
+  }
+  return cell;
+};
+
 describe('MisconfigurationControlsCard', () => {
-  it('should name the control and its layer, the rule and what it does on the asset, each control opening its page', async () => {
+  it('should give each control or layer a row with its id, name, control, rule and what it does on the asset, the measured one first', async () => {
     const { calls } = renderControls({
-      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET, CONTROL_TARGET],
       'crqIndicators.getAssetControlVerdict': 'failed',
     });
 
     expect(await screen.findByText('Fails the layer')).toBeTruthy();
-    expect(JSON.parse(screen.getByText('DIT-PQC Post-quantum key exchange').closest('a')?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: LAYER_ID });
-    expect(JSON.parse(screen.getByText('DIT Data in Transit Encryption').closest('a')?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: CONTROL_ID });
-    expect(screen.getByText('No hybrid key exchange')).toBeTruthy();
+    const [layer, control] = screen.getAllByTestId('row');
+    expect(cellOf(layer, 'externalId').textContent).toBe('DIT-PQC');
+    expect(cellOf(layer, 'name').textContent).toBe('Post-quantum key exchange');
+    expect(cellOf(layer, 'layerOf').textContent).toBe('DIT');
+    expect(cellOf(layer, 'rule').textContent).toBe('No hybrid key exchange');
+    expect(cellOf(control, 'externalId').textContent).toBe('DIT');
+    expect(cellOf(control, 'layerOf').textContent).toBe('-');
+    expect(cellOf(control, 'rule').textContent).toBe('Legacy protocols');
+    expect(within(control).getByText('Lowers its tested efficacy')).toBeTruthy();
+    expect(screen.queryByText('Also counts against')).toBeNull();
     expect(calls).toContainEqual(expect.objectContaining({
       path: 'crqIndicators.getAssetControlVerdict',
       input: { supportingAssetId: FINDING.supportingAssetId, capabilityExternalId: 'DIT-PQC' },
     }));
     expect(screen.getByText('See the measurement rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
+  });
+
+  it('should open the control\'s drawer on the finding\'s asset from a layer\'s row', async () => {
+    const { calls } = renderControls({
+      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
+      'supportingAssets.getProtectingControl': protectingControl,
+    });
+
+    fireEvent.click(await screen.findByTestId('row'));
+
+    expect((await screen.findByTestId('drawer')).textContent).toBe('DIT');
+    expect(calls).toContainEqual(expect.objectContaining({
+      path: 'supportingAssets.getProtectingControl',
+      input: { supportingAssetId: FINDING.supportingAssetId, capabilityId: CONTROL_ID, organizationId: null },
+    }));
+  });
+
+  it('should read no control before a row is clicked', async () => {
+    const { calls } = renderControls({ 'measurementRules.getMisconfigurationTargets': [CONTROL_TARGET] });
+
+    expect(await screen.findByTestId('row')).toBeTruthy();
+    expect(calls.map((call) => call.path)).not.toContain('supportingAssets.getProtectingControl');
+    expect(screen.queryByTestId('drawer')).toBeNull();
   });
 
   it('should say the asset passes the layer when its latest test passed', async () => {
@@ -181,30 +250,18 @@ describe('MisconfigurationControlsCard', () => {
   it('should say a set-aside finding counts for nothing against a control no check measures', async () => {
     const { calls } = renderControls({
       'supportingAssets.getEvidenceDetail': { ...FINDING, currentState: 'dismissed' },
-      'measurementRules.getMisconfigurationTargets': [{
-        ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
-      }],
+      'measurementRules.getMisconfigurationTargets': [CONTROL_TARGET],
     });
 
     expect(await screen.findByText('Counts for nothing while set aside')).toBeTruthy();
     expect(calls.map((call) => call.path)).not.toContain('crqIndicators.getAssetControlVerdict');
   });
 
-  it('should say a check a control does not measure lowers its tested efficacy, with no layer', async () => {
-    renderControls({
-      'measurementRules.getMisconfigurationTargets': [{
-        ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
-      }],
-    });
-
-    expect(await screen.findByText('Lowers its tested efficacy')).toBeTruthy();
-    expect(screen.queryByText('Layer')).toBeNull();
-  });
-
   it('should say nothing counts when no rule attaches the check, and point to the rules', async () => {
     renderControls({ 'measurementRules.getMisconfigurationTargets': [] });
 
     expect(await screen.findByText(/^Nothing: no measurement rule counts this check/)).toBeTruthy();
+    expect(screen.queryAllByTestId('row')).toHaveLength(0);
     expect(screen.getByText('See the measurement rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
   });
 });
