@@ -839,6 +839,9 @@ msgstr "{figure} · {verdict}"
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} a bougé sans changement d'entrée, de modèle ou de parc enregistré entre ces exécutions"
 
+msgid "{findingCount, plural, one {See the finding} other {See the # findings}}"
+msgstr "{findingCount, plural, one {Voir le finding} other {Voir les # findings}}"
+
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
 
@@ -3229,6 +3232,9 @@ msgstr "Actifs retirés"
 msgid "Assets skipped"
 msgstr "Actifs ignorés"
 
+msgid "Assets tested"
+msgstr "Actifs testés"
+
 msgid "Assets tested over 12 months"
 msgstr "Actifs testés sur 12 mois"
 
@@ -3962,6 +3968,9 @@ msgstr "modifiée"
 msgid "Changes by category"
 msgstr "Changements par catégorie"
 
+msgid "Check"
+msgstr "Vérification"
+
 msgid "Check now"
 msgstr "Vérifier maintenant"
 
@@ -4084,6 +4093,9 @@ msgstr "Effacer les filtres"
 
 msgid "Clear search"
 msgstr "Effacer la recherche"
+
+msgid "Clear the control filter"
+msgstr "Retirer le filtre de contrôle"
 
 msgid "Clear the date"
 msgstr "Effacer la date"
@@ -4247,6 +4259,9 @@ msgstr "Conformité"
 
 msgid "COMPLIANCE"
 msgstr "CONFORMITÉ"
+
+msgid "Compliant"
+msgstr "Conformes"
 
 msgid "Comprehensive vulnerability databases with severity, references and affected versions for every published CVE."
 msgstr "Bases de vulnérabilités complètes : sévérité, références et versions affectées pour chaque CVE publiée."
@@ -5171,6 +5186,9 @@ msgstr "Menaces par défaut pour un tenant sans flux de renseignement sur la men
 
 msgid "Defect seen"
 msgstr "Défaut vu"
+
+msgid "Defects"
+msgstr "Défauts"
 
 msgid "Defense sources"
 msgstr "Sources de défenses"
@@ -6267,6 +6285,10 @@ msgctxt "control asset verdict"
 msgid "Failed"
 msgstr "Échoué"
 
+msgctxt "control result"
+msgid "Failed"
+msgstr "Échoué"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Échoué"
@@ -6638,6 +6660,12 @@ msgstr "Corriger les points d'accès en échec de ce tiers ne réduit pas la per
 
 msgid "Fleet"
 msgstr "Parc"
+
+msgid "Fleet detected"
+msgstr "Détecté (parc)"
+
+msgid "Fleet prevented"
+msgstr "Bloqué (parc)"
 
 msgid "Fleet: detected {held}/{total}"
 msgstr "Parc : détecté {held}/{total}"
@@ -7288,9 +7316,6 @@ msgstr "Travaux en cours ({count})"
 
 msgid "In scope"
 msgstr "Dans le périmètre"
-
-msgid "In the fleet"
-msgstr "Dans le parc"
 
 msgid "In-scope controls"
 msgstr "Contrôles dans le périmètre"
@@ -8795,9 +8820,6 @@ msgstr "Jamais synchronisé"
 
 msgid "Never tested"
 msgstr "Jamais testé"
-
-msgid "Never tested ({neverTestedCount})"
-msgstr "Jamais testées ({neverTestedCount})"
 
 msgid "Never tested anywhere"
 msgstr "Jamais testé nulle part"
@@ -10842,6 +10864,10 @@ msgctxt "control asset verdict"
 msgid "Passed"
 msgstr "Réussi"
 
+msgctxt "control result"
+msgid "Passed"
+msgstr "Réussi"
+
 msgctxt "finding state"
 msgid "Passed"
 msgstr "Réussi"
@@ -11983,8 +12009,14 @@ msgstr "Validité d'un résultat (jours)"
 msgid "Results for “{search}”"
 msgstr "Résultats pour « {search} »"
 
+msgid "Results on {controlFilter}"
+msgstr "Résultats sur {controlFilter}"
+
 msgid "Results on {technique}"
 msgstr "Résultats sur {technique}"
+
+msgid "Results on this asset"
+msgstr "Résultats sur cet actif"
 
 msgid "Resync"
 msgstr "Resynchroniser"
@@ -13256,6 +13288,9 @@ msgstr "Simulé {ago}"
 msgid "Simulated ALE"
 msgstr "ALE simulée"
 
+msgid "Simulated attacks"
+msgstr "Attaques simulées"
+
 msgid "Simulated profile"
 msgstr "Profil simulé"
 
@@ -14054,9 +14089,6 @@ msgstr "Testé il y a plus de 12 mois"
 
 msgid "Tested share"
 msgstr "Part du parc testée"
-
-msgid "Tested techniques ({testedCount})"
-msgstr "Techniques testées ({testedCount})"
 
 msgid "Tested within 12 months"
 msgstr "Testé au cours des 12 derniers mois"
@@ -15942,6 +15974,10 @@ msgid "Untested"
 msgstr "Non testés"
 
 msgctxt "control asset verdict"
+msgid "Untested"
+msgstr "Non testé"
+
+msgctxt "control result"
 msgid "Untested"
 msgstr "Non testé"
 

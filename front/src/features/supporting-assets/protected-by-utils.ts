@@ -1,5 +1,5 @@
 import { COVERAGE_BUCKETS, STRENGTH_RUNGS } from '@app/module/client';
-import type { CoverageBucket, StrengthRung } from '@app/module/client';
+import type { ControlResult, CoverageBucket, StrengthRung } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { computeSoloEffectiveness } from '../controls/capability/utils/capability-effectiveness';
@@ -47,9 +47,6 @@ export const isTestedScope = (scope: Verdicts): boolean => scope.prevention !== 
 
 export const tallyLetThrough = (tally: Tally): boolean => tally.held < tally.total;
 
-export const hasLetThrough = (scope: Verdicts): boolean =>
-  [scope.prevention, scope.detection].some((tally) => tally !== null && tallyLetThrough(tally));
-
 export const testedTechniqueIds = (control: ProtectingControl): Array<string> =>
   control.standsOn.filter((technique) => isTestedScope(technique.here)).map((technique) => technique.externalId);
 
@@ -71,13 +68,24 @@ export const fleetTotal = (control: ProtectingControl): { verdicts: Verdicts, te
   };
 };
 
-export const splitByTesting = (control: ProtectingControl): {
-  tested: Array<ProtectingTechnique>,
-  neverTested: Array<ProtectingTechnique>,
-} => {
-  const wasTested = (technique: ProtectingTechnique): boolean => isTestedScope(technique.here) || isTestedScope(technique.fleet);
-  return {
-    tested: control.standsOn.filter(wasTested),
-    neverTested: control.standsOn.filter((technique) => !wasTested(technique)),
-  };
+export type ResultLine = ProtectingControl['results'][number];
+
+export interface ProtectedByFilter {
+  result?: ControlResult,
+  /** A connector's source slug. */
+  source?: string,
+}
+
+export const matchesProtectedByFilter = (control: ProtectingControl, { result, source }: ProtectedByFilter): boolean =>
+  (result === undefined || control.result === result) && (source === undefined || control.sources.includes(source));
+
+export const resultCounts = (controls: ReadonlyArray<ProtectingControl>): Record<ControlResult, number> => {
+  const countOf = (result: ControlResult): number => controls.filter((control) => control.result === result).length;
+  return { failed: countOf('failed'), passed: countOf('passed'), untested: countOf('untested') };
 };
+
+/** Each connector a control's results come from, with how many controls it speaks for, most first. */
+export const sourceCounts = (controls: ReadonlyArray<ProtectingControl>): Array<{ source: string, count: number }> =>
+  [...Map.groupBy(controls.flatMap((control) => control.sources), (source) => source)]
+    .map(([source, found]) => ({ source, count: found.length }))
+    .toSorted((a, b) => b.count - a.count || a.source.localeCompare(b.source));

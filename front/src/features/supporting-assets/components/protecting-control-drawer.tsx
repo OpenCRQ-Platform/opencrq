@@ -1,15 +1,31 @@
-import { Icon, Paper, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Button, Icon, Paper, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { FINDING_LIST_STATES } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import type { FunctionComponent, ReactNode } from 'react';
-import type { ProtectingControl, ProtectingTechnique, Verdicts } from '../protected-by-utils';
-import { ControlIdPill, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { ProtectingControl, ProtectingTechnique, ResultLine, Verdicts } from '../protected-by-utils';
+import { ControlIdPill, CutText, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { ProofMeter } from '../../controls/capability/ui/proof-meter';
 import { MonoChip } from '../../finding-detail/ui/mono-chip';
-import { cn, EMPTY_VALUE, formatDate } from '../../../utils';
-import { fleetTotal, isTestedScope, splitByTesting, tallyLetThrough, testedTechniqueIds } from '../protected-by-utils';
-import { CoverageCell, EffectivenessCell, StrengthCell, VerdictChip, verdictReadings } from './protecting-control-cells';
+import { configurationCheckName } from '../../finding-detail/misconfiguration-vocabulary';
+import { cn, formatDate, formatFindingListStates } from '../../../utils';
+import { fleetTotal, isTestedScope, tallyLetThrough, testedTechniqueIds } from '../protected-by-utils';
+import {
+  controlResultLabel,
+  CountCell,
+  CoverageCell,
+  DateCell,
+  EffectivenessCell,
+  ResultCell,
+  SourcesCell,
+  StrengthCell,
+  TallyCell,
+  VerdictChip,
+  verdictReadings,
+} from './protecting-control-cells';
 
 const BORDER = 'border-[color:var(--border-elevation-subtle-soft)]';
 
@@ -90,140 +106,154 @@ const ProofTiles: FunctionComponent<{ control: ProtectingControl }> = ({ control
   );
 };
 
-const TechniqueName: FunctionComponent<{ technique: ProtectingTechnique }> = ({ technique }) => (
-  <span className="flex min-w-0 items-center gap-2">
-    <MonoChip>{technique.externalId}</MonoChip>
-    <span className="font-content-base text-content-base">{technique.name ?? technique.externalId}</span>
-  </span>
-);
-
-const ReadingCell: FunctionComponent<{ verdicts: Verdicts, caption: string | null }> = ({ verdicts, caption }) => {
-  if (!isTestedScope(verdicts)) {
-    return <span className="text-default-secondary">{EMPTY_VALUE}</span>;
-  }
-  return (
-    <span className="flex flex-col items-start gap-1">
-      <span className="flex flex-wrap gap-1">
-        {verdictReadings(verdicts).map((reading) => <VerdictChip key={reading.key} reading={reading} />)}
-      </span>
-      {caption !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{caption}</Text>}
-    </span>
-  );
-};
-
-const TestedTechniques: FunctionComponent<{ techniques: Array<ProtectingTechnique> }> = ({ techniques }) => {
-  const testedCount = techniques.length;
-  return (
-    <table className={cn('w-full border-collapse border-b', BORDER)}>
-      <thead>
-        <tr className="text-left">
-          <th className="h-8 pr-4 font-normal"><Caption><Trans>Tested techniques ({testedCount})</Trans></Caption></th>
-          <th className="w-[140px] pr-4 font-normal"><Caption><Trans>On this asset</Trans></Caption></th>
-          <th className="w-[140px] font-normal"><Caption><Trans>In the fleet</Trans></Caption></th>
-        </tr>
-      </thead>
-      <tbody>
-        {techniques.map((technique) => {
-          const hereRunAt = technique.here.lastRunAt;
-          const fleetAssetCount = technique.fleet.assetCount;
-          return (
-            <tr key={technique.mitreTechniqueId} className={cn('border-t', BORDER)}>
-              <td className="py-2 pr-4"><TechniqueName technique={technique} /></td>
-              <td className="py-2 pr-4">
-                <ReadingCell verdicts={technique.here} caption={hereRunAt === null ? null : formatDate(hereRunAt)} />
-              </td>
-              <td className="py-2">
-                <ReadingCell
-                  verdicts={technique.fleet}
-                  caption={plural(fleetAssetCount, { one: 'on # asset', other: 'on # assets' })}
-                />
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-};
-
-const NeverTestedTechniques: FunctionComponent<{ techniques: Array<ProtectingTechnique> }> = ({ techniques }) => {
-  const neverTestedCount = techniques.length;
-  return (
-    <div className="flex flex-col gap-2.5">
-      <Caption><Trans>Never tested ({neverTestedCount})</Trans></Caption>
-      <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-6 gap-y-2.5">
-        {techniques.map((technique) => (
-          <li key={technique.mitreTechniqueId} className="flex min-w-0 items-center gap-2 text-default-secondary">
-            <MonoChip>{technique.externalId}</MonoChip>
-            <span className="font-content-compact text-content-compact">{technique.name ?? technique.externalId}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-};
-
-const CoveredTechniques: FunctionComponent<{ techniques: Array<ProtectingTechnique> }> = ({ techniques }) => {
-  const techniqueCount = techniques.length;
-  return (
-    <div className="flex flex-col">
-      <span className="flex h-8 items-center"><Caption><Trans>Techniques ({techniqueCount})</Trans></Caption></span>
-      <ul className={cn('flex flex-col border-y', BORDER)}>
-        {techniques.map((technique) => (
-          <li key={technique.mitreTechniqueId} className={cn('flex min-h-11 items-center border-t', BORDER)}>
-            <TechniqueName technique={technique} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-};
-
-const OpenAevResults: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
+const Section: FunctionComponent<{ title: ReactNode, children: ReactNode }> = ({ title, children }) => (
   <section className={cn('flex flex-col gap-4 rounded-[var(--radius-sm)] border p-[16px_20px_20px]', BORDER)}>
-    <h3 className="flex items-center gap-2.5">
-      <img src="/img/icon-openaev.png" alt="" className="size-5" />
-      <Text as="span" variant="title-xs"><Trans>OpenAEV results</Trans></Text>
-      <TooltipHintProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label={t`About the OpenAEV results`}
-              className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-[var(--radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
-            >
-              <Icon name="info" size={16} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-75">
-            <Trans>
-              Attacks OpenAEV simulated on the techniques this control covers, read from the security platforms that implement it.
-              “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope.
-            </Trans>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipHintProvider>
-    </h3>
+    {title}
     {children}
   </section>
+);
+
+const resultLineName = (line: ResultLine): string =>
+  (line.misconfigurationKind === null ? t`Simulated attacks` : configurationCheckName(line.misconfigurationKind));
+
+type ResultRow = ResultLine & { id: string };
+
+const resultColumns = (): Array<ColumnDefWithOptionsHeader<ResultRow, unknown>> => [
+  { id: 'source', header: t`Source`, size: 80, cell: ({ row }): ReactElement => <SourcesCell sources={row.original.sources} /> },
+  { id: 'check', header: t`Check`, size: 260, cell: ({ row }): ReactElement => <CutText value={resultLineName(row.original)} /> },
+  {
+    id: 'result',
+    header: t`Result`,
+    size: 110,
+    cell: ({ row }): ReactElement => <ResultCell result={row.original.failing > 0 ? 'failed' : 'passed'} />,
+  },
+  { id: 'failing', header: t`Failing`, size: 90, cell: ({ row }): ReactElement => <CountCell count={row.original.failing} warns /> },
+  { id: 'passed', header: t`Passed`, size: 90, cell: ({ row }): ReactElement => <CountCell count={row.original.passed} warns={false} /> },
+  { id: 'lastResultAt', header: t`Last result`, size: 130, cell: ({ row }): ReactElement => <DateCell at={row.original.lastResultAt} /> },
+];
+
+const ResultsOnAsset: FunctionComponent<{ control: ProtectingControl, supportingAssetId: string }> = ({ control, supportingAssetId }) => {
+  const findingCount = control.findingCount;
+  return (
+    <Section
+      title={(
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Text as="h3" variant="title-xs"><Trans>Results on this asset</Trans></Text>
+            {control.result !== 'untested' && <ResultCell result={control.result} />}
+          </div>
+          {findingCount > 0 && (
+            <Button asChild priority="secondary" size="sm">
+              <Link
+                from="/$tenantId/{-$organizationId}"
+                to="assets/$supportingAssetId/findings"
+                params={{ supportingAssetId }}
+                search={{ state: formatFindingListStates(FINDING_LIST_STATES), control: control.externalId }}
+              >
+                {plural(findingCount, { one: 'See the finding', other: 'See the # findings' })}
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
+    >
+      {control.results.length === 0 ? (
+        <span className="text-default-secondary">{controlResultLabel('untested')}</span>
+      ) : (
+        <DataPageLayout
+          data={control.results.map((line) => ({ ...line, id: `${line.type}:${line.misconfigurationKind ?? ''}` }))}
+          columns={resultColumns()}
+          storageKey="protecting-control-results"
+          enableSorting={false}
+          hideToolbar
+          fixedColumnWidths
+        />
+      )}
+    </Section>
+  );
+};
+
+type TechniqueRow = ProtectingTechnique & { id: string };
+
+const techniqueColumns = (): Array<ColumnDefWithOptionsHeader<TechniqueRow, unknown>> => [
+  { id: 'externalId', header: t`ID`, size: 108, cell: ({ row }): ReactElement => <MonoChip>{row.original.externalId}</MonoChip> },
+  {
+    id: 'name',
+    header: t`Technique`,
+    size: 172,
+    cell: ({ row }): ReactElement => <CutText value={row.original.name ?? row.original.externalId} />,
+  },
+  { id: 'prevented', header: t`Prevented`, size: 84, cell: ({ row }): ReactElement => <TallyCell tally={row.original.here.prevention} /> },
+  { id: 'detected', header: t`Detected`, size: 84, cell: ({ row }): ReactElement => <TallyCell tally={row.original.here.detection} /> },
+  { id: 'lastRunAt', header: t`Last run`, size: 104, cell: ({ row }): ReactElement => <DateCell at={row.original.here.lastRunAt} /> },
+  { id: 'fleetPrevented', header: t`Fleet prevented`, size: 104, cell: ({ row }): ReactElement => <TallyCell tally={row.original.fleet.prevention} /> },
+  { id: 'fleetDetected', header: t`Fleet detected`, size: 104, cell: ({ row }): ReactElement => <TallyCell tally={row.original.fleet.detection} /> },
+  {
+    id: 'assetCount',
+    header: t`Assets tested`,
+    size: 96,
+    cell: ({ row }): ReactElement => <CountCell count={isTestedScope(row.original.fleet) ? row.original.fleet.assetCount : null} warns={false} />,
+  },
+];
+
+const Techniques: FunctionComponent<{ techniques: Array<ProtectingTechnique> }> = ({ techniques }) => {
+  const techniqueCount = techniques.length;
+  return (
+    <div className="flex flex-col gap-2">
+      <Caption><Trans>Techniques ({techniqueCount})</Trans></Caption>
+      <DataPageLayout
+        data={techniques.map((technique) => ({ ...technique, id: technique.mitreTechniqueId }))}
+        columns={techniqueColumns()}
+        storageKey="protecting-control-techniques"
+        enableSorting={false}
+        hideToolbar
+        fixedColumnWidths
+      />
+    </div>
+  );
+};
+
+const OpenAevResultsTitle: FunctionComponent = () => (
+  <h3 className="flex items-center gap-2.5">
+    <img src="/img/icon-openaev.png" alt="" className="size-5" />
+    <Text as="span" variant="title-xs"><Trans>OpenAEV results</Trans></Text>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={t`About the OpenAEV results`}
+          className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-[var(--radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
+        >
+          <Icon name="info" size={16} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-75">
+        <Trans>
+          Attacks OpenAEV simulated on the techniques this control covers, read from the security platforms that implement it.
+          “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope.
+        </Trans>
+      </TooltipContent>
+    </Tooltip>
+  </h3>
 );
 
 interface ProtectingControlDrawerProps {
   control: ProtectingControl | null,
   tenantId: string,
+  supportingAssetId: string,
   scopeSelected: boolean,
   onClose: () => void,
 }
 
-export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerProps> = ({ control, tenantId, scopeSelected, onClose }) => {
+export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerProps> = ({ control, tenantId, supportingAssetId, scopeSelected, onClose }) => {
   if (control === null) {
     return null;
   }
-  const { tested, neverTested } = splitByTesting(control);
   return (
     <DisplayDrawer
       open
       onClose={onClose}
+      size="lg"
       badge={<ControlIdPill externalId={control.externalId} />}
       // The first focusable element is the info icon of the OpenAEV results, whose tooltip would open on every opening.
       onOpenAutoFocus={(event) => {
@@ -234,30 +264,25 @@ export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerP
       }}
       title={control.name}
     >
-      <div className="flex flex-col gap-6">
-        <Link
-          to="/$tenantId/{-$organizationId}/controls/$controlId/overview"
-          params={{ tenantId, controlId: control.capabilityId }}
-          className="w-fit text-filigran-brand-primary underline-offset-4 hover:underline"
-        >
-          <Trans>Open the control</Trans>
-        </Link>
-        <PostureTiles control={control} scopeSelected={scopeSelected} />
-        {control.testable ? (
-          <OpenAevResults>
-            <ProofTiles control={control} />
-            {tested.length > 0 && <TestedTechniques techniques={tested} />}
-            {neverTested.length > 0 && <NeverTestedTechniques techniques={neverTested} />}
-          </OpenAevResults>
-        ) : (
-          <>
-            <OpenAevResults>
-              <span className="text-default-secondary"><Trans>Not testable by OpenAEV</Trans></span>
-            </OpenAevResults>
-            <CoveredTechniques techniques={control.standsOn} />
-          </>
-        )}
-      </div>
+      <TooltipHintProvider>
+        <div className="flex flex-col gap-6">
+          <Link
+            to="/$tenantId/{-$organizationId}/controls/$controlId/overview"
+            params={{ tenantId, controlId: control.capabilityId }}
+            className="w-fit text-filigran-brand-primary underline-offset-4 hover:underline"
+          >
+            <Trans>Open the control</Trans>
+          </Link>
+          <PostureTiles control={control} scopeSelected={scopeSelected} />
+          <ResultsOnAsset control={control} supportingAssetId={supportingAssetId} />
+          <Section title={<OpenAevResultsTitle />}>
+            {control.testable
+              ? <ProofTiles control={control} />
+              : <span className="text-default-secondary"><Trans>Not testable by OpenAEV</Trans></span>}
+            {control.standsOn.length > 0 && <Techniques techniques={control.standsOn} />}
+          </Section>
+        </div>
+      </TooltipHintProvider>
     </DisplayDrawer>
   );
 };

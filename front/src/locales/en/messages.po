@@ -839,6 +839,9 @@ msgstr "{figure} · {verdict}"
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} moved with no input, model or estate change recorded between these runs"
 
+msgid "{findingCount, plural, one {See the finding} other {See the # findings}}"
+msgstr "{findingCount, plural, one {See the finding} other {See the # findings}}"
+
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
 
@@ -3229,6 +3232,9 @@ msgstr "Assets removed"
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
+msgid "Assets tested"
+msgstr "Assets tested"
+
 msgid "Assets tested over 12 months"
 msgstr "Assets tested over 12 months"
 
@@ -3962,6 +3968,9 @@ msgstr "changed"
 msgid "Changes by category"
 msgstr "Changes by category"
 
+msgid "Check"
+msgstr "Check"
+
 msgid "Check now"
 msgstr "Check now"
 
@@ -4084,6 +4093,9 @@ msgstr "Clear filters"
 
 msgid "Clear search"
 msgstr "Clear search"
+
+msgid "Clear the control filter"
+msgstr "Clear the control filter"
 
 msgid "Clear the date"
 msgstr "Clear the date"
@@ -4247,6 +4259,9 @@ msgstr "Compliance"
 
 msgid "COMPLIANCE"
 msgstr "COMPLIANCE"
+
+msgid "Compliant"
+msgstr "Compliant"
 
 msgid "Comprehensive vulnerability databases with severity, references and affected versions for every published CVE."
 msgstr "Comprehensive vulnerability databases with severity, references and affected versions for every published CVE."
@@ -5171,6 +5186,9 @@ msgstr "Default threats for a tenant without a threat feed of its own: threat gr
 
 msgid "Defect seen"
 msgstr "Defect seen"
+
+msgid "Defects"
+msgstr "Defects"
 
 msgid "Defense sources"
 msgstr "Defense sources"
@@ -6267,6 +6285,10 @@ msgctxt "control asset verdict"
 msgid "Failed"
 msgstr "Failed"
 
+msgctxt "control result"
+msgid "Failed"
+msgstr "Failed"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Failed"
@@ -6638,6 +6660,12 @@ msgstr "Fixing this third party's failing endpoints does not lower the simulated
 
 msgid "Fleet"
 msgstr "Fleet"
+
+msgid "Fleet detected"
+msgstr "Fleet detected"
+
+msgid "Fleet prevented"
+msgstr "Fleet prevented"
 
 msgid "Fleet: detected {held}/{total}"
 msgstr "Fleet: detected {held}/{total}"
@@ -7288,9 +7316,6 @@ msgstr "In progress works ({count})"
 
 msgid "In scope"
 msgstr "In scope"
-
-msgid "In the fleet"
-msgstr "In the fleet"
 
 msgid "In-scope controls"
 msgstr "In-scope controls"
@@ -8795,9 +8820,6 @@ msgstr "Never synced"
 
 msgid "Never tested"
 msgstr "Never tested"
-
-msgid "Never tested ({neverTestedCount})"
-msgstr "Never tested ({neverTestedCount})"
 
 msgid "Never tested anywhere"
 msgstr "Never tested anywhere"
@@ -10842,6 +10864,10 @@ msgctxt "control asset verdict"
 msgid "Passed"
 msgstr "Passed"
 
+msgctxt "control result"
+msgid "Passed"
+msgstr "Passed"
+
 msgctxt "finding state"
 msgid "Passed"
 msgstr "Passed"
@@ -11983,8 +12009,14 @@ msgstr "Result stays valid for (days)"
 msgid "Results for “{search}”"
 msgstr "Results for “{search}”"
 
+msgid "Results on {controlFilter}"
+msgstr "Results on {controlFilter}"
+
 msgid "Results on {technique}"
 msgstr "Results on {technique}"
+
+msgid "Results on this asset"
+msgstr "Results on this asset"
 
 msgid "Resync"
 msgstr "Resync"
@@ -13256,6 +13288,9 @@ msgstr "Simulated {ago}"
 msgid "Simulated ALE"
 msgstr "Simulated ALE"
 
+msgid "Simulated attacks"
+msgstr "Simulated attacks"
+
 msgid "Simulated profile"
 msgstr "Simulated profile"
 
@@ -14054,9 +14089,6 @@ msgstr "Tested over 12 months ago"
 
 msgid "Tested share"
 msgstr "Tested share"
-
-msgid "Tested techniques ({testedCount})"
-msgstr "Tested techniques ({testedCount})"
 
 msgid "Tested within 12 months"
 msgstr "Tested within 12 months"
@@ -15942,6 +15974,10 @@ msgid "Untested"
 msgstr "Untested"
 
 msgctxt "control asset verdict"
+msgid "Untested"
+msgstr "Untested"
+
+msgctxt "control result"
 msgid "Untested"
 msgstr "Untested"
 
