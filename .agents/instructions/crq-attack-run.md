@@ -932,12 +932,9 @@ target. A third party's endpoints are not the tenant's to fix: each third party 
 carrying the data gets its own lever, "ask the third party", the same move on its endpoints alone
 (`failedByThirdParty` of the counts, `countMeasuredCarriers`). Both are priced with the control's
 levers and stored in `crq_failing_fix_what_if_results` with the failing count they fixed, the
-third party's id on a third party's row and null on the tenant's. A misconfiguration finding of the check
-shows its asset's share of the lever its owner holds, the lever divided by that count, per harvest
-scenario whose data the asset carries (`crqIndicators.getFixAssetGains`). The share is blind to which
-asset carries the most sensitive data: it ranks fixes, it is not an evaluation of one asset. An asset
-whose latest counted verdict passed has no share (`asset-passes`, `fixAssetShare`): the verdict is the
-key-exchange fact the lever moves, so its other misconfigurations change nothing of it.
+third party's id on a third party's row and null on the tenant's. No finding is priced a share of
+a lever: a check's finding states its result, and the unique finding of a kind lists the scenarios
+whose data its assets carry with their loss (`crqIndicators.getMisconfigurationFixLevers`).
 
 **A measured control above `L0` and below its top rung has a fifth lever, the top rung**: the control
 at `L3`, its coverage and verdicts held, through `targetStateAt`; for the post-quantum layer, to

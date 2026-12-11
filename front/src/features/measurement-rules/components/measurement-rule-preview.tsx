@@ -10,7 +10,7 @@ import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
 import { openaevLink } from '../../../utils';
 import { isReadableRegex } from '../../asset-dependencies/dependency-rules-utils';
-import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { hasScenarioCondition, toScenarioConditions } from '../measurement-rules-utils';
 
 const PREVIEW_DEBOUNCE_MS = 400;
@@ -120,7 +120,7 @@ const MisconfigurationRulePreview: FunctionComponent<{ check: MisconfigurationCh
                   <AssetName name={finding.assetName} derivedName={finding.assetDerivedName} />
                 </Text>
                 <Text as="span" variant="content-compact" className="shrink-0">
-                  {misconfigurationLabel(kind, finding.port)}
+                  {misconfigurationDefectLabel(kind, finding.port)}
                 </Text>
               </li>
             ))}

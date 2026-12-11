@@ -1,5 +1,5 @@
 import type { EventOrigin, IntegrationSource, MisconfigurationKind } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, cve, findingScores, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, findingScores, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -73,6 +73,13 @@ describe('Misconfigurations as unique findings', () => {
       id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date(),
     }]);
     return id;
+  };
+
+  /** One run's verdict on a finding, as the sync logs it. */
+  const run = async (assetEvidenceId: string, isExposed: boolean, observedAt: Date): Promise<void> => {
+    await db.insert(assetEvidenceVerdicts).values([{
+      id: uuidv7(), tenantId, assetEvidenceId, connectorId: openaevConnectorId, sourceFindingId: `finding-${assetEvidenceId}`, isExposed, observedAt, recordedAt: observedAt,
+    }]);
   };
 
   const recompute = () => scoped().findingScore.recomputeFindingScores();
@@ -188,6 +195,7 @@ describe('Misconfigurations as unique findings', () => {
         check: 'tls-pqc',
         kind: 'no_hybrid_key_exchange',
         affectedAssetCount: 3,
+        passedAssetCount: 0,
         thirdPartyAssetCount: 1,
         ports: [22, 443, 8443],
         sources: ['openaev'],
@@ -196,21 +204,66 @@ describe('Misconfigurations as unique findings', () => {
       expect(finding.latestEvidenceId).not.toBeNull();
     });
 
-    it('should list the affected assets in the state asked, each with the third party whose fix it is', async () => {
+    it('should list each asset once, in the state asked, with the third party operating it', async () => {
       const applicable = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: 'applicable', operatedBy: 'all', page: 1, limit: 50 });
-      expect(applicable.total).toBe(4);
-      expect(applicable.items.map((row) => [row.port, row.thirdParty?.name ?? null])).toEqual([
-        [443, null],
-        [8443, null],
-        [8443, 'Partner Analytics'],
-        [22, null],
+      expect(applicable.total).toBe(3);
+      expect(applicable.items.map((row) => [row.supportingAssetId, row.thirdParty?.name ?? null])).toEqual([
+        [assetIds[0], null],
+        [assetIds[2], 'Partner Analytics'],
+        [assetIds[1], null],
       ]);
 
       const dismissed = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: 'dismissed', operatedBy: 'all', page: 1, limit: 50 });
-      expect(dismissed.items.map((row) => row.evidenceId)).toEqual([dismissedId]);
+      expect(dismissed.items.map((row) => [row.evidenceId, row.passed])).toEqual([[dismissedId, false]]);
     });
 
-    it('should name the first third party by name when several operate the asset, as its share of the gain is priced', async () => {
+    it('should read an asset in the state of its worst port, and count it passed only when every port passed', async () => {
+      const passedPort = await misconfiguration(assetIds[0], 'no_hybrid_key_exchange', { port: 9443, state: 'dismissed', createdAt: daysAgo(3) });
+      await run(passedPort, false, daysAgo(1));
+      await run(dismissedId, false, daysAgo(1));
+
+      const all = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'all', page: 1, limit: 50 });
+      expect(all.total).toBe(4);
+      const gateway = all.items.find((row) => row.supportingAssetId === assetIds[0]);
+      expect(gateway).toMatchObject({ currentState: 'applicable', passed: false });
+      expect(gateway?.evidenceId).not.toBe(passedPort);
+      expect(all.items.find((row) => row.supportingAssetId === assetIds[3])).toMatchObject({ evidenceId: dismissedId, currentState: 'dismissed', passed: true });
+
+      expect(await scoped().findingScore.getUniqueMisconfigurationFinding(ref)).toMatchObject({ affectedAssetCount: 3, passedAssetCount: 1 });
+    });
+
+    it('should count the assets tested each month, failed when one run of the month reported the defect', async () => {
+      const [gateway443, gateway8443] = (await db.select({ id: assetEvidence.id, port: assetEvidence.misconfigurationPort }).from(assetEvidence)
+        .where(and(eq(assetEvidence.supportingAssetId, assetIds[0]), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'))))
+        .sort((a, b) => (a.port ?? 0) - (b.port ?? 0))
+        .map((row) => row.id);
+      const thisMonth = new Date();
+      const lastMonth = new Date(Date.UTC(thisMonth.getUTCFullYear(), thisMonth.getUTCMonth() - 1, 15));
+      await run(gateway443, false, thisMonth);
+      await run(gateway8443, true, thisMonth);
+      await run(dismissedId, false, thisMonth);
+      await run(gateway443, false, lastMonth);
+      await run(dismissedId, false, new Date(Date.UTC(thisMonth.getUTCFullYear() - 2, 0, 15)));
+
+      const months = await scoped().findingScore.getUniqueMisconfigurationMonthlyTests({ ...ref, timeZone: 'UTC' });
+
+      expect(months).toEqual([
+        { month: lastMonth.toISOString().slice(0, 7), failed: 0, passed: 1 },
+        { month: thisMonth.toISOString().slice(0, 7), failed: 1, passed: 1 },
+      ]);
+    });
+
+    it('should list a finding\'s runs newest first, with the connector that sent each', async () => {
+      await run(dismissedId, true, daysAgo(20));
+      await run(dismissedId, false, daysAgo(10));
+
+      const runs = await scoped().supportingAssets.listEvidenceRuns({ evidenceId: dismissedId, limit: 10 });
+
+      expect(runs.map((row) => [row.isExposed, row.source])).toEqual([[false, 'openaev'], [true, 'openaev']]);
+      expect(await scoped().supportingAssets.listEvidenceRuns({ evidenceId: dismissedId, limit: 1 })).toHaveLength(1);
+    });
+
+    it('should name the first third party by name when several operate the asset', async () => {
       const otherId = uuidv7();
       await scoped().thirdParties.createThirdParty({ id: otherId, name: 'Alpha Hosting', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
       await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId: otherId, supportingAssetId: assetIds[2] });
@@ -224,7 +277,7 @@ describe('Misconfigurations as unique findings', () => {
       expect(operated.items.map((row) => row.supportingAssetId)).toEqual([assetIds[2]]);
 
       const own = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'tenant', page: 1, limit: 50 });
-      expect(own.total).toBe(4);
+      expect(own.total).toBe(3);
       expect(own.items.every((row) => row.thirdParty === null)).toBe(true);
     });
 

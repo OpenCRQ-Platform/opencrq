@@ -11,7 +11,7 @@ import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../../components/ui/empty-value';
 import { useTRPC } from '../../../../lib';
 import { assetNameText, checkVerdictTestLink, formatDateMinute, openaevLink } from '../../../../utils';
-import { misconfigurationLabel } from '../../../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationDefectLabel } from '../../../finding-detail/misconfiguration-vocabulary';
 import { ExternalLink, MisconfigurationCount } from '../../../supporting-assets/components/check-verdict-source';
 import { CHECK_VERDICT_SEVERITY, checkVerdictLabel, RunResult } from '../ui/run-result';
 import { useOpenaevConnector } from '../hooks/use-capability-validation';
@@ -74,7 +74,7 @@ const LastRunAssetsTable: FunctionComponent<{ assets: ControlPointRuns['lastRunA
       header: t`Misconfigurations`,
       size: 140,
       cell: ({ row }): ReactElement => (
-        <MisconfigurationCount labels={row.original.misconfigurationKinds?.map((kind) => misconfigurationLabel(kind, null)) ?? null} />
+        <MisconfigurationCount labels={row.original.misconfigurationKinds?.map((kind) => misconfigurationDefectLabel(kind, null)) ?? null} />
       ),
     },
     {

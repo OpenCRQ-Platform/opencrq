@@ -17,7 +17,7 @@ import { SegmentedCounts } from '../../../../components/ui/segmented-counts';
 import { useUrlListFilters } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
 import { assetNameText, checkVerdictTestLink, EMPTY_VALUE, formatDate, openaevLink } from '../../../../utils';
-import { misconfigurationLabel } from '../../../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationDefectLabel } from '../../../finding-detail/misconfiguration-vocabulary';
 import { checkVerdictTestedByLabel, ExternalLink, MisconfigurationCount } from '../../../supporting-assets/components/check-verdict-source';
 import { controlAssetsListSearchSchema } from '../control-assets-list-search';
 import { useOpenaevConnector } from '../hooks/use-capability-validation';
@@ -152,7 +152,7 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
       header: t`Misconfigurations`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <MisconfigurationCount labels={row.original.misconfigurations.map(({ kind, port }) => misconfigurationLabel(kind, port))} />
+        <MisconfigurationCount labels={row.original.misconfigurations.map(({ kind, port }) => misconfigurationDefectLabel(kind, port))} />
       ),
     },
     {

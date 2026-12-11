@@ -226,6 +226,18 @@ export const TLS_PQC_CHECK_KINDS = [
 ] as const satisfies ReadonlyArray<MisconfigurationDefectKind>;
 export type TlsPqcCheckKind = (typeof TLS_PQC_CHECK_KINDS)[number];
 
+/** A check's name, an identifier never translated: it says what passes, where its kind names the defect. */
+export const TLS_PQC_CHECK_NAMES: Readonly<Record<TlsPqcCheckKind, string>> = {
+  no_hybrid_key_exchange: 'Hybrid key exchange',
+  legacy_protocol: 'Legacy protocols refused',
+  no_tls13: 'TLS 1.3 supported',
+  ca_on_p256: 'CA off P-256',
+  key_below_transition_floor: 'Key above transition floor',
+  weak_certificate: 'Certificate not weak',
+};
+
+export const isTlsPqcCheckKind = (kind: string): kind is TlsPqcCheckKind => (TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).includes(kind);
+
 /**
  * A line of a check the connector does not recognise, kept as a finding holding its text. It names no
  * defect, so no rule may count it and it never reaches the engine.

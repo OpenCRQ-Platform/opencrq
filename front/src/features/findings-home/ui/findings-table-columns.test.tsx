@@ -45,17 +45,18 @@ const renderNameCell = (row: FindingTableRow) => {
 };
 
 describe('findingsTableColumns finding cell', () => {
-  it('should word a misconfiguration a rule counts by its kind and port, with no mention', () => {
+  it('should name a check a rule counts by its untranslated identifier and port, with no mention', () => {
     renderNameCell(MISCONFIGURATION_ROW);
 
-    expect(screen.getByText('Weak certificate (port 443)')).toBeTruthy();
+    expect(screen.getByText('Certificate not weak (port 443)')).toBeTruthy();
     expect(screen.queryByText('No effect on the engine')).toBeNull();
+    expect(screen.queryByText('tls-pqc')).toBeNull();
   });
 
   it('should say a misconfiguration no rule counts has no effect on the engine', () => {
     renderNameCell({ ...MISCONFIGURATION_ROW, misconfiguration: { ...MISCONFIGURATION_ROW.misconfiguration!, counted: false } });
 
-    expect(screen.getByText('Weak certificate (port 443)')).toBeTruthy();
+    expect(screen.getByText('Certificate not weak (port 443)')).toBeTruthy();
     expect(screen.getByText('No effect on the engine')).toBeTruthy();
   });
 

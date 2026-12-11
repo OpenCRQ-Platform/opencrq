@@ -31,6 +31,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
+import { TIME_ZONE_INPUT } from '../time-zone';
 import { UniqueFindingRowSchema } from '../unique-finding-row';
 import { pagedInput, pagedOutput } from '../pagination';
 import { router } from '../../../trpc';
@@ -478,6 +479,7 @@ const UniqueMisconfigurationFindingSchema = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
   affectedAssetCount: z.number().int(),
+  passedAssetCount: z.number().int(),
   thirdPartyAssetCount: z.number().int(),
   ports: z.array(z.number().int()),
   sources: z.array(z.string()),
@@ -492,8 +494,8 @@ const UniqueMisconfigurationAssetSchema = z.object({
   assetName: z.string().nullable(),
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),
-  port: z.number().int().nullable(),
   currentState: z.enum(EVIDENCE_STATE_VALUES),
+  passed: z.boolean(),
   stateChangedAt: z.date().nullable(),
   createdAt: z.date(),
   evaluatedAt: z.date().nullable(),
@@ -769,6 +771,24 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         operatedBy: input.operatedBy,
         page: input.page,
         limit: input.limit,
+      });
+    }),
+
+  // bounded-by: the months of the last year, one row each
+  getUniqueMisconfigurationMonthlyTests: procedure
+    .input(uniqueMisconfigurationInput.extend({ timeZone: TIME_ZONE_INPUT }))
+    .output(z.array(z.object({
+      month: z.string().regex(/^\d{4}-\d{2}$/),
+      failed: z.number().int(),
+      passed: z.number().int(),
+    })))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.getUniqueMisconfigurationMonthlyTests({
+        check: input.check,
+        kind: input.kind,
+        timeZone: input.timeZone,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
     }),
 

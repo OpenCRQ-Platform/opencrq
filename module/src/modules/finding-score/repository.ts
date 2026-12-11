@@ -388,18 +388,50 @@ const uniqueMisconfigurationMemberWhere = ({ db, views }: Pick<RepositoryContext
   uniqueFindingMemberWhere({ db, views }, ref.mappedToOrganizationId),
 );
 
-/** Reads `assetEvidence` alone: a misconfiguration has no score row to join. */
-const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: UniqueMisconfigurationAssetsFilter) => {
+/** Every finding of the kind in the estate, whatever its state. Reads `assetEvidence` alone: a misconfiguration has no score row to join. */
+const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'state'>) => {
   const operated = exists(db.select({ one: sql`1` })
     .from(views.thirdPartyAssets)
     .where(eq(views.thirdPartyAssets.supportingAssetId, views.assetEvidence.supportingAssetId)));
   return and(
     eq(views.assetEvidence.misconfigurationCheck, filter.check),
     eq(views.assetEvidence.misconfigurationKind, filter.kind),
-    filter.state === null ? undefined : findingsInState(views, filter.state),
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     filter.operatedBy === 'all' ? undefined : filter.operatedBy === 'third-party' ? operated : not(operated),
   );
+};
+
+/** A check's finding, worst first: applicable, then set aside or no longer reported, then passed. */
+const MISCONFIGURATION_PASSED_RANK = 2;
+const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<number>`(case
+  when ${views.assetEvidence.currentState} = ${'applicable' satisfies EvidenceState} then 0
+  when ${views.assetEvidence.latestVerdictExposed} = false then ${MISCONFIGURATION_PASSED_RANK}
+  else 1 end)`;
+
+/** Each asset carrying a finding of the kind in the estate, in the state of its worst port. */
+const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'state'>) => {
+  const rank = misconfigurationStateRank(views);
+  // bounded-by: restricted inside to the findings of one check and kind in the estate, one per asset and port
+  return db
+    .selectDistinctOn([views.assetEvidence.supportingAssetId], {
+      evidenceId: views.assetEvidence.id,
+      supportingAssetId: views.assetEvidence.supportingAssetId,
+      currentState: views.assetEvidence.currentState,
+      passed: sql<boolean>`(${rank} = ${MISCONFIGURATION_PASSED_RANK})`.as('passed'),
+      stateChangedAt: views.assetEvidence.currentStateChangedAt,
+      createdAt: views.assetEvidence.createdAt,
+      evaluatedAt: views.assetEvidence.evaluatedAt,
+    })
+    .from(views.assetEvidence)
+    .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+    .where(uniqueMisconfigurationAssetsWhere({ db, views }, filter))
+    .orderBy(
+      asc(views.assetEvidence.supportingAssetId),
+      asc(rank),
+      sql`${views.assetEvidence.misconfigurationPort} asc nulls last`,
+      asc(views.assetEvidence.id),
+    )
+    .as('worst_misconfiguration');
 };
 
 /** A CVE group no member of which is scored, while one is pending a vector. */
@@ -2107,7 +2139,8 @@ export const findingScoreRepository = defineRepository({
     const operated = exists(db.select({ one: sql`1` })
       .from(views.thirdPartyAssets)
       .where(eq(views.thirdPartyAssets.supportingAssetId, views.assetEvidence.supportingAssetId)));
-    const [[figures], ports, sources] = await Promise.all([
+    const perAsset = worstMisconfigurationPerAsset({ db, views }, { ...params, operatedBy: 'all' });
+    const [[figures], ports, sources, [passed]] = await Promise.all([
       db
         .select({
           affectedAssetCount: countDistinct(views.assetEvidence.supportingAssetId),
@@ -2136,11 +2169,14 @@ export const findingScoreRepository = defineRepository({
         .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
         .where(memberWhere)
         .orderBy(asc(views.integrationSettings.source)),
+      db.select({ value: count() }).from(perAsset).where(eq(perAsset.passed, true)),
     ]);
     return {
       check: params.check,
       kind: params.kind,
       affectedAssetCount: figures?.affectedAssetCount ?? 0,
+      /** The assets where every port the check covers passed. */
+      passedAssetCount: passed?.value ?? 0,
       thirdPartyAssetCount: figures?.thirdPartyAssetCount ?? 0,
       ports: ports.flatMap((row) => (row.port === null ? [] : [row.port])),
       sources: sources.map((row) => row.source),
@@ -2160,43 +2196,78 @@ export const findingScoreRepository = defineRepository({
     .where(uniqueMisconfigurationMemberWhere({ db, views }, params)))
     .map((row) => row.id),
 
-  /** A page of the kind's findings in the estate, one per asset and port, by asset name. */
+  /** A page of the assets carrying the kind in the estate, each in the state of its worst port, by asset name. */
   findUniqueMisconfigurationAssetsPage: async (
     { db, views },
     params: UniqueMisconfigurationAssetsFilter & { limit: number, offset: number },
   ) => {
-    const where = uniqueMisconfigurationAssetsWhere({ db, views }, params);
+    const worst = worstMisconfigurationPerAsset({ db, views }, params);
+    const where = params.state === null ? undefined : eq(worst.currentState, params.state);
     const [rows, [total]] = await Promise.all([
       db
         .select({
-          evidenceId: views.assetEvidence.id,
-          supportingAssetId: views.assetEvidence.supportingAssetId,
+          evidenceId: worst.evidenceId,
+          supportingAssetId: worst.supportingAssetId,
           assetName: views.supportingAssets.name,
           assetDerivedName: views.supportingAssets.derivedName,
           assetCategoryId: views.supportingAssets.categoryId,
-          port: views.assetEvidence.misconfigurationPort,
-          currentState: views.assetEvidence.currentState,
-          stateChangedAt: views.assetEvidence.currentStateChangedAt,
-          createdAt: views.assetEvidence.createdAt,
-          evaluatedAt: views.assetEvidence.evaluatedAt,
+          currentState: worst.currentState,
+          passed: worst.passed,
+          stateChangedAt: worst.stateChangedAt,
+          createdAt: worst.createdAt,
+          evaluatedAt: worst.evaluatedAt,
         })
-        .from(views.assetEvidence)
-        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+        .from(worst)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, worst.supportingAssetId))
         .where(where)
         .orderBy(
           ...orderByFolded(views.supportingAssets.displayNameFolded, views.supportingAssets.displayName, false),
-          sql`${views.assetEvidence.misconfigurationPort} asc nulls last`,
-          asc(views.assetEvidence.id),
+          asc(worst.supportingAssetId),
         )
         .limit(params.limit)
         .offset(params.offset),
-      db
-        .select({ value: count() })
-        .from(views.assetEvidence)
-        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-        .where(where),
+      db.select({ value: count() }).from(worst).where(where),
     ]);
     return { rows, total: total?.value ?? 0 };
+  },
+
+  /**
+   * The assets a run of the kind tested in each month of the window, in the reader's time zone: an
+   * asset counts as failed in a month where any of its runs reported the defect, passed otherwise.
+   */
+  findUniqueMisconfigurationMonthlyTests: async (
+    { db, views },
+    params: UniqueMisconfigurationRef & { timeZone: string, since: Date },
+  ) => {
+    const runs = views.assetEvidenceVerdicts;
+    const month = sql<string>`to_char(${runs.observedAt} at time zone ${params.timeZone}, 'YYYY-MM')`;
+    const perAssetMonth = db
+      .select({
+        month: month.as('month'),
+        failed: sql<boolean>`bool_or(${runs.isExposed})`.as('failed'),
+      })
+      .from(runs)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, runs.assetEvidenceId))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .where(and(
+        eq(views.assetEvidence.misconfigurationCheck, params.check),
+        eq(views.assetEvidence.misconfigurationKind, params.kind),
+        findingsOnEstate({ db, views }, params.mappedToOrganizationId),
+        gte(runs.observedAt, params.since),
+      ))
+      // By position: the time zone is a parameter, so a second spelling of the month would not match the first.
+      .groupBy(sql`1`, views.assetEvidence.supportingAssetId)
+      .as('asset_month');
+    // bounded-by: the months of the window, one row each
+    return db
+      .select({
+        month: perAssetMonth.month,
+        failed: sql<number>`count(*) filter (where ${perAssetMonth.failed})`.mapWith(Number),
+        passed: sql<number>`count(*) filter (where not ${perAssetMonth.failed})`.mapWith(Number),
+      })
+      .from(perAssetMonth)
+      .groupBy(perAssetMonth.month)
+      .orderBy(asc(perAssetMonth.month));
   },
 
   /** The third parties operating each asset, by name. */

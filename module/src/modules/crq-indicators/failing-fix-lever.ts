@@ -38,30 +38,5 @@ export const failingFixLever = (
     : { state: 'zero', failingAssets: row.failingAssets };
 };
 
-/**
- * What fixing a misconfiguration of one asset is worth: its share of the lever of the measured control
- * its kind counts against, or `asset-passes` when the asset's latest verdict of the check passed, the
- * verdict being the fact the lever moves. `not-measured`: its kind counts against a control no check
- * measures, whose tested efficacy it lowers on the scope with no lever per asset. `no-rule`: no rule
- * counts its kind against any control, so fixing it moves no figure.
- */
-export type FixAssetGain = FailingFixLever | { state: 'asset-passes' } | { state: 'not-measured' } | { state: 'no-rule' };
-
-/**
- * One failing asset's share of the lever: the lever divided by the failing assets the run counted.
- * Blind to which of them carries the most sensitive data, it ranks fixes and never sums to an exact
- * evaluation of one asset.
- */
-export const fixAssetShare = (lever: FailingFixLever, assetPasses = false): FixAssetGain => {
-  if (assetPasses) {
-    return { state: 'asset-passes' };
-  }
-  if (lever.state !== 'amount') {
-    return lever;
-  }
-  const share = (value: number | null) => (value === null ? null : value / lever.failingAssets);
-  return { ...lever, mean: lever.mean / lever.failingAssets, p10: share(lever.p10), p90: share(lever.p90) };
-};
-
-/** The euros a lever or a share is worth, for ordering: nothing priced counts as 0. */
-export const failingFixAmount = (lever: FixAssetGain): number => (lever.state === 'amount' ? lever.mean : 0);
+/** The euros a lever is worth, for ordering: nothing priced counts as 0. */
+export const failingFixAmount = (lever: FailingFixLever | { state: 'not-measured' | 'no-rule' }): number => (lever.state === 'amount' ? lever.mean : 0);

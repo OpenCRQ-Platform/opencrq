@@ -25,7 +25,7 @@ import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '..
 import { useTRPC } from '../../../lib';
 import { daysSince, formatDate, getAssetCategoryLabel, isEvidenceStateFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
-import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckTypeLabel, misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { RiskScenarioFixes } from './risk-scenario-fixes';
 import { FigureFamilyDate } from './figure-family-date';
 import { isFindingsSeverityFilter } from './risk-scenario-findings-utils';
@@ -40,7 +40,7 @@ const toSortKey = (columnId: string | undefined): ScenarioFindingSortKey | undef
   SCENARIO_FINDING_SORT_KEYS.find((key) => key === columnId);
 
 const findingTypeLabel = (type: Exclude<ScenarioFindingTypeFilter, 'all'>): string =>
-  (type === 'vulnerability' ? t`Vulnerability` : t`Misconfiguration`);
+  (type === 'vulnerability' ? t`Vulnerability` : configurationCheckTypeLabel());
 
 const operatorLabel = (operatedBy: Exclude<ScenarioFindingOperatorFilter, 'all'>): string =>
   (operatedBy === 'own' ? t`Your assets` : t`Third parties`);
