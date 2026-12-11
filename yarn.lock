@@ -42,7 +42,7 @@ __metadata:
     drizzle-zod: "npm:0.8.3"
     esbuild: "npm:0.28.2"
     fastify: "npm:5.12.8"
-    jose: "npm:6.3.0"
+    jose: "npm:6.3.1"
     nconf: "npm:0.13.0"
     pg: "npm:8.23.1"
     pg-pool: "npm:3.14.0"
@@ -10539,10 +10539,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jose@npm:6.3.0":
-  version: 6.3.0
-  resolution: "jose@npm:6.3.0"
-  checksum: 10c0/2aee88737a925ca93c96687b3ea6ed17494017c5fc38ead15fa84eaa9db9410aad8236823a6a949dc177bc51c2736a1acb64b47bd57cf6de8d547396f01552a1
+"jose@npm:6.3.1":
+  version: 6.3.1
+  resolution: "jose@npm:6.3.1"
+  checksum: 10c0/3d5389b9de826b1ec2a51677ba41b986f2c034ee5505c39290ba8d5f925c46cd23e563c1fee39891b129060aeea99102ffabb0ad37ab3510d48cdd28479c15df
   languageName: node
   linkType: hard
 
