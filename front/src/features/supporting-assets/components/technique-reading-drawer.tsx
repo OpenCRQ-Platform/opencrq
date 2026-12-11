@@ -2,7 +2,7 @@ import { Alert, Chip, Icon, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ExpectationType, TechniqueClaimLane } from '@app/module/client';
-import { partFigure, resolveSeverityBand } from '@app/module/client';
+import { FINDING_LIST_STATES, partFigure, resolveSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
@@ -14,7 +14,7 @@ import { DisplayDrawer } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
-import { cn, formatAtMost, formatDate, formatFixed } from '../../../utils';
+import { cn, formatAtMost, formatDate, formatFindingListStates, formatFixed } from '../../../utils';
 import { EmptyScoreGauge, feedbackFillColor, ScoreGauge, ScoreGaugeMark, severityBandFamily } from '../../finding-score';
 import { gaugeLabel } from './technique-score-labels';
 import { fleetTallyText, tallyHereLabel, testTypeLabel, viewResultsText } from './technique-test-labels';
@@ -231,7 +231,7 @@ const TestSection: FunctionComponent<{
               from="/$tenantId/{-$organizationId}"
               to="assets/$supportingAssetId/findings"
               params={{ supportingAssetId }}
-              search={{ state: 'all', technique: techniqueExternalId, expectation: type }}
+              search={{ state: formatFindingListStates(FINDING_LIST_STATES), technique: techniqueExternalId, expectation: type }}
               className="self-start font-content-compact text-content-compact text-filigran-brand-primary underline-offset-4 hover:underline"
             >
               {viewResultsText(here.total)}

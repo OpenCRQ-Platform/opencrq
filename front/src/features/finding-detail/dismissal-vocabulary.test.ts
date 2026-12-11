@@ -16,14 +16,14 @@ beforeAll(() => {
 });
 
 describe('dismissedStateLabel', () => {
-  it('reads a finding no source reports any more as no longer reported, on either kind of finding', () => {
-    expect(dismissedStateLabel({ kind: 'cve', origin: 'no_longer_reported', dismissalType: null })).toBe('No longer reported');
-    expect(dismissedStateLabel({ kind: 'technique', origin: 'no_longer_reported', dismissalType: null })).toBe('No longer reported');
+  it('reads a finding no source reports any more as resolved, on either kind of finding', () => {
+    expect(dismissedStateLabel({ kind: 'cve', origin: 'no_longer_reported', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: 'technique', origin: 'no_longer_reported', dismissalType: null })).toBe('Resolved');
   });
 
-  it('reads a technique test that held as not exposed, and a CVE as no longer reported', () => {
-    expect(dismissedStateLabel({ kind: 'technique', origin: 'not_exposed', dismissalType: null })).toBe('Not exposed');
-    expect(dismissedStateLabel({ kind: 'cve', origin: 'not_exposed', dismissalType: null })).toBe('No longer reported');
+  it('reads a technique test that held as passed, and a CVE as resolved', () => {
+    expect(dismissedStateLabel({ kind: 'technique', origin: 'not_exposed', dismissalType: null })).toBe('Passed');
+    expect(dismissedStateLabel({ kind: 'cve', origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
   });
 
   it('keeps a person\'s decision set aside, by the type it was filed under', () => {
@@ -38,8 +38,8 @@ describe('dismissedStateLabel', () => {
 
 describe('dismissedStateFilterLabel', () => {
   it('names every cause a technique list can hold, a retirement included', () => {
-    expect(dismissedStateFilterLabel('cve')).toBe('Set aside or no longer reported');
-    expect(dismissedStateFilterLabel('technique')).toBe('Set aside, no longer reported or not exposed');
+    expect(dismissedStateFilterLabel('cve')).toBe('Set aside or resolved');
+    expect(dismissedStateFilterLabel('technique')).toBe('Set aside, resolved or passed');
   });
 });
 

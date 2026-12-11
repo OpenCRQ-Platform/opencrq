@@ -18,12 +18,10 @@ const PENDING: Record<string, number> = {
   'features/mitre-attack/components/related-techniques-table.tsx': 1,
   'features/primary-assets/components/primary-assets-data-table.tsx': 2,
   'features/risk-scenarios/components/risk-scenario-findings.tsx': 2,
-  'features/supporting-assets/components/supporting-asset-findings-section.tsx': 1,
   'features/threats/components/threat-cve-findings-tab.tsx': 1,
   'features/threats/components/threat-targets-tab.tsx': 1,
   'features/threats/components/threat-techniques-view.tsx': 1,
   'routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/assets.tsx': 1,
-  'routes/_auth/$tenantId/{-$organizationId}/findings/index.tsx': 1,
   'routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets.tsx': 1,
 };
 

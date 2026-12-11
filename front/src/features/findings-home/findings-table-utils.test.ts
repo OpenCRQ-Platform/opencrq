@@ -15,6 +15,8 @@ const source = (overrides: Partial<FindingTableSource>): FindingTableSource => (
   misconfigurationCounted: null,
   misconfigurationLine: null,
   currentState: 'applicable',
+  listState: 'applicable',
+  reappearanceCount: 0,
   stateOrigin: null,
   dismissalType: null,
   score: null,

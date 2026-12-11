@@ -126,7 +126,7 @@ export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ cou
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
       <PanelGrid>
         <KpiCard
-          label={t`Findings`}
+          label={t`Applicable findings`}
           icon="list"
           tone="info"
           figure={formatPanelCount(counts.findings, locale)}

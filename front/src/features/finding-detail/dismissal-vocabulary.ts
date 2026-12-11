@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import type { DismissalReasonCode, DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
+import type { DismissalReasonCode, DismissalType, EvidenceHistoryOrigin, FindingListState } from '@app/module/client';
 import { DISMISSAL_REASON_CODES_BY_TYPE } from '@app/module/client';
 import { dismissalCause } from './finding-cause-utils';
 
@@ -29,8 +29,8 @@ export const dismissedStateLabel = ({ kind, origin, dismissalType }: {
 }): string => {
   const cause = dismissalCause(kind, origin);
   switch (cause) {
-    case 'no_longer_reported': return t`No longer reported`;
-    case 'not_exposed': return t`Not exposed`;
+    case 'no_longer_reported': return t`Resolved`;
+    case 'not_exposed': return t({ message: 'Passed', context: 'finding state' });
     case 'set_aside': return dismissalType == null ? t`Set aside` : dismissalTypeLabel(dismissalType);
     default: return cause satisfies never;
   }
@@ -39,10 +39,21 @@ export const dismissedStateLabel = ({ kind, origin, dismissalType }: {
 /** The dismissed state as a state filter names it, every cause the listed kinds can carry at once. */
 export const dismissedStateFilterLabel = (kind: FlawKind | 'both'): string => {
   switch (kind) {
-    case 'cve': return t`Set aside or no longer reported`;
+    case 'cve': return t`Set aside or resolved`;
     case 'technique':
-    case 'both': return t`Set aside, no longer reported or not exposed`;
+    case 'both': return t`Set aside, resolved or passed`;
     default: return kind satisfies never;
+  }
+};
+
+/** A state of the findings lists' State filter. */
+export const findingListStateLabel = (state: FindingListState): string => {
+  switch (state) {
+    case 'applicable': return t`Applicable`;
+    case 'passed': return t({ message: 'Passed', context: 'finding state' });
+    case 'resolved': return t`Resolved`;
+    case 'set_aside': return t`Set aside`;
+    default: return state satisfies never;
   }
 };
 

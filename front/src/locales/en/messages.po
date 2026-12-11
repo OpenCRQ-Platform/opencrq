@@ -2985,6 +2985,9 @@ msgstr "Applicable"
 msgid "Applicable assets over the last year"
 msgstr "Applicable assets over the last year"
 
+msgid "Applicable findings"
+msgstr "Applicable findings"
+
 msgid "applicable findings · {oldestCount} on {oldestDate}"
 msgstr "applicable findings · {oldestCount} on {oldestDate}"
 
@@ -9308,9 +9311,6 @@ msgstr "No logs available"
 msgid "No longer in OpenAEV"
 msgstr "No longer in OpenAEV"
 
-msgid "No longer reported"
-msgstr "No longer reported"
-
 msgid "No longer reported by any connector."
 msgstr "No longer reported by any connector."
 
@@ -9878,9 +9878,6 @@ msgstr "Not enough history yet"
 
 msgid "Not estimated"
 msgstr "Not estimated"
-
-msgid "Not exposed"
-msgstr "Not exposed"
 
 msgid "Not externally exposed"
 msgstr "Not externally exposed"
@@ -10874,6 +10871,10 @@ msgctxt "control asset verdict"
 msgid "Passed"
 msgstr "Passed"
 
+msgctxt "finding state"
+msgid "Passed"
+msgstr "Passed"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
 msgstr "Passed"
@@ -11642,6 +11643,9 @@ msgstr "Ready to simulate"
 
 msgid "Realistic pairing, driver not called"
 msgstr "Realistic pairing, driver not called"
+
+msgid "Reappearances"
+msgstr "Reappearances"
 
 msgid "Reason"
 msgstr "Reason"
@@ -13106,14 +13110,14 @@ msgstr "Set aside on {categoryLabel} assets"
 msgid "Set aside on the families of these assets"
 msgstr "Set aside on the families of these assets"
 
-msgid "Set aside or no longer reported"
-msgstr "Set aside or no longer reported"
-
 msgid "Set aside or no longer reported: {dismissed}"
 msgstr "Set aside or no longer reported: {dismissed}"
 
-msgid "Set aside, no longer reported or not exposed"
-msgstr "Set aside, no longer reported or not exposed"
+msgid "Set aside or resolved"
+msgstr "Set aside or resolved"
+
+msgid "Set aside, resolved or passed"
+msgstr "Set aside, resolved or passed"
 
 #. js-lingui-explicit-id
 msgid "Set by {cardLabels} in the risk scope's financial questionnaire."
@@ -13430,9 +13434,6 @@ msgstr "Source finding"
 
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
-
-msgid "Source: All sources"
-msgstr "Source: All sources"
 
 msgid "Sources"
 msgstr "Sources"
