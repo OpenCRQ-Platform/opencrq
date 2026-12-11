@@ -3679,88 +3679,6 @@
       }
     },
     {
-      "path": "crqIndicators.getFixAssetGains",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supportingAssetId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "checkName": {
-            "type": "string",
-            "enum": [
-              "tls-pqc"
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "handshake_failed",
-              "no_hybrid_key_exchange",
-              "legacy_protocol",
-              "no_tls13",
-              "ca_on_p256",
-              "key_below_transition_floor",
-              "weak_certificate",
-              "not_checked",
-              "unrecognised_line"
-            ]
-          }
-        },
-        "required": [
-          "supportingAssetId",
-          "checkName",
-          "kind"
-        ]
-      }
-    },
-    {
-      "path": "crqIndicators.getFixAssetsGains",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "supportingAssetIds": {
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          "checkName": {
-            "type": "string",
-            "enum": [
-              "tls-pqc"
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "handshake_failed",
-              "no_hybrid_key_exchange",
-              "legacy_protocol",
-              "no_tls13",
-              "ca_on_p256",
-              "key_below_transition_floor",
-              "weak_certificate",
-              "not_checked",
-              "unrecognised_line"
-            ]
-          }
-        },
-        "required": [
-          "supportingAssetIds",
-          "checkName",
-          "kind"
-        ]
-      }
-    },
-    {
       "path": "crqIndicators.getLatestRun",
       "type": "query",
       "input": {
@@ -6053,6 +5971,57 @@
         "required": [
           "check",
           "kind"
+        ]
+      }
+    },
+    {
+      "path": "findingScore.getUniqueMisconfigurationMonthlyTests",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked",
+              "unrecognised_line"
+            ]
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "check",
+          "kind",
+          "timeZone"
         ]
       }
     },
@@ -12267,6 +12236,29 @@
       "path": "supportingAssets.listAssetGroups",
       "type": "query",
       "input": null
+    },
+    {
+      "path": "supportingAssets.listEvidenceRuns",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "evidenceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "evidenceId"
+        ]
+      }
     },
     {
       "path": "supportingAssets.listManagedTags",

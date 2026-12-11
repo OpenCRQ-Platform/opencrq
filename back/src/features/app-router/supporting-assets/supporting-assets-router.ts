@@ -476,6 +476,19 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).supportingAssets.getEvidenceDetail(input.evidenceId)),
 
+  // bounded-by: the input's limit, 200 runs at most
+  listEvidenceRuns: procedure
+    .input(z.object({ evidenceId: z.uuid(), limit: z.number().int().min(1).max(200).default(100) }))
+    .output(z.array(z.object({
+      id: z.uuid(),
+      isExposed: z.boolean(),
+      observedAt: z.date(),
+      recordedAt: z.date(),
+      source: z.string().nullable(),
+    })))
+    .query(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).supportingAssets.listEvidenceRuns(input)),
+
   // bounded-by: the ATT&CK catalogue, each technique once whatever number of results it has
   getApplicableTechniquesForAsset: procedure
     .input(z.object({ assetId: z.uuid() }))

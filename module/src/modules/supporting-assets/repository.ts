@@ -1724,6 +1724,20 @@ export const supportingAssetsRepository = defineRepository({
         asc(views.assetEvidenceSourceSoftware.version),
       );
   },
+  /** A finding's latest test results, newest first: on a check one per run, elsewhere one per change of verdict. */
+  findEvidenceRuns: ({ db, views }, params: { evidenceId: string, limit: number }) => db
+    .select({
+      id: views.assetEvidenceVerdicts.id,
+      isExposed: views.assetEvidenceVerdicts.isExposed,
+      observedAt: views.assetEvidenceVerdicts.observedAt,
+      recordedAt: views.assetEvidenceVerdicts.recordedAt,
+      source: views.integrationSettings.source,
+    })
+    .from(views.assetEvidenceVerdicts)
+    .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceVerdicts.connectorId))
+    .where(eq(views.assetEvidenceVerdicts.assetEvidenceId, params.evidenceId))
+    .orderBy(desc(views.assetEvidenceVerdicts.observedAt), desc(views.assetEvidenceVerdicts.recordedAt), desc(views.assetEvidenceVerdicts.id))
+    .limit(params.limit),
   /** A source not yet on file is skipped: the caller writes the sources first. */
   writeEvidenceSourceSoftware: async (
     { db, views },

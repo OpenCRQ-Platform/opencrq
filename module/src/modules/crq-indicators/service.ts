@@ -23,7 +23,7 @@ import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicabi
 import type { AttackRunReachReport } from './attack-run-inputs';
 import type { EngineRunResult } from './engine/engine-run';
 import type { CveGainSource, CveGainState } from './cve-gain-state';
-import type { FailingFixLever, FixAssetGain } from './failing-fix-lever';
+import type { FailingFixLever } from './failing-fix-lever';
 import type { ScenarioFixLever } from './scenario-fixes';
 import type { TopRungLever } from './top-rung-lever';
 import type { CrqRunProfile } from './run-profile';
@@ -95,7 +95,7 @@ import { totalOfRanges } from './tef-total';
 import { aggregateTopControls } from './control-aggregation';
 import { actorCveRoutes } from './actor-cve-routes';
 import { cveGainState } from './cve-gain-state';
-import { failingFixAmount, failingFixLever, fixAssetShare } from './failing-fix-lever';
+import { failingFixAmount, failingFixLever } from './failing-fix-lever';
 import { compareFixRanks, leverRank } from './scenario-fixes';
 import { topRungLever } from './top-rung-lever';
 import { compareCveScenarioGains } from './cve-scenario-gain-order';
@@ -1172,23 +1172,6 @@ export interface ThirdPartyFixLever {
   lever: FailingFixLever,
 }
 
-export interface FixAssetScenarioGain {
-  id: string,
-  name: string,
-  organizationId: string,
-  aleMean: number | null,
-  /** The control the misconfiguration's kind counts against, null when no rule counts it. */
-  controlName: string | null,
-  /** The third party whose endpoint the asset is, its fix to make; null for the tenant's own asset. */
-  thirdParty: { id: string, name: string } | null,
-  /** The tenant's "fix every failing asset" lever, or the third party's "ask the third party" one. */
-  lever: FailingFixLever,
-  /** The asset's share of `lever`, `asset-passes` when the asset's latest verdict of the check passed. */
-  gain: FixAssetGain,
-  computedAt: Date | null,
-  olderThanHeadline: boolean,
-}
-
 /**
  * A misconfiguration kind's whole fix in one scenario for one owner: the lever of fixing every failing
  * asset of the control the kind counts against, the tenant's own or one third party's.
@@ -1219,77 +1202,6 @@ const firstThirdPartyByAsset = (
     }
   }
   return owners;
-};
-
-/** `getFixAssetGains` for several assets at once, each with its rows in that reader's order. */
-const fixAssetGainsOf = async (
-  repo: CrqRepo,
-  params: { supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
-): Promise<Map<string, Array<FixAssetScenarioGain>>> => {
-  const gainsByAsset = new Map(params.supportingAssetIds.map((id): [string, Array<FixAssetScenarioGain>] => [id, []]));
-  const [carried, rules] = await Promise.all([
-    repo.findHarvestScenariosCarriedByAssets(params.supportingAssetIds),
-    repo.findMisconfigurationRuleTargets(),
-  ]);
-  if (carried.length === 0) {
-    return gainsByAsset;
-  }
-  const counting = misconfigurationCountingOf(rules, params.checkName, params.kind);
-  const scenarioIds = [...new Set(carried.map((scenario) => scenario.id))];
-  const [latestRuns, endpoints] = await Promise.all([
-    repo.findLatestRunsByScenarioIds(scenarioIds),
-    repo.findThirdPartiesOfEndpoints(params.supportingAssetIds),
-  ]);
-  const aleByScenarioId = new Map(latestRuns.map((run) => [run.riskScenarioId, run.aleMean]));
-  const thirdPartyByAsset = firstThirdPartyByAsset(endpoints);
-  const scenariosByAsset = Map.groupBy(carried, (scenario) => scenario.supportingAssetId);
-  if (counting.state !== 'measured') {
-    for (const [assetId, scenarios] of scenariosByAsset) {
-      gainsByAsset.set(assetId, scenarios.map((scenario): FixAssetScenarioGain => ({
-        id: scenario.id,
-        name: scenario.name,
-        organizationId: scenario.organizationId,
-        aleMean: aleByScenarioId.get(scenario.id) ?? null,
-        controlName: counting.state === 'not-measured' ? counting.controlName : null,
-        thirdParty: thirdPartyByAsset.get(assetId) ?? null,
-        lever: { state: 'not-computed' },
-        gain: { state: counting.state },
-        computedAt: null,
-        olderThanHeadline: false,
-      })).sort((one, other) => one.name.localeCompare(other.name)));
-    }
-    return gainsByAsset;
-  }
-  const reading = { capabilityExternalId: counting.capabilityExternalId, checkName: params.checkName };
-  const [levers, verdicts] = await Promise.all([
-    measuredLeversOf(repo, scenarioIds, [counting.capabilityExternalId]),
-    repo.findLatestCheckVerdictsOfAssets(params.supportingAssetIds, reading),
-  ]);
-  const passing = new Set(verdicts.flatMap((row) => (row.counted?.verdict === 'passed' ? [row.supportingAssetId] : [])));
-  const leverByScenarioId = new Map(levers.map((entry) => [entry.riskScenarioId, entry]));
-  for (const [assetId, scenarios] of scenariosByAsset) {
-    const thirdParty = thirdPartyByAsset.get(assetId) ?? null;
-    gainsByAsset.set(assetId, scenarios.flatMap((scenario): Array<FixAssetScenarioGain> => {
-      const entry = leverByScenarioId.get(scenario.id);
-      if (entry === undefined) {
-        return [];
-      }
-      const lever = thirdParty === null ? entry.lever : thirdPartyLeverOf(entry, thirdParty.id);
-      return [{
-        id: scenario.id,
-        name: scenario.name,
-        organizationId: scenario.organizationId,
-        aleMean: aleByScenarioId.get(scenario.id) ?? null,
-        controlName: entry.controlName,
-        thirdParty,
-        lever,
-        gain: fixAssetShare(lever, passing.has(assetId)),
-        computedAt: entry.computedAt,
-        olderThanHeadline: entry.olderThanHeadline,
-      }];
-    }).sort((one, other) => failingFixAmount(other.gain) - failingFixAmount(one.gain) || one.name.localeCompare(other.name)));
-  }
-  return gainsByAsset;
 };
 
 export interface MeasuredCarrier extends CheckedAssetRow {
@@ -2345,24 +2257,6 @@ export const crqIndicatorsService = defineService(
     const counted = rows.flatMap((row) => (row.counted === null ? [] : [row.counted]));
     return controlAssetVerdictOf(latest, counted, { measuredValidityDays: settings.measuredValidityDays }, new Date()).verdict;
   },
-
-  /**
-   * What fixing one misconfiguration of an asset is worth in each harvest now, decrypt later scenario
-   * whose data the asset carries, most valuable first: its share of the lever of the measured control
-   * its kind counts against. A third party's endpoint is the third party's to fix, so its share is of
-   * that third party's "ask the third party" lever, never of the tenant's own. A kind counting against a control
-   * no check measures, or against none, reads `not-measured` or `no-rule` in every scenario. Empty
-   * when the asset carries no such scenario's data.
-   */
-  getFixAssetGains: async (
-    { repo }, params: { supportingAssetId: string, checkName: OpenaevCheckName, kind: MisconfigurationKind },
-  ): Promise<Array<FixAssetScenarioGain>> =>
-    (await fixAssetGainsOf(repo, { ...params, supportingAssetIds: [params.supportingAssetId] })).get(params.supportingAssetId) ?? [],
-
-  getFixAssetsGains: async (
-    { repo }, params: { supportingAssetIds: Array<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
-  ): Promise<Array<{ supportingAssetId: string, scenarios: Array<FixAssetScenarioGain> }>> =>
-    [...(await fixAssetGainsOf(repo, params))].map(([supportingAssetId, scenarios]) => ({ supportingAssetId, scenarios })),
 
   /**
    * What fixing a misconfiguration kind on every asset carrying it is worth, per harvest now, decrypt
