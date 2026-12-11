@@ -24,26 +24,29 @@
   // An update adds an entry for the range it raises and leaves every other range of the package on
   // its old resolution, which the backend bundle cannot load for a package it keeps external.
   postUpdateOptions: ['yarnDedupeHighest'],
-  // OpenCRQ shares the XTM bundle's PostgreSQL server, so it runs the bundle's major version. No
-  // registry publishes that choice: it is read from the bundle's Compose file.
+  // OpenCRQ shares the XTM bundle's PostgreSQL server, so it runs the bundle's whole pgvector image
+  // (pgvector version and PostgreSQL major). No registry publishes that choice: it is read from the
+  // bundle's PostgreSQL Compose file.
   customDatasources: {
     'xtm-bundle-postgres': {
-      defaultRegistryUrlTemplate: 'https://raw.githubusercontent.com/FiligranHQ/xtm-docker/main/docker-compose.yml',
+      defaultRegistryUrlTemplate: 'https://raw.githubusercontent.com/FiligranHQ/xtm-docker/main/infra/postgresql.yml',
       format: 'plain',
       transformTemplates: [
-        '{"releases": [releases[$contains(version, "pgvector/pgvector:pg")].{"version": $match(version, /pgvector\\/pgvector:pg(\\d+)/).groups[0]}]}',
+        '{"releases": [releases[$contains(version, "pgvector/pgvector:")].{"version": $match(version, /pgvector\\/pgvector:([\\d.]+-pg\\d+)/).groups[0]}]}',
       ],
     },
   },
   customManagers: [
     {
-      // The `-pg<major>` of every pgvector tag; the docker managers keep the pgvector version before it.
+      // The full pgvector tag of both workflows and of the `x-postgres-image` anchor, which the
+      // docker-compose manager does not see. A new PostgreSQL major also renames the volumes of
+      // infra/local/compose.yml, by hand.
       customType: 'regex',
       managerFilePatterns: ['/(^|/)compose\\.yml$/', '/^\\.github/workflows/ci-[^/]+\\.yml$/'],
-      matchStrings: ['pgvector/pgvector:[\\d.]+-pg(?<currentValue>\\d+)'],
+      matchStrings: ['pgvector/pgvector:(?<currentValue>[\\d.]+-pg\\d+)'],
       depNameTemplate: 'xtm-bundle-postgres',
       datasourceTemplate: 'custom.xtm-bundle-postgres',
-      versioningTemplate: 'loose',
+      versioningTemplate: 'regex:^(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-pg(?<major>\\d+)$',
     },
     {
       // The XTM One commit whose OpenCRQ tools the back tests hold against the router.
@@ -74,7 +77,13 @@
       // A release read from a file carries no timestamp, so the age check would stay pending for ever.
       matchDatasources: ['custom.xtm-bundle-postgres'],
       minimumReleaseAge: null,
-      commitMessageTopic: 'PostgreSQL major version of the XTM bundle',
+      commitMessageTopic: 'pgvector image of the XTM bundle',
+    },
+    {
+      // The bundle decides this image: the custom manager above follows it, Docker Hub's latest does not.
+      matchDatasources: ['docker'],
+      matchPackageNames: ['pgvector/pgvector'],
+      enabled: false,
     },
     {
       // Both families share @smithy/core, which the backend bundle can only ever resolve to one
