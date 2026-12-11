@@ -145,13 +145,13 @@ const misconfigurationColumns = (): Array<ColumnDefWithOptionsHeader<Misconfigur
   {
     id: 'source',
     header: t`Source`,
-    size: 90,
+    size: 64,
     cell: ({ row }): ReactElement => <SourcesCell sources={row.original.sources} />,
   },
   {
     id: 'misconfiguration',
     header: t`Misconfiguration`,
-    size: 300,
+    size: 270,
     cell: ({ row }): ReactElement => (
       <FindingLink evidenceId={row.original.evidenceId} className="min-w-0">
         <CutText value={misconfigurationDefectLabel(row.original.kind, row.original.port)} />
@@ -161,7 +161,7 @@ const misconfigurationColumns = (): Array<ColumnDefWithOptionsHeader<Misconfigur
   {
     id: 'function',
     header: t`Function`,
-    size: 220,
+    size: 210,
     cell: ({ row }): ReactElement => <CutText value={edgeFunctionLabel(row.original.function)} />,
   },
 ];

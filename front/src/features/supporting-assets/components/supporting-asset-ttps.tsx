@@ -138,7 +138,7 @@ const pertinenceColumn = (categoryLabel: string): ColumnDefWithOptionsHeader<Dra
   id: 'pertinence',
   accessorFn: (row) => (row.pertinence === null ? 3 : PERTINENCE_RANK[row.pertinence]),
   header: t`Pertinence`,
-  size: 200,
+  size: 240,
   cell: ({ row }) => (row.original.pertinence === null
     ? <Chip label={pertinenceLabel(null, categoryLabel)} />
     : <Chip severity="info" label={pertinenceLabel(row.original.pertinence, categoryLabel)} />),
