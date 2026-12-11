@@ -395,6 +395,21 @@ describe('Asset protecting controls', () => {
       expect((await control('PKI'))?.compliance ?? null).toBeNull();
     });
 
+    it('should count a check for the control its rule names whatever OpenAEV scenario ran it', async () => {
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'], openaevScenarioId: 'scenario-attached-to-nothing', simulationId: 'simulation-9' });
+
+      expect(await control('DIT')).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 } });
+      expect(await control('DIT-PQC')).toMatchObject({ result: 'passed', compliance: { held: 1, total: 1 } });
+    });
+
+    it('should count a simulated attack only through a security platform family implementing the control', async () => {
+      await insertMeasuredResult('applicable', { technique: 'T1110', securityPlatformType: EDR_FAMILY, scenarioId: 'scenario-attached-to-nothing' });
+
+      expect(await control('IDP')).toMatchObject({ result: 'untested', testedHere: null });
+      await insertMeasuredResult('applicable', { technique: 'T1110', scenarioId: 'scenario-attached-to-nothing' });
+      expect(await control('IDP')).toMatchObject({ result: 'failed', testedHere: { prevention: { held: 0, total: 1 } } });
+    });
+
     it('should read a control untested once its checks expired, as the OpenAEV tests do', async () => {
       await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
       await runCheck({ misconfigurationKinds: ['legacy_protocol'], checkedAt: daysAgo(40) });

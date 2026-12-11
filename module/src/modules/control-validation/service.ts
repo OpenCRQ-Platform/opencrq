@@ -492,9 +492,10 @@ const replayProvenPosture = async (
 };
 
 /**
- * The asset's checks under each control or layer a rule counts them against, each kept only while a
- * fresh run decides it: the checks `decidingChecks` reads the asset's result from, none once they
- * expired. A kind that is no check of its test is a defect, read apart, even when a run reported it.
+ * The asset's checks under each control or layer a rule counts them against, whatever OpenAEV
+ * scenario ran them, each kept only while a fresh run decides it: the checks `decidingChecks` reads
+ * the asset's result from, none once they expired. A kind that is no check of its test is a defect,
+ * read apart, even when a run reported it.
  */
 const readAssetChecks = async (
   repo: Repo,

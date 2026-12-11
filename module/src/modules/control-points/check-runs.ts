@@ -115,11 +115,15 @@ export interface AssetCheckRun {
  * run retired, its latest run that counts for it (`verdictCountsFor`); with no control named, every
  * such check of the asset and its latest run. `assetFilter` narrows the assets on the finding's asset
  * column. A check no counting run tested has no row.
+ *
+ * `anyScenario` reads the latest run whatever OpenAEV scenario ran it, as the engine counts a
+ * misconfiguration against the control its rule names: the rule alone then links the check to it.
  */
 export const findAssetCheckRuns = async (
   context: ReadContext,
   measure: { capabilityExternalId: string | null, checkName: OpenaevCheckName },
   assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
+  { anyScenario = false }: { anyScenario?: boolean } = {},
 ): Promise<Array<AssetCheckRun>> => {
   const { db, views } = context;
   const counted = measure.capabilityExternalId === null ? null : await kindsCountedAgainst(context, measure.checkName, [measure.capabilityExternalId]);
@@ -145,7 +149,7 @@ export const findAssetCheckRuns = async (
     .where(and(
       sql`${runs.assetEvidenceId} = ${evidence.id}`,
       isNotNull(runs.sourceInjectId),
-      measure.capabilityExternalId === null ? undefined : verdictCountsFor(context, runs, measure.capabilityExternalId),
+      measure.capabilityExternalId === null || anyScenario ? undefined : verdictCountsFor(context, runs, measure.capabilityExternalId),
     ))
     .orderBy(desc(runs.observedAt), desc(runs.recordedAt), desc(runs.id))
     .limit(1)
