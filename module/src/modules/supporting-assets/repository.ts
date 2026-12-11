@@ -1202,12 +1202,11 @@ export const supportingAssetsRepository = defineRepository({
       ['supporting_asset_relations', 'from_asset_id', ['connector_id', 'to_asset_id', 'kind']],
       ['supporting_asset_relations', 'to_asset_id', ['connector_id', 'from_asset_id', 'kind']],
       ['openaev_scan_measurements', 'supporting_asset_id', ['connector_id', 'scenario_id']],
-      ['openaev_check_verdicts', 'supporting_asset_id', []],
       ['organization_assets', 'supporting_asset_id', ['organization_id']],
       ['third_party_assets', 'supporting_asset_id', ['third_party_id']],
     ];
     for (const [table, column, key] of moves) {
-      const twin = key.length === 0 || table === 'supporting_asset_sources' || table === 'openaev_check_verdicts'
+      const twin = key.length === 0 || table === 'supporting_asset_sources'
         ? sql``
         : sql` and not exists (select 1 from ${sql.identifier(table)} o where o.${sql.identifier(column)} = ${s}${sql.join(key.map((k) => sql` and o.${sql.identifier(k)} is not distinct from x.${sql.identifier(k)}`), sql``)})`;
       const tenantScope = table === 'supporting_asset_manual_values' ? sql`` : sql` and x.tenant_id = ${t}`;
@@ -2026,7 +2025,10 @@ export const supportingAssetsRepository = defineRepository({
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
-  /** The latest observation of this connector's misconfiguration sources under each of the scopes, a scope with none left out. */
+  /**
+   * The latest observation of this connector's misconfiguration sources under each of the scopes and
+   * the scopes they prefix (`<scope>:<port>`), a scope with none left out.
+   */
   findMisconfigurationObservedAtByScope: ({ db, views }, connectorId: string, scopes: ReadonlyArray<string>) =>
     db
       .select({ scope: views.assetEvidenceSources.scope, observedAt: max(views.assetEvidenceSources.evaluatedAt) })
@@ -2035,7 +2037,10 @@ export const supportingAssetsRepository = defineRepository({
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
         isNotNull(views.assetEvidence.misconfigurationKind),
-        sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
+        or(
+          sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
+          sql`${views.assetEvidenceSources.scope} like any(${sql.param(scopes.map((scope) => `${scope.replaceAll(/[\\%_]/g, (character) => `\\${character}`)}:%`))}::text[])`,
+        ),
       ))
       .groupBy(views.assetEvidenceSources.scope),
   /**

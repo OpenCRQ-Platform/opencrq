@@ -1,7 +1,6 @@
 import {
   ASSET_CATEGORY_VALUES,
   BORROWED_FREQUENCY_REASONS,
-  CHECK_VERDICT_SOURCES,
   CHECK_VERDICTS,
   CONTROL_ASSET_VERDICTS,
   CONTROL_POINT_ATTACHMENT_ORIGINS,
@@ -351,7 +350,6 @@ const ThirdPartyPostQuantumSchema = z.object({
     checks: z.array(z.object({
       checkName: z.enum(OPENAEV_CHECK_NAMES),
       verdict: z.enum(CHECK_VERDICTS),
-      source: z.enum(CHECK_VERDICT_SOURCES),
       checkedAt: z.date(),
       counted: z.object({ verdict: z.enum(['passed', 'failed']), checkedAt: z.date() }).nullable(),
       injectId: z.string(),
@@ -430,7 +428,6 @@ const ControlAssetSchema = z.object({
   verdict: z.enum(CONTROL_ASSET_VERDICTS),
   test: z.object({
     verdict: z.enum(CHECK_VERDICTS),
-    source: z.enum(CHECK_VERDICT_SOURCES),
     checkedAt: z.date(),
     injectId: z.string(),
     simulationId: z.string().nullable(),
@@ -525,7 +522,6 @@ const ScenarioMeasuredControlSchema = z.object({
   cappedByControl: z.object({ capabilityExternalId: z.string(), controlCoverage: z.number(), layerCoverage: z.number() }).nullable(),
   carriers: z.array(CheckedAssetSchema.extend({
     thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
-    skipped: z.boolean(),
     stale: z.boolean(),
     controlPoint: z.object({ id: z.uuid(), name: z.string() }).nullable(),
     oneOffTest: z.boolean(),

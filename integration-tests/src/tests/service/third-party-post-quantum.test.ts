@@ -1,11 +1,10 @@
-import type { CheckVerdictInput, EventOrigin, MisconfigurationKind } from '@app/module';
+import type { EventOrigin } from '@app/module';
 import {
   assetEvidence,
   AttackOutcome_HarvestNowDecryptLater,
   controlCapabilities,
   crqFailingFixWhatIfResults,
   openaevAssets,
-  openaevCheckVerdicts,
   supportingAssetSources,
   supportToPrimaryLinks,
   thirdPartyAssets,
@@ -15,11 +14,13 @@ import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
+import type { CheckRunInput } from '../../helpers/check-runs';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -40,9 +41,9 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
   const crownJewel = (index: number) => scenario.assetIdByName.get(`Crown jewel ${index}`)!;
 
   const recordVerdict = async (
-    supportingAssetId: string, verdict: CheckVerdictInput['verdict'], checkedAt: Date, test: { injectId?: string, simulationId?: string } = {},
+    supportingAssetId: string, verdict: CheckRunInput['verdict'], checkedAt: Date, test: { injectId?: string, simulationId?: string } = {},
   ) => {
-    await services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({
+    await recordCheckRuns(services.withOrigin(connectorOrigin), {
       connectorId,
       verdicts: [{
         supportingAssetId,
@@ -52,7 +53,6 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
         simulationId: test.simulationId ?? null,
         openaevScenarioId: null,
         verdict,
-        source: 'trace',
         checkedAt,
       }],
     });
@@ -65,14 +65,6 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
     await db.insert(supportingAssetSources).values({
       id: uuidv7(), supportingAssetId, tenantId, connectorId, sourceAssetId: `oaev-${supportingAssetId}`, reportedCategoryId: 'host',
     });
-  };
-
-  const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind, port: number | null = 443) => {
-    const id = uuidv7();
-    await db.insert(assetEvidence).values({
-      id, tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
-    });
-    return id;
   };
 
   beforeEach(async () => {
@@ -101,22 +93,20 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
     await db.insert(thirdPartyAssets).values([1, 2, 3].map((index) => ({ tenantId, thirdPartyId, supportingAssetId: crownJewel(index) })));
   });
 
-  it('should read each endpoint\'s latest verdict, a later skip keeping the failure it counts, and its open misconfigurations', async () => {
+  it('should read each endpoint\'s TLS check from its checks, a later run that did not test it leaving them, and its failed checks', async () => {
     await recordVerdict(crownJewel(1), 'failed', new Date('2026-11-01T00:00:00Z'));
     await recordVerdict(crownJewel(1), 'skipped', new Date('2026-11-05T00:00:00Z'));
     await recordVerdict(crownJewel(2), 'passed', new Date('2026-11-02T00:00:00Z'));
-    const open = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
-    const dismissed = await misconfiguration(crownJewel(1), 'legacy_protocol');
-    await db.update(assetEvidence).set({ currentState: 'dismissed' }).where(eq(assetEvidence.id, dismissed));
+    const [{ id: open }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, crownJewel(1)), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange')));
 
     const readout = (await scoped().crqIndicators.getThirdPartyPostQuantum(thirdPartyId))!;
     const endpointOf = (index: number) => readout.endpoints.find((endpoint) => endpoint.id === crownJewel(index))!;
 
     expect(endpointOf(1).checks).toEqual([{
       checkName: 'tls-pqc',
-      verdict: 'skipped',
-      source: 'trace',
-      checkedAt: new Date('2026-11-05T00:00:00Z'),
+      verdict: 'failed',
+      checkedAt: new Date('2026-11-01T00:00:00Z'),
       counted: { verdict: 'failed', checkedAt: new Date('2026-11-01T00:00:00Z') },
       injectId: expect.any(String),
       simulationId: null,
@@ -130,12 +120,11 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
     expect(endpointOf(3).checks).toEqual([]);
   });
 
-  it('should carry each endpoint\'s OpenAEV asset and the test behind its latest verdict, a relaunched one marked gone', async () => {
+  it('should carry each endpoint\'s OpenAEV asset and the test behind its latest verdict', async () => {
     await synchronisedFromOpenaev(crownJewel(1), 'oaev-tenant');
     await recordVerdict(crownJewel(1), 'failed', new Date('2026-11-01T00:00:00Z'), { injectId: 'inject-old' });
     await recordVerdict(crownJewel(1), 'failed', new Date('2026-11-26T00:00:00Z'), { injectId: 'inject-1', simulationId: 'simulation-1' });
     await recordVerdict(crownJewel(2), 'passed', new Date('2026-11-02T00:00:00Z'), { injectId: 'inject-2' });
-    await db.update(openaevCheckVerdicts).set({ injectGoneAt: new Date() }).where(eq(openaevCheckVerdicts.injectId, 'inject-2'));
 
     const readout = (await scoped().crqIndicators.getThirdPartyPostQuantum(thirdPartyId))!;
     const endpointOf = (index: number) => readout.endpoints.find((endpoint) => endpoint.id === crownJewel(index))!;
@@ -150,7 +139,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
       injectGone: false,
     }]);
     expect(endpointOf(2).openaevAsset).toBeNull();
-    expect(endpointOf(2).checks).toMatchObject([{ injectId: 'inject-2', simulationId: null, injectGone: true }]);
+    expect(endpointOf(2).checks).toMatchObject([{ injectId: 'inject-2', simulationId: null }]);
     expect(endpointOf(3)).toMatchObject({ openaevAsset: null, checks: [] });
   });
 

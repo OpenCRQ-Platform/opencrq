@@ -2,17 +2,15 @@ import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type {
   AttackObservationMirror,
-  CheckVerdictInput,
   EvidenceWrittenEntry,
   LastScan,
-  LatestCheckVerdict,
   ObservationPair,
   OpenaevAssetInput,
   ScanCoverageCounts,
   ScanMeasurementInput,
   StoredPostureCounts,
 } from './repository';
-import type { OpenaevCheckName, OpenaevStream } from './schema';
+import type { OpenaevStream } from './schema';
 import { defineService } from '../../registry';
 import { TLS_PQC_STREAM } from './schema';
 import { openaevConnectorRepository } from './repository';
@@ -269,50 +267,6 @@ export const openaevConnectorService = defineService(
    * read under the caller's tenant isolation; `null` while no scan of it was imported.
    */
   getLastScan: async ({ repo }, supportingAssetId: string): Promise<LastScan | null> => repo.findLastScan(supportingAssetId),
-
-  /**
-   * Records the per-asset verdicts of finished check injects, one row per (OpenAEV asset, check,
-   * inject), so that an asset keeps the history of its verdicts. Throws `Access Denied` for a
-   * connector the caller's tenant does not own.
-   */
-  recordCheckVerdicts: async (
-    { repo, eventOrigin }, input: { connectorId: string, verdicts: ReadonlyArray<CheckVerdictInput> },
-  ): Promise<void> => {
-    if (input.verdicts.length === 0) {
-      return;
-    }
-    await repo.assertConnectorVisible(input.connectorId);
-    await repo.upsertCheckVerdictRows(tenantOf(eventOrigin), input.connectorId, input.verdicts);
-  },
-
-  /** The asset's latest verdict for a check, read under the caller's tenant isolation; `null` while no check inject reached it. */
-  getLatestCheckVerdict: async (
-    { repo }, supportingAssetId: string, checkName: OpenaevCheckName,
-  ): Promise<LatestCheckVerdict | null> => repo.findLatestCheckVerdict(supportingAssetId, checkName),
-
-  /** The asset's verdicts for a check, most recent first, at most `limit`, read under the caller's tenant isolation. */
-  getCheckVerdictHistory: async (
-    { repo }, supportingAssetId: string, checkName: OpenaevCheckName, limit: number,
-  ): Promise<Array<LatestCheckVerdict>> => repo.findCheckVerdictHistory(supportingAssetId, checkName, limit),
-
-  /** The injects of one OpenAEV tenant's verdicts that no sync has found deleted yet. */
-  listLiveCheckInjects: async (
-    { repo }, input: { connectorId: string, openaevTenantId: string },
-  ): Promise<Array<string>> => repo.findLiveCheckInjectIds(input.connectorId, input.openaevTenantId),
-
-  /**
-   * Marks the verdicts of injects OpenAEV no longer has as gone, so that their link opens the asset
-   * instead. Throws `Access Denied` for a connector the caller's tenant does not own.
-   */
-  markCheckInjectsGone: async (
-    { repo }, input: { connectorId: string, injectIds: ReadonlyArray<string> },
-  ): Promise<void> => {
-    if (input.injectIds.length === 0) {
-      return;
-    }
-    await repo.assertConnectorVisible(input.connectorId);
-    await repo.markCheckInjectsGone(input.connectorId, input.injectIds);
-  },
 
   /** The tenant's scanned assets, and those scanned since `recentSince`, for the scan coverage of the patch capability. */
   getScanCoverage: async ({ repo }, recentSince: Date): Promise<ScanCoverageCounts> => repo.countScanCoverage(recentSince),

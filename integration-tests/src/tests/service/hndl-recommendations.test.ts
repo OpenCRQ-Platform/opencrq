@@ -1,4 +1,4 @@
-import type { CheckVerdictInput, EventOrigin, MisconfigurationKind } from '@app/module';
+import type { EventOrigin, MisconfigurationKind } from '@app/module';
 import {
   assetEvidence,
   AttackOutcome_HarvestNowDecryptLater,
@@ -12,16 +12,18 @@ import {
   thirdPartyAssets,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
+import type { CheckRunInput } from '../../helpers/check-runs';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -42,8 +44,8 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
   const scoped = () => services.withOrigin(adminOrigin);
   const crownJewel = (index: number) => scenario.assetIdByName.get(`Crown jewel ${index}`)!;
 
-  const recordVerdicts = async (verdicts: Array<[string, CheckVerdictInput['verdict']]>) => {
-    await services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({
+  const recordVerdicts = async (verdicts: Array<[string, CheckRunInput['verdict']]>) => {
+    await recordCheckRuns(services.withOrigin(connectorOrigin), {
       connectorId,
       verdicts: verdicts.map(([supportingAssetId, verdict]) => ({
         supportingAssetId,
@@ -53,17 +55,21 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
         simulationId: null,
         openaevScenarioId: null,
         verdict,
-        source: 'trace',
         checkedAt: new Date(),
       })),
     });
   };
 
+  // A run already holds the checks it failed: the finding is the same one.
   const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind, port: number | null = 443) => {
-    const id = uuidv7();
     await db.insert(assetEvidence).values({
-      id, tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
-    });
+      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
+    }).onConflictDoNothing();
+    const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
+      eq(assetEvidence.supportingAssetId, supportingAssetId),
+      eq(assetEvidence.misconfigurationKind, kind),
+      port === null ? isNull(assetEvidence.misconfigurationPort) : eq(assetEvidence.misconfigurationPort, port),
+    ));
     return id;
   };
 
@@ -274,11 +280,13 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       expect(all.summary.unscored).toBeGreaterThanOrEqual(2);
 
       const misconfigurations = await list({ type: 'misconfiguration' });
-      expect(misconfigurations.items.map((row) => row.id).toSorted()).toEqual([own, theirs].toSorted());
-      expect(misconfigurations.summary).toMatchObject({ total: 2, unscored: 2, unfiltered: all.summary.unfiltered });
+      expect(misconfigurations.items.map((row) => row.id)).toEqual(expect.arrayContaining([own, theirs]));
+      expect(misconfigurations.items.every((row) => row.findingType === 'misconfiguration' && row.cveId === null)).toBe(true);
+      expect(misconfigurations.summary).toMatchObject({ unscored: misconfigurations.summary.total, unfiltered: all.summary.unfiltered });
       expect((await list({ type: 'vulnerability' })).items.map((row) => row.id).toSorted()).toEqual(vulnerabilities.map((row) => row.id).toSorted());
-      expect((await list({ type: 'misconfiguration', operatedBy: 'third-party' })).items.map((row) => row.id)).toEqual([theirs]);
-      expect((await list({ type: 'misconfiguration', operatedBy: 'own' })).items.map((row) => row.id)).toEqual([own]);
+      expect((await list({ type: 'misconfiguration', operatedBy: 'third-party' })).items.map((row) => row.id)).toContain(theirs);
+      expect((await list({ type: 'misconfiguration', operatedBy: 'third-party' })).items.map((row) => row.id)).not.toContain(own);
+      expect((await list({ type: 'misconfiguration', operatedBy: 'own' })).items.map((row) => row.id)).toContain(own);
     });
 
     it('should say no third party operates an asset of a scenario reaching none', async () => {
@@ -289,13 +297,13 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
   });
 
   describe('carriers', () => {
-    it('should tell a carrier the check skipped from one it never reached, both counted untested', async () => {
+    it('should count a carrier a run reached without testing it as untested, the run leaving its checks as they were', async () => {
       await recordVerdicts([[crownJewel(4), 'skipped']]);
 
       const [control] = (await scoped().crqIndicators.getScenarioMeasuredControls(scenario.riskScenarioId))!;
       const carrier = (id: string) => control.carriers.find((row) => row.supportingAssetId === id);
-      expect(carrier(crownJewel(4))).toMatchObject({ verdict: null, skipped: true });
-      expect(carrier(crownJewel(1))).toMatchObject({ verdict: 'failed', skipped: false });
+      expect(carrier(crownJewel(4))).toMatchObject({ verdict: null, checkedAt: null });
+      expect(carrier(crownJewel(1))).toMatchObject({ verdict: 'failed' });
     });
   });
 

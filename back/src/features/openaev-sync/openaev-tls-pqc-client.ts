@@ -1,6 +1,6 @@
 import type { OpenaevAssetGroup } from './openaev-types';
 import type { OpenaevScenario, OpenaevScenarioInject, OpenaevSimulationDetail, OpenaevTag } from './openaev-control-points';
-import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult } from './openaev-tls-pqc';
+import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectResult, OpenaevInjectStatus } from './openaev-tls-pqc';
 import { createOpenaevTransport, OpenaevNotFoundError } from './openaev-api-client';
 import { openaevAssetGroupSchema, openaevPageSchema } from './openaev-types';
 import { openaevScenarioInjectSchema, openaevScenarioSchema, openaevSimulationDetailSchema, openaevTagSchema } from './openaev-control-points';
@@ -9,6 +9,7 @@ import {
   openaevInjectDetailSchema,
   openaevInjectFindingSchema,
   openaevInjectResultSchema,
+  openaevInjectStatusSchema,
   openaevSimulationSchema,
 } from './openaev-tls-pqc';
 
@@ -80,6 +81,13 @@ export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal
       const query = new URLSearchParams({ injectId, targetId: assetId, targetType: 'ASSETS' });
       const raw = await get(tenantPath(tenantId, `/injects/execution-traces?${query.toString()}`));
       return openaevExecutionTraceSchema.array().parse(raw);
+    },
+
+    /** Every trace of one inject, with the structured output each carries on an OpenAEV that exposes them. */
+    getInjectStatusAllTraces: async (tenantId: string, injectId: string): Promise<OpenaevInjectStatus> => {
+      const query = new URLSearchParams({ injectId });
+      const raw = await get(tenantPath(tenantId, `/injects/status-all-traces?${query.toString()}`));
+      return openaevInjectStatusSchema.parse(raw);
     },
 
     listAssetGroups: async (tenantId: string): Promise<Array<OpenaevAssetGroup>> => {

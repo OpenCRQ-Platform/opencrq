@@ -62,9 +62,9 @@ const PQC: MeasuredControl = {
   reach: 0.8,
   cappedByControl: null,
   carriers: [
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], skipped: false, stale: false, controlPoint: { id: POINT_ID, name: 'PQC customer portal' }, oneOffTest: false },
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], skipped: false, stale: false, controlPoint: null, oneOffTest: true },
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], skipped: false, stale: false, controlPoint: null, oneOffTest: false },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, controlPoint: { id: POINT_ID, name: 'PQC customer portal' }, oneOffTest: false },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, controlPoint: null, oneOffTest: true },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], stale: false, controlPoint: null, oneOffTest: false },
   ],
   assetsToComplete: { controlId: '0193a000-0000-7000-8000-000000000002', organizationId: '0193a000-0000-7000-8000-0000000000f1', count: 0 },
 };

@@ -1,5 +1,4 @@
 import type { SupportToPrimaryLinkRole } from '../../modules/asset-dependencies/link-roles';
-import type { CheckVerdict, CheckVerdictSource } from '../../modules/openaev-connector/schema';
 import type { AssetCategory, AssetCriticality, AssetSubcategory, MisconfigurationKind } from '../../modules/supporting-assets/constants';
 import type { SupportingAssetExposure } from '../../modules/supporting-assets/schema';
 import { deriveSeedId } from '../../seed-ids';
@@ -37,10 +36,11 @@ export interface HndlDefect {
   line: string,
 }
 
+/** One run of the check on an asset: the ports its report proves it tested, and the defects it reported there. */
 interface HndlCheck {
   wave: 0 | 1,
-  verdict: CheckVerdict,
-  source: CheckVerdictSource,
+  /** Empty for a run that reached the asset without testing it, which leaves its checks as they were. */
+  ports: Array<number>,
   defects: Array<HndlDefect>,
 }
 
@@ -53,30 +53,31 @@ export interface HndlAssetSpec {
   exposure: SupportingAssetExposure,
   criticality: AssetCriticality,
   links: Array<{ primaryAsset: HndlPrimaryAsset, roles: Array<SupportToPrimaryLinkRole> }>,
-  /** Oldest first. An asset no check reached is untested. */
+  /** Oldest first. An asset no run tested is untested. */
   checks: Array<HndlCheck>,
   thirdPartyEndpoint?: true,
 }
 
+// The injector's own sentences, endpoint first.
 const noHybrid = (hostname: string, port: number): HndlDefect => ({
   kind: 'no_hybrid_key_exchange',
   port,
-  line: `${hostname}:${port}: key exchange negotiated X25519 only, X25519MLKEM768 not offered`,
+  line: `${hostname}:${port}: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group x25519): traffic is exposed to harvest now, decrypt later`,
 });
 const legacyProtocol = (hostname: string, port: number): HndlDefect => ({
   kind: 'legacy_protocol',
   port,
-  line: `${hostname}:${port}: TLS 1.0 and TLS 1.1 still accepted`,
+  line: `${hostname}:${port}: legacy protocol TLSv1.1 accepted`,
 });
 const noTls13 = (hostname: string, port: number): HndlDefect => ({
   kind: 'no_tls13',
   port,
-  line: `${hostname}:${port}: highest protocol offered is TLS 1.2`,
+  line: `${hostname}:${port}: TLS 1.3 not supported`,
 });
 const shortKey = (hostname: string, port: number): HndlDefect => ({
   kind: 'key_below_transition_floor',
   port,
-  line: `${hostname}:${port}: host key RSA 2048 bits, below the 3072-bit transition floor`,
+  line: `${hostname}:${port}: certificate 'CN=${hostname}' key RSA 2048 bits is below the RSA 3072 transition floor`,
 });
 
 type HndlLink = HndlAssetSpec['links'][number];
@@ -97,11 +98,10 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     checks: [
       {
         wave: 0,
-        verdict: 'failed',
-        source: 'trace',
+        ports: [443],
         defects: [noHybrid('api.acme-bank.example', 443), legacyProtocol('api.acme-bank.example', 443)],
       },
-      { wave: 1, verdict: 'failed', source: 'trace', defects: [noHybrid('api.acme-bank.example', 443)] },
+      { wave: 1, ports: [443], defects: [noHybrid('api.acme-bank.example', 443)] },
     ],
   },
   {
@@ -114,11 +114,10 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     criticality: 'high',
     links: [transmitsCustomer],
     checks: [
-      { wave: 0, verdict: 'passed', source: 'trace', defects: [] },
+      { wave: 0, ports: [443], defects: [] },
       {
         wave: 1,
-        verdict: 'failed',
-        source: 'trace',
+        ports: [443],
         defects: [noHybrid('mobile-api.acme-bank.example', 443), noTls13('mobile-api.acme-bank.example', 443)],
       },
     ],
@@ -132,7 +131,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internal',
     criticality: 'high',
     links: [storesCustomer],
-    checks: [{ wave: 1, verdict: 'passed', source: 'trace', defects: [] }],
+    checks: [{ wave: 1, ports: [443], defects: [] }],
   },
   {
     name: 'Statement Archive SFTP',
@@ -143,7 +142,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internet_facing',
     criticality: 'high',
     links: [{ primaryAsset: 'customer', roles: ['stores', 'transmits'] }],
-    checks: [{ wave: 1, verdict: 'failed', source: 'deduction', defects: [noHybrid('sftp.acme-bank.example', 22), shortKey('sftp.acme-bank.example', 22)] }],
+    checks: [{ wave: 1, ports: [22], defects: [noHybrid('sftp.acme-bank.example', 22), shortKey('sftp.acme-bank.example', 22)] }],
   },
   {
     name: 'Branch VPN Concentrator',
@@ -154,7 +153,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internet_facing',
     criticality: 'high',
     links: [transmitsCustomer],
-    checks: [{ wave: 1, verdict: 'skipped', source: 'trace', defects: [] }],
+    checks: [{ wave: 1, ports: [], defects: [] }],
   },
   {
     name: 'Payments Message Bus',
@@ -188,8 +187,8 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     criticality: 'high',
     links: [{ primaryAsset: 'research', roles: ['stores'] }],
     checks: [
-      { wave: 0, verdict: 'passed', source: 'trace', defects: [] },
-      { wave: 1, verdict: 'passed', source: 'trace', defects: [] },
+      { wave: 0, ports: [443], defects: [] },
+      { wave: 1, ports: [443], defects: [] },
     ],
   },
   {
@@ -203,8 +202,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     links: [{ primaryAsset: 'research', roles: ['transmits'] }, transmitsCustomer],
     checks: [{
       wave: 1,
-      verdict: 'failed',
-      source: 'trace',
+      ports: [443],
       defects: [noHybrid('ingest.ledgerline-analytics.example', 443), legacyProtocol('ingest.ledgerline-analytics.example', 443)],
     }],
     thirdPartyEndpoint: true,
@@ -218,7 +216,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internet_facing',
     criticality: 'medium',
     links: [{ primaryAsset: 'research', roles: ['transmits'] }],
-    checks: [{ wave: 1, verdict: 'passed', source: 'trace', defects: [] }],
+    checks: [{ wave: 1, ports: [443], defects: [] }],
     thirdPartyEndpoint: true,
   },
   {
@@ -230,7 +228,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     exposure: 'internet_facing',
     criticality: 'low',
     links: [],
-    checks: [{ wave: 1, verdict: 'passed', source: 'trace', defects: [] }],
+    checks: [{ wave: 1, ports: [443], defects: [] }],
   },
   {
     name: 'Legacy Partner Portal',
@@ -243,8 +241,7 @@ export const HNDL_ASSET_SPECS: ReadonlyArray<HndlAssetSpec> = [
     links: [],
     checks: [{
       wave: 1,
-      verdict: 'failed',
-      source: 'trace',
+      ports: [443],
       defects: [noHybrid('partners.acme-bank.example', 443), legacyProtocol('partners.acme-bank.example', 443), noTls13('partners.acme-bank.example', 443)],
     }],
   },

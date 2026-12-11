@@ -19,4 +19,3 @@ export * from './supporting-asset-ttps';
 export * from './supporting-asset-update-sheet';
 export * from './supporting-assets-data-table';
 export * from './tags-data-table';
-export * from './tls-pqc-verdict-card';

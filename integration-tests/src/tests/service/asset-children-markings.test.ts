@@ -17,7 +17,6 @@ import {
   findingScoreRepository,
   findingScores,
   mitreTechniques,
-  openaevCheckVerdicts,
   openaevScanMeasurements,
   organizationAssets,
   primaryAssetReach,
@@ -307,21 +306,6 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
       expect(cleared?.scenarioName).toBe('Weekly scan');
       expect(uncleared).toBeNull();
-    });
-
-    it('should give no check verdict of a hidden asset named by its id', async () => {
-      await db.insert(openaevCheckVerdicts).values({
-        id: uuidv7(), tenantId, connectorId, supportingAssetId: red, openaevAssetId: 'oaev-red', checkName: 'tls-pqc', injectId: 'inject', verdict: 'failed', source: 'trace', checkedAt: new Date(),
-      });
-      const read = async (origin: EventOrigin) => ({
-        latest: await services.withOrigin(origin).openaevConnector.getLatestCheckVerdict(red, 'tls-pqc'),
-        history: await services.withOrigin(origin).openaevConnector.getCheckVerdictHistory(red, 'tls-pqc', 10),
-      });
-      const { cleared, uncleared } = await asBoth(read);
-
-      expect(cleared.latest?.verdict).toBe('failed');
-      expect(cleared.history.map((row) => row.injectId)).toEqual(['inject']);
-      expect(uncleared).toEqual({ latest: null, history: [] });
     });
 
     it('should name no harvest scenario whose data a hidden asset carries', async () => {

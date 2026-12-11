@@ -4,7 +4,7 @@ import type { InferRepository } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
 import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
-import type { MisconfigurationRuleTarget, MisconfigurationTarget } from './misconfiguration-rules';
+import type { MisconfigurationTarget } from './misconfiguration-rules';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -418,13 +418,6 @@ export const controlPointsService = defineService(
       await applyRules(repo, tenantId);
     });
   },
-
-  /** The enabled misconfiguration rules: which kind of which source counts against which control or layer. */
-  listMisconfigurationRuleTargets: async ({ repo }): Promise<Array<MisconfigurationRuleTarget>> =>
-    (await repo.listMeasurementRules()).flatMap((rule) => (rule.enabled && rule.type === 'misconfiguration'
-      && rule.misconfigurationCheck !== null && rule.misconfigurationKind !== null
-      ? [{ check: rule.misconfigurationCheck, kind: rule.misconfigurationKind, capabilityId: rule.capabilityId, capabilityExternalId: rule.capabilityExternalId }]
-      : [])),
 
   /**
    * What one kind of `check` counts against: the control or layer of each enabled rule naming it, a

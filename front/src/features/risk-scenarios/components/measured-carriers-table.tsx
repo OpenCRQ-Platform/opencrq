@@ -21,9 +21,7 @@ const VerdictChip: FunctionComponent<{ carrier: MeasuredCarrier }> = ({ carrier 
     case 'failed': return <Chip severity="high" label={t({ message: 'Failed', context: 'post-quantum TLS check verdict' })} />;
     case null: return carrier.stale
       ? <Chip label={t({ message: 'Expired (counts as untested)', context: 'post-quantum TLS check verdict' })} />
-      : carrier.skipped
-        ? <Chip label={t({ message: 'Skipped (counts as untested)', context: 'post-quantum TLS check verdict' })} />
-        : <Chip label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
+      : <Chip label={t({ message: 'Untested', context: 'post-quantum TLS check verdict' })} />;
   }
 };
 

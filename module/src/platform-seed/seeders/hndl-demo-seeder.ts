@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { SeedContext } from '../platform-seed-registry';
-import type { HndlAssetSpec, HndlDefect, HndlPrimaryAsset } from '../data/hndl-demo';
+import type { HndlAssetSpec, HndlPrimaryAsset } from '../data/hndl-demo';
 import { AttackOutcome_HarvestNowDecryptLater } from '../../modules/attack-outcomes/data';
 import { supportToPrimaryLinks } from '../../modules/asset-dependencies/schema';
 import { BusinessValueCategory_PersonalData, BusinessValueCategory_ProprietaryInformation } from '../../modules/business-value-categories/data';
@@ -11,7 +11,7 @@ import { controlPointAttachments, openaevControlPoints } from '../../modules/con
 import { controlCapabilityAssessmentEvents, controlCapabilityAssessments } from '../../modules/controls/capability/schema';
 import { crqIndicatorTefInputs } from '../../modules/crq-indicators/schema';
 import { financialProfiles } from '../../modules/financial-profiles/schema';
-import { openaevAssets, openaevCheckVerdicts } from '../../modules/openaev-connector/schema';
+import { openaevAssets } from '../../modules/openaev-connector/schema';
 import { openctiStreamObjects } from '../../modules/opencti-connector/schema';
 import { organizations } from '../../modules/organizations/schema';
 import { primaryAssets } from '../../modules/primary-assets/schema';
@@ -27,6 +27,7 @@ import {
   supportingAssetSources,
 } from '../../modules/supporting-assets/schema';
 import { deriveSeedId } from '../../seed-ids';
+import { TLS_PQC_CHECK_KINDS } from '../../modules/supporting-assets/constants';
 import {
   buildHndlMirrorObjects,
   HNDL_ACCESS_ASSUMED_TEF,
@@ -85,7 +86,6 @@ const capabilityIdOf = (externalId: string): string => {
 };
 const acmeJobOrigin = (jobKind: 'opencti-mirror-rebuild') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
 
-const RETIREMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc check';
 const MIRROR_REBUILD_BATCHES = 10;
 
 const PRIMARY_ASSET_IDS: Record<HndlPrimaryAsset, string> = {
@@ -95,23 +95,29 @@ const PRIMARY_ASSET_IDS: Record<HndlPrimaryAsset, string> = {
 
 const daysAgo = (now: Date, days: number): Date => new Date(now.getTime() - days * 86_400_000);
 
-const tlsPqcScope = (openaevAssetId: string): string => `tls-pqc:${openaevAssetId}`;
-const defectKey = (defect: HndlDefect): string => `${defect.kind}:${defect.port ?? ''}`;
+const tlsPqcScope = (openaevAssetId: string, port: number | null): string =>
+  (port === null ? `tls-pqc:${openaevAssetId}` : `tls-pqc:${openaevAssetId}:${port}`);
 
 /**
- * Each defect an asset's checks reported, with the first and the last check naming it: one the latest
- * check left out is closed by it, as the sync closes it.
+ * Every check each port of an asset had, oldest run first: on every port a run tested, each of the
+ * test's checks, failed by the line of the defect it reported there and passed otherwise, the
+ * transition floor left alone on a port whose certificate it reported weak, as the sync writes them.
  */
-const defectsOf = (spec: HndlAssetSpec) => {
-  const latestWave = spec.checks.at(-1)?.wave;
-  const byKey = new Map<string, { defect: HndlDefect, firstWave: 0 | 1, lastWave: 0 | 1 }>();
-  for (const check of spec.checks) {
-    for (const defect of check.defects) {
-      const held = byKey.get(defectKey(defect));
-      byKey.set(defectKey(defect), { defect, firstWave: held?.firstWave ?? check.wave, lastWave: check.wave });
-    }
-  }
-  return [...byKey.values()].map((entry) => ({ ...entry, closedAtWave: entry.lastWave === latestWave ? null : latestWave ?? null }));
+const checksOf = (spec: HndlAssetSpec) => {
+  const ports = [...new Set(spec.checks.flatMap((check) => check.ports))].sort((a, b) => a - b);
+  return ports.flatMap((port) => TLS_PQC_CHECK_KINDS.flatMap((kind) => {
+    const runs = spec.checks.flatMap((check) => {
+      if (!check.ports.includes(port)) {
+        return [];
+      }
+      const defectOf = (defectKind: string) => check.defects.find((defect) => defect.kind === defectKind && defect.port === port);
+      if (kind === 'key_below_transition_floor' && defectOf('weak_certificate') !== undefined) {
+        return [];
+      }
+      return [{ wave: check.wave, line: defectOf(kind)?.line ?? null }];
+    });
+    return runs.length === 0 ? [] : [{ kind, port, runs }];
+  }));
 };
 
 const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
@@ -217,21 +223,6 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
   })));
   await db.insert(supportToPrimaryLinks).values(links.map((link, index) => ({ id: hndlDemoPrimaryLinkId(index), ...link })));
 
-  const verdicts = HNDL_ASSET_SPECS.flatMap((spec, index) => spec.checks.map((check) => ({
-    tenantId: Tenant_Acme,
-    connectorId: IntegrationSetting_AcmeOpenaev,
-    supportingAssetId: hndlDemoAssetId(index),
-    openaevAssetId: hndlOpenaevAssetId(index),
-    checkName: 'tls-pqc' as const,
-    injectId: HNDL_CHECK_WAVES[check.wave].injectId,
-    simulationId: HNDL_CHECK_WAVES[check.wave].simulationId,
-    openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
-    verdict: check.verdict,
-    source: check.source,
-    misconfigurationKinds: [...new Set(check.defects.map((defect) => defect.kind))].sort(),
-    checkedAt: waveAt(check.wave),
-    updatedAt: waveAt(check.wave),
-  })));
   // Both waves come from one OpenAEV scenario, which the tenant's default rule attaches to the layer.
   await db.insert(openaevControlPoints).values({
     id: ControlPoint_HndlWeeklyCheck,
@@ -257,7 +248,6 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     ruleId: defaultMeasurementRuleId(Tenant_Acme),
     createdAt: waveAt(0),
   });
-  await db.insert(openaevCheckVerdicts).values(verdicts.map((verdict, index) => ({ id: hndlDemoVerdictId(index), ...verdict })));
   await db.insert(openaevAssets).values(HNDL_ASSET_SPECS.map((_spec, index) => ({
     tenantId: Tenant_Acme,
     connectorId: IntegrationSetting_AcmeOpenaev,
@@ -272,26 +262,29 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
   const historyRows: Array<typeof assetEvidenceHistory.$inferInsert> = [];
   const verdictRows: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
   HNDL_ASSET_SPECS.forEach((spec, assetIndex) => {
-    for (const { defect, firstWave, lastWave, closedAtWave } of defectsOf(spec)) {
+    const openaevAssetId = hndlOpenaevAssetId(assetIndex);
+    for (const { kind, port, runs } of checksOf(spec)) {
       const findingIndex = evidenceRows.length;
       const id = hndlDemoFindingId(findingIndex);
-      const openedAt = waveAt(firstWave);
-      const lastReportedAt = waveAt(lastWave);
-      const closedAt = closedAtWave === null ? null : waveAt(closedAtWave);
-      const wave = HNDL_CHECK_WAVES[lastWave];
-      const sourceFindingId = `${hndlOpenaevAssetId(assetIndex)}:tls-pqc:${defectKey(defect)}`;
+      const [first] = runs;
+      const last = runs.at(-1);
+      if (first === undefined || last === undefined) {
+        continue;
+      }
+      const sourceFindingId = `${openaevAssetId}:tls-pqc:${kind}:${port}`;
+      const lastWave = HNDL_CHECK_WAVES[last.wave];
       evidenceRows.push({
         id,
         supportingAssetId: hndlDemoAssetId(assetIndex),
         tenantId: Tenant_Acme,
         misconfigurationCheck: 'tls-pqc',
-        misconfigurationKind: defect.kind,
-        misconfigurationPort: defect.port,
-        evaluatedAt: lastReportedAt,
-        sourceSimulationId: wave.simulationId,
-        sourceInjectId: wave.injectId,
-        createdAt: openedAt,
-        updatedAt: closedAt ?? openedAt,
+        misconfigurationKind: kind,
+        misconfigurationPort: port,
+        evaluatedAt: waveAt(last.wave),
+        sourceSimulationId: lastWave.simulationId,
+        sourceInjectId: lastWave.injectId,
+        createdAt: waveAt(first.wave),
+        updatedAt: waveAt(last.wave),
       });
       sourceRows.push({
         id: hndlDemoFindingSourceId(findingIndex),
@@ -299,63 +292,60 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
         assetEvidenceId: id,
         connectorId: IntegrationSetting_AcmeOpenaev,
         sourceFindingId,
-        scope: tlsPqcScope(hndlOpenaevAssetId(assetIndex)),
-        isExposed: true,
-        reason: defect.line,
-        externalReference: `${wave.injectId}:${defectKey(defect)}`,
-        firstSeenAt: openedAt,
-        lastSeenAt: lastReportedAt,
-        lastReportedAt,
-        evaluatedAt: lastReportedAt,
+        scope: tlsPqcScope(openaevAssetId, port),
+        isExposed: last.line !== null,
+        reason: last.line,
+        externalReference: last.line === null ? null : `${lastWave.injectId}:${kind}:${port}`,
+        firstSeenAt: waveAt(first.wave),
+        lastSeenAt: waveAt(last.wave),
+        lastReportedAt: waveAt(last.wave),
+        evaluatedAt: waveAt(last.wave),
       });
-      historyRows.push({
-        id: hndlDemoFindingHistoryId(findingIndex, 0),
-        tenantId: Tenant_Acme,
-        assetEvidenceId: id,
-        stateChangedAt: openedAt,
-        observedAt: openedAt,
-        state: 'applicable',
-        reason: defect.line,
-        origin: 'exposed',
-      });
-      verdictRows.push({
-        id: hndlDemoFindingHistoryId(findingIndex, 0),
-        tenantId: Tenant_Acme,
-        assetEvidenceId: id,
-        connectorId: IntegrationSetting_AcmeOpenaev,
-        sourceFindingId,
-        isExposed: true,
-        observedAt: openedAt,
-        recordedAt: openedAt,
-      });
-      if (closedAt !== null) {
-        historyRows.push({
-          id: hndlDemoFindingHistoryId(findingIndex, 1),
+      runs.forEach((run, runIndex) => {
+        const wave = HNDL_CHECK_WAVES[run.wave];
+        verdictRows.push({
+          id: hndlDemoVerdictId(verdictRows.length),
           tenantId: Tenant_Acme,
           assetEvidenceId: id,
-          stateChangedAt: closedAt,
-          observedAt: closedAt,
-          state: 'dismissed',
-          reason: RETIREMENT_REASON,
-          origin: 'no_longer_reported',
+          connectorId: IntegrationSetting_AcmeOpenaev,
+          sourceFindingId,
+          isExposed: run.line !== null,
+          observedAt: waveAt(run.wave),
+          recordedAt: waveAt(run.wave),
+          sourceSimulationId: wave.simulationId,
+          sourceInjectId: wave.injectId,
+          openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
         });
-      }
+        const previous = runIndex === 0 ? undefined : runs[runIndex - 1];
+        if (previous === undefined || (previous.line === null) !== (run.line === null)) {
+          historyRows.push({
+            id: hndlDemoFindingHistoryId(findingIndex, runIndex),
+            tenantId: Tenant_Acme,
+            assetEvidenceId: id,
+            stateChangedAt: waveAt(run.wave),
+            observedAt: waveAt(run.wave),
+            state: run.line === null ? 'dismissed' : 'applicable',
+            reason: run.line,
+            origin: run.line === null ? 'not_exposed' : 'exposed',
+          });
+        }
+      });
     }
   });
   await db.insert(assetEvidence).values(evidenceRows);
   await db.insert(assetEvidenceSources).values(sourceRows);
   await db.insert(assetEvidenceHistory).values(historyRows);
   await db.insert(assetEvidenceVerdicts).values(verdictRows);
-  // The latest check walked each asset it reached whole: what it left out reads as no longer reported.
+  // The latest run that tested an asset walked it whole, under its own scope and each port's.
   await db.insert(assetEnumerations).values(HNDL_ASSET_SPECS.flatMap((spec, index) => {
-    const latest = spec.checks.at(-1);
-    return latest === undefined || latest.verdict === 'skipped' ? [] : [{
+    const latest = spec.checks.findLast((check) => check.ports.length > 0);
+    return latest === undefined ? [] : [null, ...latest.ports].map((port) => ({
       tenantId: Tenant_Acme,
       connectorId: IntegrationSetting_AcmeOpenaev,
       supportingAssetId: hndlDemoAssetId(index),
-      scope: tlsPqcScope(hndlOpenaevAssetId(index)),
+      scope: tlsPqcScope(hndlOpenaevAssetId(index), port),
       lastReportedAt: waveAt(latest.wave),
-    }];
+    }));
   }));
 
   const assessed = HNDL_DIT_ASSESSMENTS.map((assessment) => ({ assessment, capabilityId: capabilityIdOf(assessment.externalId) }));

@@ -1,4 +1,4 @@
-import type { CheckVerdictInput, EventOrigin, MisconfigurationKind, SupportToPrimaryLinkRole } from '@app/module';
+import type { EventOrigin, MisconfigurationKind, SupportToPrimaryLinkRole } from '@app/module';
 import {
   assetEvidence,
   AttackOutcome_HarvestNowDecryptLater,
@@ -11,9 +11,11 @@ import {
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { CheckRunInput } from '../../helpers/check-runs';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -58,8 +60,8 @@ describe('the assets a control covers', () => {
   };
 
   const verdict = (
-    supportingAssetId: string, value: CheckVerdictInput['verdict'], checkedAt: Date, openaevScenarioId: string | null, misconfigurationKinds?: Array<MisconfigurationKind>,
-  ): CheckVerdictInput => ({
+    supportingAssetId: string, value: CheckRunInput['verdict'], checkedAt: Date, openaevScenarioId: string | null, misconfigurationKinds?: Array<MisconfigurationKind>,
+  ): CheckRunInput => ({
     supportingAssetId,
     openaevAssetId: `oaev-${supportingAssetId}`,
     checkName: 'tls-pqc',
@@ -67,18 +69,18 @@ describe('the assets a control covers', () => {
     simulationId: openaevScenarioId === null ? null : uuidv7(),
     openaevScenarioId,
     verdict: value,
-    source: 'trace',
     checkedAt,
     misconfigurationKinds,
   });
 
-  const record = (verdicts: Array<CheckVerdictInput>) =>
-    services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
+  const record = (verdicts: Array<CheckRunInput>) =>
+    recordCheckRuns(services.withOrigin(connectorOrigin), { connectorId, verdicts });
 
+  // A run already holds the checks it failed: the finding is the same one.
   const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind) => {
     await db.insert(assetEvidence).values({
-      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: 443,
-    });
+      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: kind === 'unrecognised_line' ? null : 443,
+    }).onConflictDoNothing();
   };
 
   const assetsOf = async (origin: EventOrigin = adminOrigin, capabilityId = ditId, scope: string | null = null) => {
@@ -144,7 +146,7 @@ describe('the assets a control covers', () => {
       ]);
       await misconfiguration(portal, 'no_hybrid_key_exchange');
       await misconfiguration(portal, 'legacy_protocol');
-      await misconfiguration(portal, 'ca_on_p256');
+      await misconfiguration(portal, 'unrecognised_line');
     });
 
     it('lists the reached assets and the untested carriers, failing first, each with the test behind its verdict', async () => {
@@ -190,21 +192,6 @@ describe('the assets a control covers', () => {
         ['vault', 'untested'],
         ['gateway', 'passed'],
       ]);
-    });
-
-    it('lists the run history of an asset newest first, with its control point and the defects each run reported', async () => {
-      const history = await scoped().openaevConnector.getCheckVerdictHistory(portal, 'tls-pqc', 10);
-      expect(history.map((row) => [row.verdict, row.controlPoint?.name ?? null, row.misconfigurationKinds])).toEqual([
-        ['failed', 'Weekly post-quantum check', ['legacy_protocol', 'no_hybrid_key_exchange']],
-        ['passed', 'Weekly post-quantum check', null],
-      ]);
-    });
-
-    it('keeps a run\'s defects when a later reading of the same run does not know them', async () => {
-      const [latest] = await scoped().openaevConnector.getCheckVerdictHistory(portal, 'tls-pqc', 1);
-      await record([{ ...verdict(portal, 'failed', latest.checkedAt, WEEKLY_SCENARIO), injectId: latest.injectId, simulationId: latest.simulationId, openaevAssetId: latest.openaevAssetId }]);
-      const [reread] = await scoped().openaevConnector.getCheckVerdictHistory(portal, 'tls-pqc', 1);
-      expect(reread.misconfigurationKinds).toEqual(['legacy_protocol', 'no_hybrid_key_exchange']);
     });
 
     it('keeps, for a scope with a closed estate, only the assets it maps and its scenarios\' carriers', async () => {

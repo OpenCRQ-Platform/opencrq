@@ -1,5 +1,4 @@
-import type { CheckVerdictInput, MisconfigurationKind, MisconfigurationRuleTarget } from '@app/module';
-import { kindsCountedAgainst, MEASURED_CONTROLS, TLS_PQC_INJECTOR_TYPE } from '@app/module';
+import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
 import type { MisconfigurationEvidenceRow, OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { ControlPointsPhaseServices } from './openaev-control-points-phase';
@@ -13,10 +12,11 @@ import {
   candidateAssetsOf,
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
-  tlsPqcDefectKindsOf,
+  testedPortsOf,
+  tlsPqcAssetScopeOf,
+  tlsPqcEndpointsOf,
   tlsPqcRunTestedAsset,
   tlsPqcScope,
-  tlsPqcVerdictOf,
   toTlsPqcInjectRun,
   unrecognisedTlsPqcFindingsOf,
 } from './openaev-tls-pqc';
@@ -31,15 +31,9 @@ const RETIREMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc chec
 
 /** The service methods the phase calls, as plain functions so a test can hand them over as `vi.fn()`. */
 export interface TlsPqcPhaseServices extends ControlPointsPhaseServices {
-  controlPoints: ControlPointsPhaseServices['controlPoints'] & {
-    listMisconfigurationRuleTargets: () => Promise<Array<MisconfigurationRuleTarget>>,
-  },
   openaevConnector: {
     getTlsPqcCursor: (connectorId: string, openaevTenantId: string) => Promise<string | null>,
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
-    recordCheckVerdicts: (input: { connectorId: string, verdicts: ReadonlyArray<CheckVerdictInput> }) => Promise<void>,
-    listLiveCheckInjects: (input: { connectorId: string, openaevTenantId: string }) => Promise<Array<string>>,
-    markCheckInjectsGone: (input: { connectorId: string, injectIds: ReadonlyArray<string> }) => Promise<void>,
   },
   supportingAssets: {
     bulkUpsertEvidence: (evidences: Array<MisconfigurationEvidenceRow>) => Promise<unknown>,
@@ -89,7 +83,8 @@ const readAll = async <T>(fetchPage: (page: number) => Promise<{ content: Array<
 };
 
 /**
- * The finished `tls-pqc` runs of one OpenAEV tenant changed since `since`, each with its findings:
+ * The finished `tls-pqc` runs of one OpenAEV tenant changed since `since`, each with its findings
+ * and the endpoints its structured report names:
  * the atomic testings, then the injects of the simulations that finished, with the ids of those
  * simulations. An inject is recognised by its contract's injector, and one deleted between the
  * listing and its read is left out.
@@ -125,7 +120,7 @@ export const readFinishedTlsPqcRuns = async (params: {
         return;
       }
       const findings = await readAll((page) => client.searchInjectFindings(openaevTenantId, injectId, page), signal);
-      const run = toTlsPqcInjectRun(inject, findings);
+      const run = toTlsPqcInjectRun(inject, findings, tlsPqcEndpointsOf(await client.getInjectStatusAllTraces(openaevTenantId, injectId)));
       if (run !== null) {
         runs.push(run);
       }
@@ -202,86 +197,37 @@ const testedAssetsByInject = (
     .filter((openaevAssetId) => tlsPqcRunTestedAsset(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? []))),
 ]));
 
-/** The verdict of every run on every known asset it checked: an asset's older runs in the window are its history. */
-const tlsPqcVerdictsOf = (params: {
-  runs: ReadonlyArray<TlsPqcInjectRun>,
-  checkedByInject: ReadonlyMap<string, ReadonlySet<string>>,
-  tracesByInject: ReadonlyMap<string, TracesByAsset>,
-  assetIdMap: ReadonlyMap<string, string>,
-  scenarioOfSimulation: ReadonlyMap<string, string | null>,
-  countedKinds: ReadonlySet<MisconfigurationKind>,
-}): Array<CheckVerdictInput> => {
-  const { runs, checkedByInject, tracesByInject, assetIdMap, scenarioOfSimulation, countedKinds } = params;
-  return runs.flatMap((run) => [...(checkedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
-    const supportingAssetId = assetIdMap.get(openaevAssetId);
-    if (supportingAssetId === undefined) {
-      return [];
-    }
-    const unrecognised = unrecognisedTlsPqcFindingsOf(run, openaevAssetId);
-    if (unrecognised.length > 0) {
-      logWarn('A tls-pqc finding has wording this reader does not know: its asset reads skipped and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
-    }
-    return [{
-      supportingAssetId,
-      openaevAssetId,
-      checkName: 'tls-pqc',
-      injectId: run.injectId,
-      simulationId: run.simulationId,
-      openaevScenarioId: run.simulationId === null ? null : scenarioOfSimulation.get(run.simulationId) ?? null,
-      checkedAt: run.finishedAt,
-      misconfigurationKinds: tlsPqcDefectKindsOf(run, openaevAssetId),
-      ...tlsPqcVerdictOf(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? [], countedKinds),
-    }];
-  }));
-};
-
 /**
- * Marks gone the verdicts' injects OpenAEV no longer has, a relaunched atomic testing deleting its
- * inject, so that a verdict's link opens its asset instead. An inject this reading just read exists.
+ * The scopes the latest run of an asset walked whole: the asset's own, and each port it proves it
+ * tested; on an OpenAEV that exposes no report, every port the asset holds or is given a finding on,
+ * as a run read its defects alone. A run reporting a line this reader does not recognise proves no
+ * port.
  */
-const markGoneInjects = async (params: {
-  client: Pick<OpenaevTlsPqcClient, 'injectExists'>,
-  svc: TlsPqcPhaseServices,
-  connectorId: string,
-  openaevTenantId: string,
-  read: ReadonlySet<string>,
-  signal: AbortSignal,
-}): Promise<number> => {
-  const { client, svc, connectorId, openaevTenantId, read, signal } = params;
-  const candidates = (await svc.openaevConnector.listLiveCheckInjects({ connectorId, openaevTenantId })).filter((injectId) => !read.has(injectId));
-  const gone: Array<string> = [];
-  let unanswered = 0;
-  await mapWithConcurrency(candidates, FETCH_CONCURRENCY, async (injectId) => {
-    try {
-      if (!await client.injectExists(openaevTenantId, injectId)) {
-        gone.push(injectId);
-      }
-    } catch {
-      unanswered++;
-    }
-  }, signal);
-  if (unanswered > 0) {
-    logWarn('OpenAEV did not say whether some tls-pqc injects still exist, they are checked again at the next sync', { openaevTenantId, injects: unanswered });
+const enumeratedScopesOf = (run: TlsPqcInjectRun, openaevAssetId: string, knownScopes: ReadonlyArray<string>): Array<string> => {
+  const assetScope = tlsPqcScope(openaevAssetId);
+  const tested = testedPortsOf(run, openaevAssetId);
+  if (tested === null) {
+    return [...new Set([assetScope, ...knownScopes])];
   }
-  if (signal.aborted) {
-    return 0;
+  if (unrecognisedTlsPqcFindingsOf(run, openaevAssetId).length > 0) {
+    return [assetScope];
   }
-  await svc.openaevConnector.markCheckInjectsGone({ connectorId, injectIds: gone });
-  return gone.length;
+  return [assetScope, ...[...tested.keys()].map((port) => tlsPqcScope(openaevAssetId, port))];
 };
 
 /**
- * Reads the finished `tls-pqc` checks of one OpenAEV tenant. Imports their defects as
- * misconfiguration findings, and closes on each asset those its latest check no longer reports:
- * OpenAEV keeps a finding once the server is fixed, so only the latest check of an asset tells what
- * is still wrong. Records the scenarios the finished simulations were launched from as control
- * points, the verdict of every check on every asset it reached with the scenario it came from, and
- * marks the injects of earlier verdicts that OpenAEV has since deleted.
+ * Reads the finished `tls-pqc` checks of one OpenAEV tenant and writes, for each asset a run tested,
+ * every check of every port it proves it tested, passed or failed, and the defects it reports
+ * elsewhere, each row naming its run and the OpenAEV scenario that run came from. Every run newer
+ * than what an asset holds writes its rows, so each is an occurrence of the checks; the latest then
+ * closes what it no longer reports under the scopes it walked whole (`enumeratedScopesOf`): OpenAEV
+ * keeps a finding once the server is fixed, so only the latest run tells what is still wrong. The
+ * scenarios the finished simulations were launched from are recorded as control points first.
  *
- * A check that reached an asset without testing it leaves its findings to the latest check that did.
- * An asset OpenCRQ does not know, or a target with no asset, is skipped. A check older than what an
- * asset already holds is not read as its latest. The reading resumes where the last completed one
- * started, never more than thirty days back; one cut short leaves the cursor where it was.
+ * A run that reached an asset without testing it, and a port it did not reach, leave their checks as
+ * they were. An asset OpenCRQ does not know, or a target with no asset, is skipped. A run older than
+ * what an asset already holds is not read. The reading resumes where the last completed one started,
+ * never more than thirty days back; one cut short leaves the cursor where it was.
  */
 export const syncTlsPqcChecks = async (params: {
   client: OpenaevTlsPqcClient,
@@ -291,7 +237,7 @@ export const syncTlsPqcChecks = async (params: {
   assetIdMap: ReadonlyMap<string, string>,
   signal: AbortSignal,
   now: () => Date,
-}): Promise<{ written: number, assets: number, verdicts: number, goneInjects: number }> => {
+}): Promise<{ written: number, assets: number }> => {
   const { client, svc, connectorId, openaevTenantId, assetIdMap, signal, now } = params;
   const startedAt = now();
   const cursor = await svc.openaevConnector.getTlsPqcCursor(connectorId, openaevTenantId);
@@ -300,9 +246,9 @@ export const syncTlsPqcChecks = async (params: {
 
   const { runs, simulationIds } = await readFinishedTlsPqcRuns({ client, openaevTenantId, since, signal });
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
+    return { written: 0, assets: 0 };
   }
-  // Recorded before the verdicts, so that a verdict of a scenario never waits for its control point.
+  // Recorded before the checks, so that a run of a scenario never waits for its control point.
   const scenarioOfSimulation = await syncControlPoints({
     client,
     svc,
@@ -312,57 +258,72 @@ export const syncTlsPqcChecks = async (params: {
     signal,
   });
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
+    return { written: 0, assets: 0 };
   }
   const groupMembers = runs.some((run) => run.targetAssetGroupIds.length > 0) ? await readAssetGroupMembers(client, openaevTenantId) : new Map<string, Array<string>>();
   const tracesByInject = await readTlsPqcTraces({ client, openaevTenantId, runs, groupMembers, assetIdMap, signal });
   // A trace read cut short would credit a run with too few assets, or its targets by deduction.
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
+    return { written: 0, assets: 0 };
   }
-  const checkedByInject = checkedAssetsByInject(runs, groupMembers, tracesByInject);
-  const latestByAsset = [...latestTlsPqcRunPerAsset(runs, testedAssetsByInject(runs, checkedByInject, tracesByInject))].flatMap(([openaevAssetId, run]) => {
+  const testedByInject = testedAssetsByInject(runs, checkedAssetsByInject(runs, groupMembers, tracesByInject), tracesByInject);
+  const latestByAsset = [...latestTlsPqcRunPerAsset(runs, testedByInject)].flatMap(([openaevAssetId, run]) => {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
-    return supportingAssetId === undefined ? [] : [{ openaevAssetId, supportingAssetId, run, scope: tlsPqcScope(openaevAssetId) }];
+    return supportingAssetId === undefined ? [] : [{ openaevAssetId, supportingAssetId, run }];
   });
-  const observedAt = await svc.supportingAssets.findMisconfigurationObservedAtByScope(connectorId, latestByAsset.map(({ scope }) => scope));
-  const current = latestByAsset.filter(({ scope, run }) => (observedAt.get(scope)?.getTime() ?? -Infinity) <= run.finishedAt.getTime());
+  const held = await svc.supportingAssets.findMisconfigurationObservedAtByScope(connectorId, latestByAsset.map(({ openaevAssetId }) => tlsPqcScope(openaevAssetId)));
+  const heldByAssetScope = Map.groupBy([...held], ([scope]) => tlsPqcAssetScopeOf(scope));
+  const heldAt = (openaevAssetId: string): number => Math.max(-Infinity, ...(heldByAssetScope.get(tlsPqcScope(openaevAssetId)) ?? []).map(([, at]) => at.getTime()));
+  const current = latestByAsset.filter(({ openaevAssetId, run }) => heldAt(openaevAssetId) <= run.finishedAt.getTime());
   const stale = latestByAsset.length - current.length;
   if (stale > 0) {
     logWarn('OpenAEV tls-pqc checks older than the results already held were not read as the latest', { openaevTenantId, assets: stale });
   }
-
-  let written = 0;
-  if (current.length > 0) {
-    // Taken before the findings are written, so that what the latest check reported compares as
-    // fresher, and on the wall clock the evidence service stamps sources with.
-    const enumeratedAt = new Date();
-    await svc.supportingAssets.markScopesEnumerated({
-      connectorId,
-      pairs: current.map(({ supportingAssetId, scope }) => ({ supportingAssetId, scope })),
-      enumeratedAt,
-    });
-    const rows = current.flatMap(({ openaevAssetId, supportingAssetId, run }) => buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId }));
-    if (rows.length > 0) {
-      await svc.supportingAssets.bulkUpsertEvidence(rows);
+  if (current.length === 0) {
+    if (!signal.aborted) {
+      await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
     }
-    written = rows.length;
-    await svc.supportingAssets.recomputeEvidenceStateForAssets({
-      supportingAssetIds: [...new Set(current.map(({ supportingAssetId }) => supportingAssetId))],
-      reason: RETIREMENT_REASON,
-    });
+    return { written: 0, assets: 0 };
   }
-  const countedKinds = kindsCountedAgainst(
-    await svc.controlPoints.listMisconfigurationRuleTargets(),
-    'tls-pqc',
-    MEASURED_CONTROLS.filter((control) => control.checkName === 'tls-pqc').map((control) => control.capabilityExternalId),
-  );
-  const verdicts = tlsPqcVerdictsOf({ runs, checkedByInject, tracesByInject, assetIdMap, scenarioOfSimulation, countedKinds });
-  await svc.openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
+
+  const readAssets = new Set(current.map(({ openaevAssetId }) => openaevAssetId));
+  const rows = runs.flatMap((run) => [...(testedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
+    const supportingAssetId = assetIdMap.get(openaevAssetId);
+    if (supportingAssetId === undefined || !readAssets.has(openaevAssetId) || heldAt(openaevAssetId) > run.finishedAt.getTime()) {
+      return [];
+    }
+    const unrecognised = unrecognisedTlsPqcFindingsOf(run, openaevAssetId);
+    if (unrecognised.length > 0) {
+      logWarn('A tls-pqc finding has wording this reader does not know: the run passes no check of the asset and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
+    }
+    const openaevScenarioId = run.simulationId === null ? null : scenarioOfSimulation.get(run.simulationId) ?? null;
+    return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId, openaevScenarioId });
+  }));
+  // Taken before the findings are written, so that what the latest run reported compares as
+  // fresher, and on the wall clock the evidence service stamps sources with.
+  const enumeratedAt = new Date();
+  await svc.supportingAssets.markScopesEnumerated({
+    connectorId,
+    pairs: current.flatMap(({ openaevAssetId, supportingAssetId, run }) => enumeratedScopesOf(
+      run,
+      openaevAssetId,
+      [
+        ...(heldByAssetScope.get(tlsPqcScope(openaevAssetId)) ?? []).map(([scope]) => scope),
+        ...rows.filter((row) => row.scope.startsWith(`${tlsPqcScope(openaevAssetId)}:`)).map((row) => row.scope),
+      ],
+    ).map((scope) => ({ supportingAssetId, scope }))),
+    enumeratedAt,
+  });
+  if (rows.length > 0) {
+    await svc.supportingAssets.bulkUpsertEvidence(rows);
+  }
+  await svc.supportingAssets.recomputeEvidenceStateForAssets({
+    supportingAssetIds: [...new Set(current.map(({ supportingAssetId }) => supportingAssetId))],
+    reason: RETIREMENT_REASON,
+  });
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
   }
-  const goneInjects = await markGoneInjects({ client, svc, connectorId, openaevTenantId, read: new Set(runs.map((run) => run.injectId)), signal });
-  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: written, verdicts: verdicts.length, goneInjects });
-  return { written, assets: current.length, verdicts: verdicts.length, goneInjects };
+  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: rows.length });
+  return { written: rows.length, assets: current.length };
 };

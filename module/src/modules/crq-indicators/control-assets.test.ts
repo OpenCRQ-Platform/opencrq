@@ -8,7 +8,6 @@ const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * 86_400_0
 
 const test = (verdict: ControlAssetTest['verdict'], days: number, injectId = `inject-${verdict}-${days}`): ControlAssetTest => ({
   verdict,
-  source: 'trace',
   checkedAt: daysAgo(days),
   injectId,
   simulationId: 'simulation',

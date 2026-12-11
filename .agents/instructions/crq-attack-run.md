@@ -822,12 +822,13 @@ comes back at the declared posture.
 
 **A misconfiguration counts against a control through a rule.** A `misconfiguration` measurement
 rule (`control-points` module) says that one kind a source reports (`tls-pqc` today) counts against
-one control or layer; every tenant gets five enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`): no
-hybrid key exchange against `DIT-PQC`, legacy protocol and no TLS 1.3 against `DIT`, CA on P-256 and
-key below the transition floor against `PKI`. A failed handshake has none and reads as untested, as a
-port not checked does, and a kind no rule names moves no figure. For the measured layer the rules
-decide the verdict at sync (`tlsPqcVerdictOf`): failed on a counted kind, so a rule change reaches the
-verdicts of the runs read after it. For any other control, the run counts the estate's assets of the
+one control or layer; every tenant gets six enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`): no
+hybrid key exchange against `DIT-PQC`, legacy protocol, no TLS 1.3, CA on P-256, key below the
+transition floor and weak certificate against `DIT`. Each kind is a check of its own, one finding per
+asset and port, passed or failed (`buildTlsPqcEvidenceRows`); a failed handshake and a port not checked
+are no checks and leave the port's checks as they were, and a kind no rule names moves no figure. For
+the measured layer the rules are read at every reading (`findAssetCheckVerdicts`), so a rule change
+reaches the figures at once. For any other control, the run counts the estate's assets of the
 families the control protects carrying an applicable misconfiguration of a counted kind
 (`findMisconfiguredAssetCounts`, `withMisconfigurations`), and reads them as that many failed tests
 over all the estate's assets of those families, `misconfigured = { rate: 0, n, N }`: the same ceiling
@@ -839,13 +840,16 @@ product reads the declaration to the bit.
 **A measured control reads its coverage on the scenario's own assets.** For the post-quantum key
 exchange layer (`DIT-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
-assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its latest
-non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`), and the control's coverage is the
-mean of a score per asset. A verdict counts for the layer only through a control point
-attached to it, the OpenAEV scenario its simulation was launched from (`control-points` module), or
-as a one-off test with no scenario, an atomic testing (`verdictCountsFor`); `MEASURED_CONTROLS` only
-says which injector reads which control. Every tenant's default measurement rule for the layer
-attaches each scenario running a `tls-pqc` inject, so with it on every verdict counts as before.
+assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its result
+read from its checks (`findScenarioDataCarrierVerdicts`, `findAssetCheckVerdicts`): of each check a rule
+counts against the layer, the latest run counting for it, failed when one failed, passed when all
+passed, never stored. The control's coverage is the mean of a score per asset. A run, one row per check
+in `asset_evidence_verdicts` with its simulation, inject and OpenAEV scenario, counts for the layer only
+through a control point attached to it, the OpenAEV scenario its simulation was launched from
+(`control-points` module), or as a one-off test with no scenario, an atomic testing
+(`verdictCountsFor`); `MEASURED_CONTROLS` only says which injector reads which control. Every tenant's
+default measurement rule for the layer attaches each scenario running a `tls-pqc` inject, so with it on
+every run counts.
 Patch management (`PATCH`) reads OpenAEV's vulnerability scans through the same attachments, never
 asset by asset: a scan measurement counts for its coverage and its clean share only while its
 scenario is a control point attached to `PATCH` (`isMeasurableCapability`, `countScanCoverage`), a
@@ -858,9 +862,9 @@ expectation another injector raises, a `tls-pqc` check's first, never reads as a
 
 | The asset | Score |
 | --- | --- |
-| no fresh verdict: never reached, skipped, or checked longer ago than the tenant's `measuredValidityDays` (`isFreshVerdict`, null never expiring) | `d` |
+| no fresh verdict: no counted check tested, or checked longer ago than the tenant's `measuredValidityDays` (`isFreshVerdict`, null never expiring) | `d` |
 | passed | `r + (1 - r) x d` |
-| failed, or a misconfiguration a rule counts against the layer (`tlsPqcVerdictOf`) | `0` |
+| failed: a check a rule counts against the layer failed | `0` |
 
 ```
 c = (passed x (r + (1 - r) x d) + untested x d) / assets          0 when the scenario links no asset

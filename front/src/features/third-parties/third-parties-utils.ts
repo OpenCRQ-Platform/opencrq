@@ -83,19 +83,6 @@ export const failingEndpoints = <Endpoint extends CheckedEndpoint>(
   return counted?.verdict === 'failed' ? [{ endpoint, failedAt: counted.checkedAt }] : [];
 });
 
-interface TalliedEndpoint {
-  checks: Array<{ checkName: string, counted: { verdict: 'passed' | 'failed' } | null }>,
-}
-
-/** How many endpoints the check counts as failed, out of those it counts at all: one only ever skipped is untested. */
-export const checkTally = (endpoints: ReadonlyArray<TalliedEndpoint>, checkName: string): { failed: number, tested: number } => {
-  const counted = endpoints.flatMap((endpoint) => {
-    const verdict = endpoint.checks.find((check) => check.checkName === checkName)?.counted?.verdict;
-    return verdict === undefined ? [] : [verdict];
-  });
-  return { failed: counted.filter((verdict) => verdict === 'failed').length, tested: counted.length };
-};
-
 export const longestSensitivityLifetime = (received: ReadonlyArray<{ sensitivityLifetimeYears: number | null }>): number | null =>
   received.reduce<number | null>((longest, { sensitivityLifetimeYears: years }) =>
     (years !== null && (longest === null || years > longest) ? years : longest), null);

@@ -398,14 +398,14 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     }),
   });
 
-  // A tenant whose checks cannot be read keeps its misconfigurations, verdicts and cursor as they
+  // A tenant whose checks cannot be read keeps its checks and cursor as they
   // are, without taking the rest of the run down: the next run reads the same window again.
   const syncTenantTlsPqcChecks = async (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>): Promise<void> => {
     try {
       const { written } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, signal: ctx.signal, now: () => new Date() });
       findingCounts.written += written;
     } catch (err) {
-      logFromError(err, 'OpenAEV tls-pqc checks could not be read, leaving the misconfigurations and verdicts of this tenant untouched', { openaevTenantId });
+      logFromError(err, 'OpenAEV tls-pqc checks could not be read, leaving the checks of this tenant untouched', { openaevTenantId });
     }
   };
 

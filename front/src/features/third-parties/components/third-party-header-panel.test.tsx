@@ -23,7 +23,6 @@ const renderPanel = (openCtemCaseCount: number | null) => render(
     thirdPartyId="0193a0b4-0000-7000-8000-000000000001"
     name="Ledgerline Analytics"
     description={null}
-    postQuantum={null}
     receivedPrimaryAssetCount={0}
     longestSensitivityLifetimeYears={null}
     victim={null}
