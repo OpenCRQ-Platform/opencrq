@@ -4,7 +4,7 @@ import { cleanup, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
-import { MisconfigurationOverview } from './misconfiguration-overview';
+import { MisconfigurationControlsCard, MisconfigurationOverview } from './misconfiguration-overview';
 
 vi.mock('../../../components/ui/data-page-layout', () => ({
   DataPageLayout: (): ReactNode => null,
@@ -67,83 +67,108 @@ const LAYER_TARGET = {
   measured: true,
 };
 
+const run = (id: string, isExposed: boolean, observedAt: string) => ({ id, isExposed, observedAt: new Date(observedAt), recordedAt: new Date(observedAt), source: 'openaev' });
+
+const FAILED_RUNS = [run('r3', true, '2026-12-06T02:14:00Z'), run('r2', true, '2026-11-29T02:11:00Z'), run('r1', false, '2026-11-15T16:40:00Z')];
+
 const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(
   <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" check="tls-pqc" kind="no_hybrid_key_exchange" />,
   {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
+      'supportingAssets.listEvidenceRuns': FAILED_RUNS,
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
-      'crqIndicators.getFixAssetGains': [],
       ...answers,
     },
   },
 );
 
-describe('MisconfigurationOverview', () => {
-  it('should show what the test saw, its reading without the endpoint, and open the inject in OpenAEV', async () => {
-    renderOverview({ 'measurementRules.getMisconfigurationTargets': [LAYER_TARGET] });
+const renderControls = (answers: Record<string, unknown>) => renderWithTrpc(
+  <MisconfigurationControlsCard evidenceId={EVIDENCE_ID} tenantId="tenant-1" check="tls-pqc" kind="no_hybrid_key_exchange" />,
+  { answers: { 'supportingAssets.getEvidenceDetail': FINDING, ...answers } },
+);
 
-    expect(await screen.findByText('What the test saw')).toBeTruthy();
-    expect(screen.getByText('tls-pqc')).toBeTruthy();
-    expect(screen.getByText('443')).toBeTruthy();
-    expect(screen.getByText('key exchange negotiated X25519 only, X25519MLKEM768 not offered')).toBeTruthy();
-    expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
-      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings');
-    expect(screen.queryByText('inject-1')).toBeNull();
-    expect(screen.queryByText('simulation-1')).toBeNull();
+describe('MisconfigurationOverview', () => {
+  it('should give OpenAEV\'s sentence whole as the description of a failed check', async () => {
+    renderOverview({});
+
+    expect(await screen.findByText('portal.example:443: key exchange negotiated X25519 only, X25519MLKEM768 not offered')).toBeTruthy();
   });
 
-  it('should name the layer with its control, the rule and what it does on the asset, and open the layer', async () => {
-    const { calls } = renderOverview({
+  it('should leave the description out of a passed check', async () => {
+    renderOverview({ 'supportingAssets.listEvidenceRuns': [run('r4', false, '2026-12-06T02:14:00Z'), ...FAILED_RUNS] });
+
+    expect(await screen.findByText('No defect seen')).toBeTruthy();
+    expect(screen.queryByText(/X25519MLKEM768 not offered/)).toBeNull();
+    expect(screen.queryByText('Description')).toBeNull();
+  });
+
+  it('should hold the check, its latest test and its result in a card linking the unique finding and the test in OpenAEV', async () => {
+    renderOverview({});
+
+    expect(await screen.findByText('Defect seen')).toBeTruthy();
+    const name = screen.getByText('Hybrid key exchange').closest('a');
+    expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview');
+    expect(screen.getByText('Tested on')).toBeTruthy();
+    expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
+      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings');
+  });
+
+  it('should read each run against the one before it, newest first', async () => {
+    renderOverview({});
+
+    expect(await screen.findByText('The defect is seen again: the finding stays applicable.')).toBeTruthy();
+    expect(screen.getByText('The defect is seen: the finding becomes applicable.')).toBeTruthy();
+    expect(screen.getByText('First test: no defect seen, the check passes.')).toBeTruthy();
+  });
+
+  it('should show neither a fix text nor a fix gain', async () => {
+    renderOverview({});
+
+    expect(await screen.findByText('Defect seen')).toBeTruthy();
+    expect(screen.queryByText(/fix/i)).toBeNull();
+  });
+});
+
+describe('MisconfigurationControlsCard', () => {
+  it('should name the control and its layer, the rule and what it does on the asset, each control opening its page', async () => {
+    const { calls } = renderControls({
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
       'crqIndicators.getAssetControlVerdict': 'failed',
     });
 
     expect(await screen.findByText('Fails the layer')).toBeTruthy();
-    expect(screen.getByText('DIT-PQC Post-quantum key exchange')).toBeTruthy();
-    expect(screen.getByText('DIT Data in Transit Encryption')).toBeTruthy();
+    expect(JSON.parse(screen.getByText('DIT-PQC Post-quantum key exchange').closest('a')?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: LAYER_ID });
+    expect(JSON.parse(screen.getByText('DIT Data in Transit Encryption').closest('a')?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: CONTROL_ID });
     expect(screen.getByText('No hybrid key exchange')).toBeTruthy();
     expect(calls).toContainEqual(expect.objectContaining({
       path: 'crqIndicators.getAssetControlVerdict',
       input: { supportingAssetId: FINDING.supportingAssetId, capabilityExternalId: 'DIT-PQC' },
     }));
-    const link = screen.getByText('See the layer').closest('a');
-    expect(link?.dataset.to).toBe('/$tenantId/{-$organizationId}/controls/$controlId');
-    expect(JSON.parse(link?.dataset.params ?? '{}')).toEqual({ tenantId: 'tenant-1', controlId: LAYER_ID });
+    expect(screen.getByText('See the measurement rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
   });
 
-  it('should say the asset passes the layer when its latest test passed, with no scenario carrying it', async () => {
-    renderOverview({
-      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
-      'crqIndicators.getAssetControlVerdict': 'passed',
-      'crqIndicators.getFixAssetGains': [],
-    });
+  it('should say the asset passes the layer when its latest test passed', async () => {
+    renderControls({ 'measurementRules.getMisconfigurationTargets': [LAYER_TARGET], 'crqIndicators.getAssetControlVerdict': 'passed' });
 
     expect(await screen.findByText('Passes the layer')).toBeTruthy();
-    expect(screen.queryByText('Fails the layer')).toBeNull();
   });
 
   it('should claim neither a pass nor a failure when no test of the layer reached the asset', async () => {
-    renderOverview({
-      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
-      'crqIndicators.getAssetControlVerdict': 'untested',
-    });
+    renderControls({ 'measurementRules.getMisconfigurationTargets': [LAYER_TARGET], 'crqIndicators.getAssetControlVerdict': 'untested' });
 
     expect(await screen.findByText('Not tested')).toBeTruthy();
     expect(screen.queryByText(/^(Fails|Passes) the layer$/)).toBeNull();
   });
 
   it('should say an expired test decides nothing', async () => {
-    renderOverview({
-      'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
-      'crqIndicators.getAssetControlVerdict': 'expired',
-    });
+    renderControls({ 'measurementRules.getMisconfigurationTargets': [LAYER_TARGET], 'crqIndicators.getAssetControlVerdict': 'expired' });
 
     expect(await screen.findByText('Its latest test has expired')).toBeTruthy();
   });
 
   it('should keep the test\'s verdict on a measured layer for a finding set aside', async () => {
-    renderOverview({
+    renderControls({
       'supportingAssets.getEvidenceDetail': { ...FINDING, currentState: 'dismissed' },
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
       'crqIndicators.getAssetControlVerdict': 'failed',
@@ -154,7 +179,7 @@ describe('MisconfigurationOverview', () => {
   });
 
   it('should say a set-aside finding counts for nothing against a control no check measures', async () => {
-    const { calls } = renderOverview({
+    const { calls } = renderControls({
       'supportingAssets.getEvidenceDetail': { ...FINDING, currentState: 'dismissed' },
       'measurementRules.getMisconfigurationTargets': [{
         ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
@@ -165,8 +190,8 @@ describe('MisconfigurationOverview', () => {
     expect(calls.map((call) => call.path)).not.toContain('crqIndicators.getAssetControlVerdict');
   });
 
-  it('should say a misconfiguration a control does not measure lowers its tested efficacy', async () => {
-    renderOverview({
+  it('should say a check a control does not measure lowers its tested efficacy, with no layer', async () => {
+    renderControls({
       'measurementRules.getMisconfigurationTargets': [{
         ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
       }],
@@ -174,19 +199,12 @@ describe('MisconfigurationOverview', () => {
 
     expect(await screen.findByText('Lowers its tested efficacy')).toBeTruthy();
     expect(screen.queryByText('Layer')).toBeNull();
-    expect(screen.getByText('See the control')).toBeTruthy();
   });
 
-  it('should say nothing counts when no rule attaches the kind, and point to the rules', async () => {
-    renderOverview({ 'measurementRules.getMisconfigurationTargets': [] });
+  it('should say nothing counts when no rule attaches the check, and point to the rules', async () => {
+    renderControls({ 'measurementRules.getMisconfigurationTargets': [] });
 
-    expect(await screen.findByText(/^Nothing: no measurement rule counts this kind of misconfiguration/)).toBeTruthy();
+    expect(await screen.findByText(/^Nothing: no measurement rule counts this check/)).toBeTruthy();
     expect(screen.getByText('See the measurement rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
-  });
-
-  it('should keep what fixing it is worth under the two cards', async () => {
-    renderOverview({ 'measurementRules.getMisconfigurationTargets': [LAYER_TARGET] });
-
-    expect(await screen.findByText('What fixing it is worth')).toBeTruthy();
   });
 });

@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import { isTlsPqcCheckKind, TLS_PQC_CHECK_NAMES } from '@app/module/client';
 import type { FlawKind } from './dismissal-vocabulary';
 
 /** A check reports what passed as much as what failed, as a technique's test does: a pass reads "not exposed". */
@@ -20,21 +21,12 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
   }
 };
 
-/** What fixes a kind on every asset carrying it, with the setting to aim for when one names it. */
-export const misconfigurationFix = (kind: MisconfigurationKind): { action: string, setting: string | null } => {
-  switch (kind) {
-    case 'handshake_failed': return { action: t`Make the endpoint complete a TLS handshake`, setting: null };
-    case 'no_hybrid_key_exchange': return { action: t`Offer a hybrid key exchange group`, setting: 'X25519MLKEM768' };
-    case 'legacy_protocol': return { action: t`Disable TLS 1.0 and TLS 1.1`, setting: null };
-    case 'no_tls13': return { action: t`Enable TLS 1.3`, setting: null };
-    case 'ca_on_p256': return { action: t`Move the chain to a certificate authority on a stronger key`, setting: 'P-384' };
-    case 'key_below_transition_floor': return { action: t`Reissue the certificate on a key above the transition floor`, setting: 'RSA-3072' };
-    case 'weak_certificate': return { action: t`Replace the weak certificate`, setting: null };
-    case 'not_checked': return { action: t`Let the test reach the endpoint`, setting: null };
-    case 'unrecognised_line': return { action: t`Fix what the line reports`, setting: null };
-    default: return kind satisfies never;
-  }
-};
+/** A finding's name without its port: a check's own identifier, else what the line reports. */
+export const configurationCheckName = (kind: MisconfigurationKind): string =>
+  (isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_NAMES[kind] : misconfigurationKindLabel(kind));
+
+/** The type of every finding a configuration check writes, passed or failed. */
+export const configurationCheckTypeLabel = (): string => t`Configuration check`;
 
 export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string => {
   switch (check) {
@@ -43,8 +35,14 @@ export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string
   }
 };
 
-/** The defect and where it was found, as one line: a port is part of what to fix. */
+/** A finding's name with its port, which tells two findings of one check on one asset apart. */
 export const misconfigurationLabel = (kind: MisconfigurationKind, port: number | null): string => {
+  const label = configurationCheckName(kind);
+  return port === null ? label : t`${label} (port ${port})`;
+};
+
+/** The defect a failed check reports and where, as one line. */
+export const misconfigurationDefectLabel = (kind: MisconfigurationKind, port: number | null): string => {
   const label = misconfigurationKindLabel(kind);
   return port === null ? label : t`${label} (port ${port})`;
 };

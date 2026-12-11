@@ -111,6 +111,9 @@ const FINDINGS_PER_YIELD = 100;
  */
 const RESISTANCE_RUNS_PER_YIELD = 1;
 
+/** Covers the first day of the month eleven months back in any time zone. */
+const MONTHLY_TESTS_WINDOW_MS = 367 * 24 * 60 * 60 * 1000;
+
 const DETECTION_FUNCTIONS: ReadonlyArray<CapabilityFunction> = ['detect'];
 
 /**
@@ -1981,8 +1984,8 @@ export const findingScoreService = defineService(
   },
 
   /**
-   * Each finding with the third party whose fix it is, null for the tenant's own asset: the first by
-   * name when several operate it, the one its share of the gain is priced on.
+   * Each asset with the third party operating it, null for the tenant's own asset: the first by name
+   * when several operate it.
    */
   listUniqueMisconfigurationAssets: async (
     { repo, eventOrigin },
@@ -1999,6 +2002,15 @@ export const findingScoreService = defineService(
     }
     const items = rows.map((row) => ({ ...row, thirdParty: operatorOf.get(row.supportingAssetId) ?? null }));
     return { items, total, page: params.page, limit: params.limit };
+  },
+
+  /** The assets the kind's runs tested over the last year, month by month: the reader keeps its own twelve months. */
+  getUniqueMisconfigurationMonthlyTests: async (
+    { repo, eventOrigin },
+    params: UniqueMisconfigurationRef & { timeZone: string },
+  ) => {
+    requireTenantId(eventOrigin);
+    return repo.findUniqueMisconfigurationMonthlyTests({ ...params, since: new Date(Date.now() - MONTHLY_TESTS_WINDOW_MS) });
   },
 
   listUniqueMisconfigurationEvents: async (
