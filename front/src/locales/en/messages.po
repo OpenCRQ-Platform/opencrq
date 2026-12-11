@@ -810,8 +810,8 @@ msgstr "{feed} · updated {date}"
 msgid "{figure} · {verdict}"
 msgstr "{figure} · {verdict}"
 
-msgid "{figure} moved with no input, model or estate change recorded between these runs"
-msgstr "{figure} moved with no input, model or estate change recorded between these runs"
+msgid "{figure} moved more than the input, model or estate changes recorded between these runs explain"
+msgstr "{figure} moved more than the input, model or estate changes recorded between these runs explain"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -2341,6 +2341,9 @@ msgstr "Activity window opens {opens}, still open"
 
 msgid "Activity window still open, with no opening date"
 msgstr "Activity window still open, with no opening date"
+
+msgid "Actor repertoires"
+msgstr "Actor repertoires"
 
 msgid "Actor shares and the loss-driver split are decompositions the engine asserts. The technique column is an attribution by persisted exposure: it is what makes the ribbons add up, and the engine does not assert it."
 msgstr "Actor shares and the loss-driver split are decompositions the engine asserts. The technique column is an attribution by persisted exposure: it is what makes the ribbons add up, and the engine does not assert it."
@@ -14229,6 +14232,9 @@ msgstr "The technique readings could not be loaded."
 
 msgid "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 msgstr "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
+
+msgid "The techniques, CVEs or weights of the admitted actors changed"
+msgstr "The techniques, CVEs or weights of the admitted actors changed"
 
 msgid "The TEF is now read for country {to}, it was {from}"
 msgstr "The TEF is now read for country {to}, it was {from}"

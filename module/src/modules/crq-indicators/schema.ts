@@ -55,6 +55,13 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
    * Null on a run older than this column.
    */
   resultFingerprint: text('result_fingerprint'),
+  /**
+   * A digest of the threat the run read per actor (`threatRepertoireFingerprintOf`): its played
+   * techniques, the CVEs it claims, its class and its share. The class shares stored per run do not see
+   * a change inside a class, so the change explainer reads this to name a repertoire change. Null on a
+   * run older than this column.
+   */
+  threatRepertoireFingerprint: text('threat_repertoire_fingerprint'),
   /** Worlds drawn. */
   iterations: integer('iterations').notNull(),
   /** The probability an attack lands an impact, mixture-weighted. */

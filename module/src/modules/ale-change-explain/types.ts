@@ -120,7 +120,7 @@ export interface ComparedRun {
   readAt: Date,
 }
 
-export type WindowRun = Pick<typeof crqIndicatorRuns.$inferSelect, 'id' | 'createdAt' | 'readAt' | 'uncontestedPairCount' | 'uncontestablePairCount'>;
+export type WindowRun = Pick<typeof crqIndicatorRuns.$inferSelect, 'id' | 'createdAt' | 'readAt' | 'uncontestedPairCount' | 'uncontestablePairCount' | 'threatRepertoireFingerprint'>;
 
 /**
  * `repo` reads through the tenant's security views: a category needing more than the two runs adds
