@@ -1046,15 +1046,15 @@ export const controlValidationService = defineService(
   },
 
   /**
-   * The findings behind the results counting for or against the control `capabilityExternalId` on
+   * The findings behind the results counting for or against the controls `capabilityExternalIds` on
    * the asset, as its Protected by tab counts them; none for a control the tab does not list.
    */
   getAssetControlFindingIds: async (
     context,
-    params: { supportingAssetId: string, capabilityExternalId: string, organizationId?: string | null },
+    params: { supportingAssetId: string, capabilityExternalIds: ReadonlyArray<string>, organizationId?: string | null },
   ): Promise<Array<string>> => {
     const { controls } = await readAssetProtection(context, params.supportingAssetId, params.organizationId);
-    return controls.find((control) => control.externalId === params.capabilityExternalId)?.findingIds ?? [];
+    return [...new Set(controls.filter((control) => params.capabilityExternalIds.includes(control.externalId)).flatMap((control) => control.findingIds))];
   },
 
   /**

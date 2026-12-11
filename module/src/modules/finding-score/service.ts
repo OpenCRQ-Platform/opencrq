@@ -18,6 +18,7 @@ import type {
   EvidenceScope,
   FindingSortKey,
   ListedFindingsFilter,
+  MisconfigurationKindRef,
   UniqueFindingListOptions,
   UniqueFindingScope,
   UniqueFindingSortKey,
@@ -1922,6 +1923,65 @@ export const findingScoreService = defineService(
     ]);
     const stateCounts = tallyListStates(byState);
     return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
+  },
+
+  /**
+   * The findings of the misconfiguration kinds a control's measurement rules count against it and its
+   * layers, every state the filter keeps, from every source.
+   */
+  listMisconfigurationKindFindings: async (
+    { repo, eventOrigin },
+    params: {
+      misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
+      page: number,
+      limit: number,
+      states: ReadonlyArray<FindingListState> | null,
+      type: FindingType | null,
+      search: string | null,
+      mappedToOrganizationId: string | null,
+      sortBy: FindingSortKey,
+      sortDesc: boolean,
+    },
+  ): Promise<Omit<ScoredFindingPage, 'unscored'>> => {
+    requireTenantId(eventOrigin);
+    const filter = {
+      state: null,
+      states: params.states,
+      source: null,
+      type: params.type,
+      search: params.search,
+      mappedToOrganizationId: params.mappedToOrganizationId,
+      misconfigurationKinds: params.misconfigurationKinds,
+    };
+    const [items, byState] = await Promise.all([
+      repo.findListedFindingsPage({ ...filter, limit: params.limit, offset: (params.page - 1) * params.limit, sortBy: params.sortBy, sortDesc: params.sortDesc }),
+      repo.countListedFindingsByState(filter),
+    ]);
+    const stateCounts = tallyListStates(byState);
+    return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
+  },
+
+  /** `listMisconfigurationKindFindings` grouped by check and kind whatever the port, one group a kind. */
+  listMisconfigurationKindGroups: async (
+    { repo, eventOrigin },
+    params: {
+      misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
+      states: ReadonlyArray<FindingListState> | null,
+      type: FindingType | null,
+      search: string | null,
+      mappedToOrganizationId: string | null,
+    },
+  ) => {
+    requireTenantId(eventOrigin);
+    return repo.findMisconfigurationKindGroups({
+      state: null,
+      states: params.states,
+      source: null,
+      type: params.type,
+      search: params.search,
+      mappedToOrganizationId: params.mappedToOrganizationId,
+      misconfigurationKinds: params.misconfigurationKinds,
+    });
   },
 
   listUniqueFindings: async (

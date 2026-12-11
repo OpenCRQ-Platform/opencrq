@@ -10,4 +10,4 @@ export * from './cve-gain-state';
 export * from './failing-fix-lever';
 export * from './scenario-fixes';
 export * from './control-asset-verdicts';
-export type { ControlAsset, ControlAssetMisconfiguration, ControlAssets, ControlAssetScenario, ControlAssetTest } from './control-assets';
+export type { ControlAsset, ControlAssetFindings, ControlAssets, ControlAssetScenario } from './control-assets';

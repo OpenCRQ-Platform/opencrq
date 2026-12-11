@@ -398,30 +398,16 @@ const MeasuredControlTestsSchema = z.object({
   reach: z.number(),
 });
 
-// An asset a control's measure covers, with the test behind its verdict, null while none reached it.
+// An asset a control's findings or its harvest scenarios reach, with its result read from those findings.
 const ControlAssetSchema = z.object({
   supportingAssetId: z.uuid(),
   name: z.string().nullable(),
   derivedName: z.string().nullable(),
-  verdict: z.enum(CONTROL_ASSET_VERDICTS),
-  test: z.object({
-    verdict: z.enum(CHECK_VERDICTS),
-    checkedAt: z.date(),
-    injectId: z.string(),
-    simulationId: z.string().nullable(),
-    openaevScenarioId: z.string().nullable(),
-    openaevAssetId: z.string(),
-    openaevTenantId: z.string().nullable(),
-    openaevAssetIsEndpoint: z.boolean(),
-    injectGone: z.boolean(),
-    controlPoint: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-  }).nullable(),
-  misconfigurations: z.array(z.object({
-    check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-    kind: z.enum(MISCONFIGURATION_KIND_VALUES),
-    port: z.number().int().nullable(),
-    capabilityExternalId: z.string(),
-  })),
+  result: z.enum(CONTROL_ASSET_VERDICTS),
+  lastSeenAt: z.date().nullable(),
+  applicableFindingCount: z.number().int(),
+  passedFindingCount: z.number().int(),
+  sources: z.array(z.string()),
   scenarios: z.array(z.object({ id: z.uuid(), name: z.string(), organizationId: z.uuid() })),
   openaevEndpoint: z.object({ assetId: z.string(), openaevTenantId: z.string() }).nullable(),
   toComplete: z.discriminatedUnion('action', [
@@ -597,11 +583,21 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       assets: z.array(ControlAssetSchema),
     }))
     .query(async ({ input, ctx: { services, origin } }) => {
-      const assets = await services.withOrigin(origin).crqIndicators.getControlAssets(input.capabilityId, input.organizationId ?? null);
-      if (assets === null) {
+      const read = await services.withOrigin(origin).crqIndicators.getControlAssets(input.capabilityId, input.organizationId ?? null);
+      if (read === null) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
-      return assets;
+      return {
+        ...read,
+        assets: read.assets.map(({ findings, ...asset }) => ({
+          ...asset,
+          result: findings?.result ?? 'untested',
+          lastSeenAt: findings?.lastSeenAt ?? null,
+          applicableFindingCount: findings?.applicableFindingCount ?? 0,
+          passedFindingCount: findings?.passedFindingCount ?? 0,
+          sources: findings?.sources ?? [],
+        })),
+      };
     }),
   getScenarioRetentionWhatIf: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))

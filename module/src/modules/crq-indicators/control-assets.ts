@@ -1,34 +1,10 @@
-import type { AssetCategory, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { CheckVerdict } from '../openaev-connector/schema';
-import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
+import type { FindingListState } from '../supporting-assets/constants';
 import type { ControlAssetVerdict } from './control-asset-verdicts';
 import type { TestResultValidity } from '../crq-indicator-settings/test-result-validity';
+import { decidingChecks } from '../control-points/check-runs';
 import { isWithinValidity } from '../crq-indicator-settings/test-result-validity';
 import { CONTROL_ASSET_VERDICTS } from './control-asset-verdicts';
-import { protectedFamilies } from './misconfigured-controls';
-
-/** One test of an asset, with the control point its OpenAEV scenario is, none for a one-off test. */
-export interface ControlAssetTest {
-  verdict: CheckVerdict,
-  checkedAt: Date,
-  injectId: string,
-  simulationId: string | null,
-  /** Null for a one-off test, an atomic testing. */
-  openaevScenarioId: string | null,
-  openaevAssetId: string,
-  openaevTenantId: string | null,
-  openaevAssetIsEndpoint: boolean,
-  injectGone: boolean,
-  controlPoint: { id: string, name: string } | null,
-}
-
-export interface ControlAssetMisconfiguration {
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
-  port: number | null,
-  /** The control or layer a rule counts it against. */
-  capabilityExternalId: string,
-}
 
 export interface ControlAssetScenario {
   id: string,
@@ -69,14 +45,28 @@ export const controlAssetToComplete = (asset: {
   return asset.exposureToSet ? { action: 'exposure' } : null;
 };
 
+/**
+ * What an asset's findings say of a control and its layers: those a measurement rule counts against
+ * them, each read from its latest run whatever produced it.
+ */
+export interface ControlAssetFindings {
+  /** The worst finding wins: one fresh failure fails the asset, a result older than the validity expires. */
+  result: ControlAssetVerdict,
+  /** The latest run among the findings the result is read from, null while untested. */
+  lastSeenAt: Date | null,
+  /** Of the findings the asset's control filter lists, those applicable and those passed. */
+  applicableFindingCount: number,
+  passedFindingCount: number,
+  /** The sources reporting any of its counted findings. */
+  sources: Array<string>,
+}
+
 export interface ControlAsset {
   supportingAssetId: string,
   name: string | null,
   derivedName: string | null,
-  verdict: ControlAssetVerdict,
-  /** The test behind the verdict, null while none reached the asset. */
-  test: ControlAssetTest | null,
-  misconfigurations: Array<ControlAssetMisconfiguration>,
+  /** Null where the caller reads only what the assets miss. */
+  findings: ControlAssetFindings | null,
   /** The harvest now, decrypt later scenarios whose data the asset carries. */
   scenarios: Array<ControlAssetScenario>,
   /** The OpenAEV endpoint the asset was synchronised from, null when OpenAEV does not know it as one. */
@@ -85,7 +75,10 @@ export interface ControlAsset {
   toComplete: ControlAssetToComplete | null,
 }
 
-type VerdictReading = Pick<ControlAssetTest, 'verdict' | 'checkedAt'>;
+interface VerdictReading {
+  verdict: CheckVerdict,
+  checkedAt: Date,
+}
 
 const latestFirst = (one: VerdictReading, other: VerdictReading): number => other.checkedAt.getTime() - one.checkedAt.getTime();
 
@@ -118,21 +111,44 @@ export const controlAssetVerdictOf = <Test extends VerdictReading>(
   return { verdict: 'untested', test: latestOf(latest) ?? null };
 };
 
+/** One finding of an asset a measurement rule counts against a member of the control, with its latest run. */
+export interface CountedCheck {
+  evidenceId: string,
+  isExposed: boolean,
+  observedAt: Date,
+}
+
 /**
- * The misconfigurations a rule counts against one of `capabilityExternalIds`, on an asset of a family
- * that control or layer protects: the run never applies it to any other.
+ * An asset's findings for a control and its layers. Each member reads its checks as the asset's
+ * Protected by tab does (`decidingChecks`), a member whose checks all fell out of the validity
+ * listing none of them; an applicable defect no run reports passed always counts. The counts are of
+ * those listed findings, by their list state.
  */
-export const misconfigurationsCountedAgainst = (
-  misconfigurations: ReadonlyArray<{ check: MisconfigurationCheck, kind: MisconfigurationKind, port: number | null }>,
-  category: AssetCategory | undefined,
-  rules: ReadonlyArray<MisconfigurationRuleTarget>,
-  capabilityExternalIds: ReadonlyArray<string>,
-): Array<ControlAssetMisconfiguration> => misconfigurations.flatMap(({ check, kind, port }) => {
-  const target = rules.find((rule) => rule.check === check && rule.kind === kind
-    && capabilityExternalIds.includes(rule.capabilityExternalId)
-    && category !== undefined && protectedFamilies(rule.capabilityExternalId).includes(category));
-  return target === undefined ? [] : [{ check, kind, port, capabilityExternalId: target.capabilityExternalId }];
-});
+export const controlAssetFindingsOf = (
+  checksPerMember: ReadonlyArray<ReadonlyArray<CountedCheck>>,
+  defectIds: ReadonlyArray<string>,
+  listed: ReadonlyMap<string, { listState: FindingListState, sources: ReadonlyArray<string> }>,
+  freshSince: Date | null,
+): ControlAssetFindings => {
+  const fresh = checksPerMember.flatMap((checks) => {
+    const deciding = decidingChecks(checks, freshSince);
+    return freshSince === null || deciding.some((check) => check.observedAt.getTime() >= freshSince.getTime()) ? deciding : [];
+  });
+  const all = checksPerMember.flat();
+  const ids = new Set([...fresh.map((check) => check.evidenceId), ...defectIds]);
+  const inState = (state: FindingListState) => [...ids].filter((id) => listed.get(id)?.listState === state).length;
+  const latest = (checks: ReadonlyArray<CountedCheck>) => (checks.length === 0 ? null : new Date(Math.max(...checks.map((check) => check.observedAt.getTime()))));
+  const result: ControlAssetVerdict = fresh.length > 0 || defectIds.length > 0
+    ? (defectIds.length > 0 || fresh.some((check) => check.isExposed) ? 'failed' : 'passed')
+    : (all.length > 0 ? 'expired' : 'untested');
+  return {
+    result,
+    lastSeenAt: result === 'expired' ? latest(all) : latest(fresh),
+    applicableFindingCount: inState('applicable'),
+    passedFindingCount: inState('passed'),
+    sources: [...new Set([...all.map((check) => check.evidenceId), ...defectIds].flatMap((id) => listed.get(id)?.sources ?? []))].sort(),
+  };
+};
 
 export interface ControlAssets {
   /** False for a control no injector reads, through itself or a layer. */
@@ -143,8 +159,10 @@ export interface ControlAssets {
 
 const VERDICT_ORDER = new Map(CONTROL_ASSET_VERDICTS.map((verdict, index) => [verdict, index]));
 
+const resultRank = (asset: ControlAsset): number => VERDICT_ORDER.get(asset.findings?.result ?? 'untested') ?? 0;
+
 /** Failing assets first, then expired, untested and passing ones, each by name. */
 export const compareControlAssets = (one: ControlAsset, other: ControlAsset): number =>
-  (VERDICT_ORDER.get(one.verdict) ?? 0) - (VERDICT_ORDER.get(other.verdict) ?? 0)
+  resultRank(one) - resultRank(other)
   || (one.name ?? one.derivedName ?? '').localeCompare(other.name ?? other.derivedName ?? '')
   || one.supportingAssetId.localeCompare(other.supportingAssetId);
