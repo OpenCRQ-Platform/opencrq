@@ -137,6 +137,12 @@ describe('deriveAssetProtection', () => {
     expect(deriveAssetProtection(input({ edges: [edge(CAP_IDP, T1110, 'removed')] }), CONTEXT)).toEqual([]);
   });
 
+  it('keeps a required control nothing lists, standing on nothing and untested', () => {
+    const [iam] = deriveAssetProtection(input({ edges: [edge(CAP_IDP, T1110, 'removed')], requiredIds: new Set([CAP_IDP]) }), CONTEXT);
+
+    expect(iam).toEqual(expect.objectContaining({ externalId: 'IDP', standsOn: [], testedHere: null, result: 'untested', findingIds: [] }));
+  });
+
   it('skips the category gate on an unclassified asset', () => {
     const listed = deriveAssetProtection(input({ categoryId: 'generic_asset' }), CONTEXT);
 

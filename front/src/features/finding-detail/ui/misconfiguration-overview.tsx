@@ -110,8 +110,8 @@ const MisconfigurationTargetsTable: FunctionComponent<{
   dismissed: boolean,
   targets: Array<MisconfigurationTarget> | undefined,
 }> = ({ tenantId, supportingAssetId, dismissed, targets }) => {
-  const { listedIds, open, drawer } = useAssetControlDrawer(supportingAssetId);
-  const rows = (targets ?? []).map((target) => ({ ...target, id: `${target.capability.id}:${target.ruleName}` }));
+  const { open, drawer } = useAssetControlDrawer(supportingAssetId);
+  const rows = (targets ?? []).map((target) => ({ ...target, id: target.ruleId }));
   return (
     <TooltipHintProvider>
       <Paper elevation={1} className="flex flex-col gap-4 p-6">
@@ -123,12 +123,7 @@ const MisconfigurationTargetsTable: FunctionComponent<{
           enableSorting={false}
           hidePagination
           fixedColumnWidths
-          onClickRow={({ original }) => {
-            const controlId = targetDrawerControlId(original, listedIds);
-            if (controlId !== null) {
-              open(controlId);
-            }
-          }}
+          onClickRow={({ original }) => open(targetDrawerControlId(original))}
         />
         {targets?.length === 0 && (
           <Text variant="content-compact" className="text-default-secondary">

@@ -51,18 +51,10 @@ describe('controlScoreReading', () => {
 
 describe('targetDrawerControlId', () => {
   it('should open a layer on its control', () => {
-    expect(targetDrawerControlId({ capability: LAYER, control: CONTROL }, new Set(['control', 'layer']))).toBe('control');
-  });
-
-  it('should open a layer on its own entry when the asset lists the layer and not its control', () => {
-    expect(targetDrawerControlId({ capability: LAYER, control: CONTROL }, new Set(['layer']))).toBe('layer');
+    expect(targetDrawerControlId({ capability: LAYER, control: CONTROL })).toBe('control');
   });
 
   it('should open a control on itself', () => {
-    expect(targetDrawerControlId({ capability: CONTROL, control: null }, new Set(['control']))).toBe('control');
-  });
-
-  it('should open nothing when the asset lists neither', () => {
-    expect(targetDrawerControlId({ capability: LAYER, control: CONTROL }, new Set())).toBeNull();
+    expect(targetDrawerControlId({ capability: CONTROL, control: null })).toBe('control');
   });
 });

@@ -111,7 +111,7 @@ export const FindingControlsCard: FunctionComponent<FindingControlsCardProps> = 
   tenantId,
   supportingAssetId,
 }) => {
-  const { listedIds, open, drawer } = useAssetControlDrawer(supportingAssetId);
+  const { open, drawer } = useAssetControlDrawer(supportingAssetId);
   const controls = controlsStandingOnFinding(mitigations).map((control) => ({ ...control, id: control.capabilityId }));
   const uncovered = new Set(uncoveredTechniqueExternalIds);
   const gaps = techniqueTests.filter((test) => uncovered.has(test.externalId));
@@ -127,11 +127,7 @@ export const FindingControlsCard: FunctionComponent<FindingControlsCardProps> = 
             enableSorting={false}
             hidePagination
             fixedColumnWidths
-            onClickRow={({ original }) => {
-              if (listedIds.has(original.capabilityId)) {
-                open(original.capabilityId);
-              }
-            }}
+            onClickRow={({ original }) => open(original.capabilityId)}
           />
           {controls.length === 0 && (
             <Text variant="content-compact" className="text-default-secondary">

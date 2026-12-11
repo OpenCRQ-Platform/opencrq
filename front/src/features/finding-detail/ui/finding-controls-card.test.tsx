@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DeclaredControl } from '../finding-controls-utils';
-import { renderWithTrpc } from '../../../providers/trpc-test-harness';
+import { NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { FindingControlsCard } from './finding-controls-card';
 
 interface Column<T> { id: string, cell: (context: { row: { original: T } }) => ReactNode }
@@ -116,30 +116,31 @@ describe('FindingControlsCard', () => {
     expect(screen.queryByText('Stands on')).toBeNull();
   });
 
-  it('should open the asset\'s drawer of a control from its row', async () => {
+  it('should open the asset\'s drawer of the control a row names', async () => {
     const { calls } = renderCard({
-      'supportingAssets.getProtectingControls': { inScope: true, controls: [{ capabilityId: 'id-EDR', externalId: 'EDR' }] },
+      'supportingAssets.getProtectingControl': ({ capabilityId }: { capabilityId: string }) => ({ capabilityId, externalId: capabilityId.slice(3) }),
     });
 
-    await vi.waitFor(() => expect(calls.map((call) => call.path)).toContain('supportingAssets.getProtectingControls'));
-    const edr = within(screen.getByTestId('finding-controls')).getAllByTestId('row')[1];
-    await vi.waitFor(() => {
-      fireEvent.click(edr);
-      expect(screen.getByTestId('drawer').textContent).toBe('EDR');
-    });
+    fireEvent.click(within(screen.getByTestId('finding-controls')).getAllByTestId('row')[1]);
+
+    expect((await screen.findByTestId('drawer')).textContent).toBe('EDR');
     expect(calls).toContainEqual(expect.objectContaining({
-      path: 'supportingAssets.getProtectingControls',
-      input: { supportingAssetId: ASSET_ID, organizationId: null },
+      path: 'supportingAssets.getProtectingControl',
+      input: { supportingAssetId: ASSET_ID, capabilityId: 'id-EDR', organizationId: null },
     }));
   });
 
-  it('should open nothing from a control the asset does not list', async () => {
-    const { calls } = renderCard({ 'supportingAssets.getProtectingControls': { inScope: true, controls: [] } });
-
+  it('should open a control the asset already lists without waiting for its own read', async () => {
+    const { calls } = renderCard({
+      'supportingAssets.getProtectingControls': { inScope: true, controls: [{ capabilityId: 'id-NGFW', externalId: 'NGFW' }] },
+      'supportingAssets.getProtectingControl': NEVER,
+    });
     await vi.waitFor(() => expect(calls.map((call) => call.path)).toContain('supportingAssets.getProtectingControls'));
-    fireEvent.click(within(screen.getByTestId('finding-controls')).getAllByTestId('row')[0]);
 
-    expect(screen.queryByTestId('drawer')).toBeNull();
+    await vi.waitFor(() => {
+      fireEvent.click(within(screen.getByTestId('finding-controls')).getAllByTestId('row')[0]);
+      expect(screen.getByTestId('drawer').textContent).toBe('NGFW');
+    });
   });
 
   it('should list the techniques no control stands on, with where to declare one', () => {

@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ProtectingControl } from '../../supporting-assets/protected-by-utils';
 import { useTRPC } from '../../../lib';
 
 interface AssetControlDrawer {
-  /** The controls the asset's Protected by tab lists, the only ones a drawer can open on. */
-  listedIds: ReadonlySet<string>,
   open: (capabilityId: string) => void,
   drawer: {
     control: ProtectingControl | null,
@@ -16,21 +14,24 @@ interface AssetControlDrawer {
   },
 }
 
-/** The asset's Protected by drawer, opened from another tab on the control it names. */
+/**
+ * The asset's Protected by drawer, opened from another tab on any control. The tab's list, read
+ * ahead, shows a control it holds at once; a control it leaves out waits for its own read.
+ */
 export const useAssetControlDrawer = (supportingAssetId: string): AssetControlDrawer => {
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
   const [openId, setOpenId] = useState<string | null>(null);
-  const { data } = useQuery(trpc.supportingAssets.getProtectingControls.queryOptions({
-    supportingAssetId,
-    organizationId: organizationId ?? null,
-  }));
-  const controls = data?.controls ?? [];
+  const scope = { supportingAssetId, organizationId: organizationId ?? null };
+  const { data: listed } = useQuery(trpc.supportingAssets.getProtectingControls.queryOptions(scope));
+  const { data } = useQuery(trpc.supportingAssets.getProtectingControl.queryOptions(
+    openId === null ? skipToken : { ...scope, capabilityId: openId },
+    { placeholderData: () => listed?.controls.find((control) => control.capabilityId === openId) },
+  ));
   return {
-    listedIds: new Set(controls.map((control) => control.capabilityId)),
     open: setOpenId,
     drawer: {
-      control: controls.find((control) => control.capabilityId === openId) ?? null,
+      control: openId === null ? null : data ?? null,
       supportingAssetId,
       scopeSelected: organizationId !== undefined,
       onClose: () => setOpenId(null),

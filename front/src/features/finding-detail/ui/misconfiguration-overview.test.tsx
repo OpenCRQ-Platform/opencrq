@@ -84,6 +84,7 @@ const FINDING = {
 };
 
 const LAYER_TARGET = {
+  ruleId: '00000000-0000-0000-0000-0000000000f1',
   ruleName: 'No hybrid key exchange',
   capability: { id: LAYER_ID, externalId: 'DIT-PQC', name: 'Post-quantum key exchange' },
   control: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' },
@@ -154,13 +155,11 @@ describe('MisconfigurationOverview', () => {
 });
 
 const CONTROL_TARGET = {
-  ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
+  ruleId: '00000000-0000-0000-0000-0000000000f2', ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
 };
 
-const listing = (...ids: Array<string>) => ({
-  inScope: true,
-  controls: ids.map((id) => ({ capabilityId: id, externalId: id === CONTROL_ID ? 'DIT' : 'DIT-PQC' })),
-});
+const protectingControl = ({ capabilityId }: { capabilityId: string }) =>
+  ({ capabilityId, externalId: capabilityId === CONTROL_ID ? 'DIT' : 'DIT-PQC' });
 
 const cellOf = (row: HTMLElement, column: string): HTMLElement => {
   const cell = row.querySelector<HTMLElement>(`[data-column="${column}"]`);
@@ -198,30 +197,23 @@ describe('MisconfigurationControlsCard', () => {
   it('should open the control\'s drawer on the finding\'s asset from a layer\'s row', async () => {
     const { calls } = renderControls({
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
-      'supportingAssets.getProtectingControls': listing(CONTROL_ID, LAYER_ID),
+      'supportingAssets.getProtectingControl': protectingControl,
     });
 
-    const row = await screen.findByTestId('row');
-    await vi.waitFor(() => {
-      fireEvent.click(row);
-      expect(screen.getByTestId('drawer').textContent).toBe('DIT');
-    });
+    fireEvent.click(await screen.findByTestId('row'));
+
+    expect((await screen.findByTestId('drawer')).textContent).toBe('DIT');
     expect(calls).toContainEqual(expect.objectContaining({
-      path: 'supportingAssets.getProtectingControls',
-      input: { supportingAssetId: FINDING.supportingAssetId, organizationId: null },
+      path: 'supportingAssets.getProtectingControl',
+      input: { supportingAssetId: FINDING.supportingAssetId, capabilityId: CONTROL_ID, organizationId: null },
     }));
   });
 
-  it('should open nothing from a row the asset lists no control for', async () => {
-    const { calls } = renderControls({
-      'measurementRules.getMisconfigurationTargets': [CONTROL_TARGET],
-      'supportingAssets.getProtectingControls': listing(LAYER_ID),
-    });
+  it('should read no control before a row is clicked', async () => {
+    const { calls } = renderControls({ 'measurementRules.getMisconfigurationTargets': [CONTROL_TARGET] });
 
-    const row = await screen.findByTestId('row');
-    await vi.waitFor(() => expect(calls.map((call) => call.path)).toContain('supportingAssets.getProtectingControls'));
-    fireEvent.click(row);
-
+    expect(await screen.findByTestId('row')).toBeTruthy();
+    expect(calls.map((call) => call.path)).not.toContain('supportingAssets.getProtectingControl');
     expect(screen.queryByTestId('drawer')).toBeNull();
   });
 
