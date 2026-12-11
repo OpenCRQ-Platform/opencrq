@@ -10518,8 +10518,8 @@ msgstr "Scénarios OpenAEV"
 msgid "OpenAEV scenarios its conditions match"
 msgstr "Scénarios OpenAEV qui remplissent ses conditions"
 
-msgid "OpenAEV simulation"
-msgstr "Simulation OpenAEV"
+#~ msgid "OpenAEV simulation"
+#~ msgstr "Simulation OpenAEV"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV teste {control} sur cette technique, que {control} ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
