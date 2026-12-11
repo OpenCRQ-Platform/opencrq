@@ -3,7 +3,7 @@ import type { ESLint } from 'eslint';
 import pluginLingui from 'eslint-plugin-lingui';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
-import { linguiRules, localeFormattingSelectors, queryInvalidationSelectors, routeSearchSchemaImportSelectors } from 'eslint-rules/src/rules';
+import { linguiRules, localeFormattingSelectors, pageReloadSelectors, queryInvalidationSelectors, routeSearchSchemaImportSelectors } from 'eslint-rules/src/rules';
 import { defineConfig } from 'eslint/config';
 import { createNodeResolver } from 'eslint-plugin-import-x';
 import { fileURLToPath } from 'node:url';
@@ -53,10 +53,7 @@ const restrictedSyntaxRules = [
     selector: 'JSXOpeningElement[name.name="SkeletonGroup"]:not(:has(JSXAttribute[name.name="label"]))',
     message: 'Pass ``label={t`Loading`}`` (or a more precise translated label): the FDS default is an untranslated "Loading…".',
   },
-  {
-    selector: 'MemberExpression[property.name="reload"]:matches([object.name="location"], [object.property.name="location"])',
-    message: 'Call `reloadPage()` from lib: the requests a reload aborts fail before the page unloads, and reported, they would log as errors.',
-  },
+  ...pageReloadSelectors,
   ...queryInvalidationSelectors,
   ...localeFormattingSelectors,
 ];
