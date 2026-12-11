@@ -811,7 +811,7 @@ msgid "{figure} · {verdict}"
 msgstr "{figure} · {verdict}"
 
 msgid "{figure} moved more than the input, model or estate changes recorded between these runs explain"
-msgstr "{figure} a bougé plus que ne l'expliquent les changements d'entrée, de modèle ou de parc enregistrés entre ces exécutions"
+msgstr "{figure} : variation plus forte que ce qu'expliquent les changements d'entrée, de modèle ou de parc enregistrés entre ces simulations"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
