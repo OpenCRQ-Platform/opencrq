@@ -143,10 +143,10 @@ describe('MisconfigurationFindingDossier', () => {
     expect(screen.queryByText('Rerun in OpenAEV')).toBeNull();
   });
 
-  it('should have the tabs of a CVE finding but its Remediation', async () => {
+  it('should have the tabs of a CVE finding but its Remediation, the Attack tab included', async () => {
     renderDossier({});
 
     expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Controls', 'Activity', 'Events']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Controls', 'Attack', 'Activity', 'Events']);
   });
 });

@@ -1,11 +1,27 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import type { DependencyRuleNamePatternKind, MeasurementRuleType, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '@app/module/client';
+import type { CatalogueEdgeFunction, DependencyRuleNamePatternKind, MeasurementRuleType, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type MeasurementRule = RouterOutputs['measurementRules']['listMeasurementRules'][number];
 export type MeasurementRuleOptions = RouterOutputs['measurementRules']['getMeasurementRuleOptions'];
 export type MeasurementRuleTarget = MeasurementRuleOptions['targets']['openaevScenario'][number];
+
+/** A technique a misconfiguration rule says its defect opens, through one function of its target. */
+export interface RuleTechnique {
+  techniqueExternalId: string,
+  function: CatalogueEdgeFunction,
+}
+
+export const ruleTechniqueKey = (technique: RuleTechnique): string => `${technique.techniqueExternalId}:${technique.function}`;
+
+export const isRuleTechniqueSelected = (selected: ReadonlyArray<RuleTechnique>, technique: RuleTechnique): boolean =>
+  selected.some((candidate) => ruleTechniqueKey(candidate) === ruleTechniqueKey(technique));
+
+export const toggleRuleTechnique = (selected: ReadonlyArray<RuleTechnique>, technique: RuleTechnique): Array<RuleTechnique> =>
+  (isRuleTechniqueSelected(selected, technique)
+    ? selected.filter((candidate) => ruleTechniqueKey(candidate) !== ruleTechniqueKey(technique))
+    : [...selected, { techniqueExternalId: technique.techniqueExternalId, function: technique.function }]);
 
 /** A layer reads after the control it belongs to, so two layers of the same name stay apart. */
 export const targetLabel = (target: { name: string, parentName: string | null }): string =>
@@ -23,6 +39,7 @@ export interface MeasurementRuleDraft {
   injectorType: string | null,
   check: MisconfigurationCheck,
   kind: MisconfigurationDefectKind | null,
+  techniques: Array<RuleTechnique>,
 }
 
 export const draftOf = (rule: MeasurementRule | null): MeasurementRuleDraft => ({
@@ -36,6 +53,7 @@ export const draftOf = (rule: MeasurementRule | null): MeasurementRuleDraft => (
   injectorType: rule?.injectorType ?? null,
   check: rule?.misconfigurationCheck ?? 'tls-pqc',
   kind: rule?.misconfigurationKind ?? null,
+  techniques: (rule?.techniques ?? []).map(({ techniqueExternalId, function: fn }) => ({ techniqueExternalId, function: fn })),
 });
 
 /** The scenario conditions as the API takes them: an empty pattern is no pattern, and then has no kind. */

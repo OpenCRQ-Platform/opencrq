@@ -1,5 +1,6 @@
 import type { DependencyRuleNamePatternKind, MeasurementRuleType } from '@app/module/client';
 import {
+  CATALOGUE_EDGE_FUNCTIONS,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_TYPES,
@@ -21,6 +22,7 @@ import { isReadableRegex } from '../../asset-dependencies/dependency-rules-utils
 import { misconfigurationCheckLabel, misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { draftOf, hasScenarioCondition, targetLabel, targetsFor, toScenarioConditions } from '../measurement-rules-utils';
 import { MeasurementRulePreview } from './measurement-rule-preview';
+import { MeasurementRuleTechniques } from './measurement-rule-techniques';
 
 const PATTERN_KIND_OPTIONS: ReadonlyArray<DependencyRuleNamePatternKind> = ['glob', 'regex'];
 
@@ -35,6 +37,7 @@ const buildFormSchema = () => z.object({
   injectorType: z.string().nullable(),
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
+  techniques: z.array(z.object({ techniqueExternalId: z.string(), function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })),
 }).refine((values) => values.capabilityId !== null, { path: ['capabilityId'], error: t`Choose the control or layer the rule measures` })
   .refine((values) => values.type !== 'openaev_scenario' || values.namePatternKind !== 'regex' || values.namePattern.trim() === '' || isReadableRegex(values.namePattern.trim()), {
     path: ['namePattern'],
@@ -89,7 +92,7 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
     if (values.kind === null) {
       return;
     }
-    const input = { ...base, check: values.check, kind: values.kind };
+    const input = { ...base, check: values.check, kind: values.kind, techniques: values.techniques };
     if (rule === null) {
       createMisconfigurationRule.mutate(input);
     } else {
@@ -120,7 +123,9 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
     >
       {locked && (
         <Text variant="content-compact" className="text-default-secondary">
-          {t`A built-in rule: only whether it is enabled can change.`}
+          {type === 'misconfiguration'
+            ? t`A built-in rule: only whether it is enabled and the techniques it opens can change.`
+            : t`A built-in rule: only whether it is enabled can change.`}
         </Text>
       )}
       <Controller
@@ -162,7 +167,12 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
           <SingleSelectField
             options={targetOptions}
             value={field.value}
-            onChange={field.onChange}
+            onChange={(next) => {
+              if (next !== field.value) {
+                form.setValue('techniques', [], { shouldDirty: true });
+              }
+              field.onChange(next);
+            }}
             onBlur={field.onBlur}
             label={t`Control or layer`}
             required
@@ -283,6 +293,21 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
           </div>
         )}
       </section>
+
+      {type === 'misconfiguration' && (
+        <Controller
+          control={form.control}
+          name="techniques"
+          render={({ field }) => (
+            <MeasurementRuleTechniques
+              capabilityId={draft.capabilityId ?? null}
+              capabilityLabel={targetOptions.find((option) => option.value === draft.capabilityId)?.label ?? null}
+              value={field.value}
+              onChange={(next) => field.onChange(next)}
+            />
+          )}
+        />
+      )}
 
       <MeasurementRulePreview
         draft={{

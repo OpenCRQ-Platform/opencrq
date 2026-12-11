@@ -46,7 +46,7 @@ export type CapabilityFunction = typeof CAPABILITY_FUNCTIONS[number];
  * What a catalogue edge records: a function, or `renders_unusable`, which lets the attack take the
  * data but leaves it unreadable for its `UnusableDuration`. Every reader goes through `edge-reading.ts`.
  */
-const CATALOGUE_EDGE_FUNCTIONS = [...CAPABILITY_FUNCTIONS, 'renders_unusable'] as const;
+export const CATALOGUE_EDGE_FUNCTIONS = [...CAPABILITY_FUNCTIONS, 'renders_unusable'] as const;
 export type CatalogueEdgeFunction = typeof CATALOGUE_EDGE_FUNCTIONS[number];
 
 /** `classical` holds until the quantum decryption horizon, `beyond_quantum_horizon` past it. */

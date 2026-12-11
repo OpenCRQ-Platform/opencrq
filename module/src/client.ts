@@ -121,6 +121,7 @@ export {
   STRENGTH_BY_RUNG,
   CAPABILITY_FAMILIES,
   CAPABILITY_FUNCTIONS,
+  CATALOGUE_EDGE_FUNCTIONS,
   CONTROL_DOMAINS,
   EFFECTIVE_EDGE_SOURCES,
   EFFECTIVE_EDGE_STATES,
@@ -131,6 +132,7 @@ export type {
   StrengthReferenceRung,
   CoverageBucket,
   CapabilityFunction,
+  CatalogueEdgeFunction,
   EffectiveEdgeSource,
   EffectiveEdgeState,
   CapabilityFamily,
@@ -278,8 +280,8 @@ export { POSTURE_BANDS, postureBandForScore, postureBandRange, postureSeverityBa
 export type { PostureBand, SeverityBand } from './modules/finding-score/bands';
 export { partFigure } from './modules/finding-score/engine';
 export type { ScorePart, ScoreTermKey } from './modules/finding-score/engine';
-export { isCarriedByCategory, isFullyHeld, isTested, listedTechniqueIds, TECHNIQUE_VERDICTS, techniqueVerdict, withCarriedParents } from './modules/finding-score/technique-verdict';
-export type { HiddenTechniqueVerdict, TechniqueReadings, TechniqueVerdict, VerdictTestTally } from './modules/finding-score/technique-verdict';
+export { isCarriedByCategory, isFullyHeld, isTested, listedTechniqueIds, TECHNIQUE_VERDICTS, techniquePertinence, techniqueVerdict, withCarriedParents } from './modules/finding-score/technique-verdict';
+export type { HiddenTechniqueVerdict, TechniquePertinence, TechniqueReadings, TechniqueVerdict, VerdictTestTally } from './modules/finding-score/technique-verdict';
 export { CVE_ID_MAX_LENGTH, CVE_ID_PATTERN, TECHNIQUE_EXTERNAL_ID_PATTERN } from './modules/finding-score/vulnerability-filter';
 export type { VulnerabilityFilter } from './modules/finding-score/vulnerability-filter';
 export { MAPPING_LANE_CONFIDENCE } from './modules/technique-mapping/constants';

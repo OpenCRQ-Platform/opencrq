@@ -377,6 +377,13 @@
       "when": 1797119178023,
       "tag": "0053_default_rules_follow_the_promise",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797119365871,
+      "tag": "0054_misconfiguration_rule_techniques",
+      "breakpoints": true
     }
   ],
   "version": "7",

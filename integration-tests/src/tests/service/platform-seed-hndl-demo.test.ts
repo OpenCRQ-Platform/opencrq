@@ -9,8 +9,11 @@ import {
   assetEvidenceVerdicts,
   AttackOutcome_Espionage,
   AttackOutcome_HarvestNowDecryptLater,
+  controlCapabilityEdges,
   crqIndicatorRuns,
   deriveSeedId,
+  measurementRules,
+  measurementRuleTechniques,
   openctiStreamObjects,
   organizations,
   PRICE_RUN_PROFILE,
@@ -259,6 +262,40 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
 
     expect(throughControlPoints.every((scenario) => scenario.aleMean !== null && scenario.measured.length === 1)).toBe(true);
     expect(throughControlPoints).toEqual(everyVerdict);
+  });
+
+  it('should move no figure of any scenario whatever techniques the misconfiguration rules name', { timeout: 600_000 }, async () => {
+    const others = await db.select({ id: riskScenarios.id }).from(riskScenarios)
+      .where(and(eq(riskScenarios.tenantId, tenantId), inArray(riskScenarios.name, ['Data Breach on Retail Lending Platform', 'Ransomware on Trade Finance Platform'])));
+    expect(others).toHaveLength(2);
+    const scenarioIds = [...HNDL_SCENARIO_IDS, ...others.map((row) => row.id)];
+    const engine = services.withOrigin({ type: 'system' }).crqIndicators;
+    const figures = async () => Promise.all(scenarioIds.map(async (riskScenarioId) => {
+      const run = await engine.runAttackRunEngine(riskScenarioId, tenantId, undefined, PRICE_RUN_PROFILE);
+      return run !== null && 'result' in run ? { riskScenarioId, aleMean: run.aleAfter, result: run.result } : { riskScenarioId, run };
+    }));
+    const held = await db.select().from(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+    expect(held.length).toBeGreaterThan(0);
+    const asNamedByDefault = await figures();
+
+    await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+    const noneNamed = await figures();
+
+    const misconfigurationRules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId }).from(measurementRules)
+      .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration')));
+    const edges = await db.select({ capabilityId: controlCapabilityEdges.capabilityId, techniqueExternalId: controlCapabilityEdges.techniqueExternalId, function: controlCapabilityEdges.function })
+      .from(controlCapabilityEdges).where(inArray(controlCapabilityEdges.capabilityId, misconfigurationRules.map((rule) => rule.capabilityId)));
+    await db.insert(measurementRuleTechniques).values(misconfigurationRules.flatMap((rule) => edges
+      .filter((edge) => edge.capabilityId === rule.capabilityId)
+      .map((edge) => ({ tenantId, ruleId: rule.id, techniqueExternalId: edge.techniqueExternalId, function: edge.function }))));
+    const everyEdgeNamed = await figures();
+
+    await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+    await db.insert(measurementRuleTechniques).values(held);
+
+    expect(asNamedByDefault.every((scenario) => 'aleMean' in scenario && scenario.aleMean !== null)).toBe(true);
+    expect(noneNamed).toEqual(asNamedByDefault);
+    expect(everyEdgeNamed).toEqual(asNamedByDefault);
   });
 });
 

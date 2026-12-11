@@ -1,4 +1,5 @@
 import { newError } from '@app/utils';
+import type { DrizzleDB, Transaction } from '../../db';
 import type { SeedFunction } from '../../seed-registry';
 import { deriveSeedId } from '../../seed-ids';
 import { registerSeed } from '../../seed-registry';
@@ -6,7 +7,7 @@ import { controlCapabilitiesData } from '../controls/capability/data/capabilitie
 import { seedControlCapabilities } from '../controls/capability/data/control-capabilities-seed';
 import { tenants } from '../tenants/schema';
 import { DEFAULT_MEASUREMENT_RULE, DEFAULT_MEASUREMENT_RULE_CATALOG_ID, DEFAULT_MISCONFIGURATION_RULES, DEFAULT_SCAN_MEASUREMENT_RULE } from './constants';
-import { measurementRules } from './schema';
+import { measurementRules, measurementRuleTechniques } from './schema';
 
 const capabilityIdOf = (externalId: string): string => {
   const capability = controlCapabilitiesData.find((row) => row.externalId === externalId);
@@ -63,13 +64,37 @@ export const buildDefaultMeasurementRuleRows = (tenantId: string): Array<typeof 
   })),
 ];
 
+/** The techniques of the tenant's default misconfiguration rules, by the rules' derived ids. */
+export const buildDefaultMeasurementRuleTechniqueRows = (tenantId: string): Array<typeof measurementRuleTechniques.$inferInsert> =>
+  DEFAULT_MISCONFIGURATION_RULES.flatMap((rule) => rule.techniques.map((technique) => ({
+    tenantId,
+    ruleId: defaultMisconfigurationRuleId(tenantId, rule),
+    techniqueExternalId: technique.techniqueExternalId,
+    function: technique.function,
+  })));
+
+/**
+ * Inserts the default rules the tenants lack, with their techniques. A rule already there keeps the
+ * techniques its tenant left on it, none included.
+ */
+export const insertDefaultMeasurementRules = async (db: DrizzleDB | Transaction, tenantIds: ReadonlyArray<string>): Promise<void> => {
+  if (tenantIds.length === 0) {
+    return;
+  }
+  const inserted = new Set((await db.insert(measurementRules)
+    .values(tenantIds.flatMap((tenantId) => buildDefaultMeasurementRuleRows(tenantId)))
+    .onConflictDoNothing()
+    .returning({ id: measurementRules.id })).map((row) => row.id));
+  const techniques = tenantIds.flatMap((tenantId) => buildDefaultMeasurementRuleTechniqueRows(tenantId)).filter((row) => inserted.has(row.ruleId));
+  if (techniques.length > 0) {
+    await db.insert(measurementRuleTechniques).values(techniques).onConflictDoNothing();
+  }
+};
+
 /** Gives every tenant its default rules once; one a person disabled stays disabled. */
 export const seedDefaultMeasurementRules: SeedFunction = async (db) => {
   const allTenants = await db.select({ id: tenants.id }).from(tenants);
-  if (allTenants.length === 0) {
-    return;
-  }
-  await db.insert(measurementRules).values(allTenants.flatMap((tenant) => buildDefaultMeasurementRuleRows(tenant.id))).onConflictDoNothing();
+  await insertDefaultMeasurementRules(db, allTenants.map((tenant) => tenant.id));
 };
 
 registerSeed(seedDefaultMeasurementRules, { after: () => [seedControlCapabilities] });

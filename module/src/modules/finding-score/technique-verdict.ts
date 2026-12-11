@@ -15,6 +15,8 @@ export interface TechniqueReadings {
   inCategory: boolean,
   /** A finding, or a person's susceptibility, gives the technique a score on this asset. */
   vulnerable: boolean,
+  /** A misconfiguration the function filter keeps opens the technique on this asset. */
+  misconfigured: boolean,
   prevention: VerdictTestTally | null,
   detection: VerdictTestTally | null,
 }
@@ -33,7 +35,7 @@ export const techniqueVerdict = (readings: TechniqueReadings): TechniqueVerdict 
   if (tested && (isFullyHeld(readings.prevention) || isFullyHeld(readings.detection))) {
     return 'held';
   }
-  if (readings.vulnerable) {
+  if (readings.vulnerable || readings.misconfigured) {
     return tested ? 'exposed' : 'open_untested';
   }
   return tested ? 'not_held' : 'not_assessed';
@@ -49,6 +51,28 @@ export const isCarriedByCategory = (
   techniqueId: string,
   isScored: boolean,
 ): boolean => categoryId === UNCLASSIFIED_ASSET_CATEGORY || isScored || categoryTechniqueIds.has(techniqueId);
+
+/** Why a technique is relevant on the asset: its category carries it, or a proven door opens it there. */
+export type TechniquePertinence = 'category' | 'vulnerability' | 'misconfiguration';
+
+/**
+ * An unclassified asset lists no category technique yet carries them all. A technique a finding
+ * scores or a misconfiguration opens is relevant on that asset whatever its category.
+ */
+export const techniquePertinence = (
+  categoryId: AssetCategory,
+  categoryTechniqueIds: ReadonlySet<string>,
+  techniqueId: string,
+  opened: { vulnerable: boolean, misconfigured: boolean },
+): TechniquePertinence | null => {
+  if (categoryId === UNCLASSIFIED_ASSET_CATEGORY || categoryTechniqueIds.has(techniqueId)) {
+    return 'category';
+  }
+  if (opened.vulnerable) {
+    return 'vulnerability';
+  }
+  return opened.misconfigured ? 'misconfiguration' : null;
+};
 
 /** A sub-technique the category carries also carries its parent, as the applicability the backend resolves reads it. */
 export const withCarriedParents = (
@@ -96,7 +120,8 @@ export const hiddenTechniqueVerdicts = (
     testsOf: (techniqueId: string) => Pick<TechniqueReadings, 'prevention' | 'detection'>,
   },
 ): Array<HiddenTechniqueVerdict> => hiddenTechniqueIds.map((id) => {
-  const tests = context.testsOf(id);
+  // A misconfiguration's opening is not read here: a hidden cell is a finding's, and its row reads none.
+  const tests = { ...context.testsOf(id), misconfigured: false };
   return {
     verdict: techniqueVerdict({ inCategory: true, vulnerable: true, ...tests }),
     shownAs: context.listedIds.has(id)
