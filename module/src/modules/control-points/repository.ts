@@ -13,7 +13,7 @@ import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { defineRepository } from '../../registry';
 import { namePatternRegex } from '../asset-dependencies/rule-matching';
 import { findCheckRunVerdicts } from './check-runs';
-import { controlPointAttachments, controlPointSuppressions, measurementRuleTechniques, measurementRules, openaevControlPoints } from './schema';
+import { controlPointAttachments, controlPointSuppressions, measurementRules, measurementRuleTechniques, openaevControlPoints } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
 const dbNow = () => sql`now()` as unknown as Date;
@@ -426,7 +426,6 @@ export const controlPointsRepository = defineRepository({
     return new Map(rules.map((rule, index) => [rule.id, row?.[`rule${index}`] ?? 0]));
   },
 
-  /** The techniques every rule of the tenant names, by rule. */
   findRuleTechniques: async ({ db, views }) => db
     .select({
       ruleId: views.measurementRuleTechniques.ruleId,
@@ -436,7 +435,6 @@ export const controlPointsRepository = defineRepository({
     .from(views.measurementRuleTechniques)
     .orderBy(asc(views.measurementRuleTechniques.ruleId), asc(views.measurementRuleTechniques.techniqueExternalId), asc(views.measurementRuleTechniques.function)),
 
-  /** The catalogue edges of a control or layer, one per technique and function, by technique. */
   findCapabilityEdges: async ({ db, views }, capabilityId: string) => db
     .select({
       mitreTechniqueId: views.controlCapabilityEdges.mitreTechniqueId,
@@ -519,7 +517,6 @@ export const controlPointsRepository = defineRepository({
       .orderBy(asc(named.techniqueExternalId), asc(named.function), asc(evidence.misconfigurationKind), asc(evidence.misconfigurationPort), asc(evidence.id));
   },
 
-  /** The techniques the enabled rules counting one kind name, once per technique and function. */
   findKindTechniques: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationDefectKind) => {
     const rules = views.measurementRules;
     const named = views.measurementRuleTechniques;

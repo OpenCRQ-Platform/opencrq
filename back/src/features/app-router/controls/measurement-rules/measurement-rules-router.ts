@@ -1,7 +1,7 @@
 import {
   CapabilityNotFoundError,
-  CATALOGUE_EDGE_FUNCTIONS,
   CapabilityNotMeasurableError,
+  CATALOGUE_EDGE_FUNCTIONS,
   DEPENDENCY_RULE_NAME_PATTERN_KINDS,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
@@ -45,8 +45,8 @@ const TECHNIQUE_SCHEMA = z.object({
 });
 
 const RULE_TECHNIQUES_INPUT = z.object({
-  /** Among the catalogue edges of the rule's control or layer. */
-  techniques: z.array(TECHNIQUE_SCHEMA).max(MEASUREMENT_RULE_TECHNIQUE_LIMIT),
+  /** Among the catalogue edges of the rule's control or layer; left out, an edited rule keeps its own. */
+  techniques: z.array(TECHNIQUE_SCHEMA).max(MEASUREMENT_RULE_TECHNIQUE_LIMIT).optional(),
 });
 
 const NAMED_TECHNIQUE_SCHEMA = TECHNIQUE_SCHEMA.extend({ mitreTechniqueId: z.uuid(), name: z.string() });

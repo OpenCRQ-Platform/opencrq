@@ -5,6 +5,7 @@ import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-m
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
 import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
 import type { MisconfigurationTarget } from './misconfiguration-rules';
+import type { MeasurementRuleTechnique } from './constants';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -13,9 +14,8 @@ import { measuredCheckOf, TLS_PQC_INJECTOR_TYPE } from '../controls/capability/m
 import { NUCLEI_INJECTOR_TYPE } from '../controls/capability/scan-reading';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { validityStart } from '../crq-indicator-settings/test-result-validity';
-import type { MeasurementRuleTechnique } from './constants';
-import { isMeasurableCapability } from './constants';
 import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
+import { isMeasurableCapability } from './constants';
 import { assetVerdictInRun, controlPointRunsOf } from './control-point-runs';
 import { nextRunOf } from './next-run';
 import { CapabilityNotFoundError, CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
@@ -40,8 +40,8 @@ export interface MisconfigurationRuleInput {
   enabled: boolean,
   check: MisconfigurationCheck,
   kind: MisconfigurationDefectKind,
-  /** Among the catalogue edges of `capabilityId`, none allowed. */
-  techniques: ReadonlyArray<MeasurementRuleTechnique>,
+  /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new rule names none and an edited one keeps its own. */
+  techniques?: ReadonlyArray<MeasurementRuleTechnique>,
 }
 
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
@@ -520,7 +520,8 @@ export const controlPointsService = defineService(
     const id = uuidv7();
     return atomic(async ({ repo }) => {
       await checkMisconfigurationRuleInput(repo, input);
-      await checkRuleTechniques(repo, input.capabilityId, input.techniques);
+      const techniques = input.techniques ?? [];
+      await checkRuleTechniques(repo, input.capabilityId, techniques);
       await writeRule(() => repo.insertMeasurementRule({
         id,
         tenantId,
@@ -531,7 +532,7 @@ export const controlPointsService = defineService(
         misconfigurationCheck: input.check,
         misconfigurationKind: input.kind,
       }));
-      await repo.setRuleTechniques(tenantId, id, input.techniques);
+      await repo.setRuleTechniques(tenantId, id, techniques);
       return { id };
     });
   },
@@ -542,13 +543,19 @@ export const controlPointsService = defineService(
     await atomic(async ({ repo }) => {
       const rule = await ruleOfType(repo, id, 'misconfiguration');
       if (rule.isDefault) {
-        await checkRuleTechniques(repo, rule.capabilityId, input.techniques);
+        if (input.techniques !== undefined) {
+          await checkRuleTechniques(repo, rule.capabilityId, input.techniques);
+          await repo.setRuleTechniques(tenantId, id, input.techniques);
+        }
         await repo.updateMeasurementRule(id, { enabled: input.enabled });
-        await repo.setRuleTechniques(tenantId, id, input.techniques);
         return;
       }
       await checkMisconfigurationRuleInput(repo, input);
-      await checkRuleTechniques(repo, input.capabilityId, input.techniques);
+      // A rule moved to another target cannot keep techniques picked among the former one's edges.
+      const techniques = input.techniques ?? (input.capabilityId === rule.capabilityId ? undefined : []);
+      if (techniques !== undefined) {
+        await checkRuleTechniques(repo, input.capabilityId, techniques);
+      }
       await writeRule(() => repo.updateMeasurementRule(id, {
         name: input.name.trim(),
         capabilityId: input.capabilityId,
@@ -556,7 +563,9 @@ export const controlPointsService = defineService(
         misconfigurationCheck: input.check,
         misconfigurationKind: input.kind,
       }));
-      await repo.setRuleTechniques(tenantId, id, input.techniques);
+      if (techniques !== undefined) {
+        await repo.setRuleTechniques(tenantId, id, techniques);
+      }
     });
   },
 

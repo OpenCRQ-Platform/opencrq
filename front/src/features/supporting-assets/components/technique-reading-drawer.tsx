@@ -5,22 +5,29 @@ import type { ExpectationType, TechniqueClaimLane } from '@app/module/client';
 import { FINDING_LIST_STATES, partFigure, resolveSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
+import type { CSSProperties, FunctionComponent, ReactElement, ReactNode } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FeedbackFamily } from '../../finding-score';
+import type { TechniqueMisconfiguration } from './technique-function-utils';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
 import type { TechniqueTests, TestTally } from './technique-tests-utils';
-import type { TechniqueVerdict } from './technique-verdict-utils';
-import { DisplayDrawer } from '../../../components/shared';
+import type { TechniquePertinence, TechniqueVerdict } from './technique-verdict-utils';
+import { CutText, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
 import { cn, formatAtMost, formatDate, formatFindingListStates, formatFixed } from '../../../utils';
 import { EmptyScoreGauge, feedbackFillColor, ScoreGauge, ScoreGaugeMark, severityBandFamily } from '../../finding-score';
+import { edgeFunctionLabel } from '../../controls/capability/ui/function-badge';
+import { misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { SourcesCell } from './protecting-control-cells';
+import { misconfigurationsValue } from './technique-misconfiguration-labels';
 import { gaugeLabel } from './technique-score-labels';
 import { fleetTallyText, tallyHereLabel, testTypeLabel, viewResultsText } from './technique-test-labels';
 import { holdingFindingOf, openingEvidence, ratePercent } from './technique-scores-utils';
 import { heldSeverityBand } from './technique-tests-utils';
-import { categoryCarriesLabel, outOfCategoryBanner, testStatusLabel, testStatusTallyText, VERDICT_CHIP_SEVERITY, verdictLabel } from './technique-verdict-labels';
+import { outOfCategoryBanner, pertinenceLabel, testStatusLabel, testStatusTallyText, VERDICT_CHIP_SEVERITY, verdictLabel } from './technique-verdict-labels';
 import { testStatus } from './technique-verdict-utils';
 
 const claimLaneLabel = (lane: TechniqueClaimLane): string => {
@@ -131,6 +138,57 @@ const VulnerabilitySection: FunctionComponent<{
     </section>
   );
 };
+
+type MisconfigurationRow = TechniqueMisconfiguration & { id: string };
+
+const misconfigurationColumns = (): Array<ColumnDefWithOptionsHeader<MisconfigurationRow, unknown>> => [
+  {
+    id: 'source',
+    header: t`Source`,
+    size: 90,
+    cell: ({ row }): ReactElement => <SourcesCell sources={row.original.sources} />,
+  },
+  {
+    id: 'misconfiguration',
+    header: t`Misconfiguration`,
+    size: 300,
+    cell: ({ row }): ReactElement => (
+      <FindingLink evidenceId={row.original.evidenceId} className="min-w-0">
+        <CutText value={misconfigurationDefectLabel(row.original.kind, row.original.port)} />
+      </FindingLink>
+    ),
+  },
+  {
+    id: 'function',
+    header: t`Function`,
+    size: 220,
+    cell: ({ row }): ReactElement => <CutText value={edgeFunctionLabel(row.original.function)} />,
+  },
+];
+
+const MisconfigurationSection: FunctionComponent<{ misconfigurations: ReadonlyArray<TechniqueMisconfiguration> }> = ({ misconfigurations }) => (
+  <section className="flex flex-col gap-3 rounded-sm border border-elevation-subtle p-4">
+    <SectionHeading icon={<Icon name="sliders-horizontal" size={20} />}><Trans>Misconfiguration</Trans></SectionHeading>
+    {misconfigurations.length === 0
+      ? (
+        <span className="border-t border-elevation-subtle pt-3 font-content-compact text-content-compact text-default-secondary">
+          <Trans>No misconfiguration opens it here</Trans>
+        </span>
+      )
+      : (
+        <TooltipHintProvider>
+          <DataPageLayout
+            data={misconfigurations.map((misconfiguration) => ({ ...misconfiguration, id: `${misconfiguration.evidenceId}:${misconfiguration.function}` }))}
+            columns={misconfigurationColumns()}
+            storageKey="technique-reading-misconfigurations"
+            enableSorting={false}
+            hideToolbar
+            fixedColumnWidths
+          />
+        </TooltipHintProvider>
+      )}
+  </section>
+);
 
 const SusceptibilitySection: FunctionComponent<{ cell: TechniqueScoreCell }> = ({ cell }) => {
   const { score } = cell;
@@ -307,7 +365,7 @@ const StepStrip: FunctionComponent<{
   categoryLabel: string,
   findingsById: ReadonlyMap<string, TechniqueScoreFinding>,
 }> = ({ technique, categoryLabel, findingsById }) => {
-  const { scores, tests, inCategory } = technique;
+  const { scores, tests, inCategory, pertinence, misconfigurations } = technique;
   const isSusceptibility = scores?.source === 'susceptibility';
   const vulnerabilityValue = scores === null
     ? t`No finding`
@@ -316,10 +374,10 @@ const StepStrip: FunctionComponent<{
   const detection = tallyStep('detection', tests.detection);
   const preventionFails = tests.prevention !== null && tests.prevention.held === 0;
   return (
-    <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-2">
+    <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-2">
       <StepCard
         name={t`Pertinence`}
-        value={inCategory ? categoryCarriesLabel(categoryLabel) : verdictLabel('out_of_category')}
+        value={pertinenceLabel(pertinence, categoryLabel)}
         icon={inCategory ? <Icon name="check" size={16} /> : <Icon name="ban" size={16} />}
         family={inCategory ? 'info' : null}
         dashed={!inCategory}
@@ -329,6 +387,12 @@ const StepStrip: FunctionComponent<{
         value={vulnerabilityValue}
         icon={isSusceptibility ? <GapIcon name="user-round" size={16} /> : <Icon name="bug" size={16} />}
         family={scores === null ? null : severityBandFamily(resolveSeverityBand(scores.score))}
+      />
+      <StepCard
+        name={t`Misconfiguration`}
+        value={misconfigurationsValue(misconfigurations)}
+        icon={<Icon name="sliders-horizontal" size={16} />}
+        family={misconfigurations.length === 0 ? null : 'error'}
       />
       <StepCard name={testTypeLabel('prevention')} value={prevention.value} icon={preventionFails ? <GapIcon name="shield-x" size={16} /> : <Icon name="shield" size={16} />} family={prevention.family} />
       <StepCard name={testTypeLabel('detection')} value={detection.value} icon={<Icon name="eye" size={16} />} family={detection.family} />
@@ -342,9 +406,13 @@ export interface DrawerTechnique {
   name: string,
   tactics: ReadonlyArray<string>,
   inCategory: boolean,
+  /** Why the technique is relevant here, null when nothing makes it so. */
+  pertinence: TechniquePertinence | null,
   verdict: TechniqueVerdict,
   scores: TechniqueScoreCell | null,
   tests: TechniqueTests,
+  /** Every misconfiguration opening it here, whatever the function filter keeps. */
+  misconfigurations: ReadonlyArray<TechniqueMisconfiguration>,
 }
 
 interface TechniqueReadingDrawerProps {
@@ -386,6 +454,7 @@ export const TechniqueReadingDrawer: FunctionComponent<TechniqueReadingDrawerPro
         {technique.scores?.source !== 'susceptibility' && (technique.inCategory || technique.scores !== null) && (
           <VulnerabilitySection cell={technique.scores} findingsById={findingsById} />
         )}
+        {(technique.inCategory || technique.misconfigurations.length > 0) && <MisconfigurationSection misconfigurations={technique.misconfigurations} />}
         <TestSections supportingAssetId={supportingAssetId} mitreTechniqueId={technique.id} techniqueExternalId={technique.externalId} />
       </div>
     )}

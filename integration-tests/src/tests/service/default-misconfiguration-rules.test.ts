@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { controlCapabilities, defaultMisconfigurationRuleId, measurementRules, seedDefaultMeasurementRules } from '@app/module';
+import { controlCapabilities, defaultMisconfigurationRuleId, measurementRules, measurementRuleTechniques, seedDefaultMeasurementRules } from '@app/module';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -11,6 +11,12 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const migration = (): string => readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0046_default_rules_follow_the_promise.sql'), 'utf8');
+
+/** The statement of the techniques migration that gives the existing default rules their techniques. */
+const techniquesBackfill = (): string => readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0047_misconfiguration_rule_techniques.sql'), 'utf8')
+  .split('--> statement-breakpoint')
+  .map((statement) => statement.trim())
+  .find((statement) => statement.includes('INSERT INTO measurement_rule_techniques'))!;
 
 const capabilityIdOf = async (externalId: string): Promise<string> =>
   (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id;
@@ -109,5 +115,59 @@ describe('the default misconfiguration rules', () => {
 
     expect((await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((rule) => rule.id === id))
       .toMatchObject({ misconfigurationKind: 'ca_on_p256', capabilityExternalId: 'DIT', enabled: true, isDefault: false });
+  });
+
+  describe('their techniques', () => {
+    /** Each default misconfiguration rule's techniques, as `kind: T1557 prevent, ...`, by kind. */
+    const techniquesOf = async () => (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches())
+      .filter((rule) => rule.isDefault && rule.type === 'misconfiguration')
+      .map((rule) => `${rule.misconfigurationKind}: ${rule.techniques.map((technique) => `${technique.techniqueExternalId} ${technique.function}`).sort().join(', ')}`)
+      .sort();
+
+    const DEFAULTS = [
+      'legacy_protocol: T1557 prevent',
+      'no_hybrid_key_exchange: T1020.001 renders_unusable, T1040 renders_unusable, T1557 renders_unusable',
+      'no_tls13: T1040 renders_unusable, T1557 renders_unusable',
+      'weak_certificate: T1557 prevent',
+    ];
+
+    it('gives an existing tenant the default techniques on its default rules, disabled ones included', async () => {
+      await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+      const legacy = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((rule) => rule.misconfigurationKind === 'legacy_protocol')!;
+      await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(legacy.id, false);
+
+      await db.execute(sql.raw(techniquesBackfill()));
+
+      expect(await techniquesOf()).toEqual(DEFAULTS);
+    });
+
+    it('leaves alone a default rule that no longer targets the default control, and a rule a tenant created', async () => {
+      await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+      await db.update(measurementRules).set({ capabilityId: await capabilityIdOf('PKI') })
+        .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.isDefault, true), eq(measurementRules.misconfigurationKind, 'weak_certificate')));
+      const { id } = await ownRule('Ours: CA on P-256', 'ca_on_p256', 'DIT');
+
+      await db.execute(sql.raw(techniquesBackfill()));
+
+      expect((await techniquesOf()).find((line) => line.startsWith('weak_certificate'))).toBe('weak_certificate: ');
+      expect((await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((rule) => rule.id === id)?.techniques).toEqual([]);
+    });
+
+    it('keeps the techniques a tenant took off a default rule through every later seed', async () => {
+      const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((candidate) => candidate.misconfigurationKind === 'no_hybrid_key_exchange')!;
+      await services.withOrigin(adminOrigin).controlPoints.updateMisconfigurationRule(rule.id, {
+        name: rule.name, capabilityId: rule.capabilityId, enabled: true, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', techniques: [],
+      });
+
+      await seedDefaultMeasurementRules(db);
+
+      expect((await techniquesOf()).find((line) => line.startsWith('no_hybrid_key_exchange'))).toBe('no_hybrid_key_exchange: ');
+    });
+
+    it('changes nothing when the backfill runs again', async () => {
+      await db.execute(sql.raw(techniquesBackfill()));
+
+      expect(await techniquesOf()).toEqual(DEFAULTS);
+    });
   });
 });

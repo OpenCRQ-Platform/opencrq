@@ -1,42 +1,43 @@
 import { Chip, Icon, Text } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AssetCategory, ExpectationType } from '@app/module/client';
+import type { AssetCategory, CatalogueEdgeFunction, ExpectationType } from '@app/module/client';
 import { DEFAULT_PHISHING_SUSCEPTIBILITY, resolveSeverityBand } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { CellReading, HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
 import type { DrawerTechnique } from './technique-reading-drawer';
+import type { TechniqueMisconfiguration } from './technique-function-utils';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
-import type { TechniqueTests, TestTally } from './technique-tests-utils';
-import { MetricInfo } from '../../../components/shared';
+import type { TestTally } from './technique-tests-utils';
+import { CutText, MetricInfo, TooltipHintProvider } from '../../../components/shared';
 import { DataPageWithTtpMatrix } from '../../../components/ui/data-page-layout';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { useUrlListFilters } from '../../../hooks';
-import { useTRPC } from '../../../lib';
 import { cn, getAssetCategoryLabel } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
-import { tacticNamesByTechnique } from '../../finding-detail/attack-groups-utils';
-import { feedbackFillColor, ScoreGaugeMark, severityBandFigureColor, severityBandFillColor } from '../../finding-score';
+import { MonoChip } from '../../finding-detail/ui/mono-chip';
+import { feedbackFigureColor, feedbackFillColor, ScoreGaugeMark, severityBandFigureColor, severityBandFillColor } from '../../finding-score';
 import { supportingAssetTtpsListSearchSchema } from '../supporting-asset-ttps-list-search';
+import { TechniqueFunctionFilter } from './technique-function-filter';
+import { misconfigurationsValue } from './technique-misconfiguration-labels';
 import { TechniqueReadingDrawer } from './technique-reading-drawer';
 import { gaugeLabel } from './technique-score-labels';
 import { holdingFindingOf, ratePercent } from './technique-scores-utils';
 import { tallyHereLabel, tallyText, testTypeLabel } from './technique-test-labels';
 import { heldSeverityBand, heldShare } from './technique-tests-utils';
-import { categoryCarriesLabel, VERDICT_CHIP_SEVERITY, verdictFamily, verdictLabel } from './technique-verdict-labels';
+import { countedMisconfigurations, openingFindingCount, parseTechniqueFunctions, techniqueFunctionsParam } from './technique-function-utils';
+import { pertinenceLabel, VERDICT_CHIP_SEVERITY, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TechniqueVerdictLegend, TechniqueVerdictTiles } from './technique-verdict-tiles';
-import { countVerdicts, isCarriedByCategory, techniqueVerdict, verdictRank, withCarriedParents } from './technique-verdict-utils';
+import { countVerdicts, verdictRank } from './technique-verdict-utils';
+import { useAssetTechniqueReadings } from './use-asset-technique-readings';
 
 interface SupportingAssetTtpsProps {
   categoryId: AssetCategory,
   supportingAssetId: string,
   assetName: string,
 }
-
-const NO_TESTS: TechniqueTests = { prevention: null, detection: null };
 
 const READING_ICON_SIZE = 16;
 
@@ -56,8 +57,11 @@ const vulnerabilityReading = (cell: TechniqueScoreCell | null): CellReading => {
   };
 };
 
+const notCountedLabel = (type: ExpectationType): string =>
+  (type === 'prevention' ? t`Prevention: not counted by the filter` : t`Detection: not counted by the filter`);
+
 /** The figure is the ratio, never the share: a technique tested once must not read as one tested a hundred times. */
-const testReading = (type: ExpectationType, tally: TestTally | null): CellReading => {
+const testReading = (type: ExpectationType, tally: TestTally | null, counted: boolean): CellReading => {
   const icon = type === 'prevention' ? <Icon name="shield" size={READING_ICON_SIZE} /> : <Icon name="eye" size={READING_ICON_SIZE} />;
   if (tally === null) {
     return { icon, color: NO_DATA_COLOR, figure: '', label: tallyHereLabel(type, null) };
@@ -65,22 +69,40 @@ const testReading = (type: ExpectationType, tally: TestTally | null): CellReadin
   const { held, total } = tally;
   return {
     icon,
-    color: severityBandFigureColor(heldSeverityBand(tally)),
+    color: counted ? severityBandFigureColor(heldSeverityBand(tally)) : NO_DATA_COLOR,
     figure: `${held}/${total}`,
-    label: tallyHereLabel(type, tally),
+    label: counted ? tallyHereLabel(type, tally) : notCountedLabel(type),
   };
 };
 
-const TallyCell: FunctionComponent<{ type: ExpectationType, tally: TestTally | null }> = ({ type, tally }) => {
+/** The figure is how many findings open the technique; it stays, greyed, when the filter leaves all of them out. */
+const misconfigurationReading = (misconfigurations: ReadonlyArray<TechniqueMisconfiguration>, kept: ReadonlyArray<CatalogueEdgeFunction>): CellReading => {
+  const icon = <Icon name="sliders-horizontal" size={READING_ICON_SIZE} />;
+  const count = openingFindingCount(misconfigurations);
+  if (count === 0) {
+    return { icon, color: NO_DATA_COLOR, figure: '', label: t`Misconfiguration: none opens it here` };
+  }
+  if (countedMisconfigurations(misconfigurations, kept).length === 0) {
+    return { icon, color: NO_DATA_COLOR, figure: String(count), label: t`Misconfiguration: not counted by the filter` };
+  }
+  return {
+    icon,
+    color: feedbackFigureColor('error'),
+    figure: String(count),
+    label: plural(count, { one: 'Misconfiguration: # opens it here', other: 'Misconfiguration: # open it here' }),
+  };
+};
+
+const TallyCell: FunctionComponent<{ type: ExpectationType, tally: TestTally | null, counted: boolean }> = ({ type, tally, counted }) => {
   if (tally === null) {
     return <span className="text-default-secondary"><Trans>Never tested here</Trans></span>;
   }
   const band = heldSeverityBand(tally);
   return (
-    <span className="flex w-36 flex-col gap-1">
-      <span className="tabular-nums" style={{ color: severityBandFigureColor(band) }}>{tallyText(type, tally)}</span>
-      <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-feedback-neutral-secondary-transparency-30">
-        <span className="block h-full rounded-full" style={{ width: `${heldShare(tally)}%`, backgroundColor: severityBandFillColor(band) }} />
+    <span className="flex w-36 items-center gap-2" title={counted ? undefined : notCountedLabel(type)}>
+      <span className="tabular-nums" style={{ color: counted ? severityBandFigureColor(band) : NO_DATA_COLOR }}>{tallyText(type, tally)}</span>
+      <span aria-hidden="true" className="block h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-feedback-neutral-secondary-transparency-30">
+        <span className="block h-full rounded-full" style={{ width: `${heldShare(tally)}%`, backgroundColor: counted ? severityBandFillColor(band) : NO_DATA_COLOR }} />
       </span>
     </span>
   );
@@ -94,29 +116,32 @@ const verdictColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> =
   cell: ({ row }) => <Chip severity={VERDICT_CHIP_SEVERITY[row.original.verdict]} label={verdictLabel(row.original.verdict)} />,
 });
 
-const techniqueColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
+const idColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: 'externalId',
   accessorKey: 'externalId',
-  header: t`Technique`,
-  size: 320,
-  cell: ({ row }) => (
-    <span className="flex min-w-0 flex-col">
-      <Text as="span" variant="content-compact" className="truncate font-mono text-default-secondary">
-        {[row.original.externalId, ...row.original.tactics].join(' · ')}
-      </Text>
-      <span className="truncate">{row.original.name}</span>
-    </span>
-  ),
+  header: t`ID`,
+  size: 120,
+  cell: ({ row }) => <MonoChip>{row.original.externalId}</MonoChip>,
 });
+
+const nameColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
+  id: 'name',
+  accessorKey: 'name',
+  header: t`Technique`,
+  size: 260,
+  cell: ({ row }) => <CutText value={row.original.name} />,
+});
+
+const PERTINENCE_RANK = { category: 0, vulnerability: 1, misconfiguration: 2 } as const;
 
 const pertinenceColumn = (categoryLabel: string): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: 'pertinence',
-  accessorFn: (row) => (row.inCategory ? 0 : 1),
+  accessorFn: (row) => (row.pertinence === null ? 3 : PERTINENCE_RANK[row.pertinence]),
   header: t`Pertinence`,
-  size: 160,
-  cell: ({ row }) => (row.original.inCategory
-    ? <Chip severity="info" label={categoryCarriesLabel(categoryLabel)} />
-    : <Chip label={verdictLabel('out_of_category')} />),
+  size: 200,
+  cell: ({ row }) => (row.original.pertinence === null
+    ? <Chip label={pertinenceLabel(null, categoryLabel)} />
+    : <Chip severity="info" label={pertinenceLabel(row.original.pertinence, categoryLabel)} />),
 });
 
 const vulnerabilityColumn = (findingsById: ReadonlyMap<string, TechniqueScoreFinding>): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
@@ -140,7 +165,21 @@ const vulnerabilityColumn = (findingsById: ReadonlyMap<string, TechniqueScoreFin
   },
 });
 
-const testColumn = (type: ExpectationType): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
+const misconfigurationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
+  id: 'misconfiguration',
+  accessorFn: (row) => {
+    const count = openingFindingCount(row.misconfigurations);
+    return count === 0 ? undefined : count;
+  },
+  sortUndefined: 'last',
+  header: t`Misconfiguration`,
+  size: 240,
+  cell: ({ row }) => (row.original.misconfigurations.length === 0
+    ? <span className="text-default-secondary"><Trans>No misconfiguration</Trans></span>
+    : <CutText value={misconfigurationsValue(row.original.misconfigurations)} />),
+});
+
+const testColumn = (type: ExpectationType, counted: boolean): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: type,
   accessorFn: (row) => {
     const tally = row.tests[type];
@@ -149,74 +188,32 @@ const testColumn = (type: ExpectationType): ColumnDefWithOptionsHeader<DrawerTec
   sortUndefined: 'last',
   header: testTypeLabel(type),
   size: 170,
-  cell: ({ row }) => <TallyCell type={type} tally={row.original.tests[type]} />,
+  cell: ({ row }) => <TallyCell type={type} tally={row.original.tests[type]} counted={counted} />,
 });
 
 export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = ({ categoryId, supportingAssetId, assetName }) => {
-  const trpc = useTRPC();
   const [drawer, setDrawer] = useState<{ id: string, open: boolean } | null>(null);
-  const { filters: { verdict: verdictFilter }, setFilters } = useUrlListFilters(supportingAssetTtpsListSearchSchema);
+  const { filters: { verdict: verdictFilter, function: functionFilter }, setFilters } = useUrlListFilters(supportingAssetTtpsListSearchSchema);
+  const kept = parseTechniqueFunctions(functionFilter);
   const defaultPercent = ratePercent(DEFAULT_PHISHING_SUSCEPTIBILITY);
   const categoryLabel = getAssetCategoryLabel(categoryId);
-  const categoryQuery = useQuery(trpc.supportingAssets.getTechniquesByCategory.queryOptions({ categoryId }));
-  const applicableQuery = useQuery(trpc.supportingAssets.getApplicableTechniquesForAsset.queryOptions({ assetId: supportingAssetId }));
-  const scoresQuery = useQuery(trpc.findingScore.getAssetTechniqueScores.queryOptions({ supportingAssetId }));
-  const testsQuery = useQuery(trpc.findingScore.getAssetTechniqueTests.queryOptions({ supportingAssetId }));
-  const matrixQuery = useQuery(trpc.mitreAttack.getMatrix.queryOptions());
-  const reads = [categoryQuery, applicableQuery, scoresQuery, testsQuery, matrixQuery];
-  const isLoading = reads.some((read) => read.isPending);
-  // Every verdict reads all of them: an empty fallback for a failed one would assert a reading nobody made.
-  const isUnreadable = reads.some((read) => read.isError && read.data === undefined);
-  const { data: categoryTechniquesData } = categoryQuery;
-  const { data: applicableData } = applicableQuery;
-  const { data: scoresData } = scoresQuery;
-  const { data: testsData } = testsQuery;
-  const { data: matrix } = matrixQuery;
-  const categoryTechniques = categoryTechniquesData ?? [];
-  const scoredTechniques = scoresData?.techniques ?? [];
-  const findingsById = new Map((scoresData?.findings ?? []).map((finding) => [finding.evidenceId, finding]));
-  const testsById = new Map<string, TechniqueTests>((testsData?.techniques ?? []).map((technique) => [technique.mitreTechniqueId, technique]));
-  const scoresById = new Map(scoredTechniques.map((cell) => [cell.mitreTechniqueId, cell]));
-  const categoryIds = withCarriedParents(new Set(categoryTechniques.map((technique) => technique.id)), matrix?.techniques ?? []);
-  const tacticsById = matrix === undefined ? new Map<string, Array<string>>() : tacticNamesByTechnique(matrix);
-
-  // The tests name a technique by its id alone: the other reads lend it its name.
-  const named = new Map<string, { externalId: string, name: string }>();
-  for (const technique of [...(matrix?.techniques ?? []), ...(applicableData ?? []), ...categoryTechniques, ...scoredTechniques]) {
-    named.set('mitreTechniqueId' in technique ? technique.mitreTechniqueId : technique.id, { externalId: technique.externalId, name: technique.name });
-  }
-  const shownIds = new Set([...categoryIds, ...(applicableData ?? []).map(({ id }) => id), ...scoresById.keys(), ...testsById.keys()]);
-
-  const techniques = [...shownIds].flatMap((id): Array<DrawerTechnique> => {
-    const label = named.get(id);
-    if (label === undefined) {
-      return [];
-    }
-    const scores = scoresById.get(id) ?? null;
-    const tests = testsById.get(id) ?? NO_TESTS;
-    const inCategory = isCarriedByCategory(categoryId, categoryIds, id, scores !== null);
-    return [{
-      id,
-      ...label,
-      tactics: tacticsById.get(id) ?? [],
-      inCategory,
-      scores,
-      tests,
-      verdict: techniqueVerdict({ inCategory, vulnerable: scores !== null, prevention: tests.prevention, detection: tests.detection }),
-    }];
-  });
+  const { techniques, findingsById, isLoading, isUnreadable } = useAssetTechniqueReadings(categoryId, supportingAssetId, kept);
   const counts = countVerdicts(techniques.map((technique) => technique.verdict));
   const shown = verdictFilter === undefined ? techniques : techniques.filter((technique) => technique.verdict === verdictFilter);
   const drawerTechnique = drawer === null ? null : techniques.find((technique) => technique.id === drawer.id) ?? null;
   const openDrawer = (id: string) => setDrawer({ id, open: true });
+  const preventionCounted = kept.includes('prevent');
+  const detectionCounted = kept.includes('detect');
 
   const columns: Array<ColumnDefWithOptionsHeader<DrawerTechnique, unknown>> = [
     verdictColumn(),
-    techniqueColumn(),
+    idColumn(),
+    nameColumn(),
     pertinenceColumn(categoryLabel),
     vulnerabilityColumn(findingsById),
-    testColumn('prevention'),
-    testColumn('detection'),
+    misconfigurationColumn(),
+    testColumn('prevention', preventionCounted),
+    testColumn('detection', detectionCounted),
   ];
 
   const highlightedTechniques: Array<HighlightedTechnique> = shown.map((technique) => {
@@ -230,8 +227,9 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       ...(isOutOfCategory ? { outlined: true, marker: verdictLabel(technique.verdict) } : {}),
       readings: [
         vulnerabilityReading(technique.scores),
-        testReading('prevention', technique.tests.prevention),
-        testReading('detection', technique.tests.detection),
+        misconfigurationReading(technique.misconfigurations, kept),
+        testReading('prevention', technique.tests.prevention, preventionCounted),
+        testReading('detection', technique.tests.detection, detectionCounted),
       ],
       renderLink: ({ className, children }) => (
         <button type="button" className={cn(className, 'text-left')} onClick={() => openDrawer(technique.id)}>
@@ -266,58 +264,65 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {!isLoading && (
-        <TechniqueVerdictTiles
-          counts={counts}
-          active={verdictFilter ?? null}
-          onToggle={(verdict) => setFilters({ verdict: verdictFilter === verdict ? undefined : verdict })}
+    <TooltipHintProvider>
+      <div className="flex flex-col gap-4">
+        {!isLoading && (
+          <TechniqueVerdictTiles
+            counts={counts}
+            active={verdictFilter ?? null}
+            onToggle={(verdict) => setFilters({ verdict: verdictFilter === verdict ? undefined : verdict })}
+          />
+        )}
+        <DataPageWithTtpMatrix
+          data={shown}
+          columns={columns}
+          storageKey="supporting-asset-ttps"
+          sortingStorageKey="supporting-asset-ttps-verdict"
+          highlightedTechniques={highlightedTechniques}
+          forceHighlightedOnly={verdictFilter !== undefined}
+          expandHighlightedSubTechniques={verdictFilter !== undefined}
+          matrixHeader={<TechniqueVerdictLegend categoryLabel={categoryLabel} />}
+          initialSorting={[{ id: 'verdict', desc: false }]}
+          leftHeaderContent={
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-start gap-1.5">
+                <Text variant="content-compact" className="text-default-secondary">
+                  <Trans>Techniques identified as enabling compromise of this asset.</Trans>
+                </Text>
+                <MetricInfo
+                  className="mt-0.5"
+                  title={t`Technique verdict`}
+                  what={<Trans>Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
+                  how={(
+                    <>
+                      <Trans>The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these.</Trans>
+                      {' '}
+                      <Trans>Each open vulnerability finding scores the techniques it opens and this asset's category carries: its vector access, times its threat, times the impact its CVSS vector gives, as the finding score reads them. The technique takes its worst finding.</Trans>
+                      {' '}
+                      <Trans>A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always.</Trans>
+                      {' '}
+                      <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
+                    </>
+                  )}
+                  caveat={<Trans>A technique out of category stays visible but never counts in the tiles. A faint icon is no data or a reading the filter leaves out, never a safe technique.</Trans>}
+                />
+              </div>
+              <TechniqueFunctionFilter value={kept} onChange={(next) => setFilters({ function: techniqueFunctionsParam(next) })} />
+            </div>
+          }
+          isLoading={isLoading}
+          onClickRow={(row) => openDrawer(row.original.id)}
         />
-      )}
-      <DataPageWithTtpMatrix
-        data={shown}
-        columns={columns}
-        storageKey="supporting-asset-ttps"
-        sortingStorageKey="supporting-asset-ttps-verdict"
-        highlightedTechniques={highlightedTechniques}
-        forceHighlightedOnly={verdictFilter !== undefined}
-        expandHighlightedSubTechniques={verdictFilter !== undefined}
-        matrixHeader={<TechniqueVerdictLegend categoryLabel={categoryLabel} />}
-        initialSorting={[{ id: 'verdict', desc: false }]}
-        leftHeaderContent={
-          <div className="flex items-start gap-1.5">
-            <Text variant="content-compact" className="text-default-secondary">
-              <Trans>Techniques identified as enabling compromise of this asset.</Trans>
-            </Text>
-            <MetricInfo
-              className="mt-0.5"
-              title={t`Technique verdict`}
-              what={<Trans>Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
-              how={(
-                <>
-                  <Trans>The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these.</Trans>
-                  {' '}
-                  <Trans>Each open vulnerability finding scores the techniques it opens and this asset's category carries: its vector access, times its threat, times the impact its CVSS vector gives, as the finding score reads them. The technique takes its worst finding.</Trans>
-                  {' '}
-                  <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
-                </>
-              )}
-              caveat={<Trans>A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique.</Trans>}
-            />
-          </div>
-        }
-        isLoading={isLoading}
-        onClickRow={(row) => openDrawer(row.original.id)}
-      />
-      <TechniqueReadingDrawer
-        technique={drawerTechnique}
-        open={drawer?.open === true}
-        assetName={assetName}
-        categoryLabel={categoryLabel}
-        supportingAssetId={supportingAssetId}
-        findingsById={findingsById}
-        onClose={() => setDrawer((current) => (current === null ? null : { ...current, open: false }))}
-      />
-    </div>
+        <TechniqueReadingDrawer
+          technique={drawerTechnique}
+          open={drawer?.open === true}
+          assetName={assetName}
+          categoryLabel={categoryLabel}
+          supportingAssetId={supportingAssetId}
+          findingsById={findingsById}
+          onClose={() => setDrawer((current) => (current === null ? null : { ...current, open: false }))}
+        />
+      </div>
+    </TooltipHintProvider>
   );
 };

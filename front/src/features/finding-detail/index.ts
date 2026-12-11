@@ -31,6 +31,7 @@ export * from './ui/expectation-overview';
 export * from './ui/misconfiguration-finding-dossier';
 export * from './ui/configuration-check-cards';
 export * from './ui/misconfiguration-overview';
+export * from './ui/misconfiguration-techniques-card';
 export * from './ui/finding-state-history';
 export * from './attack-groups-utils';
 export * from './ui/attack-section';

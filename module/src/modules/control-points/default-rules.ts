@@ -7,7 +7,7 @@ import { controlCapabilitiesData } from '../controls/capability/data/capabilitie
 import { seedControlCapabilities } from '../controls/capability/data/control-capabilities-seed';
 import { tenants } from '../tenants/schema';
 import { DEFAULT_MEASUREMENT_RULE, DEFAULT_MEASUREMENT_RULE_CATALOG_ID, DEFAULT_MISCONFIGURATION_RULES, DEFAULT_SCAN_MEASUREMENT_RULE } from './constants';
-import { measurementRuleTechniques, measurementRules } from './schema';
+import { measurementRules, measurementRuleTechniques } from './schema';
 
 const capabilityIdOf = (externalId: string): string => {
   const capability = controlCapabilitiesData.find((row) => row.externalId === externalId);
