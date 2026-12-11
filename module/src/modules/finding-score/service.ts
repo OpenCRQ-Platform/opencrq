@@ -1,7 +1,7 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingListState, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
 import type { MappingRole } from '../technique-mapping/data/curated-technique-mappings';
@@ -72,6 +72,7 @@ import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
+import { listedTotal, tallyListStates } from './list-state-counts';
 
 /** Findings held in memory per round, which is what the pass costs. */
 const SCORE_BATCH_SIZE = 1000;
@@ -144,6 +145,9 @@ export interface ScoredFindingPage {
     /** An NVD pass read the CVE and found no record of it: the vector a pending finding waits on will not come from NVD. */
     nvdRecordMissing: boolean,
     currentState: EvidenceState,
+    listState: FindingListState,
+    /** How many times a source reported it exposed again after closing it. */
+    reappearanceCount: number,
     stateOrigin: EvidenceHistoryOrigin | null,
     dismissalType: DismissalType | null,
     cveId: string | null,
@@ -173,6 +177,8 @@ export interface ScoredFindingPage {
   total: number,
   page: number,
   limit: number,
+  /** What the list would hold in each list state, every other filter applied. */
+  stateCounts: Record<FindingListState, number>,
   /**
    * CVE findings with no projection row yet, which is what a fresh import looks like until the
    * recompute. Reported rather than ranked: a list ordered by score cannot place a figure nobody
@@ -1826,6 +1832,7 @@ export const findingScoreService = defineService(
       page: number,
       limit: number,
       state: EvidenceState | null,
+      states?: ReadonlyArray<FindingListState> | null,
       source: string | null,
       vulnerability?: VulnerabilityFilter | null,
       type?: FindingType | null,
@@ -1858,6 +1865,7 @@ export const findingScoreService = defineService(
     const type = params.type ?? null;
     const filter = {
       state: params.state,
+      states: params.states ?? null,
       source: params.source,
       vulnerability,
       type,
@@ -1865,14 +1873,15 @@ export const findingScoreService = defineService(
       search: params.search ?? null,
       mappedToOrganizationId: params.mappedToOrganizationId,
     };
-    const [items, total, unscored] = await Promise.all([
+    const [items, byState, unscored] = await Promise.all([
       repo.findListedFindingsPage({ ...filter, limit: params.limit, offset, sortBy: params.sortBy, sortDesc: params.sortDesc }),
-      repo.countListedFindings(filter),
+      repo.countListedFindingsByState(filter),
       type === null || type === 'vulnerability'
         ? repo.countUnscoredFindings(params.mappedToOrganizationId, params.vulnerability ?? null, params.search ?? null)
         : 0,
     ]);
-    return { items, total, page: params.page, limit: params.limit, unscored };
+    const stateCounts = tallyListStates(byState);
+    return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit, unscored };
   },
 
   /** One asset's findings, a CVE finding not scored yet included with no score. */
@@ -1883,6 +1892,7 @@ export const findingScoreService = defineService(
       page: number,
       limit: number,
       state: EvidenceState | null,
+      states?: ReadonlyArray<FindingListState> | null,
       mitreTechniqueExternalId: string | null,
       expectationType: ExpectationType | null,
       search: string | null,
@@ -1893,6 +1903,7 @@ export const findingScoreService = defineService(
     requireTenantId(eventOrigin);
     const filter = {
       state: params.state,
+      states: params.states ?? null,
       source: null,
       mappedToOrganizationId: null,
       search: params.search,
@@ -1902,11 +1913,12 @@ export const findingScoreService = defineService(
         expectationType: params.expectationType,
       },
     };
-    const [items, total] = await Promise.all([
+    const [items, byState] = await Promise.all([
       repo.findListedFindingsPage({ ...filter, limit: params.limit, offset: (params.page - 1) * params.limit, sortBy: params.sortBy, sortDesc: params.sortDesc }),
-      repo.countListedFindings(filter),
+      repo.countListedFindingsByState(filter),
     ]);
-    return { items, total, page: params.page, limit: params.limit };
+    const stateCounts = tallyListStates(byState);
+    return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
   },
 
   listUniqueFindings: async (
@@ -2173,10 +2185,15 @@ export const findingScoreService = defineService(
     return repo.findTopVulnerabilities({ mappedToOrganizationId, limit });
   },
 
-  getFindingsPanelCounts: async ({ repo, eventOrigin }, mappedToOrganizationId: string | null = null): Promise<FindingsPanelCounts> => {
+  /** `type` narrows the applicable findings figure and its technique share, as the list's Type filter does. */
+  getFindingsPanelCounts: async (
+    { repo, eventOrigin },
+    mappedToOrganizationId: string | null = null,
+    type: FindingType | null = null,
+  ): Promise<FindingsPanelCounts> => {
     requireTenantId(eventOrigin);
     const { windowStart } = resolveFindingTrendWindow(new Date());
-    const counts = await repo.findFindingsPanelCounts(windowStart, mappedToOrganizationId);
+    const counts = await repo.findFindingsPanelCounts(windowStart, mappedToOrganizationId, type);
     return { ...counts, windowStart };
   },
 

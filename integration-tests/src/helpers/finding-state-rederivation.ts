@@ -9,6 +9,8 @@ export const rederiveFindingStates = sql`
     current_state = coalesce(d.state, 'applicable'),
     current_state_changed_at = coalesce(d.state_changed_at, e.created_at),
     current_state_since = coalesce(d.entered_at, e.created_at),
+    current_state_origin = d.origin,
+    reappearance_count = coalesce(d.reappearances, 0),
     latest_verdict_exposed = lv.is_exposed,
     latest_verdict_observed_at = lv.observed_at
   FROM (SELECT tenant_id, id AS asset_evidence_id FROM asset_evidence) t

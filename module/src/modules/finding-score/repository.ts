@@ -2,7 +2,7 @@ import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
-import type { AssetCategory, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetCategory, ExpectationType, FindingListState, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
@@ -157,6 +157,8 @@ const findingsOfType = (views: RepositoryContext['views'], type: FindingType | n
  */
 export interface ListedFindingsFilter {
   state: EvidenceState | null,
+  /** Narrows to the findings in any of these list states; null lets every one through. */
+  states?: ReadonlyArray<FindingListState> | null,
   source: string | null,
   mappedToOrganizationId: string | null,
   vulnerability?: VulnerabilityFilter | null,
@@ -227,6 +229,7 @@ const listedFindingsWhere = (
     asset ? eq(views.assetEvidence.supportingAssetId, asset.supportingAssetId) : isOnFindingsList(views),
     findingsOfType(views, filter.type),
     findingsInFilteredState(views, filter),
+    findingsInListStates(views, filter.states ?? null),
     findingsReportedBySource({ db, views }, filter.source),
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     findingsOfVulnerability({ db, views }, filter.vulnerability ?? null),
@@ -247,6 +250,21 @@ const findingsInState = (views: RepositoryContext['views'], state: EvidenceState
 
 const findingsInFilteredState = (views: RepositoryContext['views'], filter: ListedFindingsFilter) =>
   (filter.state === null ? undefined : findingsInState(views, filter.state));
+
+/** `FINDING_LIST_STATES` read off the stored state and the cause of the latest history row. */
+const findingListState = (views: RepositoryContext['views']) => sql<FindingListState>`case
+  when ${views.assetEvidence.currentState} = 'applicable' then 'applicable'
+  when ${views.assetEvidence.currentStateOrigin} = 'not_exposed' and ${views.assetEvidence.cveId} is null then 'passed'
+  when ${views.assetEvidence.currentStateOrigin} in ('not_exposed', 'no_longer_reported') then 'resolved'
+  else 'set_aside'
+end`;
+
+const findingsInListStates = (views: RepositoryContext['views'], states: ReadonlyArray<FindingListState> | null) => {
+  if (states === null) {
+    return undefined;
+  }
+  return states.length === 0 ? sql`false` : inArray(findingListState(views), [...states]);
+};
 
 /** `null` for a scope measured over the whole tenant estate: the caller resolves the mode. */
 const findingsOnEstate = (
@@ -1572,7 +1590,7 @@ export const findingScoreRepository = defineRepository({
       score: views.findingScores.score,
       name: sql`coalesce(${views.cve.cveId}, ${views.mitreTechniques.externalId}, ${views.assetEvidence.misconfigurationKind})`,
       kind: sql`coalesce(${views.assetEvidence.expectationType}, ${views.assetEvidence.misconfigurationKind})`,
-      currentState: state,
+      currentState: findingListState(views),
       assetName: views.supportingAssets.displayName,
       assetCategoryId: views.supportingAssets.categoryId,
       lastEvaluatedAt: views.assetEvidence.evaluatedAt,
@@ -1620,6 +1638,8 @@ export const findingScoreRepository = defineRepository({
         pendingVector: findingPendingVector(views),
         nvdRecordMissing: cveNvdRecordMissing({ db, views }),
         currentState: state,
+        listState: findingListState(views),
+        reappearanceCount: views.assetEvidence.reappearanceCount,
         stateOrigin: latest.origin,
         dismissalType: latest.dismissalType,
         cveId: views.cve.cveId,
@@ -1712,13 +1732,15 @@ export const findingScoreRepository = defineRepository({
       .where(inUuids(views.findingScores.assetEvidenceId, evidenceIds));
   },
 
-  countListedFindings: async ({ db, views }, filter: ListedFindingsFilter) => {
-    const rows = await db
-      .select({ value: count() })
+  /** The findings the filter lists in each list state, whatever states it narrows to; a state with none is absent. */
+  countListedFindingsByState: async ({ db, views }, filter: ListedFindingsFilter) => {
+    const listState = findingListState(views);
+    return db
+      .select({ state: listState, value: count() })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .where(listedFindingsWhere({ db, views }, filter));
-    return rows.at(0)?.value ?? 0;
+      .where(listedFindingsWhere({ db, views }, { ...filter, states: null }))
+      .groupBy(listState);
   },
 
   /**
@@ -2528,24 +2550,31 @@ export const findingScoreRepository = defineRepository({
     return { current, atWindowStart: atStart, journalStartsAt: journal?.startsAt ?? null };
   },
 
-  findFindingsPanelCounts: async ({ db, views }, windowStart: Date, mappedToOrganizationId: string | null = null) => {
+  findFindingsPanelCounts: async (
+    { db, views },
+    windowStart: Date,
+    mappedToOrganizationId: string | null = null,
+    type: FindingType | null = null,
+  ) => {
     const estate = estateOfMappedScope(mappedToOrganizationId);
     const onEstate = findingsOnEstate({ db, views }, mappedToOrganizationId);
     const [estateAssets] = await db
       .select({ value: count() })
       .from(views.supportingAssets)
       .where(estateFilter({ db, views }, estate, views.supportingAssets.id));
-    // The volumes count what the findings list lists, technique findings included: only the bands need a score.
+    // `findings` is the Applicable count of the findings list under the same type; the other volumes leave misconfigurations out.
+    const listed = isListedFinding(views);
+    const ofType = findingsOfType(views, type);
     const [totals] = await db
       .select({
-        findings: count(),
-        techniqueFindings: sql<number>`count(*) filter (where ${isNotNull(views.assetEvidence.mitreTechniqueId)})`,
-        impactedAssets: countDistinct(views.assetEvidence.supportingAssetId),
-        newInWindow: sql<number>`count(*) filter (where ${gte(views.assetEvidence.createdAt, windowStart)})`,
+        findings: ofType === undefined ? count() : sql<number>`count(*) filter (where ${ofType})`,
+        techniqueFindings: sql<number>`count(*) filter (where ${and(isNotNull(views.assetEvidence.mitreTechniqueId), ofType)})`,
+        impactedAssets: sql<number>`count(distinct ${views.assetEvidence.supportingAssetId}) filter (where ${listed})`,
+        newInWindow: sql<number>`count(*) filter (where ${and(listed, gte(views.assetEvidence.createdAt, windowStart))})`,
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .where(and(isListedFinding(views), eq(views.assetEvidence.currentState, 'applicable'), onEstate));
+      .where(and(isOnFindingsList(views), eq(views.assetEvidence.currentState, 'applicable'), onEstate));
 
     const bands = await db
       .select({
@@ -2575,7 +2604,7 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * Present counts only: the known exploited flag and an asset's exposure keep no history. Open is
-   * an applicable finding as `findFindingsPanelCounts` counts it, so both agree with the findings list.
+   * an applicable CVE or technique finding: misconfigurations are not among them.
    */
   findOpenFindingFigures: async (
     { db, views },

@@ -9,6 +9,7 @@ import {
   DISMISSAL_TYPE_VALUES,
   EVIDENCE_HISTORY_ORIGINS,
   EXPECTATION_TYPE_VALUES,
+  FINDING_LIST_STATES,
   FINDING_SORT_KEYS,
   FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
@@ -25,6 +26,7 @@ import {
   UNIQUE_FINDING_PAGE_SORT_KEYS,
   UNKNOWN_EXPOSURE_COUNTS_AS_VALUES,
 } from '@app/module';
+import type { FindingListState } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -409,6 +411,8 @@ const FindingListRowSchema = z.object({
   pendingVector: z.boolean(),
   nvdRecordMissing: z.boolean(),
   currentState: z.enum(EVIDENCE_STATE_VALUES),
+  listState: z.enum(FINDING_LIST_STATES),
+  reappearanceCount: z.number().int(),
   /** Of the latest history row, null on a finding that has none. */
   stateOrigin: z.enum(EVIDENCE_HISTORY_ORIGINS).nullable(),
   dismissalType: z.enum(DISMISSAL_TYPE_VALUES).nullable(),
@@ -435,6 +439,16 @@ const FindingListRowSchema = z.object({
   lastEvaluatedAt: z.date().nullable(),
   firstSeenAt: z.date(),
 });
+
+const ListStateCountsSchema = z.object({
+  applicable: z.number().int(),
+  passed: z.number().int(),
+  resolved: z.number().int(),
+  set_aside: z.number().int(),
+}) satisfies z.ZodType<Record<FindingListState, number>>;
+
+/** Narrows to the findings in any of these list states, on top of `state`; null lets every one through. */
+const ListStatesFilterSchema = z.array(z.enum(FINDING_LIST_STATES)).max(FINDING_LIST_STATES.length).nullable().default(null);
 
 /** 'user' names a finding with no reporting connector, not a connector: a real sentinel, not a hole in the vocabulary. */
 const FindingSourceFilterSchema = z.enum([...INTEGRATION_SOURCES, 'user']).nullable().default(null);
@@ -659,6 +673,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
   listScoredFindings: procedure
     .input(pagedInput(FINDING_SORT_KEYS).extend(estateInput.shape).extend({
       state: z.enum(EVIDENCE_STATE_VALUES).nullable().default('applicable'),
+      states: ListStatesFilterSchema,
       source: FindingSourceFilterSchema,
       vulnerability: VulnerabilityFilterSchema.nullable().default(null),
       type: z.enum(FINDING_TYPE_VALUES).nullable().default(null),
@@ -668,7 +683,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       error: 'A technique narrows the findings of one CVE',
       path: ['technique'],
     }))
-    .output(pagedOutput(FindingListRowSchema).extend({ unscored: z.number().int() }))
+    .output(pagedOutput(FindingListRowSchema).extend({ unscored: z.number().int(), stateCounts: ListStateCountsSchema }))
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       if (input.technique !== null && !(await svc.mitreAttack.getTechniqueIdsByExternalIds([input.technique])).has(input.technique)) {
@@ -678,6 +693,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         page: input.page,
         limit: input.limit,
         state: input.state,
+        states: input.states,
         source: input.source,
         vulnerability: input.vulnerability,
         type: input.type,
@@ -882,11 +898,11 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     }),
 
   getFindingsPanelCounts: procedure
-    .input(estateInput)
+    .input(estateInput.extend({ type: z.enum(FINDING_TYPE_VALUES).nullable().default(null) }))
     .output(FindingsPanelCountsSchema)
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
-      return svc.findingScore.getFindingsPanelCounts(await resolveMappedOrganizationId(svc, input.organizationId));
+      return svc.findingScore.getFindingsPanelCounts(await resolveMappedOrganizationId(svc, input.organizationId), input.type);
     }),
 
   getUniqueFindingsPanelCounts: procedure
@@ -918,11 +934,12 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(pagedInput(FINDING_SORT_KEYS).extend({
       supportingAssetId: z.uuid(),
       state: z.enum(EVIDENCE_STATE_VALUES).nullable().default('applicable'),
+      states: ListStatesFilterSchema,
       mitreTechniqueExternalId: z.string().min(1).max(TECHNIQUE_EXTERNAL_ID_MAX_LENGTH).nullable().default(null),
       expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable().default(null),
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
     }))
-    .output(pagedOutput(FindingListRowSchema))
+    .output(pagedOutput(FindingListRowSchema).extend({ stateCounts: ListStateCountsSchema }))
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).findingScore.listAssetFindings({ ...input, sortBy: input.sortBy ?? 'score' })),
 

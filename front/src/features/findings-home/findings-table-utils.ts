@@ -1,4 +1,4 @@
-import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
+import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, FindingListState, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
 import { daysSince } from '../../utils';
 
 /**
@@ -26,6 +26,9 @@ export interface FindingTableRow {
   /** Set on a misconfiguration alone, whose name and detail the table words from it. */
   misconfiguration: FindingMisconfiguration | null,
   currentState: EvidenceState,
+  listState: FindingListState,
+  /** How many times a source reported it exposed again after closing it. */
+  reappearanceCount: number,
   /** Of the latest history row, which words a dismissed state. */
   stateOrigin: EvidenceHistoryOrigin | null,
   dismissalType: DismissalType | null,
@@ -56,6 +59,8 @@ export interface FindingTableSource {
   misconfigurationCounted: boolean | null,
   misconfigurationLine: string | null,
   currentState: EvidenceState,
+  listState: FindingListState,
+  reappearanceCount: number,
   stateOrigin: EvidenceHistoryOrigin | null,
   dismissalType: DismissalType | null,
   score: number | null,
@@ -126,6 +131,8 @@ export const toFindingTableRow = (finding: FindingTableSource, now: Date = new D
   kind: resolveFindingKind(finding.cveId, finding.expectationType, finding.misconfigurationKind),
   misconfiguration: misconfigurationOf(finding),
   currentState: finding.currentState,
+  listState: finding.listState,
+  reappearanceCount: finding.reappearanceCount,
   stateOrigin: finding.stateOrigin,
   dismissalType: finding.dismissalType,
   score: finding.score,

@@ -23,6 +23,8 @@ const MISCONFIGURATION_ROW: FindingTableRow = {
   kind: 'misconfiguration',
   misconfiguration: { check: 'tls-pqc', kind: 'weak_certificate', port: 443, counted: true, line: null },
   currentState: 'applicable',
+  listState: 'applicable',
+  reappearanceCount: 0,
   stateOrigin: null,
   dismissalType: null,
   score: null,

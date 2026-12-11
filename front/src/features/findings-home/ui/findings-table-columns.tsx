@@ -29,10 +29,12 @@ interface FindingsTableColumnsOptions {
   showState: boolean,
   /** Off on a single asset's own list, where every row would repeat the page's asset. */
   showAsset: boolean,
+  /** On the lists whose State filter reads the list states. */
+  showReappearances?: boolean,
 }
 
 export const findingsTableColumns = <T extends FindingTableRow>(
-  { showState, showAsset }: FindingsTableColumnsOptions,
+  { showState, showAsset, showReappearances = false }: FindingsTableColumnsOptions,
 ): Array<ColumnDefWithOptionsHeader<T, unknown>> => {
   const stateColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showState
     ? [{
@@ -47,6 +49,21 @@ export const findingsTableColumns = <T extends FindingTableRow>(
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />
+      ),
+    }]
+    : [];
+
+  const reappearanceColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showReappearances
+    ? [{
+      id: 'reappearanceCount',
+      accessorFn: (row) => row.reappearanceCount,
+      enableSorting: false,
+      header: t`Reappearances`,
+      size: 140,
+      cell: ({ row }): ReactElement => (
+        row.original.reappearanceCount === 0
+          ? <EmptyValue />
+          : <span>{row.original.reappearanceCount}</span>
       ),
     }]
     : [];
@@ -116,6 +133,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       ),
     },
     ...stateColumns,
+    ...reappearanceColumns,
     {
       id: 'score',
       accessorFn: (row) => row.score ?? undefined,

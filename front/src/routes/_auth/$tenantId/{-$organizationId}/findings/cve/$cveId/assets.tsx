@@ -17,7 +17,7 @@ import {
   UNIQUE_CVE_FINDING_ASSETS_LIST_SEARCH_DEFAULTS,
   uniqueCveFindingAssetsListSearchSchema,
 } from '../../../../../../../features/unique-cve-finding/unique-cve-finding-assets-list-search';
-import { FindingSourceSelect, findingsTableColumns, toFindingSort, toFindingTableRow } from '../../../../../../../features/findings-home';
+import { FindingSourceFilter, findingsTableColumns, toFindingSort, toFindingTableRow } from '../../../../../../../features/findings-home';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../../../hooks';
 import { useTRPC } from '../../../../../../../lib';
 import { getAssetCriticalityLabel, getAssetExposureLabel, isEvidenceStateFilter, resolveOptionFilter } from '../../../../../../../utils';
@@ -161,7 +161,7 @@ const UniqueCveFindingAssetsTab = () => {
               <SelectItem value="all"><Trans>All states</Trans></SelectItem>
             </SelectContent>
           </Select>
-          <FindingSourceSelect
+          <FindingSourceFilter
             value={resolvedSource}
             sourceCounts={sourceCounts}
             onChange={(value) => {

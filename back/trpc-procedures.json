@@ -5749,6 +5749,22 @@
                 "type": "null"
               }
             ]
+          },
+          "type": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vulnerability",
+                  "technique",
+                  "misconfiguration"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -6117,6 +6133,27 @@
               }
             ]
           },
+          "states": {
+            "default": null,
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "applicable",
+                    "passed",
+                    "resolved",
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mitreTechniqueExternalId": {
             "default": null,
             "anyOf": [
@@ -6221,6 +6258,27 @@
                   "applicable",
                   "dismissed"
                 ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "states": {
+            "default": null,
+            "anyOf": [
+              {
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "applicable",
+                    "passed",
+                    "resolved",
+                    "set_aside"
+                  ]
+                }
               },
               {
                 "type": "null"
