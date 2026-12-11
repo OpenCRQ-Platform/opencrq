@@ -26,6 +26,10 @@ The product depends on a published FDS version from the public npm registry
 (`front/package.json`, key `@filigran/design-system`). After `yarn install`, read from the
 repo-root `node_modules/@filigran/design-system/`:
 
+- `skills/consumer/fds-code/SKILL.md`: the design system's own skill for code, named in the
+  Filigran Design System block of `AGENTS.md`. It routes to the usage contracts
+  (`skills/consumer/usage-contracts/<Name>.md`) and the cross-cutting rules
+  (`skills/consumer/rules/`), which come first: the files below are what they point to.
 - `dist/tokens/theme.css`: every design token (color, typography, radius, spacing) at that
   version.
 - `dist/meta.mjs` (types in `dist/meta.d.ts`): per-component machine contracts, importable
