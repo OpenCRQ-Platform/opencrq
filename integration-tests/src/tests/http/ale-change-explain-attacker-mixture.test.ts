@@ -74,8 +74,8 @@ describe('What changed across an attacker-mixture change (HTTP/tRPC)', () => {
     ({ runId: nudgedRunId } = await runAttackRun(services, origin, riskScenarioId, tenantId));
     ({ runId: shiftedRunId } = await runAttackRun(services, origin, riskScenarioId, tenantId));
     const [mixed] = await db.select({ aleMean: crqIndicatorRuns.aleMean }).from(crqIndicatorRuns).where(eq(crqIndicatorRuns.id, mixedRunId));
-    // Under the 1,000 USD the page's compact rounding swallows.
-    await db.update(crqIndicatorRuns).set({ aleMean: mixed.aleMean! + 500 }).where(eq(crqIndicatorRuns.id, nudgedRunId));
+    // 0.2%: past the 0.1% step threshold, yet a move the page's compact rounding can swallow.
+    await db.update(crqIndicatorRuns).set({ aleMean: mixed.aleMean! * 1.002 }).where(eq(crqIndicatorRuns.id, nudgedRunId));
     await db.update(crqIndicatorRuns).set({
       aleMean: sql`${crqIndicatorRuns.aleMean} * 1.4`,
       vulnerabilityMean: sql`${crqIndicatorRuns.vulnerabilityMean} * 1.5`,

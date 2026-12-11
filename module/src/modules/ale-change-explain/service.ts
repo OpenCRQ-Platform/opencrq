@@ -92,10 +92,14 @@ const relativeMove = (from: number, to: number): number => {
 };
 
 /**
- * Whether two ALEs differ at full dollar. The engine is deterministic for fixed inputs, so a dollar is
- * a real step; the compact rounding the page prints (whole thousands past 999.5) would hide it.
+ * A relative ALE move past this (0.1%) is a step, compared on the full-dollar figures: the compact
+ * rounding the page prints (whole thousands past 999.5) would hide it, and a few dollars of the
+ * engine's float summation between two runs over the same inputs stay under it.
  */
-export const aleMoved = (from: number, to: number): boolean => Math.abs(to - from) >= 1;
+export const ALE_MOVE_THRESHOLD = 0.001;
+
+/** Whether two ALEs differ past `ALE_MOVE_THRESHOLD`, never through the printed rounding. */
+export const aleMoved = (from: number, to: number): boolean => relativeMove(from, to) > ALE_MOVE_THRESHOLD;
 
 /** The largest class-share move among the events, `null` when one of them is not a class-share move. */
 const largestShareMove = (events: ReadonlyArray<ChangeEvent>): number | null => {
