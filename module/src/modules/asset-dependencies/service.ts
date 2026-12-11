@@ -629,7 +629,7 @@ export const assetDependenciesService = defineService(
    * it; an invalid role set refuses the batch. The links given the same role set share one statement.
    */
   updateSupportToPrimaryLinks: async ({ atomic }, links: ReadonlyArray<{ id: string, roles: Array<SupportToPrimaryLinkRole> }>): Promise<DependencyWriteOutcome> => {
-    const values = links.map((link) => ({ id: link.id, roles: storableLinkRoles(link.roles) }));
+    const values = links.map((link) => ({ id: link.id.toLowerCase(), roles: storableLinkRoles(link.roles) }));
     if (values.length === 0) {
       return NOTHING_SKIPPED;
     }
@@ -641,9 +641,13 @@ export const assetDependenciesService = defineService(
       byRoleSet.set(key, group);
     }
     return atomic(async ({ repo }) => {
+      const visible = new Set(await repo.findVisibleSupportToPrimaryLinkIds(values.map((link) => link.id)));
       const updated: Array<string> = [];
       for (const group of byRoleSet.values()) {
-        updated.push(...await repo.updateSupportToPrimaryLinkRoles(group.ids, group.roles));
+        const ids = group.ids.filter((id) => visible.has(id));
+        if (ids.length > 0) {
+          updated.push(...await repo.updateSupportToPrimaryLinkRoles(ids, group.roles));
+        }
       }
       return skippedAmong(values, updated);
     });
@@ -651,8 +655,9 @@ export const assetDependenciesService = defineService(
   /** A pair a person unlinks stays unlinked: no rule links it again. */
   deleteSupportToPrimaryLinks: async ({ atomic }, ids: Array<string>) =>
     atomic(async ({ repo }) => {
-      await repo.insertRuleSuppressions(await repo.findLinkPairsAmong(ids));
-      await repo.deleteSupportToPrimaryLinks(ids);
+      const visible = await repo.findVisibleSupportToPrimaryLinkIds(ids);
+      await repo.insertRuleSuppressions(await repo.findLinkPairsAmong(visible));
+      await repo.deleteSupportToPrimaryLinks(visible);
     }),
   getSupportToPrimaryLinksBySupportingAssetId: async ({ repo }, supportingAssetId: string) =>
     (await repo.findSupportToPrimaryLinksBySupportingAssetId(supportingAssetId)).map(withLinkSource),
@@ -831,8 +836,10 @@ export const assetDependenciesService = defineService(
       return { goneIds };
     });
   },
-  deleteSupportToSupportLinks: async ({ repo }, ids: Array<string>) =>
-    await repo.deleteSupportToSupportLinks(ids),
+  deleteSupportToSupportLinks: async ({ atomic }, ids: Array<string>) =>
+    atomic(async ({ repo }) => {
+      await repo.deleteSupportToSupportLinks(await repo.findVisibleSupportToSupportLinkIds(ids));
+    }),
 
   /**
    * A pair already linked is skipped, the stored strength kept, and a link to an asset deleted or out

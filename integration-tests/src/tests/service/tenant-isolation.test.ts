@@ -320,7 +320,7 @@ describe('Multi-tenant Isolation', () => {
       const outsiderInA: EventOrigin = { type: 'client', userId: userBId, tenantId: tenantAId };
 
       await expect(services.withOrigin(outsiderInA).supportingAssets.markEvidenceApplicable({ evidenceId, changedByUserId: userBId }))
-        .rejects.toThrow('Access Denied');
+        .rejects.toThrow('Evidence not found');
       expect(await db.select().from(assetEvidenceHistory)).toHaveLength(0);
     });
   });

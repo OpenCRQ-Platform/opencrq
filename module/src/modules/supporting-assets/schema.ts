@@ -55,7 +55,7 @@ export const ASSET_EVIDENCE_KEY = [
   { column: 'misconfigurationPort', type: 'integer' },
 ] as const;
 export const TAG_NAME_UNIQUE = 'tags_tenant_name_uq';
-export const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
+const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
 
 /**
  * The canonical asset: one row per real machine, whatever number of connectors report it.

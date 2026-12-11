@@ -31,7 +31,7 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { EventOrigin } from '../../security';
-import { isForeignKeyViolationOf, isUniqueViolationOf } from '../../db/pg-errors';
+import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
@@ -41,7 +41,7 @@ import { identityFamilyOf } from './identity-families';
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, EVIDENCE_HISTORY_TENANT_FK, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
 import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-freshness';
@@ -75,16 +75,16 @@ export class ConnectorBackedEvidenceError extends StructuredError {
   }
 }
 
-// The policy proves only the row's own tenant: a finding outside it is refused by the foreign key that names the tenant.
-const refusingForeignEvidence = async (write: () => PromiseLike<unknown>): Promise<void> => {
-  try {
-    await write();
-  } catch (error) {
-    if (isForeignKeyViolationOf(error, EVIDENCE_HISTORY_TENANT_FK)) {
-      throw newError('Evidence not found');
-    }
-    throw error;
+// A finding the caller cannot read answers as one that names nothing. It is locked, so its own
+// markings cannot change before the row is written.
+const refusingUnreadableEvidence = async (
+  lock: () => PromiseLike<ReadonlyArray<unknown>>,
+  write: () => PromiseLike<unknown>,
+): Promise<void> => {
+  if ((await lock()).length === 0) {
+    throw newError('Evidence not found');
   }
+  await write();
 };
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`
@@ -1987,7 +1987,7 @@ export const supportingAssetsService = defineService(
    * both are required. One dismissed state carries both types: the type is what the chip, the
    * instance field and the history row report.
    */
-  dismissEvidence: async ({ repo, eventOrigin }, params: {
+  dismissEvidence: async ({ atomic, eventOrigin }, params: {
     evidenceId: string,
     dismissalType: DismissalType,
     reasonCode: DismissalReasonCode,
@@ -2004,7 +2004,7 @@ export const supportingAssetsService = defineService(
     if (reason.length === 0) {
       throw newError('A rationale is required to set a finding aside');
     }
-    await refusingForeignEvidence(() => repo.insertEvidenceHistory({
+    await atomic(({ repo }) => refusingUnreadableEvidence(() => repo.lockAssetEvidence(params.evidenceId), () => repo.insertEvidenceHistory({
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
@@ -2015,14 +2015,14 @@ export const supportingAssetsService = defineService(
       dismissalReasonCode: params.reasonCode,
       changedByUserId: params.changedByUserId ?? null,
       origin: 'user',
-    }));
+    })));
   },
 
-  markEvidenceApplicable: async ({ repo, eventOrigin }, params: {
+  markEvidenceApplicable: async ({ atomic, eventOrigin }, params: {
     evidenceId: string,
     changedByUserId?: string | null,
   }) => {
-    await refusingForeignEvidence(() => repo.insertEvidenceHistory({
+    await atomic(({ repo }) => refusingUnreadableEvidence(() => repo.lockAssetEvidence(params.evidenceId), () => repo.insertEvidenceHistory({
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
@@ -2031,7 +2031,7 @@ export const supportingAssetsService = defineService(
       reason: null,
       changedByUserId: params.changedByUserId ?? null,
       origin: 'user',
-    }));
+    })));
   },
 
   // Hands control back to the connector without altering the current state or rewriting history:
