@@ -230,6 +230,7 @@ export {
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
+  CONTROL_EXTERNAL_ID_MAX_LENGTH,
   TLS_PQC_CHECK_KINDS,
   TLS_PQC_CHECK_NAMES,
   UNCLASSIFIED_ASSET_CATEGORY,
@@ -304,8 +305,8 @@ export { THREAT_SOURCE_KINDS } from './modules/threat-analyses/source-kinds';
 export type { ThreatSourceKind } from './modules/threat-analyses/source-kinds';
 export { HARVEST_LABEL } from './modules/threat-analyses/harvest-admission';
 export type { HarvestAdmissionReason } from './modules/threat-analyses/harvest-admission';
-export { EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES, isExpectationMet } from './modules/control-validation/constants';
-export type { EvidenceLineSortKey, ValidationState } from './modules/control-validation/constants';
+export { CONTROL_RESULTS, EVIDENCE_LINE_SORT_KEYS, MISSED_SHARE_THRESHOLD, VALIDATION_STATES, isExpectationMet } from './modules/control-validation/constants';
+export type { AssetResultLineType, ControlResult, EvidenceLineSortKey, ValidationState } from './modules/control-validation/constants';
 export {
   CONFIDENCE_GATE_LEVELS,
   MAX_ACT_HALF_LIFE_DAYS,

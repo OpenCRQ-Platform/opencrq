@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
-import type { AssetProtectionInput, FleetFolds, FleetTally } from './asset-protection';
+import type { AssetCheckResult, AssetProtectionInput, FleetFolds, FleetTally } from './asset-protection';
 import type { ValidationEvidenceRow } from './engine';
 import { deriveAssetProtection } from './asset-protection';
 
@@ -21,7 +21,8 @@ const edge = (capabilityId: string, techniqueId: string, state: EffectiveEdge['s
   state,
 });
 
-const row = (overrides: Partial<ValidationEvidenceRow>): ValidationEvidenceRow => ({
+const row = (overrides: Partial<ValidationEvidenceRow & { evidenceId: string }>): ValidationEvidenceRow & { evidenceId: string } => ({
+  evidenceId: 'evidence-1',
   supportingAssetId: ASSET,
   mitreTechniqueId: T1110,
   parentTechniqueId: null,
@@ -49,6 +50,9 @@ const input = (overrides: Partial<AssetProtectionInput>): AssetProtectionInput =
   capabilities: [{ id: CAP_IDP, externalId: 'IDP', name: 'Identity Platform' }, { id: CAP_PAM, externalId: 'PAM', name: 'Privileged Access Management' }],
   rows: [],
   fleet: { tallies: [], coverage: [] },
+  checks: [],
+  defects: [],
+  evidenceSources: new Map(),
   ...overrides,
 });
 
@@ -143,5 +147,77 @@ describe('deriveAssetProtection', () => {
     const [iam] = deriveAssetProtection(input({}), CONTEXT);
 
     expect(iam).toMatchObject({ assessed: false, strengthRung: 'L0', coverageBucket: 'L0' });
+  });
+
+  describe('results on the asset', () => {
+    const CAP_DIT = 'capability-dit';
+    const RAN_AT = new Date('2026-09-29T12:00:00Z');
+    const check = (overrides: Partial<AssetCheckResult>): AssetCheckResult => ({
+      capabilityId: CAP_DIT,
+      evidenceId: 'check-1',
+      kind: 'legacy_protocol',
+      isExposed: false,
+      observedAt: RAN_AT,
+      ...overrides,
+    });
+    const dit = { id: CAP_DIT, externalId: 'DIT', name: 'Data in Transit Encryption' };
+
+    it('lists a control only its checks speak for, passed while every check passed', () => {
+      const listed = deriveAssetProtection(input({
+        capabilities: [...input({}).capabilities, dit],
+        checks: [check({}), check({ evidenceId: 'check-2', kind: 'no_tls13' })],
+        evidenceSources: new Map([['check-1', ['openaev']], ['check-2', ['openaev']]]),
+      }), CONTEXT).find((control) => control.externalId === 'DIT');
+
+      expect(listed).toMatchObject({
+        result: 'passed',
+        compliance: { held: 2, total: 2 },
+        defectCount: 0,
+        lastResultAt: RAN_AT,
+        sources: ['openaev'],
+        findingIds: ['check-1', 'check-2'],
+      });
+      expect(listed?.results.map((line) => [line.misconfigurationKind, line.failing, line.passed])).toEqual([
+        ['legacy_protocol', 0, 1],
+        ['no_tls13', 0, 1],
+      ]);
+    });
+
+    it('fails a control on one failed port of a check, its ports folded in one line', () => {
+      const [line] = deriveAssetProtection(input({
+        capabilities: [dit],
+        edges: [],
+        checks: [check({}), check({ evidenceId: 'check-2', isExposed: true })],
+      }), CONTEXT).flatMap((control) => control.results);
+
+      expect(line).toMatchObject({ type: 'check', failing: 1, passed: 1 });
+    });
+
+    it('fails a control on a defect, which no run reports passed', () => {
+      const [control] = deriveAssetProtection(input({
+        capabilities: [dit],
+        edges: [],
+        defects: [{ capabilityId: CAP_DIT, evidenceId: 'defect-1', kind: 'handshake_failed', changedAt: RAN_AT }],
+      }), CONTEXT);
+
+      expect(control).toMatchObject({ result: 'failed', defectCount: 1, compliance: null });
+      expect(control.results).toEqual([{
+        type: 'defect', misconfigurationKind: 'handshake_failed', failing: 1, passed: null, lastResultAt: RAN_AT, sources: [],
+      }]);
+    });
+
+    it('fails a control on an attack let through, and reads untested with no result', () => {
+      const [tested, untested] = deriveAssetProtection(input({
+        categoryId: 'generic_asset',
+        rows: [row({}), row({ evidenceId: 'evidence-2', runVerdict: 'applicable' })],
+        evidenceSources: new Map([['evidence-1', ['openaev']]]),
+      }), CONTEXT);
+
+      expect(tested).toMatchObject({ externalId: 'IDP', result: 'failed', sources: ['openaev'], findingIds: ['evidence-1', 'evidence-2'] });
+      expect(tested.results).toEqual([{
+        type: 'simulated-attacks', misconfigurationKind: null, failing: 1, passed: 1, lastResultAt: new Date('2026-09-28T12:00:00Z'), sources: ['openaev'],
+      }]);
+      expect(untested).toMatchObject({ externalId: 'PAM', result: 'untested', lastResultAt: null, sources: [], findingIds: [] });
+    });
   });
 });

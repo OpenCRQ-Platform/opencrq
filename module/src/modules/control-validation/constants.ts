@@ -23,5 +23,12 @@ export const isExpectationMet = ({ validatedVotes, totalVotes }: { validatedVote
 
 export const PROVEN_POSTURE_HISTORY_RETENTION_DAYS = 365;
 
+/** What the results counting for a control on one asset say of it. */
+export const CONTROL_RESULTS = ['failed', 'passed', 'untested'] as const;
+export type ControlResult = typeof CONTROL_RESULTS[number];
+
+export const ASSET_RESULT_LINE_TYPES = ['check', 'simulated-attacks', 'defect'] as const;
+export type AssetResultLineType = typeof ASSET_RESULT_LINE_TYPES[number];
+
 export const EVIDENCE_LINE_SORT_KEYS = ['technique', 'scenario', 'family', 'function', 'verdict', 'evaluatedAt', 'assets'] as const;
 export type EvidenceLineSortKey = typeof EVIDENCE_LINE_SORT_KEYS[number];

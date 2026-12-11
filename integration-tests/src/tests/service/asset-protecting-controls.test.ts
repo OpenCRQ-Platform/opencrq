@@ -2,6 +2,8 @@ import type { AssetCategory, EventOrigin } from '@app/module';
 import { assetEvidence, assetEvidenceHistory, mitreTechniquesData, RiskScopeNotFoundError, SupportingAssetNotFoundError } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { CheckRunInput } from '../../helpers/check-runs';
+import { recordCheckRuns } from '../../helpers/check-runs';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
@@ -352,6 +354,88 @@ describe('Asset protecting controls', () => {
       })));
       expect(new Set(controls.filter((entry) => entry.standsOn.some((technique) => technique.here.prevention !== null)).map((entry) => entry.externalId)).size)
         .toBeGreaterThan(3);
+    });
+  });
+
+  describe('every source of a control results', () => {
+    let connectorOrigin: EventOrigin;
+    let connectorId: string;
+
+    beforeEach(async () => {
+      const serviceAccountId = uuidv7();
+      await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+      await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+      connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
+      connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
+    });
+
+    const runCheck = (overrides: Partial<CheckRunInput>) => recordCheckRuns(services.withOrigin(connectorOrigin), {
+      connectorId,
+      verdicts: [{
+        supportingAssetId: assetId,
+        openaevAssetId: 'oaev-portal',
+        checkName: 'tls-pqc',
+        injectId: 'inject-1',
+        simulationId: null,
+        openaevScenarioId: null,
+        verdict: 'passed',
+        checkedAt: daysAgo(1),
+        ...overrides,
+      }],
+    });
+
+    it('should count each check against the control its rule names, failed by one failed port', async () => {
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
+      await runCheck({ misconfigurationKinds: [], port: 8443, injectId: 'inject-2' });
+
+      const dit = await control('DIT');
+      expect(dit).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 }, defectCount: 0, sources: ['openaev'], findingCount: 1 });
+      expect(dit?.results).toEqual([expect.objectContaining({ type: 'check', misconfigurationKind: 'legacy_protocol', failing: 1, passed: 0 })]);
+      expect(await control('DIT-PQC')).toMatchObject({ result: 'passed', compliance: { held: 2, total: 2 }, findingCount: 2 });
+      expect((await control('PKI'))?.compliance ?? null).toBeNull();
+    });
+
+    it('should read a control untested once its checks expired, as the OpenAEV tests do', async () => {
+      await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'], checkedAt: daysAgo(40) });
+
+      expect(await control('DIT')).toMatchObject({ result: 'untested', compliance: null, results: [] });
+    });
+
+    it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {
+      await services.withOrigin(adminOrigin).controlPoints.createMisconfigurationRule({
+        name: 'tls-pqc: handshake failed', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'tls-pqc', kind: 'handshake_failed',
+      });
+      await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
+        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
+        misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'handshake_failed', misconfigurationPort: 443, isExposed: true,
+        securityPlatformType: null, evaluatedAt: daysAgo(1), sourceScenarioId: null, sourceScenarioName: null, sourceSimulationId: null,
+        sourceInjectId: 'inject-1', openaevScenarioId: null, connectorId, sourceFindingId: 'oaev-portal:tls-pqc:handshake_failed:443',
+        externalReference: null, scope: 'tls-pqc:oaev-portal:443', reason: 'host:443: handshake failed',
+      }]);
+
+      const dit = await control('DIT');
+      expect(dit).toMatchObject({ result: 'failed', defectCount: 1, compliance: null, sources: ['openaev'] });
+      expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'handshake_failed', failing: 1, passed: null })]);
+    });
+
+    it('should fail a control on an attack let through and lead the findings list to every result behind it', async () => {
+      const held = await insertMeasuredResult('dismissed', { technique: 'T1110' });
+      const through = await insertMeasuredResult('applicable', { technique: 'T1078' });
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
+
+      const idp = await control('IDP');
+      expect(idp).toMatchObject({ result: 'failed', findingCount: 2 });
+      expect(idp?.results).toEqual([expect.objectContaining({ type: 'simulated-attacks', failing: 1, passed: 1 })]);
+
+      const ids = await services.withOrigin(adminOrigin).controlValidation.getAssetControlFindingIds({ supportingAssetId: assetId, capabilityExternalId: 'IDP' });
+      expect(ids.toSorted()).toEqual([held, through].toSorted());
+      const listed = await services.withOrigin(adminOrigin).findingScore.listAssetFindings({
+        supportingAssetId: assetId, page: 1, limit: 50, state: null, states: null, mitreTechniqueExternalId: null, expectationType: null,
+        evidenceIds: ids, search: null, sortBy: 'score', sortDesc: true,
+      });
+      expect(listed.items.map((item) => item.evidenceId).toSorted()).toEqual(ids.toSorted());
+      expect(await services.withOrigin(adminOrigin).controlValidation.getAssetControlFindingIds({ supportingAssetId: assetId, capabilityExternalId: 'EDR' })).toEqual([]);
     });
   });
 

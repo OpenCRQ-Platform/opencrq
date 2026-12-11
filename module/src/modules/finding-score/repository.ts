@@ -171,6 +171,8 @@ export interface ListedFindingsFilter {
     supportingAssetId: string,
     mitreTechniqueExternalId: string | null,
     expectationType: ExpectationType | null,
+    /** Narrows to these findings; null lets every one through. */
+    evidenceIds?: ReadonlyArray<string> | null,
   },
 }
 
@@ -241,6 +243,7 @@ const listedFindingsWhere = (
       )
       : undefined,
     asset?.expectationType ? eq(views.assetEvidence.expectationType, asset.expectationType) : undefined,
+    asset?.evidenceIds ? inUuids(views.assetEvidence.id, asset.evidenceIds) : undefined,
     findingsMatchingSearch({ db, views }, filter.search, asset === undefined),
   );
 };

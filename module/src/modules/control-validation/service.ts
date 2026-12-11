@@ -2,7 +2,8 @@ import type { MeasuredValidityPolicy } from '../finding-score/engine';
 import type { ExpectationType } from '../supporting-assets/constants';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
-import type { ExtractPublicFromDef, InferRepository } from '../../registry';
+import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
+import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type {
   ControlValidation,
   ControlValidationSummary,
@@ -10,7 +11,7 @@ import type {
   ValidationCell,
   ValidationEvidenceRow,
 } from './engine';
-import type { ProtectingControl } from './asset-protection';
+import type { AssetCheckResult, ProtectingControl } from './asset-protection';
 import type { ExpectationFindingReading, TestExpectationResults, UniqueTechniqueFindingReading } from './expectation-finding';
 import type { ProvenPostureCounts } from './proven-posture-history';
 import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, FleetNarrowing, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
@@ -46,7 +47,9 @@ import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses/service';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
-import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
+import { EXPECTATION_TYPE_VALUES, isTlsPqcCheckKind } from '../supporting-assets/constants';
+import { decidingChecks } from '../control-points/check-runs';
+import { targetsOfKind } from '../control-points/misconfiguration-rules';
 import { deriveAssetProtection } from './asset-protection';
 import { readExpectationFinding, readTestExpectationResults, readUniqueTechniqueFinding } from './expectation-finding';
 import { EXPECTATION_TYPE_TO_FUNCTION, PROVEN_POSTURE_HISTORY_RETENTION_DAYS } from './constants';
@@ -68,7 +71,8 @@ import { coverageOfReadings, readTechniqueTests, readUncoveredTests } from './te
 /** `inScope` false: a closed risk scope that does not map the asset, which then lists nothing. */
 export interface AssetProtection {
   inScope: boolean,
-  controls: Array<ProtectingControl>,
+  /** `findingCount`: how many findings the control's counting results come from, on the asset. */
+  controls: Array<Omit<ProtectingControl, 'findingIds'> & { findingCount: number }>,
 }
 
 export interface ProvenPostureHistoryLine {
@@ -487,6 +491,114 @@ const replayProvenPosture = async (
   return replayed;
 };
 
+/**
+ * The asset's checks under each control or layer a rule counts them against, each kept only while a
+ * fresh run decides it: the checks `decidingChecks` reads the asset's result from, none once they
+ * expired. A kind that is no check of its test is a defect, read apart, even when a run reported it.
+ */
+const readAssetChecks = async (
+  repo: Repo,
+  supportingAssetId: string,
+  rules: ReadonlyArray<MisconfigurationRuleTarget>,
+  since: Date | undefined,
+): Promise<Array<AssetCheckResult>> => {
+  const targets = [...new Map(rules.map((rule) => [`${rule.check}:${rule.capabilityId}`, rule])).values()];
+  const perTarget = await Promise.all(targets.map(async (rule) => {
+    const runs = (await repo.findAssetCheckRuns(supportingAssetId, { capabilityExternalId: rule.capabilityExternalId, checkName: rule.check }))
+      .filter((run) => isTlsPqcCheckKind(run.kind));
+    const deciding = decidingChecks(runs, since ?? null);
+    const fresh = since === undefined || deciding.some((check) => check.observedAt.getTime() >= since.getTime());
+    return fresh ? deciding.map((check) => ({ capabilityId: rule.capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.isExposed, observedAt: check.observedAt })) : [];
+  }));
+  return perTarget.flat();
+};
+
+const readAssetProtection = async (
+  { repo, deps, eventOrigin }: Pick<ServiceContext<Repo, Deps>, 'repo' | 'deps' | 'eventOrigin'>,
+  supportingAssetId: string,
+  organizationId: string | null | undefined,
+): Promise<{ inScope: boolean, controls: Array<ProtectingControl> }> => {
+  requireTenantId(eventOrigin);
+  const asset = await repo.findSupportingAsset(supportingAssetId);
+  if (asset === undefined) {
+    throw new SupportingAssetNotFoundError();
+  }
+  const estate = await resolveScopeEstate(deps, organizationId);
+  if (estate.mode === 'closed' && !await repo.isAssetInEstate(supportingAssetId, estate)) {
+    return { inScope: false, controls: [] };
+  }
+
+  const [categoryTechniques, findingTechniqueIds, hereRows, settings, rules, foundDefects] = await Promise.all([
+    deps.attackSurfaces.getApplicableTechniques(asset.categoryId),
+    repo.findApplicableFindingTechniqueIds(supportingAssetId),
+    repo.findAssetValidationEvidence(estate, supportingAssetId),
+    deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    repo.findMisconfigurationRuleTargets(),
+    repo.findAssetMisconfigurationDefects(supportingAssetId),
+  ]);
+  const policy: MeasuredValidityPolicy = { measuredValidityDays: settings.measuredValidityDays };
+  const now = new Date();
+  const checks = await readAssetChecks(repo, supportingAssetId, rules, freshSince(policy, now));
+  const defects = foundDefects.flatMap((defect) => targetsOfKind(rules, defect.check, defect.kind)
+    .map((rule) => ({ capabilityId: rule.capabilityId, evidenceId: defect.evidenceId, kind: defect.kind, changedAt: defect.changedAt })));
+  const assetTechniqueIds = [...new Set([...categoryTechniques.map((technique) => technique.id), ...findingTechniqueIds])];
+  const readTechniqueIds = [...new Set([...assetTechniqueIds, ...hereRows.map((row) => row.mitreTechniqueId)])];
+  const techniques = await repo.findTechniques(readTechniqueIds);
+  const parentIds = techniques.flatMap((technique) => (technique.parentTechniqueId === null ? [] : [technique.parentTechniqueId]));
+
+  const [coverage, platformControls, postures, evidenceSources] = await Promise.all([
+    repo.findEdgesForTechniques([...new Set([...readTechniqueIds, ...parentIds])]),
+    repo.findControlsByPlatformType(),
+    deps.controlCapabilities.getResolvedPosture(organizationId ?? null),
+    repo.findEvidenceSources([...new Set([
+      ...hereRows.map((row) => row.evidenceId),
+      ...checks.map((check) => check.evidenceId),
+      ...defects.map((defect) => defect.evidenceId),
+    ])]),
+  ]);
+  const edges = resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides);
+  const candidateIds = [...new Set([
+    ...edges.map((edge) => edge.capabilityId),
+    ...platformControls.map((pair) => pair.capabilityId),
+    ...checks.map((check) => check.capabilityId),
+    ...defects.map((defect) => defect.capabilityId),
+  ])];
+  const fleetNarrowing: FleetNarrowing = {
+    mitreTechniqueIds: readTechniqueIds,
+    securityPlatformTypes: [...new Set(platformControls.map((pair) => pair.platformTypeKey))],
+    measuredSince: freshSince(policy, now),
+  };
+  const [protectedFamilies, capabilities, fleetTallies, fleetCoverage] = await Promise.all([
+    deps.controlCapabilities.getProtectedFamilies(candidateIds),
+    repo.findCapabilities(candidateIds),
+    repo.findFleetTallies(estate, fleetNarrowing),
+    repo.findFleetCoverage(estate, fleetNarrowing),
+  ]);
+
+  const controls = deriveAssetProtection(
+    {
+      categoryId: asset.categoryId,
+      assetTechniqueIds,
+      techniques: new Map(techniques.map((technique) => [technique.id, technique])),
+      edges,
+      protectedFamilies,
+      platformControls,
+      postures,
+      capabilities,
+      rows: hereRows.flatMap((row) => (
+        row.expectationType === null ? [] : [{ ...row, expectationType: row.expectationType satisfies ExpectationType }]
+      )),
+      fleet: { tallies: fleetTallies, coverage: fleetCoverage },
+      checks,
+      defects,
+      evidenceSources: new Map([...Map.groupBy(evidenceSources, (row) => row.evidenceId)]
+        .map(([evidenceId, found]) => [evidenceId, found.flatMap((row) => (row.source === null ? [] : [row.source]))])),
+    },
+    { policy, now },
+  );
+  return { inScope: true, controls };
+};
+
 export const controlValidationService = defineService(
   'controlValidation',
   controlValidationRepository,
@@ -901,73 +1013,24 @@ export const controlValidationService = defineService(
    * the tenant's, and the fleet counts only the assets a closed scope maps.
    */
   getAssetProtectingControls: async (
-    { repo, deps, eventOrigin },
+    context,
     supportingAssetId: string,
     organizationId?: string | null,
   ): Promise<AssetProtection> => {
-    requireTenantId(eventOrigin);
-    const asset = await repo.findSupportingAsset(supportingAssetId);
-    if (asset === undefined) {
-      throw new SupportingAssetNotFoundError();
-    }
-    const estate = await resolveScopeEstate(deps, organizationId);
-    if (estate.mode === 'closed' && !await repo.isAssetInEstate(supportingAssetId, estate)) {
-      return { inScope: false, controls: [] };
-    }
+    const { inScope, controls } = await readAssetProtection(context, supportingAssetId, organizationId);
+    return { inScope, controls: controls.map(({ findingIds, ...control }) => ({ ...control, findingCount: findingIds.length })) };
+  },
 
-    const [categoryTechniques, findingTechniqueIds, hereRows] = await Promise.all([
-      deps.attackSurfaces.getApplicableTechniques(asset.categoryId),
-      repo.findApplicableFindingTechniqueIds(supportingAssetId),
-      repo.findAssetValidationEvidence(estate, supportingAssetId),
-    ]);
-    const assetTechniqueIds = [...new Set([...categoryTechniques.map((technique) => technique.id), ...findingTechniqueIds])];
-    const readTechniqueIds = [...new Set([...assetTechniqueIds, ...hereRows.map((row) => row.mitreTechniqueId)])];
-    const techniques = await repo.findTechniques(readTechniqueIds);
-    const parentIds = techniques.flatMap((technique) => (technique.parentTechniqueId === null ? [] : [technique.parentTechniqueId]));
-
-    const [coverage, platformControls, settings, postures] = await Promise.all([
-      repo.findEdgesForTechniques([...new Set([...readTechniqueIds, ...parentIds])]),
-      repo.findControlsByPlatformType(),
-      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
-      deps.controlCapabilities.getResolvedPosture(organizationId ?? null),
-    ]);
-    const policy: MeasuredValidityPolicy = { measuredValidityDays: settings.measuredValidityDays };
-    const now = new Date();
-    const edges = resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides);
-    const candidateIds = [...new Set([
-      ...edges.map((edge) => edge.capabilityId),
-      ...platformControls.map((pair) => pair.capabilityId),
-    ])];
-    const fleetNarrowing: FleetNarrowing = {
-      mitreTechniqueIds: readTechniqueIds,
-      securityPlatformTypes: [...new Set(platformControls.map((pair) => pair.platformTypeKey))],
-      measuredSince: freshSince(policy, now),
-    };
-    const [protectedFamilies, capabilities, fleetTallies, fleetCoverage] = await Promise.all([
-      deps.controlCapabilities.getProtectedFamilies(candidateIds),
-      repo.findCapabilities(candidateIds),
-      repo.findFleetTallies(estate, fleetNarrowing),
-      repo.findFleetCoverage(estate, fleetNarrowing),
-    ]);
-
-    const controls = deriveAssetProtection(
-      {
-        categoryId: asset.categoryId,
-        assetTechniqueIds,
-        techniques: new Map(techniques.map((technique) => [technique.id, technique])),
-        edges,
-        protectedFamilies,
-        platformControls,
-        postures,
-        capabilities,
-        rows: hereRows.flatMap((row): Array<ValidationEvidenceRow> => (
-          row.expectationType === null ? [] : [{ ...row, expectationType: row.expectationType satisfies ExpectationType }]
-        )),
-        fleet: { tallies: fleetTallies, coverage: fleetCoverage },
-      },
-      { policy, now },
-    );
-    return { inScope: true, controls };
+  /**
+   * The findings behind the results counting for or against the control `capabilityExternalId` on
+   * the asset, as its Protected by tab counts them; none for a control the tab does not list.
+   */
+  getAssetControlFindingIds: async (
+    context,
+    params: { supportingAssetId: string, capabilityExternalId: string, organizationId?: string | null },
+  ): Promise<Array<string>> => {
+    const { controls } = await readAssetProtection(context, params.supportingAssetId, params.organizationId);
+    return controls.find((control) => control.externalId === params.capabilityExternalId)?.findingIds ?? [];
   },
 
   /**

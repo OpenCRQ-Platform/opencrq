@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
+import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { EvidenceState, ExpectationType } from '../supporting-assets/constants';
 import type { CapabilityFunction } from '../controls/capability/constants';
 import type { EvidenceLineSortKey } from './constants';
@@ -9,12 +10,13 @@ import type { FleetCoverage, FleetTally } from './asset-protection';
 import type { FoldedValidationResults, ProvenVerdict } from './engine';
 import type { TimelineVerdict } from './proven-posture-history';
 import type { TechniqueTestCount, TechniqueTestGrain } from './technique-test-results';
+import { findAssetCheckRuns, findMisconfigurationRuleTargets } from '../control-points/check-runs';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
-import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
+import { EXPECTATION_TYPE_VALUES, TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
 import { storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
@@ -738,7 +740,7 @@ export const controlValidationRepository = defineRepository({
   findAssetValidationEvidence: async ({ db, views }, estate: ResolvedEstate, supportingAssetId: string) => {
     const latestRun = storedFindingVerdict({ views });
     return db
-      .select({ ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
+      .select({ evidenceId: views.assetEvidence.id, ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
       .where(and(
@@ -747,6 +749,48 @@ export const controlValidationRepository = defineRepository({
         isNotNull(views.assetEvidence.mitreTechniqueId),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
+  },
+
+  findMisconfigurationRuleTargets: async ({ db, views }) => findMisconfigurationRuleTargets({ db, views }),
+
+  /** The asset's checks of `checkName`, each with its latest run counting for the control or layer named. */
+  findAssetCheckRuns: async ({ db, views }, supportingAssetId: string, measure: { capabilityExternalId: string, checkName: OpenaevCheckName }) =>
+    findAssetCheckRuns({ db, views }, measure, (assetId) => eq(assetId, supportingAssetId)),
+
+  /**
+   * The asset's applicable misconfigurations whose kind is no check of its test, so that no run ever
+   * reports it passed: a defect that counts while it stays applicable.
+   */
+  findAssetMisconfigurationDefects: async ({ db, views }, supportingAssetId: string) => {
+    // bounded-by: one asset's misconfigurations
+    const rows = await db
+      .select({
+        evidenceId: views.assetEvidence.id,
+        check: views.assetEvidence.misconfigurationCheck,
+        kind: views.assetEvidence.misconfigurationKind,
+        changedAt: views.assetEvidence.currentStateChangedAt,
+      })
+      .from(views.assetEvidence)
+      .where(and(
+        eq(views.assetEvidence.supportingAssetId, supportingAssetId),
+        eq(views.assetEvidence.currentState, 'applicable'),
+        isNotNull(views.assetEvidence.misconfigurationKind),
+        notInArray(views.assetEvidence.misconfigurationKind, [...TLS_PQC_CHECK_KINDS]),
+      ));
+    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+  },
+
+  /** The connectors reporting each finding, by their source slug; a finding nothing reports has none. */
+  findEvidenceSources: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
+    if (evidenceIds.length === 0) {
+      return [];
+    }
+    // bounded-by: the findings given, a source or two each
+    return db
+      .selectDistinct({ evidenceId: views.assetEvidenceSources.assetEvidenceId, source: views.integrationSettings.source })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+      .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds));
   },
 
   /** A technique expectation finding with what names its test, none for a finding of another kind. */

@@ -1895,6 +1895,8 @@ export const findingScoreService = defineService(
       states?: ReadonlyArray<FindingListState> | null,
       mitreTechniqueExternalId: string | null,
       expectationType: ExpectationType | null,
+      /** Narrows to these findings; null lets every one through. */
+      evidenceIds?: ReadonlyArray<string> | null,
       search: string | null,
       sortBy: FindingSortKey,
       sortDesc: boolean,
@@ -1911,6 +1913,7 @@ export const findingScoreService = defineService(
         supportingAssetId: params.supportingAssetId,
         mitreTechniqueExternalId: params.mitreTechniqueExternalId,
         expectationType: params.expectationType,
+        evidenceIds: params.evidenceIds ?? null,
       },
     };
     const [items, byState] = await Promise.all([
