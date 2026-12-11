@@ -637,6 +637,9 @@ msgstr "{count, plural, one {# medium} other {# medium}}"
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# member} other {# members}}"
 
+msgid "{count, plural, one {# misconfiguration} other {# misconfigurations}}"
+msgstr "{count, plural, one {# misconfiguration} other {# misconfigurations}}"
+
 msgid "{count, plural, one {# other driver} other {# other drivers}}"
 msgstr "{count, plural, one {# other driver} other {# other drivers}}"
 
@@ -690,6 +693,9 @@ msgstr "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 
 msgid "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgstr "{count, plural, one {Hide its control} other {Hide its # controls}}"
+
+msgid "{count, plural, one {Misconfiguration: # opens it here} other {Misconfiguration: # open it here}}"
+msgstr "{count, plural, one {Misconfiguration: # opens it here} other {Misconfiguration: # open it here}}"
 
 msgid "{count, plural, one {other impacted asset} other {other impacted assets}}"
 msgstr "{count, plural, one {other impacted asset} other {other impacted assets}}"
@@ -1443,6 +1449,9 @@ msgstr "{selectedCount, plural, one {# selected of {estateTotal}} other {# selec
 msgid "{selectedCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectedCount, plural, one {# selected} other {# selected}}"
 
+msgid "{selectedCount} of {edgeCount} selected"
+msgstr "{selectedCount} of {edgeCount} selected"
+
 msgid "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
 msgstr "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
 
@@ -1993,6 +2002,9 @@ msgstr "A budget review sets a fiscal year's security spend against the annual l
 msgid "A build line's work"
 msgstr "A build line's work"
 
+msgid "A built-in rule: only whether it is enabled and the techniques it opens can change."
+msgstr "A built-in rule: only whether it is enabled and the techniques it opens can change."
+
 msgid "A built-in rule: only whether it is enabled can change."
 msgstr "A built-in rule: only whether it is enabled can change."
 
@@ -2085,6 +2097,9 @@ msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that 
 
 msgid "A medium worst finding, or a breadth lifting a low one into this band."
 msgstr "A medium worst finding, or a breadth lifting a low one into this band."
+
+msgid "A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgstr "A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
 
 msgid "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
 msgstr "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
@@ -2206,8 +2221,8 @@ msgstr "A tag “{targetName}” already exists. Merge “{name}” into “{tar
 msgid "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 msgstr "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 
-msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
-msgstr "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
+msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data or a reading the filter leaves out, never a safe technique."
+msgstr "A technique out of category stays visible but never counts in the tiles. A faint icon is no data or a reading the filter leaves out, never a safe technique."
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
@@ -2752,6 +2767,9 @@ msgstr "Also counts against"
 
 msgid "Also read into"
 msgstr "Also read into"
+
+msgid "Among the techniques {capabilityLabel} acts on, one row per technique and function. Each one shows on the TTP matrix of an asset carrying this misconfiguration."
+msgstr "Among the techniques {capabilityLabel} acts on, one row per technique and function. Each one shows on the TTP matrix of an asset carrying this misconfiguration."
 
 msgid "amortized {percent}"
 msgstr "amortized {percent}"
@@ -4013,6 +4031,9 @@ msgstr "Choose an OpenAEV scenario"
 
 msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 msgstr "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
+
+msgid "Choose the control or layer first: a rule names only techniques it acts on."
+msgstr "Choose the control or layer first: a rule names only techniques it acts on."
 
 msgid "Choose the control or layer it measures"
 msgstr "Choose the control or layer it measures"
@@ -5445,6 +5466,9 @@ msgstr "Detection: detected {held}/{total} on this asset"
 msgid "Detection: never tested here"
 msgstr "Detection: never tested here"
 
+msgid "Detection: not counted by the filter"
+msgstr "Detection: not counted by the filter"
+
 msgid "Detective"
 msgstr "Detective"
 
@@ -6644,6 +6668,9 @@ msgstr "Fiscal year {label}"
 msgid "Fiscal year start"
 msgstr "Fiscal year start"
 
+msgid "Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+
 msgid "Fix"
 msgstr "Fix"
 
@@ -6706,9 +6733,6 @@ msgstr "Found"
 
 msgid "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 msgstr "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
-
-msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-msgstr "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 
 msgid "Framework"
 msgstr "Framework"
@@ -8575,6 +8599,12 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Misconfiguration"
 
+msgid "Misconfiguration: none opens it here"
+msgstr "Misconfiguration: none opens it here"
+
+msgid "Misconfiguration: not counted by the filter"
+msgstr "Misconfiguration: not counted by the filter"
+
 msgid "Misconfigurations"
 msgstr "Misconfigurations"
 
@@ -9374,11 +9404,20 @@ msgstr "No match on {joinedDimensions}"
 msgid "No matching business function"
 msgstr "No matching business function"
 
+msgid "No measurement rule names a technique this misconfiguration opens."
+msgstr "No measurement rule names a technique this misconfiguration opens."
+
 msgid "No measurement rules yet"
 msgstr "No measurement rules yet"
 
+msgid "No misconfiguration"
+msgstr "No misconfiguration"
+
 msgid "No misconfiguration kind counts against this control."
 msgstr "No misconfiguration kind counts against this control."
+
+msgid "No misconfiguration opens it here"
+msgstr "No misconfiguration opens it here"
 
 msgid "No month found"
 msgstr "No month found"
@@ -10567,14 +10606,23 @@ msgstr "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 
-msgid "opened by a vulnerability, neither prevented nor detected"
-msgstr "opened by a vulnerability, neither prevented nor detected"
+msgid "Opened by a misconfiguration"
+msgstr "Opened by a misconfiguration"
 
-msgid "opened by a vulnerability, never tested here"
-msgstr "opened by a vulnerability, never tested here"
+msgid "Opened by a vulnerability"
+msgstr "Opened by a vulnerability"
+
+msgid "opened by a vulnerability or a misconfiguration, neither prevented nor detected"
+msgstr "opened by a vulnerability or a misconfiguration, neither prevented nor detected"
+
+msgid "opened by a vulnerability or a misconfiguration, never tested here"
+msgstr "opened by a vulnerability or a misconfiguration, never tested here"
 
 msgid "Opened on"
 msgstr "Opened on"
+
+msgid "Opens {externalId} through {functionLabel}"
+msgstr "Opens {externalId} through {functionLabel}"
 
 msgid "Opens the evidence behind this threat's score"
 msgstr "Opens the evidence behind this threat's score"
@@ -11244,6 +11292,9 @@ msgstr "Prevention since {date}: success rate from {first} to {last}, proof cove
 
 msgid "Prevention: never tested here"
 msgstr "Prevention: never tested here"
+
+msgid "Prevention: not counted by the filter"
+msgstr "Prevention: not counted by the filter"
 
 msgid "Prevention: prevented {held}/{total} on this asset"
 msgstr "Prevention: prevented {held}/{total} on this asset"
@@ -12676,6 +12727,9 @@ msgstr "Search tactics..."
 msgid "Search tags..."
 msgstr "Search tags..."
 
+msgid "Search techniques"
+msgstr "Search techniques"
+
 msgid "Search techniques..."
 msgstr "Search techniques..."
 
@@ -14045,6 +14099,9 @@ msgstr "Techniques curated on this outcome, the reference set every threat is ma
 msgid "Techniques identified as enabling compromise of this asset."
 msgstr "Techniques identified as enabling compromise of this asset."
 
+msgid "Techniques it opens"
+msgstr "Techniques it opens"
+
 msgid "Techniques made possible"
 msgstr "Techniques made possible"
 
@@ -14488,8 +14545,8 @@ msgstr "The findings for this scenario are unavailable, so this is not a clean s
 msgid "The findings of this control could not be read. Reload the page to try again."
 msgstr "The findings of this control could not be read. Reload the page to try again."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
-msgstr "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
+msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgstr "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."

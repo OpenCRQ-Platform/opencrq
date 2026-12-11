@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MeasurementRule, MeasurementRuleConditionLabels, MeasurementRuleOptions } from './measurement-rules-utils';
-import { conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, hasScenarioCondition, targetLabel, targetsFor, toScenarioConditions } from './measurement-rules-utils';
+import { conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, hasScenarioCondition, isRuleTechniqueSelected, targetLabel, targetsFor, toggleRuleTechnique, toScenarioConditions } from './measurement-rules-utils';
 
 const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   id: '00000000-0000-4000-8000-000000000001',
@@ -17,6 +17,7 @@ const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   misconfigurationCheck: null,
   misconfigurationKind: null,
   matchCount: 0,
+  techniques: [],
   ...overrides,
 });
 
@@ -73,6 +74,20 @@ describe('draftOf', () => {
   it('keeps an existing misconfiguration rule\'s kind and target', () => {
     expect(draftOf(rule({ type: 'misconfiguration', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', enabled: false })))
       .toMatchObject({ type: 'misconfiguration', capabilityId: '00000000-0000-4000-8000-000000000002', check: 'tls-pqc', kind: 'no_tls13', enabled: false });
+  });
+});
+
+describe('the techniques of a misconfiguration rule', () => {
+  it('starts the draft from the techniques the rule names', () => {
+    expect(draftOf(rule({ type: 'misconfiguration', techniques: [{ techniqueExternalId: 'T1557', function: 'prevent' }] })).techniques)
+      .toEqual([{ techniqueExternalId: 'T1557', function: 'prevent' }]);
+  });
+
+  it('tells a technique by its function too: the same technique through another function is another pair', () => {
+    const selected = [{ techniqueExternalId: 'T1557', function: 'prevent' as const }];
+    expect(isRuleTechniqueSelected(selected, { techniqueExternalId: 'T1557', function: 'renders_unusable' })).toBe(false);
+    expect(toggleRuleTechnique(selected, { techniqueExternalId: 'T1557', function: 'renders_unusable' })).toHaveLength(2);
+    expect(toggleRuleTechnique(selected, { techniqueExternalId: 'T1557', function: 'prevent' })).toEqual([]);
   });
 });
 

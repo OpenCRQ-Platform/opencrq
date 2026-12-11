@@ -80,9 +80,11 @@ const technique = (overrides: Partial<DrawerTechnique> = {}): DrawerTechnique =>
   name: 'Exploit Public-Facing Application',
   tactics: ['Initial Access'],
   inCategory: true,
+  pertinence: 'category',
   verdict: 'exposed',
   scores: CELL,
   tests: { prevention: { held: 23, total: 100 }, detection: null },
+  misconfigurations: [],
   ...overrides,
 });
 
@@ -255,7 +257,7 @@ describe('the four readings', () => {
     expect(drawer.textContent).toContain('Portal');
   });
 
-  it('lays a strip of pertinence, vulnerability, prevention and detection', async () => {
+  it('lays a strip of pertinence, vulnerability, misconfiguration, prevention and detection', async () => {
     const text = (await openOn(technique())).textContent;
     expect(text).toContain('Host category');
     expect(text).toContain('CVE-2021-41773');
@@ -269,12 +271,46 @@ describe('the four readings', () => {
   });
 
   it('says an out-of-category technique does not count in the asset reading', async () => {
-    const drawer = await openOn(technique({ inCategory: false, verdict: 'out_of_category', scores: null }));
+    const drawer = await openOn(technique({ inCategory: false, pertinence: null, verdict: 'out_of_category', scores: null }));
     expect(drawer.textContent).toContain('The Host category does not carry this technique: its OpenAEV results do not count in this asset\'s reading.');
     expect(within(drawer).queryByLabelText('Score: no finding')).toBeNull();
   });
 
   it('says nothing of the category on a technique it carries', async () => {
     expect((await openOn(technique())).textContent).not.toContain('does not carry this technique');
+  });
+});
+
+describe('the misconfigurations opening a technique', () => {
+  const LEGACY = { evidenceId: 'legacy', check: 'tls-pqc', kind: 'legacy_protocol', port: 443, function: 'prevent', sources: ['openaev'] } as const;
+  const HYBRID = { ...LEGACY, evidenceId: 'hybrid', kind: 'no_hybrid_key_exchange', function: 'renders_unusable' } as const;
+
+  const openOn = async (subject: DrawerTechnique): Promise<HTMLElement> => {
+    const { queryClient } = renderWithTrpc(drawerOf(subject), { answers: { [DETAIL_PATH]: TESTED } });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    return screen.getByRole('dialog');
+  };
+
+  it('names the one misconfiguration on its step, and lists it with its port and the function it defeats', async () => {
+    const drawer = await openOn(technique({ misconfigurations: [LEGACY] }));
+
+    expect(drawer.textContent).toContain('Legacy TLS protocol accepted (port 443)');
+    expect(drawer.textContent).toContain('Prevent');
+    expect(within(drawer).getAllByText('Legacy TLS protocol accepted').length).toBeGreaterThan(0);
+  });
+
+  it('counts the misconfigurations on its step when several open the technique, and lists every one', async () => {
+    const drawer = await openOn(technique({ misconfigurations: [LEGACY, HYBRID] }));
+
+    expect(drawer.textContent).toContain('2 misconfigurations');
+    expect(drawer.textContent).toContain('No hybrid post-quantum key exchange (port 443)');
+    expect(drawer.textContent).toContain('Keeps stolen data unreadable');
+  });
+
+  it('reads a technique a misconfiguration makes relevant outside the category as opened by it, with no category banner', async () => {
+    const drawer = await openOn(technique({ pertinence: 'misconfiguration', scores: null, misconfigurations: [LEGACY] }));
+
+    expect(drawer.textContent).toContain('Opened by a misconfiguration');
+    expect(drawer.textContent).not.toContain('does not carry this technique');
   });
 });

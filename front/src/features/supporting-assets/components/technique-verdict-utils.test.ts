@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TechniqueReadings } from './technique-verdict-utils';
-import { countVerdicts, isCarriedByCategory, techniqueVerdict, testStatus, VERDICT_ORDER, withCarriedParents } from './technique-verdict-utils';
+import { countVerdicts, techniquePertinence, techniqueVerdict, testStatus, VERDICT_ORDER, withCarriedParents } from './technique-verdict-utils';
 
 const NEVER_TESTED = { prevention: null, detection: null };
 const FAILED = { held: 0, total: 8 };
@@ -10,6 +10,7 @@ const HELD = { held: 8, total: 8 };
 const reading = (overrides: Partial<TechniqueReadings>): TechniqueReadings => ({
   inCategory: true,
   vulnerable: false,
+  misconfigured: false,
   ...NEVER_TESTED,
   ...overrides,
 });
@@ -32,6 +33,12 @@ describe('techniqueVerdict', () => {
 
   it('should read a technique a vulnerability opens and nothing tested here as open, untested', () => {
     expect(techniqueVerdict(reading({ vulnerable: true }))).toBe('open_untested');
+  });
+
+  it('should weigh a misconfiguration opening the technique as a vulnerability does', () => {
+    expect(techniqueVerdict(reading({ misconfigured: true, prevention: FAILED }))).toBe('exposed');
+    expect(techniqueVerdict(reading({ misconfigured: true }))).toBe('open_untested');
+    expect(techniqueVerdict(reading({ misconfigured: true, detection: HELD }))).toBe('held');
   });
 
   it('should read a technique tested and held by neither, with no vulnerability, as not held', () => {
@@ -60,20 +67,26 @@ describe('countVerdicts', () => {
   });
 });
 
-describe('isCarriedByCategory', () => {
+describe('techniquePertinence', () => {
   const carried = new Set(['t1210']);
+  const closed = { vulnerable: false, misconfigured: false };
 
   it('should carry a technique the category lists, and no other', () => {
-    expect(isCarriedByCategory('host', carried, 't1210', false)).toBe(true);
-    expect(isCarriedByCategory('host', carried, 't1595', false)).toBe(false);
+    expect(techniquePertinence('host', carried, 't1210', closed)).toBe('category');
+    expect(techniquePertinence('host', carried, 't1595', closed)).toBeNull();
   });
 
-  it('should carry a technique a finding scores, since a finding scores only those', () => {
-    expect(isCarriedByCategory('host', carried, 't1595', true)).toBe(true);
+  it('should name the category before any door, when it carries the technique', () => {
+    expect(techniquePertinence('host', carried, 't1210', { vulnerable: true, misconfigured: true })).toBe('category');
+  });
+
+  it('should make a technique a vulnerability or a misconfiguration opens relevant on the asset, outside its category', () => {
+    expect(techniquePertinence('host', carried, 't1595', { vulnerable: true, misconfigured: true })).toBe('vulnerability');
+    expect(techniquePertinence('host', carried, 't1595', { vulnerable: false, misconfigured: true })).toBe('misconfiguration');
   });
 
   it('should carry every technique on an unclassified asset, whose category lists none', () => {
-    expect(isCarriedByCategory('generic_asset', new Set(), 't1595', false)).toBe(true);
+    expect(techniquePertinence('generic_asset', new Set(), 't1595', closed)).toBe('category');
   });
 });
 

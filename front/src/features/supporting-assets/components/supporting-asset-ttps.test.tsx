@@ -9,11 +9,12 @@ import type { ReactNode } from 'react';
 import type { z } from 'zod';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
+import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { FAILED, NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { SupportingAssetTtps } from './supporting-asset-ttps';
 
 interface PageProps {
-  data: Array<{ id: string, verdict?: string, inCategory?: boolean, tactics?: Array<string> }>,
+  data: Array<{ id: string, verdict?: string, inCategory?: boolean, pertinence?: string | null, tactics?: Array<string> }>,
   columns: Array<ColumnDef<{ id: string }>>,
   isLoading?: boolean,
   leftHeaderContent?: ReactNode,
@@ -96,8 +97,20 @@ const susceptible = (id: string, score: number) => ({
 const NO_SCORES = { techniques: [], findings: [] };
 const NO_TESTS = { prevention: null, detection: null, techniques: [] };
 
+const opened = (mitreTechniqueId: string, techniqueExternalId: string, fn: string, evidenceId = 'legacy') => ({
+  mitreTechniqueId,
+  techniqueExternalId,
+  name: techniqueExternalId,
+  function: fn,
+  evidenceId,
+  check: 'tls-pqc',
+  kind: 'legacy_protocol',
+  port: 443,
+  sources: ['openaev'],
+});
+
 /** Renders the tab once every read that is not left pending has settled, and returns the props the page got. */
-const renderTab = async (scores: unknown, tests: unknown = NO_TESTS) => {
+const renderTab = async (scores: unknown, tests: unknown = NO_TESTS, misconfigurations: unknown = []) => {
   const { queryClient } = renderWithTrpc(
     <SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" assetName="Portal" />,
     {
@@ -106,6 +119,7 @@ const renderTab = async (scores: unknown, tests: unknown = NO_TESTS) => {
         'supportingAssets.getApplicableTechniquesForAsset': [],
         'findingScore.getAssetTechniqueScores': scores,
         'findingScore.getAssetTechniqueTests': tests,
+        'measurementRules.getAssetMisconfigurationTechniques': misconfigurations,
         'mitreAttack.getMatrix': MATRIX,
       },
     },
@@ -123,7 +137,7 @@ const renderCell = (props: PageProps, columnId: string, rowId: string) => {
   const column = props.columns.find((candidate) => candidate.id === columnId)!;
   const row = { original: props.data.find((candidate) => candidate.id === rowId) };
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the cell reads only its row
-  render(<I18nProvider i18n={i18n}>{(column.cell as (context: unknown) => ReactNode)({ row })}</I18nProvider>);
+  render(<I18nProvider i18n={i18n}><TooltipHintProvider>{(column.cell as (context: unknown) => ReactNode)({ row })}</TooltipHintProvider></I18nProvider>);
 };
 
 const TESTS = {
@@ -144,6 +158,7 @@ describe('SupportingAssetTtps', () => {
         'supportingAssets.getApplicableTechniquesForAsset': NEVER,
         'findingScore.getAssetTechniqueScores': NEVER,
         'findingScore.getAssetTechniqueTests': NEVER,
+        'measurementRules.getAssetMisconfigurationTechniques': NEVER,
         'mitreAttack.getMatrix': NEVER,
       },
     });
@@ -171,8 +186,64 @@ describe('SupportingAssetTtps', () => {
     expect(screen.queryByRole('button', { name: /^Exposed/ })).toBeNull();
   });
 
-  it('should draw the verdict, technique, pertinence, vulnerability, prevention and detection columns, in that order', async () => {
-    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'pertinence', 'vulnerability', 'prevention', 'detection']);
+  it('should draw the verdict, ID, technique, pertinence, vulnerability, misconfiguration, prevention and detection columns, in that order', async () => {
+    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'name', 'pertinence', 'vulnerability', 'misconfiguration', 'prevention', 'detection']);
+  });
+
+  describe('a misconfiguration', () => {
+    it('should weigh in the verdict as a vulnerability does, and make a technique outside the category relevant here', async () => {
+      const props = await renderTab(NO_SCORES, TESTS, [opened('t1190', 'T1190', 'prevent'), opened('t1595', 'T1595', 'prevent')]);
+
+      expect(verdicts(props)).toMatchObject({ t1190: 'exposed', t1595: 'exposed' });
+      expect(props?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'misconfiguration' });
+    });
+
+    it('should stop counting a misconfiguration whose function the filter leaves out, its reading greyed on the cell', async () => {
+      const props = await renderTab(NO_SCORES, NO_TESTS, [opened('t1078', 'T1078', 'renders_unusable')]);
+      expect(verdicts(props)).toMatchObject({ t1078: 'open_untested' });
+      expect(props?.highlightedTechniques.find((technique) => technique.id === 't1078')?.readings?.[1]).toMatchObject({
+        figure: '1',
+        label: 'Misconfiguration: 1 opens it here',
+        color: 'var(--color-feedback-error-tertiary)',
+      });
+
+      fireEvent.keyDown(screen.getByRole('button', { name: /^Function/ }), { key: 'Enter' });
+      fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Keeps stolen data unreadable' }));
+
+      expect(verdicts(pageProps.current)).toMatchObject({ t1078: 'not_assessed' });
+      expect(pageProps.current?.highlightedTechniques.find((technique) => technique.id === 't1078')?.readings?.[1]).toMatchObject({
+        figure: '1',
+        label: 'Misconfiguration: not counted by the filter',
+        color: 'var(--text-default-disabled)',
+      });
+    });
+
+    it('should name the defect in the list, or how many open the technique', async () => {
+      const props = await renderTab(NO_SCORES, NO_TESTS, [opened('t1078', 'T1078', 'prevent'), opened('t1190', 'T1190', 'prevent'), opened('t1190', 'T1190', 'prevent', 'second')]);
+      renderCell(props!, 'misconfiguration', 't1078');
+      renderCell(props!, 'misconfiguration', 't1190');
+      renderCell(props!, 'misconfiguration', 't1133');
+
+      expect(screen.getByText('Legacy TLS protocol accepted')).toBeTruthy();
+      expect(screen.getByText('2 misconfigurations')).toBeTruthy();
+      expect(screen.getByText('No misconfiguration')).toBeTruthy();
+    });
+  });
+
+  describe('the function filter', () => {
+    it('should stop counting the detection tests once Detect is left out', async () => {
+      const props = await renderTab(NO_SCORES, { ...TESTS, techniques: [{ mitreTechniqueId: 't1133', prevention: { held: 0, total: 1 }, detection: { held: 1, total: 1 } }] });
+      expect(verdicts(props)).toMatchObject({ t1133: 'held' });
+
+      fireEvent.keyDown(screen.getByRole('button', { name: /^Function/ }), { key: 'Enter' });
+      fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Detect' }));
+
+      expect(verdicts(pageProps.current)).toMatchObject({ t1133: 'not_held' });
+      expect(pageProps.current?.highlightedTechniques.find((technique) => technique.id === 't1133')?.readings?.[3]).toMatchObject({
+        figure: '1/1',
+        label: 'Detection: not counted by the filter',
+      });
+    });
   });
 
   it('should give every technique its verdict, a tested one outside the category included', async () => {
@@ -263,10 +334,12 @@ describe('SupportingAssetTtps', () => {
 
       expect(readingLabels(highlight)).toEqual([
         'Vulnerability: 98 out of 100, Critical band',
+        'Misconfiguration: none opens it here',
         'Prevention: never tested here',
         'Detection: never tested here',
       ]);
       expect(highlight?.readings?.slice(1).map((reading) => [reading.color, reading.figure])).toEqual([
+        ['var(--text-default-disabled)', ''],
         ['var(--text-default-disabled)', ''],
         ['var(--text-default-disabled)', ''],
       ]);
@@ -284,10 +357,11 @@ describe('SupportingAssetTtps', () => {
 
       expect(readingLabels(highlight)).toEqual([
         'Vulnerability: no finding',
+        'Misconfiguration: none opens it here',
         'Prevention: prevented 23/100 on this asset',
         'Detection: never tested here',
       ]);
-      expect(highlight?.readings?.[1]?.figure).toBe('23/100');
+      expect(highlight?.readings?.[2]?.figure).toBe('23/100');
     });
 
     it('should keep the verdict hue on a tested cell', async () => {
@@ -309,7 +383,7 @@ describe('SupportingAssetTtps', () => {
 
       expect(highlight?.categoryLabel).toBe('Not assessed');
       expect(highlight?.accent).toBe('var(--color-feedback-info-primary)');
-      expect(highlight?.readings?.map((reading) => reading.figure)).toEqual(['', '', '']);
+      expect(highlight?.readings?.map((reading) => reading.figure)).toEqual(['', '', '', '']);
       expect(highlight?.renderLink).toBeDefined();
     });
   });

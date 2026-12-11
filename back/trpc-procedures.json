@@ -8031,6 +8031,32 @@
               "weak_certificate",
               "not_checked"
             ]
+          },
+          "techniques": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "techniqueExternalId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "function": {
+                  "type": "string",
+                  "enum": [
+                    "prevent",
+                    "detect",
+                    "renders_unusable"
+                  ]
+                }
+              },
+              "required": [
+                "techniqueExternalId",
+                "function"
+              ]
+            }
           }
         },
         "required": [
@@ -8134,12 +8160,79 @@
       }
     },
     {
+      "path": "measurementRules.getAssetMisconfigurationTechniques",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "supportingAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "supportingAssetId"
+        ]
+      }
+    },
+    {
+      "path": "measurementRules.getCapabilityTechniques",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "capabilityId"
+        ]
+      }
+    },
+    {
       "path": "measurementRules.getMeasurementRuleOptions",
       "type": "query",
       "input": null
     },
     {
       "path": "measurementRules.getMisconfigurationTargets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "enum": [
+              "tls-pqc"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handshake_failed",
+              "no_hybrid_key_exchange",
+              "legacy_protocol",
+              "no_tls13",
+              "ca_on_p256",
+              "key_below_transition_floor",
+              "weak_certificate",
+              "not_checked",
+              "unrecognised_line"
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "kind"
+        ]
+      }
+    },
+    {
+      "path": "measurementRules.getMisconfigurationTechniques",
       "type": "query",
       "input": {
         "type": "object",
@@ -8354,6 +8447,32 @@
               "weak_certificate",
               "not_checked"
             ]
+          },
+          "techniques": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "techniqueExternalId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "function": {
+                  "type": "string",
+                  "enum": [
+                    "prevent",
+                    "detect",
+                    "renders_unusable"
+                  ]
+                }
+              },
+              "required": [
+                "techniqueExternalId",
+                "function"
+              ]
+            }
           },
           "id": {
             "type": "string",

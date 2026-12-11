@@ -55,6 +55,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'overview' }) },
     { key: 'controls', label: t`Controls`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'controls' }) },
+    { key: 'attack', label: t`Attack`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'attack' }) },
     { key: 'activity', label: t`Activity`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'activity' }) },
     { key: 'events', label: t`Events`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'events' }) },
   ];

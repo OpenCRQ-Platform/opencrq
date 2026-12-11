@@ -1,10 +1,12 @@
 import {
   CapabilityNotFoundError,
   CapabilityNotMeasurableError,
+  CATALOGUE_EDGE_FUNCTIONS,
   DEPENDENCY_RULE_NAME_PATTERN_KINDS,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
+  MEASUREMENT_RULE_TECHNIQUE_LIMIT,
   MEASUREMENT_RULE_TYPES,
   MeasurementRuleNotFoundError,
   MeasurementRuleRefusedError,
@@ -37,6 +39,18 @@ const RULE_MISCONFIGURATION_INPUT = z.object({
   kind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES),
 });
 
+const TECHNIQUE_SCHEMA = z.object({
+  techniqueExternalId: z.string().trim().min(1).max(32),
+  function: z.enum(CATALOGUE_EDGE_FUNCTIONS),
+});
+
+const RULE_TECHNIQUES_INPUT = z.object({
+  /** Among the catalogue edges of the rule's control or layer; left out, an edited rule keeps its own. */
+  techniques: z.array(TECHNIQUE_SCHEMA).max(MEASUREMENT_RULE_TECHNIQUE_LIMIT).optional(),
+});
+
+const NAMED_TECHNIQUE_SCHEMA = TECHNIQUE_SCHEMA.extend({ mitreTechniqueId: z.uuid(), name: z.string() });
+
 const RULE_INPUT = z.object({
   name: z.string().trim().min(1).max(MEASUREMENT_RULE_NAME_MAX_LENGTH),
   capabilityId: z.uuid(),
@@ -62,6 +76,8 @@ const RULE_ROW_SCHEMA = z.object({
   misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
   /** The OpenAEV scenarios its conditions match, or the applicable findings of its kind. */
   matchCount: z.number().int(),
+  /** The techniques a misconfiguration rule says its defect opens; none on a scenario rule. */
+  techniques: z.array(TECHNIQUE_SCHEMA),
 });
 
 const TARGET_SCHEMA = z.object({
@@ -152,6 +168,33 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .output(z.array(MISCONFIGURATION_TARGET_SCHEMA))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTargets(input)),
 
+  // bounded-by: the catalogue edges of one control or layer
+  getCapabilityTechniques: procedure
+    .input(z.object({ capabilityId: z.uuid() }))
+    .output(z.array(NAMED_TECHNIQUE_SCHEMA))
+    .query(({ input, ctx: { services, origin } }) =>
+      withNotFoundOn(CapabilityNotFoundError, () => services.withOrigin(origin).controlPoints.getCapabilityTechniques(input.capabilityId))),
+
+  // bounded-by: the catalogue edges of the controls and layers the enabled rules of one kind target
+  getMisconfigurationTechniques: procedure
+    .input(MISCONFIGURATION_INPUT)
+    .output(z.array(NAMED_TECHNIQUE_SCHEMA))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTechniques(input)),
+
+  // bounded-by: the asset's applicable misconfigurations times the techniques their rules name
+  getAssetMisconfigurationTechniques: procedure
+    .input(z.object({ supportingAssetId: z.uuid() }))
+    .output(z.array(NAMED_TECHNIQUE_SCHEMA.extend({
+      evidenceId: z.uuid(),
+      check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+      port: z.number().int().nullable(),
+      /** The reporting connectors' own slugs. */
+      sources: z.array(z.string()),
+    })))
+    .query(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).controlPoints.getAssetMisconfigurationTechniques(input.supportingAssetId)),
+
   createScenarioRule: securityProcedure
     .input(RULE_INPUT.and(SCENARIO_CONDITIONS_INPUT))
     .output(z.object({ id: z.uuid() }))
@@ -164,12 +207,12 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
       withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMeasurementRule(id, rule))),
 
   createMisconfigurationRule: securityProcedure
-    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT))
+    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(RULE_TECHNIQUES_INPUT))
     .output(z.object({ id: z.uuid() }))
     .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.createMisconfigurationRule(input))),
 
   updateMisconfigurationRule: securityProcedure
-    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(z.object({ id: z.uuid() })))
+    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(RULE_TECHNIQUES_INPUT).and(z.object({ id: z.uuid() })))
     .output(z.void())
     .mutation(({ input: { id, ...rule }, ctx: { services, origin } }) =>
       withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMisconfigurationRule(id, rule))),
