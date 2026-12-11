@@ -9882,6 +9882,9 @@ msgstr "OpenAEV assets found"
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 
+msgid "OpenAEV injector weakness (openaev-weakness)"
+msgstr "OpenAEV injector weakness (openaev-weakness)"
+
 msgid "OpenAEV posture"
 msgstr "OpenAEV posture"
 
@@ -15584,6 +15587,9 @@ msgstr "Weakest path"
 
 msgid "Weakness classes (CWE)"
 msgstr "Weakness classes (CWE)"
+
+msgid "Weakness reported by OpenAEV"
+msgstr "Weakness reported by OpenAEV"
 
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "Weakness reset to the shipped techniques successfully."

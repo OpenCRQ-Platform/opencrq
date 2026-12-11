@@ -56,6 +56,8 @@ export interface FakeVulnerabilityDocument {
   finding_value: string,
   vulnerability_external_id: string,
   last_verified_at: string,
+  /** Served from openaev #10543 on; left out of a CVE document so the older shape stays covered. */
+  injector_type?: string | null,
   asset_name: string,
   endpoint_hostname: string | null,
   endpoint_platform: string | null,
@@ -132,8 +134,11 @@ export interface AttackDocumentInput {
 
 export interface VulnerabilityDocumentInput {
   assetId: string,
+  /** The CVE identifier, or the weakness value when `weaknessOf` names the injector that reported it. */
   cve: string,
   verifiedAt: Date,
+  /** Makes the document a WEAKNESS finding of this injector type instead of a CVE. */
+  weaknessOf?: string,
 }
 
 /** The id OpenAEV derives from the tenant, asset, technique, type and scenario: one document per such tuple. */
@@ -143,7 +148,7 @@ const attackDocumentId = (tenantId: string, input: AttackDocumentInput): string 
     .digest('hex');
 
 const vulnerabilityDocumentId = (tenantId: string, input: VulnerabilityDocumentInput): string =>
-  createHash('md5').update([tenantId, input.assetId, 'CVE', input.cve].join('|')).digest('hex');
+  createHash('md5').update([tenantId, input.assetId, input.weaknessOf === undefined ? 'CVE' : 'Weakness', input.cve].join('|')).digest('hex');
 
 interface CursorPosition {
   updatedAt: string,
@@ -436,10 +441,11 @@ export const startFakeOpenaev = (): Promise<FakeOpenaev> => {
           last_scenario_name: null,
           last_simulation_id: null,
           last_simulation_name: null,
-          finding_type: 'CVE',
+          finding_type: input.weaknessOf === undefined ? 'CVE' : 'Weakness',
           finding_value: input.cve,
           vulnerability_external_id: input.cve,
           last_verified_at: input.verifiedAt.toISOString(),
+          ...(input.weaknessOf === undefined ? {} : { injector_type: input.weaknessOf }),
           asset_name: endpoint?.name ?? input.assetId,
           endpoint_hostname: endpoint?.hostname ?? null,
           endpoint_platform: 'Linux',

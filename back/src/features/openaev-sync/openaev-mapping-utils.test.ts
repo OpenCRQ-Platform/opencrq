@@ -8,6 +8,7 @@ import {
   buildAttackEvidenceRows,
   buildScanMeasurements,
   buildVulnerabilityEvidenceRows,
+  buildWeaknessEvidenceRows,
   cveIdentifierOfObservation,
   descriptionOf,
   endpointToMachineProperties,
@@ -17,7 +18,10 @@ import {
   mergeAiTargetDetail,
   mergeMachineDetail,
   resolveOpenaevCategory,
+  WEAKNESS_DETAIL_MAX_LENGTH,
+  weaknessOfObservation,
 } from './openaev-mapping-utils';
+import { TLS_PQC_INJECTOR_TYPE } from './openaev-tls-pqc';
 
 describe('resolveOpenaevCategory', () => {
   const ep = (overrides: Partial<AssetInventoryRow> = {}): AssetInventoryRow => ({
@@ -854,5 +858,92 @@ describe('agentIdentityOf', () => {
 
   it('reports nothing for an agentless endpoint', () => {
     expect(agentIdentityOf([], [])).toEqual({ reference: null, executorType: null });
+  });
+});
+
+describe('buildWeaknessEvidenceRows', () => {
+  const weakness = (overrides: Partial<VulnerabilityObservation> = {}): VulnerabilityObservation => ({
+    id: 'vobs-w1',
+    updated_at: '2026-12-11T10:00:00Z',
+    asset_id: 'asset-1',
+    last_finding_id: 'finding-w1',
+    last_scenario_id: 'scenario-1',
+    last_simulation_id: 'sim-1',
+    last_simulation_name: 'Winter Drill',
+    finding_type: 'Weakness',
+    finding_value: 'SMB signing not required',
+    last_verified_at: '2026-12-11T09:30:00Z',
+    injector_type: 'openaev_nmap',
+    ...overrides,
+  });
+  const baseParams = { assetIdMap: new Map([['asset-1', 'sa-1']]), connectorId: 'connector-1' };
+
+  it('maps a weakness of any injector to an openaev-weakness misconfiguration on its asset, never a CVE', () => {
+    expect(buildWeaknessEvidenceRows({ ...baseParams, observations: [weakness()] })).toEqual([{
+      id: expect.any(String),
+      supportingAssetId: 'sa-1',
+      cveId: null,
+      mitreTechniqueId: null,
+      expectationType: null,
+      misconfigurationCheck: 'openaev-weakness',
+      misconfigurationKind: 'openaev_weakness',
+      misconfigurationPort: null,
+      misconfigurationDetail: 'SMB signing not required',
+      isExposed: true,
+      securityPlatformType: null,
+      evaluatedAt: new Date('2026-12-11T09:30:00Z'),
+      sourceScenarioId: null,
+      sourceScenarioName: null,
+      sourceSimulationId: 'sim-1',
+      sourceInjectId: null,
+      connectorId: 'connector-1',
+      sourceFindingId: 'asset-1:weakness:SMB signing not required',
+      externalReference: 'finding-w1',
+      scope: 'asset-1',
+      reason: 'Reported by the OpenAEV injector openaev_nmap in simulation Winter Drill',
+    }]);
+  });
+
+  it('reads the finding type in any case', () => {
+    expect(buildWeaknessEvidenceRows({ ...baseParams, observations: [weakness({ finding_type: 'WEAKNESS' })] })).toHaveLength(1);
+  });
+
+  it('skips a tls-pqc weakness, which the tls-pqc phase reads per inject', () => {
+    expect(buildWeaknessEvidenceRows({ ...baseParams, observations: [weakness({ injector_type: TLS_PQC_INJECTOR_TYPE })] })).toEqual([]);
+  });
+
+  it('writes nothing for a CVE, an empty value or an unknown asset', () => {
+    const observations = [
+      weakness({ finding_type: 'CVE', finding_value: 'CVE-2024-1234' }),
+      weakness({ finding_value: '   ' }),
+      weakness({ asset_id: 'asset-unknown' }),
+    ];
+    expect(buildWeaknessEvidenceRows({ ...baseParams, observations })).toEqual([]);
+  });
+
+  it('reads an OpenAEV without injector_type, naming no injector', () => {
+    const { injector_type: _omitted, ...withoutInjector } = weakness();
+    const rows = buildWeaknessEvidenceRows({ ...baseParams, observations: [withoutInjector] });
+    expect(rows.map((row) => row.reason)).toEqual(['Reported by OpenAEV in simulation Winter Drill']);
+  });
+
+  it('keeps one row per weakness on an asset, and two weaknesses apart', () => {
+    const rows = buildWeaknessEvidenceRows({
+      ...baseParams,
+      observations: [weakness(), weakness({ id: 'vobs-w2' }), weakness({ id: 'vobs-w3', finding_value: 'Telnet open' })],
+    });
+    expect(rows.map((row) => row.misconfigurationDetail)).toEqual(['SMB signing not required', 'Telnet open']);
+  });
+});
+
+describe('weaknessOfObservation', () => {
+  const base: VulnerabilityObservation = {
+    id: 'v', updated_at: '', asset_id: 'a', last_finding_id: 'f', last_scenario_id: null, last_simulation_id: null,
+    last_simulation_name: null, finding_type: 'weakness', finding_value: 'x', last_verified_at: '2026-12-11T00:00:00Z',
+  };
+
+  it('trims the value and cuts it to the kept length', () => {
+    expect(weaknessOfObservation({ ...base, finding_value: ` ${'w'.repeat(WEAKNESS_DETAIL_MAX_LENGTH + 20)} ` }))
+      .toBe('w'.repeat(WEAKNESS_DETAIL_MAX_LENGTH));
   });
 });

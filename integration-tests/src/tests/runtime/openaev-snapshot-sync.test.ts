@@ -103,11 +103,11 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
     simulationId: string | null,
   }
 
-  /** Every evidence of an asset, by `attackLabel` for a technique or by CVE identifier. */
+  /** Every evidence of an asset, by `attackLabel` for a technique, by CVE identifier, or `weakness:<value>` for an OpenAEV weakness. */
   const evidenceOf = async (sourceAssetId: string): Promise<Map<string, EvidenceView>> => {
     const rows = await evidenceRowsOfAsset(await supportingAssetIdOf(sourceAssetId));
     return new Map(rows.map((row) => [
-      row.cveId ?? attackLabel(
+      row.cveId ?? (row.misconfigurationCheck === 'openaev-weakness' ? `weakness:${row.misconfigurationDetail}` : null) ?? attackLabel(
         row.mitreTechniqueExternalId ?? '',
         row.securityPlatformType ?? '',
         row.sourceScenarioId ?? '',
@@ -533,6 +533,26 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       expect(await stateOf('ep-1', 'CVE-2024-1111')).toEqual({ state: 'dismissed', reason: RETIRED });
       expect(await stateOf('ep-1', 'CVE-2024-2222')).toEqual({ state: 'dismissed', reason: RETIRED });
       expect(await stateOf('ep-2', 'CVE-2024-9999')).toMatchObject({ state: 'applicable' });
+    });
+  });
+
+  describe('weakness evidence (opencrq #580)', () => {
+    it('should write a weakness of any injector but tls-pqc on its asset, beside its CVEs, and retire it with them', async () => {
+      main.putVulnerability({ assetId: 'ep-1', cve: 'CVE-2024-1111', verifiedAt: daysAgo(2) });
+      main.putVulnerability({ assetId: 'ep-1', cve: 'SMB signing not required', weaknessOf: 'openaev_nmap', verifiedAt: daysAgo(2) });
+      main.putVulnerability({ assetId: 'ep-1', cve: 'No hybrid key exchange', weaknessOf: 'openaev_tls_pqc', verifiedAt: daysAgo(2) });
+      await runSync();
+
+      const evidence = await evidenceOf('ep-1');
+      expect(evidence.get('weakness:SMB signing not required')).toMatchObject({ state: 'applicable' });
+      expect(evidence.has('weakness:No hybrid key exchange')).toBe(false);
+      expect(evidence.get('CVE-2024-1111')).toMatchObject({ state: 'applicable' });
+
+      main.putVulnerability({ assetId: 'ep-1', cve: 'CVE-2024-3333', verifiedAt: new Date() });
+      await runSync();
+
+      expect(await stateOf('ep-1', 'weakness:SMB signing not required')).toEqual({ state: 'dismissed', reason: RETIRED });
+      expect(await stateOf('ep-1', 'CVE-2024-3333')).toMatchObject({ state: 'applicable' });
     });
   });
 
