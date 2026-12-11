@@ -1,25 +1,30 @@
-import { Chip, Text } from '@filigran/design-system';
+import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactElement } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { MisconfigurationTarget } from '../misconfiguration-reading-utils';
+import { ControlIdPill, CutText, TooltipHintProvider } from '../../../components/shared';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
 import { stateDurationLabel } from '../../finding-score';
+import { ProtectingControlDrawer } from '../../supporting-assets/components/protecting-control-drawer';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
+import { targetDrawerControlId } from '../finding-controls-utils';
 import { testLinkOf, testLinksOf } from '../misconfiguration-reading-utils';
 import { MISCONFIGURATION_FLAW_KIND, unrecognisedLinesText } from '../misconfiguration-vocabulary';
-import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, DossierCardGrid, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
-import { DossierCard } from './dossier-card';
+import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
 import { DossierField } from './dossier-field';
 import { FindingActivityCard } from './finding-activity-card';
 import { FindingDescriptionCard } from './finding-description-card';
 import { FindingInstanceCard } from './finding-instance-card';
+import { useAssetControlDrawer } from './use-asset-control-drawer';
 
 export const capabilityChipLabel = (capability: { externalId: string, name: string }): string => `${capability.externalId} ${capability.name}`;
 
@@ -64,54 +69,95 @@ const MeasurementRulesLink: FunctionComponent<{ tenantId: string }> = ({ tenantI
   </Link>
 );
 
+type TargetRow = MisconfigurationTarget & { id: string };
+
+const targetColumns = (supportingAssetId: string, dismissed: boolean): Array<ColumnDefWithOptionsHeader<TargetRow, unknown>> => [
+  {
+    id: 'externalId',
+    header: t`ID`,
+    size: 110,
+    cell: ({ row }): ReactElement => <ControlIdPill externalId={row.original.capability.externalId} />,
+  },
+  {
+    id: 'name',
+    header: t`Control or layer`,
+    size: 280,
+    cell: ({ row }): ReactElement => <CutText value={row.original.capability.name} className="font-medium" />,
+  },
+  {
+    id: 'layerOf',
+    header: t`Layer of`,
+    size: 120,
+    cell: ({ row }): ReactElement => (row.original.control === null ? <EmptyValue /> : <ControlIdPill externalId={row.original.control.externalId} />),
+  },
+  {
+    id: 'rule',
+    header: t`Measurement rule`,
+    size: 320,
+    cell: ({ row }): ReactElement => <CutText value={row.original.ruleName} />,
+  },
+  {
+    id: 'effect',
+    header: t`On this asset`,
+    size: 240,
+    cell: ({ row }): ReactElement => <EffectChip supportingAssetId={supportingAssetId} target={row.original} dismissed={dismissed} />,
+  },
+];
+
+const MisconfigurationTargetsTable: FunctionComponent<{
+  tenantId: string,
+  supportingAssetId: string,
+  dismissed: boolean,
+  targets: Array<MisconfigurationTarget> | undefined,
+}> = ({ tenantId, supportingAssetId, dismissed, targets }) => {
+  const { listedIds, open, drawer } = useAssetControlDrawer(supportingAssetId);
+  const rows = (targets ?? []).map((target) => ({ ...target, id: `${target.capability.id}:${target.ruleName}` }));
+  return (
+    <TooltipHintProvider>
+      <Paper elevation={1} className="flex flex-col gap-4 p-6">
+        <DataPageLayout
+          data={rows}
+          columns={targetColumns(supportingAssetId, dismissed)}
+          storageKey="finding-misconfiguration-targets"
+          isLoading={targets === undefined}
+          enableSorting={false}
+          hidePagination
+          fixedColumnWidths
+          onClickRow={({ original }) => {
+            const controlId = targetDrawerControlId(original, listedIds);
+            if (controlId !== null) {
+              open(controlId);
+            }
+          }}
+        />
+        {targets?.length === 0 && (
+          <Text variant="content-compact" className="text-default-secondary">
+            <Trans>Nothing: no measurement rule counts this check against a control, so it changes no risk figure.</Trans>
+          </Text>
+        )}
+        <DossierCardFooter><MeasurementRulesLink tenantId={tenantId} /></DossierCardFooter>
+      </Paper>
+      <ProtectingControlDrawer {...drawer} tenantId={tenantId} />
+    </TooltipHintProvider>
+  );
+};
+
 export const MisconfigurationControlsCard: FunctionComponent<{ evidenceId: string, tenantId: string, check: MisconfigurationCheck, kind: MisconfigurationKind }> = ({
   evidenceId, tenantId, check, kind,
 }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
-  const label = t`What it counts against`;
-  if (!finding || targets === undefined) {
-    return <DossierCard label={label}>{null}</DossierCard>;
-  }
-  const [target, ...others] = targets;
-  if (target === undefined) {
-    return (
-      <DossierCard label={label}>
-        <Text variant="content-compact" className="text-default-secondary">
-          <Trans>Nothing: no measurement rule counts this check against a control, so it changes no risk figure.</Trans>
-        </Text>
-        <DossierCardFooter><MeasurementRulesLink tenantId={tenantId} /></DossierCardFooter>
-      </DossierCard>
-    );
+  if (!finding) {
+    return null;
   }
   return (
-    <DossierCard label={label}>
-      <DossierCardGrid>
-        <DossierField label={t`Control`}>
-          <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: (target.control ?? target.capability).id }} className={dossierLinkClassName}>
-            {capabilityChipLabel(target.control ?? target.capability)}
-          </Link>
-        </DossierField>
-        {target.control !== null && (
-          <DossierField label={t`Layer`}>
-            <Link to="/$tenantId/{-$organizationId}/controls/$controlId" params={{ tenantId, controlId: target.capability.id }} className={dossierLinkClassName}>
-              {capabilityChipLabel(target.capability)}
-            </Link>
-          </DossierField>
-        )}
-        <DossierField label={t`Measurement rule`}><Chip label={target.ruleName} /></DossierField>
-        <DossierField label={t`On this asset`}>
-          <EffectChip supportingAssetId={finding.supportingAssetId} target={target} dismissed={finding.currentState === 'dismissed'} />
-        </DossierField>
-        {others.length > 0 && (
-          <DossierField label={t`Also counts against`} className="col-span-2">
-            {others.map((other) => <Chip key={other.capability.id} label={capabilityChipLabel(other.capability)} />)}
-          </DossierField>
-        )}
-      </DossierCardGrid>
-      <DossierCardFooter><MeasurementRulesLink tenantId={tenantId} /></DossierCardFooter>
-    </DossierCard>
+    <MisconfigurationTargetsTable
+      tenantId={tenantId}
+      supportingAssetId={finding.supportingAssetId}
+      dismissed={finding.currentState === 'dismissed'}
+      targets={targets}
+    />
   );
 };
 
