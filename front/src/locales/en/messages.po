@@ -854,9 +854,6 @@ msgstr "{firstValue} and {secondValue}"
 msgid "{fixed, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 msgstr "{fixed, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 
-msgid "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
-msgstr "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
-
 msgid "{folded, plural, one {# other actor} other {# other actors}}"
 msgstr "{folded, plural, one {# other actor} other {# other actors}}"
 
@@ -4609,6 +4606,9 @@ msgstr "count"
 msgid "Count"
 msgstr "Count"
 
+msgid "Counted"
+msgstr "Counted"
+
 msgid "Counted at {declared}%, the coverage of {parentControl}"
 msgstr "Counted at {declared}%, the coverage of {parentControl}"
 
@@ -5663,8 +5663,8 @@ msgstr "Each world draws the year such a computer arrives from the survey cited 
 msgid "Earlier run"
 msgstr "Earlier run"
 
-msgid "Earns the score nothing here"
-msgstr "Earns the score nothing here"
+msgid "Earns nothing here"
+msgstr "Earns nothing here"
 
 msgid "Edit"
 msgstr "Edit"
@@ -6658,9 +6658,6 @@ msgstr "Fixing this CVE does not lower the simulated annual loss: in the run's w
 msgid "Fixing this third party's failing endpoints does not lower the simulated annual loss of this scenario."
 msgstr "Fixing this third party's failing endpoints does not lower the simulated annual loss of this scenario."
 
-msgid "Fleet"
-msgstr "Fleet"
-
 msgid "Fleet detected"
 msgstr "Fleet detected"
 
@@ -7317,6 +7314,9 @@ msgstr "In progress works ({count})"
 msgid "In scope"
 msgstr "In scope"
 
+msgid "In the score"
+msgstr "In the score"
+
 msgid "In-scope controls"
 msgstr "In-scope controls"
 
@@ -7806,6 +7806,9 @@ msgstr "Layer"
 
 msgid "Layer level updated successfully."
 msgstr "Layer level updated successfully."
+
+msgid "Layer of"
+msgstr "Layer of"
 
 msgid "Layer of {controlName}"
 msgstr "Layer of {controlName}"
@@ -13465,9 +13468,6 @@ msgstr "Stale"
 msgid "Standard"
 msgstr "Standard"
 
-msgid "Stands on"
-msgstr "Stands on"
-
 msgid "Start"
 msgstr "Start"
 
@@ -13681,6 +13681,9 @@ msgstr "Strong"
 
 msgid "Strong match with your outcomes"
 msgstr "Strong match with your outcomes"
+
+msgid "Struck down by a test"
+msgstr "Struck down by a test"
 
 msgid "Sub-technique"
 msgstr "Sub-technique"

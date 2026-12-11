@@ -854,9 +854,6 @@ msgstr "{firstValue} et {secondValue}"
 msgid "{fixed, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 msgstr "{fixed, plural, one {Corriger l’actif en échec} other {Corriger tous les actifs en échec (#)}}"
 
-msgid "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
-msgstr "{fleetAssetCount, plural, one {sur # actif} other {sur # actifs}}"
-
 msgid "{folded, plural, one {# other actor} other {# other actors}}"
 msgstr "{folded, plural, one {# autre acteur} other {# autres acteurs}}"
 
@@ -4609,6 +4606,9 @@ msgstr "le nombre"
 msgid "Count"
 msgstr "Nombre"
 
+msgid "Counted"
+msgstr "Compté"
+
 msgid "Counted at {declared}%, the coverage of {parentControl}"
 msgstr "Comptée à {declared} %, la couverture de {parentControl}"
 
@@ -5663,8 +5663,8 @@ msgstr "Chaque monde tire l'année d'arrivée d'un tel ordinateur de l'enquête 
 msgid "Earlier run"
 msgstr "Simulation d'avant"
 
-msgid "Earns the score nothing here"
-msgstr "Ne rapporte rien au score ici"
+msgid "Earns nothing here"
+msgstr "Ne rapporte rien ici"
 
 msgid "Edit"
 msgstr "Modifier"
@@ -6658,9 +6658,6 @@ msgstr "Corriger cette CVE ne réduit pas la perte annuelle simulée : dans les 
 msgid "Fixing this third party's failing endpoints does not lower the simulated annual loss of this scenario."
 msgstr "Corriger les points d'accès en échec de ce tiers ne réduit pas la perte annuelle simulée de ce scénario."
 
-msgid "Fleet"
-msgstr "Parc"
-
 msgid "Fleet detected"
 msgstr "Détecté (parc)"
 
@@ -7317,6 +7314,9 @@ msgstr "Travaux en cours ({count})"
 msgid "In scope"
 msgstr "Dans le périmètre"
 
+msgid "In the score"
+msgstr "Dans le score"
+
 msgid "In-scope controls"
 msgstr "Contrôles dans le périmètre"
 
@@ -7806,6 +7806,9 @@ msgstr "Couche"
 
 msgid "Layer level updated successfully."
 msgstr "Niveau de la couche mis à jour."
+
+msgid "Layer of"
+msgstr "Couche de"
 
 msgid "Layer of {controlName}"
 msgstr "Couche de {controlName}"
@@ -13465,9 +13468,6 @@ msgstr "Obsolète"
 msgid "Standard"
 msgstr "Standard"
 
-msgid "Stands on"
-msgstr "Se dresse contre"
-
 msgid "Start"
 msgstr "Commencer"
 
@@ -13681,6 +13681,9 @@ msgstr "Forte"
 
 msgid "Strong match with your outcomes"
 msgstr "Forte correspondance avec vos issues"
+
+msgid "Struck down by a test"
+msgstr "Invalidé par un test"
 
 msgid "Sub-technique"
 msgstr "Sous-technique"

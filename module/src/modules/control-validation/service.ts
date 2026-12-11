@@ -69,10 +69,12 @@ import { planTechniqueTestBooking, TENANT_LEVEL } from './technique-test-booking
 import { coverageOfReadings, readTechniqueTests, readUncoveredTests } from './technique-test-readings';
 
 /** `inScope` false: a closed risk scope that does not map the asset, which then lists nothing. */
+/** `findingCount`: how many findings the control's counting results come from, on the asset. */
+export type AssetProtectingControl = Omit<ProtectingControl, 'findingIds'> & { findingCount: number };
+
 export interface AssetProtection {
   inScope: boolean,
-  /** `findingCount`: how many findings the control's counting results come from, on the asset. */
-  controls: Array<Omit<ProtectingControl, 'findingIds'> & { findingCount: number }>,
+  controls: Array<AssetProtectingControl>,
 }
 
 export interface ProvenPostureHistoryLine {
@@ -518,6 +520,7 @@ const readAssetProtection = async (
   { repo, deps, eventOrigin }: Pick<ServiceContext<Repo, Deps>, 'repo' | 'deps' | 'eventOrigin'>,
   supportingAssetId: string,
   organizationId: string | null | undefined,
+  requiredIds: ReadonlyArray<string> = [],
 ): Promise<{ inScope: boolean, controls: Array<ProtectingControl> }> => {
   requireTenantId(eventOrigin);
   const asset = await repo.findSupportingAsset(supportingAssetId);
@@ -563,6 +566,7 @@ const readAssetProtection = async (
     ...platformControls.map((pair) => pair.capabilityId),
     ...checks.map((check) => check.capabilityId),
     ...defects.map((defect) => defect.capabilityId),
+    ...requiredIds,
   ])];
   const fleetNarrowing: FleetNarrowing = {
     mitreTechniqueIds: readTechniqueIds,
@@ -594,6 +598,7 @@ const readAssetProtection = async (
       defects,
       evidenceSources: new Map([...Map.groupBy(evidenceSources, (row) => row.evidenceId)]
         .map(([evidenceId, found]) => [evidenceId, found.flatMap((row) => (row.source === null ? [] : [row.source]))])),
+      requiredIds: new Set(requiredIds),
     },
     { policy, now },
   );
@@ -1020,6 +1025,24 @@ export const controlValidationService = defineService(
   ): Promise<AssetProtection> => {
     const { inScope, controls } = await readAssetProtection(context, supportingAssetId, organizationId);
     return { inScope, controls: controls.map(({ findingIds, ...control }) => ({ ...control, findingCount: findingIds.length })) };
+  },
+
+  /**
+   * One control as the asset's Protected by tab reads it, whether or not the tab lists it: a control
+   * nothing speaks for on the asset reads untested. Null for a control the catalogue does not hold,
+   * or an asset outside the closed risk scope.
+   */
+  getAssetProtectingControl: async (
+    context,
+    params: { supportingAssetId: string, capabilityId: string, organizationId?: string | null },
+  ): Promise<AssetProtectingControl | null> => {
+    const { controls } = await readAssetProtection(context, params.supportingAssetId, params.organizationId, [params.capabilityId]);
+    const control = controls.find((candidate) => candidate.capabilityId === params.capabilityId);
+    if (control === undefined) {
+      return null;
+    }
+    const { findingIds, ...rest } = control;
+    return { ...rest, findingCount: findingIds.length };
   },
 
   /**

@@ -565,6 +565,11 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
     .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => withNotFoundOn(RiskScopeNotFoundError, () =>
       services.withOrigin(origin).controlValidation.getAssetProtectingControls(input.supportingAssetId, input.organizationId)))),
 
+  getProtectingControl: procedure
+    .input(z.object({ supportingAssetId: z.uuid(), capabilityId: z.uuid(), organizationId: z.uuid().nullish() }))
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => withNotFoundOn(RiskScopeNotFoundError, () =>
+      services.withOrigin(origin).controlValidation.getAssetProtectingControl(input)))),
+
   // bounded-by: ASSET_SUBCATEGORY_VALUES, plus one row per category for assets with no subcategory
   getAssetCountBySubcategory: procedure
     .input(estateInput)

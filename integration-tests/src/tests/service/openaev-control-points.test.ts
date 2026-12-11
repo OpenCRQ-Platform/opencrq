@@ -428,6 +428,7 @@ describe('OpenAEV control points', () => {
       });
 
       expect(await admin().controlPoints.getMisconfigurationTargets({ check: 'tls-pqc', kind: 'no_hybrid_key_exchange' })).toEqual([{
+        ruleId: expect.any(String),
         ruleName: expect.any(String),
         capability: { id: layerId, externalId: 'DIT-PQC', name: expect.any(String) },
         control: { id: traffic, externalId: 'DIT', name: 'Data in Transit Encryption' },

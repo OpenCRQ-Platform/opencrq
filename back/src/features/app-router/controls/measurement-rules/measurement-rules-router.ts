@@ -97,6 +97,7 @@ const SCENARIO_PREVIEW_SCHEMA = z.object({
 const CAPABILITY_REF_SCHEMA = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
 
 const MISCONFIGURATION_TARGET_SCHEMA = z.object({
+  ruleId: z.uuid(),
   ruleName: z.string(),
   capability: CAPABILITY_REF_SCHEMA,
   /** Set on a layer: the control it belongs to. */

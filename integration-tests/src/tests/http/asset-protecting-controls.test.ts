@@ -1,4 +1,4 @@
-import { assetEvidence, mitreTechniquesData } from '@app/module';
+import { assetEvidence, controlCapabilities, mitreTechniquesData } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
@@ -90,6 +90,65 @@ describe('Asset protecting controls (HTTP/tRPC)', () => {
     const res = await client.query('supportingAssets.getProtectingControls', { supportingAssetId });
 
     expect(res.json.error.data.code).toBe('BAD_REQUEST');
+  });
+
+  describe('one control on the asset', () => {
+    const readOne = async (capabilityId: string) =>
+      client.query('supportingAssets.getProtectingControl', { supportingAssetId, capabilityId }, { tenantId });
+
+    it('should read a listed control as the list reads it', async () => {
+      const list = await client.query('supportingAssets.getProtectingControls', { supportingAssetId }, { tenantId });
+      const [listed] = list.json.result.data.controls;
+
+      const res = await readOne(listed.capabilityId);
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toEqual(listed);
+    });
+
+    it('should read a control the list leaves out as untested', async () => {
+      const list = await client.query('supportingAssets.getProtectingControls', { supportingAssetId }, { tenantId });
+      const listedIds = new Set(list.json.result.data.controls.map((control: { capabilityId: string }) => control.capabilityId));
+      const catalogue = await db.select({ id: controlCapabilities.id, externalId: controlCapabilities.externalId }).from(controlCapabilities);
+      const unlisted = catalogue.find((capability) => !listedIds.has(capability.id));
+      if (unlisted === undefined) {
+        throw new Error('every control of the catalogue is listed');
+      }
+
+      const res = await readOne(unlisted.id);
+
+      expect(res.json.result.data).toEqual(expect.objectContaining({
+        capabilityId: unlisted.id,
+        externalId: unlisted.externalId,
+        result: 'untested',
+        testedHere: null,
+        results: [],
+        findingCount: 0,
+      }));
+    });
+
+    it('should read nothing for a control the catalogue does not hold', async () => {
+      const res = await readOne(uuidv7());
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toBeNull();
+    });
+
+    it('should surface NOT_FOUND for an asset the tenant does not hold', async () => {
+      const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).limit(1);
+
+      const res = await client.query('supportingAssets.getProtectingControl', { supportingAssetId: uuidv7(), capabilityId: capability.id }, { tenantId });
+
+      expect(res.json.error.data.code).toBe('NOT_FOUND');
+    });
+
+    it('should reject an unauthenticated read', async () => {
+      client.clearCookies();
+
+      const res = await readOne(uuidv7());
+
+      expect(res.json.error.data.code).toBe('UNAUTHORIZED');
+    });
   });
 
   describe('the findings list filtered on a control', () => {
