@@ -806,8 +806,11 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   }).onDelete('cascade'),
   index('asset_evidence_verdicts_evidence_recorded_idx')
     .on(table.assetEvidenceId, table.recordedAt.desc().nullsFirst()),
-  // A control point's runs are read by their simulation.
+  // A control point's runs are read by their simulation, and its simulations by their scenario.
   index('asset_evidence_verdicts_simulation_idx').on(table.tenantId, table.sourceSimulationId).where(sql`${table.sourceSimulationId} IS NOT NULL`),
+  index('asset_evidence_verdicts_scenario_idx').on(table.openaevScenarioId, table.sourceSimulationId).where(sql`${table.openaevScenarioId} IS NOT NULL`),
+  // A check's latest run, by when its test was made.
+  index('asset_evidence_verdicts_evidence_observed_idx').on(table.assetEvidenceId, table.observedAt.desc().nullsFirst(), table.recordedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 
 defineSecurityPolicies(assetEvidenceVerdicts, tenantIsolationPolicy);

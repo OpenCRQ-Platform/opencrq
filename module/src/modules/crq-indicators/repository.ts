@@ -1076,7 +1076,7 @@ export const crqIndicatorsRepository = defineRepository({
    * its exposure and its result read from its checks (`findAssetCheckVerdicts`).
    */
   findScenarioDataCarrierVerdicts: async (
-    { db, views }, riskScenarioId: string, measure: MeasuredReading,
+    { db, views }, riskScenarioId: string, measure: MeasuredReading, freshSince: Date | null = null,
   ): Promise<Array<CheckedAssetRow & { thirdPartyIds: Array<string>, exposure: SupportingAssetExposure }>> => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
@@ -1098,7 +1098,7 @@ export const crqIndicatorsRepository = defineRepository({
     }
     const carrierIds = carriers.map((row) => row.supportingAssetId);
     const [latest, endpoints] = await Promise.all([
-      findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, carrierIds)),
+      findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, carrierIds), freshSince),
       db
         .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, thirdPartyId: views.thirdPartyAssets.thirdPartyId })
         .from(views.thirdPartyAssets)
@@ -1200,12 +1200,12 @@ export const crqIndicatorsRepository = defineRepository({
    * latest result is the counted one. An asset no counting run tested has no row.
    */
   findLatestCheckVerdictsOfAssets: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading, freshSince: Date | null = null,
   ) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
-    const rows = await findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, [...supportingAssetIds]));
+    const rows = await findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
     return rows.map(({ controlPoint: _controlPoint, ...row }) => ({
       ...row,
       injectGone: false,
@@ -1214,11 +1214,11 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /** Each asset's result for every check of `checkName`, each at its latest run, the worst winning. An asset no run tested has no row. */
-  findAssetCheckResults: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName) => {
+  findAssetCheckResults: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName, freshSince: Date | null = null) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
-    return findAssetCheckVerdicts({ db, views }, { capabilityExternalId: null, checkName }, (assetId) => inUuids(assetId, [...supportingAssetIds]));
+    return findAssetCheckVerdicts({ db, views }, { capabilityExternalId: null, checkName }, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
   },
 
   /**
@@ -1226,12 +1226,12 @@ export const crqIndicatorsRepository = defineRepository({
    * control point for a one-off test. An asset no counting run tested has no row.
    */
   findCountedVerdictControlPoints: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading, freshSince: Date | null = null,
   ) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
-    const rows = await findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, [...supportingAssetIds]));
+    const rows = await findAssetCheckVerdicts({ db, views }, measure, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
     return rows.map((row) => ({
       supportingAssetId: row.supportingAssetId,
       controlPointId: row.controlPoint?.id ?? null,
@@ -1360,8 +1360,8 @@ export const crqIndicatorsRepository = defineRepository({
    * scenario is, none for a one-off test. `latest` and `counted` are the same rows, a run that did not
    * test an asset leaving its checks as they were.
    */
-  findCheckedAssetTests: async ({ db, views }, measure: MeasuredReading, estate: ResolvedEstate) => {
-    const rows = (await findAssetCheckVerdicts({ db, views }, measure, (assetId) => estateFilter({ db, views }, estate, assetId)))
+  findCheckedAssetTests: async ({ db, views }, measure: MeasuredReading, estate: ResolvedEstate, freshSince: Date | null = null) => {
+    const rows = (await findAssetCheckVerdicts({ db, views }, measure, (assetId) => estateFilter({ db, views }, estate, assetId), freshSince))
       .map((row) => ({ ...row, injectGone: false }));
     return { latest: rows, counted: rows };
   },
@@ -1505,8 +1505,8 @@ export const crqIndicatorsRepository = defineRepository({
   countLatestCheckVerdicts: async (
     { db, views }, measure: MeasuredReading, freshSince?: Date,
   ): Promise<{ passed: number, failed: number, targeted: number }> => {
-    // bounded-by: the tenant view, one row per check of the assets the check tested
-    const rows = await findAssetCheckVerdicts({ db, views }, measure, () => undefined);
+    // bounded-by: the tenant view, one row per check of the tenant, each with its latest run
+    const rows = await findAssetCheckVerdicts({ db, views }, measure, () => undefined, freshSince ?? null);
     const fresh = rows.filter((row) => freshSince === undefined || row.checkedAt >= freshSince);
     return {
       passed: fresh.filter((row) => row.verdict === 'passed').length,

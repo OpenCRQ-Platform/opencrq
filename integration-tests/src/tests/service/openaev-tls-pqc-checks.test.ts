@@ -269,6 +269,51 @@ describe('OpenAEV tls-pqc checks', () => {
     expect(await layerVerdict(portalId)).toBe('passed');
   });
 
+  it('retires a migrated key exchange pass with no port at the first run testing a port of its asset, no old pass staying beside the ports', async () => {
+    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
+      id: uuidv7(),
+      supportingAssetId: portalId,
+      cveId: null,
+      mitreTechniqueId: null,
+      expectationType: null,
+      misconfigurationCheck: 'tls-pqc',
+      misconfigurationKind: 'no_hybrid_key_exchange',
+      misconfigurationPort: null,
+      isExposed: false,
+      evaluatedAt: hoursAgo(48),
+      sourceInjectId: 'inject-migrated',
+      sourceSimulationId: null,
+      openaevScenarioId: null,
+      connectorId,
+      sourceFindingId: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:',
+      scope: 'tls-pqc:oaev-portal',
+      reason: null,
+    }]);
+
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_HYBRID)], undefined, [endpoint('oaev-portal', 443, { hybrid_pqc: false })])]));
+
+    const [portless] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .where(and(eq(assetEvidence.supportingAssetId, portalId), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'), isNull(assetEvidence.misconfigurationPort)));
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(portless.id);
+    expect(detail?.history.at(-1)).toMatchObject({ state: 'dismissed', origin: 'no_longer_reported' });
+    expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 applicable', 'no_hybrid_key_exchange: dismissed']);
+    expect(await layerVerdict(portalId)).toBe('failed');
+  });
+
+  it('leaves a check its runs no longer reach out of the asset\'s result once its last run is past the validity of a test result', async () => {
+    await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 7 });
+    await sync(fakeOpenaev([check('inject-1', hoursAgo(24 * 20), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], MAIL_NO_HYBRID)], undefined, [
+      endpoint('oaev-portal', 443),
+      endpoint('oaev-portal', 993, { hybrid_pqc: false }),
+    ])]));
+    expect(await layerVerdict(portalId)).toBe('expired');
+
+    await sync(fakeOpenaev([check('inject-2', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
+
+    expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange:993 applicable']);
+    expect(await layerVerdict(portalId)).toBe('passed');
+  });
+
   it('writes the defects alone on an OpenAEV that exposes no structured output, passing nothing', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_HYBRID), finding(['oaev-portal'], NOT_CHECKED)])]));
 

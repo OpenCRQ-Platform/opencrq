@@ -2,6 +2,8 @@ ALTER TABLE "asset_evidence_verdicts" ADD COLUMN "source_simulation_id" text;-->
 ALTER TABLE "asset_evidence_verdicts" ADD COLUMN "source_inject_id" text;--> statement-breakpoint
 ALTER TABLE "asset_evidence_verdicts" ADD COLUMN "openaev_scenario_id" text;--> statement-breakpoint
 CREATE INDEX "asset_evidence_verdicts_simulation_idx" ON "asset_evidence_verdicts" USING btree ("tenant_id","source_simulation_id") WHERE "asset_evidence_verdicts"."source_simulation_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "asset_evidence_verdicts_scenario_idx" ON "asset_evidence_verdicts" USING btree ("openaev_scenario_id","source_simulation_id") WHERE "asset_evidence_verdicts"."openaev_scenario_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "asset_evidence_verdicts_evidence_observed_idx" ON "asset_evidence_verdicts" USING btree ("asset_evidence_id","observed_at" DESC NULLS FIRST,"recorded_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);--> statement-breakpoint
 -- The certificate kinds count against data in transit encryption by default, on every tenant.
 UPDATE "measurement_rules" AS r
 SET "capability_id" = dit."id", "updated_at" = now()

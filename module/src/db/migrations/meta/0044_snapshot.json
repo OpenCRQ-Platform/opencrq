@@ -1,5 +1,5 @@
 {
-  "id": "df29d0bd-559f-4e48-a76d-6cbad21296be",
+  "id": "64151a38-d2b1-4f1d-94ef-6fe99d39e43e",
   "prevId": "a3b0e43f-ca39-4ea2-99d0-f37066623199",
   "version": "7",
   "dialect": "postgresql",
@@ -7343,6 +7343,61 @@
           ],
           "isUnique": false,
           "where": "\"asset_evidence_verdicts\".\"source_simulation_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_verdicts_scenario_idx": {
+          "name": "asset_evidence_verdicts_scenario_idx",
+          "columns": [
+            {
+              "expression": "openaev_scenario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_simulation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"asset_evidence_verdicts\".\"openaev_scenario_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_verdicts_evidence_observed_idx": {
+          "name": "asset_evidence_verdicts_evidence_observed_idx",
+          "columns": [
+            {
+              "expression": "asset_evidence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "observed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "recorded_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
