@@ -898,11 +898,11 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     }),
 
   getFindingsPanelCounts: procedure
-    .input(estateInput)
+    .input(estateInput.extend({ type: z.enum(FINDING_TYPE_VALUES).nullable().default(null) }))
     .output(FindingsPanelCountsSchema)
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
-      return svc.findingScore.getFindingsPanelCounts(await resolveMappedOrganizationId(svc, input.organizationId));
+      return svc.findingScore.getFindingsPanelCounts(await resolveMappedOrganizationId(svc, input.organizationId), input.type);
     }),
 
   getUniqueFindingsPanelCounts: procedure

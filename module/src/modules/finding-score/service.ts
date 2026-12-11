@@ -2185,10 +2185,15 @@ export const findingScoreService = defineService(
     return repo.findTopVulnerabilities({ mappedToOrganizationId, limit });
   },
 
-  getFindingsPanelCounts: async ({ repo, eventOrigin }, mappedToOrganizationId: string | null = null): Promise<FindingsPanelCounts> => {
+  /** `type` narrows the applicable findings figure and its technique share, as the list's Type filter does. */
+  getFindingsPanelCounts: async (
+    { repo, eventOrigin },
+    mappedToOrganizationId: string | null = null,
+    type: FindingType | null = null,
+  ): Promise<FindingsPanelCounts> => {
     requireTenantId(eventOrigin);
     const { windowStart } = resolveFindingTrendWindow(new Date());
-    const counts = await repo.findFindingsPanelCounts(windowStart, mappedToOrganizationId);
+    const counts = await repo.findFindingsPanelCounts(windowStart, mappedToOrganizationId, type);
     return { ...counts, windowStart };
   },
 

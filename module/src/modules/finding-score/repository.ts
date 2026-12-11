@@ -2550,24 +2550,31 @@ export const findingScoreRepository = defineRepository({
     return { current, atWindowStart: atStart, journalStartsAt: journal?.startsAt ?? null };
   },
 
-  findFindingsPanelCounts: async ({ db, views }, windowStart: Date, mappedToOrganizationId: string | null = null) => {
+  findFindingsPanelCounts: async (
+    { db, views },
+    windowStart: Date,
+    mappedToOrganizationId: string | null = null,
+    type: FindingType | null = null,
+  ) => {
     const estate = estateOfMappedScope(mappedToOrganizationId);
     const onEstate = findingsOnEstate({ db, views }, mappedToOrganizationId);
     const [estateAssets] = await db
       .select({ value: count() })
       .from(views.supportingAssets)
       .where(estateFilter({ db, views }, estate, views.supportingAssets.id));
-    // The volumes count the findings with a risk of their own, CVE and technique findings: misconfigurations are not among them.
+    // `findings` is the Applicable count of the findings list under the same type; the other volumes leave misconfigurations out.
+    const listed = isListedFinding(views);
+    const ofType = findingsOfType(views, type);
     const [totals] = await db
       .select({
-        findings: count(),
-        techniqueFindings: sql<number>`count(*) filter (where ${isNotNull(views.assetEvidence.mitreTechniqueId)})`,
-        impactedAssets: countDistinct(views.assetEvidence.supportingAssetId),
-        newInWindow: sql<number>`count(*) filter (where ${gte(views.assetEvidence.createdAt, windowStart)})`,
+        findings: ofType === undefined ? count() : sql<number>`count(*) filter (where ${ofType})`,
+        techniqueFindings: sql<number>`count(*) filter (where ${and(isNotNull(views.assetEvidence.mitreTechniqueId), ofType)})`,
+        impactedAssets: sql<number>`count(distinct ${views.assetEvidence.supportingAssetId}) filter (where ${listed})`,
+        newInWindow: sql<number>`count(*) filter (where ${and(listed, gte(views.assetEvidence.createdAt, windowStart))})`,
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .where(and(isListedFinding(views), eq(views.assetEvidence.currentState, 'applicable'), onEstate));
+      .where(and(isOnFindingsList(views), eq(views.assetEvidence.currentState, 'applicable'), onEstate));
 
     const bands = await db
       .select({
@@ -2597,7 +2604,7 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * Present counts only: the known exploited flag and an asset's exposure keep no history. Open is
-   * an applicable finding as `findFindingsPanelCounts` counts it, so both count the same findings.
+   * an applicable CVE or technique finding: misconfigurations are not among them.
    */
   findOpenFindingFigures: async (
     { db, views },

@@ -1,10 +1,11 @@
-import { linkOptions, useParams } from '@tanstack/react-router';
+import { linkOptions, useParams, useSearch } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { RouteTab } from '../../../components/shared';
 import { RouteTabs } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
+import { findingsListSearchSchema } from '../findings-list-search';
 import { FindingsKpiPanel, UniqueFindingsKpiPanel } from './findings-kpi-panel';
 
 interface FindingsListShellProps {
@@ -15,6 +16,9 @@ interface FindingsListShellProps {
 export const FindingsListShell: FunctionComponent<FindingsListShellProps> = ({ view, children }) => {
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
+  const { type: searchedType } = useSearch({ strict: false });
+  const typeFilter = view === 'all' ? findingsListSearchSchema.shape.type.parse(searchedType) : 'all';
+  const type = typeFilter === 'all' ? null : typeFilter;
   const { data: scope } = useQuery(trpc.organizations.getOrganization.queryOptions(
     { id: organizationId ?? '' },
     { enabled: organizationId !== undefined },
@@ -25,6 +29,7 @@ export const FindingsListShell: FunctionComponent<FindingsListShellProps> = ({ v
   const isClosedScope = scope?.estateMode === 'closed';
   const { data: counts, isLoading: isLoadingCounts } = useQuery(trpc.findingScore.getFindingsPanelCounts.queryOptions({
     organizationId: organizationId ?? null,
+    type,
   }));
   const { data: baselines, isLoading: isLoadingBaselines } = useQuery(trpc.findingScore.getFindingBaselines.queryOptions(
     undefined,
@@ -61,7 +66,7 @@ export const FindingsListShell: FunctionComponent<FindingsListShellProps> = ({ v
             isLoading={isLoading || isLoadingUniqueCounts}
           />
         )
-        : <FindingsKpiPanel counts={counts} baselines={isClosedScope ? null : baselines} isLoading={isLoading} />}
+        : <FindingsKpiPanel counts={counts} baselines={isClosedScope ? null : baselines} isLoading={isLoading} narrowedByType={type !== null} />}
       <RouteTabs tabs={tabs} />
       {children}
     </div>

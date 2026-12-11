@@ -98,12 +98,14 @@ interface FindingsKpiPanelProps {
    */
   baselines: FindingBaselines | null | undefined,
   isLoading: boolean,
+  /** The applicable findings figure follows the list's Type filter, which the baselines cannot: it then shows no trend. */
+  narrowedByType?: boolean,
 }
 
 /**
  * The five-second state of play, above a findings list this panel never touches.
  */
-export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ counts, baselines, isLoading }) => {
+export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ counts, baselines, isLoading, narrowedByType = false }) => {
   if (isLoading || counts === undefined || baselines === undefined) {
     return <PanelSkeleton />;
   }
@@ -113,7 +115,7 @@ export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ cou
   const byBand = toBandCounts(counts.bands);
   const estateAssets = formatNumber(counts.estateAssetCount, locale);
 
-  const findingsDelta = baselines === null ? null : counts.findings - baselines.findingsStockBefore;
+  const findingsDelta = baselines === null || narrowedByType ? null : counts.findings - baselines.findingsStockBefore;
   const newDelta = baselines === null ? null : counts.newInWindow - baselines.newInPreviousWindow;
   const previousFindings = baselines === null ? '' : formatNumber(baselines.findingsStockBefore, locale);
   const previousNew = baselines === null ? '' : formatNumber(baselines.newInPreviousWindow, locale);

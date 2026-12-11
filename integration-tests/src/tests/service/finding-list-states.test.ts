@@ -170,6 +170,29 @@ describe('The findings lists by list state', () => {
       expect(page.stateCounts).toEqual({ applicable: 1, passed: 0, resolved: 2, set_aside: 0 });
     });
 
+    it('should give the applicable findings tile the list\'s Applicable count under the same type, misconfigurations included', async () => {
+      const failedCheck = await checkFinding(8443);
+      await recordCauses(failedCheck, 'exposed');
+      const failedTechnique = uuidv7();
+      await db.insert(assetEvidence).values([{
+        id: failedTechnique, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection',
+      }]);
+      await recordCauses(failedTechnique, 'exposed');
+      const read = services.withOrigin(adminOrigin).findingScore;
+
+      for (const type of [null, 'misconfiguration', 'technique', 'vulnerability'] as const) {
+        const [tile, list] = await Promise.all([
+          read.getFindingsPanelCounts(null, type),
+          read.listScoredFindings({
+            page: 1, limit: 50, state: null, states: ['applicable'], source: null, type, mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
+          }),
+        ]);
+        expect({ type, tile: tile.findings }).toEqual({ type, tile: list.stateCounts.applicable });
+      }
+      expect((await read.getFindingsPanelCounts(null, 'misconfiguration')).findings).toBe(1);
+      expect((await read.getFindingsPanelCounts(null)).findings).toBe(2);
+    });
+
     it('should count each state within the type and the source on the findings page', async () => {
       const page = await services.withOrigin(adminOrigin).findingScore.listScoredFindings({
         page: 1, limit: 50, state: null, states: ['passed'], source: null, type: 'misconfiguration',
