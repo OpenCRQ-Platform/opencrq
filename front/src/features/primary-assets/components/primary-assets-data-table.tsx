@@ -1,6 +1,6 @@
-import type { SecurityNeedLevel } from '@app/module/client';
+import type { EffectiveSecurityNeeds } from '@app/module/client';
 import { SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Icon, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@filigran/design-system';
+import { Icon, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { OverallLevelFilter } from '../primary-asset-fields-utils';
 import { useNavigate } from '@tanstack/react-router';
@@ -18,7 +18,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDuration, securityNeedLabel } from '../primary-asset-fields-labels';
-import { businessFunctionSuggestions, filterByNativeFields, overallSecurityNeed, resolveBusinessFunctionFilter, securityNeedRank } from '../primary-asset-fields-utils';
+import { businessFunctionSuggestions, filterByNativeFields, overallEffectiveNeed, resolveBusinessFunctionFilter, securityNeedRank } from '../primary-asset-fields-utils';
 import { businessResourceName } from '../../business-value-categories';
 import { primaryAssetsListSearchSchema } from '../primary-assets-list-search';
 import { filterPrimaryAssets } from '../primary-assets-utils';
@@ -32,14 +32,11 @@ interface PrimaryAsset {
   description: string | null,
   reference: string | null,
   businessFunction: string | null,
-  availability: SecurityNeedLevel | null,
-  integrity: SecurityNeedLevel | null,
-  confidentiality: SecurityNeedLevel | null,
-  traceability: SecurityNeedLevel | null,
   rtoMinutes: number | null,
   sensitivityLifetimeYears: number | null,
   owner: { name: string | null } | null,
   businessValueCategories: Array<{ id: string, code: string, name: string }>,
+  effectiveNeeds: EffectiveSecurityNeeds,
 }
 
 /** A business function is free text, so the "every function" option needs a value no function takes. */
@@ -132,12 +129,20 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
     },
     {
       id: 'overallLevel',
-      accessorFn: (row) => securityNeedRank(overallSecurityNeed(row)),
+      accessorFn: (row) => securityNeedRank(overallEffectiveNeed(row.effectiveNeeds)?.level ?? null),
       header: t`Overall level`,
-      size: 130,
+      size: 170,
       cell: ({ row }): ReactElement => {
-        const level = overallSecurityNeed(row.original);
-        return level === null ? <EmptyValue /> : <SecurityNeedChip level={level} />;
+        const overall = overallEffectiveNeed(row.original.effectiveNeeds);
+        if (overall === null) {
+          return <EmptyValue />;
+        }
+        return (
+          <div className="flex items-center gap-2">
+            <SecurityNeedChip level={overall.level} />
+            {overall.defaulted && <Text as="span" variant="content-compact" className="text-default-secondary">{t`Default`}</Text>}
+          </div>
+        );
       },
     },
     {
