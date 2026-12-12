@@ -2,7 +2,6 @@ import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt,
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
-import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { EvidenceState, ExpectationType } from '../supporting-assets/constants';
 import type { CapabilityFunction } from '../controls/capability/constants';
 import type { EvidenceLineSortKey } from './constants';
@@ -10,7 +9,7 @@ import type { FleetCoverage, FleetTally } from './asset-protection';
 import type { FoldedValidationResults, ProvenVerdict } from './engine';
 import type { TimelineVerdict } from './proven-posture-history';
 import type { TechniqueTestCount, TechniqueTestGrain } from './technique-test-results';
-import { findAssetCheckRuns, findMisconfigurationRuleTargets } from '../control-points/check-runs';
+import { findCountedFindings, findMisconfigurationRuleTargets } from '../control-points/check-runs';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
@@ -753,9 +752,9 @@ export const controlValidationRepository = defineRepository({
 
   findMisconfigurationRuleTargets: async ({ db, views }) => findMisconfigurationRuleTargets({ db, views }),
 
-  /** The asset's checks of `checkName` a rule counts against the control or layer named, each with its latest run. */
-  findAssetCheckRuns: async ({ db, views }, supportingAssetId: string, measure: { capabilityExternalId: string, checkName: OpenaevCheckName }) =>
-    findAssetCheckRuns({ db, views }, measure, (assetId) => eq(assetId, supportingAssetId)),
+  /** The asset's counting findings a rule counts against the control or layer named, as its Findings tab lists them. */
+  findAssetCountedFindings: async ({ db, views }, supportingAssetId: string, capabilityExternalId: string) =>
+    findCountedFindings({ db, views }, capabilityExternalId, (assetId) => eq(assetId, supportingAssetId)),
 
   /**
    * The asset's applicable misconfigurations whose kind is no check of its test, so that no run ever

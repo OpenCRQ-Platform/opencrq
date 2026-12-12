@@ -1,6 +1,7 @@
 import type { EventOrigin, MisconfigurationKind, SupportToPrimaryLinkRole } from '@app/module';
 import {
   assetEvidence,
+  assetEvidenceHistory,
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   BusinessValueCategory_PersonalData,
@@ -8,7 +9,7 @@ import {
   deriveSeedId,
   thirdPartyAssets,
 } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
@@ -167,6 +168,18 @@ describe('the assets a control covers', () => {
         expect([asset.name, listed.stateCounts.applicable, listed.stateCounts.passed])
           .toEqual([asset.name, asset.findings?.applicableFindingCount, asset.findings?.passedFindingCount]);
       }
+    });
+
+    it('reads no failure from a finding a person set aside, as the control\'s Findings tab lists it', async () => {
+      const applicable = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+        .where(and(eq(assetEvidence.supportingAssetId, portal), eq(assetEvidence.currentState, 'applicable')));
+      await db.insert(assetEvidenceHistory).values(applicable.map(({ id }) => ({
+        id: uuidv7(), tenantId, assetEvidenceId: id, state: 'dismissed' as const, stateChangedAt: new Date(), origin: 'user' as const,
+        dismissalType: 'risk_accepted' as const, dismissalReasonCode: 'wont_fix' as const, reason: 'Accepted',
+      })));
+
+      const { assets } = await assetsOf();
+      expect(resultsOf(assets).find(([name]) => name === 'portal')).toEqual(['portal', 'untested', 0, 0]);
     });
 
     it('expires a result whose findings are older than the test result validity, listing none of them', async () => {

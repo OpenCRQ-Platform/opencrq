@@ -14,7 +14,7 @@ import type { MisconfigurationRuleTarget } from '../control-points/misconfigurat
 import type { DecidingFinding } from '../control-points/check-runs';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
-import { findAssetCheckRuns, findAssetCheckVerdicts, findAssetFindingVerdicts, findMisconfigurationRuleTargets } from '../control-points/check-runs';
+import { findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMisconfigurationRuleTargets } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -1206,7 +1206,7 @@ export const crqIndicatorsRepository = defineRepository({
     return rows.map((row) => ({ ...row, counted: { verdict: row.verdict, checkedAt: row.checkedAt } }));
   },
 
-  /** Each asset's result for every check of `checkName`, each at its latest run, the worst winning. An asset no run tested has no row. */
+  /** Each asset's result for every kind of `checkName`, read from its findings, with the run that reported the deciding one. */
   findAssetCheckResults: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>, checkName: OpenaevCheckName, freshSince: Date | null = null) => {
     if (supportingAssetIds.length === 0) {
       return [];
@@ -1300,21 +1300,9 @@ export const crqIndicatorsRepository = defineRepository({
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
 
-  /**
-   * The checks of the estate's assets a rule counts against the control or layer `measure` names,
-   * each with its latest run, as the asset's Protected by tab reads them.
-   */
-  findCountedCheckRuns: async (
-    { db, views },
-    measure: { capabilityExternalId: string, checkName: OpenaevCheckName },
-    estate: ResolvedEstate,
-    families: ReadonlyArray<AssetCategory>,
-  ) => (families.length === 0
-    ? []
-    : findAssetCheckRuns({ db, views }, measure, (assetId) => and(
-      estateFilter({ db, views }, estate, assetId),
-      inArray(assetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
-    ))),
+  /** The estate's counting findings a rule counts against the control or layer, as its Findings tab lists them. */
+  findEstateCountedFindings: async ({ db, views }, capabilityExternalId: string, estate: ResolvedEstate) =>
+    findCountedFindings({ db, views }, capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId)),
 
   /**
    * The estate's applicable misconfigurations of these kinds, each on the families listed, whose kind

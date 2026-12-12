@@ -1,4 +1,5 @@
 import { newError } from '@app/utils';
+import type { SQL } from 'drizzle-orm';
 import { and, arrayContains, asc, eq, gte, inArray, isNotNull, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import type { OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import type { RepositoryContext } from '../../registry';
@@ -16,25 +17,31 @@ import {
 
 /**
  * Whether a scan measurement counts for patch management: a vulnerability scanner reported it,
- * whatever scenario ran it, and no check wrote a verdict on its asset in the same run. A check such as
- * the post-quantum one registers as a vulnerability scanner too, and its VULNERABILITY expectation
- * says nothing of patching.
+ * whatever scenario ran it, and it is no check's expectation. A check such as the post-quantum one
+ * registers as a vulnerability scanner too, and its VULNERABILITY expectation says nothing of
+ * patching: the inject that raised it wrote the check's verdicts. A measurement that names no inject
+ * is told apart by its run and asset.
  */
 const countsForPatch = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   scans: RepositoryContext['views']['openaevScanMeasurements'],
-) => and(
-  arrayContains(scans.platformTypes, [VULNERABILITY_SCANNER_PLATFORM_TYPE]),
-  notExists(db
+) => {
+  const checkVerdicts = (match: SQL) => db
     .select({ one: sql`1` })
     .from(views.assetEvidenceVerdicts)
     .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceVerdicts.assetEvidenceId))
-    .where(and(
-      sql`${views.assetEvidenceVerdicts.sourceSimulationId} = ${scans.simulationId}`,
-      sql`${views.assetEvidence.supportingAssetId} = ${scans.supportingAssetId}`,
-      isNotNull(views.assetEvidence.misconfigurationCheck),
-    ))),
-);
+    .where(and(match, isNotNull(views.assetEvidence.misconfigurationCheck)));
+  return and(
+    arrayContains(scans.platformTypes, [VULNERABILITY_SCANNER_PLATFORM_TYPE]),
+    or(
+      and(isNotNull(scans.injectId), notExists(checkVerdicts(sql`${views.assetEvidenceVerdicts.sourceInjectId} = ${scans.injectId}`))),
+      and(isNull(scans.injectId), notExists(checkVerdicts(and(
+        sql`${views.assetEvidenceVerdicts.sourceSimulationId} = ${scans.simulationId}`,
+        sql`${views.assetEvidence.supportingAssetId} = ${scans.supportingAssetId}`,
+      )!))),
+    ),
+  );
+};
 
 export interface StreamKey {
   connectorId: string,
@@ -70,13 +77,15 @@ export interface ScanMeasurementInput {
   scenarioId: string,
   scenarioName: string | null,
   simulationId: string | null,
+  /** The inject that raised the expectation, null when OpenAEV no longer names it. */
+  injectId: string | null,
   observationId: string,
   platformTypes: Array<string>,
   result: ScanResult,
   evaluatedAt: Date,
 }
 
-/** The latest scan of an asset across the scenarios attached to patch management. */
+/** The latest scan of an asset that counts for patch management. */
 export interface LastScan {
   evaluatedAt: Date,
   result: ScanResult,
@@ -87,7 +96,7 @@ export interface LastScan {
 
 /**
  * The tenant's vulnerability scan coverage: the OpenAEV assets the connector knows (`known`), those
- * ever scanned by a scenario attached to patch management, those scanned since a given instant, and
+ * ever scanned in a way that counts for patch management (`countsForPatch`), those scanned since a given instant, and
  * among the latter those whose latest scan since then came back clean.
  */
 export interface ScanCoverageCounts {
@@ -444,16 +453,16 @@ export const openaevConnectorRepository = defineRepository({
     .then((rows) => rows.map((row) => row.sourceAssetId)),
 
   /**
-   * One row per (connector, asset, scenario); a delivery older than the stored scan leaves it alone,
-   * so a full walk replaying an old document never rolls the measurement back.
+   * One row per (connector, attack stream document); a delivery older than the stored scan leaves it
+   * alone, so a full walk replaying an old document never rolls the measurement back.
    */
   upsertScanMeasurementRows: async (
     { db }, tenantId: string, connectorId: string, rows: Array<ScanMeasurementInput>,
   ): Promise<void> => {
-    // A statement cannot touch the same conflict key twice: the newest scan of a pair wins.
+    // A statement cannot touch the same conflict key twice: the newest delivery of a document wins.
     const byKey = new Map<string, ScanMeasurementInput>();
     for (const row of rows) {
-      const key = `${row.supportingAssetId}\u0000${row.scenarioId}`;
+      const key = row.observationId;
       const kept = byKey.get(key);
       if (kept === undefined || kept.evaluatedAt.getTime() <= row.evaluatedAt.getTime()) {
         byKey.set(key, row);
@@ -463,11 +472,11 @@ export const openaevConnectorRepository = defineRepository({
       await db.insert(openaevScanMeasurements)
         .values(chunk.map((row) => ({ ...row, tenantId, connectorId, updatedAt: dbNow() })))
         .onConflictDoUpdate({
-          target: [openaevScanMeasurements.connectorId, openaevScanMeasurements.supportingAssetId, openaevScanMeasurements.scenarioId],
+          target: [openaevScanMeasurements.connectorId, openaevScanMeasurements.observationId],
           set: {
             scenarioName: sql`excluded.scenario_name`,
             simulationId: sql`excluded.simulation_id`,
-            observationId: sql`excluded.observation_id`,
+            injectId: sql`excluded.inject_id`,
             platformTypes: sql`excluded.platform_types`,
             result: sql`excluded.result`,
             evaluatedAt: sql`excluded.evaluated_at`,

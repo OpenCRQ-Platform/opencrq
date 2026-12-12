@@ -247,7 +247,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     ]);
   });
 
-  it('should leave the layer\'s measure where the engine read it before, once its findings come from another run', async () => {
+  it('should not price a harvest scenario differently whatever run its checks came from', async () => {
     const engine = services.withOrigin({ type: 'system' }).crqIndicators;
     const figures = async () => Promise.all(HNDL_SCENARIO_IDS.map(async (riskScenarioId) => {
       const run = await engine.runAttackRunEngine(riskScenarioId, tenantId, undefined, PRICE_RUN_PROFILE);

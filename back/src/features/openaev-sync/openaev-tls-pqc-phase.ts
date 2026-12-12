@@ -215,11 +215,10 @@ const enumeratedScopesOf = (run: TlsPqcInjectRun, openaevAssetId: string, knownS
 /**
  * Reads the finished `tls-pqc` checks of one OpenAEV tenant and writes, for each asset a run tested,
  * every check of every port it proves it tested, passed or failed, and the defects it reports
- * elsewhere, each row naming its run and the OpenAEV scenario that run came from. Every run newer
+ * elsewhere, each row naming its run. Every run newer
  * than what an asset holds writes its rows, so each is an occurrence of the checks; the latest then
  * closes what it no longer reports under the scopes it walked whole (`enumeratedScopesOf`): OpenAEV
- * keeps a finding once the server is fixed, so only the latest run tells what is still wrong. The
- * scenarios the finished simulations were launched from are recorded as control points first.
+ * keeps a finding once the server is fixed, so only the latest run tells what is still wrong.
  *
  * A run that reached an asset without testing it, and a port it did not reach, leave their checks as
  * they were. An asset OpenCRQ does not know, or a target with no asset, is skipped. A run older than

@@ -1,5 +1,5 @@
 {
-  "id": "189f65ed-666b-4d79-9179-1d31747274f6",
+  "id": "df5dafbf-fa9c-4c10-ae1f-9cd7aa4bd057",
   "prevId": "ab4314a1-09cb-445b-8b94-5c6639a533ce",
   "version": "7",
   "dialect": "postgresql",
@@ -7350,6 +7350,28 @@
           ],
           "isUnique": false,
           "where": "\"asset_evidence_verdicts\".\"source_simulation_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_verdicts_inject_idx": {
+          "name": "asset_evidence_verdicts_inject_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_inject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"asset_evidence_verdicts\".\"source_inject_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -18262,6 +18284,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "inject_id": {
+          "name": "inject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "observation_id": {
           "name": "observation_id",
           "type": "text",
@@ -18386,8 +18414,7 @@
           "name": "openaev_scan_measurements_pk",
           "columns": [
             "connector_id",
-            "supporting_asset_id",
-            "scenario_id"
+            "observation_id"
           ]
         }
       },

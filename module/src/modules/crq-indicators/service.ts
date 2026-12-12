@@ -1475,8 +1475,8 @@ interface EngineDeps {
 
 /**
  * Each asset's findings for the control and its layers, `controlAssetFindingsOf` reading the checks a
- * rule counts against each member and the applicable defects no run reports passed, on an asset of a
- * family that member protects: the engine applies it nowhere else.
+ * rule counts against each member as its Findings tab lists them and the applicable defects no run
+ * reports passed, on an asset of a family that member protects: the engine applies it nowhere else.
  */
 const readControlAssetFindings = async (
   repo: CrqRepo,
@@ -1486,13 +1486,10 @@ const readControlAssetFindings = async (
   freshSince: Date | null,
 ): Promise<Map<string, ControlAssetFindings>> => {
   const counted = rules.filter((rule) => memberExternalIds.includes(rule.capabilityExternalId));
-  const targets = [...new Map(counted.map((rule) => [`${rule.check}:${rule.capabilityExternalId}`, rule])).values()];
+  const targets = [...new Set(counted.map((rule) => rule.capabilityExternalId))];
   const [runsPerTarget, defects] = await Promise.all([
-    Promise.all(targets.map(async (rule) => (await repo.findCountedCheckRuns(
-      { capabilityExternalId: rule.capabilityExternalId, checkName: rule.check },
-      estate,
-      protectedFamilies(rule.capabilityExternalId),
-    )).filter((run) => isTlsPqcCheckKind(run.kind)))),
+    Promise.all(targets.map(async (capabilityExternalId) => (await repo.findEstateCountedFindings(capabilityExternalId, estate))
+      .filter((finding) => isTlsPqcCheckKind(finding.kind)))),
     repo.findCountedDefects(counted.map(({ check, kind, capabilityExternalId }) => ({ check, kind, families: protectedFamilies(capabilityExternalId) })), estate),
   ]);
   const listings = await repo.findFindingListings([...new Set([
@@ -1503,7 +1500,7 @@ const readControlAssetFindings = async (
   const assetIds = new Set([...runsPerTarget.flat().map((run) => run.supportingAssetId), ...defects.map((defect) => defect.supportingAssetId)]);
   const checksOf = (supportingAssetId: string) => runsPerTarget.map((runs) => runs
     .filter((run) => run.supportingAssetId === supportingAssetId)
-    .map(({ evidenceId, isExposed, observedAt }): CountedCheck => ({ evidenceId, isExposed, observedAt })));
+    .map(({ evidenceId, failed, observedAt }): CountedCheck => ({ evidenceId, isExposed: failed, observedAt })));
   return new Map([...assetIds].map((supportingAssetId) => [supportingAssetId, controlAssetFindingsOf(
     checksOf(supportingAssetId),
     defects.filter((defect) => defect.supportingAssetId === supportingAssetId).map((defect) => defect.evidenceId),

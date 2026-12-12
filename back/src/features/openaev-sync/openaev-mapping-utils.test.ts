@@ -128,6 +128,7 @@ describe('buildScanMeasurements (opencrq #332)', () => {
         scenarioId: 'scenario-nuclei',
         scenarioName: 'Weekly Nuclei scan',
         simulationId: 'sim-1',
+        injectId: 'inject-1',
         observationId: 'scan-1',
         platformTypes: ['VULNERABILITY_SCANNER'],
         result: 'clean',

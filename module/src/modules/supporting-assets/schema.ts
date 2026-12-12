@@ -815,8 +815,9 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   }).onDelete('cascade'),
   index('asset_evidence_verdicts_evidence_recorded_idx')
     .on(table.assetEvidenceId, table.recordedAt.desc().nullsFirst()),
-  // A vulnerability scan is told from a check's expectation by the run it came from.
+  // A vulnerability scan is told from a check's expectation by the inject, or the run, it came from.
   index('asset_evidence_verdicts_simulation_idx').on(table.tenantId, table.sourceSimulationId).where(sql`${table.sourceSimulationId} IS NOT NULL`),
+  index('asset_evidence_verdicts_inject_idx').on(table.tenantId, table.sourceInjectId).where(sql`${table.sourceInjectId} IS NOT NULL`),
   // A check's latest run, by when its test was made.
   index('asset_evidence_verdicts_evidence_observed_idx').on(table.assetEvidenceId, table.observedAt.desc().nullsFirst(), table.recordedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);

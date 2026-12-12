@@ -17,15 +17,36 @@ describe('OpenAEV scans measuring patch management', () => {
 
   const connector = () => services.withOrigin(connectorOrigin);
 
-  const scan = (supportingAssetId: string, scenarioId: string, result: 'clean' | 'findings', hoursAgo: number, platformTypes = ['VULNERABILITY_SCANNER']) => ({
+  interface ScanRun {
+    injectId?: string | null,
+    simulationId?: string | null,
+    platformTypes?: Array<string>,
+  }
+
+  const scan = (supportingAssetId: string, scenarioId: string, result: 'clean' | 'findings', hoursAgo: number, run: ScanRun = {}) => ({
     supportingAssetId,
     scenarioId,
     scenarioName: `Scenario ${scenarioId}`,
-    simulationId: `simulation-${scenarioId}`,
+    simulationId: run.simulationId === undefined ? `simulation-${scenarioId}` : run.simulationId,
+    injectId: run.injectId === undefined ? `inject-${uuidv7()}` : run.injectId,
     observationId: uuidv7(),
-    platformTypes,
+    platformTypes: run.platformTypes ?? ['VULNERABILITY_SCANNER'],
     result,
     evaluatedAt: new Date(Date.now() - hoursAgo * 3_600_000),
+  });
+
+  /** The post-quantum check's verdicts on the assets, as its sync writes them for the inject that raised them. */
+  const checkRun = (supportingAssetIds: Array<string>, injectId: string, simulationId: string | null) => recordCheckRuns(connector(), {
+    connectorId,
+    verdicts: supportingAssetIds.map((supportingAssetId) => ({
+      supportingAssetId,
+      openaevAssetId: `oaev-${supportingAssetId}`,
+      checkName: 'tls-pqc' as const,
+      injectId,
+      simulationId,
+      verdict: 'failed' as const,
+      checkedAt: new Date(Date.now() - 3_600_000),
+    })),
   });
 
   const coverage = () => services.withOrigin(adminOrigin).openaevConnector.getScanCoverage(new Date(Date.now() - 24 * 3_600_000));
@@ -60,31 +81,47 @@ describe('OpenAEV scans measuring patch management', () => {
     expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(mailId)).toMatchObject({ scenarioId: 'scenario-adhoc', result: 'findings' });
   });
 
-  it('should never count the vulnerability expectation of a check, raised in a run that checked the asset', async () => {
+  it('should count a scanner\'s scan and never the post-quantum check\'s expectation, on the same host in the same simulation', async () => {
     await connector().openaevConnector.upsertScanMeasurements({
       connectorId,
-      measurements: [scan(portalId, 'scenario-nuclei', 'clean', 2), scan(portalId, 'scenario-pqc', 'findings', 1), scan(mailId, 'scenario-pqc', 'findings', 1)],
+      measurements: [
+        scan(portalId, 'scenario-both', 'clean', 2, { injectId: 'inject-nuclei', simulationId: 'simulation-both' }),
+        scan(portalId, 'scenario-both', 'findings', 1, { injectId: 'inject-pqc', simulationId: 'simulation-both' }),
+        scan(mailId, 'scenario-both', 'findings', 1, { injectId: 'inject-pqc', simulationId: 'simulation-both' }),
+      ],
     });
-    await recordCheckRuns(connector(), {
-      connectorId,
-      verdicts: [portalId, mailId].map((supportingAssetId) => ({
-        supportingAssetId,
-        openaevAssetId: `oaev-${supportingAssetId}`,
-        checkName: 'tls-pqc' as const,
-        injectId: 'inject-pqc',
-        simulationId: 'simulation-scenario-pqc',
-        verdict: 'failed' as const,
-        checkedAt: new Date(Date.now() - 3_600_000),
-      })),
-    });
+    await checkRun([portalId, mailId], 'inject-pqc', 'simulation-both');
 
     expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 1 });
-    expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(portalId)).toMatchObject({ scenarioId: 'scenario-nuclei', result: 'clean' });
+    expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(portalId)).toMatchObject({ scenarioId: 'scenario-both', result: 'clean' });
     expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(mailId)).toBeNull();
   });
 
+  it('should never count the post-quantum check\'s expectation raised outside any simulation', async () => {
+    await connector().openaevConnector.upsertScanMeasurements({
+      connectorId,
+      measurements: [scan(portalId, 'scenario-atomic', 'findings', 1, { injectId: 'inject-pqc-atomic', simulationId: null })],
+    });
+    await checkRun([portalId], 'inject-pqc-atomic', null);
+
+    expect(await coverage()).toEqual({ known: 2, scanned: 0, recent: 0, recentClean: 0 });
+  });
+
+  it('should tell a scan that names no inject by the run that checked its asset', async () => {
+    await connector().openaevConnector.upsertScanMeasurements({
+      connectorId,
+      measurements: [
+        scan(portalId, 'scenario-pqc', 'findings', 1, { injectId: null }),
+        scan(mailId, 'scenario-nuclei', 'clean', 1, { injectId: null }),
+      ],
+    });
+    await checkRun([portalId], 'inject-pqc', 'simulation-scenario-pqc');
+
+    expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 1 });
+  });
+
   it('should never count a vulnerability expectation no scanner reported', async () => {
-    await connector().openaevConnector.upsertScanMeasurements({ connectorId, measurements: [scan(portalId, 'scenario-netexec', 'clean', 1, ['unknown'])] });
+    await connector().openaevConnector.upsertScanMeasurements({ connectorId, measurements: [scan(portalId, 'scenario-netexec', 'clean', 1, { platformTypes: ['unknown'] })] });
 
     expect(await coverage()).toEqual({ known: 2, scanned: 0, recent: 0, recentClean: 0 });
     expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(portalId)).toBeNull();

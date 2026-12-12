@@ -20,10 +20,10 @@ export interface MeasuredInjector {
 }
 
 /**
- * The controls and layers an OpenAEV injector can read, by catalogue id, with the injector and the
- * check that decides whether one asset is protected: the only targets a control point can measure.
- * Which OpenAEV scenario measures one is its attachments' to say. Every other control keeps a
- * declared coverage, which a test can lower and never raise (`tested-efficacy.ts`).
+ * The controls and layers an OpenAEV injector can read asset by asset, by catalogue id, with the
+ * injector, the check whose findings decide whether one asset is protected and what a pass proves.
+ * Every other control keeps a declared coverage, which a test can lower and never raise
+ * (`tested-efficacy.ts`).
  */
 export const MEASURED_CONTROLS: ReadonlyArray<MeasuredInjector> = [
   { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE, reach: TLS_PQC_REACH },

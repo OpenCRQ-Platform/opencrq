@@ -1,5 +1,6 @@
 import type { AssetCategory, EventOrigin } from '@app/module';
 import { assetEvidence, assetEvidenceHistory, mitreTechniquesData, RiskScopeNotFoundError, SupportingAssetNotFoundError } from '@app/module';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
@@ -407,6 +408,32 @@ describe('Asset protecting controls', () => {
       expect(await control('IDP')).toMatchObject({ result: 'untested', testedHere: null });
       await insertMeasuredResult('applicable', { technique: 'T1110', scenarioId: 'scenario-attached-to-nothing' });
       expect(await control('IDP')).toMatchObject({ result: 'failed', testedHere: { prevention: { held: 0, total: 1 } } });
+    });
+
+    it('should not count a check a person set aside, as the control\'s Findings tab lists it', async () => {
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
+      expect(await control('DIT')).toMatchObject({ result: 'failed' });
+      const [legacy] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.misconfigurationKind, 'legacy_protocol'));
+      await db.insert(assetEvidenceHistory).values({
+        id: uuidv7(), tenantId, assetEvidenceId: legacy.id, state: 'dismissed', stateChangedAt: new Date(), origin: 'user',
+        dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix', reason: 'Accepted',
+      });
+
+      expect(await control('DIT')).toMatchObject({ result: 'untested', compliance: null });
+      expect(await control('DIT-PQC')).toMatchObject({ result: 'passed', compliance: { held: 1, total: 1 } });
+    });
+
+    it('should credit no check to an asset of a family the control does not protect', async () => {
+      const directory = await createAsset('Directory', adminOrigin, 'identity');
+      await recordCheckRuns(services.withOrigin(connectorOrigin), {
+        connectorId,
+        verdicts: [{
+          supportingAssetId: directory, openaevAssetId: 'oaev-directory', checkName: 'tls-pqc', injectId: 'inject-9', simulationId: null, verdict: 'failed', checkedAt: daysAgo(1),
+        }],
+      });
+
+      const { controls } = await read(undefined, adminOrigin, directory);
+      expect(controls.find((entry) => entry.externalId === 'DIT-PQC')?.compliance ?? null).toBeNull();
     });
 
     it('should read a control untested once its checks expired, as the OpenAEV tests do', async () => {
