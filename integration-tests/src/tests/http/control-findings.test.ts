@@ -31,9 +31,13 @@ describe('Control findings (HTTP/tRPC)', () => {
 
   const scoped = () => services.withOrigin(adminOrigin);
 
-  const createAsset = async (name: string): Promise<string> => {
+  let identity: string;
+  let connectorOrigin: EventOrigin;
+  let connectorId: string;
+
+  const createAsset = async (name: string, categoryId: 'web_application' | 'identity' = 'web_application'): Promise<string> => {
     const id = uuidv7();
-    await scoped().supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'web_application' });
+    await scoped().supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure: 'internet_facing', categoryId });
     return id;
   };
 
@@ -68,13 +72,16 @@ describe('Control findings (HTTP/tRPC)', () => {
     const serviceAccountId = uuidv7();
     await scoped().serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
     await scoped().integrationSettings.configureIntegration('openaev', serviceAccountId);
-    const connectorId = (await scoped().integrationSettings.getConnectorId('openaev'))!;
+    connectorId = (await scoped().integrationSettings.getConnectorId('openaev'))!;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId: DEFAULT_TENANT_ID };
     portal = await createAsset('portal');
     gateway = await createAsset('gateway');
+    // An identity is no family data in transit encryption protects: the engine never applies the control there.
+    identity = await createAsset('directory', 'identity');
     // Neither scenario is attached to the control: what produced a finding does not decide whether it counts.
-    await recordCheckRuns(services.withOrigin({ type: 'connector', serviceAccountId, tenantId: DEFAULT_TENANT_ID }), {
+    await recordCheckRuns(services.withOrigin(connectorOrigin), {
       connectorId,
-      verdicts: [run(portal, 'failed', 'scenario-a'), run(portal, 'passed', 'scenario-a', 8443), run(gateway, 'passed', null)],
+      verdicts: [run(portal, 'failed', 'scenario-a'), run(portal, 'passed', 'scenario-a', 8443), run(gateway, 'passed', null), run(identity, 'failed', null)],
     });
   });
 
@@ -141,5 +148,47 @@ describe('Control findings (HTTP/tRPC)', () => {
 
     expect(all.json.result.data.items).toEqual([]);
     expect(groups.json.result.data).toEqual([]);
+  });
+
+  it('should leave out the findings of an asset of a family the control does not protect', async () => {
+    const [all, groups] = await Promise.all([list({}), unique({})]);
+
+    expect(all.json.result.data.items.map((item: { supportingAssetId: string }) => item.supportingAssetId)).not.toContain(identity);
+    expect(groups.json.result.data.map((row: { kind: string, affectedAssetCount: number }) => [row.kind, row.affectedAssetCount])).toEqual([
+      ['legacy_protocol', 1],
+      ['no_hybrid_key_exchange', 1],
+    ]);
+  });
+
+  it('should open, from a unique finding, exactly the assets its counts name', async () => {
+    const assetsOf = (input: Record<string, unknown>) => client.query('findingScore.listUniqueMisconfigurationAssets', {
+      check: 'tls-pqc', kind: 'no_hybrid_key_exchange', protectedBy: ['DIT-PQC'], ...input,
+    }, { tenantId: DEFAULT_TENANT_ID });
+    const [applicable, passed, everyFamily] = await Promise.all([
+      assetsOf({ state: 'applicable' }),
+      assetsOf({ state: 'passed' }),
+      assetsOf({ state: 'applicable', protectedBy: null }),
+    ]);
+
+    expect(applicable.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId)).toEqual([portal]);
+    expect(passed.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId)).toEqual([gateway]);
+    expect(everyFamily.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId).sort()).toEqual([identity, portal].sort());
+  });
+
+  it('should count and open as passed the assets every port of which passed, not those a person set aside', async () => {
+    const [applicable] = (await list({ states: ['applicable'], countsAgainst: layerId })).json.result.data.items;
+    await scoped().supportingAssets.dismissEvidence({
+      evidenceId: applicable.evidenceId, dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
+    });
+
+    const [groups, passed] = await Promise.all([
+      unique({ countsAgainst: layerId }),
+      client.query('findingScore.listUniqueMisconfigurationAssets', {
+        check: 'tls-pqc', kind: 'no_hybrid_key_exchange', protectedBy: ['DIT-PQC'], state: 'passed',
+      }, { tenantId: DEFAULT_TENANT_ID }),
+    ]);
+
+    expect(groups.json.result.data.map((row: { affectedAssetCount: number, passedAssetCount: number }) => [row.affectedAssetCount, row.passedAssetCount])).toEqual([[0, 1]]);
+    expect(passed.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId)).toEqual([gateway]);
   });
 });

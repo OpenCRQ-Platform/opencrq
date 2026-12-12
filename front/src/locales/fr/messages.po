@@ -3220,6 +3220,9 @@ msgctxt "control tab"
 msgid "Assets"
 msgstr "Actifs"
 
+msgid "Assets {protectingLabel} protects"
+msgstr "Actifs que {protectingLabel} protège"
+
 msgid "Assets added"
 msgstr "Actifs ajoutés"
 
@@ -10930,6 +10933,10 @@ msgid "Passed"
 msgstr "Réussi"
 
 msgctxt "finding state"
+msgid "Passed"
+msgstr "Réussi"
+
+msgctxt "misconfiguration asset state"
 msgid "Passed"
 msgstr "Réussi"
 

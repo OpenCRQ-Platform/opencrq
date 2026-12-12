@@ -98,12 +98,13 @@ const ScenarioCount = ({ scenarios }: { scenarios: ReadonlyArray<{ id: string, n
 /** A count of the asset's findings in one state, opening its Findings tab on the control and that state. */
 const FindingCount = ({ supportingAssetId, count, control, state, label }: {
   supportingAssetId: string,
-  count: number,
+  /** Null for an asset whose findings all fell out of the validity: not measured, rather than none. */
+  count: number | null,
   control: string,
   state: 'applicable' | 'passed',
   label: string,
-}): ReactNode => (count === 0
-  ? <span className="tabular-nums text-default-secondary">0</span>
+}): ReactNode => (count === null || count === 0
+  ? <span className="tabular-nums text-default-secondary">{count === null ? EMPTY_VALUE : 0}</span>
   : (
     <Link
       to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings"
@@ -154,7 +155,14 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
       size: 260,
       cell: ({ row }): ReactElement => (
         <span className="flex min-w-0 items-center gap-1">
-          <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" titleOnName />
+          <Link
+            to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
+            params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', supportingAssetId: row.original.supportingAssetId })}
+            className="min-w-0 truncate text-filigran-brand-primary underline-offset-4 hover:underline"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <AssetName name={row.original.name} derivedName={row.original.derivedName} titleOnName />
+          </Link>
           <XtmRowMarks counterparts={rowCounterparts('ASSET', counterparts, [openaevAssetKey(row.original.openaevEndpoint)]).filter((c) => c.product === 'openaev')} />
         </span>
       ),
@@ -193,7 +201,7 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
         return (
           <FindingCount
             supportingAssetId={row.original.supportingAssetId}
-            count={row.original.applicableFindingCount}
+            count={row.original.result === 'expired' ? null : row.original.applicableFindingCount}
             control={controlFilter}
             state="applicable"
             label={t`The applicable findings of ${name} on this control`}
@@ -211,7 +219,7 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
         return (
           <FindingCount
             supportingAssetId={row.original.supportingAssetId}
-            count={row.original.passedFindingCount}
+            count={row.original.result === 'expired' ? null : row.original.passedFindingCount}
             control={controlFilter}
             state="passed"
             label={t`The passed findings of ${name} on this control`}

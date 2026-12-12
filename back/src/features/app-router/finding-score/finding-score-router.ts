@@ -456,7 +456,6 @@ const ControlFindingsInput = estateInput.extend({
   /** The control or one of its layers, whose findings alone are listed. */
   countsAgainst: z.uuid().nullable().default(null),
   states: z.array(z.enum(FINDING_LIST_STATES)).max(FINDING_LIST_STATES.length).nullable().default(null),
-  type: z.enum(FINDING_TYPE_VALUES).nullable().default(null),
   search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
 });
 
@@ -779,7 +778,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       });
       return {
         ...page,
-        items: page.items.map((item) => ({ ...item, countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind) })),
+        items: page.items.map((item) => ({ ...item, countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind, item.assetCategoryId) })),
       };
     }),
 
@@ -799,7 +798,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
       });
-      return groups.map((group) => ({ ...group, countsAgainst: countedAgainstOf(counted.targets, group.check, group.kind) }));
+      return groups.map((group) => ({ ...group, countsAgainst: countedAgainstOf(counted.targets, group.check, group.kind, null) }));
     }),
 
   getUniqueTechniqueFinding: procedure
@@ -833,8 +832,11 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(uniqueMisconfigurationInput.extend({
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(100).default(50),
-      state: z.enum(EVIDENCE_STATE_VALUES).nullable().default('applicable'),
+      /** `passed`: the assets every port of which passed the check. */
+      state: z.enum([...EVIDENCE_STATE_VALUES, 'passed']).nullable().default('applicable'),
       operatedBy: z.enum(MISCONFIGURATION_OPERATORS).default('all'),
+      /** Controls' catalogue ids: the assets of the families they protect alone. */
+      protectedBy: z.array(z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH)).min(1).max(CONTROL_FILTER_MAX_CONTROLS).nullable().default(null),
     }))
     .output(pagedOutput(UniqueMisconfigurationAssetSchema))
     .query(async ({ input, ctx: { services, origin } }) => {
@@ -845,6 +847,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         state: input.state,
         operatedBy: input.operatedBy,
+        protectedBy: input.protectedBy,
         page: input.page,
         limit: input.limit,
       });

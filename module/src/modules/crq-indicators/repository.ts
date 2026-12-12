@@ -1340,12 +1340,28 @@ export const crqIndicatorsRepository = defineRepository({
    * The checks of the estate's assets a rule counts against the control or layer `measure` names,
    * each with its latest run whatever produced it, as the asset's Protected by tab reads them.
    */
-  findCountedCheckRuns: async ({ db, views }, measure: { capabilityExternalId: string, checkName: OpenaevCheckName }, estate: ResolvedEstate) =>
-    findAssetCheckRuns({ db, views }, measure, (assetId) => estateFilter({ db, views }, estate, assetId), { anyScenario: true }),
+  findCountedCheckRuns: async (
+    { db, views },
+    measure: { capabilityExternalId: string, checkName: OpenaevCheckName },
+    estate: ResolvedEstate,
+    families: ReadonlyArray<AssetCategory>,
+  ) => (families.length === 0
+    ? []
+    : findAssetCheckRuns({ db, views }, measure, (assetId) => and(
+      estateFilter({ db, views }, estate, assetId),
+      inArray(assetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
+    ), { anyScenario: true })),
 
-  /** The estate's applicable misconfigurations of these kinds whose kind is no check of its test: no run ever reports them passed. */
-  findCountedDefects: async ({ db, views }, kinds: ReadonlyArray<{ check: MisconfigurationCheck, kind: MisconfigurationKind }>, estate: ResolvedEstate) => {
-    const defects = kinds.filter((pair) => !(TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).includes(pair.kind));
+  /**
+   * The estate's applicable misconfigurations of these kinds, each on the families listed, whose kind
+   * is no check of its test: no run ever reports them passed.
+   */
+  findCountedDefects: async (
+    { db, views },
+    kinds: ReadonlyArray<{ check: MisconfigurationCheck, kind: MisconfigurationKind, families: ReadonlyArray<AssetCategory> }>,
+    estate: ResolvedEstate,
+  ) => {
+    const defects = kinds.filter((pair) => pair.families.length > 0 && !(TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).includes(pair.kind));
     if (defects.length === 0) {
       return [];
     }
@@ -1355,7 +1371,11 @@ export const crqIndicatorsRepository = defineRepository({
       .select({ evidenceId: evidence.id, supportingAssetId: evidence.supportingAssetId })
       .from(evidence)
       .where(and(
-        or(...defects.map(({ check, kind }) => and(eq(evidence.misconfigurationCheck, check), eq(evidence.misconfigurationKind, kind)))),
+        or(...defects.map(({ check, kind, families }) => and(
+          eq(evidence.misconfigurationCheck, check),
+          eq(evidence.misconfigurationKind, kind),
+          inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
+        ))),
         eq(evidence.currentState, 'applicable'),
         estateFilter({ db, views }, estate, evidence.supportingAssetId),
       ));

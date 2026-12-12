@@ -74,6 +74,7 @@ import { mapInYieldedChunks } from './yield-chunks';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
 import { listedTotal, tallyListStates } from './list-state-counts';
+import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
 
 /** Findings held in memory per round, which is what the pass costs. */
 const SCORE_BATCH_SIZE = 1000;
@@ -1936,7 +1937,6 @@ export const findingScoreService = defineService(
       page: number,
       limit: number,
       states: ReadonlyArray<FindingListState> | null,
-      type: FindingType | null,
       search: string | null,
       mappedToOrganizationId: string | null,
       sortBy: FindingSortKey,
@@ -1948,7 +1948,6 @@ export const findingScoreService = defineService(
       state: null,
       states: params.states,
       source: null,
-      type: params.type,
       search: params.search,
       mappedToOrganizationId: params.mappedToOrganizationId,
       misconfigurationKinds: params.misconfigurationKinds,
@@ -1967,7 +1966,6 @@ export const findingScoreService = defineService(
     params: {
       misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
       states: ReadonlyArray<FindingListState> | null,
-      type: FindingType | null,
       search: string | null,
       mappedToOrganizationId: string | null,
     },
@@ -1977,7 +1975,6 @@ export const findingScoreService = defineService(
       state: null,
       states: params.states,
       source: null,
-      type: params.type,
       search: params.search,
       mappedToOrganizationId: params.mappedToOrganizationId,
       misconfigurationKinds: params.misconfigurationKinds,
@@ -2062,12 +2059,14 @@ export const findingScoreService = defineService(
    * Each asset with the third party operating it, null for the tenant's own asset: the first by name
    * when several operate it.
    */
+  /** `protectedBy` narrows to the assets of the families those controls protect, as the engine counts a kind against them. */
   listUniqueMisconfigurationAssets: async (
     { repo, eventOrigin },
-    params: UniqueMisconfigurationAssetsFilter & { page: number, limit: number },
+    { protectedBy, ...params }: UniqueMisconfigurationAssetsFilter & { page: number, limit: number, protectedBy?: ReadonlyArray<string> | null },
   ) => {
     requireTenantId(eventOrigin);
-    const { rows, total } = await repo.findUniqueMisconfigurationAssetsPage({ ...params, offset: (params.page - 1) * params.limit });
+    const families = protectedBy === null || protectedBy === undefined ? null : [...new Set(protectedBy.flatMap(protectedFamilies))];
+    const { rows, total } = await repo.findUniqueMisconfigurationAssetsPage({ ...params, families, offset: (params.page - 1) * params.limit });
     const operators = await repo.findThirdPartiesOperatingAssets([...new Set(rows.map((row) => row.supportingAssetId))]);
     const operatorOf = new Map<string, { id: string, name: string }>();
     for (const { supportingAssetId, id, name } of operators) {

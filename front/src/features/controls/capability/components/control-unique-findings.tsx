@@ -15,7 +15,7 @@ import { useUrlListFilters } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
 import { formatFindingListStates } from '../../../../utils';
 import { formatNumber } from '../../../../utils/format-number';
-import { FindingListStateFilter, FindingTypeFilter } from '../../../findings-home';
+import { FindingListStateFilter } from '../../../findings-home';
 import { findingTypeLabel } from '../../../findings-home/ui/finding-type-filter';
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { controlFindingsListSearchSchema } from '../control-findings-list-search';
@@ -25,15 +25,15 @@ import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick
 
 const TABLE_ID = 'control-unique-findings';
 
-/** An asset count opening the unique finding's assets in one state, nothing to open at zero. */
-const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: number, state: 'applicable' | 'dismissed', label: string }> = ({ row, count, state, label }) => (count === 0
+/** An asset count opening the unique finding's assets in one state on the families the control protects, nothing to open at zero. */
+const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: number, state: 'applicable' | 'passed', protectedBy: string, label: string }> = ({ row, count, state, protectedBy, label }) => (count === 0
   ? <span className="tabular-nums text-default-secondary">0</span>
   : (
     <Link
       from="/$tenantId/{-$organizationId}/controls/$controlId"
       to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets"
       params={{ check: row.check, kind: row.kind }}
-      search={{ state }}
+      search={{ state, protectedBy }}
       className={`${cellLinkClassName} tabular-nums`}
       aria-label={label}
       onClick={stopRowClick}
@@ -60,6 +60,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
   }
 
   const rows = (data ?? []).map(toControlUniqueFindingRow);
+  const protectedByOf = (row: ControlUniqueFindingRow) => members.filter((member) => row.countsAgainst.includes(member.id)).map((member) => member.externalId).join(',');
 
   const columns: Array<ColumnDefWithOptionsHeader<ControlUniqueFindingRow, unknown>> = [
     {
@@ -104,7 +105,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
       size: 130,
       cell: ({ row }): ReactElement => {
         const name = controlUniqueFindingName(row.original);
-        return <AssetCountLink row={row.original} count={row.original.affectedAssetCount} state="applicable" label={t`The assets ${name} applies to`} />;
+        return <AssetCountLink row={row.original} count={row.original.affectedAssetCount} state="applicable" protectedBy={protectedByOf(row.original)} label={t`The assets ${name} applies to`} />;
       },
     },
     {
@@ -114,7 +115,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
       size: 110,
       cell: ({ row }): ReactElement => {
         const name = controlUniqueFindingName(row.original);
-        return <AssetCountLink row={row.original} count={row.original.passedAssetCount} state="dismissed" label={t`The assets ${name} passed on`} />;
+        return <AssetCountLink row={row.original} count={row.original.passedAssetCount} state="passed" protectedBy={protectedByOf(row.original)} label={t`The assets ${name} passed on`} />;
       },
     },
     {
@@ -148,8 +149,8 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
       initialSorting={[{ id: 'affectedAssetCount', desc: true }]}
       fixedColumnWidths
       callerFilters={{
-        active: filters.search !== '' || filters.type !== 'all' || input.countsAgainst !== null,
-        onClearAll: () => setFilters({ search: '', type: 'all', countsAgainst: undefined }),
+        active: filters.search !== '' || input.countsAgainst !== null,
+        onClearAll: () => setFilters({ search: '', countsAgainst: undefined }),
       }}
       emptyState={(
         <Text variant="content-compact" className="text-default-secondary">
@@ -171,7 +172,6 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
             counts={undefined}
             onChange={(checked) => setFilters({ state: formatFindingListStates(checked) })}
           />
-          <FindingTypeFilter value={filters.type} onChange={(type) => setFilters({ type })} />
           <CountsAgainstFilter value={input.countsAgainst ?? undefined} members={members} onChange={(countsAgainst) => setFilters({ countsAgainst })} />
         </div>
       )}

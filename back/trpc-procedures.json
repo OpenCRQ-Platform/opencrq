@@ -6331,22 +6331,6 @@
               }
             ]
           },
-          "type": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "vulnerability",
-                  "technique",
-                  "misconfiguration"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "search": {
             "default": null,
             "anyOf": [
@@ -6418,22 +6402,6 @@
                     "set_aside"
                   ]
                 }
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "vulnerability",
-                  "technique",
-                  "misconfiguration"
-                ]
               },
               {
                 "type": "null"
@@ -6856,7 +6824,8 @@
                 "type": "string",
                 "enum": [
                   "applicable",
-                  "dismissed"
+                  "dismissed",
+                  "passed"
                 ]
               },
               {
@@ -6871,6 +6840,24 @@
               "all",
               "tenant",
               "third-party"
+            ]
+          },
+          "protectedBy": {
+            "default": null,
+            "anyOf": [
+              {
+                "minItems": 1,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                }
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },

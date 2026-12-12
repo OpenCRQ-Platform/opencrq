@@ -198,6 +198,18 @@ describe('the assets a control covers', () => {
       expect(Math.abs((expired?.lastSeenAt?.getTime() ?? 0) - daysAgo(40).getTime())).toBeLessThan(60_000);
     });
 
+    it('counts no finding on an asset of a family the control does not protect, which the engine never applies it to', async () => {
+      const directory = await createAsset('directory', 'identity');
+      await record([verdict(directory, 'failed', daysAgo(1), null, ['legacy_protocol'])]);
+
+      const { assets } = await assetsOf();
+      // Tested and internet-facing, it stays listed for the link to the data it misses, which the scenarios count.
+      expect(assets.find((asset) => asset.supportingAssetId === directory)).toMatchObject({
+        findings: { result: 'untested', applicableFindingCount: 0, passedFindingCount: 0 },
+        toComplete: { action: 'link' },
+      });
+    });
+
     it('reads the findings whatever scenario produced them, a detached one included', async () => {
       const [layer] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
       const [point] = await scoped().controlPoints.getControlPointsOfCapability(layer.id);

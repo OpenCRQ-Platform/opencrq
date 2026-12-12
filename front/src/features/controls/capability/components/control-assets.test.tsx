@@ -200,6 +200,26 @@ describe('ControlAssets', () => {
     expect(passing.querySelector('[data-column="applicableFindingCount"]')?.querySelector('a')).toBeNull();
   });
 
+  it('shows no count for an expired asset, its findings no longer measured', async () => {
+    renderAssets([{ ...FAILING, result: 'expired' }]);
+
+    const [expired] = await screen.findAllByTestId('row');
+    expect(expired.querySelector('[data-column="result"]')?.textContent).toBe('Expired');
+    expect(expired.querySelector('[data-column="applicableFindingCount"]')?.textContent).toBe('-');
+    expect(expired.querySelector('[data-column="passedFindingCount"]')?.textContent).toBe('-');
+    expect(expired.querySelector('[data-column="applicableFindingCount"] a')).toBeNull();
+  });
+
+  it('links the asset name to the asset, the row still opening it', async () => {
+    renderAssets();
+
+    const [failing] = await screen.findAllByTestId('row');
+    const [name] = within(failing).getAllByRole('link');
+    expect(name.textContent).toBe('portal');
+    expect(name.dataset.to).toBe('/$tenantId/{-$organizationId}/assets/$supportingAssetId');
+    expect(JSON.parse(name.dataset.params ?? '')).toMatchObject({ supportingAssetId: FAILING.supportingAssetId });
+  });
+
   it('counts the scenarios whose data the asset carries, one cell one figure', async () => {
     renderAssets();
 

@@ -108,7 +108,7 @@ import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
 import { readMeasuredCarriers, withMeasuredCoverage } from './measured-controls';
-import { withMisconfigurations } from './misconfigured-controls';
+import { protectedFamilies, withMisconfigurations } from './misconfigured-controls';
 import { misconfigurationCountingOf } from './misconfiguration-counting';
 
 type CrqRepo = InferRepository<typeof crqIndicatorsRepository>;
@@ -1520,7 +1520,8 @@ interface EngineDeps {
 
 /**
  * Each asset's findings for the control and its layers, `controlAssetFindingsOf` reading the checks a
- * rule counts against each member and the applicable defects no run reports passed.
+ * rule counts against each member and the applicable defects no run reports passed, on an asset of a
+ * family that member protects: the engine applies it nowhere else.
  */
 const readControlAssetFindings = async (
   repo: CrqRepo,
@@ -1532,9 +1533,12 @@ const readControlAssetFindings = async (
   const counted = rules.filter((rule) => memberExternalIds.includes(rule.capabilityExternalId));
   const targets = [...new Map(counted.map((rule) => [`${rule.check}:${rule.capabilityExternalId}`, rule])).values()];
   const [runsPerTarget, defects] = await Promise.all([
-    Promise.all(targets.map(async (rule) => (await repo.findCountedCheckRuns({ capabilityExternalId: rule.capabilityExternalId, checkName: rule.check }, estate))
-      .filter((run) => isTlsPqcCheckKind(run.kind)))),
-    repo.findCountedDefects(counted.map(({ check, kind }) => ({ check, kind })), estate),
+    Promise.all(targets.map(async (rule) => (await repo.findCountedCheckRuns(
+      { capabilityExternalId: rule.capabilityExternalId, checkName: rule.check },
+      estate,
+      protectedFamilies(rule.capabilityExternalId),
+    )).filter((run) => isTlsPqcCheckKind(run.kind)))),
+    repo.findCountedDefects(counted.map(({ check, kind, capabilityExternalId }) => ({ check, kind, families: protectedFamilies(capabilityExternalId) })), estate),
   ]);
   const listings = await repo.findFindingListings([...new Set([
     ...runsPerTarget.flat().map((run) => run.evidenceId),
@@ -1648,7 +1652,11 @@ const readControlAssets = async (
       }),
     };
   });
-  return { measured: true, measuredValidityDays: policy.measuredValidityDays, assets: assets.sort(compareControlAssets) };
+  // A test reached an asset outside the control's families: with no finding to show, only what it misses to count keeps it listed.
+  const listed = withFindings
+    ? assets.filter((asset) => findings.has(asset.supportingAssetId) || asset.scenarios.length > 0 || asset.toComplete !== null)
+    : assets;
+  return { measured: true, measuredValidityDays: policy.measuredValidityDays, assets: listed.sort(compareControlAssets) };
 };
 
 const harvestScenarioOf = async (

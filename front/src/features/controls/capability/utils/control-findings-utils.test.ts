@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { controlFindingsQueryInput, listedTotal } from './control-findings-utils';
 
 const CONTROL = { id: 'dit', layers: [{ id: 'dit-pqc' }] };
-const FILTERS = { search: '', state: 'applicable', type: 'all' as const };
+const FILTERS = { search: '', state: 'applicable' };
 
 describe('controlFindingsQueryInput', () => {
   it('reads the bare address as the applicable findings of the control and every layer', () => {
     expect(controlFindingsQueryInput(CONTROL, FILTERS, undefined)).toEqual({
-      capabilityId: 'dit', countsAgainst: null, states: ['applicable'], type: null, search: null, organizationId: null,
+      capabilityId: 'dit', countsAgainst: null, states: ['applicable'], search: null, organizationId: null,
     });
   });
 
-  it('narrows to one layer, the states checked, the type and the trimmed search', () => {
-    expect(controlFindingsQueryInput(CONTROL, { search: ' tls ', state: 'applicable,passed', type: 'misconfiguration', countsAgainst: 'dit-pqc' }, 'scope'))
-      .toEqual({ capabilityId: 'dit', countsAgainst: 'dit-pqc', states: ['applicable', 'passed'], type: 'misconfiguration', search: 'tls', organizationId: 'scope' });
+  it('narrows to one layer, the states checked and the trimmed search', () => {
+    expect(controlFindingsQueryInput(CONTROL, { search: ' tls ', state: 'applicable,passed', countsAgainst: 'dit-pqc' }, 'scope'))
+      .toEqual({ capabilityId: 'dit', countsAgainst: 'dit-pqc', states: ['applicable', 'passed'], search: 'tls', organizationId: 'scope' });
   });
 
   it('lists every member for a counts-against naming neither the control nor one of its layers', () => {

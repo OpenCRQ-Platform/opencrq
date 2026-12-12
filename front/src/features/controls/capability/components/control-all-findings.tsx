@@ -17,7 +17,7 @@ import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '..
 import { useTRPC } from '../../../../lib';
 import { formatDate, formatFindingListStates } from '../../../../utils';
 import { EvidenceStateChip } from '../../../finding-detail';
-import { FindingListStateFilter, FindingTypeFilter, toFindingSort } from '../../../findings-home';
+import { FindingListStateFilter, toFindingSort } from '../../../findings-home';
 import { findingTypeLabel } from '../../../findings-home/ui/finding-type-filter';
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { controlFindingsListSearchSchema } from '../control-findings-list-search';
@@ -165,9 +165,9 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
       fixedColumnWidths
       onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
       callerFilters={{
-        active: filters.search !== '' || filters.type !== 'all' || input.countsAgainst !== null,
+        active: filters.search !== '' || input.countsAgainst !== null,
         onClearAll: () => {
-          setFilters({ search: '', type: 'all', countsAgainst: undefined });
+          setFilters({ search: '', countsAgainst: undefined });
           setPage(1);
         },
       }}
@@ -194,13 +194,6 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
             counts={data?.stateCounts}
             onChange={(checked) => {
               setFilters({ state: formatFindingListStates(checked) });
-              setPage(1);
-            }}
-          />
-          <FindingTypeFilter
-            value={filters.type}
-            onChange={(type) => {
-              setFilters({ type });
               setPage(1);
             }}
           />

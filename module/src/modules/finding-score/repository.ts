@@ -178,20 +178,32 @@ export interface ListedFindingsFilter {
   },
 }
 
+/** A misconfiguration kind, on the assets of the families listed alone. */
 export interface MisconfigurationKindRef {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
+  families: ReadonlyArray<AssetCategory>,
 }
 
-const findingsOfMisconfigurationKinds = (views: RepositoryContext['views'], kinds: ReadonlyArray<MisconfigurationKindRef> | null | undefined) => {
+const findingsOfMisconfigurationKinds = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  kinds: ReadonlyArray<MisconfigurationKindRef> | null | undefined,
+) => {
   if (kinds === null || kinds === undefined) {
     return undefined;
   }
+  const onFamilies = (families: ReadonlyArray<AssetCategory>) => (families.length === 0
+    ? sql`false`
+    : inArray(
+      views.assetEvidence.supportingAssetId,
+      db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families])),
+    ));
   return kinds.length === 0
     ? sql`false`
-    : or(...kinds.map(({ check, kind }) => and(
+    : or(...kinds.map(({ check, kind, families }) => and(
       eq(views.assetEvidence.misconfigurationCheck, check),
       eq(views.assetEvidence.misconfigurationKind, kind),
+      onFamilies(families),
     )));
 };
 
@@ -255,7 +267,7 @@ const listedFindingsWhere = (
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     findingsOfVulnerability({ db, views }, filter.vulnerability ?? null),
     findingsOnWayIn({ db, views }, filter.wayIn ?? null),
-    findingsOfMisconfigurationKinds(views, filter.misconfigurationKinds),
+    findingsOfMisconfigurationKinds({ db, views }, filter.misconfigurationKinds),
     asset?.mitreTechniqueExternalId
       ? inArray(
         views.assetEvidence.mitreTechniqueId,
@@ -391,10 +403,15 @@ export const MISCONFIGURATION_OPERATORS = ['all', 'tenant', 'third-party'] as co
 
 export type MisconfigurationOperator = (typeof MISCONFIGURATION_OPERATORS)[number];
 
-/** What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state. */
+/**
+ * What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state,
+ * `passed` the assets every port of which passed.
+ */
 export interface UniqueMisconfigurationAssetsFilter extends UniqueMisconfigurationRef {
-  state: EvidenceState | null,
+  state: EvidenceState | 'passed' | null,
   operatedBy: MisconfigurationOperator,
+  /** The asset families a control protects, those of the controls a link names; null reads every family. */
+  families?: ReadonlyArray<AssetCategory> | null,
 }
 
 const uniqueMisconfigurationMemberWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, ref: UniqueMisconfigurationRef) => and(
@@ -413,6 +430,12 @@ const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext
     eq(views.assetEvidence.misconfigurationKind, filter.kind),
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     filter.operatedBy === 'all' ? undefined : filter.operatedBy === 'third-party' ? operated : not(operated),
+    filter.families === null || filter.families === undefined
+      ? undefined
+      : inArray(
+        views.assetEvidence.supportingAssetId,
+        db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(filter.families.length === 0 ? sql`false` : inArray(views.supportingAssets.categoryId, [...filter.families])),
+      ),
   );
 };
 
@@ -2279,7 +2302,7 @@ export const findingScoreRepository = defineRepository({
     params: UniqueMisconfigurationAssetsFilter & { limit: number, offset: number },
   ) => {
     const worst = worstMisconfigurationPerAsset({ db, views }, params);
-    const where = params.state === null ? undefined : eq(worst.currentState, params.state);
+    const where = params.state === null ? undefined : (params.state === 'passed' ? eq(worst.passed, true) : eq(worst.currentState, params.state));
     const [rows, [total]] = await Promise.all([
       db
         .select({
