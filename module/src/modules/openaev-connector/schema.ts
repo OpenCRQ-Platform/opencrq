@@ -104,6 +104,8 @@ export const openaevScanMeasurements = pgTable('openaev_scan_measurements', {
   scenarioId: text('scenario_id').notNull(),
   scenarioName: text('scenario_name'),
   simulationId: text('simulation_id'),
+  /** The inject that raised the expectation, which a check's verdicts carry when the check raised it. */
+  injectId: text('inject_id'),
   observationId: text('observation_id').notNull(),
   // The security platform types that reported the scan (the scanner), `unknown` when none did.
   platformTypes: text('platform_types').array().notNull(),
@@ -111,7 +113,7 @@ export const openaevScanMeasurements = pgTable('openaev_scan_measurements', {
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true, mode: 'date' }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
-  primaryKey({ name: 'openaev_scan_measurements_pk', columns: [table.connectorId, table.supportingAssetId, table.scenarioId] }),
+  primaryKey({ name: 'openaev_scan_measurements_pk', columns: [table.connectorId, table.observationId] }),
   // On (asset, tenant), so the database refuses a measurement naming another tenant's asset.
   foreignKey({
     name: 'openaev_scan_measurements_supporting_asset_tenant_fk',

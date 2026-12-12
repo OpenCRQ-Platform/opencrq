@@ -79,7 +79,6 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
       no_hybrid_key_exchange: ['T1020.001 renders_unusable', 'T1040 renders_unusable', 'T1557 renders_unusable'],
       no_tls13: ['T1040 renders_unusable', 'T1557 renders_unusable'],
     });
-    expect(rules.filter((rule) => rule.type === 'openaev_scenario').every((rule) => rule.techniques.length === 0)).toBe(true);
   });
 
   it('lists what a rule may name: the catalogue edges of its control, one per technique and function', async () => {

@@ -28,8 +28,6 @@ const CutText = ({ value, className }: { value: string, className?: string }): R
   </TooltipHint>
 );
 
-const typeLabel = (type: MeasurementRule['type']): string => (type === 'openaev_scenario' ? t`OpenAEV scenario` : t`Misconfiguration`);
-
 type Editor = { rule: MeasurementRule | null } | null;
 
 /** Read by every member, while only a holder of the right to manage security creates, edits, enables or deletes a rule. */
@@ -43,14 +41,14 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const confirmationDialog = useConfirmationDialog();
 
   const deleteRules = useMutation(trpc.measurementRules.deleteMeasurementRules.mutationOptions({
-    meta: { successMessage: msg`Rule deleted. What a person attached by hand stays.` },
+    meta: { successMessage: msg`Rule deleted.` },
   }));
   const setEnabled = useMutation(trpc.measurementRules.setMeasurementRuleEnabled.mutationOptions({
-    meta: { successMessage: msg`Rule updated. It applies now and at every sync.` },
+    meta: { successMessage: msg`Rule updated.` },
   }));
 
   const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
-  const allTargets = options?.targets.misconfiguration ?? [];
+  const allTargets = options?.targets ?? [];
   const targets = new Map(allTargets.map((target) => [target.id, targetLabel(target)]));
   const targetOf = (rule: MeasurementRule) => targets.get(rule.capabilityId) ?? rule.capabilityExternalId;
   const countsAgainst = filters.countsAgainst;
@@ -60,13 +58,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
     ? rules ?? []
     : (rules ?? []).filter((rule) => controlOfTarget(rule.capabilityId, allTargets) === countsAgainst);
 
-  const labels = {
-    glob: (pattern: string) => t`Name ${pattern}`,
-    regex: (pattern: string) => t`Name matches /${pattern}/`,
-    tag: (name: string) => t`Tag ${name}`,
-    injector: (injectorType: string) => t`Contains an inject of ${injectorType}`,
-    misconfiguration: (check: MisconfigurationCheck, kind: MisconfigurationKind) => `${check} · ${misconfigurationKindLabel(kind)}`,
-  };
+  const label = (check: MisconfigurationCheck, kind: MisconfigurationKind) => `${check} · ${misconfigurationKindLabel(kind)}`;
 
   const handleDeleteConfirm = () => {
     const id = confirmationDialog.confirm();
@@ -84,20 +76,13 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       cell: ({ row }): ReactElement => <CutText value={row.original.name} className="font-medium" />,
     },
     {
-      id: 'type',
-      accessorFn: (row) => typeLabel(row.type),
-      header: t`Type`,
-      size: MEASUREMENT_RULE_COLUMN_SIZES.type,
-      cell: ({ row }): ReactElement => <CutText value={typeLabel(row.original.type)} />,
-    },
-    {
       id: 'conditions',
-      accessorFn: (row) => conditionSummaries(row, labels).join(', '),
+      accessorFn: (row) => conditionSummaries(row, label).join(', '),
       enableSorting: false,
       header: t`Conditions`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.conditions,
       cell: ({ row }): ReactElement => (
-        <OneLineChips items={conditionSummaries(row.original, labels).map((summary) => ({ key: summary, label: summary }))} />
+        <OneLineChips items={conditionSummaries(row.original, label).map((summary) => ({ key: summary, label: summary }))} />
       ),
     },
     {
@@ -113,10 +98,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       header: t`Matches`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.matchCount,
       cell: ({ row }): ReactElement => (
-        <TooltipHint hint={row.original.type === 'openaev_scenario'
-          ? t`OpenAEV scenarios its conditions match`
-          : t`Open findings of this kind`}
-        >
+        <TooltipHint hint={t`Open findings of this kind`}>
           <span>{row.original.matchCount}</span>
         </TooltipHint>
       ),
@@ -170,7 +152,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   ];
 
   const pendingName = rules?.find((rule) => rule.id === confirmationDialog.pendingId)?.name ?? '';
-  const intro = t`A rule attaches the OpenAEV scenarios matching its conditions to a control or layer they measure, or counts one kind of misconfiguration against it, now and at every sync. What a person attaches or detaches by hand always wins.`;
+  const intro = t`A rule counts one kind of misconfiguration against a control or layer, whatever source reported it.`;
 
   return (
     <DetailPageLayout title={t`Measurement Rules`}>
@@ -188,13 +170,6 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
           storageKey="measurement-rules"
           search={{ placeholder: t`Search rules...`, texts: (rule) => [rule.name, targetOf(rule)] }}
           filters={[
-            {
-              id: 'type',
-              label: t`Type`,
-              allLabel: t`All types`,
-              options: [{ value: 'openaev_scenario', label: typeLabel('openaev_scenario') }, { value: 'misconfiguration', label: typeLabel('misconfiguration') }],
-              valueOf: (rule) => rule.type,
-            },
             {
               id: 'status',
               label: t`Status`,
@@ -233,7 +208,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
         }}
         onConfirm={handleDeleteConfirm}
         title={<Trans>Delete the rule “{pendingName}”</Trans>}
-        description={<Trans>What this rule attached is detached. What a person attached stays.</Trans>}
+        description={<Trans>Its kind of misconfiguration stops counting against its control or layer.</Trans>}
       />
     </DetailPageLayout>
   );

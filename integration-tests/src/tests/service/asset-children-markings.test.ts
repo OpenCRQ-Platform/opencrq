@@ -125,7 +125,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     await db.insert(tags).values({ id: mergedTagId, tenantId, name: 'cardholder', mergedIntoTagId: rootTagId, mergedAt: now });
     await db.insert(supportingAssetTags).values({ id: uuidv7(), tenantId, supportingAssetId: red, tagId: mergedTagId });
     await db.insert(openaevScanMeasurements).values({
-      tenantId, connectorId, supportingAssetId: red, scenarioId: 'scan', scenarioName: 'Weekly scan', observationId: 'obs', platformTypes: ['unknown'], result: 'findings', evaluatedAt: now,
+      tenantId, connectorId, supportingAssetId: red, scenarioId: 'scan', scenarioName: 'Weekly scan', observationId: 'obs', platformTypes: ['VULNERABILITY_SCANNER'], result: 'findings', evaluatedAt: now,
     });
 
     const cveRowId = uuidv7();

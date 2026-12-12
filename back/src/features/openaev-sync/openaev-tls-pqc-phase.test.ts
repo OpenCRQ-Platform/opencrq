@@ -45,12 +45,6 @@ const mocks = {
   markScopesEnumerated: vi.fn(),
   recomputeEvidenceStateForAssets: vi.fn(),
   findMisconfigurationObservedAtByScope: vi.fn(),
-  getSimulation: vi.fn(),
-  getScenario: vi.fn(),
-  listScenarioInjects: vi.fn(),
-  listTags: vi.fn(),
-  listLiveControlPointScenarios: vi.fn(),
-  recordControlPoints: vi.fn(),
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the phase makes are provided
@@ -64,10 +58,6 @@ const client = {
   listAssetGroups: mocks.listAssetGroups,
   getAssetExecutionTraces: mocks.getAssetExecutionTraces,
   getInjectStatusAllTraces: mocks.getInjectStatusAllTraces,
-  getSimulation: mocks.getSimulation,
-  getScenario: mocks.getScenario,
-  listScenarioInjects: mocks.listScenarioInjects,
-  listTags: mocks.listTags,
 } as unknown as OpenaevTlsPqcClient;
 
 const svc: TlsPqcPhaseServices = {
@@ -81,22 +71,6 @@ const svc: TlsPqcPhaseServices = {
     recomputeEvidenceStateForAssets: mocks.recomputeEvidenceStateForAssets,
     findMisconfigurationObservedAtByScope: mocks.findMisconfigurationObservedAtByScope,
   },
-  controlPoints: {
-    listLiveControlPointScenarios: mocks.listLiveControlPointScenarios,
-    recordControlPoints: mocks.recordControlPoints,
-  },
-};
-
-/** Each simulation launched from the scenario named, which OpenAEV serves with one `tls-pqc` inject. */
-const givenScenarios = (scenarioBySimulation: Record<string, string | null>) => {
-  mocks.getSimulation.mockImplementation((_tenantId: string, simulationId: string) => Promise.resolve({
-    exercise_id: simulationId, exercise_scenario: scenarioBySimulation[simulationId] ?? null, exercise_end_date: '2026-12-04T11:00:00Z',
-  }));
-  mocks.getScenario.mockImplementation((_tenantId: string, scenarioId: string) => Promise.resolve({
-    scenario_id: scenarioId, scenario_name: `Scenario ${scenarioId}`, scenario_tags: ['tag-pq'], scenario_recurrence: '0 0 6 * * 1',
-  }));
-  mocks.listScenarioInjects.mockResolvedValue([{ inject_id: 'scenario-inject', inject_type: 'openaev_tls_pqc' }]);
-  mocks.listTags.mockResolvedValue([{ tag_id: 'tag-pq', tag_name: 'post-quantum' }]);
 };
 
 const sync = (overrides: { signal?: AbortSignal, assetIdMap?: Map<string, string> } = {}) => syncTlsPqcChecks({
@@ -125,8 +99,6 @@ const resetMocks = () => {
   mocks.getInjectStatusAllTraces.mockResolvedValue({});
   mocks.getTlsPqcCursor.mockResolvedValue(null);
   mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
-  mocks.listLiveControlPointScenarios.mockResolvedValue([]);
-  givenScenarios({});
 };
 
 const writtenRows = (): Array<MisconfigurationEvidenceRow> => mocks.bulkUpsertEvidence.mock.calls.flatMap((call: Array<Array<MisconfigurationEvidenceRow>>) => call[0]);
@@ -303,8 +275,7 @@ describe('the checks of syncTlsPqcChecks', () => {
   const states = (): Array<string> => writtenRows()
     .map((row) => `${row.sourceInjectId} ${row.supportingAssetId} ${row.misconfigurationKind}:${row.misconfigurationPort ?? ''} ${row.isExposed ? 'failed' : 'passed'}`);
 
-  it('writes every check of every port the report proves tested, failed where the run reported its defect, with the run and its scenario', async () => {
-    givenScenarios({ 'simulation-1': 'scenario-1' });
+  it('writes every check of every port the report proves tested, failed where the run reported its defect, with its run', async () => {
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'], { inject_exercise: 'simulation-1' })], {
       'inject-1': [{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_asset: { asset_id: 'asset-a' } }],
     });
@@ -320,7 +291,7 @@ describe('the checks of syncTlsPqcChecks', () => {
       'inject-1 sa-a key_below_transition_floor:443 passed',
       'inject-1 sa-a weak_certificate:443 passed',
     ]);
-    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ sourceSimulationId: 'simulation-1', openaevScenarioId: 'scenario-1' })]));
+    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ sourceSimulationId: 'simulation-1', sourceInjectId: 'inject-1' })]));
     expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
@@ -401,68 +372,5 @@ describe('the checks of syncTlsPqcChecks', () => {
 
     expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
     expect(mocks.saveTlsPqcCursor).not.toHaveBeenCalled();
-  });
-});
-
-describe('the control points of syncTlsPqcChecks', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    resetMocks();
-  });
-
-  const writtenScenarios = (): Array<string | null> => writtenRows().map((row) => row.openaevScenarioId);
-
-  it('records the scenario of every finished simulation, with its tags, recurrence, injectors and last run, before the checks', async () => {
-    givenScenarios({ 'simulation-1': 'scenario-1', 'simulation-2': 'scenario-1' });
-    mocks.searchFinishedSimulations.mockResolvedValue(page([
-      { exercise_id: 'simulation-1', exercise_updated_at: '2026-12-04T00:00:00Z' },
-      { exercise_id: 'simulation-2', exercise_updated_at: '2026-12-03T00:00:00Z' },
-    ]));
-
-    await sync();
-
-    expect(mocks.recordControlPoints).toHaveBeenCalledWith({
-      connectorId: 'connector-1',
-      openaevTenantId: 'oa-tenant-1',
-      controlPoints: [{
-        openaevScenarioId: 'scenario-1',
-        name: 'Scenario scenario-1',
-        tags: ['post-quantum'],
-        injectorTypes: ['openaev_tls_pqc'],
-        recurrence: '0 0 6 * * 1',
-        recurrenceStart: null,
-        recurrenceEnd: null,
-        lastSimulationId: expect.stringMatching(/^simulation-/),
-        lastRunAt: new Date('2026-12-04T11:00:00Z'),
-      }],
-      goneScenarioIds: [],
-    });
-    expect(mocks.recordControlPoints.mock.invocationCallOrder[0]).toBeLessThan(mocks.findMisconfigurationObservedAtByScope.mock.invocationCallOrder[0]);
-  });
-
-  it('gives an atomic testing no scenario, and marks gone a recorded scenario OpenAEV no longer has', async () => {
-    mocks.listLiveControlPointScenarios.mockResolvedValue(['scenario-deleted']);
-    mocks.getScenario.mockRejectedValue(new OpenaevNotFoundError('gone'));
-    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
-      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
-    });
-
-    await sync();
-
-    expect(mocks.recordControlPoints).toHaveBeenCalledWith(expect.objectContaining({ controlPoints: [], goneScenarioIds: ['scenario-deleted'] }));
-    expect(writtenScenarios()).toEqual([null]);
-  });
-
-  it('reads a verdict of a scenario OpenAEV did not answer for as a one-off test, and marks nothing gone', async () => {
-    givenScenarios({ 'simulation-1': 'scenario-1' });
-    mocks.getScenario.mockRejectedValue(new Error('timeout'));
-    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'], { inject_exercise: 'simulation-1' })], {
-      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
-    });
-
-    await sync();
-
-    expect(mocks.recordControlPoints).toHaveBeenCalledWith(expect.objectContaining({ controlPoints: [], goneScenarioIds: [] }));
-    expect(writtenScenarios()).toEqual([null]);
   });
 });

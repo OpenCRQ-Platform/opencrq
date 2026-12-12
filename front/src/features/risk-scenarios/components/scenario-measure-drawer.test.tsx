@@ -12,12 +12,16 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<object>(),
   Link: ({ to, params, search, children }: {
     to: string,
-    params?: (prev: { tenantId: string }) => { controlId: string, organizationId?: string },
+    params?: (prev: { tenantId: string }) => { controlId?: string, organizationId?: string, evidenceId?: string },
     search?: { verdict: string },
     children: ReactNode,
   }) => {
     const resolved = params?.({ tenantId: 'tenant' });
-    return <a data-to={to} data-control={resolved?.controlId} data-scope={resolved?.organizationId} data-verdict={search?.verdict}>{children}</a>;
+    return (
+      <a data-to={to} data-control={resolved?.controlId} data-scope={resolved?.organizationId} data-evidence={resolved?.evidenceId} data-verdict={search?.verdict}>
+        {children}
+      </a>
+    );
   },
 }));
 
@@ -30,7 +34,8 @@ afterEach(() => {
   cleanup();
 });
 
-const POINT_ID = '0193a000-0000-7000-8000-000000000030';
+const FAILED_FINDING_ID = '0193a000-0000-7000-8000-000000000030';
+const PASSED_FINDING_ID = '0193a000-0000-7000-8000-000000000031';
 
 const PQC: MeasuredControl = {
   capabilityId: '0193a000-0000-7000-8000-000000000001',
@@ -52,7 +57,6 @@ const PQC: MeasuredControl = {
   coverageP10: 3.6 / 7,
   coverageP90: 4 / 7,
   mitreTechniqueIds: [],
-  controlPoints: [{ id: POINT_ID, name: 'PQC customer portal', origin: 'rule', ruleName: 'Contains tls-pqc', lastRunAt: '2026-12-05T06:00:00Z', gone: false, passed: 4, failed: 3 }],
   assets: 7,
   passed: 4,
   failed: 3,
@@ -62,9 +66,9 @@ const PQC: MeasuredControl = {
   reach: 0.8,
   cappedByControl: null,
   carriers: [
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, controlPoint: { id: POINT_ID, name: 'PQC customer portal' }, oneOffTest: false },
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, controlPoint: null, oneOffTest: true },
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], stale: false, controlPoint: null, oneOffTest: false },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, finding: { evidenceId: FAILED_FINDING_ID, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 } },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, finding: { evidenceId: PASSED_FINDING_ID, check: 'tls-pqc', kind: 'no_tls13', port: null } },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], stale: false, finding: null },
   ],
   assetsToComplete: { controlId: '0193a000-0000-7000-8000-000000000002', organizationId: '0193a000-0000-7000-8000-0000000000f1', count: 0 },
 };
@@ -100,12 +104,12 @@ describe('ScenarioMeasureDrawer', () => {
     expect(screen.getByText('3')).toBeTruthy();
   });
 
-  it('lists the control points, and each carrier with the point behind its verdict and the share it counts for', () => {
+  it('lists each carrier with the finding behind its verdict, as a link to it, and the share it counts for', () => {
     renderDrawer(PQC);
 
-    expect(screen.getAllByText('PQC customer portal')).toHaveLength(2);
-    expect(screen.getByText('Rule: Contains tls-pqc')).toBeTruthy();
-    expect(screen.getByText('One-off test')).toBeTruthy();
+    expect(screen.getByText('No hybrid post-quantum key exchange (port 443)').closest('a')?.dataset.evidence).toBe(FAILED_FINDING_ID);
+    expect(screen.getByText('TLS 1.3 not supported').closest('a')?.dataset.evidence).toBe(PASSED_FINDING_ID);
+    expect(screen.queryByText(/OpenAEV scenario|One-off test|Control point/)).toBeNull();
     expect(screen.getByText('94%')).toBeTruthy();
     expect(screen.getByText('0%')).toBeTruthy();
     expect(screen.getByText('70%')).toBeTruthy();
@@ -122,10 +126,9 @@ describe('ScenarioMeasureDrawer', () => {
   });
 
   it('reads the layer as absent when the scenario links no asset carrying its data', () => {
-    renderDrawer({ ...PQC, assets: 0, passed: 0, failed: 0, untested: 0, carriers: [], controlPoints: [] });
+    renderDrawer({ ...PQC, assets: 0, passed: 0, failed: 0, untested: 0, carriers: [] });
 
     expect(screen.getByText(/so the layer reads as absent/)).toBeTruthy();
-    expect(screen.queryByText('Control points')).toBeNull();
   });
 
   it("points to the assets to complete on the control's Assets tab, in the scenario's scope", () => {

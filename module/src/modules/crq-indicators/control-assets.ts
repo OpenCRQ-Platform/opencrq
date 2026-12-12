@@ -47,12 +47,12 @@ export const controlAssetToComplete = (asset: {
 
 /**
  * What an asset's findings say of a control and its layers: those a measurement rule counts against
- * them, each read from its latest run whatever produced it.
+ * them, as their Findings tab lists them.
  */
 export interface ControlAssetFindings {
   /** The worst finding wins: one fresh failure fails the asset, a result older than the validity expires. */
   result: ControlAssetVerdict,
-  /** The latest run among the findings the result is read from, null while untested. */
+  /** The latest Last seen among the findings the result is read from, null while untested. */
   lastSeenAt: Date | null,
   /** Of the findings the asset's control filter lists, those applicable and those passed. */
   applicableFindingCount: number,
@@ -111,7 +111,7 @@ export const controlAssetVerdictOf = <Test extends VerdictReading>(
   return { verdict: 'untested', test: latestOf(latest) ?? null };
 };
 
-/** One finding of an asset a measurement rule counts against a member of the control, with its latest run. */
+/** One finding of an asset a measurement rule counts against a member of the control, applicable or passed, with its Last seen. */
 export interface CountedCheck {
   evidenceId: string,
   isExposed: boolean,

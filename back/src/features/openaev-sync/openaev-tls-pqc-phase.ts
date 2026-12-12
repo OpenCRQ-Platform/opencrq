@@ -1,11 +1,9 @@
 import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
 import type { MisconfigurationEvidenceRow, OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
-import type { ControlPointsPhaseServices } from './openaev-control-points-phase';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import { OpenaevNotFoundError } from './openaev-api-client';
-import { syncControlPoints } from './openaev-control-points-phase';
 import {
   assetsCheckedBy,
   buildTlsPqcEvidenceRows,
@@ -30,7 +28,7 @@ const FETCH_CONCURRENCY = 8;
 const RETIREMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc check';
 
 /** The service methods the phase calls, as plain functions so a test can hand them over as `vi.fn()`. */
-export interface TlsPqcPhaseServices extends ControlPointsPhaseServices {
+export interface TlsPqcPhaseServices {
   openaevConnector: {
     getTlsPqcCursor: (connectorId: string, openaevTenantId: string) => Promise<string | null>,
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
@@ -84,17 +82,16 @@ const readAll = async <T>(fetchPage: (page: number) => Promise<{ content: Array<
 
 /**
  * The finished `tls-pqc` runs of one OpenAEV tenant changed since `since`, each with its findings
- * and the endpoints its structured report names:
- * the atomic testings, then the injects of the simulations that finished, with the ids of those
- * simulations. An inject is recognised by its contract's injector, and one deleted between the
- * listing and its read is left out.
+ * and the endpoints its structured report names: the atomic testings, then the injects of the
+ * simulations that finished. An inject is recognised by its contract's injector, and one deleted
+ * between the listing and its read is left out.
  */
 export const readFinishedTlsPqcRuns = async (params: {
   client: OpenaevTlsPqcClient,
   openaevTenantId: string,
   since: Date,
   signal: AbortSignal,
-}): Promise<{ runs: Array<TlsPqcInjectRun>, simulationIds: Array<string> }> => {
+}): Promise<Array<TlsPqcInjectRun>> => {
   const { client, openaevTenantId, since, signal } = params;
   const candidateIds = new Set<string>();
   const atomicTestings = await walkSince((page) => client.searchAtomicTestings(openaevTenantId, page), (inject) => inject.inject_updated_at, since, signal);
@@ -131,7 +128,7 @@ export const readFinishedTlsPqcRuns = async (params: {
     }
   }, signal);
   logTrace('OpenAEV tls-pqc runs read', { openaevTenantId, atomicTestings: atomicTestings.length, simulations: simulations.length, runs: runs.length });
-  return { runs, simulationIds: simulations.map((simulation) => simulation.exercise_id) };
+  return runs;
 };
 
 /** The members of every asset group of the tenant, static and dynamic, as OpenAEV resolves them now. */
@@ -218,11 +215,10 @@ const enumeratedScopesOf = (run: TlsPqcInjectRun, openaevAssetId: string, knownS
 /**
  * Reads the finished `tls-pqc` checks of one OpenAEV tenant and writes, for each asset a run tested,
  * every check of every port it proves it tested, passed or failed, and the defects it reports
- * elsewhere, each row naming its run and the OpenAEV scenario that run came from. Every run newer
+ * elsewhere, each row naming its run. Every run newer
  * than what an asset holds writes its rows, so each is an occurrence of the checks; the latest then
  * closes what it no longer reports under the scopes it walked whole (`enumeratedScopesOf`): OpenAEV
- * keeps a finding once the server is fixed, so only the latest run tells what is still wrong. The
- * scenarios the finished simulations were launched from are recorded as control points first.
+ * keeps a finding once the server is fixed, so only the latest run tells what is still wrong.
  *
  * A run that reached an asset without testing it, and a port it did not reach, leave their checks as
  * they were. An asset OpenCRQ does not know, or a target with no asset, is skipped. A run older than
@@ -244,19 +240,7 @@ export const syncTlsPqcChecks = async (params: {
   const floor = startedAt.getTime() - LOOKBACK_MS;
   const since = new Date(Math.max(cursor === null ? floor : new Date(cursor).getTime(), floor));
 
-  const { runs, simulationIds } = await readFinishedTlsPqcRuns({ client, openaevTenantId, since, signal });
-  if (signal.aborted) {
-    return { written: 0, assets: 0 };
-  }
-  // Recorded before the checks, so that a run of a scenario never waits for its control point.
-  const scenarioOfSimulation = await syncControlPoints({
-    client,
-    svc,
-    connectorId,
-    openaevTenantId,
-    simulationIds: [...simulationIds, ...runs.flatMap((run) => run.simulationId ?? [])],
-    signal,
-  });
+  const runs = await readFinishedTlsPqcRuns({ client, openaevTenantId, since, signal });
   if (signal.aborted) {
     return { written: 0, assets: 0 };
   }
@@ -296,8 +280,7 @@ export const syncTlsPqcChecks = async (params: {
     if (unrecognised.length > 0) {
       logWarn('A tls-pqc finding has wording this reader does not know: the run passes no check of the asset and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
     }
-    const openaevScenarioId = run.simulationId === null ? null : scenarioOfSimulation.get(run.simulationId) ?? null;
-    return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId, openaevScenarioId });
+    return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId });
   }));
   // Taken before the findings are written, so that what the latest run reported compares as
   // fresher, and on the wall clock the evidence service stamps sources with.

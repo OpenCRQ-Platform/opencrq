@@ -176,8 +176,6 @@ type BulkEvidenceRow = {
   sourceScenarioName?: string | null,
   sourceSimulationId?: string | null,
   sourceInjectId?: string | null,
-  /** The OpenAEV scenario the run was launched from, which a check's verdict log keeps; null for a one-off test. */
-  openaevScenarioId?: string | null,
   /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`). */
   connectorId: string | null,
   sourceFindingId: string,
@@ -299,7 +297,6 @@ const buildVerdictChanges = (params: {
           recordedAt: params.now,
           sourceSimulationId: row.sourceSimulationId ?? null,
           sourceInjectId: row.sourceInjectId ?? null,
-          openaevScenarioId: row.openaevScenarioId ?? null,
         });
       }
       standing = { isExposed: row.isExposed, evaluatedAt: row.evaluatedAt };

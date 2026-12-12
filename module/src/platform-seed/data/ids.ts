@@ -429,7 +429,6 @@ export const hndlDemoAssessmentEventId = (index: number): string => seededRowId(
 export const Organization_AcmeDigital = '019edb28-0050-7000-8000-000000000006';
 export const PrimaryAsset_DigitalCustomerData = '019edb28-0050-7000-8000-000000000007';
 export const FinancialProfile_AcmeDigital = '019edb28-0050-7000-8000-000000000008';
-export const ControlPoint_HndlWeeklyCheck = '019edb28-0050-7000-8000-000000000009';
 export const ThirdParty_MeridianPensionFund = '019edb28-0050-7000-8000-00000000000a';
 export const ThirdParty_NorthgateClearing = '019edb28-0050-7000-8000-00000000000b';
 export const ThirdParty_AcmeBankSecurities = '019edb28-0050-7000-8000-00000000000c';

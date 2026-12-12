@@ -1,5 +1,7 @@
 import type { EventOrigin, SupportToPrimaryLinkRole } from '@app/module';
 import {
+  assetEvidence,
+  assetEvidenceHistory,
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   BusinessValueCategory_PersonalData,
@@ -7,7 +9,7 @@ import {
   deriveSeedId,
   riskScenarios,
 } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
@@ -68,7 +70,6 @@ describe('the measured post-quantum coverage of a scenario', () => {
     checkName: 'tls-pqc',
     injectId: uuidv7(),
     simulationId: null,
-    openaevScenarioId: null,
     verdict: value,
     checkedAt,
   });
@@ -171,35 +172,20 @@ describe('the measured post-quantum coverage of a scenario', () => {
       expect(pqc.coverageP90).toBeGreaterThan(pqc.coverage);
     });
 
-    it('should name the control point behind each verdict, and a verdict with none as a one-off test', async () => {
-      await services.withOrigin(connectorOrigin).controlPoints.recordControlPoints({
-        connectorId,
-        openaevTenantId: 'oaev-tenant',
-        controlPoints: [{
-          openaevScenarioId: 'scenario-weekly',
-          name: 'Weekly post-quantum check',
-          tags: [],
-          injectorTypes: ['openaev_tls_pqc'],
-          recurrence: null,
-          recurrenceStart: null,
-          recurrenceEnd: null,
-          lastSimulationId: 'simulation-1',
-          lastRunAt: hoursAgo(1),
-        }],
-        goneScenarioIds: [],
-      });
-      await record([{ ...verdict(storage, 'failed', hoursAgo(0.5)), simulationId: 'simulation-1', openaevScenarioId: 'scenario-weekly' }]);
-
+    it('should name the finding behind each verdict, the applicable one of a failing asset', async () => {
       const pqc = await pqcOf(scenarioId);
 
-      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.controlPoint?.name ?? null, carrier.oneOffTest])).toEqual([
-        ['storage', 'Weekly post-quantum check', false],
-        ['portal', null, true],
-        ['archive', null, false],
-        ['gateway', null, false],
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.finding?.kind ?? null, carrier.finding?.port ?? null])).toEqual([
+        ['storage', 'failed', 'no_hybrid_key_exchange', 443],
+        ['portal', 'passed', 'no_hybrid_key_exchange', 443],
+        ['archive', null, null, null],
+        ['gateway', null, null, null],
       ]);
-      expect(pqc.controlPoints).toEqual([expect.objectContaining({ name: 'Weekly post-quantum check', origin: 'rule', gone: false, passed: 0, failed: 1 })]);
-      expect(pqc.controlPoints[0].ruleName).not.toBeNull();
+      const [failing] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
+        eq(assetEvidence.supportingAssetId, storage),
+        eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'),
+      ));
+      expect(pqc.carriers[0].finding?.evidenceId).toBe(failing.id);
     });
 
     it('should count a verdict older than the validity of a test result at the declared coverage', async () => {
@@ -225,6 +211,34 @@ describe('the measured post-quantum coverage of a scenario', () => {
         ['archive', null, false, []],
         ['gateway', null, false, []],
       ]);
+    });
+
+    it('should not count a finding a person set aside, for the layer, the asset or the tenant, as the layer\'s Findings tab lists it', async () => {
+      const [failing] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
+        eq(assetEvidence.supportingAssetId, storage),
+        eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'),
+      ));
+      expect(await scoped().crqIndicators.getAssetControlVerdict({ supportingAssetId: storage, capabilityExternalId: 'DIT-PQC' })).toBe('failed');
+
+      await db.insert(assetEvidenceHistory).values({
+        id: uuidv7(), tenantId, assetEvidenceId: failing.id, state: 'dismissed', stateChangedAt: new Date(), origin: 'user',
+        dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix', reason: 'Accepted',
+      });
+
+      expect(await pqcOf(scenarioId)).toMatchObject({ assets: 4, passed: 1, failed: 0, untested: 3 });
+      expect(await scoped().crqIndicators.getAssetControlVerdict({ supportingAssetId: storage, capabilityExternalId: 'DIT-PQC' })).toBe('untested');
+      expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 2, passed: 2, failed: 0 });
+    });
+
+    it('should neither score nor count a carrier of a family the layer does not protect', async () => {
+      const bucket = uuidv7();
+      await scoped().supportingAssets.createSupportingAsset({ id: bucket, name: 'bucket', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'cloud_resource' });
+      await link(bucket, customerRecords, ['stores']);
+      await record([verdict(bucket, 'failed', hoursAgo(1))]);
+
+      const pqc = await pqcOf(scenarioId);
+      expect(pqc).toMatchObject({ assets: 4, passed: 1, failed: 1, untested: 2 });
+      expect(pqc.carriers.map((carrier) => carrier.name)).not.toContain('bucket');
     });
 
     it('should count the tenant\'s tested assets by their latest verdict, whatever scenario carries them', async () => {

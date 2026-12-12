@@ -29,7 +29,6 @@ export {
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
 export {
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
-  MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TYPES,
 } from './modules/control-points/constants';

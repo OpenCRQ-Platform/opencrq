@@ -829,7 +829,7 @@ and key below the transition floor have no default rule: safe until a quantum co
 stay findings with no effect on the engine. Each kind is a check of its own, one finding per
 asset and port, passed or failed (`buildTlsPqcEvidenceRows`); a failed handshake and a port not checked
 are no checks and leave the port's checks as they were, and a kind no rule names moves no figure. For
-the measured layer the rules are read at every reading (`findAssetCheckVerdicts`), so a rule change
+the measured layer the rules are read at every reading (`findAssetFindingVerdicts`), so a rule change
 reaches the figures at once. For any other control, the run counts the estate's assets of the
 families the control protects carrying an applicable misconfiguration of a counted kind
 (`findMisconfiguredAssetCounts`, `withMisconfigurations`), and reads them as that many failed tests
@@ -843,20 +843,19 @@ product reads the declaration to the bit.
 exchange layer (`DIT-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
 now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
 assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its result
-read from its checks (`findScenarioDataCarrierVerdicts`, `findAssetCheckVerdicts`): of each check a rule
-counts against the layer, the latest run counting for it, failed when one failed, passed when all
-passed, never stored. The control's coverage is the mean of a score per asset. A run, one row per check
-in `asset_evidence_verdicts` with its simulation, inject and OpenAEV scenario, counts for the layer only
-through a control point attached to it, the OpenAEV scenario its simulation was launched from
-(`control-points` module), or as a one-off test with no scenario, an atomic testing
-(`verdictCountsFor`); `MEASURED_CONTROLS` only says which injector reads which control. Every tenant's
-default measurement rule for the layer attaches each scenario running a `tls-pqc` inject, so with it on
-every run counts.
-Patch management (`PATCH`) reads OpenAEV's vulnerability scans through the same attachments, never
-asset by asset: a scan measurement counts for its coverage and its clean share only while its
-scenario is a control point attached to `PATCH` (`isMeasurableCapability`, `countScanCoverage`), a
-second default rule attaching the scenarios running the Nuclei scanner, so a VULNERABILITY
-expectation another injector raises, a `tls-pqc` check's first, never reads as a patch scan.
+read from its findings (`findScenarioDataCarrierVerdicts`, `findAssetFindingVerdicts`), never stored:
+the rows the layer's Findings tab lists, the findings of a kind a rule counts against the layer on
+an asset of a family it protects (`findCountedFindings`). An applicable finding fails its asset, a
+passed one passes it, a resolved or set aside one does not count, and an asset of a family the layer
+does not protect is neither scored nor counted, so it leaves `assets`. Whatever produced a finding (an
+OpenAEV scenario, a simulation, an atomic testing, another source) decides nothing.
+The control's coverage is the mean of a score per asset; `MEASURED_CONTROLS` only says which injector
+reads which control, for its reach.
+Patch management (`PATCH`) reads OpenAEV's vulnerability scans, never asset by asset: a scan
+measurement counts for its coverage and its clean share when a vulnerability scanner reported it
+(`VULNERABILITY_SCANNER_PLATFORM_TYPE`), whatever scenario ran it, and no check wrote a verdict on its
+asset in the same simulation (`countScanCoverage`): the post-quantum check registers as a vulnerability
+scanner too, and its VULNERABILITY expectation never reads as a patch scan.
 
 **The per-asset score.** With `d = min(coefficient(bucket), cap)` the declared share of an asset and
 `r` the injector's reach, a catalogue constant per injector (`MEASURED_CONTROLS`, `TLS_PQC_REACH` =
@@ -864,9 +863,9 @@ expectation another injector raises, a `tls-pqc` check's first, never reads as a
 
 | The asset | Score |
 | --- | --- |
-| no fresh verdict: no counted check tested, or checked longer ago than the tenant's `measuredValidityDays` (`isFreshVerdict`, null never expiring) | `d` |
+| no fresh verdict: no counted finding, or all last seen longer ago than the tenant's `measuredValidityDays` (`isFreshVerdict`, null never expiring), which the Findings tab says on the row | `d` |
 | passed | `r + (1 - r) x d` |
-| failed: a check a rule counts against the layer failed | `0` |
+| failed: a finding a rule counts against the layer is applicable | `0` |
 
 ```
 c = (passed x (r + (1 - r) x d) + untested x d) / assets          0 when the scenario links no asset
@@ -903,9 +902,9 @@ coefficient, and a lever, plan or basket moving the bucket moves the declared pa
 post-quantum layer enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
 reading to the scenario's Controls tab, with every data carrier and its latest verdict (`carriers`, a
-stale one null and marked `stale`, the control point that gave it or `oneOffTest`), the coefficient an untested one counts at (`declaredCoverage`),
+stale one null and marked `stale`, the finding that decided it as `finding`), the coefficient an untested one counts at (`declaredCoverage`),
 the reach (`reach`), the p10 and p90 of the coverage the worlds draw (`measuredCoverageRange`, read
-off the exact distribution of the two binomial draws) and the control points behind the verdicts, so
+off the exact distribution of the two binomial draws), so
 the measure drawer spells out the computation. On that tab the layer is a row of the levers table like
 every control, its Coverage the declared bucket; a "Measured on" column says what each figure is
 counted over: the layer's data carriers and how many a test reached, opening the drawer, or for every

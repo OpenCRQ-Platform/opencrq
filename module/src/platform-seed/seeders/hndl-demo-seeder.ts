@@ -6,8 +6,6 @@ import { supportToPrimaryLinks } from '../../modules/asset-dependencies/schema';
 import { BusinessValueCategory_PersonalData, BusinessValueCategory_ProprietaryInformation } from '../../modules/business-value-categories/data';
 import { primaryAssetBusinessValueCategories } from '../../modules/business-value-categories/schema';
 import { controlCapabilitiesData } from '../../modules/controls/capability/data/capabilities.generated';
-import { DEFAULT_MEASUREMENT_RULE, defaultMeasurementRuleId } from '../../modules/control-points';
-import { controlPointAttachments, openaevControlPoints } from '../../modules/control-points/schema';
 import { controlCapabilityAssessmentEvents, controlCapabilityAssessments } from '../../modules/controls/capability/schema';
 import { crqIndicatorTefInputs } from '../../modules/crq-indicators/schema';
 import { financialProfiles } from '../../modules/financial-profiles/schema';
@@ -34,7 +32,6 @@ import {
   HNDL_ASSET_SPECS,
   HNDL_CHECK_WAVES,
   HNDL_DIT_ASSESSMENTS,
-  HNDL_OPENAEV_SCENARIO,
   HNDL_OPENAEV_TENANT_ID,
   HNDL_PRIMARY_ASSET_LIFETIME_YEARS,
   hndlOpenaevAssetId,
@@ -43,7 +40,6 @@ import {
 import { acmeCorpFinancialProfile } from '../data/financial-profiles';
 import { acmeOrganizations } from '../data/organizations';
 import {
-  ControlPoint_HndlWeeklyCheck,
   FinancialProfile_AcmeDigital,
   hndlDemoAssessmentEventId,
   hndlDemoAssessmentId,
@@ -223,31 +219,6 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
   })));
   await db.insert(supportToPrimaryLinks).values(links.map((link, index) => ({ id: hndlDemoPrimaryLinkId(index), ...link })));
 
-  // Both waves come from one OpenAEV scenario, which the tenant's default rule attaches to the layer.
-  await db.insert(openaevControlPoints).values({
-    id: ControlPoint_HndlWeeklyCheck,
-    tenantId: Tenant_Acme,
-    connectorId: IntegrationSetting_AcmeOpenaev,
-    openaevTenantId: HNDL_OPENAEV_TENANT_ID,
-    openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
-    name: HNDL_OPENAEV_SCENARIO.name,
-    tags: [...HNDL_OPENAEV_SCENARIO.tags],
-    injectorTypes: [DEFAULT_MEASUREMENT_RULE.injectorType],
-    recurrence: HNDL_OPENAEV_SCENARIO.recurrence,
-    recurrenceStart: waveAt(0),
-    lastSimulationId: HNDL_CHECK_WAVES[1].simulationId,
-    lastRunAt: waveAt(1),
-    createdAt: waveAt(0),
-    updatedAt: waveAt(1),
-  });
-  await db.insert(controlPointAttachments).values({
-    tenantId: Tenant_Acme,
-    controlPointId: ControlPoint_HndlWeeklyCheck,
-    capabilityId: capabilityIdOf(DEFAULT_MEASUREMENT_RULE.capabilityExternalId),
-    origin: 'rule',
-    ruleId: defaultMeasurementRuleId(Tenant_Acme),
-    createdAt: waveAt(0),
-  });
   await db.insert(openaevAssets).values(HNDL_ASSET_SPECS.map((_spec, index) => ({
     tenantId: Tenant_Acme,
     connectorId: IntegrationSetting_AcmeOpenaev,
@@ -314,7 +285,6 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
           recordedAt: waveAt(run.wave),
           sourceSimulationId: wave.simulationId,
           sourceInjectId: wave.injectId,
-          openaevScenarioId: HNDL_OPENAEV_SCENARIO.id,
         });
         const previous = runIndex === 0 ? undefined : runs[runIndex - 1];
         if (previous === undefined || (previous.line === null) !== (run.line === null)) {

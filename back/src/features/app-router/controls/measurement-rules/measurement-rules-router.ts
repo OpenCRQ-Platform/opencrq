@@ -1,10 +1,7 @@
 import {
   CapabilityNotFoundError,
-  CapabilityNotMeasurableError,
   CATALOGUE_EDGE_FUNCTIONS,
-  DEPENDENCY_RULE_NAME_PATTERN_KINDS,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
-  MEASUREMENT_RULE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TECHNIQUE_LIMIT,
   MEASUREMENT_RULE_TYPES,
@@ -18,15 +15,6 @@ import { z } from 'zod';
 import type { TenantProcedure, TenantSecurityProcedure } from '../../app-router-router';
 import { router } from '../../../../trpc';
 import { withBadRequestOn, withNotFoundOn } from '../../structured-error-conflict';
-
-const OPTIONAL_TEXT = z.string().trim().max(MEASUREMENT_RULE_PATTERN_MAX_LENGTH).nullable();
-
-const SCENARIO_CONDITIONS_INPUT = z.object({
-  namePattern: OPTIONAL_TEXT,
-  namePatternKind: z.enum(DEPENDENCY_RULE_NAME_PATTERN_KINDS).nullable(),
-  tag: OPTIONAL_TEXT,
-  injectorType: OPTIONAL_TEXT,
-});
 
 const MISCONFIGURATION_INPUT = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
@@ -68,15 +56,11 @@ const RULE_ROW_SCHEMA = z.object({
   enabled: z.boolean(),
   /** A built-in rule: only whether it is enabled may change, and it is never removed. */
   isDefault: z.boolean(),
-  namePattern: z.string().nullable(),
-  namePatternKind: z.enum(DEPENDENCY_RULE_NAME_PATTERN_KINDS).nullable(),
-  tag: z.string().nullable(),
-  injectorType: z.string().nullable(),
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
-  /** The OpenAEV scenarios its conditions match, or the applicable findings of its kind. */
+  /** The applicable findings of its kind. */
   matchCount: z.number().int(),
-  /** The techniques a misconfiguration rule says its defect opens; none on a scenario rule. */
+  /** The techniques the rule says its defect opens. */
   techniques: z.array(TECHNIQUE_SCHEMA),
 });
 
@@ -89,27 +73,7 @@ const TARGET_SCHEMA = z.object({
   parentName: z.string().nullable(),
 });
 
-const OPTIONS_SCHEMA = z.object({
-  targets: z.object({ openaevScenario: z.array(TARGET_SCHEMA), misconfiguration: z.array(TARGET_SCHEMA) }),
-  tags: z.array(z.string()),
-  injectorTypes: z.array(z.string()),
-});
-
-const SCENARIO_PREVIEW_SCHEMA = z.object({
-  /** The scenarios the rule would attach if saved now. */
-  total: z.number().int(),
-  /** Matched, but a person already attached them: the rule leaves them alone. */
-  alreadyManual: z.number().int(),
-  /** Matched, but a person detached them: no rule attaches them again. */
-  suppressed: z.number().int(),
-  scenarios: z.array(z.object({
-    id: z.uuid(),
-    name: z.string(),
-    openaevTenantId: z.string(),
-    openaevScenarioId: z.string(),
-    goneAt: z.date().nullable(),
-  })),
-});
+const OPTIONS_SCHEMA = z.object({ targets: z.array(TARGET_SCHEMA) });
 
 const CAPABILITY_REF_SCHEMA = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
 
@@ -135,13 +99,11 @@ const MISCONFIGURATION_PREVIEW_SCHEMA = z.object({
 });
 
 const withRuleErrors = <T>(fn: () => Promise<T>): Promise<T> => withNotFoundOn(MeasurementRuleNotFoundError, () =>
-  withNotFoundOn(CapabilityNotFoundError, () =>
-    withBadRequestOn(CapabilityNotMeasurableError, () =>
-      withBadRequestOn(MeasurementRuleRefusedError, fn))));
+  withNotFoundOn(CapabilityNotFoundError, () => withBadRequestOn(MeasurementRuleRefusedError, fn)));
 
 /** Every member reads the rules, and changing them takes the right to edit the engine settings. */
 export const measurementRulesRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
-  // eslint-disable-next-line app/no-unbounded-list-query -- six built-in rules and the few an administrator writes by hand
+  // eslint-disable-next-line app/no-unbounded-list-query -- four built-in rules and the few an administrator writes by hand
   listMeasurementRules: procedure
     .output(z.array(RULE_ROW_SCHEMA))
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.listMeasurementRulesWithMatches()),
@@ -149,12 +111,6 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
   getMeasurementRuleOptions: procedure
     .output(OPTIONS_SCHEMA)
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMeasurementRuleOptions()),
-
-  previewScenarioRule: procedure
-    .input(SCENARIO_CONDITIONS_INPUT.extend({ capabilityId: z.uuid().nullable(), limit: PREVIEW_LIMIT }))
-    .output(SCENARIO_PREVIEW_SCHEMA)
-    .query(({ input: { limit, ...rule }, ctx: { services, origin } }) =>
-      withBadRequestOn(MeasurementRuleRefusedError, () => services.withOrigin(origin).controlPoints.previewMeasurementRule(rule, limit))),
 
   previewMisconfigurationRule: procedure
     .input(MISCONFIGURATION_INPUT.extend({ limit: PREVIEW_LIMIT }))
@@ -194,17 +150,6 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     })))
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).controlPoints.getAssetMisconfigurationTechniques(input.supportingAssetId)),
-
-  createScenarioRule: securityProcedure
-    .input(RULE_INPUT.and(SCENARIO_CONDITIONS_INPUT))
-    .output(z.object({ id: z.uuid() }))
-    .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.createMeasurementRule(input))),
-
-  updateScenarioRule: securityProcedure
-    .input(RULE_INPUT.and(SCENARIO_CONDITIONS_INPUT).and(z.object({ id: z.uuid() })))
-    .output(z.void())
-    .mutation(({ input: { id, ...rule }, ctx: { services, origin } }) =>
-      withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMeasurementRule(id, rule))),
 
   createMisconfigurationRule: securityProcedure
     .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(RULE_TECHNIQUES_INPUT))

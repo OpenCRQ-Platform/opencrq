@@ -38,7 +38,7 @@ export const readMeasuredCarriers = async (
 /**
  * The controls of a scenario's run with the coverage of each measured one counted on the assets
  * carrying the scenario's data, and its strength lifted by a passing check. Each measured control is
- * read once, through its own control points, and none is read when none is in the run.
+ * read once, and none is read when none is in the run.
  */
 export const withMeasuredCoverage = async <Control extends MeasurableControl>(
   controls: ReadonlyArray<Control>,

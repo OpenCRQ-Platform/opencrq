@@ -15,15 +15,6 @@ export type HndlPrimaryAsset = 'customer' | 'research';
 /** OpenAEV's default tenant, where an OpenAEV with a single tenant keeps everything. */
 export const HNDL_OPENAEV_TENANT_ID = '2cffad3a-0001-4078-b0e2-ef74274022c3';
 
-/** The OpenAEV scenario both waves' simulations were launched from, a weekly recurrence of the `tls-pqc` check. */
-export const HNDL_OPENAEV_SCENARIO = {
-  id: '6b2e9d4f-1c7a-4f3e-8d5b-2a9c0e7f1b33',
-  name: 'Weekly post-quantum TLS check',
-  tags: ['post-quantum'],
-  // OpenAEV's cron, seconds first: Mondays at 06:00.
-  recurrence: '0 0 6 * * 1',
-} as const;
-
 export const HNDL_CHECK_WAVES = [
   { daysAgo: 41, injectId: '3f6c1a2e-7b4d-4e8a-9c1f-5a2b7d9e0c41', simulationId: '8a1d4c7e-2f5b-4a9c-b3e6-0d7f1a2c4e91' },
   { daysAgo: 9, injectId: '3f6c1a2e-7b4d-4e8a-9c1f-5a2b7d9e0c09', simulationId: '8a1d4c7e-2f5b-4a9c-b3e6-0d7f1a2c4e92' },

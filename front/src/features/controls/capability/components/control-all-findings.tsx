@@ -9,7 +9,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { ControlRef } from '../types/capability';
 import type { ControlFindingRow } from '../utils/control-finding-rows';
-import { DebouncedSearchField } from '../../../../components/shared';
+import { DebouncedSearchField, TooltipHint, TooltipHintProvider } from '../../../../components/shared';
 import { AssetName } from '../../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../../components/ui/empty-value';
@@ -117,7 +117,7 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
     {
       id: 'countsAgainst',
       header: t`Counts against`,
-      size: 280,
+      size: 220,
       enableSorting: false,
       cell: ({ row }): ReactElement => <CountsAgainstCell ids={row.original.countsAgainst} members={members} controlId={capability.id} />,
     },
@@ -131,10 +131,19 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
     {
       id: 'lastEvaluatedAt',
       header: t`Last seen`,
-      size: 130,
-      cell: ({ row }): ReactElement => (row.original.lastEvaluatedAt === null
-        ? <EmptyValue />
-        : <span className="text-default-secondary">{formatDate(row.original.lastEvaluatedAt)}</span>),
+      size: 190,
+      cell: ({ row }): ReactElement => (
+        <span className="flex min-w-0 items-center gap-2">
+          {row.original.lastEvaluatedAt === null
+            ? <EmptyValue />
+            : <span className="text-default-secondary">{formatDate(row.original.lastEvaluatedAt)}</span>}
+          {row.original.tooOldToCount && (
+            <TooltipHint hint={t`Last seen before the validity of a test result: it does not count for the control.`}>
+              <span><Chip label={t({ message: 'Too old', context: 'a finding last seen before the validity of a test result' })} /></span>
+            </TooltipHint>
+          )}
+        </span>
+      ),
     },
     {
       id: 'ageDays',
@@ -150,70 +159,72 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
   ];
 
   return (
-    <DataPageLayout
-      data={rows}
-      total={data?.total ?? 0}
-      columns={columns}
-      isLoading={isLoading}
-      isPlaceholderData={isPlaceholderData}
-      isFetching={isFetching}
-      storageKey={TABLE_ID}
-      initialPageSize={PAGE_LIMIT}
-      initialSorting={DEFAULT_SORTING}
-      pageIndex={page - 1}
-      serverSorted
-      fixedColumnWidths
-      onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
-      callerFilters={{
-        active: filters.search !== '' || input.countsAgainst !== null,
-        onClearAll: () => {
-          setFilters({ search: '', countsAgainst: undefined });
-          setPage(1);
-        },
-      }}
-      emptyState={(
-        <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No finding a measurement rule counts against this control stands in this state.</Trans>
-        </Text>
-      )}
-      leftHeaderContent={(
-        <div className="flex flex-wrap items-center gap-3">
-          <DebouncedSearchField
-            placeholder={t`Search findings...`}
-            value={filters.search}
-            onCommit={(committed) => {
-              setFilters({ search: committed });
-              setPage(1);
-            }}
-            clearLabel={t`Clear search`}
-            maxLength={FINDINGS_SEARCH_MAX_LENGTH}
-            className="w-64"
-          />
-          <FindingListStateFilter
-            value={input.states}
-            counts={data?.stateCounts}
-            onChange={(checked) => {
-              setFilters({ state: formatFindingListStates(checked) });
-              setPage(1);
-            }}
-          />
-          <CountsAgainstFilter
-            value={input.countsAgainst ?? undefined}
-            members={members}
-            onChange={(countsAgainst) => {
-              setFilters({ countsAgainst });
-              setPage(1);
-            }}
-          />
-        </div>
-      )}
-      onClickRow={(row) => {
-        void navigate({
-          from: '/$tenantId/{-$organizationId}/controls/$controlId',
-          to: '/$tenantId/{-$organizationId}/findings/$evidenceId',
-          params: { evidenceId: row.original.evidenceId },
-        });
-      }}
-    />
+    <TooltipHintProvider>
+      <DataPageLayout
+        data={rows}
+        total={data?.total ?? 0}
+        columns={columns}
+        isLoading={isLoading}
+        isPlaceholderData={isPlaceholderData}
+        isFetching={isFetching}
+        storageKey={TABLE_ID}
+        initialPageSize={PAGE_LIMIT}
+        initialSorting={DEFAULT_SORTING}
+        pageIndex={page - 1}
+        serverSorted
+        fixedColumnWidths
+        onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
+        callerFilters={{
+          active: filters.search !== '' || input.countsAgainst !== null,
+          onClearAll: () => {
+            setFilters({ search: '', countsAgainst: undefined });
+            setPage(1);
+          },
+        }}
+        emptyState={(
+          <Text variant="content-compact" className="text-default-secondary">
+            <Trans>No finding a measurement rule counts against this control stands in this state.</Trans>
+          </Text>
+        )}
+        leftHeaderContent={(
+          <div className="flex flex-wrap items-center gap-3">
+            <DebouncedSearchField
+              placeholder={t`Search findings...`}
+              value={filters.search}
+              onCommit={(committed) => {
+                setFilters({ search: committed });
+                setPage(1);
+              }}
+              clearLabel={t`Clear search`}
+              maxLength={FINDINGS_SEARCH_MAX_LENGTH}
+              className="w-64"
+            />
+            <FindingListStateFilter
+              value={input.states}
+              counts={data?.stateCounts}
+              onChange={(checked) => {
+                setFilters({ state: formatFindingListStates(checked) });
+                setPage(1);
+              }}
+            />
+            <CountsAgainstFilter
+              value={input.countsAgainst ?? undefined}
+              members={members}
+              onChange={(countsAgainst) => {
+                setFilters({ countsAgainst });
+                setPage(1);
+              }}
+            />
+          </div>
+        )}
+        onClickRow={(row) => {
+          void navigate({
+            from: '/$tenantId/{-$organizationId}/controls/$controlId',
+            to: '/$tenantId/{-$organizationId}/findings/$evidenceId',
+            params: { evidenceId: row.original.evidenceId },
+          });
+        }}
+      />
+    </TooltipHintProvider>
   );
 };

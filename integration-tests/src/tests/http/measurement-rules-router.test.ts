@@ -104,13 +104,12 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
       expect(missing.status).toBe(404);
     });
 
-    it('should refuse a scenario rule with no condition as a bad request', async () => {
-      const options = (await adminClient.query('measurementRules.getMeasurementRuleOptions', undefined, { tenantId })).json.result.data;
-      const res = await adminClient.mutation('measurementRules.createScenarioRule', {
-        name: 'Everything', capabilityId: options.targets.openaevScenario[0].id, enabled: true, namePattern: null, namePatternKind: null, tag: null, injectorType: null,
-      }, { tenantId });
+    it('should offer only misconfiguration rules, none naming an OpenAEV scenario', async () => {
+      const rules = await listAs(adminClient);
 
-      expect(res.status).toBe(400);
+      expect(rules).toHaveLength(4);
+      expect(rules.every((rule) => rule.misconfigurationKind !== null)).toBe(true);
+      expect(proceduresOf('measurementRules').map(({ path }) => path).filter((path) => /scenario/i.test(path))).toEqual([]);
     });
   });
 });
