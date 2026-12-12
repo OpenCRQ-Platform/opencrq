@@ -9425,9 +9425,6 @@ msgstr "No OpenAEV scenario left to attach: the connector knows only the scenari
 msgid "No OpenAEV scenario measures this control. Attach one here, or add a measurement rule under Settings, Engine."
 msgstr "No OpenAEV scenario measures this control. Attach one here, or add a measurement rule under Settings, Engine."
 
-msgid "No OpenAEV scenario measures this layer."
-msgstr "No OpenAEV scenario measures this layer."
-
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
 
@@ -14370,9 +14367,6 @@ msgstr "The control moves that would cut this scenario's annual loss exposure mo
 
 msgid "The control points of this control could not be read. Reload the page to try again."
 msgstr "The control points of this control could not be read. Reload the page to try again."
-
-msgid "The control points of this layer could not be read."
-msgstr "The control points of this layer could not be read."
 
 msgid "The control upgrades that would take the most annual loss off the table."
 msgstr "The control upgrades that would take the most annual loss off the table."
