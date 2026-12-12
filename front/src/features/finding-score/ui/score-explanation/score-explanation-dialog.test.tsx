@@ -120,9 +120,6 @@ const breakdown = (): FindingScoreBreakdown => ({
         maxFloor: 0.944,
         familyCount: 3,
         lifted: 0.9626666666666667,
-        cvssComplexity: 1,
-        damped: 0.9626666666666667,
-        heldAtBaseFloor: false,
       },
     },
     exploitationControls: {
@@ -165,7 +162,6 @@ const breakdown = (): FindingScoreBreakdown => ({
       exploitationProbability: 0.944,
       knownExploited: true,
       activeThreatCount: 3,
-      attackComplexity: 'L',
     },
     potentialImpact: { criticality: 'high', ownerName: null, cvssMetrics: [] },
     validation: null,

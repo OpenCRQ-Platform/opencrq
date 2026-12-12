@@ -106,9 +106,6 @@ const ScoreTermsSchema = z.object({
       maxFloor: z.number(),
       familyCount: z.number().int(),
       lifted: z.number(),
-      cvssComplexity: z.number().nullable(),
-      damped: z.number(),
-      heldAtBaseFloor: z.boolean(),
     }),
   }),
   exploitationControls: ControlsFactorSchema,
@@ -347,7 +344,6 @@ const FindingScoreColumnsSchema = z.object({
     exploitationProbability: z.number().nullable(),
     knownExploited: z.boolean(),
     activeThreatCount: z.number().int(),
-    attackComplexity: z.string().nullable(),
   }),
   validation: z.object({
     techniquesTested: z.number().int(),

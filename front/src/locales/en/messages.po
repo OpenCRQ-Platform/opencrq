@@ -3233,14 +3233,8 @@ msgstr "Attack"
 msgid "Attack attempts per year"
 msgstr "Attack attempts per year"
 
-msgid "attack complexity"
-msgstr "attack complexity"
-
 msgid "Attack complexity"
 msgstr "Attack complexity"
-
-msgid "Attack complexity can only damp the result, never lift it, and never below the base floor: a flaw that is hard to weaponise is still being weaponised once somebody has."
-msgstr "Attack complexity can only damp the result, never lift it, and never below the base floor: a flaw that is hard to weaponise is still being weaponised once somebody has."
 
 msgid "Attack entry"
 msgstr "Attack entry"
@@ -3286,9 +3280,6 @@ msgstr "Attack pattern <0>{ref}</0> {name}"
 
 msgid "Attack requirements"
 msgstr "Attack requirements"
-
-msgid "attack requirements present"
-msgstr "attack requirements present"
 
 msgid "Attack run outcomes"
 msgstr "Attack run outcomes"
@@ -6697,9 +6688,6 @@ msgstr "High"
 
 msgid "High assets"
 msgstr "High assets"
-
-msgid "high attack complexity"
-msgstr "high attack complexity"
 
 msgid "High confidence"
 msgstr "High confidence"
@@ -13552,6 +13540,9 @@ msgstr "The ATT&CK release and the shape of the control catalogue the reach was 
 
 msgid "The ATT&CK techniques your open technique findings show your defenses did not detect or did not prevent."
 msgstr "The ATT&CK techniques your open technique findings show your defenses did not detect or did not prevent."
+
+msgid "The attack complexity of the vector is not counted: an exploitation probability already prices how hard the flaw is to exploit, and a KEV listing records that somebody did."
+msgstr "The attack complexity of the vector is not counted: an exploitation probability already prices how hard the flaw is to exploit, and a KEV listing records that somebody did."
 
 msgid "The attack starts through the one initial access technique you choose."
 msgstr "The attack starts through the one initial access technique you choose."

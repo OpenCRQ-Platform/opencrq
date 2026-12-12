@@ -3233,14 +3233,8 @@ msgstr "Attaque"
 msgid "Attack attempts per year"
 msgstr "Tentatives d'attaque par an"
 
-msgid "attack complexity"
-msgstr "complexité d'attaque"
-
 msgid "Attack complexity"
 msgstr "Complexité d'attaque"
-
-msgid "Attack complexity can only damp the result, never lift it, and never below the base floor: a flaw that is hard to weaponise is still being weaponised once somebody has."
-msgstr "La complexité d'attaque ne peut qu'amortir le résultat, jamais le rehausser, et jamais sous le plancher de base : une faille difficile à armer reste armée une fois que quelqu'un l'a fait."
 
 msgid "Attack entry"
 msgstr "Entrée de l'attaque"
@@ -3286,9 +3280,6 @@ msgstr "Motif d'attaque <0>{ref}</0> {name}"
 
 msgid "Attack requirements"
 msgstr "Prérequis d'attaque"
-
-msgid "attack requirements present"
-msgstr "prérequis d'attaque présents"
 
 msgid "Attack run outcomes"
 msgstr "Issues des attaques simulées"
@@ -6697,9 +6688,6 @@ msgstr "Haute"
 
 msgid "High assets"
 msgstr "Actifs élevés"
-
-msgid "high attack complexity"
-msgstr "complexité d'attaque élevée"
 
 msgid "High confidence"
 msgstr "Confiance élevée"
@@ -13552,6 +13540,9 @@ msgstr "La version ATT&CK et la forme du catalogue de contrôles contre lesquels
 
 msgid "The ATT&CK techniques your open technique findings show your defenses did not detect or did not prevent."
 msgstr "Les techniques ATT&CK que vos findings de technique ouverts montrent non détectées ou non bloquées par vos défenses."
+
+msgid "The attack complexity of the vector is not counted: an exploitation probability already prices how hard the flaw is to exploit, and a KEV listing records that somebody did."
+msgstr "La complexité d'attaque du vecteur n'est pas comptée : une probabilité d'exploitation tient déjà compte de la difficulté d'exploiter la faille, et une inscription au KEV atteste que quelqu'un l'a fait."
 
 msgid "The attack starts through the one initial access technique you choose."
 msgstr "L'attaque commence par la seule technique d'accès initial que vous choisissez."

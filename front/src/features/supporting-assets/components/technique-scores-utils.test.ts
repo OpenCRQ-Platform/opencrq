@@ -6,17 +6,7 @@ describe('openingEvidence', () => {
   it('reads vector access from AV, PR and UI', () => {
     expect(openingEvidence('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H')).toEqual({
       accessMetrics: [{ metric: 'AV', value: 'N' }, { metric: 'PR', value: 'N' }, { metric: 'UI', value: 'N' }],
-      highComplexity: false,
-      requirementsPresent: false,
     });
-  });
-
-  it('says a high attack complexity damps the threat', () => {
-    expect(openingEvidence('CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H')).toMatchObject({ highComplexity: true, requirementsPresent: false });
-  });
-
-  it('tells 4.0 attack requirements present apart from a high complexity', () => {
-    expect(openingEvidence('CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N')).toMatchObject({ highComplexity: false, requirementsPresent: true });
   });
 });
 

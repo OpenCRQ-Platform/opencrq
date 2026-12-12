@@ -39,16 +39,8 @@ const ACCESS_METRICS = ['AV', 'PR', 'Au', 'UI'];
 
 export interface OpeningEvidence {
   accessMetrics: Array<{ metric: string, value: string }>,
-  highComplexity: boolean,
-  requirementsPresent: boolean,
 }
 
-export const openingEvidence = (cvssVector: string): OpeningEvidence => {
-  const metrics = readCvssMetrics(cvssVector);
-  const valueOf = (metric: string): string | undefined => metrics.find((entry) => entry.metric === metric)?.value;
-  return {
-    accessMetrics: metrics.filter((entry) => ACCESS_METRICS.includes(entry.metric)),
-    highComplexity: valueOf('AC') === 'H',
-    requirementsPresent: valueOf('AT') === 'P',
-  };
-};
+export const openingEvidence = (cvssVector: string): OpeningEvidence => ({
+  accessMetrics: readCvssMetrics(cvssVector).filter((entry) => ACCESS_METRICS.includes(entry.metric)),
+});
