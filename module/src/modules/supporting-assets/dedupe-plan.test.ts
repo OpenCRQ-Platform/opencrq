@@ -56,6 +56,39 @@ describe('planAssetDedupe (opencrq #767)', () => {
     expect(planAssetDedupe(assets)).toEqual([]);
   });
 
+  it('folds the pushed host copies into the OpenAEV hosts of the same hostname (opencrq #769)', () => {
+    const host = (hostname: string, source: string, extra: Partial<Omit<AssetObservation, 'source'>> = {}) => observation({
+      source,
+      sourceAssetId: `${source}:${hostname}`,
+      reportedCategoryId: 'host',
+      properties: {
+        family: 'machine', hostname, ipAddresses: [], macAddresses: [], seenIp: null, hardwareUuid: null, directoryDeviceId: null,
+        cloudVmId: null, cloudResourceId: null, cloudProvider: null, cloudNativeType: null, cloudRegion: null, platform: null,
+        arch: null, vendor: null, model: null, operatingSystem: null, osVersion: null, isEol: null,
+        agentExternalReference: null, agentExecutorType: null,
+      },
+      ...extra,
+    });
+    const pushed = (hostname: string) => host(hostname, 'xtm_one', { origin: 'xtm_one', connectorId: null });
+    const plan = planAssetDedupe([
+      asset('01a26620-f148-74f0-b9ee-67d39ebc9a61', 11, false, [pushed('worker-020.apac-au.filigran.io')]),
+      asset('01a1ffdc-6ef8-7c7f-976c-3aa4f061d371', 1, true, [host('worker-020.apac-au.filigran.io', 'openaev')]),
+      asset('01a26620-f147-734e-bb9b-dec132545b78', 11, false, [pushed('air-dmz.dev.filigran.io')]),
+      asset('01a1ffdc-6265-7e31-8e03-326a7452b641', 1, true, [host('air-dmz.dev.filigran.io', 'openaev')]),
+      asset('01a26620-f147-734e-bb9b-dec33ea864d9', 11, false, [pushed('air-secure.dev.filigran.io')]),
+      asset('01a1ffdc-6265-7e31-8e03-32ca0447b518', 1, true, [host('air-secure.dev.filigran.io', 'openaev')]),
+      asset('01a26620-f148-74f0-b9ee-6825b7838be2', 11, false, [pushed('Arslans-MacBook-Air')]),
+      asset('01a1ffdc-6263-0000-0000-0a72df635bdc', 1, true, [host('Arslans-MacBook-Air', 'openaev')]),
+    ]);
+
+    expect([...plan].sort((a, b) => a.survivorId.localeCompare(b.survivorId))).toEqual([
+      { survivorId: '01a1ffdc-6263-0000-0000-0a72df635bdc', duplicateIds: ['01a26620-f148-74f0-b9ee-6825b7838be2'] },
+      { survivorId: '01a1ffdc-6265-7e31-8e03-326a7452b641', duplicateIds: ['01a26620-f147-734e-bb9b-dec132545b78'] },
+      { survivorId: '01a1ffdc-6265-7e31-8e03-32ca0447b518', duplicateIds: ['01a26620-f147-734e-bb9b-dec33ea864d9'] },
+      { survivorId: '01a1ffdc-6ef8-7c7f-976c-3aa4f061d371', duplicateIds: ['01a26620-f148-74f0-b9ee-67d39ebc9a61'] },
+    ]);
+  });
+
   it('joins three copies into one survivor', () => {
     const name = (id: string, source: string) => observation({ source, sourceAssetId: id, reportedCategoryId: 'web_application', reportedName: 'app.acme.io' });
     const plan = planAssetDedupe([

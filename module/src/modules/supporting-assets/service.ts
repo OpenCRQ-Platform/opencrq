@@ -1237,7 +1237,11 @@ const writeAssetObservations = async (
     sourceAssetIds: [...new Set(deduped.map((a) => a.sourceAssetId))],
     externalReferences: [...new Set(deduped.flatMap((a) => (a.externalReference ? [a.externalReference] : [])))],
     machine: machineAssets.length === 0 ? undefined : {
-      hostnames: [...new Set(machineAssets.flatMap((a) => normalizeHostname(machineProps(a)?.hostname) ?? []))],
+      // Both spellings of a root-dotted name: the name tier compares them as one host (opencrq #769).
+      hostnames: [...new Set(machineAssets.flatMap((a) => {
+        const hostname = normalizeHostname(machineProps(a)?.hostname);
+        return hostname === null ? [] : [hostname, hostname.replace(/\.+$/, '')].filter(Boolean);
+      }))],
       hardwareUuids: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'hardwareUuid')))],
       directoryDeviceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'directoryDeviceId')))],
       cloudVmIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudVmId')))],
@@ -2350,6 +2354,21 @@ export const supportingAssetsService = defineService(
         items.push({ sourceAssetId: a.sourceAssetId, supportingAssetId, outcome });
       }
       return items;
+    });
+  },
+
+  /**
+   * Where each XTM One asset now lives (opencrq #769): the asset holding XTM One's observation of it.
+   * A merge (`dedupeTenantAssets`) moves that observation onto the survivor, so this is the redirect a
+   * push reads before it updates an id it stored: a merged-away id answers its survivor, and an asset
+   * XTM One never pushed, or withdrew, is absent from the answer.
+   */
+  resolvePushedAssets: async ({ repo }, sourceAssetIds: Array<string>) => {
+    const rows = await repo.findSourcesByConnectorAndSourceAssetIds(null, sourceAssetIds.map(xtmOneObservationId), 'xtm_one');
+    const byKey = new Map(rows.map((row) => [row.sourceAssetId, row.supportingAssetId]));
+    return sourceAssetIds.flatMap((sourceAssetId) => {
+      const supportingAssetId = byKey.get(xtmOneObservationId(sourceAssetId));
+      return supportingAssetId === undefined ? [] : [{ sourceAssetId, supportingAssetId }];
     });
   },
 

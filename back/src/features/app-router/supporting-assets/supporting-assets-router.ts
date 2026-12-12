@@ -328,6 +328,23 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         services.withOrigin(origin).supportingAssets.upsertPushedAssets(assets));
       return { items };
     }),
+  /**
+   * Where each XTM One asset now lives (opencrq #769): a merge moves XTM One's observation onto the
+   * survivor, so XTM One reads this before it updates a stored id and re-points a merged-away one.
+   * An asset XTM One never pushed, or withdrew, is absent from `items`.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One re-points its stored ids through it, by name; no screen calls it
+  resolvePushedAssets: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      sourceAssetIds: z.array(z.string().min(1).max(256)).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({
+      items: z.array(z.object({ sourceAssetId: z.string(), supportingAssetId: z.uuid() })),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => ({
+      items: await services.withOrigin(origin).supportingAssets.resolvePushedAssets(input.sourceAssetIds),
+    })),
   /** Withdraws XTM One's observation of these assets; an asset another source reports stays. */
   // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its assets through it, by name; no screen calls it
   withdrawPushedAssets: procedure

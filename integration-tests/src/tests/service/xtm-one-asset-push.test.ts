@@ -194,6 +194,36 @@ describe('XTM One asset push', () => {
     expect((await dedupe(false)).assetsMerged).toBe(0);
   });
 
+  // opencrq #769: a pushed host sharing only its hostname with the OpenAEV host is the same machine,
+  // and XTM One reads where its asset went after the merge instead of updating the id merged away.
+  it('folds a pushed host copy on its hostname and answers the survivor for the merged-away id', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      { sourceAssetId: 'oaev-dmz', categoryId: 'host', connectorId: openaevConnectorId, source: 'openaev', name: 'air-dmz.dev.example', properties: { family: 'machine', hostname: 'air-dmz.dev.example', platform: 'linux' } },
+    ]);
+    const openaevAssetId = ids.get('oaev-dmz')!;
+    // The copy as the 11 Dec push left it: an asset of its own, the XTM One observation alone.
+    const duplicateId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: duplicateId, name: 'air-dmz.dev.example', categoryId: 'host', exposure: 'unknown' });
+    await db.insert(supportingAssetSources).values({
+      id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:dmz-1',
+      reportedName: 'air-dmz.dev.example', reportedCategoryId: 'host', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+    });
+    const resolve = () => services.withOrigin(adminOrigin).supportingAssets.resolvePushedAssets(['dmz-1', 'never-pushed']);
+    // The pushed observation's hostname row is what the name tier reads: push it once to write it.
+    await push([{ sourceAssetId: 'dmz-1', categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
+    expect(await resolve()).toEqual([{ sourceAssetId: 'dmz-1', supportingAssetId: duplicateId }]);
+
+    const applied = await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+    expect(applied.report).toEqual([expect.objectContaining({ survivor: expect.objectContaining({ id: openaevAssetId }) })]);
+    expect(await assetCount()).toBe(1);
+    expect(await resolve()).toEqual([{ sourceAssetId: 'dmz-1', supportingAssetId: openaevAssetId }]);
+    // A fresh push of a new copy joins the host on its name: nothing is created.
+    const [item] = await push([{ sourceAssetId: 'dmz-2', categoryId: 'host', name: 'AIR-DMZ.dev.example', properties: { hostname: 'AIR-DMZ.dev.example.' } }]);
+    expect(item).toEqual({ sourceAssetId: 'dmz-2', supportingAssetId: openaevAssetId, outcome: 'matched' });
+    expect(await assetCount()).toBe(1);
+  });
+
   it('counts an XTM One criticality like a connector\'s: the most severe band of the sources wins', async () => {
     const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
       { ...openaevHost('oaev-1', 'srv-01.corp.example'), criticality: 'low' },

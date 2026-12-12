@@ -11742,6 +11742,32 @@
       }
     },
     {
+      "path": "supportingAssets.resolvePushedAssets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "xtm_one"
+          },
+          "sourceAssetIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "sourceAssetIds"
+        ]
+      }
+    },
+    {
       "path": "supportingAssets.resyncSupportingAssetWithConnectors",
       "type": "mutation",
       "input": {
