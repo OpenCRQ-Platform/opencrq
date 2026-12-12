@@ -434,7 +434,6 @@ export interface MisconfigurationEvidenceRow {
   sourceScenarioName: null,
   sourceSimulationId: string | null,
   sourceInjectId: string,
-  openaevScenarioId: string | null,
   connectorId: string,
   sourceFindingId: string,
   externalReference: string | null,
@@ -499,7 +498,6 @@ export const buildTlsPqcEvidenceRows = (params: {
   openaevAssetId: string,
   supportingAssetId: string,
   connectorId: string,
-  openaevScenarioId?: string | null,
 }): Array<MisconfigurationEvidenceRow> => {
   const { run, openaevAssetId, supportingAssetId, connectorId } = params;
   const rows = new Map<string, MisconfigurationEvidenceRow>();
@@ -519,7 +517,6 @@ export const buildTlsPqcEvidenceRows = (params: {
     sourceScenarioName: null,
     sourceSimulationId: run.simulationId,
     sourceInjectId: run.injectId,
-    openaevScenarioId: params.openaevScenarioId ?? null,
     connectorId,
     // OpenCRQ's own identity of the check, stable across runs whatever ids OpenAEV hands out.
     sourceFindingId: `${openaevAssetId}:tls-pqc:${kind}:${port ?? ''}`,

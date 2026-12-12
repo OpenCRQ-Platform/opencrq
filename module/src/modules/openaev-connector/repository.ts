@@ -1,10 +1,9 @@
 import { newError } from '@app/utils';
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, eq, gte, inArray, isNotNull, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import type { OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema';
 import type { RepositoryContext } from '../../registry';
 import { defineRepository } from '../../registry';
-import { verdictCountsFor } from '../control-points/repository';
-import { SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID } from '../controls/capability/scan-reading';
+import { VULNERABILITY_SCANNER_PLATFORM_TYPE } from '../controls/capability/scan-reading';
 import {
   isOpenaevSnapshotStream,
   OPENAEV_STREAMS,
@@ -16,14 +15,26 @@ import {
 } from './schema';
 
 /**
- * Whether a scan measurement counts for patch management: only while its scenario is a control point
- * attached to it, so a VULNERABILITY expectation another injector raises (a post-quantum check) never
- * reads as a patch scan.
+ * Whether a scan measurement counts for patch management: a vulnerability scanner reported it,
+ * whatever scenario ran it, and no check wrote a verdict on its asset in the same run. A check such as
+ * the post-quantum one registers as a vulnerability scanner too, and its VULNERABILITY expectation
+ * says nothing of patching.
  */
 const countsForPatch = (
-  context: Pick<RepositoryContext, 'db' | 'views'>,
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   scans: RepositoryContext['views']['openaevScanMeasurements'],
-) => verdictCountsFor(context, { connectorId: scans.connectorId, openaevScenarioId: scans.scenarioId }, SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID);
+) => and(
+  arrayContains(scans.platformTypes, [VULNERABILITY_SCANNER_PLATFORM_TYPE]),
+  notExists(db
+    .select({ one: sql`1` })
+    .from(views.assetEvidenceVerdicts)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceVerdicts.assetEvidenceId))
+    .where(and(
+      sql`${views.assetEvidenceVerdicts.sourceSimulationId} = ${scans.simulationId}`,
+      sql`${views.assetEvidence.supportingAssetId} = ${scans.supportingAssetId}`,
+      isNotNull(views.assetEvidence.misconfigurationCheck),
+    ))),
+);
 
 export interface StreamKey {
   connectorId: string,

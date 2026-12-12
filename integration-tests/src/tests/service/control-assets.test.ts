@@ -21,9 +21,6 @@ const services = createTestServices(db);
 
 const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000);
 
-const OPENAEV_TENANT = 'openaev-tenant';
-const WEEKLY_SCENARIO = 'scenario-weekly';
-
 /**
  * A control's Assets tab: every asset a finding counted against the control or its layers is on, and
  * the untested assets carrying a harvest scenario's data, each with the result its findings give, the
@@ -60,14 +57,13 @@ describe('the assets a control covers', () => {
   };
 
   const verdict = (
-    supportingAssetId: string, value: CheckRunInput['verdict'], checkedAt: Date, openaevScenarioId: string | null, misconfigurationKinds?: Array<MisconfigurationKind>,
+    supportingAssetId: string, value: CheckRunInput['verdict'], checkedAt: Date, misconfigurationKinds?: Array<MisconfigurationKind>,
   ): CheckRunInput => ({
     supportingAssetId,
     openaevAssetId: `oaev-${supportingAssetId}`,
     checkName: 'tls-pqc',
     injectId: uuidv7(),
-    simulationId: openaevScenarioId === null ? null : uuidv7(),
-    openaevScenarioId,
+    simulationId: uuidv7(),
     verdict: value,
     checkedAt,
     misconfigurationKinds,
@@ -105,25 +101,9 @@ describe('the assets a control covers', () => {
     await scoped().organizations.createOrganizations([{ id: organizationId, name: 'Acme Industries' }]);
     const [dit] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
     ditId = dit.id;
-    await services.withOrigin(connectorOrigin).controlPoints.recordControlPoints({
-      connectorId,
-      openaevTenantId: OPENAEV_TENANT,
-      controlPoints: [{
-        openaevScenarioId: WEEKLY_SCENARIO,
-        name: 'Weekly post-quantum check',
-        tags: [],
-        injectorTypes: ['openaev_tls_pqc'],
-        recurrence: null,
-        recurrenceStart: null,
-        recurrenceEnd: null,
-        lastSimulationId: null,
-        lastRunAt: null,
-      }],
-      goneScenarioIds: [],
-    });
   });
 
-  describe('on a tenant whose layer a control point and a one-off test measure', () => {
+  describe('on a tenant whose layer the post-quantum check measures', () => {
     let portal: string;
     let gateway: string;
     let archive: string;
@@ -139,10 +119,10 @@ describe('the assets a control covers', () => {
       scenarioId = await createHarvestScenario('Customer records harvest', [[portal, ['transmits']], [untestedCarrier, ['stores']]]);
       await createHarvestScenario('Payroll ransomware', [[archive, ['stores']]], AttackOutcome_Ransomware);
       await record([
-        verdict(portal, 'passed', daysAgo(20), WEEKLY_SCENARIO),
-        verdict(portal, 'failed', daysAgo(2), WEEKLY_SCENARIO, ['no_hybrid_key_exchange', 'legacy_protocol']),
-        verdict(gateway, 'passed', daysAgo(3), null),
-        verdict(archive, 'passed', daysAgo(40), WEEKLY_SCENARIO),
+        verdict(portal, 'passed', daysAgo(20)),
+        verdict(portal, 'failed', daysAgo(2), ['no_hybrid_key_exchange', 'legacy_protocol']),
+        verdict(gateway, 'passed', daysAgo(3)),
+        verdict(archive, 'passed', daysAgo(40)),
       ]);
       await misconfiguration(portal, 'no_hybrid_key_exchange');
       await misconfiguration(portal, 'legacy_protocol');
@@ -198,24 +178,12 @@ describe('the assets a control covers', () => {
       expect(Math.abs((expired?.lastSeenAt?.getTime() ?? 0) - daysAgo(40).getTime())).toBeLessThan(60_000);
     });
 
-    it('counts no finding on an asset of a family the control does not protect, which the engine never applies it to', async () => {
+    it('lists no asset of a family the control does not protect, which the engine neither scores nor counts', async () => {
       const directory = await createAsset('directory', 'identity');
-      await record([verdict(directory, 'failed', daysAgo(1), null, ['legacy_protocol'])]);
+      await record([verdict(directory, 'failed', daysAgo(1), ['legacy_protocol'])]);
 
       const { assets } = await assetsOf();
-      // Tested and internet-facing, it stays listed for the link to the data it misses, which the scenarios count.
-      expect(assets.find((asset) => asset.supportingAssetId === directory)).toMatchObject({
-        findings: { result: 'untested', applicableFindingCount: 0, passedFindingCount: 0 },
-        toComplete: { action: 'link' },
-      });
-    });
-
-    it('reads the findings whatever scenario produced them, a detached one included', async () => {
-      const [layer] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
-      const [point] = await scoped().controlPoints.getControlPointsOfCapability(layer.id);
-      const before = resultsOf((await assetsOf()).assets);
-      await scoped().controlPoints.detachControlPoint({ controlPointId: point.id, capabilityId: layer.id });
-      expect(resultsOf((await assetsOf()).assets)).toEqual(before);
+      expect(assets.find((asset) => asset.supportingAssetId === directory)).toBeUndefined();
     });
 
     it('keeps, for a scope with a closed estate, only the assets it maps and its scenarios\' carriers', async () => {
@@ -298,9 +266,9 @@ describe('the assets a control covers', () => {
       await link(vault, primaryAssetId, ['stores']);
       await link(ransomwareOnly, payroll, ['unknown']);
       await record([
-        verdict(edge, 'passed', daysAgo(3), null),
-        verdict(internal, 'failed', daysAgo(3), null),
-        verdict(ransomwareOnly, 'passed', daysAgo(3), null),
+        verdict(edge, 'passed', daysAgo(3)),
+        verdict(internal, 'failed', daysAgo(3)),
+        verdict(ransomwareOnly, 'passed', daysAgo(3)),
       ]);
     });
 

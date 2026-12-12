@@ -74,14 +74,13 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       kind: assetEvidence.misconfigurationKind,
       isExposed: assetEvidenceVerdicts.isExposed,
       injectId: assetEvidenceVerdicts.sourceInjectId,
-      openaevScenarioId: assetEvidenceVerdicts.openaevScenarioId,
     }).from(assetEvidenceVerdicts)
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
       .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
     expect(runs).toHaveLength(72);
     expect(new Set(runs.map((row) => row.supportingAssetId)).size).toBe(9);
     expect(runs.filter((row) => row.kind === 'no_hybrid_key_exchange' && row.isExposed)).toHaveLength(6);
-    expect(runs.every((row) => row.injectId !== null && row.openaevScenarioId !== null)).toBe(true);
+    expect(runs.every((row) => row.injectId !== null)).toBe(true);
   });
 
   it('should hold every check of every tested port, passed or failed, a failure fixed by the later wave reading as passed', async () => {
@@ -100,7 +99,8 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
 
   it('should measure the post-quantum control on the carriers and count the two unlinked tested assets its control\'s Assets tab completes', async () => {
     const [control] = (await scoped().crqIndicators.getScenarioMeasuredControls(RiskScenario_HndlCustomerData))!;
-    expect(control).toMatchObject({ capabilityExternalId: 'DIT-PQC', declaredStrengthRung: 'L1', declaredCoverageBucket: 'L2', passed: 1, failed: 4 });
+    // The cloud storage carrying the data passes its check, but the layer protects no cloud resource.
+    expect(control).toMatchObject({ capabilityExternalId: 'DIT-PQC', declaredStrengthRung: 'L1', declaredCoverageBucket: 'L2', assets: 6, passed: 0, failed: 4 });
     // DIT is declared on every flow, so the layer counts at its own declared coverage.
     expect(control).toMatchObject({ declaredCoverage: 0.7, cappedByControl: null });
     expect(control.untested).toBe(2);
@@ -236,12 +236,18 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(levers.thirdPartyLevers.map((entry) => entry.thirdPartyId)).toEqual([ThirdParty_LedgerlineAnalytics]);
   });
 
-  it('should move no figure of a harvest scenario by reading its verdicts through the control point the default rule attached', async () => {
-    const [attachment] = await scoped().controlPoints.getControlPointsOfCapability(
-      (await scoped().controlPoints.listMeasurementRules())
-        .find((rule) => rule.isDefault && rule.type === 'openaev_scenario' && rule.capabilityExternalId === 'DIT-PQC')!.capabilityId,
-    );
-    expect(attachment).toMatchObject({ name: 'Weekly post-quantum TLS check', origin: 'rule' });
+  it('should measure each harvest scenario\'s layer from the findings its Findings tab lists', async () => {
+    const measured = await Promise.all(HNDL_SCENARIO_IDS.map(async (riskScenarioId) => (await scoped().crqIndicators.getScenarioMeasuredControls(riskScenarioId))!
+      .map(({ capabilityExternalId, assets, passed, failed, untested, coverage }) => ({ capabilityExternalId, assets, passed, failed, untested, coverage }))));
+
+    expect(measured).toEqual([
+      [{ capabilityExternalId: 'DIT-PQC', assets: 6, passed: 0, failed: 4, untested: 2, coverage: expect.closeTo((0.7 * 2) / 6, 12) }],
+      [{ capabilityExternalId: 'DIT-PQC', assets: 6, passed: 0, failed: 4, untested: 2, coverage: expect.closeTo((0.7 * 2) / 6, 12) }],
+      [{ capabilityExternalId: 'DIT-PQC', assets: 4, passed: 2, failed: 1, untested: 1, coverage: expect.closeTo((2 * (0.8 + 0.2 * 0.7) + 0.7) / 4, 12) }],
+    ]);
+  });
+
+  it('should leave the layer\'s measure where the engine read it before, once its findings come from another run', async () => {
     const engine = services.withOrigin({ type: 'system' }).crqIndicators;
     const figures = async () => Promise.all(HNDL_SCENARIO_IDS.map(async (riskScenarioId) => {
       const run = await engine.runAttackRunEngine(riskScenarioId, tenantId, undefined, PRICE_RUN_PROFILE);
@@ -250,18 +256,19 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       return { riskScenarioId, aleMean: run !== null && 'aleAfter' in run ? run.aleAfter : null, measured };
     }));
 
-    const throughControlPoints = await figures();
-    const scenarioIds = await db.select({ id: assetEvidenceVerdicts.id, openaevScenarioId: assetEvidenceVerdicts.openaevScenarioId }).from(assetEvidenceVerdicts)
+    const before = await figures();
+    const runs = await db.select({ id: assetEvidenceVerdicts.id, simulationId: assetEvidenceVerdicts.sourceSimulationId }).from(assetEvidenceVerdicts)
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
       .where(eq(assetEvidence.misconfigurationCheck, 'tls-pqc'));
-    expect(scenarioIds.every((row) => row.openaevScenarioId !== null)).toBe(true);
-    const runIds = scenarioIds.map((row) => row.id);
-    await db.update(assetEvidenceVerdicts).set({ openaevScenarioId: null }).where(inArray(assetEvidenceVerdicts.id, runIds));
-    const everyVerdict = await figures();
-    await db.update(assetEvidenceVerdicts).set({ openaevScenarioId: scenarioIds[0].openaevScenarioId }).where(inArray(assetEvidenceVerdicts.id, runIds));
+    const runIds = runs.map((row) => row.id);
+    await db.update(assetEvidenceVerdicts).set({ sourceSimulationId: null }).where(inArray(assetEvidenceVerdicts.id, runIds));
+    const fromAtomicTestings = await figures();
+    for (const [simulationId, rows] of Map.groupBy(runs, (row) => row.simulationId)) {
+      await db.update(assetEvidenceVerdicts).set({ sourceSimulationId: simulationId }).where(inArray(assetEvidenceVerdicts.id, rows.map((row) => row.id)));
+    }
 
-    expect(throughControlPoints.every((scenario) => scenario.aleMean !== null && scenario.measured.length === 1)).toBe(true);
-    expect(throughControlPoints).toEqual(everyVerdict);
+    expect(before.every((scenario) => scenario.aleMean !== null && scenario.measured.length === 1)).toBe(true);
+    expect(fromAtomicTestings).toEqual(before);
   });
 
   it('should move no figure of any scenario whatever techniques the misconfiguration rules name', { timeout: 600_000 }, async () => {

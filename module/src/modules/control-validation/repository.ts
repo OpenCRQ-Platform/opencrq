@@ -753,9 +753,9 @@ export const controlValidationRepository = defineRepository({
 
   findMisconfigurationRuleTargets: async ({ db, views }) => findMisconfigurationRuleTargets({ db, views }),
 
-  /** The asset's checks of `checkName` a rule counts against the control or layer named, each with its latest run, whatever scenario ran it. */
+  /** The asset's checks of `checkName` a rule counts against the control or layer named, each with its latest run. */
   findAssetCheckRuns: async ({ db, views }, supportingAssetId: string, measure: { capabilityExternalId: string, checkName: OpenaevCheckName }) =>
-    findAssetCheckRuns({ db, views }, measure, (assetId) => eq(assetId, supportingAssetId), { anyScenario: true }),
+    findAssetCheckRuns({ db, views }, measure, (assetId) => eq(assetId, supportingAssetId)),
 
   /**
    * The asset's applicable misconfigurations whose kind is no check of its test, so that no run ever

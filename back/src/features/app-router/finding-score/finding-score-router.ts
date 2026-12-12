@@ -18,6 +18,7 @@ import {
   FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
   INTEGRATION_SOURCES,
+  isWithinValidity,
   MAPPING_CONFIDENCE_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_KIND_VALUES,
@@ -448,7 +449,11 @@ const FindingListRowSchema = z.object({
 });
 
 /** A finding of a control's list, with the members of the control a measurement rule counts it against. */
-const ControlFindingRowSchema = FindingListRowSchema.extend({ countsAgainst: z.array(z.uuid()) });
+const ControlFindingRowSchema = FindingListRowSchema.extend({
+  countsAgainst: z.array(z.uuid()),
+  /** An applicable or passed finding last seen before the tenant's validity of a test result, which the engine therefore does not count. */
+  tooOldToCount: z.boolean(),
+});
 
 const ControlFindingsInput = estateInput.extend({
   /** A control: its layers' findings come with its own. */
@@ -770,15 +775,24 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       if (counted === undefined) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
-      const page = await svc.findingScore.listMisconfigurationKindFindings({
-        ...input,
-        misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
-        mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
-        sortBy: input.sortBy ?? 'lastEvaluatedAt',
-      });
+      const [page, validity] = await Promise.all([
+        svc.findingScore.listMisconfigurationKindFindings({
+          ...input,
+          misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
+          mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
+          sortBy: input.sortBy ?? 'lastEvaluatedAt',
+        }),
+        svc.crqIndicatorSettings.getCrqIndicatorSettings(),
+      ]);
+      const now = new Date();
       return {
         ...page,
-        items: page.items.map((item) => ({ ...item, countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind, item.assetCategoryId) })),
+        items: page.items.map((item) => ({
+          ...item,
+          countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind, item.assetCategoryId),
+          tooOldToCount: (item.listState === 'applicable' || item.listState === 'passed')
+            && !isWithinValidity(item.lastEvaluatedAt ?? item.firstSeenAt, validity, now),
+        })),
       };
     }),
 

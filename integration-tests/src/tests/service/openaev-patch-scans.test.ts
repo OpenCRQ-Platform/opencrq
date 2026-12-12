@@ -1,25 +1,12 @@
 import type { EventOrigin } from '@app/module';
-import { controlCapabilities, openaevControlPoints } from '@app/module';
-import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { recordCheckRuns } from '../../helpers/check-runs';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
-
-const scenario = (openaevScenarioId: string, injectorTypes: Array<string>) => ({
-  openaevScenarioId,
-  name: `Scenario ${openaevScenarioId}`,
-  tags: [],
-  injectorTypes,
-  recurrence: null,
-  recurrenceStart: null,
-  recurrenceEnd: null,
-  lastSimulationId: null,
-  lastRunAt: null,
-});
 
 describe('OpenAEV scans measuring patch management', () => {
   let adminOrigin: EventOrigin;
@@ -30,13 +17,13 @@ describe('OpenAEV scans measuring patch management', () => {
 
   const connector = () => services.withOrigin(connectorOrigin);
 
-  const scan = (supportingAssetId: string, scenarioId: string, result: 'clean' | 'findings', hoursAgo: number) => ({
+  const scan = (supportingAssetId: string, scenarioId: string, result: 'clean' | 'findings', hoursAgo: number, platformTypes = ['VULNERABILITY_SCANNER']) => ({
     supportingAssetId,
     scenarioId,
     scenarioName: `Scenario ${scenarioId}`,
     simulationId: `simulation-${scenarioId}`,
     observationId: uuidv7(),
-    platformTypes: ['VULNERABILITY_SCANNER'],
+    platformTypes,
     result,
     evaluatedAt: new Date(Date.now() - hoursAgo * 3_600_000),
   });
@@ -61,26 +48,34 @@ describe('OpenAEV scans measuring patch management', () => {
       connectorId,
       assets: ['oaev-portal', 'oaev-mail'].map((sourceAssetId) => ({ sourceAssetId, openaevTenantId: 'oaev-tenant', needsDescriptionFetch: false, isEndpoint: true })),
     });
-    await connector().controlPoints.recordControlPoints({
+  });
+
+  it('should count every scan a vulnerability scanner reported, whatever scenario ran it', async () => {
+    await connector().openaevConnector.upsertScanMeasurements({
       connectorId,
-      openaevTenantId: 'oaev-tenant',
-      controlPoints: [scenario('scenario-nuclei', ['openaev_nuclei']), scenario('scenario-pqc', ['openaev_tls_pqc'])],
-      goneScenarioIds: [],
+      measurements: [scan(portalId, 'scenario-weekly', 'clean', 2), scan(mailId, 'scenario-adhoc', 'findings', 1)],
     });
+
+    expect(await coverage()).toEqual({ known: 2, scanned: 2, recent: 2, recentClean: 1 });
+    expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(mailId)).toMatchObject({ scenarioId: 'scenario-adhoc', result: 'findings' });
   });
 
-  it('should give a new tenant a default rule attaching the scenarios running the Nuclei scanner to patch management', async () => {
-    const [{ id: patchId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PATCH'));
-    const points = await services.withOrigin(adminOrigin).controlPoints.getControlPointsOfCapability(patchId);
-
-    expect(points.map((point) => ({ openaevScenarioId: point.openaevScenarioId, origin: point.origin, rule: point.rule?.name })))
-      .toEqual([{ openaevScenarioId: 'scenario-nuclei', origin: 'rule', rule: 'Scenarios running the Nuclei scanner' }]);
-  });
-
-  it('should count the scans of a scenario attached to patch management only, never a post-quantum check', async () => {
+  it('should never count the vulnerability expectation of a check, raised in a run that checked the asset', async () => {
     await connector().openaevConnector.upsertScanMeasurements({
       connectorId,
       measurements: [scan(portalId, 'scenario-nuclei', 'clean', 2), scan(portalId, 'scenario-pqc', 'findings', 1), scan(mailId, 'scenario-pqc', 'findings', 1)],
+    });
+    await recordCheckRuns(connector(), {
+      connectorId,
+      verdicts: [portalId, mailId].map((supportingAssetId) => ({
+        supportingAssetId,
+        openaevAssetId: `oaev-${supportingAssetId}`,
+        checkName: 'tls-pqc' as const,
+        injectId: 'inject-pqc',
+        simulationId: 'simulation-scenario-pqc',
+        verdict: 'failed' as const,
+        checkedAt: new Date(Date.now() - 3_600_000),
+      })),
     });
 
     expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 1 });
@@ -88,14 +83,10 @@ describe('OpenAEV scans measuring patch management', () => {
     expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(mailId)).toBeNull();
   });
 
-  it('should stop counting the scans of a scenario once a person detaches it from patch management', async () => {
-    await connector().openaevConnector.upsertScanMeasurements({ connectorId, measurements: [scan(portalId, 'scenario-nuclei', 'findings', 2)] });
-    const [{ id: patchId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PATCH'));
-    const [{ id: controlPointId }] = await db.select({ id: openaevControlPoints.id }).from(openaevControlPoints).where(eq(openaevControlPoints.openaevScenarioId, 'scenario-nuclei'));
-    expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 0 });
-
-    await services.withOrigin(adminOrigin).controlPoints.detachControlPoint({ controlPointId, capabilityId: patchId });
+  it('should never count a vulnerability expectation no scanner reported', async () => {
+    await connector().openaevConnector.upsertScanMeasurements({ connectorId, measurements: [scan(portalId, 'scenario-netexec', 'clean', 1, ['unknown'])] });
 
     expect(await coverage()).toEqual({ known: 2, scanned: 0, recent: 0, recentClean: 0 });
+    expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(portalId)).toBeNull();
   });
 });

@@ -1,36 +1,15 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, not, or, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
-import type { MisconfigurationKind } from '../supporting-assets/constants';
+import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { MisconfigurationRuleTarget } from './misconfiguration-rules';
 import { LATERAL_ON } from '../../db/lateral';
-import { MEASURED_CONTROLS } from '../controls/capability/measured-coverage';
+import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
+import { findingListState } from '../supporting-assets/latest-evidence-state';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
-
-/**
- * Whether a run counts for the control or layer `capabilityExternalId`: one with no OpenAEV scenario
- * is a one-off test and always counts, one from a scenario counts only while that scenario is
- * attached to it.
- */
-export const verdictCountsFor = (
-  { db, views }: ReadContext,
-  verdict: { connectorId: SQLWrapper, openaevScenarioId: SQLWrapper },
-  capabilityExternalId: string,
-): SQL => or(
-  isNull(verdict.openaevScenarioId),
-  exists(db.select({ one: sql`1` })
-    .from(views.controlPointAttachments)
-    .innerJoin(views.openaevControlPoints, eq(views.openaevControlPoints.id, views.controlPointAttachments.controlPointId))
-    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.controlPointAttachments.capabilityId))
-    .where(and(
-      sql`${views.openaevControlPoints.connectorId} = ${verdict.connectorId}`,
-      sql`${views.openaevControlPoints.openaevScenarioId} = ${verdict.openaevScenarioId}`,
-      eq(views.controlCapabilities.externalId, capabilityExternalId),
-    ))),
-)!;
 
 /** The kinds of `check` an enabled misconfiguration rule counts against one of the controls or layers named. */
 const kindsCountedAgainst = async (
@@ -92,7 +71,7 @@ export const findMisconfigurationRuleTargets = async (
   return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
 };
 
-/** One check of an asset, on one port, with its latest run that counts for the control or layer read. */
+/** One check of an asset, on one port, with its latest run. */
 export interface AssetCheckRun {
   evidenceId: string,
   supportingAssetId: string,
@@ -102,28 +81,21 @@ export interface AssetCheckRun {
   observedAt: Date,
   injectId: string | null,
   simulationId: string | null,
-  openaevScenarioId: string | null,
   openaevAssetId: string,
   openaevTenantId: string | null,
   openaevAssetIsEndpoint: boolean | null,
-  controlPointId: string | null,
-  controlPointName: string | null,
 }
 
 /**
  * Of each check whose kind a rule counts against the control or layer `measure` names and that no
- * run retired, its latest run that counts for it (`verdictCountsFor`); with no control named, every
- * such check of the asset and its latest run. `assetFilter` narrows the assets on the finding's asset
- * column. A check no counting run tested has no row.
- *
- * `anyScenario` reads the latest run whatever OpenAEV scenario ran it, as the engine counts a
- * misconfiguration against the control its rule names: the rule alone then links the check to it.
+ * run retired, its latest run, whatever produced it; with no control named, every such check of the
+ * asset and its latest run. `assetFilter` narrows the assets on the finding's asset column. A check
+ * no run tested has no row.
  */
 export const findAssetCheckRuns = async (
   context: ReadContext,
   measure: { capabilityExternalId: string | null, checkName: OpenaevCheckName },
   assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
-  { anyScenario = false }: { anyScenario?: boolean } = {},
 ): Promise<Array<AssetCheckRun>> => {
   const { db, views } = context;
   const counted = measure.capabilityExternalId === null ? null : await kindsCountedAgainst(context, measure.checkName, [measure.capabilityExternalId]);
@@ -133,7 +105,6 @@ export const findAssetCheckRuns = async (
   const runs = views.assetEvidenceVerdicts;
   const evidence = views.assetEvidence;
   const assets = views.openaevAssets;
-  const points = views.openaevControlPoints;
   // One probe of `asset_evidence_verdicts_evidence_observed_idx` per check.
   const run = db
     .select({
@@ -141,16 +112,11 @@ export const findAssetCheckRuns = async (
       observedAt: runs.observedAt,
       injectId: runs.sourceInjectId,
       simulationId: runs.sourceSimulationId,
-      openaevScenarioId: runs.openaevScenarioId,
       connectorId: runs.connectorId,
       sourceFindingId: runs.sourceFindingId,
     })
     .from(runs)
-    .where(and(
-      sql`${runs.assetEvidenceId} = ${evidence.id}`,
-      isNotNull(runs.sourceInjectId),
-      measure.capabilityExternalId === null || anyScenario ? undefined : verdictCountsFor(context, runs, measure.capabilityExternalId),
-    ))
+    .where(and(sql`${runs.assetEvidenceId} = ${evidence.id}`, isNotNull(runs.sourceInjectId)))
     .orderBy(desc(runs.observedAt), desc(runs.recordedAt), desc(runs.id))
     .limit(1)
     .as('latest_check_run');
@@ -166,17 +132,13 @@ export const findAssetCheckRuns = async (
       observedAt: run.observedAt,
       injectId: run.injectId,
       simulationId: run.simulationId,
-      openaevScenarioId: run.openaevScenarioId,
       openaevAssetId,
       openaevTenantId: assets.openaevTenantId,
       openaevAssetIsEndpoint: assets.isEndpoint,
-      controlPointId: points.id,
-      controlPointName: points.name,
     })
     .from(evidence)
     .innerJoinLateral(run, LATERAL_ON)
     .leftJoin(assets, and(sql`${assets.connectorId} = ${run.connectorId}`, sql`${assets.sourceAssetId} = ${openaevAssetId}`))
-    .leftJoin(points, and(sql`${points.connectorId} = ${run.connectorId}`, sql`${points.openaevScenarioId} = ${run.openaevScenarioId}`))
     .where(and(
       eq(evidence.misconfigurationCheck, measure.checkName),
       counted === null ? undefined : inArray(evidence.misconfigurationKind, counted),
@@ -196,7 +158,7 @@ export const decidingChecks = <Check extends { observedAt: Date }>(checks: Reado
   return fresh.length > 0 ? fresh : [...checks];
 };
 
-/** An asset's current result for a control or layer, derived from the latest counting run of each of its checks. */
+/** An asset's current result for every check of one name, derived from the latest run of each. */
 export interface AssetCheckVerdict {
   supportingAssetId: string,
   verdict: Exclude<CheckVerdict, 'skipped'>,
@@ -205,26 +167,23 @@ export interface AssetCheckVerdict {
   /** The run behind the result: the latest that failed a check when one fails, the latest run otherwise. */
   injectId: string,
   simulationId: string | null,
-  openaevScenarioId: string | null,
   openaevAssetId: string,
   openaevTenantId: string | null,
   openaevAssetIsEndpoint: boolean,
-  /** The control point the run's scenario is, null for a one-off test or one no sync recorded as one. */
-  controlPoint: { id: string, name: string } | null,
 }
 
 /**
- * Each asset's result for the control or layer `measure` names, read from its checks
- * (`findAssetCheckRuns`, `decidingChecks`): failed when one of them failed, the worst winning,
- * passed when all passed. An asset no counting run tested has no row.
+ * Each asset's result for every check of `checkName`, read from its checks (`findAssetCheckRuns`,
+ * `decidingChecks`): failed when one of them failed, passed when all passed. An asset no run tested
+ * has no row.
  */
 export const findAssetCheckVerdicts = async (
   context: ReadContext,
-  measure: { capabilityExternalId: string | null, checkName: OpenaevCheckName },
+  checkName: OpenaevCheckName,
   assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
   freshSince: Date | null = null,
 ): Promise<Array<AssetCheckVerdict>> => {
-  const latest = await findAssetCheckRuns(context, measure, assetFilter);
+  const latest = await findAssetCheckRuns(context, { capabilityExternalId: null, checkName }, assetFilter);
   return [...Map.groupBy(latest, (row) => row.supportingAssetId)].flatMap(([supportingAssetId, all]) => {
     const checks = decidingChecks(all, freshSince);
     const failing = checks.filter((check) => check.isExposed);
@@ -238,90 +197,120 @@ export const findAssetCheckVerdicts = async (
       checkedAt: new Date(Math.max(...checks.map((check) => check.observedAt.getTime()))),
       injectId: deciding.injectId,
       simulationId: deciding.simulationId,
-      openaevScenarioId: deciding.openaevScenarioId,
       openaevAssetId: deciding.openaevAssetId,
       openaevTenantId: deciding.openaevTenantId,
       openaevAssetIsEndpoint: deciding.openaevAssetIsEndpoint ?? false,
-      controlPoint: deciding.controlPointId === null || deciding.controlPointName === null ? null : { id: deciding.controlPointId, name: deciding.controlPointName },
     }];
   });
 };
 
-/** What one run of a check found on one OpenAEV asset. */
-export interface CheckRunVerdict {
-  connectorId: string | null,
-  injectId: string,
-  simulationId: string | null,
-  openaevScenarioId: string | null,
+/**
+ * A finding a measurement rule counts against a control or layer, as the control's Findings tab lists
+ * it, in one of the two states that count: applicable or passed.
+ */
+export interface CountedFinding {
+  evidenceId: string,
   supportingAssetId: string,
-  openaevAssetId: string,
-  openaevTenantId: string | null,
-  openaevAssetIsEndpoint: boolean,
-  /** Failed when it failed a check the measured controls count, passed when it passed them all, skipped when it tested none of them. */
-  verdict: CheckVerdict,
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+  port: number | null,
+  failed: boolean,
+  /** Its Last seen, which the tenant's validity of a test result applies to. */
+  observedAt: Date,
+}
+
+/** The finding that decided an asset's result for a measured control or layer. */
+export interface DecidingFinding {
+  evidenceId: string,
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+  port: number | null,
+}
+
+/** An asset's result for a measured control or layer, read from the findings its Findings tab lists. */
+export interface AssetFindingVerdict {
+  supportingAssetId: string,
+  verdict: Exclude<CheckVerdict, 'skipped'>,
+  /** The latest Last seen among the findings the result is read from. */
   checkedAt: Date,
-  /** The defects it reported. */
-  misconfigurationKinds: Array<MisconfigurationKind>,
+  /** The latest applicable one when one fails the asset, the latest passed one otherwise. */
+  finding: DecidingFinding,
 }
 
 /**
- * The runs of a check, one row per (run, OpenAEV asset), among those `runFilter` keeps on the verdict
- * log, each read against the controls the check measures (`MEASURED_CONTROLS`). The filter bounds the
- * read: it names the runs by their simulation, scenario or inject.
+ * The applicable and passed findings of the kinds an enabled misconfiguration rule counts against the
+ * control or layer `capabilityExternalId`, on the assets of the families it protects that
+ * `assetFilter` keeps: the rows its Findings tab lists that count, a resolved or set aside one never
+ * counting. A finding no source dated was last seen when it was first.
  */
-export const findCheckRunVerdicts = async (
-  context: ReadContext,
-  checkName: OpenaevCheckName,
-  runFilter: (runs: ReadContext['views']['assetEvidenceVerdicts']) => SQL | undefined,
-): Promise<Array<CheckRunVerdict>> => {
-  const { db, views } = context;
-  const runs = views.assetEvidenceVerdicts;
+export const findCountedFindings = async (
+  { db, views }: ReadContext,
+  capabilityExternalId: string,
+  assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
+): Promise<Array<CountedFinding>> => {
+  const families = protectedFamilies(capabilityExternalId);
+  if (families.length === 0) {
+    return [];
+  }
+  const rules = views.measurementRules;
+  // bounded-by: the tenant's misconfiguration rules, a handful per kind
+  const kinds = await db
+    .selectDistinct({ check: rules.misconfigurationCheck, kind: rules.misconfigurationKind })
+    .from(rules)
+    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
+    .where(and(
+      eq(rules.type, 'misconfiguration'),
+      eq(rules.enabled, true),
+      eq(views.controlCapabilities.externalId, capabilityExternalId),
+    ));
+  const pairs = kinds.flatMap(({ check, kind }) => (check === null || kind === null ? [] : [{ check, kind }]));
+  if (pairs.length === 0) {
+    return [];
+  }
   const evidence = views.assetEvidence;
-  const assets = views.openaevAssets;
-  const openaevAssetId = openaevAssetIdOf(runs.sourceFindingId);
-  const measured = MEASURED_CONTROLS.filter((control) => control.checkName === checkName).map((control) => control.capabilityExternalId);
-  const counted = new Set<string>(await kindsCountedAgainst(context, checkName, measured));
-  // bounded-by: the runs `runFilter` names, one row per check each run wrote
+  // bounded-by: the counted findings of the assets `assetFilter` keeps, a few per tested port
   const rows = await db
     .select({
-      connectorId: runs.connectorId,
-      injectId: runs.sourceInjectId,
-      simulationId: runs.sourceSimulationId,
-      openaevScenarioId: runs.openaevScenarioId,
+      evidenceId: evidence.id,
       supportingAssetId: evidence.supportingAssetId,
-      openaevAssetId,
-      openaevTenantId: assets.openaevTenantId,
-      openaevAssetIsEndpoint: assets.isEndpoint,
+      check: evidence.misconfigurationCheck,
       kind: evidence.misconfigurationKind,
-      isExposed: runs.isExposed,
-      checkedAt: runs.observedAt,
+      port: evidence.misconfigurationPort,
+      failed: sql<boolean>`${evidence.currentState} = 'applicable'`,
+      observedAt: sql<Date>`coalesce(${evidence.evaluatedAt}, ${evidence.createdAt})`.mapWith(evidence.createdAt),
     })
-    .from(runs)
-    .innerJoin(evidence, eq(evidence.id, runs.assetEvidenceId))
-    .leftJoin(assets, and(sql`${assets.connectorId} = ${runs.connectorId}`, sql`${assets.sourceAssetId} = ${openaevAssetId}`))
-    .where(and(eq(evidence.misconfigurationCheck, checkName), isNotNull(runs.sourceInjectId), runFilter(runs)));
-  const isCounted = (kind: MisconfigurationKind | null) => kind !== null && counted.has(kind);
-  const byRun = Map.groupBy(rows, (row) => JSON.stringify([row.connectorId, row.injectId, row.supportingAssetId, row.openaevAssetId]));
-  return [...byRun.values()].flatMap((checks): Array<CheckRunVerdict> => {
-    const [first] = checks;
-    if (first === undefined || first.injectId === null) {
-      return [];
-    }
-    const verdict: CheckVerdict = checks.some((check) => isCounted(check.kind) && check.isExposed)
-      ? 'failed'
-      : checks.some((check) => isCounted(check.kind)) ? 'passed' : 'skipped';
-    return [{
-      connectorId: first.connectorId,
-      injectId: first.injectId,
-      simulationId: first.simulationId,
-      openaevScenarioId: first.openaevScenarioId,
-      supportingAssetId: first.supportingAssetId,
-      openaevAssetId: first.openaevAssetId,
-      openaevTenantId: first.openaevTenantId,
-      openaevAssetIsEndpoint: first.openaevAssetIsEndpoint ?? false,
-      verdict,
-      checkedAt: new Date(Math.max(...checks.map((check) => check.checkedAt.getTime()))),
-      misconfigurationKinds: [...new Set(checks.flatMap((check) => (check.isExposed && check.kind !== null ? [check.kind] : [])))].sort(),
-    }];
-  });
+    .from(evidence)
+    .where(and(
+      or(...pairs.map(({ check, kind }) => and(eq(evidence.misconfigurationCheck, check), eq(evidence.misconfigurationKind, kind)))),
+      inArray(findingListState(views), ['applicable', 'passed']),
+      inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
+      assetFilter(evidence.supportingAssetId),
+    ));
+  return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
 };
+
+/**
+ * Each asset's result from its counted findings, read from those `decidingChecks` keeps: failed when
+ * one is applicable, passed otherwise.
+ */
+export const assetFindingVerdictsOf = (findings: ReadonlyArray<CountedFinding>, freshSince: Date | null): Array<AssetFindingVerdict> =>
+  [...Map.groupBy(findings, (row) => row.supportingAssetId)].map(([supportingAssetId, all]) => {
+    const deciding = decidingChecks(all, freshSince);
+    const failing = deciding.filter((finding) => finding.failed);
+    const decider = (failing.length > 0 ? failing : deciding)
+      .reduce((one, other) => (other.observedAt > one.observedAt || (other.observedAt.getTime() === one.observedAt.getTime() && other.evidenceId < one.evidenceId) ? other : one));
+    return {
+      supportingAssetId,
+      verdict: failing.length > 0 ? 'failed' : 'passed',
+      checkedAt: new Date(Math.max(...deciding.map((finding) => finding.observedAt.getTime()))),
+      finding: { evidenceId: decider.evidenceId, check: decider.check, kind: decider.kind, port: decider.port },
+    };
+  });
+
+/** `findCountedFindings` read as one result per asset (`assetFindingVerdictsOf`). An asset with none has no row. */
+export const findAssetFindingVerdicts = async (
+  context: ReadContext,
+  capabilityExternalId: string,
+  assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
+  freshSince: Date | null = null,
+): Promise<Array<AssetFindingVerdict>> => assetFindingVerdictsOf(await findCountedFindings(context, capabilityExternalId, assetFilter), freshSince);

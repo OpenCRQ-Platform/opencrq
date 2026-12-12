@@ -377,7 +377,6 @@ describe('Asset protecting controls', () => {
         checkName: 'tls-pqc',
         injectId: 'inject-1',
         simulationId: null,
-        openaevScenarioId: null,
         verdict: 'passed',
         checkedAt: daysAgo(1),
         ...overrides,
@@ -395,8 +394,8 @@ describe('Asset protecting controls', () => {
       expect((await control('PKI'))?.compliance ?? null).toBeNull();
     });
 
-    it('should count a check for the control its rule names whatever OpenAEV scenario ran it', async () => {
-      await runCheck({ misconfigurationKinds: ['legacy_protocol'], openaevScenarioId: 'scenario-attached-to-nothing', simulationId: 'simulation-9' });
+    it('should count a check for the control its rule names whatever run produced it', async () => {
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'], simulationId: 'simulation-9' });
 
       expect(await control('DIT')).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 } });
       expect(await control('DIT-PQC')).toMatchObject({ result: 'passed', compliance: { held: 1, total: 1 } });
@@ -425,7 +424,7 @@ describe('Asset protecting controls', () => {
         id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
         misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'handshake_failed', misconfigurationPort: 443, isExposed: true,
         securityPlatformType: null, evaluatedAt: daysAgo(1), sourceScenarioId: null, sourceScenarioName: null, sourceSimulationId: null,
-        sourceInjectId: 'inject-1', openaevScenarioId: null, connectorId, sourceFindingId: 'oaev-portal:tls-pqc:handshake_failed:443',
+        sourceInjectId: 'inject-1', connectorId, sourceFindingId: 'oaev-portal:tls-pqc:handshake_failed:443',
         externalReference: null, scope: 'tls-pqc:oaev-portal:443', reason: 'host:443: handshake failed',
       }]);
 

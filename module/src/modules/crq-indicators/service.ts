@@ -35,9 +35,8 @@ import type { TefRange } from './tef-total';
 import type { ReviewExceedanceKey, ReviewFigureKey, ReviewPricing } from '../budget-reviews/review-baskets';
 import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { MeasuredReading } from '../controls/capability/measured-coverage';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
-import type { ControlPointAttachmentOrigin } from '../control-points/constants';
+import type { DecidingFinding } from '../control-points/check-runs';
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { CheckedAssetRow } from './repository';
@@ -1209,76 +1208,34 @@ export interface MeasuredCarrier extends CheckedAssetRow {
   thirdParties: Array<{ id: string, name: string }>,
   /** The latest verdict is older than the tenant's validity of a test result: `verdict` is null and the asset counts as untested. */
   stale: boolean,
-  /** The control point whose simulation gave `verdict`; null for no verdict and for a one-off test. */
-  controlPoint: { id: string, name: string } | null,
-  /** `verdict` came from a one-off test, an OpenAEV atomic testing rather than a control point's simulation. */
-  oneOffTest: boolean,
-}
-
-/** A control point that gave the current verdict of at least one of a scenario's data carriers. */
-export interface ScenarioControlPoint {
-  id: string,
-  name: string,
-  origin: ControlPointAttachmentOrigin,
-  /** The measurement rule that attached it, null when a person did. */
-  ruleName: string | null,
-  lastRunAt: Date | null,
-  /** OpenAEV no longer has the scenario. */
-  gone: boolean,
-  /** The carriers whose current verdict it gave, by that verdict. */
-  passed: number,
-  failed: number,
+  /** The finding that gave `verdict`; null for no verdict. */
+  finding: DecidingFinding | null,
 }
 
 /** Failing first, then passing, then untested, each by name, the order a reader acts on them. */
 const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
 
 const measuredCarriersOf = async (
-  repo: CrqRepo, carriers: ReadonlyArray<CheckedAssetRow & { thirdPartyIds: ReadonlyArray<string>, stale: boolean }>, reading: MeasuredReading,
+  repo: CrqRepo,
+  carriers: ReadonlyArray<CheckedAssetRow & { thirdPartyIds: ReadonlyArray<string>, stale: boolean, finding: DecidingFinding | null }>,
 ): Promise<Array<MeasuredCarrier>> => {
-  const [endpoints, origins] = await Promise.all([
-    repo.findThirdPartiesOfEndpoints(carriers.filter((carrier) => carrier.thirdPartyIds.length > 0).map((carrier) => carrier.supportingAssetId)),
-    repo.findCountedVerdictControlPoints(carriers.filter((carrier) => carrier.verdict !== null).map((carrier) => carrier.supportingAssetId), reading),
-  ]);
+  const endpoints = await repo.findThirdPartiesOfEndpoints(carriers.filter((carrier) => carrier.thirdPartyIds.length > 0).map((carrier) => carrier.supportingAssetId));
   const thirdPartiesOf = Map.groupBy(endpoints, (row) => row.supportingAssetId);
-  const originOf = new Map(origins.map((row) => [row.supportingAssetId, row]));
   const nameOf = (carrier: CheckedAssetRow) => carrier.name ?? carrier.derivedName ?? '';
   return carriers
-    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt, stale }) => {
-      const origin = verdict === null ? undefined : originOf.get(supportingAssetId);
-      return {
-        supportingAssetId,
-        name,
-        derivedName,
-        verdict,
-        checkedAt,
-        thirdParties: (thirdPartiesOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.thirdPartyId, name: row.thirdPartyName })),
-        stale,
-        controlPoint: origin?.controlPointId == null || origin.controlPointName === null ? null : { id: origin.controlPointId, name: origin.controlPointName },
-        oneOffTest: origin !== undefined && origin.controlPointId === null,
-      };
-    })
+    .map(({ supportingAssetId, name, derivedName, verdict, checkedAt, stale, finding }) => ({
+      supportingAssetId,
+      name,
+      derivedName,
+      verdict,
+      checkedAt,
+      thirdParties: (thirdPartiesOf.get(supportingAssetId) ?? []).map((row) => ({ id: row.thirdPartyId, name: row.thirdPartyName })),
+      stale,
+      finding: verdict === null ? null : finding,
+    }))
     .sort((one, other) => VERDICT_ORDER[one.verdict ?? 'untested'] - VERDICT_ORDER[other.verdict ?? 'untested']
       || nameOf(one).localeCompare(nameOf(other))
       || one.supportingAssetId.localeCompare(other.supportingAssetId));
-};
-
-const scenarioControlPointsOf = (
-  points: ReadonlyArray<{ id: string, name: string, lastRunAt: Date | null, goneAt: Date | null, origin: ControlPointAttachmentOrigin, ruleName: string | null }>,
-  carriers: ReadonlyArray<MeasuredCarrier>,
-): Array<ScenarioControlPoint> => {
-  const carriersOf = Map.groupBy(carriers.filter((carrier) => carrier.controlPoint !== null), (carrier) => carrier.controlPoint?.id);
-  return points.flatMap(({ goneAt, ...point }) => {
-    const reached = carriersOf.get(point.id) ?? [];
-    return reached.length === 0
-      ? []
-      : [{
-        ...point,
-        gone: goneAt !== null,
-        passed: reached.filter((carrier) => carrier.verdict === 'passed').length,
-        failed: reached.filter((carrier) => carrier.verdict === 'failed').length,
-      }];
-  });
 };
 
 export interface ScenarioMeasuredControl {
@@ -1302,8 +1259,6 @@ export interface ScenarioMeasuredControl {
   coverageP90: number,
   /** The techniques it acts on, by its catalogue edges. */
   mitreTechniqueIds: Array<string>,
-  /** The control points behind the carriers' verdicts, by name. */
-  controlPoints: Array<ScenarioControlPoint>,
   assets: number,
   passed: number,
   failed: number,
@@ -1606,7 +1561,7 @@ const readControlAssets = async (
   const unqualifiedLinks = allUnqualifiedLinks.filter((link) =>
     playsIn(link.attackOutcomeId) && !carriedPairs.has(`${link.supportingAssetId}:${link.riskScenarioId}`));
   const assetIds = [...new Set([
-    ...tests.flatMap(({ latest }) => latest.map((test) => test.supportingAssetId)),
+    ...tests.flat().map((test) => test.supportingAssetId),
     ...carriers.map((carrier) => carrier.supportingAssetId),
     ...unqualifiedLinks.map((link) => link.supportingAssetId),
     ...findings.keys(),
@@ -1629,7 +1584,7 @@ const readControlAssets = async (
       .map((summary) => ({ id: summary.id, exposure: summary.exposure, thirdPartyIds: (thirdPartiesByCarrier.get(summary.id) ?? []).map((row) => row.thirdPartyId) })),
     false,
   ).map((carrier) => carrier.id));
-  const tested = new Set(tests.flatMap(({ counted }) => counted.map((test) => test.supportingAssetId)));
+  const tested = new Set(tests.flat().map((test) => test.supportingAssetId));
   const assets = summaries.map((summary): ControlAsset => {
     const endpoint = endpointByAsset.get(summary.id);
     return {
@@ -2145,10 +2100,9 @@ export const crqIndicatorsService = defineService(
       const cap = parent === undefined ? undefined : layerCoverageCap(parent);
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
         const assetsControlId = posture.parentId ?? posture.id;
-        const [carriers, toComplete, points, techniques] = await Promise.all([
+        const [carriers, toComplete, techniques] = await Promise.all([
           repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }, validityStart(settings, now)),
           countToComplete(assetsControlId),
-          repo.findControlPointsMeasuring(capabilityExternalId),
           repo.findTechniqueIdsOfCapabilities([posture.id]),
         ]);
         const read = await readMeasuredCarriers(
@@ -2165,7 +2119,7 @@ export const crqIndicatorsService = defineService(
         const measuredCarriers = await measuredCarriersOf(repo, carriers.map((carrier) => {
           const verdict = verdictOf.get(carrier.supportingAssetId) ?? null;
           return { ...carrier, verdict, stale: carrier.verdict !== null && verdict === null };
-        }), { capabilityExternalId, checkName });
+        }));
         const range = measuredCoverageRange(counts, posture.coverageBucket, cap);
         return {
           capabilityId: posture.id,
@@ -2182,7 +2136,6 @@ export const crqIndicatorsService = defineService(
           coverageP10: range.p10,
           coverageP90: range.p90,
           mitreTechniqueIds: techniques.map((row) => row.mitreTechniqueId),
-          controlPoints: scenarioControlPointsOf(points, measuredCarriers),
           assets: counts.assets,
           passed: counts.passed,
           failed: counts.failed,
@@ -2230,7 +2183,7 @@ export const crqIndicatorsService = defineService(
 
   /**
    * Every asset a control's measure covers, through the measured layers of the control and the
-   * control itself: those its control points and one-off tests reached, and the assets carrying the
+   * control itself: those a counted finding gives a result, and the assets carrying the
    * data of a harvest now, decrypt later scenario whose harvest techniques the control or a layer
    * acts on, or linked to it with no role. Given `organizationId`, only the assets of that scope's
    * estate and its scenarios. Each comes with its verdict, the test behind it, the misconfigurations

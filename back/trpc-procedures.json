@@ -2479,29 +2479,6 @@
       }
     },
     {
-      "path": "controlCapabilities.attachControlPoint",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "controlPointId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "controlPointId",
-          "capabilityId"
-        ]
-      }
-    },
-    {
       "path": "controlCapabilities.clearScopeControlPosture",
       "type": "mutation",
       "input": {
@@ -2602,51 +2579,6 @@
       }
     },
     {
-      "path": "controlCapabilities.detachControlPoint",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "controlPointId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "controlPointId",
-          "capabilityId"
-        ]
-      }
-    },
-    {
-      "path": "controlCapabilities.getAttachableControlPoints",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "search": {
-            "default": "",
-            "type": "string",
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "capabilityId"
-        ]
-      }
-    },
-    {
       "path": "controlCapabilities.getCapabilitiesForTechnique",
       "type": "query",
       "input": {
@@ -2737,40 +2669,6 @@
       }
     },
     {
-      "path": "controlCapabilities.getControlPointRuns",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "controlPointId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "controlPointId"
-        ]
-      }
-    },
-    {
-      "path": "controlCapabilities.getControlPoints",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "capabilityId"
-        ]
-      }
-    },
-    {
       "path": "controlCapabilities.getEffectivenessHistory",
       "type": "query",
       "input": {
@@ -2792,23 +2690,6 @@
                 "type": "null"
               }
             ]
-          }
-        },
-        "required": [
-          "capabilityId"
-        ]
-      }
-    },
-    {
-      "path": "controlCapabilities.getOneOffTests",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "required": [
@@ -8056,84 +7937,6 @@
       }
     },
     {
-      "path": "measurementRules.createScenarioRule",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "namePattern": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "namePatternKind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "glob",
-                  "regex"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "tag": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "injectorType": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "capabilityId",
-          "enabled",
-          "namePattern",
-          "namePatternKind",
-          "tag",
-          "injectorType"
-        ]
-      }
-    },
-    {
       "path": "measurementRules.deleteMeasurementRules",
       "type": "mutation",
       "input": {
@@ -8296,87 +8099,6 @@
       }
     },
     {
-      "path": "measurementRules.previewScenarioRule",
-      "type": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "namePattern": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "namePatternKind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "glob",
-                  "regex"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "tag": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "injectorType": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "capabilityId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "limit": {
-            "default": 50,
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 50
-          }
-        },
-        "required": [
-          "namePattern",
-          "namePatternKind",
-          "tag",
-          "injectorType",
-          "capabilityId"
-        ]
-      }
-    },
-    {
       "path": "measurementRules.setMeasurementRuleEnabled",
       "type": "mutation",
       "input": {
@@ -8473,90 +8195,6 @@
           "enabled",
           "check",
           "kind",
-          "id"
-        ]
-      }
-    },
-    {
-      "path": "measurementRules.updateScenarioRule",
-      "type": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "namePattern": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "namePatternKind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "glob",
-                  "regex"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "tag": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "injectorType": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "name",
-          "capabilityId",
-          "enabled",
-          "namePattern",
-          "namePatternKind",
-          "tag",
-          "injectorType",
           "id"
         ]
       }
