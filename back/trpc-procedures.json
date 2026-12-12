@@ -11034,6 +11034,21 @@
       }
     },
     {
+      "path": "supportingAssets.dedupeAssets",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dryRun"
+        ]
+      }
+    },
+    {
       "path": "supportingAssets.deleteAssetEvidence",
       "type": "mutation",
       "input": {

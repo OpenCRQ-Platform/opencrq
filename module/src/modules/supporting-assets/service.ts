@@ -30,6 +30,7 @@ import type { DependencyCandidateScope } from './repository';
 import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
+import type { DedupeAsset } from './dedupe-plan';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -38,6 +39,7 @@ import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
+import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
@@ -1148,6 +1150,9 @@ const sameAsKey = (source: string, sourceAssetId: string) => `${source}::${sourc
 /** What a push did with one asset: its own observation was on file, it joined an asset the tenant held, or it created one. */
 export type PushOutcome = 'updated' | 'matched' | 'created';
 
+/** Assets the dedupe job reads per page: their observations come with them. */
+const DEDUPE_PAGE_ASSETS = 500;
+
 /** The `source` slug an XTM One observation carries: it names no connector of the tenant. */
 const XTM_ONE_SOURCE = 'xtm_one';
 
@@ -1536,6 +1541,69 @@ export const supportingAssetsService = defineService(
   'supportingAssets',
   supportingAssetsRepository,
 ).dependsOn(() => [cveService, organizationsService, techniqueMappingService]).implement({
+  /**
+   * Folds the tenant's duplicate assets (opencrq #767): re-runs the identity resolution over every
+   * observation on file, and merges each group the resolution now joins into its survivor (the
+   * oldest connector-observed asset). Idempotent: a second run finds nothing. `dryRun` answers the
+   * plan and writes nothing. One transaction per group, so a large tenant never holds one lock for
+   * the whole estate.
+   */
+  dedupeTenantAssets: async ({ atomic, eventOrigin }, params: { dryRun: boolean }) => {
+    const tenantId = requireTenantId(eventOrigin);
+    const assets: Array<DedupeAsset> = [];
+    const heads = new Map<string, { name: string | null, categoryId: AssetCategory }>();
+    let after: string | null = null;
+    for (;;) {
+      const cursor: string | null = after;
+      const page = await atomic(async ({ repo }) => {
+        const read = await repo.findTenantAssetObservationsPage(cursor, DEDUPE_PAGE_ASSETS);
+        const assetHeads = await repo.findAssetHeadsByIds([...new Set(read.rows.map((r) => r.supportingAssetId))]);
+        return { ...read, assetHeads };
+      });
+      const createdAtById = new Map(page.assetHeads.map((h) => [h.id, h.createdAt]));
+      for (const h of page.assetHeads) {
+        heads.set(h.id, { name: h.name, categoryId: h.categoryId });
+      }
+      for (const [assetId, rows] of groupBy(page.rows, (r) => r.supportingAssetId)) {
+        assets.push({
+          id: assetId,
+          createdAt: createdAtById.get(assetId) ?? new Date(0),
+          connectorObserved: rows.some((r) => r.origin === 'connector'),
+          // Only the observations of the asset's current family are matched on, as a sync does.
+          observations: rows
+            .filter((r) => identityFamilyOf(r.reportedCategoryId) === identityFamilyOf(r.assetCategoryId))
+            .map(toAssetObservation),
+        });
+      }
+      if (page.lastAssetId === null) {
+        break;
+      }
+      after = page.lastAssetId;
+    }
+    const groups = planAssetDedupe(assets);
+    const describe = (id: string) => ({ id, name: heads.get(id)?.name ?? null, categoryId: heads.get(id)?.categoryId ?? null });
+    const report = groups.map((g) => ({ survivor: describe(g.survivorId), duplicates: g.duplicateIds.map(describe) }));
+    if (!params.dryRun) {
+      for (const group of groups) {
+        await atomic(async ({ repo, deps }) => {
+          const ids = [group.survivorId, ...group.duplicateIds];
+          await repo.lockSupportingAssetsForDeletion(ids);
+          await claimFindingLocks(repo);
+          await repo.lockFindingsOnAssets(ids);
+          await deps.organizations.markEstateChangedByAssets(group.duplicateIds);
+          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, group.duplicateIds);
+          await reprojectAssets(repo, [group.survivorId]);
+        });
+      }
+    }
+    return {
+      dryRun: params.dryRun,
+      assetsRead: assets.length,
+      groups: report.length,
+      assetsMerged: groups.reduce((n, g) => n + g.duplicateIds.length, 0),
+      report,
+    };
+  },
   /**
    * `mapIntoOrganizationId` is the closed risk scope the asset is created inside, resolved by the
    * caller: an asset created by hand there is mapped into it, or it would not appear in the very

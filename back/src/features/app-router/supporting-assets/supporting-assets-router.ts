@@ -35,7 +35,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
-import type { TenantProcedure } from '../app-router-router';
+import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-router';
 import { requestFindingScoreRecompute } from '../../finding-score/finding-score-recompute-queue';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
@@ -246,7 +246,34 @@ const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   error: 'A pushed finding names exactly one of cveId and weakness',
 });
 
-export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
+export const supportingAssetsRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
+  /**
+   * Folds the tenant's duplicate assets (opencrq #767): the identity resolution re-run over every
+   * observation, each group it joins merged into its oldest connector-observed asset. `dryRun`
+   * answers the plan alone. Idempotent; MANAGE_SECURITY, since it deletes assets.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- an operator and XTM One call it by name; no screen calls it
+  dedupeAssets: securityProcedure
+    .input(z.object({ dryRun: z.boolean() }))
+    .output(z.object({
+      dryRun: z.boolean(),
+      assetsRead: z.number().int(),
+      groups: z.number().int(),
+      assetsMerged: z.number().int(),
+      report: z.array(z.object({
+        survivor: z.object({ id: z.uuid(), name: z.string().nullable(), categoryId: z.string().nullable() }),
+        duplicates: z.array(z.object({ id: z.uuid(), name: z.string().nullable(), categoryId: z.string().nullable() })),
+      })),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const result = await svc.supportingAssets.dedupeTenantAssets(input);
+      if (!input.dryRun && result.assetsMerged > 0) {
+        // A merged asset's findings and posture are scored on the survivor now.
+        await requestFindingScoreRecompute(svc, origin, origin.tenantId);
+      }
+      return result;
+    }),
   /**
    * XTM One's findings (opencrq #713): one finding per asset and CVE, XTM One one more source on it
    * beside the connectors, so a CVE several tools report is counted once. Idempotent on the key.
