@@ -443,14 +443,14 @@ describe('Asset protecting controls', () => {
       expect(idp).toMatchObject({ result: 'failed', findingCount: 2 });
       expect(idp?.results).toEqual([expect.objectContaining({ type: 'simulated-attacks', failing: 1, passed: 1 })]);
 
-      const ids = await services.withOrigin(adminOrigin).controlValidation.getAssetControlFindingIds({ supportingAssetId: assetId, capabilityExternalId: 'IDP' });
+      const ids = await services.withOrigin(adminOrigin).controlValidation.getAssetControlFindingIds({ supportingAssetId: assetId, capabilityExternalIds: ['IDP'] });
       expect(ids.toSorted()).toEqual([held, through].toSorted());
       const listed = await services.withOrigin(adminOrigin).findingScore.listAssetFindings({
         supportingAssetId: assetId, page: 1, limit: 50, state: null, states: null, mitreTechniqueExternalId: null, expectationType: null,
         evidenceIds: ids, search: null, sortBy: 'score', sortDesc: true,
       });
       expect(listed.items.map((item) => item.evidenceId).toSorted()).toEqual(ids.toSorted());
-      expect(await services.withOrigin(adminOrigin).controlValidation.getAssetControlFindingIds({ supportingAssetId: assetId, capabilityExternalId: 'EDR' })).toEqual([]);
+      expect(await services.withOrigin(adminOrigin).controlValidation.getAssetControlFindingIds({ supportingAssetId: assetId, capabilityExternalIds: ['EDR'] })).toEqual([]);
     });
   });
 

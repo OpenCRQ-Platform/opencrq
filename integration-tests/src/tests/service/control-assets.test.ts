@@ -25,9 +25,9 @@ const OPENAEV_TENANT = 'openaev-tenant';
 const WEEKLY_SCENARIO = 'scenario-weekly';
 
 /**
- * A control's Assets tab: every asset its measured layer's control points and one-off tests reached,
- * and the untested assets carrying a harvest scenario's data, each with its verdict, the test behind
- * it, the misconfigurations counted against the control and the scenarios whose data it carries.
+ * A control's Assets tab: every asset a finding counted against the control or its layers is on, and
+ * the untested assets carrying a harvest scenario's data, each with the result its findings give, the
+ * worst winning, how many of them are applicable and passed, and the scenarios whose data it carries.
  */
 describe('the assets a control covers', () => {
   let adminOrigin: EventOrigin;
@@ -149,49 +149,73 @@ describe('the assets a control covers', () => {
       await misconfiguration(portal, 'unrecognised_line');
     });
 
-    it('lists the reached assets and the untested carriers, failing first, each with the test behind its verdict', async () => {
+    const resultsOf = (assets: Awaited<ReturnType<typeof assetsOf>>['assets']) =>
+      assets.map((asset) => [asset.name, asset.findings?.result, asset.findings?.applicableFindingCount, asset.findings?.passedFindingCount]);
+
+    it('lists the assets of the counted findings and the untested carriers, failing first, each with the result its findings give', async () => {
       const { measured, assets } = await assetsOf();
       expect(measured).toBe(true);
-      expect(assets.map((asset) => [asset.name, asset.verdict])).toEqual([
-        ['portal', 'failed'],
-        ['vault', 'untested'],
-        ['archive', 'passed'],
-        ['gateway', 'passed'],
+      expect(resultsOf(assets)).toEqual([
+        ['portal', 'failed', 2, 0],
+        ['vault', 'untested', 0, 0],
+        ['archive', 'passed', 0, 1],
+        ['gateway', 'passed', 0, 1],
       ]);
-      const [failing, untested, , oneOff] = assets;
-      expect(failing.test).toMatchObject({ verdict: 'failed', openaevScenarioId: WEEKLY_SCENARIO, controlPoint: { name: 'Weekly post-quantum check' } });
+      const [failing, untested] = assets;
+      expect(failing.findings?.sources).toEqual(['openaev']);
+      expect(Math.abs((failing.findings?.lastSeenAt?.getTime() ?? 0) - daysAgo(2).getTime())).toBeLessThan(60_000);
       expect(failing.scenarios).toEqual([{ id: scenarioId, name: 'Customer records harvest', organizationId }]);
       expect(untested.supportingAssetId).toBe(untestedCarrier);
-      expect(untested.test).toBeNull();
-      expect(oneOff.test).toMatchObject({ openaevScenarioId: null, controlPoint: null });
-      expect(oneOff.scenarios).toEqual([]);
+      expect(untested.findings).toEqual({ result: 'untested', lastSeenAt: null, applicableFindingCount: 0, passedFindingCount: 0, sources: [] });
     });
 
-    it('counts the misconfigurations a rule counts against the control or its layers, and no other', async () => {
-      const [failing] = (await assetsOf()).assets;
-      expect(failing.misconfigurations.map((row) => [row.kind, row.capabilityExternalId]).sort()).toEqual([
-        ['legacy_protocol', 'DIT'],
-        ['no_hybrid_key_exchange', 'DIT-PQC'],
-      ]);
+    it('counts as many findings as the asset\'s findings list shows filtered on the control and its layers', async () => {
+      const { assets } = await assetsOf();
+      for (const asset of assets) {
+        const listed = await scoped().findingScore.listAssetFindings({
+          supportingAssetId: asset.supportingAssetId,
+          page: 1,
+          limit: 50,
+          state: null,
+          mitreTechniqueExternalId: null,
+          expectationType: null,
+          evidenceIds: await scoped().controlValidation.getAssetControlFindingIds({ supportingAssetId: asset.supportingAssetId, capabilityExternalIds: ['DIT', 'DIT-PQC'] }),
+          search: null,
+          sortBy: 'score',
+          sortDesc: true,
+        });
+        expect([asset.name, listed.stateCounts.applicable, listed.stateCounts.passed])
+          .toEqual([asset.name, asset.findings?.applicableFindingCount, asset.findings?.passedFindingCount]);
+      }
     });
 
-    it('shows a verdict older than the test result validity as expired', async () => {
+    it('expires a result whose findings are older than the test result validity, listing none of them', async () => {
       await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
       const { measuredValidityDays, assets } = await assetsOf();
       expect(measuredValidityDays).toBe(30);
-      expect(assets.find((asset) => asset.supportingAssetId === archive)?.verdict).toBe('expired');
+      const expired = assets.find((asset) => asset.supportingAssetId === archive)?.findings;
+      expect(expired).toMatchObject({ result: 'expired', applicableFindingCount: 0, passedFindingCount: 0 });
+      expect(Math.abs((expired?.lastSeenAt?.getTime() ?? 0) - daysAgo(40).getTime())).toBeLessThan(60_000);
     });
 
-    it('stops counting a control point\'s verdicts once it is detached, a one-off test still counting', async () => {
+    it('counts no finding on an asset of a family the control does not protect, which the engine never applies it to', async () => {
+      const directory = await createAsset('directory', 'identity');
+      await record([verdict(directory, 'failed', daysAgo(1), null, ['legacy_protocol'])]);
+
+      const { assets } = await assetsOf();
+      // Tested and internet-facing, it stays listed for the link to the data it misses, which the scenarios count.
+      expect(assets.find((asset) => asset.supportingAssetId === directory)).toMatchObject({
+        findings: { result: 'untested', applicableFindingCount: 0, passedFindingCount: 0 },
+        toComplete: { action: 'link' },
+      });
+    });
+
+    it('reads the findings whatever scenario produced them, a detached one included', async () => {
       const [layer] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
       const [point] = await scoped().controlPoints.getControlPointsOfCapability(layer.id);
+      const before = resultsOf((await assetsOf()).assets);
       await scoped().controlPoints.detachControlPoint({ controlPointId: point.id, capabilityId: layer.id });
-      const { assets } = await assetsOf();
-      expect(assets.map((asset) => [asset.name, asset.verdict])).toEqual([
-        ['portal', 'untested'],
-        ['vault', 'untested'],
-        ['gateway', 'passed'],
-      ]);
+      expect(resultsOf((await assetsOf()).assets)).toEqual(before);
     });
 
     it('keeps, for a scope with a closed estate, only the assets it maps and its scenarios\' carriers', async () => {
@@ -203,15 +227,11 @@ describe('the assets a control covers', () => {
       expect((await assetsOf(adminOrigin, ditId, other)).assets.map((asset) => asset.name)).toEqual(['portal', 'archive', 'gateway']);
     });
 
-    it('gives one asset the verdict its row shows, for the layer a finding page names', async () => {
+    it('gives one asset the verdict of the layer a finding page names', async () => {
       await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
       const verdictOf = (supportingAssetId: string, capabilityExternalId = 'DIT-PQC') =>
         scoped().crqIndicators.getAssetControlVerdict({ supportingAssetId, capabilityExternalId });
 
-      const { assets } = await assetsOf();
-      for (const asset of assets) {
-        expect(await verdictOf(asset.supportingAssetId)).toBe(asset.verdict);
-      }
       expect(await verdictOf(portal)).toBe('failed');
       expect(await verdictOf(gateway)).toBe('passed');
       expect(await verdictOf(archive)).toBe('expired');

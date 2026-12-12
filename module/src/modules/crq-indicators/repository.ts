@@ -1,6 +1,7 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from 'drizzle-orm';
 import type { AssetCategory, SupportingAssetExposure } from '../supporting-assets/schema';
+import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { PrimaryUserRow } from './attack-run-door-estate';
@@ -12,13 +13,15 @@ import type { MeasuredAssetVerdict, MeasuredReading } from '../controls/capabili
 import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
-import { findAssetCheckVerdicts, findMisconfigurationRuleTargets } from '../control-points/check-runs';
+import { findAssetCheckRuns, findAssetCheckVerdicts, findMisconfigurationRuleTargets } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { SILENT_FLAW_THREAT } from '../cve/silent-flaw-threat';
 import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
+import { findingListState } from '../supporting-assets/latest-evidence-state';
+import { TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
 import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
@@ -1331,6 +1334,70 @@ export const crqIndicatorsRepository = defineRepository({
       ))
       .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.misconfigurationPort, evidence.id);
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+  },
+
+  /**
+   * The checks of the estate's assets a rule counts against the control or layer `measure` names,
+   * each with its latest run whatever produced it, as the asset's Protected by tab reads them.
+   */
+  findCountedCheckRuns: async (
+    { db, views },
+    measure: { capabilityExternalId: string, checkName: OpenaevCheckName },
+    estate: ResolvedEstate,
+    families: ReadonlyArray<AssetCategory>,
+  ) => (families.length === 0
+    ? []
+    : findAssetCheckRuns({ db, views }, measure, (assetId) => and(
+      estateFilter({ db, views }, estate, assetId),
+      inArray(assetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
+    ), { anyScenario: true })),
+
+  /**
+   * The estate's applicable misconfigurations of these kinds, each on the families listed, whose kind
+   * is no check of its test: no run ever reports them passed.
+   */
+  findCountedDefects: async (
+    { db, views },
+    kinds: ReadonlyArray<{ check: MisconfigurationCheck, kind: MisconfigurationKind, families: ReadonlyArray<AssetCategory> }>,
+    estate: ResolvedEstate,
+  ) => {
+    const defects = kinds.filter((pair) => pair.families.length > 0 && !(TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).includes(pair.kind));
+    if (defects.length === 0) {
+      return [];
+    }
+    const evidence = views.assetEvidence;
+    // bounded-by: the estate's applicable misconfigurations of a few kinds
+    return db
+      .select({ evidenceId: evidence.id, supportingAssetId: evidence.supportingAssetId })
+      .from(evidence)
+      .where(and(
+        or(...defects.map(({ check, kind, families }) => and(
+          eq(evidence.misconfigurationCheck, check),
+          eq(evidence.misconfigurationKind, kind),
+          inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
+        ))),
+        eq(evidence.currentState, 'applicable'),
+        estateFilter({ db, views }, estate, evidence.supportingAssetId),
+      ));
+  },
+
+  findFindingListings: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
+    if (evidenceIds.length === 0) {
+      return [];
+    }
+    const [states, sources] = await Promise.all([
+      db
+        .select({ evidenceId: views.assetEvidence.id, listState: findingListState(views) })
+        .from(views.assetEvidence)
+        .where(inUuids(views.assetEvidence.id, [...evidenceIds])),
+      db
+        .selectDistinct({ evidenceId: views.assetEvidenceSources.assetEvidenceId, source: views.integrationSettings.source })
+        .from(views.assetEvidenceSources)
+        .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+        .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...evidenceIds])),
+    ]);
+    const sourcesOf = Map.groupBy(sources, (row) => row.evidenceId);
+    return states.map((row) => ({ ...row, sources: (sourcesOf.get(row.evidenceId) ?? []).map((source) => source.source) }));
   },
 
   /** The control and its layers, the control first; a layer's id gives the layer alone. */

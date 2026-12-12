@@ -3,6 +3,9 @@ import {
   ASSET_CRITICALITY_VALUES,
   CAPABILITY_FUNCTIONS,
   CONTROL_EXTERNAL_ID_MAX_LENGTH,
+  CONTROL_FILTER_MAX_CONTROLS,
+  countedAgainstOf,
+  countedKinds,
   COVERAGE_BUCKETS,
   CVE_ID_PATTERN,
   DECLARED_CRITICALITY_VALUES,
@@ -444,6 +447,30 @@ const FindingListRowSchema = z.object({
   firstSeenAt: z.date(),
 });
 
+/** A finding of a control's list, with the members of the control a measurement rule counts it against. */
+const ControlFindingRowSchema = FindingListRowSchema.extend({ countsAgainst: z.array(z.uuid()) });
+
+const ControlFindingsInput = estateInput.extend({
+  /** A control: its layers' findings come with its own. */
+  capabilityId: z.uuid(),
+  /** The control or one of its layers, whose findings alone are listed. */
+  countsAgainst: z.uuid().nullable().default(null),
+  states: z.array(z.enum(FINDING_LIST_STATES)).max(FINDING_LIST_STATES.length).nullable().default(null),
+  search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
+});
+
+const ControlUniqueFindingRowSchema = z.object({
+  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  countsAgainst: z.array(z.uuid()),
+  /** The assets whose worst port of the kind is applicable. */
+  affectedAssetCount: z.number().int(),
+  /** The assets every port of which passed the kind's check. */
+  passedAssetCount: z.number().int(),
+  sources: z.array(z.string()),
+  firstSeenAt: z.date(),
+});
+
 const ListStateCountsSchema = z.object({
   applicable: z.number().int(),
   passed: z.number().int(),
@@ -730,6 +757,50 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       });
     }),
 
+  /**
+   * The findings a measurement rule counts against a control or one of its layers, from every
+   * source, as the findings list reads them.
+   */
+  listControlFindings: procedure
+    .input(pagedInput(FINDING_SORT_KEYS).extend(ControlFindingsInput.shape))
+    .output(pagedOutput(ControlFindingRowSchema).extend({ stateCounts: ListStateCountsSchema }))
+    .query(async ({ input: { capabilityId, countsAgainst, organizationId, ...input }, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const counted = await svc.controlPoints.getControlCountedKinds(capabilityId);
+      if (counted === undefined) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      const page = await svc.findingScore.listMisconfigurationKindFindings({
+        ...input,
+        misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
+        sortBy: input.sortBy ?? 'lastEvaluatedAt',
+      });
+      return {
+        ...page,
+        items: page.items.map((item) => ({ ...item, countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind, item.assetCategoryId) })),
+      };
+    }),
+
+  /** `listControlFindings` grouped by check and kind, whatever the port. */
+  // bounded-by: the kinds the control's measurement rules count, one row each
+  listControlUniqueFindings: procedure
+    .input(ControlFindingsInput)
+    .output(z.array(ControlUniqueFindingRowSchema))
+    .query(async ({ input: { capabilityId, countsAgainst, organizationId, ...input }, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const counted = await svc.controlPoints.getControlCountedKinds(capabilityId);
+      if (counted === undefined) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      const groups = await svc.findingScore.listMisconfigurationKindGroups({
+        ...input,
+        misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
+      });
+      return groups.map((group) => ({ ...group, countsAgainst: countedAgainstOf(counted.targets, group.check, group.kind, null) }));
+    }),
+
   getUniqueTechniqueFinding: procedure
     .input(estateInput.extend({
       externalId: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN),
@@ -761,8 +832,11 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(uniqueMisconfigurationInput.extend({
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(100).default(50),
-      state: z.enum(EVIDENCE_STATE_VALUES).nullable().default('applicable'),
+      /** `passed`: the assets every port of which passed the check. */
+      state: z.enum([...EVIDENCE_STATE_VALUES, 'passed']).nullable().default('applicable'),
       operatedBy: z.enum(MISCONFIGURATION_OPERATORS).default('all'),
+      /** Controls' catalogue ids: the assets of the families they protect alone. */
+      protectedBy: z.array(z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH)).min(1).max(CONTROL_FILTER_MAX_CONTROLS).nullable().default(null),
     }))
     .output(pagedOutput(UniqueMisconfigurationAssetSchema))
     .query(async ({ input, ctx: { services, origin } }) => {
@@ -773,6 +847,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         state: input.state,
         operatedBy: input.operatedBy,
+        protectedBy: input.protectedBy,
         page: input.page,
         limit: input.limit,
       });
@@ -943,15 +1018,18 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable().default(null),
       /** A control's catalogue id: the findings behind its results on the asset, as its Protected by tab counts them. */
       controlExternalId: z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH).nullable().default(null),
+      /** Several controls at once, a control and its layers: the findings behind any of them. */
+      controlExternalIds: z.array(z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH)).min(1).max(CONTROL_FILTER_MAX_CONTROLS).nullable().default(null),
       organizationId: z.uuid().nullish(),
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
     }))
     .output(pagedOutput(FindingListRowSchema).extend({ stateCounts: ListStateCountsSchema }))
-    .query(async ({ input: { controlExternalId, organizationId, ...input }, ctx: { services, origin } }) => {
+    .query(async ({ input: { controlExternalId, controlExternalIds, organizationId, ...input }, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
-      const evidenceIds = controlExternalId === null ? null : await withNotFoundOn(SupportingAssetNotFoundError, () => withNotFoundOn(RiskScopeNotFoundError, () => svc.controlValidation.getAssetControlFindingIds({
+      const controls = controlExternalIds ?? (controlExternalId === null ? null : [controlExternalId]);
+      const evidenceIds = controls === null ? null : await withNotFoundOn(SupportingAssetNotFoundError, () => withNotFoundOn(RiskScopeNotFoundError, () => svc.controlValidation.getAssetControlFindingIds({
         supportingAssetId: input.supportingAssetId,
-        capabilityExternalId: controlExternalId,
+        capabilityExternalIds: controls,
         organizationId,
       })));
       return svc.findingScore.listAssetFindings({ ...input, evidenceIds, sortBy: input.sortBy ?? 'score' });

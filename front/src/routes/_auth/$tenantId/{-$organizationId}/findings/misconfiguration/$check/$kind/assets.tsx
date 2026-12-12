@@ -19,6 +19,7 @@ const UniqueMisconfigurationFindingAssetsTab = () => {
       organizationId={organizationId ?? null}
       state={filters.state}
       operatedBy={filters.operatedBy}
+      protectedBy={filters.protectedBy}
       onFiltersChange={setFilters}
     />
   );

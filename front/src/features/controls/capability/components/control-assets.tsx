@@ -1,27 +1,27 @@
 import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
 import type { ControlAssetVerdict } from '@app/module/client';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { ControlAssetFilter } from '../control-assets-list-search';
 import type { AssetToComplete } from './complete-control-asset-drawer';
+import type { ControlRef } from '../types/capability';
 import { InfoTooltip, TooltipHint, TooltipHintProvider } from '../../../../components/shared';
 import { AssetName } from '../../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { SegmentedCounts } from '../../../../components/ui/segmented-counts';
 import { useUrlListFilters } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
-import { assetNameText, checkVerdictTestLink, EMPTY_VALUE, formatDate, openaevLink } from '../../../../utils';
-import { misconfigurationDefectLabel } from '../../../finding-detail/misconfiguration-vocabulary';
-import { checkVerdictTestedByLabel, ExternalLink, MisconfigurationCount } from '../../../supporting-assets/components/check-verdict-source';
+import { assetNameText, EMPTY_VALUE, formatDate } from '../../../../utils';
+import { SourceStack } from '../../../integrations/components/source-stack';
+import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../../xtm/xtm-counterparts';
 import { controlAssetsListSearchSchema } from '../control-assets-list-search';
-import { useOpenaevConnector } from '../hooks/use-capability-validation';
-import { CONTROL_ASSET_FILTER_ORDER, controlAssetCounts, filterControlAssets, toControlAssetFilter } from '../utils/control-assets-utils';
+import { CONTROL_ASSET_FILTER_ORDER, controlAssetCounts, filterControlAssets, openaevAssetKey, toControlAssetFilter } from '../utils/control-assets-utils';
 import { CompleteControlAssetDrawer } from './complete-control-asset-drawer';
 
 const TABLE_ID = 'control-assets';
@@ -35,16 +35,16 @@ const VERDICT_SEVERITY: Record<ControlAssetVerdict, ChipSeverity> = {
 
 const verdictLabel = (verdict: ControlAssetVerdict): string => {
   switch (verdict) {
-    case 'failed': return t({ message: 'Failed', context: 'control asset verdict' });
-    case 'expired': return t({ message: 'Expired', context: 'control asset verdict' });
-    case 'untested': return t({ message: 'Untested', context: 'control asset verdict' });
-    case 'passed': return t({ message: 'Passed', context: 'control asset verdict' });
+    case 'failed': return t({ message: 'Failed', context: 'control asset result' });
+    case 'expired': return t({ message: 'Expired', context: 'control asset result' });
+    case 'untested': return t({ message: 'Untested', context: 'control asset result' });
+    case 'passed': return t({ message: 'Passed', context: 'control asset result' });
   }
 };
 
 const filterLabel = (filter: ControlAssetFilter): string => {
   if (filter === 'all') {
-    return t({ message: 'All', context: 'control asset verdict filter' });
+    return t({ message: 'All', context: 'control asset result filter' });
   }
   return filter === 'to_complete' ? t({ message: 'To complete', context: 'control asset filter' }) : verdictLabel(filter);
 };
@@ -59,30 +59,78 @@ const completeActionLabel = (action: AssetToComplete['toComplete']['action']): s
   }
 };
 
-const ScenarioNames = ({ names }: { names: ReadonlyArray<string> }): ReactNode => {
-  if (names.length === 0) {
-    return <span className="text-default-secondary">{EMPTY_VALUE}</span>;
+/** A count of the scenarios, whose hover lists each as a link. */
+const ScenarioCount = ({ scenarios }: { scenarios: ReadonlyArray<{ id: string, name: string, organizationId: string }> }): ReactNode => {
+  if (scenarios.length === 0) {
+    return <span className="tabular-nums text-default-secondary">0</span>;
   }
+  const count = scenarios.length;
   return (
-    <TooltipHint hint={<ul>{names.map((name, index) => <li key={`${name}:${index}`}>{name}</li>)}</ul>}>
-      <span className="block min-w-0 truncate">{names.join(', ')}</span>
+    <TooltipHint
+      hint={(
+        <ul className="flex flex-col gap-1">
+          {scenarios.map((scenario) => (
+            <li key={scenario.id}>
+              <Link
+                to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
+                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', organizationId: scenario.organizationId, riskScenarioId: scenario.id })}
+                className="text-filigran-brand-primary underline-offset-4 hover:underline"
+              >
+                {scenario.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    >
+      <button
+        type="button"
+        className="tabular-nums text-filigran-brand-primary underline decoration-dotted underline-offset-4"
+        aria-label={plural(count, { one: 'Carries the data of # scenario', other: 'Carries the data of # scenarios' })}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {count}
+      </button>
     </TooltipHint>
   );
 };
 
+/** A count of the asset's findings in one state, opening its Findings tab on the control and that state. */
+const FindingCount = ({ supportingAssetId, count, control, state, label }: {
+  supportingAssetId: string,
+  /** Null for an asset whose findings all fell out of the validity: not measured, rather than none. */
+  count: number | null,
+  control: string,
+  state: 'applicable' | 'passed',
+  label: string,
+}): ReactNode => (count === null || count === 0
+  ? <span className="tabular-nums text-default-secondary">{count === null ? EMPTY_VALUE : 0}</span>
+  : (
+    <Link
+      to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings"
+      params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', supportingAssetId })}
+      search={{ control, state }}
+      className="tabular-nums text-filigran-brand-primary underline-offset-4 hover:underline"
+      aria-label={label}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {count}
+    </Link>
+  ));
+
 /**
- * Every asset a measured control covers, with what its tests said: the assets its control points and
- * one-off tests reached, and the untested assets carrying a harvest now, decrypt later scenario's
- * data, filtered by verdict through the address.
+ * Every asset a measured control covers, each with the result its findings give for the control and
+ * its layers, the worst winning: the assets a counted finding is on and the untested assets carrying
+ * a harvest now, decrypt later scenario's data, filtered by result through the address.
  */
-export const ControlAssets = ({ capabilityId }: { capabilityId: string }): ReactNode => {
+export const ControlAssets = ({ capability }: { capability: ControlRef & { layers: ReadonlyArray<ControlRef> } }): ReactNode => {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const { organizationId } = useParams({ strict: false });
-  const { url: openaevUrl } = useOpenaevConnector();
   const { filters, setFilters } = useUrlListFilters(controlAssetsListSearchSchema);
   const [completing, setCompleting] = useState<AssetToComplete | null>(null);
-  const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getControlAssets.queryOptions({ capabilityId, organizationId }));
+  const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getControlAssets.queryOptions({ capabilityId: capability.id, organizationId }));
+  const counterparts = useCounterparts('ASSET', (data?.assets ?? []).map((asset) => openaevAssetKey(asset.openaevEndpoint)));
 
   if (isError) {
     return (
@@ -97,76 +145,109 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
   const counts = controlAssetCounts(assets);
   const rows: Array<Row> = filterControlAssets(assets, filters.verdict).map((asset) => ({ ...asset, id: asset.supportingAssetId }));
   const validityDays = data?.measuredValidityDays ?? null;
+  const controlFilter = [capability.externalId, ...capability.layers.map((layer) => layer.externalId)].join(',');
 
   const columns: Array<ColumnDefWithOptionsHeader<Row, unknown>> = [
     {
       id: 'asset',
       accessorFn: (row) => assetNameText(row, t`Unnamed asset`),
       header: t`Supporting asset`,
-      size: 240,
-      cell: ({ row }): ReactElement => <AssetName name={row.original.name} derivedName={row.original.derivedName} className="block min-w-0 truncate" />,
-    },
-    {
-      id: 'verdict',
-      accessorKey: 'verdict',
-      header: t`Verdict`,
-      size: 140,
+      size: 260,
       cell: ({ row }): ReactElement => (
         <span className="flex min-w-0 items-center gap-1">
-          <Chip severity={VERDICT_SEVERITY[row.original.verdict]} label={verdictLabel(row.original.verdict)} />
-          {row.original.verdict === 'expired' && validityDays !== null && (
-            <InfoTooltip label={t`Why this verdict expired`}>
-              {t`This verdict is older than the ${validityDays}-day validity of a test result set in the settings.`}
+          <Link
+            to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
+            params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', supportingAssetId: row.original.supportingAssetId })}
+            className="min-w-0 truncate text-filigran-brand-primary underline-offset-4 hover:underline"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <AssetName name={row.original.name} derivedName={row.original.derivedName} titleOnName />
+          </Link>
+          <XtmRowMarks counterparts={rowCounterparts('ASSET', counterparts, [openaevAssetKey(row.original.openaevEndpoint)]).filter((c) => c.product === 'openaev')} />
+        </span>
+      ),
+    },
+    {
+      id: 'result',
+      accessorKey: 'result',
+      header: t({ message: 'Result', context: 'control asset column' }),
+      size: 130,
+      cell: ({ row }): ReactElement => (
+        <span className="flex min-w-0 items-center gap-1">
+          <Chip severity={VERDICT_SEVERITY[row.original.result]} label={verdictLabel(row.original.result)} />
+          {row.original.result === 'expired' && validityDays !== null && (
+            <InfoTooltip label={t`Why this result expired`}>
+              {t`Its findings were last seen before the ${validityDays}-day validity of a test result set in the settings.`}
             </InfoTooltip>
           )}
         </span>
       ),
     },
     {
-      id: 'checkedAt',
-      accessorFn: (row) => row.test?.checkedAt ?? '',
-      header: t`Checked on`,
-      size: 130,
-      cell: ({ row }): ReactElement => <span>{row.original.test === null ? EMPTY_VALUE : formatDate(row.original.test.checkedAt)}</span>,
+      id: 'lastSeenAt',
+      accessorFn: (row) => row.lastSeenAt ?? undefined,
+      sortUndefined: 'last',
+      header: t`Last seen`,
+      size: 120,
+      cell: ({ row }): ReactElement => <span>{row.original.lastSeenAt === null ? EMPTY_VALUE : formatDate(row.original.lastSeenAt)}</span>,
     },
     {
-      id: 'source',
-      accessorFn: (row) => (row.test === null ? '' : checkVerdictTestedByLabel(row.test)),
-      header: t`Source`,
-      size: 220,
+      id: 'applicableFindingCount',
+      accessorKey: 'applicableFindingCount',
+      header: t`Applicable findings`,
+      size: 150,
       cell: ({ row }): ReactElement => {
-        const { test } = row.original;
-        if (test === null) {
-          return <span className="text-default-secondary">{EMPTY_VALUE}</span>;
-        }
-        const label = checkVerdictTestedByLabel(test);
-        const href = checkVerdictTestLink(openaevUrl, test);
-        return href === null
-          ? <span className="block min-w-0 truncate">{label}</span>
-          : <ExternalLink href={href} label={t`Open the test of ${label} in OpenAEV`}><span className="min-w-0 truncate">{label}</span></ExternalLink>;
+        const name = assetNameText(row.original, t`Unnamed asset`);
+        return (
+          <FindingCount
+            supportingAssetId={row.original.supportingAssetId}
+            count={row.original.result === 'expired' ? null : row.original.applicableFindingCount}
+            control={controlFilter}
+            state="applicable"
+            label={t`The applicable findings of ${name} on this control`}
+          />
+        );
       },
     },
     {
-      id: 'misconfigurations',
-      accessorFn: (row) => row.misconfigurations.length,
-      header: t`Misconfigurations`,
-      size: 150,
-      cell: ({ row }): ReactElement => (
-        <MisconfigurationCount labels={row.original.misconfigurations.map(({ kind, port }) => misconfigurationDefectLabel(kind, port))} />
-      ),
+      id: 'passedFindingCount',
+      accessorKey: 'passedFindingCount',
+      header: t`Passed findings`,
+      size: 140,
+      cell: ({ row }): ReactElement => {
+        const name = assetNameText(row.original, t`Unnamed asset`);
+        return (
+          <FindingCount
+            supportingAssetId={row.original.supportingAssetId}
+            count={row.original.result === 'expired' ? null : row.original.passedFindingCount}
+            control={controlFilter}
+            state="passed"
+            label={t`The passed findings of ${name} on this control`}
+          />
+        );
+      },
+    },
+    {
+      id: 'sources',
+      header: t`Sources`,
+      size: 90,
+      enableSorting: false,
+      cell: ({ row }): ReactElement => (row.original.sources.length === 0
+        ? <span className="text-default-secondary">{EMPTY_VALUE}</span>
+        : <SourceStack sources={row.original.sources} />),
     },
     {
       id: 'scenarios',
-      accessorFn: (row) => row.scenarios.map((scenario) => scenario.name).join(', '),
-      header: t`Carries the data of`,
-      size: 280,
-      cell: ({ row }): ReactElement => <ScenarioNames names={row.original.scenarios.map((scenario) => scenario.name)} />,
+      accessorFn: (row) => row.scenarios.length,
+      header: t`Scenarios`,
+      size: 100,
+      cell: ({ row }): ReactElement => <ScenarioCount scenarios={row.original.scenarios} />,
     },
     {
       id: 'toComplete',
       accessorFn: (row) => (row.toComplete === null ? '' : completeActionLabel(row.toComplete.action)),
       header: t({ message: 'To complete', context: 'control asset column' }),
-      size: 220,
+      size: 200,
       enableSorting: false,
       cell: ({ row }): ReactElement | null => {
         const { supportingAssetId, toComplete } = row.original;
@@ -190,18 +271,6 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
         );
       },
     },
-    {
-      id: 'openaev',
-      header: '',
-      size: 56,
-      enableSorting: false,
-      cell: ({ row }): ReactElement | null => {
-        const endpoint = row.original.openaevEndpoint;
-        const href = endpoint === null ? null : openaevLink(openaevUrl, endpoint.openaevTenantId, { kind: 'endpoint', assetId: endpoint.assetId });
-        const name = assetNameText(row.original, t`Unnamed asset`);
-        return href === null ? null : <ExternalLink href={href} label={t`Open ${name} in OpenAEV`}>{null}</ExternalLink>;
-      },
-    },
   ];
 
   const segments = CONTROL_ASSET_FILTER_ORDER.map((filter) => ({ key: filter, label: filterLabel(filter), count: counts[filter] }));
@@ -219,7 +288,7 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
             segments={segments}
             value={filters.verdict}
             onChange={(key) => setFilters({ verdict: toControlAssetFilter(key) })}
-            ariaLabel={t`Filter by verdict`}
+            ariaLabel={t`Filter by result`}
           />
         )}
         callerFilters={{ active: filters.verdict !== 'all', onClearAll: () => setFilters({ verdict: 'all' }) }}
@@ -231,7 +300,7 @@ export const ControlAssets = ({ capabilityId }: { capabilityId: string }): React
         }}
         emptyState={(
           <Text variant="content-compact" className="text-default-secondary">
-            <Trans>No OpenAEV test has reached an asset for this control, and no harvest now, decrypt later scenario carries its data on one.</Trans>
+            <Trans>No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one.</Trans>
           </Text>
         )}
       />

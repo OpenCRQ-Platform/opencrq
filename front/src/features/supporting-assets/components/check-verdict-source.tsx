@@ -4,24 +4,6 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { TooltipHint } from '../../../components/shared';
 import { EMPTY_VALUE } from '../../../utils';
 
-/** The OpenAEV test a check verdict comes from, as the control point it ran from tells it. */
-export interface CheckVerdictTestOrigin {
-  /** Null for a one-off test, an atomic testing. */
-  openaevScenarioId: string | null,
-  controlPoint: { id: string, name: string } | null,
-}
-
-/**
- * The control point a verdict comes from, a one-off test, or the simulation of an OpenAEV scenario
- * no sync has recorded as a control point yet.
- */
-export const checkVerdictTestedByLabel = ({ openaevScenarioId, controlPoint }: CheckVerdictTestOrigin): string => {
-  if (controlPoint !== null) {
-    return controlPoint.name;
-  }
-  return openaevScenarioId === null ? t`One-off test` : t`OpenAEV simulation`;
-};
-
 /** A link out of the app, opened in a new tab without opening the row it sits in. */
 export const ExternalLink: FunctionComponent<{ href: string, children: ReactNode, label?: string }> = ({ href, children, label }) => (
   <a

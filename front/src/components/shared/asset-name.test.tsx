@@ -20,6 +20,16 @@ describe('AssetName', () => {
     expect(container.querySelector('[title]')).toBeNull();
   });
 
+  it('gives a real name its full text as a title where the cell can cut it', () => {
+    const { container } = render(<AssetName name="Core Banking System (Temenos T24)" derivedName={null} titleOnName />);
+    expect(container.querySelector('[title]')?.getAttribute('title')).toBe('Core Banking System (Temenos T24)');
+  });
+
+  it('keeps the derived-name explanation as the title when titleOnName is set', () => {
+    const { container } = render(<AssetName name={null} derivedName="10.0.0.1" titleOnName />);
+    expect(container.querySelector('[title]')?.getAttribute('title')).toBe("10.0.0.1, name deduced from the asset's properties");
+  });
+
   it('renders a derived name with a title giving it in full and where it comes from', () => {
     const { container } = render(<AssetName name={null} derivedName="10.0.0.1" />);
     expect(container.textContent).toBe('10.0.0.1');

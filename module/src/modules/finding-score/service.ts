@@ -18,6 +18,7 @@ import type {
   EvidenceScope,
   FindingSortKey,
   ListedFindingsFilter,
+  MisconfigurationKindRef,
   UniqueFindingListOptions,
   UniqueFindingScope,
   UniqueFindingSortKey,
@@ -55,6 +56,7 @@ import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses';
 import { techniqueMappingService } from '../technique-mapping/service';
+import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
 import { composeParts, computeFindingScore, exposureWeightsByExposure, partFigure, resolveLimitingTerm } from './engine';
 import { computeAssetPosture, explainAssetPosture } from './asset-posture';
 import { findingScoreRepository } from './repository';
@@ -1924,6 +1926,61 @@ export const findingScoreService = defineService(
     return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
   },
 
+  /**
+   * The findings of the misconfiguration kinds a control's measurement rules count against it and its
+   * layers, every state the filter keeps, from every source.
+   */
+  listMisconfigurationKindFindings: async (
+    { repo, eventOrigin },
+    params: {
+      misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
+      page: number,
+      limit: number,
+      states: ReadonlyArray<FindingListState> | null,
+      search: string | null,
+      mappedToOrganizationId: string | null,
+      sortBy: FindingSortKey,
+      sortDesc: boolean,
+    },
+  ): Promise<Omit<ScoredFindingPage, 'unscored'>> => {
+    requireTenantId(eventOrigin);
+    const filter = {
+      state: null,
+      states: params.states,
+      source: null,
+      search: params.search,
+      mappedToOrganizationId: params.mappedToOrganizationId,
+      misconfigurationKinds: params.misconfigurationKinds,
+    };
+    const [items, byState] = await Promise.all([
+      repo.findListedFindingsPage({ ...filter, limit: params.limit, offset: (params.page - 1) * params.limit, sortBy: params.sortBy, sortDesc: params.sortDesc }),
+      repo.countListedFindingsByState(filter),
+    ]);
+    const stateCounts = tallyListStates(byState);
+    return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
+  },
+
+  /** `listMisconfigurationKindFindings` grouped by check and kind whatever the port, one group a kind. */
+  listMisconfigurationKindGroups: async (
+    { repo, eventOrigin },
+    params: {
+      misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
+      states: ReadonlyArray<FindingListState> | null,
+      search: string | null,
+      mappedToOrganizationId: string | null,
+    },
+  ) => {
+    requireTenantId(eventOrigin);
+    return repo.findMisconfigurationKindGroups({
+      state: null,
+      states: params.states,
+      source: null,
+      search: params.search,
+      mappedToOrganizationId: params.mappedToOrganizationId,
+      misconfigurationKinds: params.misconfigurationKinds,
+    });
+  },
+
   listUniqueFindings: async (
     { repo, eventOrigin },
     params: { page: number, limit: number, offset?: number, sortBy: UniqueFindingSortKey, sortDesc: boolean } & UniqueFindingScope & UniqueFindingListOptions,
@@ -2002,12 +2059,14 @@ export const findingScoreService = defineService(
    * Each asset with the third party operating it, null for the tenant's own asset: the first by name
    * when several operate it.
    */
+  /** `protectedBy` narrows to the assets of the families those controls protect, as the engine counts a kind against them. */
   listUniqueMisconfigurationAssets: async (
     { repo, eventOrigin },
-    params: UniqueMisconfigurationAssetsFilter & { page: number, limit: number },
+    { protectedBy, ...params }: UniqueMisconfigurationAssetsFilter & { page: number, limit: number, protectedBy?: ReadonlyArray<string> | null },
   ) => {
     requireTenantId(eventOrigin);
-    const { rows, total } = await repo.findUniqueMisconfigurationAssetsPage({ ...params, offset: (params.page - 1) * params.limit });
+    const families = protectedBy === null || protectedBy === undefined ? null : [...new Set(protectedBy.flatMap(protectedFamilies))];
+    const { rows, total } = await repo.findUniqueMisconfigurationAssetsPage({ ...params, families, offset: (params.page - 1) * params.limit });
     const operators = await repo.findThirdPartiesOperatingAssets([...new Set(rows.map((row) => row.supportingAssetId))]);
     const operatorOf = new Map<string, { id: string, name: string }>();
     for (const { supportingAssetId, id, name } of operators) {

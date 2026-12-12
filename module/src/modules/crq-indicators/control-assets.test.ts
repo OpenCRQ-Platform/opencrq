@@ -1,22 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { ControlAsset, ControlAssetTest } from './control-assets';
-import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
-import { compareControlAssets, controlAssetToComplete, controlAssetVerdictOf, misconfigurationsCountedAgainst } from './control-assets';
+import type { ControlAsset, CountedCheck } from './control-assets';
+import type { FindingListState } from '../supporting-assets/constants';
+import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, controlAssetVerdictOf } from './control-assets';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
 const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * 86_400_000);
 
-const test = (verdict: ControlAssetTest['verdict'], days: number, injectId = `inject-${verdict}-${days}`): ControlAssetTest => ({
+const test = (verdict: 'passed' | 'failed' | 'skipped', days: number, injectId = `inject-${verdict}-${days}`) => ({
   verdict,
   checkedAt: daysAgo(days),
   injectId,
-  simulationId: 'simulation',
-  openaevScenarioId: 'scenario',
-  openaevAssetId: 'openaev-asset',
-  openaevTenantId: 'openaev-tenant',
-  openaevAssetIsEndpoint: true,
-  injectGone: false,
-  controlPoint: { id: 'point', name: 'Weekly check' },
 });
 
 const NO_EXPIRY = { measuredValidityDays: null };
@@ -52,39 +45,54 @@ describe('controlAssetVerdictOf', () => {
   });
 });
 
-describe('misconfigurationsCountedAgainst', () => {
-  const RULES: Array<MisconfigurationRuleTarget> = [
-    { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityId: 'layer', capabilityExternalId: 'DIT-PQC' },
-    { check: 'tls-pqc', kind: 'legacy_protocol', capabilityId: 'dit', capabilityExternalId: 'DIT' },
-    { check: 'tls-pqc', kind: 'ca_on_p256', capabilityId: 'pki', capabilityExternalId: 'PKI' },
-  ];
-  const FOUND = [
-    { check: 'tls-pqc' as const, kind: 'no_hybrid_key_exchange' as const, port: 443 },
-    { check: 'tls-pqc' as const, kind: 'legacy_protocol' as const, port: 443 },
-    { check: 'tls-pqc' as const, kind: 'ca_on_p256' as const, port: null },
-    { check: 'tls-pqc' as const, kind: 'no_tls13' as const, port: 443 },
-  ];
+describe('controlAssetFindingsOf', () => {
+  const check = (evidenceId: string, isExposed: boolean, days: number): CountedCheck => ({ evidenceId, isExposed, observedAt: daysAgo(days) });
+  const listed = (entries: Array<[string, FindingListState, Array<string>?]>) =>
+    new Map(entries.map(([id, listState, sources]) => [id, { listState, sources: sources ?? ['openaev'] }]));
+  const THIRTY_DAYS_AGO = daysAgo(30);
 
-  it('keeps the kinds a rule counts against the control or its layers, with the one each counts against', () => {
-    expect(misconfigurationsCountedAgainst(FOUND, 'web_application', RULES, ['DIT', 'DIT-PQC'])).toEqual([
-      { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443, capabilityExternalId: 'DIT-PQC' },
-      { check: 'tls-pqc', kind: 'legacy_protocol', port: 443, capabilityExternalId: 'DIT' },
-    ]);
+  it('fails the asset on one fresh failing check of any member, worst finding winning', () => {
+    const findings = controlAssetFindingsOf(
+      [[check('a', false, 2)], [check('b', true, 3)]],
+      [],
+      listed([['a', 'passed'], ['b', 'applicable']]),
+      THIRTY_DAYS_AGO,
+    );
+    expect(findings).toEqual({ result: 'failed', lastSeenAt: daysAgo(2), applicableFindingCount: 1, passedFindingCount: 1, sources: ['openaev'] });
   });
 
-  it('counts none on an asset of a family the control does not protect', () => {
-    expect(misconfigurationsCountedAgainst(FOUND, 'identity', RULES, ['DIT', 'DIT-PQC'])).toEqual([]);
+  it('passes the asset when every fresh check passed', () => {
+    expect(controlAssetFindingsOf([[check('a', false, 2), check('b', false, 5)]], [], listed([['a', 'passed'], ['b', 'passed']]), THIRTY_DAYS_AGO))
+      .toMatchObject({ result: 'passed', passedFindingCount: 2, applicableFindingCount: 0 });
+  });
+
+  it('reads only the fresh checks of a member that has one, as the asset filter lists them', () => {
+    expect(controlAssetFindingsOf([[check('a', false, 2), check('old', true, 90)]], [], listed([['a', 'passed'], ['old', 'applicable']]), THIRTY_DAYS_AGO))
+      .toMatchObject({ result: 'passed', applicableFindingCount: 0, passedFindingCount: 1 });
+  });
+
+  it('expires the asset whose checks all fell out of the validity, listing none of them', () => {
+    expect(controlAssetFindingsOf([[check('old', true, 90)]], [], listed([['old', 'applicable']]), THIRTY_DAYS_AGO))
+      .toEqual({ result: 'expired', lastSeenAt: daysAgo(90), applicableFindingCount: 0, passedFindingCount: 0, sources: ['openaev'] });
+  });
+
+  it('fails the asset on an applicable defect no run reports passed', () => {
+    expect(controlAssetFindingsOf([[]], ['defect'], listed([['defect', 'applicable', ['opencti']]]), THIRTY_DAYS_AGO))
+      .toEqual({ result: 'failed', lastSeenAt: null, applicableFindingCount: 1, passedFindingCount: 0, sources: ['opencti'] });
+  });
+
+  it('reads an asset with no counted finding as untested', () => {
+    expect(controlAssetFindingsOf([], [], new Map(), THIRTY_DAYS_AGO))
+      .toEqual({ result: 'untested', lastSeenAt: null, applicableFindingCount: 0, passedFindingCount: 0, sources: [] });
   });
 });
 
 describe('compareControlAssets', () => {
-  const asset = (supportingAssetId: string, verdict: ControlAsset['verdict'], name: string | null): ControlAsset => ({
+  const asset = (supportingAssetId: string, result: NonNullable<ControlAsset['findings']>['result'], name: string | null): ControlAsset => ({
     supportingAssetId,
     name,
     derivedName: null,
-    verdict,
-    test: null,
-    misconfigurations: [],
+    findings: { result, lastSeenAt: null, applicableFindingCount: 0, passedFindingCount: 0, sources: [] },
     scenarios: [],
     openaevEndpoint: null,
     toComplete: null,

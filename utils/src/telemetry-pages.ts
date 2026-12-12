@@ -32,6 +32,8 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/controls/$controlId/control-points',
   '/$tenantId/{-$organizationId}/controls/$controlId/detection',
   '/$tenantId/{-$organizationId}/controls/$controlId/events',
+  '/$tenantId/{-$organizationId}/controls/$controlId/findings',
+  '/$tenantId/{-$organizationId}/controls/$controlId/findings/unique',
   '/$tenantId/{-$organizationId}/controls/$controlId/overview',
   '/$tenantId/{-$organizationId}/controls/$controlId/prevention',
   '/$tenantId/{-$organizationId}/controls/$controlId/risk-scenarios',

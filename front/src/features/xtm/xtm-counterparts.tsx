@@ -553,6 +553,26 @@ export const XtmOrganizationEmblem: FunctionComponent<{ sourced: XtmCounterpart 
   return <XtmSurface kind="ORGANIZATION" sections={visibleSurfaceSections(sections, canManageSecurity)} />;
 };
 
+/**
+ * The counterparts one list row shows, out of the page's batched lookup: those answered for one of
+ * the row's keys (compared as the server normalises them, lower case for an asset or a threat, upper
+ * case for a CVE or a technique), one per product, in the emblem order of the kind (XTM One first on
+ * an asset, then OpenCTI, then OpenAEV). A product the kind has no emblem for is left out.
+ */
+export const rowCounterparts = (
+  kind: CounterpartKind,
+  counterparts: ReadonlyArray<XtmCounterpart>,
+  keys: ReadonlyArray<string | null | undefined>,
+): Array<XtmCounterpart> => {
+  const normalise = (key: string) => (kind === 'VULNERABILITY' || kind === 'ATTACK_PATTERN' ? key.trim().toUpperCase() : key.trim().toLowerCase());
+  const rowKeys = new Set(keys.filter((k): k is string => !!k && k.trim().length > 0).map(normalise));
+  const matching = counterparts.filter((c) => rowKeys.has(normalise(c.key)));
+  return emblemProducts(kind).flatMap((product) => {
+    const found = matching.find((c) => c.product === product);
+    return found ? [found] : [];
+  });
+};
+
 /** List row: a 16 px product mark per counterpart found, a link to it; nothing otherwise. */
 export const XtmRowMarks: FunctionComponent<{ counterparts: ReadonlyArray<XtmCounterpart> }> = ({ counterparts }): ReactElement | null => {
   if (counterparts.length === 0) {

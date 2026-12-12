@@ -84,7 +84,8 @@ const TARGET_SCHEMA = z.object({
   id: z.uuid(),
   externalId: z.string(),
   name: z.string(),
-  /** Set on a layer: the name of the control it is a layer of. */
+  /** Set on a layer: the control it is a layer of. */
+  parentId: z.uuid().nullable(),
   parentName: z.string().nullable(),
 });
 
