@@ -4,9 +4,8 @@
  * never scrolls sideways (Design standards s.3); a longer value is cut and shown whole in a tooltip.
  */
 export const MEASUREMENT_RULE_COLUMN_SIZES = {
-  name: 104,
-  type: 88,
-  conditions: 120,
+  name: 148,
+  conditions: 164,
   target: 120,
   matchCount: 72,
   enabled: 80,
