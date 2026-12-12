@@ -2309,6 +2309,9 @@ export const supportingAssetsService = defineService(
 
       const cveIds = new Map<string, string | null>();
       for (const f of byKey.values()) {
+        if (f.cveId === undefined) {
+          continue;
+        }
         const published = f.cveId.trim().toUpperCase();
         if (!cveIds.has(published)) {
           // Held until the finding commits: the daily purge deletes a CVE nothing carries.
@@ -2316,12 +2319,13 @@ export const supportingAssetsService = defineService(
         }
       }
 
-      const rows: Array<BulkEvidenceRow & { cveId: string }> = [];
+      const rows: Array<BulkEvidenceRow> = [];
       const items: Array<{ source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome }> = [];
       for (const [key, f] of byKey) {
         const supportingAssetId = assetOf(f);
-        const cveId = cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
-        if (supportingAssetId === undefined || cveId === null) {
+        const weakness = f.weakness?.trim() || null;
+        const cveId = f.cveId === undefined ? null : cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
+        if (supportingAssetId === undefined || (cveId === null && weakness === null)) {
           items.push({ source: f.source, externalId: f.externalId, supportingAssetId: null, outcome: 'asset_unknown' });
           continue;
         }
@@ -2331,6 +2335,8 @@ export const supportingAssetsService = defineService(
           cveId,
           mitreTechniqueId: null,
           expectationType: null,
+          // A weakness no CVE names is filed as the OpenAEV weakness is: a misconfiguration named by its detail.
+          ...(cveId === null ? { misconfigurationCheck: 'xtm-one-weakness' as const, misconfigurationKind: 'xtm_one_weakness' as const, misconfigurationDetail: weakness } : {}),
           isExposed: f.status === 'open',
           evaluatedAt: f.observedAt,
           connectorId: null,
@@ -2345,7 +2351,12 @@ export const supportingAssetsService = defineService(
         items.push({ source: f.source, externalId: f.externalId, supportingAssetId, outcome: 'updated' });
       }
       const known = new Set((await atomicRepo.findPushedEvidenceSources(rows.map((r) => r.sourceFindingId))).map((r) => r.sourceFindingId));
-      const heldBefore = new Set(await atomicRepo.findCveFindingKeys(rows.map((r) => ({ supportingAssetId: r.supportingAssetId, cveId: r.cveId }))));
+      const cveRows = rows.flatMap((r) => (r.cveId === null ? [] : [{ supportingAssetId: r.supportingAssetId, cveId: r.cveId }]));
+      const weaknessRows = rows.flatMap((r) => (r.misconfigurationDetail ? [{ supportingAssetId: r.supportingAssetId, weakness: r.misconfigurationDetail }] : []));
+      const heldBefore = new Set([
+        ...(await atomicRepo.findCveFindingKeys(cveRows)),
+        ...(await atomicRepo.findWeaknessFindingKeys(weaknessRows)),
+      ]);
       await upsertEvidenceBatch(ctx, rows);
       const rowByKey = new Map(rows.map((r) => [r.sourceFindingId, r]));
       return items.map((item) => {
@@ -2356,7 +2367,7 @@ export const supportingAssetsService = defineService(
         let outcome: PushedEvidenceOutcome = 'created';
         if (known.has(row.sourceFindingId)) {
           outcome = 'updated';
-        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId}`)) {
+        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId ?? row.misconfigurationDetail}`)) {
           outcome = 'matched';
         }
         return { ...item, outcome };

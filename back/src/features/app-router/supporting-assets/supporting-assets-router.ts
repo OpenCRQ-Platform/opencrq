@@ -220,18 +220,22 @@ const PUSHED_FINDING_KEY_SCHEMA = z.object({
   externalId: z.string().min(1).max(256),
 });
 
+/** A CVE on the asset, or a weakness no CVE names (opencrq #762): exactly one of the two. */
 const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ id a push answered. */
   asset: z.union([
     z.object({ sourceAssetId: z.string().min(1).max(256) }),
     z.object({ supportingAssetId: z.uuid() }),
   ]),
-  cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i),
+  cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i).optional(),
+  weakness: z.string().trim().min(1).max(512).optional(),
   status: z.enum(['open', 'fixed']),
   observedAt: z.coerce.date(),
   severity: z.string().max(32).nullable().optional(),
   readsVersion: z.boolean().optional(),
   externalReference: z.string().max(2048).nullable().optional(),
+}).refine((finding) => (finding.cveId === undefined) !== (finding.weakness === undefined), {
+  error: 'A pushed finding names exactly one of cveId and weakness',
 });
 
 export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
