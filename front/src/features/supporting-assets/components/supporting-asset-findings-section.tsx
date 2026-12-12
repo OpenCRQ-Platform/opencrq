@@ -18,7 +18,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { FindingListStateFilter, findingsTableColumns, toFindingSort, toFindingTableRow } from '../../findings-home';
 import { useTRPC } from '../../../lib';
 import { DEFAULT_FINDING_LIST_STATES, formatFindingListStates, parseFindingListStates } from '../../../utils';
-import { supportingAssetFindingsListSearchSchema } from '../supporting-asset-findings-list-search';
+import { controlFilterIds, supportingAssetFindingsListSearchSchema } from '../supporting-asset-findings-list-search';
 import { ApplicableFindingsLifelineCard } from './applicable-findings-lifeline-card';
 import { AttachCveDrawer } from './attach-cve-drawer';
 import { EvidenceStateDialog } from './evidence-state-dialog';
@@ -72,6 +72,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   const search = filters.search.trim();
   const states = parseFindingListStates(filters.state);
   const controlFilter = filters.control;
+  const controlFilterLabel = controlFilter === undefined ? '' : controlFilterIds(controlFilter).join(', ');
 
   const { data: findingPage, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.findingScore.listAssetFindings.queryOptions(
     {
@@ -82,7 +83,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
       states,
       mitreTechniqueExternalId: filters.technique ?? null,
       expectationType: filters.expectation ?? null,
-      controlExternalId: filters.control ?? null,
+      controlExternalIds: controlFilter === undefined ? null : controlFilterIds(controlFilter),
       organizationId: organizationId ?? null,
       search: search === '' ? null : search,
       ...toFindingSort(activeSort),
@@ -194,7 +195,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
               )}
               {controlFilter !== undefined && (
                 <Chip
-                  label={t`Results on ${controlFilter}`}
+                  label={t`Results on ${controlFilterLabel}`}
                   onDelete={() => {
                     setFilters({ control: undefined });
                     setPage(1);

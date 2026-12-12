@@ -1,7 +1,7 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { RepositoryContext } from '../../registry';
-import type { EvidenceState } from './constants';
+import type { EvidenceState, FindingListState } from './constants';
 import { and, desc, eq, isNotNull, lte, sql } from 'drizzle-orm';
 
 /**
@@ -86,3 +86,11 @@ export const storedFindingVerdict = ({ views }: Pick<RepositoryContext, 'views'>
   observedAt: views.assetEvidence.latestVerdictObservedAt,
   spoken: isNotNull(views.assetEvidence.latestVerdictObservedAt),
 });
+
+/** `FINDING_LIST_STATES` read off the stored state and the cause of the latest history row. */
+export const findingListState = (views: RepositoryContext['views']) => sql<FindingListState>`case
+  when ${views.assetEvidence.currentState} = 'applicable' then 'applicable'
+  when ${views.assetEvidence.currentStateOrigin} = 'not_exposed' and ${views.assetEvidence.cveId} is null then 'passed'
+  when ${views.assetEvidence.currentStateOrigin} in ('not_exposed', 'no_longer_reported') then 'resolved'
+  else 'set_aside'
+end`;

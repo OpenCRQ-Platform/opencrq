@@ -14,21 +14,21 @@ describe('isMeasuredControl', () => {
 
 describe('controlAssetCounts and filterControlAssets', () => {
   const assets = [
-    { verdict: 'failed' as const, toComplete: null },
-    { verdict: 'failed' as const, toComplete: { action: 'exposure' as const } },
-    { verdict: 'passed' as const, toComplete: { action: 'link' as const } },
+    { result: 'failed' as const, toComplete: null },
+    { result: 'failed' as const, toComplete: { action: 'exposure' as const } },
+    { result: 'passed' as const, toComplete: { action: 'link' as const } },
   ];
 
-  it('counts each verdict, the assets to complete and every asset', () => {
+  it('counts each result, the assets to complete and every asset', () => {
     expect(controlAssetCounts(assets)).toEqual({ all: 3, failed: 2, expired: 0, untested: 0, passed: 1, to_complete: 2 });
   });
 
-  it('keeps the assets of the verdict chosen, every one for all', () => {
+  it('keeps the assets of the result chosen, every one for all', () => {
     expect(filterControlAssets(assets, 'failed')).toHaveLength(2);
     expect(filterControlAssets(assets, 'all')).toHaveLength(3);
   });
 
-  it('keeps, to complete, the assets missing something whatever their verdict', () => {
+  it('keeps, to complete, the assets missing something whatever their result', () => {
     expect(filterControlAssets(assets, 'to_complete')).toEqual([assets[1], assets[2]]);
   });
 });

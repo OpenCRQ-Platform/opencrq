@@ -8,8 +8,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UniqueMisconfigurationAsset } from '../unique-misconfiguration-finding-utils';
-import type { MisconfigurationOperatorFilter } from '../unique-misconfiguration-finding-list-search';
-import type { EvidenceStateFilter } from '../../../utils/evidence-state-utils';
+import type { MisconfigurationAssetStateFilter, MisconfigurationOperatorFilter } from '../unique-misconfiguration-finding-list-search';
 import { SectionCard } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -18,13 +17,13 @@ import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { usePersistedPageSize } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
-import { EVIDENCE_STATE_FILTERS } from '../../../utils/evidence-state-utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { daysSince } from '../../../utils/date-utils';
 import { dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
 import { MISCONFIGURATION_FLAW_KIND } from '../../finding-detail/misconfiguration-vocabulary';
 import { EvidenceStateChip } from '../../finding-detail/ui/finding-chips';
-import { MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
+import { controlFilterIds } from '../../supporting-assets/supporting-asset-findings-list-search';
+import { MISCONFIGURATION_ASSET_STATE_FILTERS, MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
 
 const TABLE_ID = 'unique-misconfiguration-finding.assets';
 const PAGE_LIMIT = 50;
@@ -91,10 +90,11 @@ const operatorLabel = (operator: MisconfigurationOperatorFilter): string => {
 };
 
 /** Undefined for every state, which the pill shows as its bare label. */
-const stateLabel = (state: EvidenceStateFilter): string | undefined => {
+const stateLabel = (state: MisconfigurationAssetStateFilter): string | undefined => {
   switch (state) {
     case 'applicable': return t`Applicable`;
     case 'dismissed': return dismissedStateFilterLabel(MISCONFIGURATION_FLAW_KIND);
+    case 'passed': return t({ message: 'Passed', context: 'misconfiguration asset state' });
     case 'all': return undefined;
   }
 };
@@ -103,15 +103,19 @@ interface UniqueMisconfigurationAssetsProps {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
   organizationId: string | null,
-  state: EvidenceStateFilter,
+  state: MisconfigurationAssetStateFilter,
   operatedBy: MisconfigurationOperatorFilter,
-  onFiltersChange: (filters: { state?: EvidenceStateFilter, operatedBy?: MisconfigurationOperatorFilter }) => void,
+  /** Controls' catalogue ids, comma-separated, whose protected families alone are listed. */
+  protectedBy: string | undefined,
+  onFiltersChange: (filters: { state?: MisconfigurationAssetStateFilter, operatedBy?: MisconfigurationOperatorFilter, protectedBy?: undefined }) => void,
 }
 
 /** Each asset the check covers, in the state of its worst port; a row opens that port's finding. */
 export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurationAssetsProps> = ({
-  check, kind, organizationId, state, operatedBy, onFiltersChange,
+  check, kind, organizationId, state, operatedBy, protectedBy, onFiltersChange,
 }) => {
+  const protectingControls = protectedBy === undefined ? null : controlFilterIds(protectedBy);
+  const protectingLabel = protectingControls?.join(', ') ?? '';
   const trpc = useTRPC();
   const navigate = useNavigate();
   const { pageSize } = usePersistedPageSize(TABLE_ID, PAGE_LIMIT);
@@ -126,6 +130,7 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
       limit: pageSize,
       state: state === 'all' ? null : state,
       operatedBy,
+      protectedBy: protectingControls,
     },
     { placeholderData: keepPreviousData },
   ));
@@ -153,7 +158,7 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
         leftHeaderContent={(
           <div className="flex flex-wrap items-center gap-3">
             <FilterPill label={t`State`} valueLabel={stateLabel(state)}>
-              {EVIDENCE_STATE_FILTERS.map((option) => (
+              {MISCONFIGURATION_ASSET_STATE_FILTERS.map((option) => (
                 <FilterPillItem
                   key={option}
                   selected={state === option}
@@ -180,6 +185,16 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
                 </FilterPillItem>
               ))}
             </FilterPill>
+            {protectingControls !== null && (
+              <Chip
+                label={t`Assets ${protectingLabel} protects`}
+                deleteLabel={t`Clear the control filter`}
+                onDelete={() => {
+                  onFiltersChange({ protectedBy: undefined });
+                  setPage(1);
+                }}
+              />
+            )}
           </div>
         )}
         onClickRow={(row) => {

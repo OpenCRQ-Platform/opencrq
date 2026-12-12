@@ -4,7 +4,7 @@ import type { ControlAssetFilter } from '../control-assets-list-search';
 import { CONTROL_ASSET_FILTERS } from '../control-assets-list-search';
 
 interface FilteredAsset {
-  verdict: ControlAssetVerdict,
+  result: ControlAssetVerdict,
   toComplete: unknown,
 }
 
@@ -15,8 +15,8 @@ export const isMeasuredControl = (capability: { externalId: string, layers: Read
 /** How many assets each filter leaves, `all` included. */
 export const controlAssetCounts = (assets: ReadonlyArray<FilteredAsset>): Record<ControlAssetFilter, number> => {
   const counts: Record<ControlAssetFilter, number> = { all: assets.length, failed: 0, expired: 0, untested: 0, passed: 0, to_complete: 0 };
-  for (const { verdict, toComplete } of assets) {
-    counts[verdict] += 1;
+  for (const { result, toComplete } of assets) {
+    counts[result] += 1;
     if (toComplete !== null) {
       counts.to_complete += 1;
     }
@@ -31,10 +31,14 @@ export const filterControlAssets = <Asset extends FilteredAsset>(assets: Readonl
   if (filter === 'to_complete') {
     return assets.filter((asset) => asset.toComplete !== null);
   }
-  return assets.filter((asset) => asset.verdict === filter);
+  return assets.filter((asset) => asset.result === filter);
 };
 
 /** The filters in the order they read, the assets to act on first among the verdicts. */
 export const CONTROL_ASSET_FILTER_ORDER: ReadonlyArray<ControlAssetFilter> = ['all', 'failed', 'untested', 'expired', 'passed', 'to_complete'];
 
 export const toControlAssetFilter = (value: string): ControlAssetFilter => CONTROL_ASSET_FILTERS.find((filter) => filter === value) ?? 'all';
+
+/** The key OpenAEV holds an endpoint by, as the assets list looks it up: its source reference. */
+export const openaevAssetKey = (endpoint: { assetId: string } | null): string | null =>
+  (endpoint === null ? null : `openaev:${endpoint.assetId}`);

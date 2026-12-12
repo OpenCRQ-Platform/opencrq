@@ -101,3 +101,19 @@ export const conditionSummaries = (rule: MeasurementRule, labels: MeasurementRul
     ...(rule.injectorType === null ? [] : [labels.injector(rule.injectorType)]),
   ];
 };
+
+/** The control a rule counts against: its target, or the control its target layer belongs to. */
+export const controlOfTarget = (capabilityId: string, targets: ReadonlyArray<{ id: string, parentId: string | null }>): string =>
+  targets.find((target) => target.id === capabilityId)?.parentId ?? capabilityId;
+
+/** The controls the rules count against, each once, to choose one from. */
+export const countsAgainstOptions = (
+  rules: ReadonlyArray<{ capabilityId: string }>,
+  targets: ReadonlyArray<{ id: string, externalId: string, name: string, parentId: string | null }>,
+): Array<{ value: string, label: string }> => {
+  const controlIds = new Set(rules.map((rule) => controlOfTarget(rule.capabilityId, targets)));
+  return targets
+    .filter((target) => controlIds.has(target.id))
+    .map((target) => ({ value: target.id, label: `${target.externalId} ${target.name}` }))
+    .sort((one, other) => one.label.localeCompare(other.label));
+};

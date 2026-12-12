@@ -22,7 +22,7 @@ import { DEFAULT_EVIDENCE_STATE, UNRECOGNISED_LINE_KIND } from '../supporting-as
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingAsset } from '../supporting-assets/finding-asset';
-import { latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
+import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
 import {
   assetPostureHistory,
@@ -173,6 +173,8 @@ export interface ListedFindingsFilter {
   wayIn?: { exposures: Array<SupportingAssetExposure>, setAsideOn: Array<AssetCategory> } | null,
   /** Matches the flaw's id or name, and the asset's name outside one asset's list. */
   search?: string | null,
+  /** Narrows to the misconfigurations of these kinds; none matches nothing, null lets every finding through. */
+  misconfigurationKinds?: ReadonlyArray<MisconfigurationKindRef> | null,
   asset?: {
     supportingAssetId: string,
     mitreTechniqueExternalId: string | null,
@@ -181,6 +183,35 @@ export interface ListedFindingsFilter {
     evidenceIds?: ReadonlyArray<string> | null,
   },
 }
+
+/** A misconfiguration kind, on the assets of the families listed alone. */
+export interface MisconfigurationKindRef {
+  check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
+  families: ReadonlyArray<AssetCategory>,
+}
+
+const findingsOfMisconfigurationKinds = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  kinds: ReadonlyArray<MisconfigurationKindRef> | null | undefined,
+) => {
+  if (kinds === null || kinds === undefined) {
+    return undefined;
+  }
+  const onFamilies = (families: ReadonlyArray<AssetCategory>) => (families.length === 0
+    ? sql`false`
+    : inArray(
+      views.assetEvidence.supportingAssetId,
+      db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families])),
+    ));
+  return kinds.length === 0
+    ? sql`false`
+    : or(...kinds.map(({ check, kind, families }) => and(
+      eq(views.assetEvidence.misconfigurationCheck, check),
+      eq(views.assetEvidence.misconfigurationKind, kind),
+      onFamilies(families),
+    )));
+};
 
 /** Subqueries, so a count needs no flaw table joined to every finding it reads. */
 const flawsMatchingSearch = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, search: string) => {
@@ -242,6 +273,7 @@ const listedFindingsWhere = (
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     findingsOfVulnerability({ db, views }, filter.vulnerability ?? null),
     findingsOnWayIn({ db, views }, filter.wayIn ?? null),
+    findingsOfMisconfigurationKinds({ db, views }, filter.misconfigurationKinds),
     asset?.mitreTechniqueExternalId
       ? inArray(
         views.assetEvidence.mitreTechniqueId,
@@ -304,14 +336,6 @@ const findingsInState = (views: RepositoryContext['views'], state: EvidenceState
 
 const findingsInFilteredState = (views: RepositoryContext['views'], filter: ListedFindingsFilter) =>
   (filter.state === null ? undefined : findingsInState(views, filter.state));
-
-/** `FINDING_LIST_STATES` read off the stored state and the cause of the latest history row. */
-const findingListState = (views: RepositoryContext['views']) => sql<FindingListState>`case
-  when ${views.assetEvidence.currentState} = 'applicable' then 'applicable'
-  when ${views.assetEvidence.currentStateOrigin} = 'not_exposed' and ${views.assetEvidence.cveId} is null then 'passed'
-  when ${views.assetEvidence.currentStateOrigin} in ('not_exposed', 'no_longer_reported') then 'resolved'
-  else 'set_aside'
-end`;
 
 const findingsInListStates = (views: RepositoryContext['views'], states: ReadonlyArray<FindingListState> | null) => {
   if (states === null) {
@@ -430,10 +454,15 @@ export const MISCONFIGURATION_OPERATORS = ['all', 'tenant', 'third-party'] as co
 
 export type MisconfigurationOperator = (typeof MISCONFIGURATION_OPERATORS)[number];
 
-/** What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state. */
+/**
+ * What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state,
+ * `passed` the assets every port of which passed.
+ */
 export interface UniqueMisconfigurationAssetsFilter extends UniqueMisconfigurationRef {
-  state: EvidenceState | null,
+  state: EvidenceState | 'passed' | null,
   operatedBy: MisconfigurationOperator,
+  /** The asset families a control protects, those of the controls a link names; null reads every family. */
+  families?: ReadonlyArray<AssetCategory> | null,
 }
 
 const uniqueMisconfigurationMemberWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, ref: UniqueMisconfigurationRef) => and(
@@ -452,6 +481,12 @@ const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext
     eq(views.assetEvidence.misconfigurationKind, filter.kind),
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     filter.operatedBy === 'all' ? undefined : filter.operatedBy === 'third-party' ? operated : not(operated),
+    filter.families === null || filter.families === undefined
+      ? undefined
+      : inArray(
+        views.assetEvidence.supportingAssetId,
+        db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(filter.families.length === 0 ? sql`false` : inArray(views.supportingAssets.categoryId, [...filter.families])),
+      ),
   );
 };
 
@@ -1849,6 +1884,68 @@ export const findingScoreRepository = defineRepository({
   },
 
   /**
+   * The listed misconfigurations grouped by check and kind, whatever the port, each asset read in its
+   * worst port as the kind's unique finding reads it: on how many assets it is applicable, on how many
+   * it passed, the sources reporting it and its first sighting. A group is kept when one of its
+   * findings stands in one of the filter's states.
+   */
+  // bounded-by: the misconfiguration kinds of `filter.misconfigurationKinds`, one row each
+  findMisconfigurationKindGroups: async ({ db, views }, filter: ListedFindingsFilter & { misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef> }) => {
+    const states = filter.states ?? null;
+    const where = and(
+      // A group is a kind, so the search reads the kind and never an asset's name.
+      listedFindingsWhere({ db, views }, { ...filter, states: null, search: null }),
+      filter.search ? misconfigurationMatchingSearch({ check: views.assetEvidence.misconfigurationCheck, kind: views.assetEvidence.misconfigurationKind }, filter.search) : undefined,
+    );
+    const perAsset = db
+      .select({
+        check: sql<MisconfigurationCheck>`${views.assetEvidence.misconfigurationCheck}`.as('check'),
+        kind: sql<MisconfigurationKind>`${views.assetEvidence.misconfigurationKind}`.as('kind'),
+        worstRank: sql<number>`min(${misconfigurationStateRank(views)})`.as('worst_rank'),
+        inStates: (states === null
+          ? sql<boolean>`true`
+          : states.length === 0 ? sql<boolean>`false` : sql<boolean>`bool_or(${inArray(findingListState(views), [...states])})`).as('in_states'),
+        firstSeenAt: sql<Date>`min(${views.assetEvidence.createdAt})`.as('first_seen_at'),
+      })
+      .from(views.assetEvidence)
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .where(and(where, isMisconfiguration(views)))
+      .groupBy(views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind, views.assetEvidence.supportingAssetId)
+      .as('misconfiguration_per_asset');
+    const groups = await db
+      .select({
+        check: perAsset.check,
+        kind: perAsset.kind,
+        affectedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = 0)`.mapWith(Number),
+        passedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = ${MISCONFIGURATION_PASSED_RANK})`.mapWith(Number),
+        firstSeenAt: sql<Date>`min(${perAsset.firstSeenAt})`.mapWith((value: string | Date) => new Date(value)),
+      })
+      .from(perAsset)
+      .groupBy(perAsset.check, perAsset.kind)
+      .having(sql`bool_or(${perAsset.inStates})`)
+      .orderBy(asc(perAsset.check), asc(perAsset.kind));
+    if (groups.length === 0) {
+      return [];
+    }
+    const sources = await db
+      .select({
+        check: views.assetEvidence.misconfigurationCheck,
+        kind: views.assetEvidence.misconfigurationKind,
+        sources: sql<Array<string>>`coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])`,
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+      .where(and(where, isMisconfiguration(views)))
+      .groupBy(views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind);
+    const sourcesOf = new Map(sources.map((row) => [`${row.check}:${row.kind}`, row.sources]));
+    return groups.map((group) => ({ ...group, sources: sourcesOf.get(`${group.check}:${group.kind}`) ?? [] }));
+  },
+
+  /**
    * Every source that actually reports a listed finding in the estate the caller resolved, with
    * its own count. The list's source filter is built from this rather than from the connector
    * catalogue, so it never offers a source that would return nothing. A finding two sources
@@ -2302,7 +2399,7 @@ export const findingScoreRepository = defineRepository({
     params: UniqueMisconfigurationAssetsFilter & { limit: number, offset: number },
   ) => {
     const worst = worstMisconfigurationPerAsset({ db, views }, params);
-    const where = params.state === null ? undefined : eq(worst.currentState, params.state);
+    const where = params.state === null ? undefined : (params.state === 'passed' ? eq(worst.passed, true) : eq(worst.currentState, params.state));
     const [rows, [total]] = await Promise.all([
       db
         .select({

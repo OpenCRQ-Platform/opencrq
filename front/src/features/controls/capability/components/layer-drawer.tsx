@@ -1,7 +1,8 @@
 import { measuredCheckOf } from '@app/module/client';
-import { Chip, Text } from '@filigran/design-system';
+import { Button, Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { CapabilityDetail } from '../types/capability';
 import type { ControlLayer } from '../hooks/use-control-layers';
@@ -14,7 +15,6 @@ import { unusableDurationLabel } from '../ui/unusable-duration-label';
 import { groupCrosswalkByFramework } from '../utils/crosswalk-frameworks';
 import { namedRungsOf } from '../utils/named-rungs-utils';
 import { namedRungScale, strengthLabel } from '../ui/strength-label';
-import { LayerControlPoints } from './layer-control-points';
 import { LayerWarningText } from './layer-warning';
 
 const testedOfInScope = ({ tested, inScope }: { tested: number, inScope: number }): string => {
@@ -152,8 +152,20 @@ export const LayerDrawer: FunctionComponent<{
         </Block>
 
         {measuredCheckOf(layer.externalId) !== null && (
-          <Block title={t`Control points`}>
-            <LayerControlPoints controlId={control.id} layerId={layer.id} />
+          <Block title={t`Findings`}>
+            <Text variant="content-compact" className="text-default-secondary">
+              <Trans>The findings a measurement rule counts against this layer, from every source, are on the control's Findings tab.</Trans>
+            </Text>
+            <Button asChild priority="secondary" className="self-start">
+              <Link
+                from="/$tenantId/{-$organizationId}/controls/$controlId"
+                to="/$tenantId/{-$organizationId}/controls/$controlId/findings"
+                params={{ controlId: control.id }}
+                search={{ countsAgainst: layer.id }}
+              >
+                <Trans>Open the layer's findings</Trans>
+              </Link>
+            </Button>
           </Block>
         )}
       </div>

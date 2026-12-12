@@ -4,7 +4,7 @@ import type { InferRepository } from '../../registry';
 import type { DependencyRuleNamePatternKind } from '../asset-dependencies/rule-matching';
 import type { ControlPointInput, MeasurementRuleConditions, MeasurementRuleRow } from './repository';
 import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
-import type { MisconfigurationTarget } from './misconfiguration-rules';
+import type { ControlCountedKinds, MisconfigurationTarget } from './misconfiguration-rules';
 import type { MeasurementRuleTechnique } from './constants';
 import { isInvalidRegularExpression, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -17,6 +17,7 @@ import { validityStart } from '../crq-indicator-settings/test-result-validity';
 import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
 import { isMeasurableCapability } from './constants';
 import { assetVerdictInRun, controlPointRunsOf } from './control-point-runs';
+import { countedKindsOfControl } from './misconfiguration-rules';
 import { nextRunOf } from './next-run';
 import { CapabilityNotFoundError, CapabilityNotMeasurableError, ControlPointNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
 import { controlPointsRepository } from './repository';
@@ -384,7 +385,7 @@ export const controlPointsService = defineService(
   getMeasurementRuleOptions: async ({ repo }) => {
     const capabilities = await repo.findCapabilities();
     const names = new Map(capabilities.map((capability) => [capability.id, capability.name]));
-    const targets = capabilities.map(({ parentId, ...capability }) => ({ ...capability, parentName: parentId === null ? null : names.get(parentId) ?? null }));
+    const targets = capabilities.map((capability) => ({ ...capability, parentName: capability.parentId === null ? null : names.get(capability.parentId) ?? null }));
     const scenarios = await repo.findScenarioTagsAndInjectors();
     const sorted = (values: Iterable<string>) => [...new Set(values)].sort((one, other) => one.localeCompare(other));
     return {
@@ -480,6 +481,16 @@ export const controlPointsService = defineService(
         measured: measuredCheckOf(capability.externalId) === input.check,
       }];
     }).sort((one, other) => Number(other.measured) - Number(one.measured));
+  },
+
+  /**
+   * The control and its layers, and each kind an enabled misconfiguration rule counts against one of
+   * them: what a control's findings are. Undefined for a capability the catalogue does not hold.
+   */
+  getControlCountedKinds: async ({ repo, eventOrigin }, capabilityId: string): Promise<ControlCountedKinds | undefined> => {
+    requireTenantId(eventOrigin);
+    const [rules, capabilities] = await Promise.all([repo.listMeasurementRules(), repo.findCapabilities()]);
+    return countedKindsOfControl(rules, capabilities, capabilityId);
   },
 
   createMeasurementRule: async ({ atomic, eventOrigin }, input: MeasurementRuleInput): Promise<{ id: string }> => {

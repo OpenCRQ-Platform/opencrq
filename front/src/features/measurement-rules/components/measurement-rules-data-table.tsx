@@ -12,11 +12,13 @@ import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-d
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
-import { useConfirmationDialog } from '../../../hooks';
+import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { OneLineChips } from '../../asset-dependencies/components/one-line-chips';
 import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
-import { conditionSummaries, targetLabel } from '../measurement-rules-utils';
+import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
+import { measurementRulesListSearchSchema } from '../measurement-rules-list-search';
+import { conditionSummaries, controlOfTarget, countsAgainstOptions, targetLabel } from '../measurement-rules-utils';
 import { MeasurementRuleDrawer } from './measurement-rule-drawer';
 import { MEASUREMENT_RULE_COLUMN_SIZES } from './measurement-rules-table-columns';
 
@@ -47,8 +49,16 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
     meta: { successMessage: msg`Rule updated. It applies now and at every sync.` },
   }));
 
-  const targets = new Map((options?.targets.misconfiguration ?? []).map((target) => [target.id, targetLabel(target)]));
+  const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
+  const allTargets = options?.targets.misconfiguration ?? [];
+  const targets = new Map(allTargets.map((target) => [target.id, targetLabel(target)]));
   const targetOf = (rule: MeasurementRule) => targets.get(rule.capabilityId) ?? rule.capabilityExternalId;
+  const countsAgainst = filters.countsAgainst;
+  // A control no rule counts against yet is still a choice: the list then says nothing counts against it.
+  const controlOptions = countsAgainstOptions([...(rules ?? []), ...(countsAgainst === undefined ? [] : [{ capabilityId: countsAgainst }])], allTargets);
+  const shownRules = countsAgainst === undefined
+    ? rules ?? []
+    : (rules ?? []).filter((rule) => controlOfTarget(rule.capabilityId, allTargets) === countsAgainst);
 
   const labels = {
     glob: (pattern: string) => t`Name ${pattern}`,
@@ -172,7 +182,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       )}
       <TooltipHintProvider>
         <DataPageLayout
-          data={rules ?? []}
+          data={shownRules}
           columns={columns}
           isLoading={isLoading}
           storageKey="measurement-rules"
@@ -193,6 +203,19 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
               valueOf: (rule) => (rule.enabled ? 'enabled' : 'disabled'),
             },
           ]}
+          leftHeaderContent={(
+            <FilterPill label={t`Counts against`} valueLabel={controlOptions.find((option) => option.value === countsAgainst)?.label}>
+              <FilterPillItem selected={countsAgainst === undefined} onSelect={() => setFilters({ countsAgainst: undefined })}>
+                <Trans>All controls</Trans>
+              </FilterPillItem>
+              {controlOptions.map((option) => (
+                <FilterPillItem key={option.value} selected={countsAgainst === option.value} onSelect={() => setFilters({ countsAgainst: option.value })}>
+                  {option.label}
+                </FilterPillItem>
+              ))}
+            </FilterPill>
+          )}
+          callerFilters={{ active: countsAgainst !== undefined, onClearAll: () => setFilters({ countsAgainst: undefined }) }}
           fixedColumnWidths
           initialSorting={[{ id: 'name', desc: false }]}
           onCreate={canEdit ? () => setEditor({ rule: null }) : undefined}
