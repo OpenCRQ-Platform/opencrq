@@ -56,6 +56,7 @@ import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses';
 import { techniqueMappingService } from '../technique-mapping/service';
+import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
 import { composeParts, computeFindingScore, exposureWeightsByExposure, partFigure, resolveLimitingTerm } from './engine';
 import { computeAssetPosture, explainAssetPosture } from './asset-posture';
 import { findingScoreRepository } from './repository';
@@ -74,7 +75,6 @@ import { mapInYieldedChunks } from './yield-chunks';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
 import { listedTotal, tallyListStates } from './list-state-counts';
-import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
 
 /** Findings held in memory per round, which is what the pass costs. */
 const SCORE_BATCH_SIZE = 1000;
