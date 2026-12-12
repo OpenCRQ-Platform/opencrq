@@ -2219,6 +2219,21 @@ export const supportingAssetsRepository = defineRepository({
       ));
     return rows.map((row) => `${row.supportingAssetId}:${row.cveId}`).filter((key) => wanted.has(key));
   },
+  /** The XTM One weakness findings already on file among these (asset, weakness) pairs, as `<asset id>:<weakness>`. */
+  findWeaknessFindingKeys: async ({ db, views }, pairs: Array<{ supportingAssetId: string, weakness: string }>) => {
+    if (pairs.length === 0) {
+      return [];
+    }
+    const wanted = new Set(pairs.map((p) => `${p.supportingAssetId}:${p.weakness}`));
+    const rows = await db.select({ supportingAssetId: views.assetEvidence.supportingAssetId, weakness: views.assetEvidence.misconfigurationDetail })
+      .from(views.assetEvidence)
+      .where(and(
+        inUuids(views.assetEvidence.supportingAssetId, [...new Set(pairs.map((p) => p.supportingAssetId))]),
+        eq(views.assetEvidence.misconfigurationCheck, 'xtm-one-weakness'),
+        inArray(views.assetEvidence.misconfigurationDetail, [...new Set(pairs.map((p) => p.weakness))]),
+      ));
+    return rows.map((row) => `${row.supportingAssetId}:${row.weakness}`).filter((key) => wanted.has(key));
+  },
   /** Marks XTM One's report of these findings withdrawn; a row already withdrawn keeps its first date. */
   withdrawPushedEvidenceSources: async ({ db }, ids: Array<string>, withdrawnAt: Date) => {
     if (ids.length === 0) {

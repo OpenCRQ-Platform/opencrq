@@ -12727,6 +12727,11 @@
                   "type": "string",
                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                 },
+                "weakness": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -12768,7 +12773,6 @@
                 "source",
                 "externalId",
                 "asset",
-                "cveId",
                 "status",
                 "observedAt"
               ]

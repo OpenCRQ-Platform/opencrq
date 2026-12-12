@@ -11788,6 +11788,9 @@ msgstr "SCADA historian"
 msgid "Scaling variable"
 msgstr "Scaling variable"
 
+msgid "Scanner weakness through XTM One (xtm-one-weakness)"
+msgstr "Scanner weakness through XTM One (xtm-one-weakness)"
+
 msgid "Scenario"
 msgstr "Scenario"
 
@@ -15590,6 +15593,9 @@ msgstr "Weakness classes (CWE)"
 
 msgid "Weakness reported by OpenAEV"
 msgstr "Weakness reported by OpenAEV"
+
+msgid "Weakness reported through XTM One"
+msgstr "Weakness reported through XTM One"
 
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "Weakness reset to the shipped techniques successfully."
