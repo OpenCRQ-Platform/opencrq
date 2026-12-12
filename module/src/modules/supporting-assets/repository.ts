@@ -987,20 +987,35 @@ export const supportingAssetsRepository = defineRepository({
         directoryObjectIds: Array<string>,
         sids: Array<string>,
       },
+      /**
+       * The application tiers (opencrq #767): address-like names (FQDN, repository full name) and
+       * the hosts of the reported URLs, lower-cased. Each is compared to a candidate's name and to
+       * its URL's host; the matcher itself then compares the normalised values.
+       */
+      application?: {
+        names: Array<string>,
+        urlHosts: Array<string>,
+      },
+      /**
+       * The connectors' own ids of the records an XTM One push names in `sameAs` (opencrq #767): the
+       * asset holding a connector observation under one of them is a candidate whatever its family.
+       */
+      sameAsSourceAssetIds?: Array<string>,
     },
   ) => {
     // Either side of tier 0: a candidate's own device id, or the executor reference it was named
     // under, against every value the batch carries under either name.
     const referenceValues = [...new Set([...identities.sourceAssetIds, ...(identities.machine?.agentExternalReferences ?? [])])];
+    const ownKeyValues = [...new Set([...referenceValues, ...(identities.sameAsSourceAssetIds ?? [])])];
     const queries = [];
-    if (referenceValues.length > 0 || identities.externalReferences.length > 0) {
+    if (ownKeyValues.length > 0 || identities.externalReferences.length > 0) {
       queries.push(
         db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
           .from(views.supportingAssetSources)
           .where(and(
             eq(views.supportingAssetSources.tenantId, tenantId),
             or(
-              referenceValues.length > 0 ? inArray(views.supportingAssetSources.sourceAssetId, referenceValues) : undefined,
+              ownKeyValues.length > 0 ? inArray(views.supportingAssetSources.sourceAssetId, ownKeyValues) : undefined,
               identities.externalReferences.length > 0 ? inArray(views.supportingAssetSources.externalReference, identities.externalReferences) : undefined,
             ),
           )),
@@ -1055,6 +1070,23 @@ export const supportingAssetsRepository = defineRepository({
           )),
       );
     }
+    if (identities.application && (identities.application.names.length > 0 || identities.application.urlHosts.length > 0)) {
+      const a = identities.application;
+      const nameValues = [...new Set([...a.names, ...a.urlHosts])];
+      queries.push(
+        db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
+          .from(views.supportingAssetSources)
+          .where(and(
+            eq(views.supportingAssetSources.tenantId, tenantId),
+            inArray(views.supportingAssetSources.reportedCategoryId, ['web_application', 'saas_application', 'source_code']),
+            or(
+              inArray(sql<string>`lower(rtrim(trim(${views.supportingAssetSources.reportedName}), '.'))`, nameValues),
+              // The host of the stored URL, scheme and port dropped, against the same list.
+              inArray(sql<string>`substring(lower(trim(${views.supportingAssetSources.reportedUrl})) from '^[a-z][a-z0-9+.-]*://([^/:?#]+)')`, nameValues),
+            ),
+          )),
+      );
+    }
     if (queries.length === 0) {
       return [];
     }
@@ -1069,6 +1101,126 @@ export const supportingAssetsRepository = defineRepository({
       return [];
     }
     return selectAssetObservations({ db, views }).where(inArray(views.supportingAssetSources.supportingAssetId, [...matchingAssetIds]));
+  },
+  /**
+   * Every observation of the tenant, one page of assets at a time (keyset on the asset id): what the
+   * dedupe job re-runs the identity resolution over (opencrq #767).
+   */
+  findTenantAssetObservationsPage: async ({ db, views }, afterAssetId: string | null, assetLimit: number) => {
+    const page = await db.select({ id: views.supportingAssets.id })
+      .from(views.supportingAssets)
+      .where(afterAssetId === null ? undefined : sql`${views.supportingAssets.id} > ${afterAssetId}`)
+      .orderBy(asc(views.supportingAssets.id))
+      .limit(assetLimit);
+    const ids = page.map((row) => row.id);
+    return {
+      lastAssetId: ids.at(-1) ?? null,
+      rows: ids.length === 0 ? [] : await selectAssetObservations({ db, views }).where(inArray(views.supportingAssetSources.supportingAssetId, ids)),
+    };
+  },
+  /** The asset rows the dedupe job ranks a survivor by: oldest first, its category and name. */
+  findAssetHeadsByIds: async ({ db, views }, ids: Array<string>) => (ids.length === 0
+    ? []
+    : db.select({
+      id: views.supportingAssets.id,
+      name: views.supportingAssets.name,
+      categoryId: views.supportingAssets.categoryId,
+      createdAt: views.supportingAssets.createdAt,
+    }).from(views.supportingAssets).where(inArray(views.supportingAssets.id, ids))),
+  /**
+   * Folds `duplicateIds` into `survivorId` (opencrq #767): every row keyed on a duplicate moves to
+   * the survivor, unless the survivor already holds a row with the same key, in which case the
+   * duplicate's row is dropped with the duplicate (a finding the two shared keeps the survivor's
+   * finding, and the duplicate's sources move onto it first). The duplicates are then deleted.
+   * Runs on the caller's transaction, after both sides are locked for deletion.
+   */
+  mergeSupportingAssetsInto: async ({ rawDb }, tenantId: string, survivorId: string, duplicateIds: Array<string>) => {
+    if (duplicateIds.length === 0) {
+      return;
+    }
+    const dups = sql`array[${sql.join(duplicateIds.map((id) => sql`${id}::uuid`), sql`, `)}]`;
+    const s = sql`${survivorId}::uuid`;
+    const t = sql`${tenantId}::uuid`;
+    // eslint-disable-next-line no-restricted-syntax -- a merge rewrites the asset key of rows across tables no view writes; every statement is scoped on the tenant and on assets the caller locked
+    const tx = rawDb();
+    // Findings first: a duplicate's finding the survivor also holds folds its sources onto the survivor's.
+    await tx.execute(sql`
+      with pairs as (
+        select d.id as dup_id, k.id as keep_id
+        from asset_evidence d
+        join asset_evidence k on k.tenant_id = d.tenant_id and k.supporting_asset_id = ${s}
+          and k.cve_id is not distinct from d.cve_id
+          and k.mitre_technique_id is not distinct from d.mitre_technique_id
+          and k.expectation_type is not distinct from d.expectation_type
+          and k.security_platform_type is not distinct from d.security_platform_type
+          and k.source_scenario_id is not distinct from d.source_scenario_id
+          and k.misconfiguration_check is not distinct from d.misconfiguration_check
+          and k.misconfiguration_kind is not distinct from d.misconfiguration_kind
+          and k.misconfiguration_port is not distinct from d.misconfiguration_port
+          and k.misconfiguration_detail is not distinct from d.misconfiguration_detail
+        where d.tenant_id = ${t} and d.supporting_asset_id = any(${dups})
+      )
+      update asset_evidence_sources src set asset_evidence_id = pairs.keep_id
+      from pairs
+      where src.asset_evidence_id = pairs.dup_id
+        and not exists (
+          select 1 from asset_evidence_sources o
+          where o.asset_evidence_id = pairs.keep_id
+            and o.connector_id is not distinct from src.connector_id
+            and o.source_finding_id = src.source_finding_id
+        )
+    `);
+    await tx.execute(sql`
+      update asset_evidence d set supporting_asset_id = ${s}
+      where d.tenant_id = ${t} and d.supporting_asset_id = any(${dups})
+        and not exists (
+          select 1 from asset_evidence k
+          where k.tenant_id = d.tenant_id and k.supporting_asset_id = ${s}
+            and k.cve_id is not distinct from d.cve_id
+            and k.mitre_technique_id is not distinct from d.mitre_technique_id
+            and k.expectation_type is not distinct from d.expectation_type
+            and k.security_platform_type is not distinct from d.security_platform_type
+            and k.source_scenario_id is not distinct from d.source_scenario_id
+            and k.misconfiguration_check is not distinct from d.misconfiguration_check
+            and k.misconfiguration_kind is not distinct from d.misconfiguration_kind
+            and k.misconfiguration_port is not distinct from d.misconfiguration_port
+            and k.misconfiguration_detail is not distinct from d.misconfiguration_detail
+        )
+    `);
+    await tx.execute(sql`update entry_openings e set supporting_asset_id = ae.supporting_asset_id from asset_evidence ae where e.asset_evidence_id = ae.id and e.tenant_id = ${t} and e.supporting_asset_id = any(${dups}) and ae.supporting_asset_id = ${s}`);
+    // Rows keyed on the asset alone or with other columns: moved where the survivor holds no twin.
+    const moves: Array<[string, string, Array<string>]> = [
+      ['supporting_asset_sources', 'supporting_asset_id', []],
+      ['supporting_asset_tags', 'supporting_asset_id', ['tag_id', 'connector_id', 'pushed_by_xtm_one']],
+      ['asset_group_members', 'supporting_asset_id', ['asset_group_id', 'source', 'connector_id']],
+      ['supporting_asset_manual_values', 'supporting_asset_id', ['attribute']],
+      ['asset_enumerations', 'supporting_asset_id', ['connector_id', 'scope']],
+      ['support_to_primary_links', 'supporting_asset_id', ['primary_asset_id']],
+      ['dependency_rule_suppressions', 'supporting_asset_id', ['primary_asset_id']],
+      ['support_to_support_links', 'provider_asset_id', ['dependent_asset_id']],
+      ['support_to_support_links', 'dependent_asset_id', ['provider_asset_id']],
+      ['supporting_asset_relations', 'from_asset_id', ['connector_id', 'to_asset_id', 'kind']],
+      ['supporting_asset_relations', 'to_asset_id', ['connector_id', 'from_asset_id', 'kind']],
+      ['openaev_scan_measurements', 'supporting_asset_id', ['connector_id', 'scenario_id']],
+      ['openaev_check_verdicts', 'supporting_asset_id', []],
+      ['organization_assets', 'supporting_asset_id', ['organization_id']],
+      ['supplier_endpoints', 'supporting_asset_id', ['supplier_id']],
+    ];
+    for (const [table, column, key] of moves) {
+      const twin = key.length === 0 || table === 'supporting_asset_sources' || table === 'openaev_check_verdicts'
+        ? sql``
+        : sql` and not exists (select 1 from ${sql.identifier(table)} o where o.${sql.identifier(column)} = ${s}${sql.join(key.map((k) => sql` and o.${sql.identifier(k)} is not distinct from x.${sql.identifier(k)}`), sql``)})`;
+      const tenantScope = table === 'supporting_asset_manual_values' ? sql`` : sql` and x.tenant_id = ${t}`;
+      // A self-link the move would make (a relation or a support link between the two) is dropped.
+      const other = table === 'support_to_support_links' || table === 'supporting_asset_relations'
+        ? sql` and x.${sql.identifier(key[key.length === 3 ? 1 : 0] ?? column)} <> ${s}`
+        : sql``;
+      await tx.execute(sql`update ${sql.identifier(table)} x set ${sql.identifier(column)} = ${s} where x.${sql.identifier(column)} = any(${dups})${tenantScope}${other}${twin}`);
+    }
+    // The lift points at the asset it came from: a lift from a duplicate now comes from the survivor.
+    await tx.execute(sql`update supporting_asset_criticality_lifts set from_asset_id = ${s} where tenant_id = ${t} and from_asset_id = any(${dups}) and supporting_asset_id <> ${s}`);
+    // Whatever did not move (a twin the survivor already holds, the reach the job rewrites) cascades.
+    await tx.delete(supportingAssets).where(and(eq(supportingAssets.tenantId, tenantId), inArray(supportingAssets.id, duplicateIds)));
   },
   /** The same rows, narrowed to a few assets: what a reprojection or a single resync needs. */
   findAssetObservationsByAssetIds: ({ db, views }, assetIds: Array<string>) => (

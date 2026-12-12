@@ -122,6 +122,78 @@ describe('XTM One asset push', () => {
     expect(await originsOf(openaevAssetId)).toEqual(['connector']);
   });
 
+  // opencrq #767: XTM One reads the same OpenAEV assets the connector reads, so the record it names in
+  // `sameAs` joins the OpenAEV asset whatever the family, and an application joins on its address.
+  it('joins a host, a web app and a repository OpenAEV reports through sameAs, and creates nothing on a second push', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      // A laptop with a short name and no MAC: no machine tier joins it.
+      { sourceAssetId: 'oaev-host', categoryId: 'host', connectorId: openaevConnectorId, source: 'openaev', name: 'Some-MacBook-Air', properties: { family: 'machine', hostname: 'Some-MacBook-Air' } },
+      { sourceAssetId: 'oaev-web', categoryId: 'web_application', connectorId: openaevConnectorId, source: 'openaev', name: 'kibana.corp.example' },
+      { sourceAssetId: 'oaev-repo', categoryId: 'source_code', connectorId: openaevConnectorId, source: 'openaev', name: 'Corp/platform: CI' },
+    ]);
+    const pushed: Array<PushedAssetInput> = [
+      { sourceAssetId: 'xtm-host', categoryId: 'host', name: 'Some-MacBook-Air', properties: { hostname: 'Some-MacBook-Air' }, sameAs: [{ source: 'openaev', sourceAssetId: 'oaev-host' }] },
+      { sourceAssetId: 'xtm-web', categoryId: 'web_application', name: 'kibana.corp.example', sameAs: [{ source: 'openaev', sourceAssetId: 'oaev-web' }] },
+      { sourceAssetId: 'xtm-repo', categoryId: 'source_code', name: 'Corp/platform: CI', sameAs: [{ source: 'openaev', sourceAssetId: 'oaev-repo' }] },
+    ];
+
+    const first = await push(pushed);
+
+    expect(first).toEqual([
+      { sourceAssetId: 'xtm-host', supportingAssetId: ids.get('oaev-host'), outcome: 'matched' },
+      { sourceAssetId: 'xtm-web', supportingAssetId: ids.get('oaev-web'), outcome: 'matched' },
+      { sourceAssetId: 'xtm-repo', supportingAssetId: ids.get('oaev-repo'), outcome: 'matched' },
+    ]);
+    expect(await assetCount()).toBe(3);
+
+    const second = await push(pushed);
+
+    expect(second.map((item) => item.outcome)).toEqual(['updated', 'updated', 'updated']);
+    expect(await assetCount()).toBe(3);
+  });
+
+  it('joins a web application pushed by URL onto the one OpenAEV names by FQDN, with no sameAs', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      { sourceAssetId: 'oaev-web', categoryId: 'web_application', connectorId: openaevConnectorId, source: 'openaev', name: 'kibana.corp.example' },
+    ]);
+
+    const [item] = await push([{ sourceAssetId: 'xtm-web', categoryId: 'web_application', name: 'Kibana', url: 'https://kibana.corp.example/' }]);
+
+    expect(item).toEqual({ sourceAssetId: 'xtm-web', supportingAssetId: ids.get('oaev-web'), outcome: 'matched' });
+    expect(await assetCount()).toBe(1);
+  });
+
+  it('folds a duplicate the push made before the matcher existed into the OpenAEV asset, dry run first, then idempotent', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      { sourceAssetId: 'oaev-web', categoryId: 'web_application', connectorId: openaevConnectorId, source: 'openaev', name: 'kibana.corp.example' },
+    ]);
+    const openaevAssetId = ids.get('oaev-web')!;
+    // The duplicate as the old push left it: an asset of its own carrying only the XTM One observation.
+    const duplicateId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: duplicateId, name: 'kibana.corp.example', categoryId: 'web_application', exposure: 'unknown' });
+    await db.insert(supportingAssetSources).values({
+      id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:web-1',
+      reportedName: 'kibana.corp.example', reportedCategoryId: 'web_application', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+    });
+    expect(await assetCount()).toBe(2);
+    const dedupe = (dryRun: boolean) => services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun });
+
+    const plan = await dedupe(true);
+    expect(plan.assetsMerged).toBe(1);
+    expect(plan.report[0]?.survivor.id).toBe(openaevAssetId);
+    expect(await assetCount()).toBe(2);
+
+    const applied = await dedupe(false);
+    expect(applied.assetsMerged).toBe(1);
+    expect(await assetCount()).toBe(1);
+    expect(await originsOf(openaevAssetId)).toEqual(['connector', 'xtm_one']);
+
+    // The next push finds its own observation on the survivor: updated, nothing created.
+    const [item] = await push([{ sourceAssetId: 'web-1', categoryId: 'web_application', name: 'kibana.corp.example' }]);
+    expect(item).toEqual({ sourceAssetId: 'web-1', supportingAssetId: openaevAssetId, outcome: 'updated' });
+    expect((await dedupe(false)).assetsMerged).toBe(0);
+  });
+
   it('counts an XTM One criticality like a connector\'s: the most severe band of the sources wins', async () => {
     const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
       { ...openaevHost('oaev-1', 'srv-01.corp.example'), criticality: 'low' },

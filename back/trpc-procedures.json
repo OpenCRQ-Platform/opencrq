@@ -11034,6 +11034,21 @@
       }
     },
     {
+      "path": "supportingAssets.dedupeAssets",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dryRun"
+        ]
+      }
+    },
+    {
       "path": "supportingAssets.deleteAssetEvidence",
       "type": "mutation",
       "input": {
@@ -12567,6 +12582,30 @@
                     },
                     "required": [
                       "name"
+                    ]
+                  }
+                },
+                "sameAs": {
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[a-z0-9_.-]+$"
+                      },
+                      "sourceAssetId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "sourceAssetId"
                     ]
                   }
                 },
