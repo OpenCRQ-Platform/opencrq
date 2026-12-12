@@ -41,13 +41,12 @@ describe('Control findings (HTTP/tRPC)', () => {
     return id;
   };
 
-  const run = (supportingAssetId: string, verdict: CheckRunInput['verdict'], openaevScenarioId: string | null, port = 443): CheckRunInput => ({
+  const run = (supportingAssetId: string, verdict: CheckRunInput['verdict'], simulationId: string | null, port = 443): CheckRunInput => ({
     supportingAssetId,
     openaevAssetId: `oaev-${supportingAssetId}`,
     checkName: 'tls-pqc',
     injectId: uuidv7(),
-    simulationId: openaevScenarioId === null ? null : uuidv7(),
-    openaevScenarioId,
+    simulationId,
     verdict,
     checkedAt: daysAgo(2),
     misconfigurationKinds: verdict === 'failed' ? ['legacy_protocol'] : [],
@@ -78,10 +77,9 @@ describe('Control findings (HTTP/tRPC)', () => {
     gateway = await createAsset('gateway');
     // An identity is no family data in transit encryption protects: the engine never applies the control there.
     identity = await createAsset('directory', 'identity');
-    // Neither scenario is attached to the control: what produced a finding does not decide whether it counts.
     await recordCheckRuns(services.withOrigin(connectorOrigin), {
       connectorId,
-      verdicts: [run(portal, 'failed', 'scenario-a'), run(portal, 'passed', 'scenario-a', 8443), run(gateway, 'passed', null), run(identity, 'failed', null)],
+      verdicts: [run(portal, 'failed', 'simulation-a'), run(portal, 'passed', 'simulation-a', 8443), run(gateway, 'passed', null), run(identity, 'failed', null)],
     });
   });
 
@@ -132,6 +130,17 @@ describe('Control findings (HTTP/tRPC)', () => {
     const res = await unique({ states: ['passed'] });
 
     expect(res.json.result.data.map((row: { kind: string }) => row.kind)).toEqual(['no_hybrid_key_exchange']);
+  });
+
+  it('should say on a row that its finding is too old to count once the tenant sets a validity, as the engine then reads it', async () => {
+    const tooOld = async () => (await list({})).json.result.data.items.map((item: { tooOldToCount: boolean }) => item.tooOldToCount);
+    expect(await tooOld()).toEqual([false, false, false, false]);
+    expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 2, passed: 1, failed: 1 });
+
+    await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 1 });
+
+    expect(await tooOld()).toEqual([true, true, true, true]);
+    expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 0, passed: 0, failed: 0, inScope: 2 });
   });
 
   it('should surface NOT_FOUND for a control the catalogue does not hold', async () => {

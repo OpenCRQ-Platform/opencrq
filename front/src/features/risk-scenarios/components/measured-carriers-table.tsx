@@ -2,6 +2,7 @@ import { Chip, Text } from '@filigran/design-system';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -10,6 +11,7 @@ import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDate } from '../../../utils';
+import { misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { carrierShare, coveragePercent } from '../measured-controls-utils';
 
 type MeasuredCarrier = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number]['carriers'][number];
@@ -46,9 +48,9 @@ interface MeasuredCarriersTableProps {
  * `fixedColumnWidths`) and the widths add up to a large drawer's body (912 px), so it never scrolls
  * sideways (Design standards s.3); a cut value is shown whole in a tooltip.
  */
-const CARRIER_COLUMN_SIZES = { asset: 200, verdict: 200, checkedAt: 110, controlPoint: 190, countsFor: 200 } as const;
+const CARRIER_COLUMN_SIZES = { asset: 200, verdict: 200, checkedAt: 110, finding: 190, countsFor: 200 } as const;
 
-/** Every asset carrying the scenario's data, with what its latest test says, the control point that said it and the share the coverage counts it for. */
+/** Every asset carrying the scenario's data, with what its findings say, the finding that decided it and the share the coverage counts it for. */
 export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps> = ({ carriers, declaredCoverage, reach }) => {
   const declared = coveragePercent(declaredCoverage);
   const proven = coveragePercent(reach);
@@ -83,15 +85,25 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
       cell: ({ row }): ReactElement => (row.original.checkedAt === null ? <EmptyValue /> : <span>{formatDate(row.original.checkedAt)}</span>),
     },
     {
-      id: 'controlPoint',
-      header: t`Control point`,
-      size: CARRIER_COLUMN_SIZES.controlPoint,
+      id: 'finding',
+      header: t`Finding`,
+      size: CARRIER_COLUMN_SIZES.finding,
       cell: ({ row }): ReactElement => {
-        const { controlPoint, oneOffTest } = row.original;
-        if (controlPoint !== null) {
-          return <CutText value={controlPoint.name} />;
+        const { finding } = row.original;
+        if (finding === null) {
+          return <EmptyValue />;
         }
-        return oneOffTest ? <CutText value={t`One-off test`} className="text-default-secondary" /> : <EmptyValue />;
+        const name = misconfigurationDefectLabel(finding.kind, finding.port);
+        return (
+          <Link
+            to="/$tenantId/{-$organizationId}/findings/$evidenceId"
+            params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', evidenceId: finding.evidenceId })}
+            title={name}
+            className="block min-w-0 truncate text-filigran-brand-primary hover:underline focus-visible:underline"
+          >
+            {name}
+          </Link>
+        );
       },
     },
     {

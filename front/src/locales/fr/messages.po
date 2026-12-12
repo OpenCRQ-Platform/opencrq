@@ -134,8 +134,6 @@ msgstr "{0, plural, one {# événement} other {# événements}}"
 msgid "{0, plural, one {# exposed} other {# exposed}}"
 msgstr "{0, plural, one {# exposé} other {# exposés}}"
 
-#. placeholder {0}: result.failed
-#. placeholder {0}: row.original.failed
 #. placeholder {0}: tests.failed
 msgid "{0, plural, one {# failed} other {# failed}}"
 msgstr "{0, plural, one {# échoué} other {# échoués}}"
@@ -185,8 +183,6 @@ msgstr "{0, plural, one {# autre référence} other {# autres références}}"
 msgid "{0, plural, one {# other scenario} other {# other scenarios}}"
 msgstr "{0, plural, one {# autre scénario} other {# autres scénarios}}"
 
-#. placeholder {0}: result.passed
-#. placeholder {0}: row.original.passed
 #. placeholder {0}: tests.passed
 msgid "{0, plural, one {# passed} other {# passed}}"
 msgstr "{0, plural, one {# réussi} other {# réussis}}"
@@ -231,10 +227,6 @@ msgstr "{0, plural, one {# périmètre sous 0 %} other {# périmètres sous 0 %}
 msgid "{0, plural, one {# simulated scenario} other {# simulated scenarios}}"
 msgstr "{0, plural, one {# scénario simulé} other {# scénarios simulés}}"
 
-#. placeholder {0}: result.skipped
-msgid "{0, plural, one {# skipped} other {# skipped}}"
-msgstr "{0, plural, one {# ignoré} other {# ignorés}}"
-
 #. placeholder {0}: sources.length
 msgid "{0, plural, one {# source} other {# sources}}"
 msgstr "{0, plural, one {# source} other {# sources}}"
@@ -268,8 +260,8 @@ msgid "{0, plural, one {latest review of # scope} other {latest reviews of # sco
 msgstr "{0, plural, one {dernier bilan de # périmètre} other {derniers bilans de # périmètres}}"
 
 #. placeholder {0}: control.assets
-msgid "{0, plural, one {Measured on the # supporting asset transmitting or storing this scenario's data.} other {Measured on the # supporting assets transmitting or storing this scenario's data.}}"
-msgstr "{0, plural, one {Mesurée sur le # actif support qui transmet ou stocke les données de ce scénario.} other {Mesurée sur les # actifs support qui transmettent ou stockent les données de ce scénario.}}"
+msgid "{0, plural, one {Measured on the # supporting asset of a family the layer protects that transmits or stores this scenario's data.} other {Measured on the # supporting assets of a family the layer protects that transmit or store this scenario's data.}}"
+msgstr "{0, plural, one {Mesurée sur le # actif support d'une famille que la couche protège qui transmet ou stocke les données de ce scénario.} other {Mesurée sur les # actifs support d'une famille que la couche protège qui transmettent ou stockent les données de ce scénario.}}"
 
 #. placeholder {0}: tests.tested
 msgid "{0, plural, one {Measured: the one tested asset does not negotiate a hybrid post-quantum key exchange.} other {Measured: none of the # tested assets negotiates a hybrid post-quantum key exchange.}}"
@@ -378,9 +370,6 @@ msgstr "{affectedAssetCount, plural, one {Actif applicable} other {Actifs applic
 
 msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 msgstr "{affectedAssetCount, plural, one {Pire finding : {worstScore}, sur # actif.} other {Pire finding : {worstScore}, sur # actifs.}}"
-
-msgid "{alreadyManual, plural, one {# more already attached by hand is left as it is.} other {# more already attached by hand are left as they are.}}"
-msgstr "{alreadyManual, plural, one {# autre, déjà rattaché à la main, reste tel quel.} other {# autres, déjà rattachés à la main, restent tels quels.}}"
 
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# autre, déjà lié à la main, reste tel quel.} other {# autres, déjà liés à la main, restent tels quels.}}"
@@ -966,12 +955,6 @@ msgstr "{hoverChange} depuis la simulation précédente"
 msgid "{impacted} of {total}"
 msgstr "{impacted} sur {total}"
 
-msgid "{injectors}, last run on {lastRun}"
-msgstr "{injectors}, dernière exécution le {lastRun}"
-
-msgid "{injectors}, never run"
-msgstr "{injectors}, jamais exécuté"
-
 msgid "{inScopeCount, plural, one {{readyCount} of # in-scope requirement ready} other {{readyCount} of # in-scope requirements ready}}"
 msgstr "{inScopeCount, plural, one {{readyCount} prête sur # exigence dans le périmètre} other {{readyCount} prête(s) sur # exigences dans le périmètre}}"
 
@@ -1536,9 +1519,6 @@ msgstr "{supporting} supporte {supported}"
 msgid "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgstr "{supportingAssetName} ne fait pas partie du périmètre de risque {scopeName}."
 
-msgid "{suppressed, plural, one {# more a person detached is never attached again.} other {# more a person detached are never attached again.}}"
-msgstr "{suppressed, plural, one {# autre, détaché par une personne, n'est jamais rattaché à nouveau.} other {# autres, détachés par une personne, ne sont jamais rattachés à nouveau.}}"
-
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus jamais lié.} other {# autres, déliés par une personne, ne sont plus jamais liés.}}"
 
@@ -1629,9 +1609,6 @@ msgstr "{total, plural, one {# notification} other {# notifications}}"
 
 msgid "{total, plural, one {# pending change} other {# pending changes}}"
 msgstr "{total, plural, one {# changement en attente} other {# changements en attente}}"
-
-msgid "{total, plural, one {Attaches # OpenAEV scenario.} other {Attaches # OpenAEV scenarios.}}"
-msgstr "{total, plural, one {Rattache # scénario OpenAEV.} other {Rattache # scénarios OpenAEV.}}"
 
 msgid "{total, plural, one {Counts # open finding against the target.} other {Counts # open findings against the target.}}"
 msgstr "{total, plural, one {Compte # finding ouvert contre la cible.} other {Compte # findings ouverts contre la cible.}}"
@@ -2005,9 +1982,6 @@ msgstr "Travaux d'une ligne"
 msgid "A built-in rule: only whether it is enabled and the techniques it opens can change."
 msgstr "Une règle intégrée : seuls son activation et les techniques qu'elle ouvre peuvent changer."
 
-msgid "A built-in rule: only whether it is enabled can change."
-msgstr "Une règle intégrée : seule son activation peut changer."
-
 msgid "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 msgstr "Un plafond, pas une promesse : le calcul suppose un contrôle qui fonctionne à chaque fois, ce qu'aucun ne fait, donc il classe ce qui mérite d'être traité sans annoncer de gain. Les techniques se recouvrent, donc les montants ne s'additionnent pas d'une technique à l'autre."
 
@@ -2161,11 +2135,8 @@ msgstr "Un périmètre de risque sans scénario simulé est écarté."
 msgid "A row groups every applicable finding of one CVE, or of one technique in prevention or in detection, over the scope's assets. Its score is that of its worst finding, which the row opens."
 msgstr "Une ligne regroupe tous les findings applicables d'une même CVE, ou d'une même technique en prévention ou en détection, sur les actifs du périmètre. Son score est celui de son pire finding, que la ligne ouvre."
 
-msgid "A rule attaches the OpenAEV scenarios matching its conditions to a control or layer they measure, or counts one kind of misconfiguration against it, now and at every sync. What a person attaches or detaches by hand always wins."
-msgstr "Une règle rattache les scénarios OpenAEV qui remplissent ses conditions au contrôle ou à la couche qu'ils mesurent, ou compte un type de mauvaise configuration contre lui, maintenant et à chaque synchronisation. Ce qu'une personne rattache ou détache à la main l'emporte toujours."
-
-msgid "A rule keeps its type."
-msgstr "Une règle garde son type."
+msgid "A rule counts one kind of misconfiguration against a control or layer, whatever source reported it."
+msgstr "Une règle compte un type de mauvaise configuration contre un contrôle ou une couche, quelle que soit la source qui l'a signalée."
 
 msgid "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
 msgstr "Une règle lie à un actif primaire les actifs supports qui remplissent ses conditions, maintenant et à chaque synchronisation. Un lien créé ou supprimé à la main l'emporte toujours."
@@ -2478,9 +2449,6 @@ msgstr "Ajouter une technique"
 
 msgid "Add at least one budget line before closing."
 msgstr "Ajoutez au moins une ligne budgétaire avant de clôturer."
-
-msgid "Add at least one condition: a rule without one would attach every OpenAEV scenario."
-msgstr "Ajoutez au moins une condition : une règle sans condition rattacherait tous les scénarios OpenAEV."
 
 msgid "Add at least one condition: a rule without one would link every supporting asset."
 msgstr "Ajoutez au moins une condition : une règle sans condition lierait tous les actifs supports."
@@ -2812,9 +2780,6 @@ msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veui
 msgid "an identity no longer in the inventory, which gave {band}"
 msgstr "une identité qui n'est plus dans l'inventaire, qui a donné {band}"
 
-msgid "An OpenAEV scenario matches when it meets every condition set here."
-msgstr "Un scénario OpenAEV correspond quand il remplit toutes les conditions définies ici."
-
 msgid "an unnamed producer"
 msgstr "un producteur sans nom"
 
@@ -2964,9 +2929,6 @@ msgstr "Toute donnée identifiant des personnes : clients, employés, patients, 
 
 msgid "Any initial access"
 msgstr "N'importe quel accès initial"
-
-msgid "Any injector"
-msgstr "N'importe quel injecteur"
 
 msgid "Any of"
 msgstr "Au moins une condition"
@@ -3359,12 +3321,6 @@ msgstr "Fin d'exercice"
 msgid "At the next run"
 msgstr "À la prochaine exécution"
 
-msgid "Atomic testing"
-msgstr "Atomic testing"
-
-msgid "Atomic testings run in OpenAEV outside any scenario. Each counts once, until its result expires."
-msgstr "Les atomic testings lancés dans OpenAEV hors de tout scénario. Chacun compte une fois, jusqu’à ce que son résultat expire."
-
 msgid "ATT&CK release of the dataset"
 msgstr "Version ATT&CK du jeu de données"
 
@@ -3374,17 +3330,8 @@ msgstr "Version ATT&CK de cet OpenCRQ"
 msgid "ATT&CK techniques"
 msgstr "Techniques ATT&CK"
 
-msgid "Attach"
-msgstr "Rattacher"
-
 msgid "Attach a CVE"
 msgstr "Associer un CVE"
-
-msgid "Attach an OpenAEV scenario"
-msgstr "Rattacher un scénario OpenAEV"
-
-msgid "Attaches the scenarios matching its conditions as control points."
-msgstr "Rattache les scénarios qui remplissent ses conditions comme points de contrôle."
 
 msgid "Attack"
 msgstr "Attaque"
@@ -3821,9 +3768,6 @@ msgstr "Par finding"
 msgid "By fix"
 msgstr "Par correction"
 
-msgid "By hand"
-msgstr "À la main"
-
 msgid "By preventing it"
 msgstr "En l'empêchant"
 
@@ -4022,17 +3966,11 @@ msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
 msgid "Choose a relationship"
 msgstr "Choisissez une relation"
 
-msgid "Choose an OpenAEV scenario"
-msgstr "Choisissez un scénario OpenAEV"
-
 msgid "Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later."
 msgstr "Choisissez quelle part de l'attaque le scénario chiffre et où elle commence. Les deux peuvent être modifiés plus tard sur le scénario."
 
 msgid "Choose the control or layer first: a rule names only techniques it acts on."
 msgstr "Choisissez d'abord le contrôle ou la couche : une règle ne nomme que des techniques sur lesquelles il agit."
-
-msgid "Choose the control or layer it measures"
-msgstr "Choisissez le contrôle ou la couche qu’il mesure"
 
 msgid "Choose the control or layer the rule measures"
 msgstr "Choisissez le contrôle ou la couche que la règle mesure"
@@ -4447,12 +4385,6 @@ msgstr "Temps de confinement (MTTC)"
 msgid "contains"
 msgstr "contient"
 
-msgid "Contains an inject of {injectorType}"
-msgstr "Contient un inject de {injectorType}"
-
-msgid "Contains an inject of the injector"
-msgstr "Contient un inject de l'injecteur"
-
 msgid "Contest"
 msgstr "Concours"
 
@@ -4479,12 +4411,6 @@ msgstr "Catalogue de contrôles"
 
 msgid "Control or layer"
 msgstr "Contrôle ou couche"
-
-msgid "Control point"
-msgstr "Point de contrôle"
-
-msgid "Control points"
-msgstr "Points de contrôle"
 
 msgid "Control Response"
 msgstr "Réponse du contrôle"
@@ -4684,9 +4610,6 @@ msgstr "Compte pour"
 
 msgid "Counts for nothing while set aside"
 msgstr "Ne compte pour rien tant qu'elle est mise de côté"
-
-msgid "Counts one kind of misconfiguration against the target."
-msgstr "Compte un type de mauvaise configuration contre la cible."
 
 msgid "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
 msgstr "Compte le dernier résultat de chaque plateforme de sécurité qui a testé cette technique sur le parc, quel que soit son âge, comme le fait l'onglet des contrôles d'un finding de CVE."
@@ -5198,10 +5121,6 @@ msgstr "Déclaré : {declaredLevel}"
 msgid "Decrypted while still sensitive"
 msgstr "Déchiffrées pendant leur sensibilité"
 
-msgctxt "measurement rule"
-msgid "Default"
-msgstr "Par défaut"
-
 msgid "Default language"
 msgstr "Langue par défaut"
 
@@ -5301,9 +5220,6 @@ msgstr "Supprimer le plan de traitement"
 msgid "Deleted country"
 msgstr "Pays supprimé"
 
-msgid "Deleted in OpenAEV"
-msgstr "Supprimé dans OpenAEV"
-
 msgid "deleted rule"
 msgstr "règle supprimée"
 
@@ -5392,12 +5308,6 @@ msgstr "Nombre d'équipements détruits"
 
 msgid "Destructive attack"
 msgstr "Attaque destructrice"
-
-msgid "Detach"
-msgstr "Détacher"
-
-msgid "Detach “{detachingName}”?"
-msgstr "Détacher « {detachingName} » ?"
 
 msgid "Details"
 msgstr "Détails"
@@ -6304,10 +6214,6 @@ msgctxt "assets whose post-quantum TLS check failed"
 msgid "Failed"
 msgstr "En échec"
 
-msgctxt "check verdict"
-msgid "Failed"
-msgstr "Échoué"
-
 msgctxt "control asset result"
 msgid "Failed"
 msgstr "Échoué"
@@ -6665,9 +6571,6 @@ msgstr "Gain de la correction"
 msgid "Fix the name pattern to see the matching assets."
 msgstr "Corrigez le motif de nom pour voir les actifs correspondants."
 
-msgid "Fix the name pattern to see the matching scenarios."
-msgstr "Corrigez le motif de nom pour voir les scénarios correspondants."
-
 msgid "Fix your failing assets"
 msgstr "Corriger vos actifs en échec"
 
@@ -6919,10 +6822,6 @@ msgstr "Aller vers Menace"
 
 msgid "Goals"
 msgstr "Objectifs"
-
-msgctxt "openaev scenario"
-msgid "Gone"
-msgstr "Disparu"
 
 msgid "Google Cloud"
 msgstr "Google Cloud"
@@ -7330,9 +7229,6 @@ msgstr "Dans « {heldName} »"
 msgid "In brief"
 msgstr "En bref"
 
-msgid "In OpenAEV"
-msgstr "Dans OpenAEV"
-
 msgid "In progress runs ({count})"
 msgstr "Exécutions en cours ({count})"
 
@@ -7419,9 +7315,6 @@ msgstr "Technique d'accès initial"
 
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
-
-msgid "Injectors"
-msgstr "Injecteurs"
 
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
@@ -7618,17 +7511,14 @@ msgstr "Ses findings ne sont pas encore scorés. Le score apparaît après le pr
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Ses findings ont été vus pour la dernière fois avant la validité de {validityDays} jours d'un résultat de test fixée dans les paramètres."
 
+msgid "Its kind of misconfiguration stops counting against its control or layer."
+msgstr "Son type de mauvaise configuration cesse de compter contre son contrôle ou sa couche."
+
 msgid "Its latest test has expired"
 msgstr "Son dernier test a expiré"
 
 msgid "Its scenarios will be recalculated."
 msgstr "Ses scénarios seront recalculés."
-
-msgid "Its simulations measure the control from now on, whatever the measurement rules say."
-msgstr "Ses simulations mesurent le contrôle dès maintenant, quoi que disent les règles de mesure."
-
-msgid "Its simulations stop measuring {detachingFrom}, and no measurement rule attaches it again until a person does."
-msgstr "Ses simulations cessent de mesurer {detachingFrom}, et aucune règle de mesure ne le rattache tant qu’une personne ne l’a pas fait."
 
 msgid "Its strength target, {strength}, is kept."
 msgstr "Sa cible de robustesse, {strength}, est conservée."
@@ -7787,17 +7677,14 @@ msgstr "Dernier résultat"
 msgid "Last run"
 msgstr "Dernier essai"
 
-msgid "Last run on {lastRun}"
-msgstr "Dernière exécution le {lastRun}"
-
-msgid "Last run, asset by asset"
-msgstr "Dernière exécution, actif par actif"
-
 msgid "Last seen"
 msgstr "Vu pour la dernière fois"
 
 msgid "Last Seen"
 msgstr "Dernière observation"
+
+msgid "Last seen before the validity of a test result: it does not count for the control."
+msgstr "Vu pour la dernière fois avant la validité d'un résultat de test : il ne compte pas pour le contrôle."
 
 msgid "Last seen: {lastSeen}"
 msgstr "Vu pour la dernière fois : {lastSeen}"
@@ -8377,9 +8264,6 @@ msgstr "Actifs correspondants"
 msgid "Matching findings"
 msgstr "Findings correspondants"
 
-msgid "Matching OpenAEV scenarios"
-msgstr "Scénarios OpenAEV correspondants"
-
 msgid "Matching threats could not be loaded."
 msgstr "Les menaces correspondantes n'ont pas pu être chargées."
 
@@ -8483,12 +8367,6 @@ msgstr "Règles de mesure"
 msgid "Measurement Rules"
 msgstr "Règles de mesure"
 
-msgid "Measures"
-msgstr "Mesure"
-
-msgid "Measures {capabilityName}"
-msgstr "Mesure {capabilityName}"
-
 msgid "Media device"
 msgstr "Appareil multimédia"
 
@@ -8590,15 +8468,9 @@ msgstr "Mauvaise configuration : aucune ne l'ouvre ici"
 msgid "Misconfiguration: not counted by the filter"
 msgstr "Mauvaise configuration : non comptée par le filtre"
 
-msgid "Misconfigurations"
-msgstr "Misconfigurations"
-
 msgctxt "short column header"
 msgid "Misconfigurations"
 msgstr "Misconfigurations"
-
-msgid "Misconfigurations counted against this control"
-msgstr "Misconfigurations comptées contre ce contrôle"
 
 msgctxt "XTM One CTEM case state"
 msgid "Mitigated, watched"
@@ -8773,9 +8645,6 @@ msgstr "Nom ou e-mail"
 msgid "Name or hostname"
 msgstr "Nom ou nom d'hôte"
 
-msgid "Name or pattern"
-msgstr "Nom ou motif"
-
 msgid "Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure."
 msgstr "Nommées ici parce qu'un lecteur qui ne distingue pas une valeur par défaut d'une décision n'a aucun moyen de poser la bonne question sur le chiffre."
 
@@ -8851,9 +8720,6 @@ msgstr "N'a jamais tourné"
 
 msgid "Never reflected by a simulation. Run one to price this scenario."
 msgstr "Jamais pris en compte par une simulation. Lancez-en une pour chiffrer ce scénario."
-
-msgid "Never run"
-msgstr "Jamais exécuté"
 
 msgid "Never signed in"
 msgstr "Jamais connecté"
@@ -9098,9 +8964,6 @@ msgstr "Aucun contrôle de ce périmètre n'a progressé dans l'exercice."
 msgid "No control or layer found"
 msgstr "Aucun contrôle ni aucune couche trouvé"
 
-msgid "No control point gave the verdicts of these assets: they come from one-off tests, or no test reached them."
-msgstr "Aucun point de contrôle n'a donné les verdicts de ces actifs : ils viennent de tests ponctuels, ou aucun test ne les a atteints."
-
 msgid "No control protecting this asset's family stands against the techniques this finding puts in reach."
 msgstr "Aucun contrôle protégeant la famille de cet actif ne se dresse contre les techniques que ce finding met à portée."
 
@@ -9314,9 +9177,6 @@ msgstr "Aucune menace ingérée ne cite cette CVE."
 msgid "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 msgstr "Aucune menace ingérée ne cite cette CVE. C'est ce qui a été ingéré qui le décide, pas la faille elle-même."
 
-msgid "No injectors found"
-msgstr "Aucun injecteur trouvé"
-
 msgid "No internet-facing asset carries this scenario's data"
 msgstr "Aucun actif exposé sur Internet ne porte les données de ce scénario"
 
@@ -9352,9 +9212,6 @@ msgstr "Aucune localisation ciblée."
 
 msgid "No logs available"
 msgstr "Aucun journal disponible"
-
-msgid "No longer in OpenAEV"
-msgstr "Plus dans OpenAEV"
 
 msgid "No longer reported by any connector."
 msgstr "N'est plus signalé par aucun connecteur."
@@ -9398,9 +9255,6 @@ msgstr "Aucune règle de mesure pour l'instant"
 msgid "No misconfiguration"
 msgstr "Aucune mauvaise configuration"
 
-msgid "No misconfiguration kind counts against this control."
-msgstr "Aucune sorte de misconfiguration ne compte contre ce contrôle."
-
 msgid "No misconfiguration opens it here"
 msgstr "Aucune mauvaise configuration ne l'ouvre ici"
 
@@ -9413,17 +9267,8 @@ msgstr "Aucune nouvelle notification"
 msgid "No one found"
 msgstr "Aucune personne trouvée"
 
-msgid "No one-off test, an OpenAEV atomic testing, has measured this control."
-msgstr "Aucun test ponctuel, un atomic testing OpenAEV, n’a mesuré ce contrôle."
-
 msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
 msgstr "Aucun contrôle OpenAEV ne mesure cette couche : son niveau et sa couverture déclarés valent pour chaque actif."
-
-msgid "No OpenAEV scenario left to attach: the connector knows only the scenarios a sync has read."
-msgstr "Plus aucun scénario OpenAEV à rattacher : le connecteur ne connaît que les scénarios qu’une synchronisation a lus."
-
-msgid "No OpenAEV scenario measures this control. Attach one here, or add a measurement rule under Settings, Engine."
-msgstr "Aucun scénario OpenAEV ne mesure ce contrôle. Rattachez-en un ici, ou ajoutez une règle de mesure dans Paramètres, Moteur."
 
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "Aucun test OpenAEV n’a encore atteint l’un de vos actifs."
@@ -9611,9 +9456,6 @@ msgstr "Aucune simulation n'a encore produit de preuve pour ce contrôle."
 msgid "No simulation of the scope has priced a technique yet."
 msgstr "Aucune simulation du périmètre n'a encore chiffré de technique."
 
-msgid "No simulation of this scenario has run a check yet."
-msgstr "Aucune simulation de ce scénario n’a encore exécuté de vérification."
-
 msgid "No simulation of this scope's scenarios falls within this period."
 msgstr "Aucune simulation des scénarios de ce périmètre ne tombe dans cet exercice."
 
@@ -9647,8 +9489,8 @@ msgstr "Aucun actif support dans le périmètre."
 msgid "No supporting asset matches."
 msgstr "Aucun actif support ne correspond."
 
-msgid "No supporting asset transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer."
-msgstr "Aucun actif support ne transmet ni ne stocke les données de ce scénario, la couche est donc lue comme absente. Liez à ses actifs primaires les actifs qui les portent pour mesurer la couche."
+msgid "No supporting asset of a family the layer protects transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer."
+msgstr "Aucun actif support d'une famille que la couche protège ne transmet ni ne stocke les données de ce scénario : la couche est lue comme absente. Reliez les actifs qui les portent à ses actifs primaires pour mesurer la couche."
 
 msgid "No tags found"
 msgstr "Aucun tag trouvé"
@@ -10008,9 +9850,6 @@ msgstr "Non reconnu"
 msgid "Not recommended for this scenario"
 msgstr "Non recommandés pour ce scénario"
 
-msgid "Not recorded for this run"
-msgstr "Non enregistré pour cette exécution"
-
 msgid "Not running"
 msgstr "À l'arrêt"
 
@@ -10266,26 +10105,14 @@ msgstr "Une teinte par sous-catégorie, la plus fréquente en premier"
 msgid "One-off cost"
 msgstr "Coût ponctuel"
 
-msgid "One-off test"
-msgstr "Test ponctuel"
-
-msgid "One-off tests"
-msgstr "Tests ponctuels"
-
 msgid "One-year return"
 msgstr "Retour sur un an"
 
 msgid "Only"
 msgstr "Uniquement"
 
-msgid "Only a control or layer an OpenAEV injector can read."
-msgstr "Seulement un contrôle ou une couche qu’un injecteur OpenAEV sait lire."
-
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Seuls les actifs synchronisés depuis OpenAEV peuvent être des endpoints : son contrôle TLS post-quantique les teste."
-
-msgid "Only the controls and layers an OpenAEV injector reads."
-msgstr "Seulement les contrôles et couches qu'un injecteur OpenAEV lit."
 
 msgid "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et les pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
@@ -10310,9 +10137,6 @@ msgstr "Ouvrir {cveId} dans OpenCTI"
 #. js-lingui-explicit-id
 msgid "Open {label} findings at the end of each month"
 msgstr "Findings {label} ouverts à la fin de chaque mois"
-
-msgid "Open {name} in OpenAEV"
-msgstr "Ouvrir {name} dans OpenAEV"
 
 msgid "Open {primaryAssetName}"
 msgstr "Ouvrir {primaryAssetName}"
@@ -10378,9 +10202,6 @@ msgstr "Les findings de technique ouverts regroupés par technique, classés sel
 msgid "Open the asset"
 msgstr "Ouvrir la fiche"
 
-msgid "Open the atomic testing in OpenAEV"
-msgstr "Ouvrir l’atomic testing dans OpenAEV"
-
 msgid "Open the connector"
 msgstr "Ouvrir le connecteur"
 
@@ -10399,17 +10220,8 @@ msgstr "Ouvrir le scénario OpenAEV de {threatName}"
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"
 
-msgid "Open the simulation of {label} in OpenAEV"
-msgstr "Ouvrir la simulation du {label} dans OpenAEV"
-
 msgid "Open the test in OpenAEV"
 msgstr "Ouvrir le test dans OpenAEV"
-
-msgid "Open the test of {name} in OpenAEV"
-msgstr "Ouvrir le test de {name} dans OpenAEV"
-
-msgid "Open the tested asset in OpenAEV"
-msgstr "Ouvrir l’actif testé dans OpenAEV"
 
 msgid "Open the threat page"
 msgstr "Ouvrir la page de la menace"
@@ -10433,17 +10245,11 @@ msgstr "OpenAEV {rate}"
 msgid "OpenAEV assets found"
 msgstr "Actifs OpenAEV trouvés"
 
-msgid "OpenAEV control point"
-msgstr "Point de contrôle OpenAEV"
-
 msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
 msgstr "OpenAEV n'a pas testé le contrôle {control} sur cette technique : l'efficacité est le déclaré, {declared}."
 
 msgid "OpenAEV measurement"
 msgstr "Mesure OpenAEV"
-
-msgid "OpenAEV no longer has this scenario: its verdicts keep counting until they expire."
-msgstr "OpenAEV n’a plus ce scénario : ses verdicts continuent de compter jusqu’à leur expiration."
 
 msgid "OpenAEV posture"
 msgstr "Posture OpenAEV"
@@ -10457,9 +10263,6 @@ msgstr "Score de posture OpenAEV : {score} sur 100, {word}"
 
 msgid "OpenAEV Posture: nothing validated yet"
 msgstr "Posture OpenAEV : rien de validé pour le moment"
-
-msgid "OpenAEV relaunched this atomic testing under a new id. Its assets keep their results on the Assets tab."
-msgstr "OpenAEV a relancé cet atomic testing sous un nouvel identifiant. Ses actifs gardent leurs résultats dans l’onglet Actifs."
 
 msgid "OpenAEV result"
 msgstr "Résultat OpenAEV"
@@ -10478,21 +10281,6 @@ msgstr "OpenAEV a vu le contrôle {control} tenir dans {heldTests} des {tests} t
 
 msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
 msgstr "OpenAEV a vu le contrôle {control} tenir dans {heldTests} des {tests} tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}."
-
-msgid "OpenAEV scenario"
-msgstr "Scénario OpenAEV"
-
-msgid "OpenAEV scenario attached."
-msgstr "Scénario OpenAEV rattaché."
-
-msgid "OpenAEV scenario detached. No rule attaches it again."
-msgstr "Scénario OpenAEV détaché. Aucune règle ne le rattache."
-
-msgid "OpenAEV scenarios"
-msgstr "Scénarios OpenAEV"
-
-msgid "OpenAEV scenarios its conditions match"
-msgstr "Scénarios OpenAEV qui remplissent ses conditions"
 
 msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "OpenAEV teste {control} sur cette technique, que {control} ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
@@ -10663,10 +10451,6 @@ msgstr "Organisations trouvées"
 msgid "Organized cybercrime"
 msgstr "Cybercriminalité organisée"
 
-msgid "Origin"
-msgstr "Origine"
-
-msgctxt "how a control point was attached"
 msgid "Origin"
 msgstr "Origine"
 
@@ -10916,10 +10700,6 @@ msgstr "Réussis"
 msgctxt "assets whose post-quantum TLS check passed"
 msgid "Passed"
 msgstr "Réussis"
-
-msgctxt "check verdict"
-msgid "Passed"
-msgstr "Réussi"
 
 msgctxt "control asset result"
 msgid "Passed"
@@ -11687,9 +11467,6 @@ msgstr "Lecture des actifs correspondants"
 msgid "Reading the matching findings"
 msgstr "Lecture des findings correspondants"
 
-msgid "Reading the matching scenarios"
-msgstr "Lecture des scénarios correspondants"
-
 msgctxt "a supporting asset ... a primary asset"
 msgid "reads"
 msgstr "consulte"
@@ -11848,9 +11625,6 @@ msgstr "Relation"
 
 msgid "Relationships"
 msgstr "Relations"
-
-msgid "Relaunched"
-msgstr "Relancé"
 
 msgid "Relays traffic on behalf of clients"
 msgstr "Relaie le trafic pour le compte des clients"
@@ -12337,9 +12111,6 @@ msgstr "RTO"
 msgid "RTU"
 msgstr "RTU"
 
-msgid "Rule"
-msgstr "Règle"
-
 msgctxt "why an actor counts toward harvest now, decrypt later"
 msgid "Rule"
 msgstr "Règle"
@@ -12350,11 +12121,11 @@ msgstr "Règle créée. Elle s'applique maintenant et à chaque synchronisation.
 msgid "Rule created. Its links are written in the background."
 msgstr "Règle créée. Ses liens sont écrits en arrière-plan."
 
+msgid "Rule deleted."
+msgstr "Règle supprimée."
+
 msgid "Rule deleted. Its links are removed; links made by hand stay."
 msgstr "Règle supprimée. Ses liens sont retirés ; les liens créés à la main restent."
-
-msgid "Rule deleted. What a person attached by hand stays."
-msgstr "Règle supprimée. Ce qu'une personne a rattaché à la main reste."
 
 msgid "Rule saved. It applies now and at every sync."
 msgstr "Règle enregistrée. Elle s'applique maintenant et à chaque synchronisation."
@@ -12362,8 +12133,8 @@ msgstr "Règle enregistrée. Elle s'applique maintenant et à chaque synchronisa
 msgid "Rule saved. Its links are rewritten in the background."
 msgstr "Règle enregistrée. Ses liens sont réécrits en arrière-plan."
 
-msgid "Rule updated. It applies now and at every sync."
-msgstr "Règle mise à jour. Elle s'applique maintenant et à chaque synchronisation."
+msgid "Rule updated."
+msgstr "Règle mise à jour."
 
 msgid "Rule updated. Its links are rewritten in the background."
 msgstr "Règle mise à jour. Ses liens sont réécrits en arrière-plan."
@@ -12583,9 +12354,6 @@ msgstr "Rechercher un inducteur de pertes"
 msgid "Search a risk scope..."
 msgstr "Rechercher un périmètre de risque..."
 
-msgid "Search a scenario by name"
-msgstr "Rechercher un scénario par son nom"
-
 msgid "Search an asset..."
 msgstr "Rechercher un actif..."
 
@@ -12732,9 +12500,6 @@ msgstr "Rechercher des CWE..."
 
 msgid "Searching the assets…"
 msgstr "Recherche des actifs…"
-
-msgid "Searching the OpenAEV scenarios…"
-msgstr "Recherche des scénarios OpenAEV…"
 
 msgid "Searching the threat intelligence…"
 msgstr "Recherche dans le renseignement sur la menace…"
@@ -13424,10 +13189,6 @@ msgstr "Taille non publiée par les enquêtes : le chiffre de la classe {sizeCla
 msgid "Size not set"
 msgstr "Taille non renseignée"
 
-msgctxt "check verdict"
-msgid "Skipped"
-msgstr "Ignoré"
-
 msgctxt "post-quantum TLS check verdict"
 msgid "Skipped"
 msgstr "Ignoré"
@@ -13973,9 +13734,6 @@ msgstr "Couverture cible pour {controlName}"
 msgid "Target strength for {controlName}"
 msgstr "Robustesse cible pour {controlName}"
 
-msgid "Targeted assets"
-msgstr "Actifs ciblés"
-
 msgid "Targeted countries"
 msgstr "Pays cibles"
 
@@ -14149,9 +13907,6 @@ msgstr "Test dans OpenAEV, lien indisponible"
 
 msgid "Tested"
 msgstr "Testés"
-
-msgid "Tested asset"
-msgstr "Actif testé"
 
 msgid "Tested assets"
 msgstr "Actifs testés"
@@ -14365,9 +14120,6 @@ msgstr "Les changements de contrôle qui achèteraient la plus forte réduction 
 msgid "The control moves that would cut this scenario's annual loss exposure most, one per control."
 msgstr "Les changements de contrôle qui réduiraient le plus la perte annuelle attendue de ce scénario, un par contrôle."
 
-msgid "The control points of this control could not be read. Reload the page to try again."
-msgstr "Les points de contrôle de ce contrôle n’ont pas pu être lus. Rechargez la page pour réessayer."
-
 msgid "The control upgrades that would take the most annual loss off the table."
 msgstr "Les améliorations de contrôle qui retireraient le plus de perte annuelle de la table."
 
@@ -14571,9 +14323,6 @@ msgstr "Le dernier export a échoué dans OpenCRQ, pas à cause du collecteur. L
 
 msgid "The last run landed in the dead-letter queue."
 msgstr "La dernière exécution a atterri dans la file des erreurs irrécupérables."
-
-msgid "The last run reached no asset OpenCRQ knows."
-msgstr "La dernière exécution n’a atteint aucun actif connu d’OpenCRQ."
 
 msgid "The last run went through, or was cancelled deliberately."
 msgstr "La dernière exécution s'est terminée avec succès, ou a été annulée volontairement."
@@ -14836,9 +14585,6 @@ msgstr "La règle « {pendingRuleName} » a écrit cette dépendance. Une fois s
 
 msgid "The run it answers"
 msgstr "L'exécution à laquelle elle répond"
-
-msgid "The runs of this control point could not be read. Close the drawer and open it again to try again."
-msgstr "Les exécutions de ce point de contrôle n’ont pas pu être lues. Fermez le tiroir et rouvrez-le pour réessayer."
 
 msgid "The scenario is re-evaluated on the same simulated worlds, once with the technique still played but never succeeding, once with its detection fully covered by the controls. The amount adds the two levers, and each technique shows them apart."
 msgstr "Le scénario est réévalué sur les mêmes mondes simulés, une fois avec la technique toujours jouée mais sans jamais réussir, une fois avec sa détection entièrement couverte par les contrôles. Le montant additionne les deux leviers, et chaque technique les montre séparément."
@@ -15810,6 +15556,10 @@ msgstr "Tolérance"
 msgid "Too many to draw"
 msgstr "Trop nombreux pour être dessinés"
 
+msgctxt "a finding last seen before the validity of a test result"
+msgid "Too old"
+msgstr "Trop ancien"
+
 msgid "Top matching threats"
 msgstr "Menaces les plus correspondantes"
 
@@ -16259,9 +16009,6 @@ msgstr "Dépendance éditeur"
 msgid "Verdict"
 msgstr "Verdict"
 
-msgid "Verdicts here"
-msgstr "Verdicts ici"
-
 msgid "Version"
 msgstr "Version"
 
@@ -16568,9 +16315,6 @@ msgstr "Ce que ce plan cherche à obtenir, et pourquoi maintenant."
 
 msgid "What this risk scope does, in one or two sentences."
 msgstr "Ce que fait ce périmètre de risque, en une ou deux phrases."
-
-msgid "What this rule attached is detached. What a person attached stays."
-msgstr "Ce que cette règle a rattaché est détaché. Ce qu'une personne a rattaché reste."
 
 msgid "What this run rests on"
 msgstr "Sur quoi repose cette simulation"

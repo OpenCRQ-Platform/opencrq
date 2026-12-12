@@ -286,14 +286,13 @@ describe('buildTlsPqcEvidenceRows', () => {
     openaevAssetId: 'asset-a',
     supportingAssetId: 'sa-a',
     connectorId: 'connector-1',
-    openaevScenarioId: 'scenario-1',
   });
   const endpoint = (port: number, overrides: Partial<TlsPqcEndpoint> = {}): TlsPqcEndpoint => ({
     openaevAssetId: 'asset-a', port, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'], ...overrides,
   });
   const states = (rows: ReturnType<typeof build>) => rows.map((row) => `${row.misconfigurationKind}:${row.misconfigurationPort ?? ''}:${row.isExposed ? 'failed' : 'passed'}`);
 
-  it('writes a failed check on the asset, with its kind, its port, the check, the run and the scenario it came from', () => {
+  it('writes a failed check on the asset, with its kind, its port, the check and the run it came from', () => {
     expect(build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')])).toEqual([expect.objectContaining({
       supportingAssetId: 'sa-a',
       cveId: null,
@@ -306,7 +305,6 @@ describe('buildTlsPqcEvidenceRows', () => {
       evaluatedAt: new Date('2026-12-01T10:00:00Z'),
       sourceSimulationId: 'simulation-9',
       sourceInjectId: 'inject-9',
-      openaevScenarioId: 'scenario-1',
       connectorId: 'connector-1',
       sourceFindingId: 'asset-a:tls-pqc:no_tls13:443',
       externalReference: 'finding-7',

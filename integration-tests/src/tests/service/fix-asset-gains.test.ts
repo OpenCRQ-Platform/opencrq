@@ -52,7 +52,6 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
         checkName: 'tls-pqc',
         injectId: uuidv7(),
         simulationId: null,
-        openaevScenarioId: null,
         verdict,
         checkedAt: new Date(),
       })),

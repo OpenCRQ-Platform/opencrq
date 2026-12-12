@@ -10,7 +10,6 @@ export interface CheckRunInput {
   checkName: OpenaevCheckName,
   injectId: string,
   simulationId: string | null,
-  openaevScenarioId: string | null,
   verdict: CheckVerdict,
   checkedAt: Date,
   /** The defects it reported; a failed run reports at least the key exchange the layer counts. */
@@ -49,7 +48,6 @@ export const recordCheckRuns = async (
       sourceScenarioName: null,
       sourceSimulationId: run.simulationId,
       sourceInjectId: run.injectId,
-      openaevScenarioId: run.openaevScenarioId,
       connectorId: input.connectorId,
       sourceFindingId: `${run.openaevAssetId}:${run.checkName}:${kind}:${port}`,
       externalReference: null,

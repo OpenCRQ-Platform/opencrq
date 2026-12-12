@@ -807,8 +807,6 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   /** The run the verdict comes from, on a check's verdict: a check logs every run, not only a change. */
   sourceSimulationId: text('source_simulation_id'),
   sourceInjectId: text('source_inject_id'),
-  /** The OpenAEV scenario the run's simulation was launched from, null for a one-off test. */
-  openaevScenarioId: text('openaev_scenario_id'),
 }, (table) => [
   foreignKey({
     name: 'asset_evidence_verdicts_evidence_tenant_fk',
@@ -817,9 +815,9 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   }).onDelete('cascade'),
   index('asset_evidence_verdicts_evidence_recorded_idx')
     .on(table.assetEvidenceId, table.recordedAt.desc().nullsFirst()),
-  // A control point's runs are read by their simulation, and its simulations by their scenario.
+  // A vulnerability scan is told from a check's expectation by the inject, or the run, it came from.
   index('asset_evidence_verdicts_simulation_idx').on(table.tenantId, table.sourceSimulationId).where(sql`${table.sourceSimulationId} IS NOT NULL`),
-  index('asset_evidence_verdicts_scenario_idx').on(table.openaevScenarioId, table.sourceSimulationId).where(sql`${table.openaevScenarioId} IS NOT NULL`),
+  index('asset_evidence_verdicts_inject_idx').on(table.tenantId, table.sourceInjectId).where(sql`${table.sourceInjectId} IS NOT NULL`),
   // A check's latest run, by when its test was made.
   index('asset_evidence_verdicts_evidence_observed_idx').on(table.assetEvidenceId, table.observedAt.desc().nullsFirst(), table.recordedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);

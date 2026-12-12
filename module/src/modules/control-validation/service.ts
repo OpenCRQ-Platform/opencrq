@@ -494,10 +494,10 @@ const replayProvenPosture = async (
 };
 
 /**
- * The asset's checks under each control or layer a rule counts them against, whatever OpenAEV
- * scenario ran them, each kept only while a fresh run decides it: the checks `decidingChecks` reads
- * the asset's result from, none once they expired. A kind that is no check of its test is a defect,
- * read apart, even when a run reported it.
+ * The asset's checks under each control or layer a rule counts them against, as the control's
+ * Findings tab lists them, each kept only while it decides the asset: the findings `decidingChecks`
+ * reads the asset's result from, none once they expired. A kind that is no check of its test is a
+ * defect, read apart.
  */
 const readAssetChecks = async (
   repo: Repo,
@@ -505,13 +505,15 @@ const readAssetChecks = async (
   rules: ReadonlyArray<MisconfigurationRuleTarget>,
   since: Date | undefined,
 ): Promise<Array<AssetCheckResult>> => {
-  const targets = [...new Map(rules.map((rule) => [`${rule.check}:${rule.capabilityId}`, rule])).values()];
+  const targets = [...new Map(rules.map((rule) => [rule.capabilityId, rule])).values()];
   const perTarget = await Promise.all(targets.map(async (rule) => {
-    const runs = (await repo.findAssetCheckRuns(supportingAssetId, { capabilityExternalId: rule.capabilityExternalId, checkName: rule.check }))
-      .filter((run) => isTlsPqcCheckKind(run.kind));
-    const deciding = decidingChecks(runs, since ?? null);
+    const findings = (await repo.findAssetCountedFindings(supportingAssetId, rule.capabilityExternalId))
+      .filter((finding) => isTlsPqcCheckKind(finding.kind));
+    const deciding = decidingChecks(findings, since ?? null);
     const fresh = since === undefined || deciding.some((check) => check.observedAt.getTime() >= since.getTime());
-    return fresh ? deciding.map((check) => ({ capabilityId: rule.capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.isExposed, observedAt: check.observedAt })) : [];
+    return fresh
+      ? deciding.map((check) => ({ capabilityId: rule.capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }))
+      : [];
   }));
   return perTarget.flat();
 };

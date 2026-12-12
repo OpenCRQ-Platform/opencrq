@@ -335,6 +335,13 @@
       "when": 1797026214304,
       "tag": "0047_misconfiguration_rule_techniques",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797070276337,
+      "tag": "0048_retire_scenario_attachment",
+      "breakpoints": true
     }
   ],
   "version": "7",

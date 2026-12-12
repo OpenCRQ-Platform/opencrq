@@ -51,7 +51,6 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
         checkName: 'tls-pqc',
         injectId: test.injectId ?? uuidv7(),
         simulationId: test.simulationId ?? null,
-        openaevScenarioId: null,
         verdict,
         checkedAt,
       }],
