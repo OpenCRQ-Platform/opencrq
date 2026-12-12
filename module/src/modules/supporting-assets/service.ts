@@ -38,6 +38,7 @@ import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
+import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
@@ -1134,7 +1135,15 @@ const writeManualAssetTags = async (repo: SupportingAssetsRepo, eventOrigin: Eve
  * One observation to write: a connector's input, or an XTM One push (no connector, `connectorId`
  * null). `supersededSourceAssetId` is set on a Defender self-merge remapped onto its survivor.
  */
-type ObservationInput = Omit<ConnectorAssetInput, 'connectorId'> & { connectorId: string | null, supersededSourceAssetId?: string };
+type ObservationInput = Omit<ConnectorAssetInput, 'connectorId'> & {
+  connectorId: string | null,
+  supersededSourceAssetId?: string,
+  /** The connector records an XTM One push names as the same asset (opencrq #767): joined first. */
+  sameAs?: ReadonlyArray<{ source: string, sourceAssetId: string }>,
+};
+
+/** The key a connector observation is found under by a push's `sameAs`: the connector family and its own id. */
+const sameAsKey = (source: string, sourceAssetId: string) => `${source}::${sourceAssetId}`;
 
 /** What a push did with one asset: its own observation was on file, it joined an asset the tenant held, or it created one. */
 export type PushOutcome = 'updated' | 'matched' | 'created';
@@ -1212,6 +1221,12 @@ const writeAssetObservations = async (
   const machineAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'machine');
   const aiTargetAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'ai_target');
   const identityAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'identity');
+  const applicationAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'application');
+  const applicationUrlHosts = applicationAssets.flatMap((a) => {
+    const url = normalizeApplicationUrl(a.url);
+    return url === null ? [] : [url.split('/', 1)[0]?.replace(/:\d+$/, '') ?? url];
+  });
+  const sameAsSourceAssetIds = [...new Set(deduped.flatMap((a) => (a.sameAs ?? []).map((s) => s.sourceAssetId)))];
   const identityProps = (a: Pick<ConnectorAssetInput, 'properties'>) => (a.properties?.family === 'identity' ? a.properties : undefined);
   const identities = {
     sourceAssetIds: [...new Set(deduped.map((a) => a.sourceAssetId))],
@@ -1239,9 +1254,19 @@ const writeAssetObservations = async (
         normalizeSid(identityProps(a)?.onPremSid) ?? [],
       ].flat()))],
     },
+    application: applicationAssets.length === 0 ? undefined : {
+      names: [...new Set(applicationAssets.flatMap((a) => normalizeApplicationName(a.name) ?? []))],
+      urlHosts: [...new Set(applicationUrlHosts)],
+    },
+    sameAsSourceAssetIds,
   };
   const candidates = await atomicRepo.findCandidateAssetObservationsForIdentities(tenantId, identities);
   const existingAssetIdByKey = new Map(candidates.map((c) => [observationKey(c), c.supportingAssetId]));
+  // A connector's own observation, found by the record a push names in `sameAs`: the one join that
+  // needs no ladder, since XTM One read that very record from the same source (opencrq #767).
+  const connectorAssetIdBySameAsKey = new Map(candidates.flatMap((c) => (
+    c.origin === 'connector' && c.source !== null ? [[sameAsKey(c.source, c.sourceAssetId), c.supportingAssetId] as const] : []
+  )));
   // Only a source whose category belongs to the asset's current family is matched on. An asset
   // a person moved to another family keeps the old family's properties on file, so moving it
   // back restores them, but those must not pull the old family's observations onto it.
@@ -1310,7 +1335,10 @@ const writeAssetObservations = async (
     };
 
     const existingAssetId = existingAssetIdByKey.get(key);
-    const resolvedAssetId = existingAssetId ?? index.resolve(observation) ?? uuidv7();
+    const sameAsAssetId = (a.sameAs ?? [])
+      .map((s) => connectorAssetIdBySameAsKey.get(sameAsKey(s.source, s.sourceAssetId)))
+      .find((id) => id !== undefined);
+    const resolvedAssetId = existingAssetId ?? sameAsAssetId ?? index.resolve(observation) ?? uuidv7();
 
     if (!existingAssetId) {
       index.register(resolvedAssetId, observation);
@@ -2233,6 +2261,7 @@ export const supportingAssetsService = defineService(
       url: a.url ?? null,
       linkedPerson: a.ownerName ?? null,
       properties: pushedProperties(a),
+      sameAs: a.sameAs ?? [],
     }));
     return atomic(async ({ repo: atomicRepo }) => {
       const { sourceAssetIdToAssetId, outcomes } = await writeAssetObservations(atomicRepo, tenantId, deduped, new Map(), 'xtm_one');

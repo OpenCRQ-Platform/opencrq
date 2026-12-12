@@ -196,6 +196,14 @@ const PUSHED_ASSET_SCHEMA = z.object({
   url: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
   groups: z.array(ASSET_GROUP_REF_SCHEMA).optional(),
+  /**
+   * The connector records behind the XTM One asset (opencrq #767): the asset a connector observes
+   * under one of them is joined first, so a pushed asset OpenAEV already reports is never duplicated.
+   */
+  sameAs: z.array(z.object({
+    source: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/),
+    sourceAssetId: z.string().min(1).max(256),
+  })).max(32).optional(),
   properties: z.object({
     hostname: z.string().nullable().optional(),
     fqdn: z.string().nullable().optional(),

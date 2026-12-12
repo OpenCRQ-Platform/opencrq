@@ -32,7 +32,7 @@ describe('isFamilyMatchable', () => {
     expect(isFamilyMatchable('machine')).toBe(true);
     expect(isFamilyMatchable('ai_target')).toBe(true);
     expect(isFamilyMatchable('identity')).toBe(true);
-    expect(isFamilyMatchable('application')).toBe(false);
+    expect(isFamilyMatchable('application')).toBe(true);
     expect(isFamilyMatchable('security_platform')).toBe(false);
     expect(isFamilyMatchable('unclassified')).toBe(false);
   });

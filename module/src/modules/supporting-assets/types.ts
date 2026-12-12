@@ -246,6 +246,13 @@ export interface PushedAssetInput {
   ownerName?: string | null,
   tags?: Array<string>,
   groups?: Array<{ name: string, externalReference?: string | null }>,
+  /**
+   * The connector records behind the XTM One asset (opencrq #767): XTM One reads the same OpenAEV or
+   * Microsoft Graph assets the tenant's connectors read, so `source` is the connector family
+   * (`integration_settings.source`) and `sourceAssetId` that connector's own id. The asset holding a
+   * connector observation under one of them is joined before any matcher tier runs.
+   */
+  sameAs?: Array<{ source: string, sourceAssetId: string }>,
   properties?: {
     hostname?: string | null,
     fqdn?: string | null,

@@ -987,20 +987,35 @@ export const supportingAssetsRepository = defineRepository({
         directoryObjectIds: Array<string>,
         sids: Array<string>,
       },
+      /**
+       * The application tiers (opencrq #767): address-like names (FQDN, repository full name) and
+       * the hosts of the reported URLs, lower-cased. Each is compared to a candidate's name and to
+       * its URL's host; the matcher itself then compares the normalised values.
+       */
+      application?: {
+        names: Array<string>,
+        urlHosts: Array<string>,
+      },
+      /**
+       * The connectors' own ids of the records an XTM One push names in `sameAs` (opencrq #767): the
+       * asset holding a connector observation under one of them is a candidate whatever its family.
+       */
+      sameAsSourceAssetIds?: Array<string>,
     },
   ) => {
     // Either side of tier 0: a candidate's own device id, or the executor reference it was named
     // under, against every value the batch carries under either name.
     const referenceValues = [...new Set([...identities.sourceAssetIds, ...(identities.machine?.agentExternalReferences ?? [])])];
+    const ownKeyValues = [...new Set([...referenceValues, ...(identities.sameAsSourceAssetIds ?? [])])];
     const queries = [];
-    if (referenceValues.length > 0 || identities.externalReferences.length > 0) {
+    if (ownKeyValues.length > 0 || identities.externalReferences.length > 0) {
       queries.push(
         db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
           .from(views.supportingAssetSources)
           .where(and(
             eq(views.supportingAssetSources.tenantId, tenantId),
             or(
-              referenceValues.length > 0 ? inArray(views.supportingAssetSources.sourceAssetId, referenceValues) : undefined,
+              ownKeyValues.length > 0 ? inArray(views.supportingAssetSources.sourceAssetId, ownKeyValues) : undefined,
               identities.externalReferences.length > 0 ? inArray(views.supportingAssetSources.externalReference, identities.externalReferences) : undefined,
             ),
           )),
@@ -1051,6 +1066,23 @@ export const supportingAssetsRepository = defineRepository({
               // source knew, and the two never collide — a SID names one security principal.
               i.sids.length > 0 ? inArray(views.supportingAssetIdentityProperties.cloudSid, i.sids) : undefined,
               i.sids.length > 0 ? inArray(views.supportingAssetIdentityProperties.onPremSid, i.sids) : undefined,
+            ),
+          )),
+      );
+    }
+    if (identities.application && (identities.application.names.length > 0 || identities.application.urlHosts.length > 0)) {
+      const a = identities.application;
+      const nameValues = [...new Set([...a.names, ...a.urlHosts])];
+      queries.push(
+        db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
+          .from(views.supportingAssetSources)
+          .where(and(
+            eq(views.supportingAssetSources.tenantId, tenantId),
+            inArray(views.supportingAssetSources.reportedCategoryId, ['web_application', 'saas_application', 'source_code']),
+            or(
+              inArray(sql<string>`lower(rtrim(trim(${views.supportingAssetSources.reportedName}), '.'))`, nameValues),
+              // The host of the stored URL, scheme and port dropped, against the same list.
+              inArray(sql<string>`substring(lower(trim(${views.supportingAssetSources.reportedUrl})) from '^[a-z][a-z0-9+.-]*://([^/:?#]+)')`, nameValues),
             ),
           )),
       );

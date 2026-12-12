@@ -1,6 +1,7 @@
 import type { AssetObservation } from '../types';
 import type { IdentityFamily } from '../identity-families';
 import { buildAiTargetIdentityIndex } from './ai-target';
+import { buildApplicationIdentityIndex } from './application';
 import { buildIdentityIdentityIndex } from './identity';
 import { buildMachineIdentityIndex } from './machine';
 
@@ -18,19 +19,18 @@ export interface FamilyIdentityIndex {
 export type FamilyMatcherFactory = () => FamilyIdentityIndex;
 
 /**
- * Which family has a matcher at all. A family absent here (`application`, `unclassified`) never
- * fuses two observations, however much they agree — it is an entry waiting for a connector, not a
- * ladder with zero rungs.
+ * Which family has a matcher at all. A family absent here (`security_platform`, `unclassified`)
+ * never fuses two observations, however much they agree — it is an entry waiting for a connector,
+ * not a ladder with zero rungs.
  *
- * `application` is the next one to revisit, once a second connector reports web applications: its
- * natural key is the URL, and a single reporter needs no matcher to find its own rows again. It
- * needs that second reporter for another reason too — OpenAEV serves `asset_url` only on the
- * endpoint branch of its asset mapper, so an application it stores as a generic asset reaches us
- * with no URL to match on.
+ * `application` got its matcher once XTM One became its second reporter (opencrq #767): its URL,
+ * then an address-like name, because OpenAEV serves `asset_url` only on the endpoint branch of its
+ * asset mapper, so an application it stores as a generic asset reaches us named by its FQDN alone.
  */
 export const MATCHER_BY_FAMILY: Partial<Record<IdentityFamily, FamilyMatcherFactory>> = {
   machine: buildMachineIdentityIndex,
   ai_target: buildAiTargetIdentityIndex,
+  application: buildApplicationIdentityIndex,
   identity: buildIdentityIdentityIndex,
 };
 
