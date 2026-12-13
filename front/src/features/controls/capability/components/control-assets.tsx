@@ -26,14 +26,14 @@ import { CompleteControlAssetDrawer } from './complete-control-asset-drawer';
 
 const TABLE_ID = 'control-assets';
 
-const VERDICT_SEVERITY: Record<ControlAssetVerdict, ChipSeverity> = {
+export const VERDICT_SEVERITY: Record<ControlAssetVerdict, ChipSeverity> = {
   failed: 'high',
   expired: 'medium',
   untested: 'neutral',
   passed: 'low',
 };
 
-const verdictLabel = (verdict: ControlAssetVerdict): string => {
+export const verdictLabel = (verdict: ControlAssetVerdict): string => {
   switch (verdict) {
     case 'failed': return t({ message: 'Failed', context: 'control asset result' });
     case 'expired': return t({ message: 'Expired', context: 'control asset result' });

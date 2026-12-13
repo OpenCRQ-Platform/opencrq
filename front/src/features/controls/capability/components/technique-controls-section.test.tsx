@@ -257,9 +257,9 @@ describe('TechniqueControlsSection', () => {
     expect(within(dialog).getByText('EDR · T1055 Process Injection · Prevention')).toBeTruthy();
     expect(within(dialog).getByText('Lowered by the tests')).toBeTruthy();
     expect(within(dialog).getByText('What was declared · 50%')).toBeTruthy();
-    expect(within(dialog).getByText('What was tested · OpenAEV')).toBeTruthy();
+    expect(within(dialog).getByText('What was tested')).toBeTruthy();
     expect(within(dialog).getByText(
-      'The declaration, 50%, drops because OpenAEV saw EDR fail 9 of the 10 tests, run on hosts that make up 50% of the estate.',
+      'The declaration, 50%, drops because EDR failed 9 of the 10 tests, run on hosts that make up 50% of the estate.',
     )).toBeTruthy();
     expect(within(dialog).getByText('Stops the technique 72 times out of 100 where the control is in place.')).toBeTruthy();
     expect(within(dialog).getByText(/^The chance this control stops the technique/)).toBeTruthy();
@@ -316,7 +316,7 @@ describe('TechniqueControlsSection', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Confirmed by the tests')).toBeTruthy();
     expect(within(dialog).getByText(
-      'OpenAEV saw EDR detect the technique in all 10 tests, at least as well as the declaration: the efficacy stays at 50%.',
+      'EDR detected the technique in all 10 tests, at least as well as the declaration: the efficacy stays at 50%.',
     )).toBeTruthy();
     expect(within(dialog).getByText('10/10 tests detected')).toBeTruthy();
     expect(within(dialog).queryByText(/held/)).toBeNull();
@@ -372,8 +372,8 @@ describe('TechniqueControlsSection', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getAllByText('Not tested')).toHaveLength(1);
-    expect(within(dialog).getByText('OpenAEV has not tested EDR on this technique, so the efficacy is the declaration, 50%.')).toBeTruthy();
-    expect(within(dialog).queryByText('What was tested · OpenAEV')).toBeNull();
+    expect(within(dialog).getByText('EDR has not been tested on this technique, so the efficacy is the declaration, 50%.')).toBeTruthy();
+    expect(within(dialog).queryByText('What was tested')).toBeNull();
   });
 
   describe('a sub-technique', () => {
@@ -430,7 +430,7 @@ describe('TechniqueControlsSection', () => {
       expect(within(row).getByText('Declared 50%')).toBeTruthy();
       const dialog = openDialog();
       expect(within(dialog).getByText('Confirmed by the tests')).toBeTruthy();
-      expect(within(dialog).getByText('OpenAEV saw EDR hold in 1 of the 2 tests, on hosts making up 10% of the estate: the efficacy stays at 50%.')).toBeTruthy();
+      expect(within(dialog).getByText('EDR held in 1 of the 2 tests, on hosts making up 10% of the estate: the efficacy stays at 50%.')).toBeTruthy();
       expect(within(dialog).queryByText(/at least as well/)).toBeNull();
       expect(within(dialog).queryByText('Lowered by the tests')).toBeNull();
       expect(dialog.textContent).toContain('= 50% − 50% = 0%');
@@ -554,7 +554,7 @@ describe('TechniqueControlsSection', () => {
 
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByText('XDR does not cover this technique, so the engine does not count these tests.')).toBeTruthy();
-      expect(within(dialog).getByText('What was tested · OpenAEV')).toBeTruthy();
+      expect(within(dialog).getByText('What was tested')).toBeTruthy();
       expect(within(dialog).queryByText('The calculation')).toBeNull();
       expect(within(dialog).getByRole('button', { name: 'See the tests in XDR › Validation' })).toBeTruthy();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Declare on XDR' }));

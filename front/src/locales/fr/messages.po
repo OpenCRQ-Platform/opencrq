@@ -92,10 +92,6 @@ msgstr "(cela vous concerne)"
 msgid "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 
-#. placeholder {0}: tests.inScope
-msgid "{0, plural, one {{tested} asset tested of #} other {{tested} assets tested of {inScope}}}"
-msgstr "{0, plural, one {{tested} actif testé sur #} other {{tested} actifs testés sur {inScope}}}"
-
 #. placeholder {0}: merged.assetCount
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 msgstr "{0, plural, one {# actif · fusionné le {mergedOn}} other {# actifs · fusionné le {mergedOn}}}"
@@ -133,10 +129,6 @@ msgstr "{0, plural, one {# événement} other {# événements}}"
 #. placeholder {0}: highlights.exposed.length
 msgid "{0, plural, one {# exposed} other {# exposed}}"
 msgstr "{0, plural, one {# exposé} other {# exposés}}"
-
-#. placeholder {0}: tests.failed
-msgid "{0, plural, one {# failed} other {# failed}}"
-msgstr "{0, plural, one {# échoué} other {# échoués}}"
 
 #. placeholder {0}: manualFields.length
 msgid "{0, plural, one {# field edited by hand — {fieldsList} — goes back to what the sources report, and the next sync is free to update it again. This cannot be undone.} other {# fields edited by hand — {fieldsList} — go back to what the sources report, and the next sync is free to update it again. This cannot be undone.}}"
@@ -182,10 +174,6 @@ msgstr "{0, plural, one {# autre référence} other {# autres références}}"
 #. placeholder {0}: node.foldedCount
 msgid "{0, plural, one {# other scenario} other {# other scenarios}}"
 msgstr "{0, plural, one {# autre scénario} other {# autres scénarios}}"
-
-#. placeholder {0}: tests.passed
-msgid "{0, plural, one {# passed} other {# passed}}"
-msgstr "{0, plural, one {# réussi} other {# réussis}}"
 
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# pending change} other {# pending changes}}"
@@ -513,11 +501,29 @@ msgstr "{connector} le recréera à la prochaine synchronisation s'il le signale
 msgid "{control} · {techniqueExternalId} {techniqueName} · {functionName}"
 msgstr "{control} · {techniqueExternalId} {techniqueName} · {functionName}"
 
+msgid "{control} detected the technique in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}."
+msgstr "Le contrôle {control} a détecté la technique dans {heldTests} des {tests} tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}."
+
+msgid "{control} detected the technique in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
+msgstr "Le contrôle {control} a détecté la technique dans {heldTests} des {tests} tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}."
+
 msgid "{control} does not cover this technique, so the engine does not count these tests."
 msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur ne compte pas ces tests."
 
 msgid "{control} does not cover this technique, so the engine reads no declaration of it here."
 msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur n'en lit ici aucune déclaration."
+
+msgid "{control} has not been tested on this technique, so the efficacy is the declaration, {declared}."
+msgstr "Le contrôle {control} n'a pas été testé sur cette technique : l'efficacité est le déclaré, {declared}."
+
+msgid "{control} held in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}."
+msgstr "Le contrôle {control} a tenu dans {heldTests} des {tests} tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}."
+
+msgid "{control} held in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
+msgstr "Le contrôle {control} a tenu dans {heldTests} des {tests} tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}."
+
+msgid "{control} is tested on this technique, which it does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
+msgstr "{control} est testé sur cette technique, qu'il ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
 
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# filtre actif} other {# filtres actifs}}"
@@ -771,6 +777,9 @@ msgstr "{declared} sur {total} types d'actif déclarés"
 msgid "{declared}% of an asset"
 msgstr "{declared} % d'un actif"
 
+msgid "{declaredAt} by {declaredBy}"
+msgstr "{declaredAt} par {declaredBy}"
+
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# actif supprimé depuis n'est plus listé.} other {# actifs supprimés depuis ne sont plus listés.}}"
 
@@ -928,6 +937,9 @@ msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 
+msgid "{heldTests} of {tests}"
+msgstr "{heldTests} sur {tests}"
+
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 
@@ -948,6 +960,9 @@ msgstr "{holder}, mène à {other} sur un chemin d'attaque, qui lui donne {band}
 
 msgid "{holder}, leads to {other} on an attack path."
 msgstr "{holder}, mène à {other} sur un chemin d'attaque."
+
+msgid "{hostsTested} of {scopeHosts}"
+msgstr "{hostsTested} sur {scopeHosts}"
 
 msgid "{hours}h {remainingMinutes}m"
 msgstr "{hours}h {remainingMinutes}m"
@@ -1463,6 +1478,9 @@ msgstr "{sharedTtpCount} TTP"
 msgid "{shown, plural, one {The first # is shown.} other {The first # are shown.}}"
 msgstr "{shown, plural, one {Le premier est affiché.} other {Les # premiers sont affichés.}}"
 
+msgid "{shown}/{total}"
+msgstr "{shown}/{total}"
+
 msgid "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
 msgstr "{shownCount} actifs sur {reachedCount} affichés, la profondeur coupe le reste."
 
@@ -1546,14 +1564,23 @@ msgstr "{technique} sur les actifs de type {family} n'est plus contestée par au
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} sur les actifs de type {family} est désormais contestée par un contrôle du parc"
 
-msgid "{testedCount} of {inScopeCount}"
-msgstr "{testedCount} sur {inScopeCount}"
-
 msgid "{testedCount} tested of {totalCount}"
 msgstr "{testedCount} testés sur {totalCount}"
 
 msgid "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
 msgstr "{tests, plural, one {{bounded} ({heldTests} / # test)} other {{bounded} ({heldTests} / # tests)}}"
+
+msgid "{tests, plural, one {{control} detected the technique in its only test, at least as well as the declaration: the efficacy stays at {declared}.} other {{control} detected the technique in all # tests, at least as well as the declaration: the efficacy stays at {declared}.}}"
+msgstr "{tests, plural, one {Le contrôle {control} a détecté la technique dans son seul test, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.} other {Le contrôle {control} a détecté la technique dans les # tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.}}"
+
+msgid "{tests, plural, one {{control} failed its only test, on hosts making up {share} of the estate: the efficacy stays at {declared}.} other {{control} failed all # tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.}}"
+msgstr "{tests, plural, one {Le contrôle {control} a échoué à son seul test, mené sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.} other {Le contrôle {control} a échoué aux # tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.}}"
+
+msgid "{tests, plural, one {{control} held in its only test, at least as well as the declaration: the efficacy stays at {declared}.} other {{control} held in all # tests, at least as well as the declaration: the efficacy stays at {declared}.}}"
+msgstr "{tests, plural, one {Le contrôle {control} a tenu dans son seul test, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.} other {Le contrôle {control} a tenu dans les # tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.}}"
+
+msgid "{tests, plural, one {{control} missed the technique in its only test, on hosts making up {share} of the estate: the efficacy stays at {declared}.} other {{control} missed the technique in all # tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.}}"
+msgstr "{tests, plural, one {Le contrôle {control} a manqué la technique dans son seul test, mené sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.} other {Le contrôle {control} a manqué la technique dans les # tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.}}"
 
 msgid "{tests, plural, one {{heldTests} of # test held} other {{heldTests} of # tests held}}"
 msgstr "{heldTests, plural, one {# test sur {tests} a tenu} other {# tests sur {tests} ont tenu}}"
@@ -1564,23 +1591,11 @@ msgstr "{tests, plural, one {{heldTests}/# test détecté} other {{heldTests}/# 
 msgid "{tests, plural, one {{heldTests}/# test succeeded} other {{heldTests}/# tests succeeded}}"
 msgstr "{tests, plural, one {{heldTests}/# test réussi} other {{heldTests}/# tests réussis}}"
 
-msgid "{tests, plural, one {OpenAEV saw {control} detect the technique in its only test, at least as well as the declaration: the efficacy stays at {declared}.} other {OpenAEV saw {control} detect the technique in all # tests, at least as well as the declaration: the efficacy stays at {declared}.}}"
-msgstr "{tests, plural, one {OpenAEV a vu le contrôle {control} détecter la technique dans son seul test, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.} other {OpenAEV a vu le contrôle {control} détecter la technique dans les # tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.}}"
+msgid "{tests, plural, one {The declaration, {declared}, drops because {control} failed its only test, run on hosts that make up {share} of the estate.} other {The declaration, {declared}, drops because {control} failed all # tests, run on hosts that make up {share} of the estate.}}"
+msgstr "{tests, plural, one {Le déclaré, {declared}, baisse parce que le contrôle {control} a échoué à son seul test, mené sur des hôtes qui représentent {share} du parc.} other {Le déclaré, {declared}, baisse parce que le contrôle {control} a échoué aux # tests, menés sur des hôtes qui représentent {share} du parc.}}"
 
-msgid "{tests, plural, one {OpenAEV saw {control} fail its only test, on hosts making up {share} of the estate: the efficacy stays at {declared}.} other {OpenAEV saw {control} fail all # tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.}}"
-msgstr "{tests, plural, one {OpenAEV a vu le contrôle {control} échouer à son seul test, mené sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.} other {OpenAEV a vu le contrôle {control} échouer aux # tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.}}"
-
-msgid "{tests, plural, one {OpenAEV saw {control} hold in its only test, at least as well as the declaration: the efficacy stays at {declared}.} other {OpenAEV saw {control} hold in all # tests, at least as well as the declaration: the efficacy stays at {declared}.}}"
-msgstr "{tests, plural, one {OpenAEV a vu le contrôle {control} tenir dans son seul test, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.} other {OpenAEV a vu le contrôle {control} tenir dans les # tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}.}}"
-
-msgid "{tests, plural, one {OpenAEV saw {control} miss the technique in its only test, on hosts making up {share} of the estate: the efficacy stays at {declared}.} other {OpenAEV saw {control} miss the technique in all # tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.}}"
-msgstr "{tests, plural, one {OpenAEV a vu le contrôle {control} manquer la technique dans son seul test, mené sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.} other {OpenAEV a vu le contrôle {control} manquer la technique dans les # tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}.}}"
-
-msgid "{tests, plural, one {The declaration, {declared}, drops because OpenAEV saw {control} fail its only test, run on hosts that make up {share} of the estate.} other {The declaration, {declared}, drops because OpenAEV saw {control} fail all # tests, run on hosts that make up {share} of the estate.}}"
-msgstr "{tests, plural, one {Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} échouer à son seul test, mené sur des hôtes qui représentent {share} du parc.} other {Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} échouer aux # tests, menés sur des hôtes qui représentent {share} du parc.}}"
-
-msgid "{tests, plural, one {The declaration, {declared}, drops because OpenAEV saw {control} miss the technique in its only test, run on hosts that make up {share} of the estate.} other {The declaration, {declared}, drops because OpenAEV saw {control} miss the technique in all # tests, run on hosts that make up {share} of the estate.}}"
-msgstr "{tests, plural, one {Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} manquer la technique dans son seul test, mené sur des hôtes qui représentent {share} du parc.} other {Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} manquer la technique dans les # tests, menés sur des hôtes qui représentent {share} du parc.}}"
+msgid "{tests, plural, one {The declaration, {declared}, drops because {control} missed the technique in its only test, run on hosts that make up {share} of the estate.} other {The declaration, {declared}, drops because {control} missed the technique in all # tests, run on hosts that make up {share} of the estate.}}"
+msgstr "{tests, plural, one {Le déclaré, {declared}, baisse parce que le contrôle {control} a manqué la technique dans son seul test, mené sur des hôtes qui représentent {share} du parc.} other {Le déclaré, {declared}, baisse parce que le contrôle {control} a manqué la technique dans les # tests, menés sur des hôtes qui représentent {share} du parc.}}"
 
 #. js-lingui-explicit-id
 msgid "{text}, name deduced from the asset's properties"
@@ -2114,11 +2129,11 @@ msgstr "Une nouvelle version est disponible. Cet onglet utilise encore la versio
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "Un acteur non hostile dont l'intention bienveillante ou inoffensive cause un préjudice par inadvertance."
 
+msgid "A pass counts for the {reach}% of an asset the check reaches (its TLS services, not its SSH or IKE flows), the rest at the declared coverage. A failed asset counts as not protected, an untested or expired one at the declared coverage."
+msgstr "Un succès compte pour les {reach} % de l'actif que la vérification atteint (ses services TLS, pas ses flux SSH ou IKE), le reste à la couverture déclarée. Un actif en échec compte comme non protégé, un actif non testé ou expiré à la couverture déclarée."
+
 msgid "A passed asset counts as protected on the {reach}% its test reaches, a failed one as not protected. The declared strength and coverage count for the rest of a passed asset, and for the assets no test reached or whose result is older than the validity of a test result."
 msgstr "Un actif réussi compte comme protégé sur les {reach} % que son test atteint, un actif en échec comme non protégé. La force et la couverture déclarées comptent pour le reste d’un actif réussi, et pour les actifs qu’aucun test n’a atteints ou dont le résultat est plus ancien que la validité d’un résultat de test."
-
-msgid "A passing test counts for the {reach}% of an asset its check reaches, the rest of the asset at the declared coverage: the check sees the asset's TLS services, not its SSH or IKE flows. A failing asset counts as not protected, and an asset no test reached, or whose result is older than the validity of a test result, at the declared coverage."
-msgstr "Un test réussi compte pour les {reach} % de l’actif que son contrôle atteint, le reste de l’actif à la couverture déclarée : le contrôle voit les services TLS de l’actif, pas ses flux SSH ou IKE. Un actif en échec compte comme non protégé, et un actif qu’aucun test n’a atteint, ou dont le résultat est plus ancien que la validité d’un résultat de test, à la couverture déclarée."
 
 msgid "A passion to express a set of ideas, beliefs and values that may shape and drive harmful and illegal acts."
 msgstr "Une volonté d'exprimer un ensemble d'idées, de croyances et de valeurs pouvant façonner et motiver des actes nuisibles et illégaux."
@@ -3894,6 +3909,10 @@ msgstr "millésime {vintage} du catalogue"
 msgid "Catalog: <0>{catalogLikely}</0> per year, range <1>{range}</1>"
 msgstr "Catalogue : <0>{catalogLikely}</0> par an, fourchette <1>{range}</1>"
 
+msgctxt "technique origin"
+msgid "Catalogue"
+msgstr "Catalogue"
+
 msgid "catalogue gap"
 msgstr "absence au catalogue"
 
@@ -4623,8 +4642,8 @@ msgstr "Pays : aucune correspondance (scénario : {organizationCountry})"
 msgid "Counts against"
 msgstr "Compte contre"
 
-msgid "Counts against harvest now, decrypt later only: the {layerExternalId} layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
-msgstr "Ne compte que face à harvest now, decrypt later : la couche {layerExternalId} garde les données prises illisibles au-delà du jour où un ordinateur quantique peut les déchiffrer. Un lien du catalogue d'une couche ne peut pas être délié."
+msgid "Counts against harvest now, decrypt later only: the layer keeps the data taken unreadable beyond the day a quantum computer can decrypt. A catalogue link of a layer cannot be unlinked."
+msgstr "Ne compte que contre « collecter maintenant, déchiffrer plus tard » : la couche garde les données volées illisibles au-delà du jour où un ordinateur quantique pourra les déchiffrer. Un lien de catalogue d'une couche ne peut pas être délié."
 
 msgid "Counts as"
 msgstr "Comptée comme"
@@ -4898,6 +4917,9 @@ msgstr "courant"
 msgid "Current"
 msgstr "Actuel"
 
+msgid "Current level"
+msgstr "Niveau actuel"
+
 msgid "Current run"
 msgstr "Exécution en cours"
 
@@ -5066,6 +5088,10 @@ msgctxt "engine efficacy"
 msgid "Declared"
 msgstr "Déclarée"
 
+msgctxt "layer level"
+msgid "Declared"
+msgstr "Déclaré"
+
 #. js-lingui-explicit-id
 msgid "Declared {declared}"
 msgstr "déclaré {declared}"
@@ -5094,9 +5120,6 @@ msgstr "Déclaré sans couverture"
 msgid "Declared by {author}"
 msgstr "Déclaré par {author}"
 
-msgid "Declared by {declaredBy}"
-msgstr "Déclaré par {declaredBy}"
-
 msgid "Declared by a deleted user"
 msgstr "Déclaré par un utilisateur supprimé"
 
@@ -5120,12 +5143,6 @@ msgstr "Intention déclarée"
 
 msgid "declared Low"
 msgstr "déclaré Faible"
-
-msgid "Declared on {declaredAt}"
-msgstr "Déclaré le {declaredAt}"
-
-msgid "Declared on {declaredAt} by {declaredBy}"
-msgstr "Déclaré le {declaredAt} par {declaredBy}"
 
 msgid "Declared posture"
 msgstr "Posture déclarée"
@@ -6246,6 +6263,10 @@ msgctxt "control result"
 msgid "Failed"
 msgstr "Échoué"
 
+msgctxt "layer assets"
+msgid "Failed"
+msgstr "En échec"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Échoué"
@@ -7011,6 +7032,9 @@ msgstr "Hôte qui exécute des machines virtuelles"
 
 msgid "Hostname"
 msgstr "Nom d'hôte"
+
+msgid "Hosts tested"
+msgstr "Hôtes testés"
 
 msgid "hours"
 msgstr "heures"
@@ -8363,6 +8387,9 @@ msgstr "Mesure sur ce scénario"
 msgid "Measured"
 msgstr "Mesuré"
 
+msgid "Measured by findings"
+msgstr "Mesuré par les findings"
+
 msgid "Measured coverage"
 msgstr "Couverture mesurée"
 
@@ -8874,6 +8901,9 @@ msgstr "Aucun finding applicable à regrouper."
 msgid "No assessment yet."
 msgstr "Aucune évaluation pour l'instant."
 
+msgid "No asset carries a finding that measures this layer."
+msgstr "Aucun actif ne porte de finding qui mesure cette couche."
+
 msgid "No asset carries an applicable finding of this vulnerability in this scope."
 msgstr "Aucun actif ne porte de finding applicable de cette vulnérabilité dans ce périmètre."
 
@@ -9150,6 +9180,9 @@ msgstr "Aucun finding ne correspond à ces filtres."
 msgid "No finding matches this search."
 msgstr "Aucun finding ne correspond à cette recherche."
 
+msgid "No finding measures this layer: its declared level and coverage count for every asset."
+msgstr "Aucun finding ne mesure cette couche : son niveau et sa couverture déclarés valent pour chaque actif."
+
 msgid "No finding of this vulnerability in this state opens this technique."
 msgstr "Aucun finding de cette vulnérabilité dans cet état n'ouvre cette technique."
 
@@ -9293,9 +9326,6 @@ msgstr "Aucune nouvelle notification"
 
 msgid "No one found"
 msgstr "Aucune personne trouvée"
-
-msgid "No OpenAEV check measures this layer: its declared level and coverage count for every asset."
-msgstr "Aucun contrôle OpenAEV ne mesure cette couche : son niveau et sa couverture déclarés valent pour chaque actif."
 
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "Aucun test OpenAEV n’a encore atteint l’un de vos actifs."
@@ -9919,6 +9949,10 @@ msgstr "Non testable par OpenAEV"
 msgid "Not tested"
 msgstr "Non testé"
 
+msgctxt "control asset result filter"
+msgid "Not tested"
+msgstr "Non testé"
+
 msgid "Not tested yet"
 msgstr "Pas encore testée"
 
@@ -10141,6 +10175,9 @@ msgstr "Uniquement"
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Seuls les actifs synchronisés depuis OpenAEV peuvent être des endpoints : son contrôle TLS post-quantique les teste."
 
+msgid "Only the layer's tactics"
+msgstr "Seulement les tactiques de la couche"
+
 msgid "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et les pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
 
@@ -10226,6 +10263,9 @@ msgstr "Ouvrir les scénarios de risque"
 msgid "Open technique findings grouped by technique, ranked by how many land on each. A technique finding is one OpenAEV detection or prevention result on one asset, counted while its latest state is applicable: the attack was not detected or not prevented, or a person marked it applicable. The chip is the ATT&CK id and the row opens that technique, where the same estate can be read against the actors that use it. The exposure Sankey shows the same counts on its technique column, so the two screens agree by construction."
 msgstr "Les findings de technique ouverts regroupés par technique, classés selon le nombre qui aboutit sur chacune. Un finding de technique est un résultat de détection ou de prévention OpenAEV sur un actif, compté tant que son dernier état est applicable : l'attaque n'a pas été détectée ou pas été bloquée, ou une personne l'a marqué applicable. La puce est l'identifiant ATT&CK et la ligne ouvre cette technique, où le même parc peut être lu en regard des acteurs qui l'utilisent. Le Sankey d'exposition affiche les mêmes décomptes sur sa colonne des techniques : les deux écrans concordent donc par construction."
 
+msgid "Open the {layerExternalId} layer"
+msgstr "Ouvrir la couche {layerExternalId}"
+
 msgid "Open the asset"
 msgstr "Ouvrir la fiche"
 
@@ -10238,11 +10278,17 @@ msgstr "Ouvrir le contrôle"
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
 
+msgid "Open the failing findings of {layerExternalId}"
+msgstr "Ouvrir les findings en échec de {layerExternalId}"
+
 msgid "Open the layer's findings"
 msgstr "Ouvrir les findings de la couche"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Ouvrir le scénario OpenAEV de {threatName}"
+
+msgid "Open the passed findings of {layerExternalId}"
+msgstr "Ouvrir les findings réussis de {layerExternalId}"
 
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"
@@ -10266,20 +10312,11 @@ msgstr "Ouverte, non testée"
 msgid "OpenAEV"
 msgstr "OpenAEV"
 
-msgid "OpenAEV {rate}"
-msgstr "OpenAEV {rate}"
-
 msgid "OpenAEV assets found"
 msgstr "Actifs OpenAEV trouvés"
 
-msgid "OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}."
-msgstr "OpenAEV n'a pas testé le contrôle {control} sur cette technique : l'efficacité est le déclaré, {declared}."
-
 msgid "OpenAEV injector weakness (openaev-weakness)"
 msgstr "Faiblesse d'un injecteur OpenAEV (openaev-weakness)"
-
-msgid "OpenAEV measurement"
-msgstr "Mesure OpenAEV"
 
 msgid "OpenAEV posture"
 msgstr "Posture OpenAEV"
@@ -10299,21 +10336,6 @@ msgstr "Résultat OpenAEV"
 
 msgid "OpenAEV results"
 msgstr "Résultats OpenAEV"
-
-msgid "OpenAEV saw {control} detect the technique in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}."
-msgstr "OpenAEV a vu le contrôle {control} détecter la technique dans {heldTests} des {tests} tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}."
-
-msgid "OpenAEV saw {control} detect the technique in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
-msgstr "OpenAEV a vu le contrôle {control} détecter la technique dans {heldTests} des {tests} tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}."
-
-msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}."
-msgstr "OpenAEV a vu le contrôle {control} tenir dans {heldTests} des {tests} tests, au moins aussi bien que le déclaré : l'efficacité reste à {declared}."
-
-msgid "OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}."
-msgstr "OpenAEV a vu le contrôle {control} tenir dans {heldTests} des {tests} tests, menés sur des hôtes qui représentent {share} du parc : l'efficacité reste à {declared}."
-
-msgid "OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
-msgstr "OpenAEV teste {control} sur cette technique, que {control} ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
 
 msgid "OpenAEV tests exercise this control although it is declared not deployed: they are not taken into account."
 msgstr "Des tests OpenAEV portent sur ce contrôle déclaré non déployé : ils ne sont pas pris en compte."
@@ -10743,6 +10765,10 @@ msgctxt "finding state"
 msgid "Passed"
 msgstr "Réussi"
 
+msgctxt "layer assets"
+msgid "Passed"
+msgstr "Réussi"
+
 msgctxt "misconfiguration asset state"
 msgid "Passed"
 msgstr "Réussi"
@@ -10973,9 +10999,6 @@ msgstr "Ordinateur portable utilisé par une personne"
 
 msgid "possibly true (40)"
 msgstr "peut-être vrai (40)"
-
-msgid "Post-quantum · {layerExternalId}"
-msgstr "Post-quantique · {layerExternalId}"
 
 msgid "Post-quantum TLS check"
 msgstr "Contrôle TLS post-quantique"
@@ -13433,6 +13456,12 @@ msgstr "Indiqué par l'éditeur, sans nommer de composant listé par cette CVE"
 msgid "Status"
 msgstr "Statut"
 
+msgid "Stays unreadable"
+msgstr "Reste illisible"
+
+msgid "Stays unreadable: {duration}"
+msgstr "Reste illisible : {duration}"
+
 msgid "Step"
 msgstr "Pas"
 
@@ -13947,8 +13976,12 @@ msgstr "Test"
 msgid "Test in OpenAEV, link unavailable"
 msgstr "Test dans OpenAEV, lien indisponible"
 
+msgid "Test result"
+msgstr "Résultat des tests"
+
+msgctxt "technique origin"
 msgid "Tested"
-msgstr "Testés"
+msgstr "Testée"
 
 msgid "Tested assets"
 msgstr "Actifs testés"
@@ -13989,6 +14022,19 @@ msgstr "Testé, non couvert"
 
 msgid "Tested, not declared"
 msgstr "Testée, non déclarée"
+
+msgctxt "test result"
+msgid "Tests"
+msgstr "Tests"
+
+msgid "Tests {rate}"
+msgstr "Tests {rate}"
+
+msgid "Tests detected"
+msgstr "Tests détectés"
+
+msgid "Tests prevented"
+msgstr "Tests bloqués"
 
 msgid "Text"
 msgstr "Texte"
@@ -14055,6 +14101,9 @@ msgstr "Les actifs du périmètre par catégorie, la plus grande d'abord, chaque
 
 msgid "The assets of this control could not be read. Reload the page to try again."
 msgstr "Les actifs de ce contrôle n'ont pas pu être lus. Rechargez la page pour réessayer."
+
+msgid "The assets of this layer could not be read. Reload the page to try again."
+msgstr "Les actifs de cette couche n'ont pas pu être lus. Rechargez la page pour réessayer."
 
 msgid "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 msgstr "Les actifs que la liste des actifs affiche sur le même périmètre, sous la catégorie et la sous-catégorie qu'elle leur donne. Les actifs encore à classer sont comptés à part."
@@ -14198,11 +14247,11 @@ msgstr "Les données de ce scénario restent sensibles {current} ans, la plus lo
 msgid "The data of this scenario stays sensitive forever, since one of its primary assets sets no lifetime."
 msgstr "Les données de ce scénario restent sensibles pour toujours, car l'un de ses actifs primaires ne fixe aucune durée de vie."
 
-msgid "The declaration, {declared}, drops because OpenAEV saw {control} fail {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
-msgstr "Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} échouer à {failed} des {tests} tests, menés sur des hôtes qui représentent {share} du parc."
+msgid "The declaration, {declared}, drops because {control} failed {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
+msgstr "Le déclaré, {declared}, baisse parce que le contrôle {control} a échoué à {failed} des {tests} tests, menés sur des hôtes qui représentent {share} du parc."
 
-msgid "The declaration, {declared}, drops because OpenAEV saw {control} miss the technique in {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
-msgstr "Le déclaré, {declared}, baisse parce qu'OpenAEV a vu le contrôle {control} manquer la technique dans {failed} des {tests} tests, menés sur des hôtes qui représentent {share} du parc."
+msgid "The declaration, {declared}, drops because {control} missed the technique in {failed} of the {tests} tests, run on hosts that make up {share} of the estate."
+msgstr "Le déclaré, {declared}, baisse parce que le contrôle {control} a manqué la technique dans {failed} des {tests} tests, menés sur des hôtes qui représentent {share} du parc."
 
 msgid "The declared coverage"
 msgstr "La couverture déclarée"
@@ -14273,6 +14322,9 @@ msgstr "Exposition à laquelle équivaut un actif qui n'en déclare aucune : sur
 msgid "The extra weight the assets behind the scenario's primary assets carried when an attack reached for what the scenario destroys."
 msgstr "Le poids supplémentaire porté par les actifs supports des actifs primaires du scénario lorsqu'une attaque atteint ce que le scénario détruit."
 
+msgid "The failing findings of {name} on {layerExternalId}"
+msgstr "Les findings en échec de {name} sur {layerExternalId}"
+
 msgid "The figure above is a corner reading, not a calibrated point, along each of these axes."
 msgstr "Le chiffre ci-dessus est une lecture en bord de domaine, pas un point calibré, sur chacun de ces axes."
 
@@ -14293,9 +14345,6 @@ msgstr "La licence Filigran installée sur cette instance ne la couvre pas"
 
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "Le décompte de findings sur une technique est une corroboration, pas une entrée : le moteur modélise quelle part du parc une technique touche et dans quelle mesure les contrôles y résistent, jamais si un actif est réellement vulnérable. Un finding ne fait donc jamais bouger ces chiffres."
-
-msgid "The findings a measurement rule counts against this layer, from every source, are on the control's Findings tab."
-msgstr "Les findings qu'une règle de mesure compte contre cette couche, de toutes les sources, sont dans l'onglet Findings du contrôle."
 
 msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
 msgstr "Les findings qu'une règle de mesure compte pour {externalId} ou l'une de ses couches, de toutes les sources. Un finding échoué abaisse le contrôle sur son actif, un finding réussi le prouve."
@@ -16271,6 +16320,9 @@ msgstr "Contre quoi elle compte"
 msgid "What it is"
 msgstr "Ce que c'est"
 
+msgid "What it means"
+msgstr "Ce que cela signifie"
+
 msgid "What it means and how it is computed"
 msgstr "Ce que cela signifie et comment c'est calculé"
 
@@ -16388,8 +16440,8 @@ msgstr "Ce qui a été déclaré · {declared}"
 msgid "What was funded"
 msgstr "Ce qui a été financé"
 
-msgid "What was tested · OpenAEV"
-msgstr "Ce qui a été testé · OpenAEV"
+msgid "What was tested"
+msgstr "Ce qui a été testé"
 
 msgid "What would an attack cost this risk scope?"
 msgstr "Que coûterait une attaque à ce périmètre ?"

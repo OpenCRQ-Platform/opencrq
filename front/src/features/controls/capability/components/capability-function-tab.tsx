@@ -32,6 +32,7 @@ export const CapabilityFunctionTab: FunctionComponent<CapabilityFunctionTabProps
         capabilityFunction={capabilityFunction}
         isReachable={isSimulationReachable(capability)}
         layerLinks={capability.layerLinks}
+        hasLayers={capability.layers.length > 0}
       />
     </div>
   );

@@ -68,17 +68,17 @@ const LoweredReading: FunctionComponent<ReadingProps & { tested: TechniqueTestOu
   if (isEveryTest(failed, tested)) {
     return capabilityFunction === 'prevent'
       ? plural(tests, {
-        one: `The declaration, ${declared}, drops because OpenAEV saw ${control} fail its only test, run on hosts that make up ${share} of the estate.`,
-        other: `The declaration, ${declared}, drops because OpenAEV saw ${control} fail all # tests, run on hosts that make up ${share} of the estate.`,
+        one: `The declaration, ${declared}, drops because ${control} failed its only test, run on hosts that make up ${share} of the estate.`,
+        other: `The declaration, ${declared}, drops because ${control} failed all # tests, run on hosts that make up ${share} of the estate.`,
       })
       : plural(tests, {
-        one: `The declaration, ${declared}, drops because OpenAEV saw ${control} miss the technique in its only test, run on hosts that make up ${share} of the estate.`,
-        other: `The declaration, ${declared}, drops because OpenAEV saw ${control} miss the technique in all # tests, run on hosts that make up ${share} of the estate.`,
+        one: `The declaration, ${declared}, drops because ${control} missed the technique in its only test, run on hosts that make up ${share} of the estate.`,
+        other: `The declaration, ${declared}, drops because ${control} missed the technique in all # tests, run on hosts that make up ${share} of the estate.`,
       });
   }
   return capabilityFunction === 'prevent'
-    ? <Trans>The declaration, {declared}, drops because OpenAEV saw {control} fail {failed} of the {tests} tests, run on hosts that make up {share} of the estate.</Trans>
-    : <Trans>The declaration, {declared}, drops because OpenAEV saw {control} miss the technique in {failed} of the {tests} tests, run on hosts that make up {share} of the estate.</Trans>;
+    ? <Trans>The declaration, {declared}, drops because {control} failed {failed} of the {tests} tests, run on hosts that make up {share} of the estate.</Trans>
+    : <Trans>The declaration, {declared}, drops because {control} missed the technique in {failed} of the {tests} tests, run on hosts that make up {share} of the estate.</Trans>;
 };
 
 const ConfirmedReading: FunctionComponent<ReadingProps & { tested: TechniqueTestOutcome }> = ({ control, capabilityFunction, declared, tested }) => {
@@ -86,17 +86,17 @@ const ConfirmedReading: FunctionComponent<ReadingProps & { tested: TechniqueTest
   if (isEveryTest(heldTests, tested)) {
     return capabilityFunction === 'prevent'
       ? plural(tests, {
-        one: `OpenAEV saw ${control} hold in its only test, at least as well as the declaration: the efficacy stays at ${declared}.`,
-        other: `OpenAEV saw ${control} hold in all # tests, at least as well as the declaration: the efficacy stays at ${declared}.`,
+        one: `${control} held in its only test, at least as well as the declaration: the efficacy stays at ${declared}.`,
+        other: `${control} held in all # tests, at least as well as the declaration: the efficacy stays at ${declared}.`,
       })
       : plural(tests, {
-        one: `OpenAEV saw ${control} detect the technique in its only test, at least as well as the declaration: the efficacy stays at ${declared}.`,
-        other: `OpenAEV saw ${control} detect the technique in all # tests, at least as well as the declaration: the efficacy stays at ${declared}.`,
+        one: `${control} detected the technique in its only test, at least as well as the declaration: the efficacy stays at ${declared}.`,
+        other: `${control} detected the technique in all # tests, at least as well as the declaration: the efficacy stays at ${declared}.`,
       });
   }
   return capabilityFunction === 'prevent'
-    ? <Trans>OpenAEV saw {control} hold in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}.</Trans>
-    : <Trans>OpenAEV saw {control} detect the technique in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}.</Trans>;
+    ? <Trans>{control} held in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}.</Trans>
+    : <Trans>{control} detected the technique in {heldTests} of the {tests} tests, at least as well as the declaration: the efficacy stays at {declared}.</Trans>;
 };
 
 /** The tests as they went, with no claim on how they compare with the declaration they left as it was. */
@@ -106,17 +106,17 @@ const UnmovedReading: FunctionComponent<ReadingProps & { tested: TechniqueTestOu
   if (heldTests === 0) {
     return capabilityFunction === 'prevent'
       ? plural(tests, {
-        one: `OpenAEV saw ${control} fail its only test, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
-        other: `OpenAEV saw ${control} fail all # tests, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
+        one: `${control} failed its only test, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
+        other: `${control} failed all # tests, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
       })
       : plural(tests, {
-        one: `OpenAEV saw ${control} miss the technique in its only test, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
-        other: `OpenAEV saw ${control} miss the technique in all # tests, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
+        one: `${control} missed the technique in its only test, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
+        other: `${control} missed the technique in all # tests, on hosts making up ${share} of the estate: the efficacy stays at ${declared}.`,
       });
   }
   return capabilityFunction === 'prevent'
-    ? <Trans>OpenAEV saw {control} hold in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.</Trans>
-    : <Trans>OpenAEV saw {control} detect the technique in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.</Trans>;
+    ? <Trans>{control} held in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.</Trans>
+    : <Trans>{control} detected the technique in {heldTests} of the {tests} tests, on hosts making up {share} of the estate: the efficacy stays at {declared}.</Trans>;
 };
 
 const strengthSource = (capabilityFunction: CapabilityFunction, strength: number): string => {
@@ -173,7 +173,7 @@ const TestedSection: FunctionComponent<{ tested: TechniqueTestOutcome, capabilit
   capabilityFunction,
   techniqueExternalId,
 }) => (
-  <ExplanationSection label={t`What was tested · OpenAEV`}>
+  <ExplanationSection label={t`What was tested`}>
     <ExplanationTerms terms={testedTerms(tested, capabilityFunction)} />
     {parentExternalIdOf(techniqueExternalId) === null && (
       <ExplanationProse>
@@ -310,7 +310,7 @@ const UncoveredBody: FunctionComponent<{ reading: UncoveredTechniqueTestReading,
           unit={t`Tested, not declared`}
           reading={(
             <Trans>
-              OpenAEV tests {control} on this technique, which {control} does not declare, so the engine leaves these tests out.
+              {control} is tested on this technique, which it does not declare, so the engine leaves these tests out.
               If {control} does act on it, declare the technique on {control}.
             </Trans>
           )}
@@ -361,7 +361,7 @@ const CoveredBody: FunctionComponent<{ reading: CoveredTechniqueTestReading, con
         figure={formatEnginePercent(reading.efficacy)}
         unit={verdictLabel(verdict)}
         reading={reading.tested === null
-          ? <Trans>OpenAEV has not tested {control} on this technique, so the efficacy is the declaration, {declared}.</Trans>
+          ? <Trans>{control} has not been tested on this technique, so the efficacy is the declaration, {declared}.</Trans>
           : {
             lowered: <LoweredReading control={control} capabilityFunction={capabilityFunction} declared={declared} tested={reading.tested} />,
             confirmed: <ConfirmedReading control={control} capabilityFunction={capabilityFunction} declared={declared} tested={reading.tested} />,
