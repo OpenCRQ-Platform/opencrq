@@ -6157,8 +6157,8 @@ msgstr "Exact count: {exact}."
 msgid "Exact number"
 msgstr "Exact number"
 
-msgid "Exact, or with * for any run of characters and ? for one. Empty, every definition of the namespace."
-msgstr "Exact, or with * for any run of characters and ? for one. Empty, every definition of the namespace."
+msgid "Exact, or with * for any run of characters and ? for one. Empty, every definition of the kind."
+msgstr "Exact, or with * for any run of characters and ? for one. Empty, every definition of the kind."
 
 msgid "Example"
 msgstr "Example"
@@ -8817,9 +8817,6 @@ msgstr "Named here because a reader who cannot tell a default from a decision ha
 
 msgid "Named set of permissions"
 msgstr "Named set of permissions"
-
-msgid "Namespace"
-msgstr "Namespace"
 
 msgid "Native type"
 msgstr "Native type"

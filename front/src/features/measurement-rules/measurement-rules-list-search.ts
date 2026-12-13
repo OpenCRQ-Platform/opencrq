@@ -8,6 +8,5 @@ export const measurementRulesListSearchSchema = z.object({
   rule: z.uuid().optional().catch(undefined),
   /** A new rule's condition, filled from the definition a finding's mapping asked one for. */
   newKind: z.enum(FINDING_DEFINITION_KIND_VALUES).optional().catch(undefined),
-  newNamespace: z.string().max(64).optional().catch(undefined),
   newCode: z.string().max(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH).optional().catch(undefined),
 });

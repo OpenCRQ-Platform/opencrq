@@ -2,7 +2,6 @@ import {
   CATALOGUE_EDGE_FUNCTIONS,
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
-  FINDING_DEFINITION_NAMESPACE_VALUES,
   MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
 } from '@app/module/client';
@@ -26,7 +25,6 @@ const buildFormSchema = () => z.object({
   capabilityId: z.uuid().nullable(),
   enabled: z.boolean(),
   kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  namespace: z.string().trim().min(1),
   codePattern: z.string().max(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH),
   testsFamily: z.string().nullable(),
   testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
@@ -81,7 +79,6 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
 
   const targetOptions = (options?.targets ?? []).map((target) => ({ value: target.id, label: targetLabel(target) }));
   const kindOptions = FINDING_DEFINITION_KIND_VALUES.map((value) => ({ value, label: definitionKindLabel(value) }));
-  const namespaceOptions = FINDING_DEFINITION_NAMESPACE_VALUES.map((value) => ({ value, label: value }));
   const familyOptions = (options?.families ?? []).map((family) => ({ value: family.platformTypeKey, label: family.name }));
   const functionOptions = EXPECTATION_FUNCTION_VALUES.map((value) => ({ value, label: testsFunctionLabel(value) }));
   const isExpectation = draft.kind === 'expectation';
@@ -153,34 +150,19 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
           />
           <Controller
             control={form.control}
-            name="namespace"
-            render={({ field }) => (
-              <SingleSelectField
-                options={namespaceOptions}
-                value={field.value}
-                onChange={(next) => field.onChange(oneOf(FINDING_DEFINITION_NAMESPACE_VALUES, next) ?? 'tls-pqc')}
-                label={t`Namespace`}
-                required
+            name="codePattern"
+            render={({ field, fieldState }) => (
+              <Input
+                {...field}
+                label={t`Code or name`}
+                helperText={t`Exact, or with * for any run of characters and ? for one. Empty, every definition of the kind.`}
                 disabled={locked}
-                clearable={false}
+                maxLength={MAPPING_RULE_CODE_PATTERN_MAX_LENGTH}
+                error={fieldState.error?.message}
               />
             )}
           />
         </div>
-        <Controller
-          control={form.control}
-          name="codePattern"
-          render={({ field, fieldState }) => (
-            <Input
-              {...field}
-              label={t`Code or name`}
-              helperText={t`Exact, or with * for any run of characters and ? for one. Empty, every definition of the namespace.`}
-              disabled={locked}
-              maxLength={MAPPING_RULE_CODE_PATTERN_MAX_LENGTH}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
         {isExpectation && (
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
             <Controller
@@ -262,7 +244,6 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
       <MeasurementRulePreview
         condition={conditionOfDraft({
           kind: draft.kind ?? 'expectation',
-          namespace: draft.namespace ?? '',
           codePattern: draft.codePattern ?? '',
           testsFamily: draft.testsFamily ?? null,
           testsFunction: draft.testsFunction ?? null,
