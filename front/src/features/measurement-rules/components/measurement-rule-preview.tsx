@@ -27,7 +27,6 @@ interface PreviewCondition {
   testsFunction: ExpectationFunction | null,
 }
 
-/** The applicable findings filed under a definition the condition targets, which the rule maps once saved. */
 export const MeasurementRulePreview: FunctionComponent<{ condition: PreviewCondition }> = ({ condition }) => {
   const trpc = useTRPC();
   const preview = useQuery(trpc.measurementRules.previewMappingRule.queryOptions(

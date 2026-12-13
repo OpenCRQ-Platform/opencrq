@@ -108,7 +108,6 @@ const effectOf = (definition: MappingDefinition | undefined, measures: boolean):
   return definition?.kind === 'expectation' && definition.testsFamily !== null ? 'votes' : 'fails';
 };
 
-/** One row per value, a value asserted by several origins included, each with its status. */
 export const findingMappingOf = (input: {
   definitions: ReadonlyArray<MappingDefinition>,
   values: ReadonlyArray<ValueRow>,

@@ -29,11 +29,6 @@ export const defaultFamilyRuleId = (tenantId: string, rule: { family: string, ca
 export const defaultMeasuresRuleId = (tenantId: string): string =>
   deriveSeedId(`${tenantId}:measures:${DEFAULT_MEASURES_RULE.namespace}:${DEFAULT_MEASURES_RULE.capabilityExternalId}`, DEFAULT_MEASUREMENT_RULE_CATALOG_ID);
 
-/**
- * The tenant's built-in rules: each misconfiguration kind of `DEFAULT_MISCONFIGURATION_RULES` counts
- * against its control, each family of security platforms names the controls it implements, and the
- * `tls-pqc` checks measure the post-quantum key exchange.
- */
 export const buildDefaultMeasurementRuleRows = (tenantId: string): Array<typeof measurementRules.$inferInsert> => [
   ...DEFAULT_MISCONFIGURATION_RULES.map((rule) => {
     const condition = conditionOfLegacyPair(rule);

@@ -11,7 +11,6 @@ import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/s
 export const MEASUREMENT_RULE_TYPES = ['misconfiguration', 'mapping'] as const;
 export type MeasurementRuleType = (typeof MEASUREMENT_RULE_TYPES)[number];
 
-/** The vocabularies a finding definition's identifier belongs to. */
 export const FINDING_DEFINITION_NAMESPACE_VALUES = ['cve', 'tls-pqc', 'openaev', 'xtm-one'] as const;
 export type FindingDefinitionNamespace = (typeof FINDING_DEFINITION_NAMESPACE_VALUES)[number];
 
@@ -20,7 +19,6 @@ export const MAPPING_RULE_CODE_PATTERN_MAX_LENGTH = 200;
 
 export const MEASUREMENT_RULE_NAME_MAX_LENGTH = 200;
 export const MEASUREMENT_RULE_PREVIEW_LIMIT = 50;
-/** The changes a finding's mapping tab lists, newest first. */
 export const MAPPING_CHANGE_LIMIT = 500;
 /** Above the edges of any control in the catalogue, which bounds what a rule may name. */
 export const MEASUREMENT_RULE_TECHNIQUE_LIMIT = 1000;
@@ -32,7 +30,6 @@ export const DEFAULT_MEASUREMENT_RULE_CATALOG_ID = '41b8ca13-93d2-40ef-8bbd-b73e
 export const MAPPING_ORIGIN_VALUES = ['rule'] as const;
 export type MappingOrigin = (typeof MAPPING_ORIGIN_VALUES)[number];
 
-/** A value an origin began or stopped asserting, or the tenant took out or gave back. */
 export const MAPPING_CHANGE_VALUES = ['added', 'removed', 'restored', 'fell'] as const;
 export type MappingChange = (typeof MAPPING_CHANGE_VALUES)[number];
 
@@ -50,7 +47,6 @@ export const MAPPING_CHANGE_CAUSE_VALUES = [
 ] as const;
 export type MappingChangeCause = (typeof MAPPING_CHANGE_CAUSE_VALUES)[number];
 
-/** The defence families an OpenAEV expectation names, those of `SECURITY_PLATFORM_FAMILY_CONTROLS`. */
 export const DEFENCE_FAMILY_VALUES = Object.keys(SECURITY_PLATFORM_FAMILY_CONTROLS);
 
 /** A technique a misconfiguration opens on its asset, through one function of its rule's control or layer. */
@@ -112,15 +108,11 @@ export const DEFAULT_MISCONFIGURATION_RULES: ReadonlyArray<{
   },
 ];
 
-/**
- * What a family of security platforms implements, as the rules every tenant starts with: an OpenAEV
- * expectation testing a defence of that family votes on the tested efficacy of each of its controls.
- */
+/** An OpenAEV expectation testing a defence of a family votes on the tested efficacy of each control the family implements. */
 export const DEFAULT_FAMILY_RULES: ReadonlyArray<{ readonly family: string, readonly capabilityExternalId: string }> =
   Object.entries(SECURITY_PLATFORM_FAMILY_CONTROLS).flatMap(([family, controls]) =>
     controls.map((capabilityExternalId) => ({ family, capabilityExternalId })));
 
-/** Every `tls-pqc` check measures the post-quantum key exchange, a pass speaking for `TLS_PQC_REACH` of its asset. */
 export const DEFAULT_MEASURES_RULE = {
   name: 'tls-pqc: measures the post-quantum key exchange',
   namespace: 'tls-pqc',

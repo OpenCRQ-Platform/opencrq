@@ -1,4 +1,3 @@
-/** Which values a mapping's tables show: every value, those applied, or those the tenant removed. */
 export type MappingStatusFilter = 'all' | 'applied' | 'removed';
 
 export const MAPPING_STATUS_FILTERS: ReadonlyArray<MappingStatusFilter> = ['all', 'applied', 'removed'];
@@ -18,5 +17,4 @@ export const techniquesThrough = (
 ): number => techniques.filter((technique) => technique.definitionId === control.definitionId
   && technique.capabilityId === control.capabilityId && !technique.removed).length;
 
-/** A reach in percent, whole. */
 export const reachPercent = (reach: number): number => Math.round(reach * 100);

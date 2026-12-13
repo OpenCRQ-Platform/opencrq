@@ -40,7 +40,6 @@ export interface MeasurementRuleDraft {
   techniques: Array<RuleTechnique>,
 }
 
-/** What a new rule starts from: a definition's namespace and identifier when its page asked for one. */
 export interface MeasurementRulePrefill {
   kind: FindingDefinitionKind,
   namespace: string,
@@ -73,7 +72,6 @@ export const conditionOfDraft = (draft: Pick<MeasurementRuleDraft, 'kind' | 'nam
   };
 };
 
-/** The rule's conditions, one short value each, in the order the drawer asks them. */
 export const conditionSummaries = (
   rule: Pick<MeasurementRule, 'definitionKind' | 'namespace' | 'codePattern' | 'testsFamily' | 'testsFunction'>,
   labels: { kind: (kind: FindingDefinitionKind) => string, testsFunction: (fn: ExpectationFunction) => string },

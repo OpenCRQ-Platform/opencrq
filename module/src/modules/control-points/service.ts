@@ -20,7 +20,6 @@ import { controlPointsRepository } from './repository';
 
 type Repo = InferRepository<typeof controlPointsRepository>;
 
-/** A mapping rule: the definitions its condition targets touch the control or layer. */
 export interface MappingRuleInput {
   name: string,
   capabilityId: string,
@@ -60,7 +59,6 @@ const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput): Promi
   }
 };
 
-/** The rule's columns: its condition, and the check and kind the engine still reads it by when it has them. */
 const ruleColumnsOf = (input: MappingRuleInput) => {
   const codePattern = input.condition.codePattern?.trim() ?? '';
   const condition = { ...input.condition, namespace: input.condition.namespace.trim(), codePattern: codePattern === '' ? null : codePattern };
@@ -134,7 +132,6 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     }));
   },
 
-  /** What a rule may name: every control and layer of the catalogue, in its order, and the defence families an expectation tests. */
   getMeasurementRuleOptions: async ({ repo }) => {
     const [capabilities, families] = await Promise.all([repo.findCapabilities(), repo.findDefenceFamilies()]);
     const names = new Map(capabilities.map((capability) => [capability.id, capability.name]));
@@ -163,7 +160,6 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   getAssetMisconfigurationTechniques: async ({ repo }, supportingAssetId: string) =>
     repo.findAssetMisconfigurationTechniques(supportingAssetId),
 
-  /** The applicable findings filed under a definition the condition targets, the first `limit` by asset. */
   previewMappingRule: async ({ repo }, condition: MappingRuleCondition, limit: number) => {
     const codePattern = condition.codePattern?.trim() ?? '';
     return repo.previewMappingRule({ ...condition, codePattern: codePattern === '' ? null : codePattern }, limit);
@@ -215,9 +211,8 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   /**
-   * The definitions the rule targets touch the control or layer from now on. A rule holding a check
-   * and kind counts that kind against it from the next reading on: a measured layer's verdicts from
-   * the next sync, any other control's tested efficacy from the next run of each scenario.
+   * A rule holding a check and kind counts that kind from the next reading on: a measured layer's
+   * verdicts from the next sync, any other control's tested efficacy from the next run of each scenario.
    */
   createMappingRule: async ({ atomic, eventOrigin }, input: MappingRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
@@ -267,7 +262,6 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     });
   },
 
-  /** A unique finding's definitions, with each value of their mappings, its origins and status, and the changes. */
   getFindingMapping: async ({ repo, eventOrigin }, address: FindingMappingAddress): Promise<FindingMapping> => {
     requireTenantId(eventOrigin);
     const definitionIds = address.type === 'misconfiguration'
@@ -298,7 +292,6 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     });
   },
 
-  /** Gives back what the rules assert on the value. */
   restoreMappingValue: async ({ atomic, eventOrigin }, value: MappingValueRef): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     const userId = originUserId(eventOrigin) ?? null;

@@ -100,9 +100,8 @@ defineSecurityPolicies(measurementRuleTechniques, tenantIsolationPolicy);
 
 /**
  * What a definition touches, one row per control or layer, or technique opened through one, and per
- * origin asserting it: an enabled rule today. Written only by `apply_mapping_rules`, which every
- * writer of a rule or a definition reaches. A technique row names its function, a control row its
- * reach when it measures.
+ * origin asserting it. Written only by the `apply_mapping_rules` triggers, so every writer of a rule
+ * or a definition keeps it current.
  */
 export const findingDefinitionMappings = pgTable('finding_definition_mappings', {
   id: uuid('id').primaryKey(),
@@ -167,10 +166,7 @@ export const findingDefinitionMappingRemovals = pgTable('finding_definition_mapp
 
 defineSecurityPolicies(findingDefinitionMappingRemovals, tenantIsolationPolicy);
 
-/**
- * Every change of a definition's mapping, newest last. It outlives the rule it names, whose name it
- * keeps as it read then.
- */
+/** It outlives the rule it names, whose name it keeps as it read then. */
 export const findingDefinitionMappingChanges = pgTable('finding_definition_mapping_changes', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),

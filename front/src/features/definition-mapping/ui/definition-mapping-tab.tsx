@@ -145,7 +145,6 @@ interface DefinitionMappingTabProps {
   groupsExpectations: boolean,
 }
 
-/** What the definitions of a unique finding touch, where each value comes from, and every change of it. */
 export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> = ({ address, groupsExpectations }) => {
   const trpc = useTRPC();
   const navigate = useNavigate();

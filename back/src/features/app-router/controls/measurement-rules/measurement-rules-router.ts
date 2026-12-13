@@ -99,7 +99,6 @@ const TARGET_SCHEMA = z.object({
 
 const OPTIONS_SCHEMA = z.object({
   targets: z.array(TARGET_SCHEMA),
-  /** The defence families an OpenAEV expectation tests. */
   families: z.array(z.object({ platformTypeKey: z.string(), name: z.string() })),
 });
 

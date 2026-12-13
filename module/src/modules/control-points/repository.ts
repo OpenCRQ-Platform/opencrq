@@ -111,7 +111,6 @@ export const controlPointsRepository = defineRepository({
     await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
   },
 
-  /** The cause the rule writes of the rest of the transaction log on the mappings they change. */
   setMappingCause: async ({ rawDb }, cause: MappingChangeCause): Promise<void> => {
     // eslint-disable-next-line no-restricted-syntax -- a setting of the caller's own transaction, no table data
     await setMappingCause(rawDb(), cause);
@@ -162,7 +161,6 @@ export const controlPointsRepository = defineRepository({
     return { total: total?.findings ?? 0, findings };
   },
 
-  /** The definitions the findings of one unique misconfiguration are filed under. */
   findMisconfigurationDefinitionIds: async (
     { db, views }, finding: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null },
   ): Promise<Array<string>> => (await db
@@ -185,7 +183,6 @@ export const controlPointsRepository = defineRepository({
       eq(views.findingDefinitions.testsFunction, testsFunction),
     ))).map((row) => row.id),
 
-  /** The definitions, each with the assets its findings sit on. */
   findDefinitions: async ({ db, views }, ids: ReadonlyArray<string>) => {
     if (ids.length === 0) {
       return [];
@@ -254,7 +251,6 @@ export const controlPointsRepository = defineRepository({
       .from(views.findingDefinitionMappingRemovals)
       .where(inArray(views.findingDefinitionMappingRemovals.definitionId, [...definitionIds]))),
 
-  /** The newest `limit` changes of the definitions' mappings. */
   findMappingChanges: async ({ db, views }, definitionIds: ReadonlyArray<string>, limit: number) => {
     if (definitionIds.length === 0) {
       return [];
@@ -298,7 +294,6 @@ export const controlPointsRepository = defineRepository({
     await db.insert(findingDefinitionMappingChanges).values(value);
   },
 
-  /** The tactics of each technique, by external id, in the matrix's order. */
   findTechniqueTactics: async ({ db, views }, externalIds: ReadonlyArray<string>) => (externalIds.length === 0
     ? []
     : db
@@ -309,7 +304,6 @@ export const controlPointsRepository = defineRepository({
       .where(inArray(views.mitreTechniques.externalId, [...externalIds]))
       .orderBy(asc(views.mitreTechniques.externalId), asc(views.mitreTactics.order))),
 
-  /** The security platform families and the controls each implements: what an expectation's family reads today. */
   findDefenceFamilies: async ({ db, views }) => db
     .select({ platformTypeKey: views.securityPlatformFamilies.platformTypeKey, name: views.securityPlatformFamilies.name })
     .from(views.securityPlatformFamilies)
