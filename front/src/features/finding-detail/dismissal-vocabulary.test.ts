@@ -4,7 +4,7 @@ import type { FindingHistoryEntry } from '../supporting-assets/components/findin
 import type { FlawKind } from './dismissal-vocabulary';
 import { describeHistoryRow } from '../supporting-assets/components/finding-history';
 import { stateDurationLabel } from '../finding-score/ui/red-duration';
-import { dismissedStateFilterLabel, dismissedStateLabel } from './dismissal-vocabulary';
+import { applicableStateLabel, dismissedStateFilterLabel, dismissedStateLabel, findingListStateFilterLabel, findingListStateLabel } from './dismissal-vocabulary';
 import { misconfigurationFlawKind } from './misconfiguration-vocabulary';
 
 const getHistoryTitle = (entry: FindingHistoryEntry, previousEntry: FindingHistoryEntry | null, kind: FlawKind) =>
@@ -43,6 +43,31 @@ describe('dismissedStateLabel', () => {
   });
 });
 
+describe('findingListStateLabel', () => {
+  const STATES = ['applicable', 'passed', 'resolved', 'set_aside'] as const;
+
+  it('reads a failing expectation as failed, and a failing defect as applicable', () => {
+    expect(STATES.map((state) => findingListStateLabel(state, 'expectation'))).toEqual(['Failed', 'Passed', 'Resolved', 'Set aside']);
+    expect(STATES.map((state) => findingListStateLabel(state, 'vulnerability'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
+    expect(STATES.map((state) => findingListStateLabel(state, 'misconfiguration'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
+  });
+
+  it('reads a technique test or a tls-pqc check as an expectation, a CVE as a defect', () => {
+    expect(applicableStateLabel('technique')).toBe('Failed');
+    expect(applicableStateLabel('cve')).toBe('Applicable');
+  });
+});
+
+describe('findingListStateFilterLabel', () => {
+  it('words the first state after the type the list shows, both words under every type', () => {
+    expect(findingListStateFilterLabel('applicable', 'expectation')).toBe('Failed');
+    expect(findingListStateFilterLabel('applicable', 'vulnerability')).toBe('Applicable');
+    expect(findingListStateFilterLabel('applicable', 'misconfiguration')).toBe('Applicable');
+    expect(findingListStateFilterLabel('applicable', 'all')).toBe('Applicable or failed');
+    expect(findingListStateFilterLabel('passed', 'all')).toBe('Passed');
+  });
+});
+
 describe('dismissedStateFilterLabel', () => {
   it('names every cause a technique list can hold, a retirement included', () => {
     expect(dismissedStateFilterLabel('cve')).toBe('Set aside or resolved');
@@ -66,7 +91,8 @@ describe('describeHistoryRow: title', () => {
   it('words a sync confirming the state a person handed back as a confirmation, not as a change', () => {
     const resetTo = (state: string) => ({ ...row, id: 'h1', state, origin: 'reset' as const });
 
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, resetTo('applicable'), 'technique')).toBe('Connector confirmed the state (applicable).');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, resetTo('applicable'), 'technique')).toBe('Connector confirmed the state (failed).');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, resetTo('applicable'), 'cve')).toBe('Connector confirmed the state (applicable).');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'not_exposed' }, resetTo('dismissed'), 'technique')).toBe('Connector confirmed the state (not exposed).');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'not_exposed' }, resetTo('dismissed'), 'cve')).toBe('Connector confirmed the state (no longer reported).');
   });
@@ -76,7 +102,8 @@ describe('describeHistoryRow: title', () => {
 
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'not_exposed' }, retired, 'technique')).toBe('State changed to not exposed.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'not_exposed' }, retired, 'cve')).toBe('Connector confirmed the state (no longer reported).');
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, retired, 'technique')).toBe('State changed to applicable.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, retired, 'technique')).toBe('State changed to failed.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, retired, 'cve')).toBe('State changed to applicable.');
   });
 
   it('words a retirement after a handover as no longer reported, since no connector confirmed anything', () => {
@@ -90,6 +117,14 @@ describe('describeHistoryRow: title', () => {
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('Finding marked as applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'cve')).toBe('State changed to applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user', dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix' }, exposed, 'cve')).toBe('Set aside as Risk accepted: Won\'t fix.');
+  });
+
+  it('words a failing expectation as failed, from its first report to a person\'s rows', () => {
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'technique')).toBe('Finding reported as failed.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'cve')).toBe('Finding reported as applicable.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'technique')).toBe('Finding marked as failed by user.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'technique')).toBe('State changed to failed by user.');
+    expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user' }, exposed, 'technique')).toBe('Finding set aside by user.');
   });
 });
 

@@ -368,6 +368,9 @@ msgstr "{affectedAssetCount, plural, one {Actif affecté} other {Actifs affecté
 msgid "{affectedAssetCount, plural, one {Applicable asset} other {Applicable assets}}"
 msgstr "{affectedAssetCount, plural, one {Actif applicable} other {Actifs applicables}}"
 
+msgid "{affectedAssetCount, plural, one {Failed asset} other {Failed assets}}"
+msgstr "{affectedAssetCount, plural, one {Actif en échec} other {Actifs en échec}}"
+
 msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 msgstr "{affectedAssetCount, plural, one {Pire finding : {worstScore}, sur # actif.} other {Pire finding : {worstScore}, sur # actifs.}}"
 
@@ -3066,6 +3069,9 @@ msgstr "Findings applicables : {fromApplicable} → {toApplicable}. Pire finding
 msgid "Applicable misconfigurations a rule counts against the control: no run ever reports one passed."
 msgstr "Mauvaises configurations applicables qu'une règle compte contre le contrôle : aucune exécution ne les signale jamais réussies."
 
+msgid "Applicable or failed"
+msgstr "Applicable ou en échec"
+
 msgid "Application consumed as a service"
 msgstr "Application consommée en tant que service"
 
@@ -3323,6 +3329,9 @@ msgstr "Actifs en échec"
 
 msgid "Assets the check tested per month over the last 12 months, applicable and passed"
 msgstr "Actifs testés par la vérification chaque mois sur les 12 derniers mois, applicables et réussis"
+
+msgid "Assets the check tested per month over the last 12 months, failed and passed"
+msgstr "Actifs testés par la vérification chaque mois sur les 12 derniers mois, en échec et réussis"
 
 msgid "Assets to sync"
 msgstr "Actifs à synchroniser"
@@ -4448,6 +4457,9 @@ msgstr "Connecteur"
 msgid "Connector confirmed the state (applicable)."
 msgstr "État confirmé par le connecteur (applicable)."
 
+msgid "Connector confirmed the state (failed)."
+msgstr "État confirmé par le connecteur (en échec)."
+
 msgid "Connector confirmed the state (no longer reported)."
 msgstr "État confirmé par le connecteur (plus signalé)."
 
@@ -5021,9 +5033,6 @@ msgstr "CVE associé avec succès."
 
 msgid "CVE Catalog"
 msgstr "Catalogue CVE"
-
-msgid "CVE finding"
-msgstr "Finding CVE"
 
 msgid "CVE ID"
 msgstr "ID CVE"
@@ -6181,6 +6190,9 @@ msgstr "Déplier la section"
 msgid "Expectation"
 msgstr "Attente"
 
+msgid "Expectation finding"
+msgstr "Finding d'attente"
+
 msgid "Expectation: none fails here"
 msgstr "Attente : aucune en échec ici"
 
@@ -6352,6 +6364,10 @@ msgctxt "control result"
 msgid "Failed"
 msgstr "Échoué"
 
+msgctxt "finding state"
+msgid "Failed"
+msgstr "En échec"
+
 msgctxt "layer assets"
 msgid "Failed"
 msgstr "En échec"
@@ -6367,6 +6383,9 @@ msgstr "En échec"
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Échoué"
+
+msgid "Failed assets over the last year"
+msgstr "Actifs en échec sur la dernière année"
 
 msgid "Failed to load targeted supporting assets"
 msgstr "Échec du chargement des actifs supports ciblés"
@@ -6561,8 +6580,14 @@ msgstr "Finding supprimé avec succès."
 msgid "Finding marked as applicable by user."
 msgstr "Finding marqué comme applicable par un utilisateur."
 
+msgid "Finding marked as failed by user."
+msgstr "Finding marqué comme en échec par un utilisateur."
+
 msgid "Finding reported as applicable."
 msgstr "Finding signalé comme applicable."
+
+msgid "Finding reported as failed."
+msgstr "Finding signalé comme en échec."
 
 msgid "Finding reported as not exposed."
 msgstr "Finding signalé comme non exposé."
@@ -8635,6 +8660,9 @@ msgstr "minutes"
 msgid "Misconfiguration"
 msgstr "Mauvaise configuration"
 
+msgid "Misconfiguration finding"
+msgstr "Finding de mauvaise configuration"
+
 msgid "Misconfiguration: none opens it here"
 msgstr "Mauvaise configuration : aucune ne l'ouvre ici"
 
@@ -10567,6 +10595,9 @@ msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut 
 
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI ou XTM One n'a pas répondu : OpenCRQ n'affiche donc les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Elles reviennent dès que la réponse revient. Si cela dure, prévenez un administrateur."
+
+msgid "Opened by a failed expectation"
+msgstr "Ouverte par une attente en échec"
 
 msgid "Opened by a misconfiguration"
 msgstr "Ouverte par une mauvaise configuration"
@@ -13623,6 +13654,12 @@ msgstr "État passé à applicable par l'utilisateur."
 msgid "State changed to applicable."
 msgstr "État passé à applicable."
 
+msgid "State changed to failed by user."
+msgstr "État passé à en échec par l'utilisateur."
+
+msgid "State changed to failed."
+msgstr "État passé à en échec."
+
 msgid "State changed to not exposed."
 msgstr "État passé à non exposé."
 
@@ -13631,6 +13668,9 @@ msgstr "État sur les 12 derniers mois"
 
 msgid "State resynced with the connector (applicable)."
 msgstr "État resynchronisé avec le connecteur (applicable)."
+
+msgid "State resynced with the connector (failed)."
+msgstr "État resynchronisé avec le connecteur (en échec)."
 
 msgid "State resynced with the connector (set aside)."
 msgstr "État resynchronisé avec le connecteur (mis de côté)."
@@ -14043,9 +14083,6 @@ msgstr "Point de passage technique"
 
 msgid "Technique coverage"
 msgstr "Couverture des techniques"
-
-msgid "Technique finding"
-msgstr "Finding de technique"
 
 msgid "Technique linked successfully."
 msgstr "Technique liée avec succès."
@@ -16016,11 +16053,8 @@ msgstr "Annuler une fusion dans « {name} »"
 msgid "Undo a merge…"
 msgstr "Annuler une fusion…"
 
-msgid "Unique configuration check"
-msgstr "Vérification de configuration unique"
-
-msgid "Unique CVE finding"
-msgstr "Finding unique CVE"
+msgid "Unique expectation finding"
+msgstr "Finding unique d'attente"
 
 msgid "Unique finding score"
 msgstr "Score du finding unique"
@@ -16044,8 +16078,11 @@ msgstr "Score du finding unique : aucun"
 msgid "Unique findings"
 msgstr "Findings uniques"
 
-msgid "Unique technique finding"
-msgstr "Finding unique de technique"
+msgid "Unique misconfiguration finding"
+msgstr "Finding unique de mauvaise configuration"
+
+msgid "Unique vulnerability finding"
+msgstr "Finding unique de vulnérabilité"
 
 msgid "Unit"
 msgstr "Unité"
@@ -16370,6 +16407,9 @@ msgstr "Vulnérabilité"
 
 msgid "VULNERABILITY"
 msgstr "VULNÉRABILITÉ"
+
+msgid "Vulnerability finding"
+msgstr "Finding de vulnérabilité"
 
 msgid "Vulnerability scanner"
 msgstr "Scanner de vulnérabilités"

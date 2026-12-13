@@ -47,6 +47,12 @@ export const HistoryEntryIcon: FunctionComponent<{ state: string, isFirst: boole
 const syncTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEntry: FindingHistoryEntry | null, kind: FlawKind): string => {
   const previousFacts = previousEntry === null ? null : causeFacts(previousEntry.origin);
   const handedBackAs = previousFacts?.handover ? previousEntry?.state : null;
+  if (entry.state === 'applicable' && kind === 'technique') {
+    if (previousEntry === null) {
+      return t`Finding reported as failed.`;
+    }
+    return handedBackAs === 'applicable' ? t`Connector confirmed the state (failed).` : t`State changed to failed.`;
+  }
   if (entry.state === 'applicable') {
     if (previousEntry === null) {
       return t`Finding reported as applicable.`;
@@ -83,19 +89,19 @@ const historyTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEnt
     const reason = dismissalReasonLabel(entry.dismissalReasonCode);
     return t`Set aside as ${type}: ${reason}.`;
   }
+  if (entry.state !== 'applicable') {
+    return facts.handover ? t`State resynced with the connector (set aside).` : t`Finding set aside by user.`;
+  }
+  if (kind === 'technique') {
+    if (facts.handover) {
+      return t`State resynced with the connector (failed).`;
+    }
+    return previousEntry === null ? t`Finding marked as failed by user.` : t`State changed to failed by user.`;
+  }
   if (facts.handover) {
-    return entry.state === 'applicable'
-      ? t`State resynced with the connector (applicable).`
-      : t`State resynced with the connector (set aside).`;
+    return t`State resynced with the connector (applicable).`;
   }
-  if (previousEntry === null) {
-    return entry.state === 'applicable'
-      ? t`Finding marked as applicable by user.`
-      : t`Finding set aside by user.`;
-  }
-  return entry.state === 'applicable'
-    ? t`State changed to applicable by user.`
-    : t`Finding set aside by user.`;
+  return previousEntry === null ? t`Finding marked as applicable by user.` : t`State changed to applicable by user.`;
 };
 
 /**

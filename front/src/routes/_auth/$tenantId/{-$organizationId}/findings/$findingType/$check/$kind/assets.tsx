@@ -26,7 +26,7 @@ const UniqueMisconfigurationFindingAssetsTab = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets')({
   validateSearch: uniqueMisconfigurationAssetsListSearchSchema,
   search: { middlewares: [stripSearchParams(UNIQUE_MISCONFIGURATION_ASSETS_LIST_SEARCH_DEFAULTS)] },
   loader: () => ({ crumb: t`Assets` }),

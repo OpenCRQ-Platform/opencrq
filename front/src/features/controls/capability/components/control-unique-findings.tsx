@@ -20,6 +20,7 @@ import { findingTypeLabel } from '../../../findings-home/ui/finding-type-filter'
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { controlFindingsListSearchSchema } from '../control-findings-list-search';
 import { useControlFindingsQueryInput } from '../hooks/use-control-findings-query-input';
+import { checkFindingType } from '../../../finding-detail/misconfiguration-vocabulary';
 import { controlMembersOf, controlUniqueFindingName, toControlUniqueFindingRow } from '../utils/control-finding-rows';
 import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick } from './control-finding-cells';
 
@@ -31,8 +32,8 @@ const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: n
   : (
     <Link
       from="/$tenantId/{-$organizationId}/controls/$controlId"
-      to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets"
-      params={{ check: row.check, kind: row.kind }}
+      to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets"
+      params={{ findingType: checkFindingType(row.check, row.kind), check: row.check, kind: row.kind }}
       search={{ detail: row.detail ?? undefined, state, protectedBy }}
       className={`${cellLinkClassName} tabular-nums`}
       aria-label={label}
@@ -73,8 +74,8 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
         return (
           <Link
             from="/$tenantId/{-$organizationId}/controls/$controlId"
-            to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
-            params={{ check: row.original.check, kind: row.original.kind }}
+            to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
+            params={{ findingType: checkFindingType(row.original.check, row.original.kind), check: row.original.check, kind: row.original.kind }}
             search={{ detail: row.original.detail ?? undefined }}
             className={cellLinkClassName}
             title={name}
@@ -179,8 +180,8 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
       onClickRow={(row) => {
         void navigate({
           from: '/$tenantId/{-$organizationId}/controls/$controlId',
-          to: '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview',
-          params: { check: row.original.check, kind: row.original.kind },
+          to: '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview',
+          params: { findingType: checkFindingType(row.original.check, row.original.kind), check: row.original.check, kind: row.original.kind },
           search: { detail: row.original.detail ?? undefined },
         });
       }}

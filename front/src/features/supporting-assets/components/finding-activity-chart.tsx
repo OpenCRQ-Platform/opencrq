@@ -6,7 +6,7 @@ import type { HeatmapCell } from '../../../components/shared/activity-heatmap-gr
 import type { FlawKind } from '../../finding-detail/dismissal-vocabulary';
 import { addDays, buildChartDateRange, CELL_SIZE, DAYS_PER_WEEK, toDateKey, WEEKS } from '../../../components/shared/activity-chart-utils';
 import { ActivityHeatmapGrid } from '../../../components/shared/activity-heatmap-grid';
-import { dismissedStateFilterLabel, dismissedStateLabel } from '../../finding-detail/dismissal-vocabulary';
+import { applicableStateLabel, dismissedStateFilterLabel, dismissedStateLabel } from '../../finding-detail/dismissal-vocabulary';
 
 const APPLICABLE_COLOR = 'var(--color-feedback-error-primary)';
 /**
@@ -62,7 +62,7 @@ export const FindingActivityChart: FunctionComponent<FindingActivityChartProps> 
     const entry = isFuture ? null : current;
     const state = entry?.state ?? null;
     const tooltip = state === 'applicable'
-      ? t`Applicable`
+      ? applicableStateLabel(kind)
       : state === 'dismissed'
         ? dismissedStateLabel({ kind, origin: entry?.origin, dismissalType: entry?.dismissalType })
         : t`No data`;
@@ -75,7 +75,7 @@ export const FindingActivityChart: FunctionComponent<FindingActivityChartProps> 
         <svg viewBox={`0 0 ${CELL_SIZE} ${CELL_SIZE}`} style={{ width: CELL_SIZE, height: CELL_SIZE }}>
           <rect x={0} y={0} width={CELL_SIZE} height={CELL_SIZE} rx={2} style={{ fill: APPLICABLE_COLOR }} />
         </svg>
-        <Text as="span" variant="content-compact" className="text-default-secondary">{t`Applicable`}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{applicableStateLabel(kind)}</Text>
       </div>
       <div className="flex items-center gap-1.5">
         <svg viewBox={`0 0 ${CELL_SIZE} ${CELL_SIZE}`} style={{ width: CELL_SIZE, height: CELL_SIZE }}>
