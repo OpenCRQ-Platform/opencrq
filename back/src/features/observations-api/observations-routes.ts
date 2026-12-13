@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { ObservationAnswer, OutsideAnswer } from '@app/module';
+import type { FindingSourceCallRefusal, ObservationAnswer, OutsideAnswer } from '@app/module';
 import { z } from 'zod';
 import type { RateLimiter } from './rate-limiter';
 
@@ -33,6 +33,8 @@ export interface ObservationsRouteDeps {
   /** The outside source the account is registered as, undefined for an account registered as none. */
   findSource: (account: ServiceAccountIdentity) => Promise<OutsideSource | undefined>,
   apply: (account: ServiceAccountIdentity, source: OutsideSource, items: ReadonlyArray<unknown>) => Promise<ReadonlyArray<OutsideAnswer>>,
+  /** Keeps what a call got, for the source's own page: never fails the call. */
+  record: (account: ServiceAccountIdentity, source: OutsideSource, call: { answers: ReadonlyArray<OutsideAnswer> } | { refusal: FindingSourceCallRefusal }) => Promise<void>,
   /** Keyed by registration. */
   limiter: RateLimiter,
   logError: (error: unknown, message: string) => void,
@@ -53,8 +55,24 @@ const echoedId = (item: unknown): string | null => {
 
 const bearerOf = (req: FastifyRequest): string | null => /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? null;
 
+const parserRefusal = (code: string | undefined): FindingSourceCallRefusal => {
+  if (code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    return 'body_too_large';
+  }
+  return code === 'FST_ERR_CTP_INVALID_MEDIA_TYPE' ? 'invalid_request' : 'not_json';
+};
+
 export const registerObservationsRoutes = (server: FastifyInstance, deps: ObservationsRouteDeps): void => {
   const callers = new WeakMap<FastifyRequest, { account: ServiceAccountIdentity, source: OutsideSource }>();
+  // A throttled source keeps calling: its refusal is recorded once per spell, not once per call.
+  const throttled = new Set<string>();
+  const record: ObservationsRouteDeps['record'] = async (account, source, call) => {
+    try {
+      await deps.record(account, source, call);
+    } catch (error) {
+      deps.logError(error, 'Recording a call of an outside source failed');
+    }
+  };
 
   server.post(OBSERVATIONS_PATH, {
     bodyLimit: OBSERVATIONS_BODY_LIMIT_BYTES,
@@ -71,10 +89,24 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
       }
       const waitMs = deps.limiter.take(source.id);
       if (waitMs > 0) {
+        if (!throttled.has(source.id)) {
+          throttled.add(source.id);
+          await record(account, source, { refusal: 'rate_limited' });
+        }
         return reply.code(429).header('Retry-After', String(Math.ceil(waitMs / 1000))).send({ error: 'Too many requests' });
       }
+      throttled.delete(source.id);
       callers.set(req, { account, source });
       return undefined;
+    },
+    // The body is parsed after `onRequest`, so a caller whose body the parser refused is known.
+    errorHandler: async (error: { code?: string, statusCode?: number }, req, reply) => {
+      const caller = callers.get(req);
+      if (caller !== undefined) {
+        await record(caller.account, caller.source, { refusal: parserRefusal(error.code) });
+      }
+      const statusCode = error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+      return reply.code(statusCode).send({ error: statusCode === 413 ? 'Payload too large' : 'Invalid request' });
     },
   }, async (req, reply) => {
     const caller = callers.get(req);
@@ -83,6 +115,8 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
     }
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) {
+      const tooMany = parsed.error.issues.some((issue) => issue.code === 'too_big' && issue.path.join('.') === 'messages');
+      await record(caller.account, caller.source, { refusal: tooMany ? 'too_many_messages' : 'invalid_request' });
       return reply.code(400).send({ error: 'Invalid request', issues: parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), code: issue.code })) });
     }
     const { messages } = parsed.data;
@@ -90,10 +124,11 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
     try {
       const applied = await deps.apply(caller.account, caller.source, messages.filter((_, index) => !oversized[index]));
       let next = 0;
-      const answers = messages.map((item, index): WireAnswer => (oversized[index]
-        ? { id: echoedId(item), outcome: 'refused', reason: 'invalid_message' }
-        : toWire(applied[next++])));
-      return reply.send({ answers });
+      const answers = messages.map((item, index): OutsideAnswer => (oversized[index]
+        ? { id: echoedId(item), answer: { outcome: 'refused', reason: 'invalid_message' } }
+        : applied[next++]));
+      await record(caller.account, caller.source, { answers });
+      return reply.send({ answers: answers.map(toWire) });
     } catch (error) {
       deps.logError(error, 'Applying the observations an outside source posted failed');
       return reply.code(500).send({ error: 'Applying the observations failed' });

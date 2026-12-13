@@ -10,8 +10,8 @@ const { logTrace } = createLogger({ feature: 'jobs-retention' });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Clocked, not table-driven: it purges job runs and CRQ runs by age, and the CVEs that left the
- * tenant's scope, so it runs unobserved.
+ * Clocked, not table-driven: it purges job runs, CRQ runs and the calls pushed sources made by age,
+ * and the CVEs that left the tenant's scope, so it runs unobserved.
  */
 export const jobsRetentionHandler: JobHandler = async (ctx) => {
   if (ctx.signal.aborted) {
@@ -36,6 +36,8 @@ export const jobsRetentionHandler: JobHandler = async (ctx) => {
   }
   const crqRuns = await services.crqIndicators.purgeExpiredRuns(new Date(now));
   logTrace('CRQ runs purged', { tenantId: ctx.tenantId, ...crqRuns });
+
+  await services.findingSources.purgeExpiredActivity(new Date(now));
 
   const cvesPurged = await services.cve.purgeOutOfScope(ctx.signal);
   logTrace('CVEs out of scope purged', { tenantId: ctx.tenantId, cvesPurged });

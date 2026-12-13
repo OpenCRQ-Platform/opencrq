@@ -4,11 +4,13 @@ import type { JobContext } from '@app/module';
 const mockPurgeExpiredRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeExpiredCrqRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeOutOfScope = vi.fn().mockResolvedValue(0);
+const mockPurgeExpiredActivity = vi.fn().mockResolvedValue(undefined);
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   jobs: { purgeExpiredRuns: mockPurgeExpiredRuns },
   crqIndicators: { purgeExpiredRuns: mockPurgeExpiredCrqRuns },
   cve: { purgeOutOfScope: mockPurgeOutOfScope },
+  findingSources: { purgeExpiredActivity: mockPurgeExpiredActivity },
 });
 
 vi.mock('@app/module', () => ({
@@ -80,6 +82,14 @@ describe('jobsRetentionHandler', () => {
     await jobsRetentionHandler(makeCtx());
 
     expect(mockPurgeExpiredCrqRuns).toHaveBeenCalledWith(new Date(NOW));
+  });
+
+  it('purges the calls of the pushed sources as of now', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+
+    await jobsRetentionHandler(makeCtx());
+
+    expect(mockPurgeExpiredActivity).toHaveBeenCalledWith(new Date(NOW));
   });
 
   it('purges the CVEs out of the tenant\'s scope, handing the run\'s signal down', async () => {

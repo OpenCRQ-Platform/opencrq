@@ -863,6 +863,8 @@ export const findingSourceRegistrations = pgTable('finding_source_registrations'
   unique('finding_source_registrations_connector_uq').on(table.tenantId, table.connectorId),
   unique('finding_source_registrations_push_identity_uq').on(table.tenantId, table.pushIdentity),
   unique('finding_source_registrations_service_account_uq').on(table.tenantId, table.serviceAccountId),
+  // Redundant with the primary key, and what the composite foreign keys of a source's activity point at.
+  unique('finding_source_registrations_id_tenant_id_uq').on(table.id, table.tenantId),
   // Two connections of one type are one source, but a source no connector sends is registered once.
   uniqueIndex('finding_source_registrations_source_uq').on(table.tenantId, table.source).where(sql`${table.connectorId} IS NULL`),
   check('finding_source_registrations_sender_ck', sql`(${table.connectorId} IS NULL) <> (${table.pushIdentity} IS NULL AND ${table.serviceAccountId} IS NULL)`),

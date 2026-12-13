@@ -96,6 +96,8 @@ export type {
   RunUnit,
 } from './modules/connectors/inventory';
 export { CONNECTOR_STATES, STREAM_CONNECTIONS } from './modules/connectors/status';
+export { FINDING_SOURCE_CALL_REFUSAL_VALUES, PUSHED_SOURCE_STATES } from './modules/finding-sources/constants';
+export type { FindingSourceCallRefusal, PushedSourceState, UnappliedObservationOutcome } from './modules/finding-sources/constants';
 export type { ConnectorState, StreamConnection } from './modules/connectors/status';
 export { JOB_HEALTHS } from './modules/jobs/health';
 export type { JobHealth } from './modules/jobs/health';
@@ -226,6 +228,7 @@ export {
   EXPECTATION_TYPE_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
   FINDING_LIST_STATES,
+  FINDING_SOURCE_TYPE_PATTERN,
   FINDINGS_SEARCH_MAX_LENGTH,
   isLossBearingAssetCategory,
   isTlsPqcCheckKind,
@@ -233,6 +236,7 @@ export {
   MISCONFIGURATION_DEFECT_KIND_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MISCONFIGURATION_KIND_VALUES,
+  RESERVED_FINDING_SOURCE_TYPES,
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
@@ -273,6 +277,7 @@ export type {
   ObservationStatus,
   TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';
+export type { ObservationRefusal } from './modules/supporting-assets/observation-message';
 // Type-only: the discriminated per-family properties block a supporting asset's source can carry.
 export type { AssetObservationProperties } from './modules/supporting-assets/types';
 export { IDENTITY_FAMILY_VALUES, identityFamilyOf } from './modules/supporting-assets/identity-families';
