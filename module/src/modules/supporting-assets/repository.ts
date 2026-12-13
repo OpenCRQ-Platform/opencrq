@@ -2021,7 +2021,6 @@ export const supportingAssetsRepository = defineRepository({
         .where(and(inUuids(assetEvidenceSources.id, rows.map((row) => row.id)), ne(assetEvidenceSources.status, status)));
     }
   },
-  /** The integration source of each of these connectors, which their observations keep after them. */
   findConnectorSources: async ({ db, views }, connectorIds: ReadonlyArray<string>): Promise<Map<string, ObservationSource>> => {
     if (connectorIds.length === 0) {
       return new Map();

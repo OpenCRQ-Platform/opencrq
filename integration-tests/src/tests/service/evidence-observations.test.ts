@@ -212,8 +212,8 @@ describe('evidence observations', () => {
     await walk(defender, '');
     await walk(openaev, SCENARIO);
     expect((await observationsOf()).map(({ source, status, result }) => ({ source, status, result }))).toEqual([
-      { source: 'openaev', status: 'retired', result: 'fail' },
       { source: 'microsoft_graph', status: 'not_reported', result: null },
+      { source: 'openaev', status: 'retired', result: 'fail' },
     ]);
 
     await defenderReport(new Date());
@@ -233,8 +233,8 @@ describe('evidence observations', () => {
     await techniqueReport(false, new Date());
     await db.delete(integrationSettings).where(eq(integrationSettings.id, openaev.id));
     expect((await observationsOf()).map(({ source, status, connectorId }) => ({ source, status, connectorId }))).toEqual([
-      { source: 'openaev', status: 'retired', connectorId: null },
       { source: 'microsoft_graph', status: 'open', connectorId: defender.id },
+      { source: 'openaev', status: 'retired', connectorId: null },
     ]);
   });
 
@@ -255,6 +255,7 @@ describe('evidence observations', () => {
     });
 
     it('is still reported by nobody, counted among no connector\'s findings, shows no source and can be removed', async () => {
+      await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
       const counts = await services.withOrigin(adminOrigin).findingScore.getFindingCountsBySource();
       expect(counts).toEqual([{ source: 'user', findingCount: 1 }]);
       expect((await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId))?.sources).toEqual([]);

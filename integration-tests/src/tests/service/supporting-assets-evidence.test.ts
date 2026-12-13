@@ -303,8 +303,8 @@ describe('Supporting Assets Service', () => {
       expect(blocked).toBe(true);
       await expect(deleting).rejects.toBeInstanceOf(ConnectorBackedEvidenceError);
       expect(await db.select().from(assetEvidence).where(eq(assetEvidence.id, evidenceId))).toHaveLength(1);
-      expect(await db.select().from(assetEvidenceSources)
-        .where(eq(assetEvidenceSources.assetEvidenceId, evidenceId))).toHaveLength(1);
+      expect((await db.select({ origin: assetEvidenceSources.origin }).from(assetEvidenceSources)
+        .where(eq(assetEvidenceSources.assetEvidenceId, evidenceId))).map((row) => row.origin).sort()).toEqual(['connector', 'manual']);
     });
 
     it('requires a userId: connector-attributed findings go through bulkUpsertEvidence, never createEvidence', async () => {
