@@ -42,7 +42,8 @@ interface FindingHeaderPanelProps {
   dismissalType: DismissalType | null,
   /** How long the finding has been in its current state, already worded by the score vocabulary. */
   stateDuration: string | null,
-  otherImpactedAssetCount: number,
+  /** The other assets holding the CVE in the estate the page reads, null until they are counted. */
+  otherImpactedAssetCount: number | null,
   /** One source per observation of the finding, the one its author holds included. */
   observationSources: ReadonlyArray<ObservationSource>,
   actions: ReactNode,
@@ -134,10 +135,12 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
           params={{ tenantId, supportingAssetId }}
         />
       </HeroStat>
-      <OtherAssetsStat
-        counts={{ impactedAssetCount: otherImpactedAssetCount, passedAssetCount: null }}
-        link={<Link to="/$tenantId/{-$organizationId}/findings/cve/$cveId" params={{ tenantId, cveId }} />}
-      />
+      {otherImpactedAssetCount !== null && (
+        <OtherAssetsStat
+          counts={{ impactedAssetCount: otherImpactedAssetCount, passedAssetCount: null }}
+          link={<Link to="/$tenantId/{-$organizationId}/findings/cve/$cveId" params={(prev) => ({ ...prev, tenantId, cveId })} />}
+        />
+      )}
       <ObservationsTile observationSources={observationSources} />
     </EntityHero>
   );

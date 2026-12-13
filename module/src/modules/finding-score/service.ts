@@ -583,8 +583,6 @@ export interface WeakestPathResistance {
 
 export interface FindingScoreBreakdown extends ScoredFinding {
   columns: FindingScoreColumns,
-  /** Assets of the tenant other than this one holding the same CVE, applicable or an accepted risk. */
-  otherImpactedAssetCount: number,
   /** The run behind each side's weakest technique, null on a side no technique stands on. */
   resistance: {
     exploitation: WeakestPathResistance | null,
@@ -600,7 +598,6 @@ export interface UnscoredFindingBreakdown extends Omit<ScoredFinding, keyof Find
   band: null,
   pendingVector: boolean,
   columns: FindingScoreColumns,
-  otherImpactedAssetCount: number,
 }
 
 /**
@@ -2557,22 +2554,18 @@ export const findingScoreService = defineService(
       return null;
     }
     const { read, stored, pendingVector } = assembled;
-    const [columns, otherImpactedAssetCount] = await Promise.all([
-      assembleColumns(ctx, read, context.resistance.estateOptions.familyShareByCapability ?? new Map()),
-      ctx.repo.countOtherAssetsOfDefinition({ evidenceId, mappedToOrganizationId: null }).then((counts) => counts?.impacted ?? 0),
-    ]);
+    const columns = await assembleColumns(ctx, read, context.resistance.estateOptions.familyShareByCapability ?? new Map());
     if (stored === null) {
       const {
         score: _score, band: _band, factors: _factors, reachabilityAndThreat: _reachabilityAndThreat,
         exploitability: _exploitability, impact: _impact, composition: _composition, limitingTerm: _limitingTerm,
         ...evidence
       } = read;
-      return { ...evidence, score: null, band: null, pendingVector, columns, otherImpactedAssetCount };
+      return { ...evidence, score: null, band: null, pendingVector, columns };
     }
     return {
       ...stored,
       columns,
-      otherImpactedAssetCount,
       resistance: {
         exploitation: explainExploitationResistance(context, stored),
         impact: explainImpactResistance(context, stored),

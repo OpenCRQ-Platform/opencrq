@@ -98,7 +98,6 @@ const breakdown = (): FindingScoreBreakdown => ({
   firstSeenAt: '2026-09-01T00:00:00.000Z',
   currentState: 'applicable',
   currentStateSince: null,
-  otherImpactedAssetCount: 0,
   score: 42,
   band: 'medium',
   reachabilityAndThreat: 0.9563333333333333,

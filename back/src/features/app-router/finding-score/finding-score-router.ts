@@ -1146,7 +1146,6 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .output(z.union([
       ScoredFindingSchema.extend({
         columns: FindingScoreColumnsSchema,
-        otherImpactedAssetCount: z.number().int(),
         factors: ScoreTermsSchema,
         composition: CompositionSchema,
         resistance: z.object({
@@ -1168,7 +1167,6 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         band: z.null(),
         pendingVector: z.boolean(),
         columns: FindingScoreColumnsSchema,
-        otherImpactedAssetCount: z.number().int(),
       }),
     ]).nullable())
     .query(({ input, ctx: { services, origin } }) =>
