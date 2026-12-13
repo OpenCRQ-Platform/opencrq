@@ -19,10 +19,7 @@ const staleTestHint = (lastTestedAt: string | Date, { afterDays, counts }: Stale
     });
 };
 
-/**
- * A finding's last sighting, or for an expectation whose last test is stale, how long ago it was
- * tested, in place of the date. Rendered inside a `TooltipHintProvider`.
- */
+/** Rendered inside a `TooltipHintProvider`. */
 export const LastSeenCell: FunctionComponent<{ lastEvaluatedAt: string | Date | null, staleTest?: StaleTest | null }> = ({ lastEvaluatedAt, staleTest }) => {
   if (lastEvaluatedAt === null) {
     return <EmptyValue />;

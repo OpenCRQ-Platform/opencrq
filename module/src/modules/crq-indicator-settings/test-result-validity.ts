@@ -16,7 +16,6 @@ export const validityStart = (validity: TestResultValidity, now: Date): Date | n
 export const isWithinValidity = (measuredAt: Date, validity: TestResultValidity, now: Date): boolean =>
   validity.measuredValidityDays === null || (now.getTime() - measuredAt.getTime()) / DAY_MS <= validity.measuredValidityDays;
 
-/** An expectation whose last test is older than the validity: how old in days, past how many, and whether it still counts. */
 export interface StaleTest {
   days: number,
   afterDays: number,
@@ -24,9 +23,9 @@ export interface StaleTest {
 }
 
 /**
- * Null on anything but an expectation last tested before the tenant's validity, or before
- * `SCAN_RECENCY_DAYS` while none is set: such a result still counts, `isWithinValidity` keeping a
- * result of any age then, so `counts` is what tells the two apart.
+ * Null unless an expectation was last tested before the tenant's validity, or before
+ * `SCAN_RECENCY_DAYS` while none is set, when `isWithinValidity` keeps a result of any age: `counts`
+ * tells the two apart.
  */
 export const staleTest = (
   finding: { type: FindingDefinitionKind, lastEvaluatedAt: Date | null },

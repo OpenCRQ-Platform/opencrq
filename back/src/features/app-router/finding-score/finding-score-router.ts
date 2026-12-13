@@ -421,7 +421,6 @@ const StaleTestSchema = z.object({
   counts: z.boolean(),
 }) satisfies z.ZodType<StaleTest>;
 
-/** Every row of a page read against one validity and one instant, so the rows and their tooltips agree. */
 const withStaleTests = <T extends { type: FindingDefinitionKind, lastEvaluatedAt: Date | null }>(items: Array<T>, validity: TestResultValidity) => {
   const now = new Date();
   return items.map((item) => ({ ...item, staleTest: staleTest(item, validity, now) }));
@@ -464,7 +463,6 @@ const FindingListRowSchema = z.object({
   sources: z.array(z.string()),
   sourceCount: z.number().int(),
   lastEvaluatedAt: z.date().nullable(),
-  /** Set on an expectation whose last test is older than the validity of a test result alone. */
   staleTest: StaleTestSchema.nullable(),
   firstSeenAt: z.date(),
 });

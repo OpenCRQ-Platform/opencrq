@@ -34,7 +34,7 @@ export const EvidenceStateChip: FunctionComponent<{
   return <Chip severity="neutral" label={dismissedStateLabel({ kind, origin, dismissalType })} />;
 };
 
-/** A finding's state on the lists, as the server read it; a person's decision keeps the type it was recorded under. */
+/** A person's decision reads the type it was recorded under. */
 export const FindingListStateChip: FunctionComponent<{ state: FindingListState, dismissalType: DismissalType | null }> = ({ state, dismissalType }) => {
   if (state === 'applicable') {
     return <Chip severity="critical" label={findingListStateLabel(state)} />;

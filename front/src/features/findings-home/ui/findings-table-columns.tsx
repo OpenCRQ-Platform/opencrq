@@ -162,7 +162,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       accessorFn: (row) => row.lastEvaluatedAt,
       sortUndefined: 'last',
       header: t`Last seen`,
-      size: 190,
+      size: 210,
       cell: ({ row }): ReactElement => (
         <TooltipHintProvider>
           <LastSeenCell lastEvaluatedAt={row.original.lastEvaluatedAt} staleTest={row.original.staleTest} />

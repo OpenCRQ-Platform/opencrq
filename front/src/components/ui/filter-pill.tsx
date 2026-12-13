@@ -55,7 +55,7 @@ export const FilterPill: FunctionComponent<FilterPillProps> = ({ label, valueLab
 interface FilterPillCheckboxItemProps {
   checked: boolean,
   onToggle: () => void,
-  /** Listed but not choosable, so the menu keeps its shape; `hint` says why. */
+  /** Listed but not choosable, so the menu keeps its shape. */
   disabled?: boolean,
   hint?: string,
   children: ReactNode,

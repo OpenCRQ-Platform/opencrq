@@ -150,6 +150,11 @@ const isMisconfiguration = (views: RepositoryContext['views']) => isNotNull(view
  */
 const isOnFindingsList = (views: RepositoryContext['views']) => or(isListedFinding(views), isMisconfiguration(views));
 
+/** What a read over the findings list joins, so `listedState` reads the definition's kind off it. */
+const definitionJoin = (views: RepositoryContext['views']) => [views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId)] as const;
+
+const listedState = (views: RepositoryContext['views']) => findingListState(views, views.findingDefinitions.kind);
+
 const findingsOfType = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, type: FindingDefinitionKind | null | undefined) => (type == null
   ? undefined
   : inArray(
@@ -308,6 +313,7 @@ const highestScoredPageIds = async (
     .select({ assetEvidenceId: views.findingScores.assetEvidenceId })
     .from(views.assetEvidence)
     .innerJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+    .innerJoin(...definitionJoin(views))
     .where(scored)
     .orderBy(sql`${views.findingScores.score} desc nulls last`, asc(views.findingScores.assetEvidenceId))
     .limit(page.limit)
@@ -323,12 +329,14 @@ const highestScoredPageIds = async (
       .select({ value: count() })
       .from(views.assetEvidence)
       .innerJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(...definitionJoin(views))
       .where(scored)
       .then((rows) => rows.at(0)?.value ?? 0);
   const unscoredIds = await db
     .select({ assetEvidenceId: views.assetEvidence.id })
     .from(views.assetEvidence)
     .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+    .innerJoin(...definitionJoin(views))
     // A finding whose score a recompute cleared since the first statement is already on the page.
     .where(and(listed, isNull(views.findingScores.score), scoredIds.length === 0 ? undefined : notInArray(views.assetEvidence.id, scoredIds)))
     .orderBy(asc(views.assetEvidence.id))
@@ -348,7 +356,7 @@ const findingsInListStates = (views: RepositoryContext['views'], states: Readonl
   if (states === null) {
     return undefined;
   }
-  return states.length === 0 ? sql`false` : inArray(findingListState(views), [...states]);
+  return states.length === 0 ? sql`false` : inArray(listedState(views), [...states]);
 };
 
 /** `null` for a scope measured over the whole tenant estate: the caller resolves the mode. */
@@ -1775,7 +1783,7 @@ export const findingScoreRepository = defineRepository({
       score: views.findingScores.score,
       name: sql`coalesce(${views.cve.cveId}, ${views.mitreTechniques.externalId}, ${views.assetEvidence.misconfigurationKind})`,
       kind: views.findingDefinitions.kind,
-      currentState: findingListState(views),
+      currentState: listedState(views),
       assetName: asset.displayName,
       assetCategoryId: asset.categoryId,
       lastEvaluatedAt: views.assetEvidence.evaluatedAt,
@@ -1796,6 +1804,7 @@ export const findingScoreRepository = defineRepository({
       .select({ assetEvidenceId: views.assetEvidence.id })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(...definitionJoin(views))
       .$dynamic();
     const ordered = params.sortBy === 'name'
       ? narrowed
@@ -1803,9 +1812,7 @@ export const findingScoreRepository = defineRepository({
         .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.assetEvidence.mitreTechniqueId))
       : params.sortBy === 'assetName' || params.sortBy === 'assetCategoryId'
         ? narrowed.innerJoin(...findingAsset(views, { sortsOnAsset: true }).join)
-        : params.sortBy === 'kind'
-          ? narrowed.innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
-          : narrowed;
+        : narrowed;
     const listed = listedFindingsWhere({ db, views }, params);
     const pageIds = params.sortBy === 'score' && params.sortDesc
       ? await highestScoredPageIds({ db, views }, listed, params)
@@ -1830,7 +1837,7 @@ export const findingScoreRepository = defineRepository({
         pendingVector: findingPendingVector(views),
         nvdRecordMissing: cveNvdRecordMissing({ db, views }),
         currentState: state,
-        listState: findingListState(views),
+        listState: listedState(views),
         type: views.findingDefinitions.kind,
         reappearanceCount: views.assetEvidence.reappearanceCount,
         stateOrigin: latest.origin,
@@ -1882,7 +1889,7 @@ export const findingScoreRepository = defineRepository({
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .innerJoin(...join)
-      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
+      .innerJoin(...definitionJoin(views))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.assetEvidence.mitreTechniqueId))
       .leftJoinLateral(latest, LATERAL_ON)
@@ -1931,17 +1938,14 @@ export const findingScoreRepository = defineRepository({
 
   /** The findings the filter lists in each list state, whatever states it narrows to; a state with none is absent. */
   countListedFindingsByState: async ({ db, views }, filter: ListedFindingsFilter) => {
-    // Grouped outside: Postgres refuses a group key holding the definition probe, a correlated subquery.
-    const listed = db
-      .select({ state: findingListState(views).as('state') })
+    const listState = listedState(views);
+    return db
+      .select({ state: listState, value: count() })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(...definitionJoin(views))
       .where(listedFindingsWhere({ db, views }, { ...filter, states: null }))
-      .as('listed');
-    return db
-      .select({ state: listed.state, value: count() })
-      .from(listed)
-      .groupBy(listed.state);
+      .groupBy(listState);
   },
 
   /**
@@ -1966,12 +1970,13 @@ export const findingScoreRepository = defineRepository({
         worstRank: sql<number>`min(${misconfigurationStateRank(views)})`.as('worst_rank'),
         inStates: (states === null
           ? sql<boolean>`true`
-          : states.length === 0 ? sql<boolean>`false` : sql<boolean>`bool_or(${inArray(findingListState(views), [...states])})`).as('in_states'),
+          : states.length === 0 ? sql<boolean>`false` : sql<boolean>`bool_or(${inArray(listedState(views), [...states])})`).as('in_states'),
         firstSeenAt: sql<Date>`min(${views.assetEvidence.createdAt})`.as('first_seen_at'),
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .innerJoin(...definitionJoin(views))
       .where(and(where, isMisconfiguration(views)))
       .groupBy(views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind, views.assetEvidence.misconfigurationDetail, views.assetEvidence.supportingAssetId)
       .as('misconfiguration_per_asset');

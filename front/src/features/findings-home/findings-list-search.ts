@@ -15,7 +15,7 @@ export const findingSourceSearchParam = z.enum([...INTEGRATION_SOURCES, 'user', 
 // Held to the server's bound, which refuses the whole query past it.
 export const findingsSearchParam = urlSearchText.transform((search) => search.slice(0, FINDINGS_SEARCH_MAX_LENGTH));
 
-/** `technique` is the type a technique test was filed under before the definitions had a kind, kept by saved addresses. */
+/** Saved addresses still carry `technique`, the former type of a technique test. */
 export const findingTypeSearchParam = z.preprocess(
   (value) => (value === 'technique' ? 'expectation' : value),
   z.enum([...FINDING_DEFINITION_KIND_VALUES, 'all']),

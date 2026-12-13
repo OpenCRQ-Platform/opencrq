@@ -11,7 +11,7 @@ interface FindingListStateFilterProps {
   value: ReadonlyArray<FindingListState>,
   /** `undefined` while the list loads: the rows then show no count rather than a zero. */
   counts: Record<FindingListState, number> | undefined,
-  /** False while the list is narrowed to a type that cannot pass: Passed stays listed, greyed. */
+  /** False under a type that cannot pass: Passed stays listed, greyed. */
   canPass?: boolean,
   onChange: (states: Array<FindingListState>) => void,
 }

@@ -99,7 +99,6 @@ export const toFindingSort = (sort: { id: string, desc: boolean } | undefined): 
   return { sortBy: column.sortBy, sortDesc: column.reversed ? !sort.desc : sort.desc };
 };
 
-/** A technique test says what it tests after the technique's name, since its type no longer does. */
 const findingDetail = (finding: FindingTableSource): string | null => {
   if (finding.cveId !== null) {
     return finding.cveTitle;
