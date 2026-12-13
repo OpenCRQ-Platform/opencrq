@@ -28,12 +28,15 @@ export {
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
 export {
-  MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
+  MAPPING_RULE_MODES,
+  MAPPING_RULE_SOURCE_MAX_LENGTH,
+  MAPPING_RULE_TEXT_MATCHES,
+  MAPPING_RULE_TEXT_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TYPES,
 } from './modules/control-points/constants';
-export type { MappingChange, MappingChangeCause, MeasurementRuleType } from './modules/control-points/constants';
+export type { MappingChange, MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './modules/control-points/constants';
 export type { MappingEffect } from './modules/control-points/definition-mapping';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';

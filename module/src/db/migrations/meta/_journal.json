@@ -468,6 +468,13 @@
       "when": 1797182124509,
       "tag": "0066_observation_effects_on_the_mapping",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797195036035,
+      "tag": "0067_mapping_rules_on_the_message",
+      "breakpoints": true
     }
   ],
   "version": "7",

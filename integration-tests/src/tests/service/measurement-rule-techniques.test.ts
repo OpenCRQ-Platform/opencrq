@@ -24,8 +24,12 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
 
   const scoped = (as: EventOrigin = origin) => services.withOrigin(as).controlPoints;
 
+  /** Each rule as its first control, which is its only one for every rule read here. */
+  const listFlat = async (as: EventOrigin = origin) => (await scoped(as).listMeasurementRulesWithMatches())
+    .map((rule) => ({ ...rule.controls[0]!, id: rule.id, name: rule.name, enabled: rule.enabled, isDefault: rule.isDefault }));
+
   const defaultRule = async (kind: MisconfigurationDefectKind) =>
-    (await scoped().listMeasurementRulesWithMatches()).find((rule) => rule.isDefault && rule.misconfigurationKind === kind)!;
+    (await listFlat()).find((rule) => rule.isDefault && rule.misconfigurationKind === kind)!;
 
   const ruleInput = (rule: Awaited<ReturnType<typeof defaultRule>>, techniques: Array<{ techniqueExternalId: string, function: 'prevent' | 'detect' | 'renders_unusable' }>) => ({
     name: rule.name,
@@ -71,7 +75,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
   });
 
   it('gives a new tenant the default techniques on its default rules', async () => {
-    const rules = await scoped().listMeasurementRulesWithMatches();
+    const rules = await listFlat();
     const byKind = Object.fromEntries(rules.filter((rule) => rule.type === 'misconfiguration').map((rule) => [rule.misconfigurationKind, pairs(rule.techniques)]));
 
     expect(byKind).toEqual({
@@ -118,7 +122,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
       techniques: [{ techniqueExternalId: 'T1600', function: 'prevent' }],
     }));
 
-    const rules = await scoped().listMeasurementRulesWithMatches();
+    const rules = await listFlat();
     expect(rules.find((candidate) => candidate.id === rule.id)?.techniques).toEqual([]);
     expect(pairs(rules.find((candidate) => candidate.id === id)!.techniques)).toEqual(['T1600 prevent']);
   });
@@ -162,11 +166,11 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     const other = await createTenantWithAdmin(services);
     const otherAsset = await createAsset(other.origin);
     await misconfiguration(otherAsset, 'legacy_protocol', { tenant: other.tenantId });
-    const otherRule = (await scoped(other.origin).listMeasurementRulesWithMatches()).find((rule) => rule.isDefault && rule.misconfigurationKind === 'legacy_protocol')!;
+    const otherRule = (await listFlat(other.origin)).find((rule) => rule.isDefault && rule.misconfigurationKind === 'legacy_protocol')!;
 
     expect(await scoped().getAssetMisconfigurationTechniques(otherAsset)).toEqual([]);
     expect(pairs(await scoped(other.origin).getAssetMisconfigurationTechniques(otherAsset))).toEqual(['T1557 prevent']);
     await expect(scoped().updateMappingRule(otherRule.id, legacyRuleInput(ruleInput(otherRule, [])))).rejects.toThrow();
-    expect(pairs((await scoped(other.origin).listMeasurementRulesWithMatches()).find((rule) => rule.id === otherRule.id)!.techniques)).toEqual(['T1557 prevent']);
+    expect(pairs((await listFlat(other.origin)).find((rule) => rule.id === otherRule.id)!.techniques)).toEqual(['T1557 prevent']);
   });
 });

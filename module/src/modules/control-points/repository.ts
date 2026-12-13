@@ -1,22 +1,28 @@
 import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import type { MappingChangeCause, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
-import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
+import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingRuleCondition } from './mapping-rules';
 import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
+import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
 import { findingDefinitionKind } from '../supporting-assets/finding-kind';
 import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
+/** Namespaces the advisory lock serializing a tenant's rule writes with the writes of its mapping. */
+const MAPPING_RULES_LOCK_CLASS = 1568;
+const MAPPING_RULE_WRITE_TIMEOUT = '30s';
+
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
 const dbNow = () => sql`now()` as unknown as Date;
 
 export interface MeasurementRuleRow {
   id: string,
+  ruleGroupId: string,
   name: string,
   type: MeasurementRuleType,
   capabilityId: string,
@@ -26,10 +32,16 @@ export interface MeasurementRuleRow {
   /** Set on a `misconfiguration` rule only, both or neither. */
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationDefectKind | null,
-  definitionKind: FindingDefinitionKind,
-  codePattern: string | null,
+  source: ObservationSource | null,
+  subSource: string | null,
+  definitionKind: FindingDefinitionKind | null,
+  codeMatch: MappingRuleTextMatch | null,
+  codeValue: string | null,
+  nameMatch: MappingRuleTextMatch | null,
+  nameValue: string | null,
   testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
+  mode: MappingRuleMode,
   measures: boolean,
   reach: number | null,
 }
@@ -43,14 +55,37 @@ export interface MappingValueRef {
 
 type Operand = SQLWrapper | string | null;
 
-/** The definitions a condition targets, as `apply_mapping_rules` matches them. */
+type ConditionOperands = Record<
+  'source' | 'subSource' | 'kind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFamily' | 'testsFunction',
+  Operand
+>;
+
+export const conditionOperands = (condition: MappingRuleCondition): ConditionOperands => ({
+  source: condition.source,
+  subSource: condition.subSource,
+  kind: condition.kind,
+  codeMatch: condition.code?.match ?? null,
+  codeValue: condition.code?.value ?? null,
+  nameMatch: condition.name?.match ?? null,
+  nameValue: condition.name?.value ?? null,
+  testsFamily: condition.testsFamily,
+  testsFunction: condition.testsFunction,
+});
+
+/**
+ * The definitions a condition targets, as `apply_mapping_rules` matches them. `observedBy` is whether
+ * one observation of the definition, closed or not, comes from the condition's source and sub-source.
+ */
 const definitionMatches = (
-  definition: Record<'kind' | 'identifier' | 'testsFamily' | 'testsFunction', SQLWrapper>,
-  condition: Record<'kind' | 'codePattern' | 'testsFamily' | 'testsFunction', Operand>,
-): SQL => sql`${definition.kind} = ${condition.kind}
-  AND (${condition.codePattern}::text IS NULL OR lower(${definition.identifier}) LIKE public.mapping_rule_like(${condition.codePattern}) ESCAPE '\\')
+  definition: Record<'kind' | 'identifier' | 'name' | 'testsFamily' | 'testsFunction', SQLWrapper>,
+  condition: ConditionOperands,
+  observedBy: SQL,
+): SQL => sql`(${condition.kind}::text IS NULL OR ${definition.kind} = ${condition.kind})
+  AND public.mapping_rule_text_matches(${definition.identifier}, ${condition.codeMatch}::text, ${condition.codeValue}::text)
+  AND public.mapping_rule_text_matches(${definition.name}, ${condition.nameMatch}::text, ${condition.nameValue}::text)
   AND (${condition.testsFamily}::text IS NULL OR ${definition.testsFamily} = ${condition.testsFamily})
-  AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})`;
+  AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})
+  AND ((${condition.source}::text IS NULL AND ${condition.subSource}::text IS NULL) OR ${observedBy})`;
 
 export const controlPointsRepository = defineRepository({
   findCapabilityExternalId: async ({ db, views }, capabilityId: string): Promise<string | null> => {
@@ -62,6 +97,7 @@ export const controlPointsRepository = defineRepository({
   listMeasurementRules: async ({ db, views }): Promise<Array<MeasurementRuleRow>> => db
     .select({
       id: views.measurementRules.id,
+      ruleGroupId: views.measurementRules.ruleGroupId,
       name: views.measurementRules.name,
       type: views.measurementRules.type,
       capabilityId: views.measurementRules.capabilityId,
@@ -70,27 +106,66 @@ export const controlPointsRepository = defineRepository({
       isDefault: views.measurementRules.isDefault,
       misconfigurationCheck: views.measurementRules.misconfigurationCheck,
       misconfigurationKind: views.measurementRules.misconfigurationKind,
-      definitionKind: sql<FindingDefinitionKind>`${views.measurementRules.definitionKind}`,
-      codePattern: views.measurementRules.codePattern,
+      source: views.measurementRules.source,
+      subSource: views.measurementRules.subSource,
+      definitionKind: views.measurementRules.definitionKind,
+      codeMatch: views.measurementRules.codeMatch,
+      codeValue: views.measurementRules.codeValue,
+      nameMatch: views.measurementRules.nameMatch,
+      nameValue: views.measurementRules.nameValue,
       testsFamily: views.measurementRules.testsFamily,
       testsFunction: views.measurementRules.testsFunction,
+      mode: views.measurementRules.mode,
       measures: views.measurementRules.measures,
       reach: views.measurementRules.reach,
     })
     .from(views.measurementRules)
     .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.measurementRules.capabilityId))
-    .orderBy(asc(views.measurementRules.name), asc(views.measurementRules.id)),
+    .orderBy(asc(views.measurementRules.name), asc(views.controlCapabilities.externalId), asc(views.measurementRules.id)),
 
-  findMeasurementRule: async ({ db, views }, id: string) => {
-    const [row] = await db.select({
+  /** The rows of one rule, one per control it names. */
+  findMeasurementRuleGroup: async ({ db, views }, ruleGroupId: string) => db
+    .select({
       id: views.measurementRules.id,
       type: views.measurementRules.type,
       enabled: views.measurementRules.enabled,
       isDefault: views.measurementRules.isDefault,
       capabilityId: views.measurementRules.capabilityId,
     })
-      .from(views.measurementRules).where(eq(views.measurementRules.id, id)).limit(1);
-    return row ?? null;
+    .from(views.measurementRules)
+    .where(eq(views.measurementRules.ruleGroupId, ruleGroupId))
+    .orderBy(asc(views.measurementRules.id)),
+
+  /** Whether another rule than `ruleGroupId` already holds the name. */
+  isRuleNameTaken: async ({ db, views }, name: string, ruleGroupId: string): Promise<boolean> => {
+    const [row] = await db.select({ id: views.measurementRules.id }).from(views.measurementRules)
+      .where(and(eq(views.measurementRules.name, name), sql`${views.measurementRules.ruleGroupId} <> ${ruleGroupId}`))
+      .limit(1);
+    return row !== undefined;
+  },
+
+  /**
+   * Taken first in every transaction writing rules: `apply_mapping_rules` takes the same lock shared
+   * before locking any mapping row, so a rule write and a sync on the tenant run one after the other.
+   * A pattern matched on every definition cannot hold the lock past the timeout.
+   */
+  lockTenantMappingRules: async ({ rawDb }, tenantId: string): Promise<void> => {
+    // eslint-disable-next-line no-restricted-syntax -- an advisory lock and a setting of the caller's own transaction, no table data
+    await rawDb().execute(sql`select pg_advisory_xact_lock(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId})), set_config('statement_timeout', ${MAPPING_RULE_WRITE_TIMEOUT}, true)`);
+  },
+
+  /** False when PostgreSQL cannot compile the pattern as `apply_mapping_rules` will match it. */
+  isRegularExpressionValid: async ({ rawDb }, pattern: string): Promise<boolean> => {
+    try {
+      // eslint-disable-next-line no-restricted-syntax -- compiles a pattern against a literal, no table data
+      await rawDb().execute(sql`select '' ~* ${pattern}`);
+      return true;
+    } catch (error) {
+      if (isInvalidRegularExpression(error)) {
+        return false;
+      }
+      throw error;
+    }
   },
 
   insertMeasurementRule: async ({ db }, value: typeof measurementRules.$inferInsert): Promise<void> => {
@@ -103,6 +178,10 @@ export const controlPointsRepository = defineRepository({
   ): Promise<boolean> =>
     (await db.update(measurementRules).set({ ...value, updatedAt: dbNow() }).where(eq(measurementRules.id, id)).returning()).length > 0,
 
+  /** False when the rule is gone or out of the caller's reach. */
+  setRuleGroupEnabled: async ({ db }, ruleGroupId: string, enabled: boolean): Promise<boolean> =>
+    (await db.update(measurementRules).set({ enabled, updatedAt: dbNow() }).where(eq(measurementRules.ruleGroupId, ruleGroupId)).returning()).length > 0,
+
   deleteMeasurementRules: async ({ db }, ids: ReadonlyArray<string>): Promise<void> => {
     if (ids.length === 0) {
       return;
@@ -110,37 +189,70 @@ export const controlPointsRepository = defineRepository({
     await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
   },
 
+  /** The ids of the rows of the rules, default ones included. */
+  findRuleGroupRowIds: async ({ db, views }, ruleGroupIds: ReadonlyArray<string>): Promise<Array<{ id: string, isDefault: boolean }>> => (ruleGroupIds.length === 0
+    ? []
+    : db.select({ id: views.measurementRules.id, isDefault: views.measurementRules.isDefault }).from(views.measurementRules)
+      .where(inUuids(views.measurementRules.ruleGroupId, ruleGroupIds))),
+
   withMappingCause: async ({ rawDb }, cause: MappingChangeCause, write: () => Promise<void>): Promise<void> =>
     // eslint-disable-next-line no-restricted-syntax -- a setting of the caller's own transaction, no table data
     withMappingCause(rawDb(), cause, write),
 
-  /** Per rule, the applicable findings filed under a definition its condition targets, enabled or not. */
+  /** Per rule row, the applicable findings filed under a definition its condition targets, enabled or not. */
   countRuleMatches: async ({ db, views }): Promise<Array<{ ruleId: string, findings: number }>> => {
     const rules = views.measurementRules;
     const definitions = views.findingDefinitions;
     const evidence = views.assetEvidence;
+    const condition: ConditionOperands = {
+      source: rules.source,
+      subSource: rules.subSource,
+      kind: rules.definitionKind,
+      codeMatch: rules.codeMatch,
+      codeValue: rules.codeValue,
+      nameMatch: rules.nameMatch,
+      nameValue: rules.nameValue,
+      testsFamily: rules.testsFamily,
+      testsFunction: rules.testsFunction,
+    };
+    const observed = db.select({ id: evidence.id, definitionId: evidence.definitionId }).from(evidence).as('observed_evidence');
+    const sources = views.assetEvidenceSources;
+    const observedBy = exists(db.select({ one: sql`1` }).from(sources).innerJoin(observed, eq(observed.id, sources.assetEvidenceId)).where(and(
+      eq(observed.definitionId, definitions.id),
+      sql`(${rules.source} IS NULL OR ${sources.source} = ${rules.source})`,
+      sql`(${rules.subSource} IS NULL OR ${sources.subSource} = ${rules.subSource})`,
+    )));
     return db
       .select({ ruleId: rules.id, findings: count(evidence.id) })
       .from(rules)
-      .innerJoin(definitions, definitionMatches(definitions, {
-        kind: rules.definitionKind, codePattern: rules.codePattern, testsFamily: rules.testsFamily, testsFunction: rules.testsFunction,
-      }))
+      .innerJoin(definitions, and(eq(definitions.tenantId, rules.tenantId), definitionMatches(definitions, condition, observedBy)))
       .innerJoin(evidence, and(eq(evidence.definitionId, definitions.id), eq(evidence.currentState, 'applicable')))
       .groupBy(rules.id);
   },
 
-  /** The applicable findings a condition targets, the first `limit` by asset, and how many there are. */
+  /**
+   * The applicable findings a condition targets, the first `limit` by asset, how many there are and
+   * under how many definitions.
+   */
   previewMappingRule: async ({ db, views }, condition: MappingRuleCondition, limit: number) => {
     const definitions = views.findingDefinitions;
     const evidence = views.assetEvidence;
     const assets = views.supportingAssets;
+    const operands = conditionOperands(condition);
+    const observed = db.select({ id: evidence.id, definitionId: evidence.definitionId }).from(evidence).as('observed_evidence');
+    const sources = views.assetEvidenceSources;
+    const observedBy = exists(db.select({ one: sql`1` }).from(sources).innerJoin(observed, eq(observed.id, sources.assetEvidenceId)).where(and(
+      eq(observed.definitionId, definitions.id),
+      condition.source === null ? undefined : eq(sources.source, condition.source),
+      condition.subSource === null ? undefined : eq(sources.subSource, condition.subSource),
+    )));
     const matching = and(
-      definitionMatches(definitions, condition),
+      definitionMatches(definitions, operands, observedBy),
       eq(evidence.definitionId, definitions.id),
       eq(evidence.currentState, 'applicable'),
     );
     const [[total], findings] = await Promise.all([
-      db.select({ findings: count() }).from(evidence).innerJoin(definitions, matching),
+      db.select({ findings: count(), definitions: countDistinct(definitions.id) }).from(evidence).innerJoin(definitions, matching),
       db
         .select({
           id: evidence.id,
@@ -156,7 +268,7 @@ export const controlPointsRepository = defineRepository({
         .orderBy(asc(sql`coalesce(${assets.name}, ${assets.derivedName})`), asc(definitions.name), asc(evidence.misconfigurationPort), asc(evidence.id))
         .limit(limit),
     ]);
-    return { total: total?.findings ?? 0, findings };
+    return { total: total?.findings ?? 0, definitions: total?.definitions ?? 0, findings };
   },
 
   findMisconfigurationDefinitionIds: async (
