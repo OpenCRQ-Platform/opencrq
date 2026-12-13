@@ -836,7 +836,7 @@ against the protection the defect breaks: no hybrid key exchange and no TLS 1.3 
 hybrid key exchange) against `DIT-PQC`, legacy protocol and weak certificate against `DIT`. CA on P-256
 and key below the transition floor have no default rule: safe until a quantum computer exists, they
 stay findings with no effect on the engine. Each kind is a check of its own, one finding per
-asset and port, passed or failed (`buildTlsPqcEvidenceRows`); a failed handshake and a port not checked
+asset and port, passed or failed (`buildTlsPqcMessages`); a failed handshake and a port not checked
 are no checks and leave the port's checks as they were, and a kind no rule names moves no figure. For
 the measured layer the rules are read at every reading (`findAssetFindingVerdicts`), so a rule change
 reaches the figures at once. For any other control, the run counts the estate's assets of the

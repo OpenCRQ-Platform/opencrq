@@ -1,9 +1,10 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceVerdicts, cve, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceVerdicts, cve } from '@app/module';
 import { desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { rederiveFindingStates } from '../../helpers/finding-state-rederivation';
 import { overlappingWrites } from '../../helpers/overlapping-writes';
 import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
@@ -76,13 +77,11 @@ describe('The stored latest verdict of a finding', () => {
   };
 
   /** One source's report of a finding; a source is a connector's own id for it, and a scenario is a finding of its own. */
-  const observation = (isExposed: boolean, evaluatedAt: string, options: { scenario?: string, source?: string } = {}) => ({
-    id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-    expectationType: 'detection' as const, isExposed, securityPlatformType: 'SIEM',
-    evaluatedAt: new Date(evaluatedAt), connectorId, sourceScenarioId: options.scenario ?? 'scenario-1',
-    sourceFindingId: options.source ?? 'source-1',
+  const observation = (isExposed: boolean, observedAt: string, options: { scenario?: string, source?: string } = {}) => techniqueMessage({
+    id: options.source ?? 'source-1', assetId, observedAt: new Date(observedAt), technique: 'T1003', tested: 'detect', family: 'SIEM',
+    scenario: options.scenario ?? 'scenario-1', passed: !isExposed,
   });
-  const sync = (...rows: Array<ReturnType<typeof observation>>) => services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence(rows);
+  const sync = (...messages: Array<ReturnType<typeof observation>>) => fileObservations(services.withOrigin(adminOrigin), connectorId, messages);
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -131,8 +130,9 @@ describe('The stored latest verdict of a finding', () => {
       const [row] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(isNotNull(assetEvidence.mitreTechniqueId));
       await sync(observation(false, '2026-01-12T00:00:00Z'));
 
-      await sync(observation(true, '2026-01-05T00:00:00Z'));
+      const answers = await services.withOrigin(adminOrigin).supportingAssets.applyObservations(connectorId, [observation(true, '2026-01-05T00:00:00Z')]);
 
+      expect(answers.map(({ answer }) => answer)).toEqual([{ outcome: 'ignored', reason: 'older' }]);
       expect(await stored(row.id)).toEqual({ exposed: false, observedAt: new Date('2026-01-12T00:00:00Z') });
       await expectFollowsLog(row.id);
     });

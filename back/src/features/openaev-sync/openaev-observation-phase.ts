@@ -1,16 +1,16 @@
-import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps, ObservationAnswer, ObservationPair, OpenaevStream, ScanMeasurementInput } from '@app/module';
+import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps, ObservationAnswer, ObservationMessage, ObservationPair, OpenaevStream, ScanMeasurementInput } from '@app/module';
 import { isFullWalkDue, tallyUnapplied } from '@app/module';
 import type { createOpenaevClient } from './openaev-api-client';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
-import type { AttackObservation, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
+import type { AttackObservation, SnapshotPage, VulnerabilityObservation } from './openaev-types';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import {
-  buildAttackEvidenceRows,
+  buildAttackMessages,
   buildScanMeasurements,
-  buildVulnerabilityEvidenceRows,
-  buildWeaknessEvidenceRows,
+  buildVulnerabilityMessages,
+  buildWeaknessMessages,
   cveIdentifierOfObservation,
   injectorContractsOf,
   simulationsOfInjects,
@@ -54,10 +54,10 @@ export interface ObservationPhaseServices {
     upsertScanMeasurements: (input: { connectorId: string, measurements: Array<ScanMeasurementInput> }) => Promise<void>,
   },
   supportingAssets: {
-    applyObservations: (connectorId: string, rows: Array<ExpectationEvidenceRow | WeaknessEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
+    applyObservations: (connectorId: string, messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
   },
   mitreAttack: {
-    getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
+    getTechniqueNamesByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
   },
 }
 
@@ -115,7 +115,7 @@ export interface StreamOutcome {
 export interface ObservationPhaseCounts {
   /** Observations received, both streams. */
   read: number,
-  /** Finding evidence rows written. */
+  /** Observation messages sent. */
   written: number,
   /** Observations that wrote nothing: an asset unknown after the inventory, a technique or CVE unknown, a superseded document. */
   skipped: number,
@@ -239,33 +239,32 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     );
 
     const externalIds = [...new Set(observations.map((observation) => observation.attack_pattern_external_id))];
-    const techniqueIdMap = await svc.mitreAttack.getTechniqueIdsByExternalIds(externalIds);
+    const techniqueNames = await svc.mitreAttack.getTechniqueNamesByExternalIds(externalIds);
     const skippedTechniques = new Set<string>();
-    const uncontractedRows: Array<ExpectationEvidenceRow> = [];
+    const uncontracted: Array<ObservationMessage> = [];
     const written: Array<EvidenceWrittenEntry> = [];
     // One call per observation, so the observations that yield evidence are known without the
-    // rows having to carry their origin.
+    // messages having to carry their origin.
     for (const observation of observations) {
       if (!currentIds.has(observation.id)) {
         continue;
       }
-      const rows = buildAttackEvidenceRows({
+      const messages = buildAttackMessages({
         observations: [observation],
         assetIdMap,
-        techniqueIdMap,
-        connectorId,
+        techniqueNames,
         onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
       });
-      if (rows.length > 0) {
-        uncontractedRows.push(...rows);
-        written.push({ observationId: observation.id, platformTypes: rows.map((row) => row.securityPlatformType) });
+      if (messages.length > 0) {
+        uncontracted.push(...messages);
+        written.push({ observationId: observation.id, platformTypes: messages.flatMap((message) => message.tests?.defenceFamily ?? []) });
       }
     }
-    await readInjectorContracts(simulationsOfInjects(uncontractedRows));
+    await readInjectorContracts(simulationsOfInjects(uncontracted));
     if (signal.aborted) {
       return false;
     }
-    const evidenceRows = withInjectorContracts(uncontractedRows, contractsBySimulation);
+    const evidenceRows = withInjectorContracts(uncontracted, contractsBySimulation);
     if (evidenceRows.length > 0) {
       tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, evidenceRows));
       await svc.openaevConnector.markEvidenceWritten({ connectorId, entries: written, writtenAt: now() });
@@ -304,7 +303,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const cveIds = [...new Set(usable.flatMap((observation) => cveIdentifierOfObservation(observation) ?? []))];
     counts.read += observations.length;
     // A weakness is a misconfiguration, never a CVE: it needs no CVE row, and is never scored.
-    const weaknessRows = buildWeaknessEvidenceRows({ observations: usable, assetIdMap, connectorId });
+    const weaknessRows = buildWeaknessMessages({ observations: usable, assetIdMap });
     if (weaknessRows.length > 0) {
       tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, weaknessRows));
     }
@@ -318,8 +317,8 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const evidenceRows = await inCveFindingsTransaction(async (tx) => {
       // The observations carry no CVSS or exploit data, so those fields stay null.
       await tx.cve.upsertCves(cveIds.map((cveId) => ({ cveId })));
-      const cveIdMap = await tx.cve.getCveIdMap(cveIds);
-      const rows = buildVulnerabilityEvidenceRows({ observations: usable, cveIdMap, assetIdMap, connectorId });
+      const heldCves = new Set((await tx.cve.getCveIdMap(cveIds)).keys());
+      const rows = buildVulnerabilityMessages({ observations: usable, heldCves, assetIdMap });
       if (rows.length > 0) {
         tallyUnapplied(unapplied, await tx.supportingAssets.applyObservations(connectorId, rows));
       }

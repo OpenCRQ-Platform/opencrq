@@ -4,6 +4,7 @@ import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -77,24 +78,16 @@ const materializePage = async (
   }));
   const assetIdMap = await svc.supportingAssets.bulkUpsertAssets(assetRows);
 
-  const cveIdMap = await svc.cve.getCveIdMap([...cveMap.keys()]);
-  // bulkUpsertEvidence dedupes rows that target the same DB row (e.g. the same CVE
-  // reported by multiple vulnerable packages on the same device), no need to do it here.
-  const evidenceRows = rows
-    .filter((row) => row.CveId !== '' && cveIdMap.has(row.CveId) && assetIdMap.has(row.DeviceId))
-    .map((row) => ({
-      id: uuidv7(),
-      evaluatedAt: row.lastSeen ?? DEVICE_LAST_SEEN,
-      supportingAssetId: assetIdMap.get(row.DeviceId)!,
-      cveId: cveIdMap.get(row.CveId)!,
-      mitreTechniqueId: null,
-      expectationType: null,
-      isExposed: true,
-      connectorId,
-      sourceFindingId: `${row.DeviceId}:${row.CveId}`,
+  const messages = rows
+    .filter((row) => row.CveId !== '' && assetIdMap.has(row.DeviceId))
+    .map((row) => cveMessage({
+      id: `${row.DeviceId}:${row.CveId}`,
+      assetId: assetIdMap.get(row.DeviceId)!,
+      observedAt: row.lastSeen ?? DEVICE_LAST_SEEN,
+      cve: row.CveId,
       software: row.software,
     }));
-  await svc.supportingAssets.applyObservations(connectorId, evidenceRows);
+  await svc.supportingAssets.applyObservations(connectorId, messages);
   const dismissed = await svc.supportingAssets.applyStatement({
     connectorId,
     pairs: [...assetIdMap.values()].map((supportingAssetId) => ({ supportingAssetId, scope: '' })),
@@ -368,19 +361,10 @@ describe('Microsoft Graph sync + materialization', () => {
     });
 
     /** An asset-wide observation (scope '') of another connector on the same CVE. */
-    const reportViaOpenaev = async (otherConnectorId: string, supportingAssetId: string, cveId: string) => {
-      await services.withOrigin(adminOrigin).supportingAssets.applyObservations(otherConnectorId, [{
-        id: uuidv7(),
-        evaluatedAt: new Date(),
-        supportingAssetId,
-        cveId,
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        connectorId: otherConnectorId,
-        sourceFindingId: 'other:CVE-2024-001',
-      }]);
-    };
+    const reportViaOpenaev = (otherConnectorId: string, supportingAssetId: string, cve: string) =>
+      fileObservations(services.withOrigin(adminOrigin), otherConnectorId, [
+        cveMessage({ id: 'other:CVE-2024-001', assetId: supportingAssetId, observedAt: new Date(), cve }),
+      ]);
 
     it('moves the observation of a device matched onto another asset there, closing it on the asset it left', async () => {
       await materializePage(connectorOrigin, [
@@ -389,12 +373,10 @@ describe('Microsoft Graph sync + materialization', () => {
       ], round(1));
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('microsoft_graph'))!;
       const [rematched] = (await assetsOf(adminOrigin)).filter((asset) => asset.name === 'Server2');
-      const cveId = (await services.withOrigin(adminOrigin).cve.getCveIdMap(['CVE-2024-001'])).get('CVE-2024-001')!;
 
-      const [moved] = await services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [{
-        id: uuidv7(), evaluatedAt: DEVICE_LAST_SEEN, supportingAssetId: rematched.id, cveId, mitreTechniqueId: null, expectationType: null,
-        isExposed: true, connectorId, sourceFindingId: 'dev-1:CVE-2024-001',
-      }]);
+      const [moved] = await services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [
+        cveMessage({ id: 'dev-1:CVE-2024-001', assetId: rematched.id, observedAt: DEVICE_LAST_SEEN, cve: 'CVE-2024-001' }),
+      ]);
 
       expect(moved.answer).toEqual({ outcome: 'accepted' });
       expect((await evidenceOf('Server2')).map((e) => e.currentState)).toEqual(['applicable']);
@@ -451,8 +433,7 @@ describe('Microsoft Graph sync + materialization', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', otherServiceAccountId);
       const otherConnectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
       const [defenderEvidence] = await evidenceOf('Server1');
-      const cveIdMap = await services.withOrigin(adminOrigin).cve.getCveIdMap(['CVE-2024-001']);
-      await reportViaOpenaev(otherConnectorId, defenderEvidence.supportingAssetId, cveIdMap.get('CVE-2024-001')!);
+      await reportViaOpenaev(otherConnectorId, defenderEvidence.supportingAssetId, 'CVE-2024-001');
 
       // Same CVE on the same asset is one finding whatever number of connectors report it (CAP-3).
       const merged = await evidenceOf('Server1');
@@ -476,8 +457,7 @@ describe('Microsoft Graph sync + materialization', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', otherServiceAccountId);
       const otherConnectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
       const [defenderEvidence] = await evidenceOf('Server1');
-      const cveIdMap = await services.withOrigin(adminOrigin).cve.getCveIdMap(['CVE-2024-001']);
-      await reportViaOpenaev(otherConnectorId, defenderEvidence.supportingAssetId, cveIdMap.get('CVE-2024-001')!);
+      await reportViaOpenaev(otherConnectorId, defenderEvidence.supportingAssetId, 'CVE-2024-001');
 
       // OpenAEV walks this asset again and does not see the CVE this time, so its own
       // observation closes.
@@ -514,8 +494,7 @@ describe('Microsoft Graph sync + materialization', () => {
         lastSeenAt: new Date('2026-06-25T10:00:00Z'),
         mergedIntoSourceAssetId: sourceAssetId === 'old-device' ? 'new-device' : null,
       })));
-      const cveId = (await svc().cve.getCveIdMap(['CVE-2024-001'])).get('CVE-2024-001')!;
-      return { connectorId, cveId, supportingAssetId: assetIdMap.get('new-device')! };
+      return { connectorId, supportingAssetId: assetIdMap.get('new-device')! };
     };
 
     const sourcesOf = async (supportingAssetId: string) => {
@@ -526,17 +505,12 @@ describe('Microsoft Graph sync + materialization', () => {
     const report = (
       seed: Awaited<ReturnType<typeof seedMergedDevices>>,
       deviceIds: Array<string>,
-    ) => svc().supportingAssets.bulkUpsertEvidence(deviceIds.map((deviceId) => ({
-      id: uuidv7(),
-      evaluatedAt: new Date(),
-      supportingAssetId: seed.supportingAssetId,
-      cveId: seed.cveId,
-      mitreTechniqueId: null,
-      expectationType: null,
-      isExposed: true,
-      connectorId: seed.connectorId,
-      sourceFindingId: `${seed.supportingAssetId}:CVE-2024-001`,
-      externalReference: deviceId,
+    ) => svc().supportingAssets.applyObservations(seed.connectorId, deviceIds.map((deviceId) => cveMessage({
+      id: `${seed.supportingAssetId}:CVE-2024-001`,
+      assetId: seed.supportingAssetId,
+      observedAt: new Date(),
+      cve: 'CVE-2024-001',
+      provenance: { link: deviceId },
     })));
 
     it('keeps one source for the two sides of a merge, carrying one of their device ids', async () => {
@@ -552,17 +526,9 @@ describe('Microsoft Graph sync + materialization', () => {
 
     it('fills in the device id on a source an earlier run wrote without one', async () => {
       const seed = await seedMergedDevices();
-      await svc().supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(),
-        evaluatedAt: new Date(),
-        supportingAssetId: seed.supportingAssetId,
-        cveId: seed.cveId,
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        connectorId: seed.connectorId,
-        sourceFindingId: `${seed.supportingAssetId}:CVE-2024-001`,
-      }]);
+      await fileObservations(svc(), seed.connectorId, [
+        cveMessage({ id: `${seed.supportingAssetId}:CVE-2024-001`, assetId: seed.supportingAssetId, observedAt: new Date(), cve: 'CVE-2024-001' }),
+      ]);
       expect((await sourcesOf(seed.supportingAssetId))[0].externalReference).toBeNull();
 
       await report(seed, ['new-device']);

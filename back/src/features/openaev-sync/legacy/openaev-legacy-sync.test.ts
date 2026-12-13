@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobContext, ProgressUpdate } from '@app/module';
+import type { JobContext, ObservationMessage, ProgressUpdate } from '@app/module';
 import type { OpenaevSyncPayload, OpenaevSyncState } from '../openaev-types';
 import type { LegacySyncDeps } from './openaev-legacy-sync';
 import { DESCRIPTION_FETCH_BUDGET } from '../openaev-description-phase';
@@ -37,7 +37,7 @@ const mocks = {
   findCveScopePairsSince: vi.fn(),
   upsertCves: vi.fn(),
   getCveIdMap: vi.fn(),
-  getTechniqueIdsByExternalIds: vi.fn(),
+  getTechniqueNamesByExternalIds: vi.fn(),
   searchExercises: vi.fn(),
   getExercise: vi.fn(),
   getScenario: vi.fn(),
@@ -75,15 +75,15 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
     integrationSettings: { getIntegrationSettings: mocks.getIntegrationSettings, markSynced: mocks.markSynced },
     supportingAssets: {
       getInventoryAssetIdMap: mocks.getInventoryAssetIdMap,
-      applyObservations: (_connectorId: string, rows: Array<unknown>) => mocks.applyObservations(rows),
+      applyObservations: (_connectorId: string, messages: ReadonlyArray<ObservationMessage>) => mocks.applyObservations(messages),
       findCveScopePairsSince: mocks.findCveScopePairsSince,
       applyStatement: mocks.applyStatement,
     },
-    mitreAttack: { getTechniqueIdsByExternalIds: mocks.getTechniqueIdsByExternalIds },
+    mitreAttack: { getTechniqueNamesByExternalIds: mocks.getTechniqueNamesByExternalIds },
   },
   inCveFindingsTransaction: (work) => work({
     cve: { upsertCves: mocks.upsertCves, getCveIdMap: mocks.getCveIdMap },
-    supportingAssets: { applyObservations: (_connectorId: string, rows: Array<unknown>) => mocks.applyObservations(rows) },
+    supportingAssets: { applyObservations: (_connectorId: string, messages: ReadonlyArray<ObservationMessage>) => mocks.applyObservations(messages) },
   }),
   connectorId: CONNECTOR_ID,
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the legacy run makes are provided
@@ -157,7 +157,7 @@ describe('runLegacySync', () => {
     mocks.findCveScopePairsSince.mockResolvedValue([]);
     mocks.upsertCves.mockResolvedValue(undefined);
     mocks.getCveIdMap.mockResolvedValue(new Map([['CVE-2024-1234', 'cve-uuid-1']]));
-    mocks.getTechniqueIdsByExternalIds.mockResolvedValue(new Map([['T1110.001', 'tech-uuid-1']]));
+    mocks.getTechniqueNamesByExternalIds.mockResolvedValue(new Map([['T1110.001', 'Password Guessing']]));
     mocks.searchExercises.mockResolvedValue(page([{ exercise_id: 'ex-1', exercise_status: 'FINISHED' }]));
     mocks.getExercise.mockResolvedValue({ exercise_id: 'ex-1', exercise_scenario: 'scenario-1' });
     mocks.getScenario.mockResolvedValue({ scenario_id: 'scenario-1', scenario_name: 'Credential Harvesting' });
@@ -227,7 +227,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps({ openaevTenants: [TENANT_1, TENANT_2] }));
 
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-of-tenant-2' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-of-tenant-2' } })]);
     });
 
     it('rebuilds the map from what is on file, without running the inventory, on a resumed job that completed it', async () => {
@@ -238,7 +238,7 @@ describe('runLegacySync', () => {
 
       expect(mocks.buildTenantInventory).not.toHaveBeenCalled();
       expect(mocks.getInventoryAssetIdMap).toHaveBeenCalledWith(CONNECTOR_ID);
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-uuid-1' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-uuid-1' } })]);
     });
 
     it('stops before the findings when the inventory was cut short by an abort', async () => {
@@ -406,7 +406,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ sourceScenarioId: 'scenario-1', sourceScenarioName: null })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ scope: 'scenario-1', provenance: expect.objectContaining({ scenario: null }) })]);
     });
 
     it('lets any other error fail the run, and records no completion', async () => {
@@ -428,7 +428,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.getScenario).not.toHaveBeenCalled();
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ sourceScenarioId: 'ex-1', scope: 'ex-1' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ scope: 'ex-1' })]);
     });
   });
 
@@ -468,20 +468,15 @@ describe('runLegacySync', () => {
 
       expect(mocks.applyObservations).toHaveBeenCalledOnce();
       expect(evidenceWritten()).toEqual([expect.objectContaining({
-        supportingAssetId: 'sa-uuid-1',
-        mitreTechniqueId: 'tech-uuid-1',
-        cveId: null,
-        expectationType: 'detection',
-        isExposed: true,
-        securityPlatformType: 'SIEM',
-        sourceScenarioId: 'scenario-1',
-        sourceScenarioName: 'Credential Harvesting',
-        sourceSimulationId: 'ex-1',
-        sourceInjectId: 'inject-1',
-        sourceFindingId: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1',
+        asset: { assetId: 'sa-uuid-1' },
+        kind: 'expectation',
+        subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
+        tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
+        result: 'fail',
+        provenance: { scenario: 'Credential Harvesting', run: 'ex-1', inject: 'inject-1', injectorContract: null },
+        id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1',
         scope: 'scenario-1',
-        reason: 'Not detected by SIEM in simulation ex-1 (inject: Brute force)',
-        sourceInjectorContractId: null,
+        evidence: 'Not detected by SIEM in simulation ex-1 (inject: Brute force)',
       })]);
     });
 
@@ -492,7 +487,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.getInject).toHaveBeenCalledOnce();
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ sourceInjectId: 'inject-1', sourceInjectorContractId: 'contract-a' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: expect.objectContaining({ inject: 'inject-1', injectorContract: 'contract-a' }) })]);
     });
 
     it('takes the best score of a platform type, and gives each family its own verdict', async () => {
@@ -510,8 +505,8 @@ describe('runLegacySync', () => {
 
       const rows = evidenceWritten();
       expect(rows).toHaveLength(2);
-      expect(rows.find((row) => row.securityPlatformType === 'EDR')).toMatchObject({ isExposed: false });
-      expect(rows.find((row) => row.securityPlatformType === 'SIEM')).toMatchObject({ isExposed: true });
+      expect(rows.find((row) => row.tests?.defenceFamily === 'EDR')).toMatchObject({ result: 'pass' });
+      expect(rows.find((row) => row.tests?.defenceFamily === 'SIEM')).toMatchObject({ result: 'fail' });
     });
 
     it('reads each inject once, however many expectations name it', async () => {
@@ -569,17 +564,12 @@ describe('runLegacySync', () => {
 
       expect(mocks.upsertCves).toHaveBeenCalledWith([{ cveId: 'CVE-2024-1234' }]);
       expect(evidenceWritten()).toEqual([expect.objectContaining({
-        cveId: 'cve-uuid-1',
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        securityPlatformType: null,
-        sourceScenarioId: null,
-        sourceScenarioName: null,
+        kind: 'vulnerability',
+        subject: { code: 'CVE-2024-1234' },
+        status: 'open',
         scope: 'asset-openaev-1',
-        sourceSimulationId: 'ex-1',
-        sourceFindingId: 'asset-openaev-1:CVE-2024-1234',
-        externalReference: 'finding-1',
+        id: 'asset-openaev-1:CVE-2024-1234',
+        provenance: { run: 'ex-1', inject: 'inject-1', link: 'finding-1' },
       })]);
     });
 
@@ -588,7 +578,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ sourceSimulationId: null, sourceInjectId: 'inject-atomic-1', reason: 'Reported by OpenAEV' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: expect.objectContaining({ run: null, inject: 'inject-atomic-1' }), evidence: 'Reported by OpenAEV' })]);
     });
 
     it('ingests a vulnerability finding whose name names a CVE, and ignores one whose name does not', async () => {
@@ -601,7 +591,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.upsertCves).toHaveBeenCalledWith([{ cveId: 'CVE-2024-7777' }]);
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ cveId: 'cve-uuid-7777', supportingAssetId: 'sa-uuid-1' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ subject: { code: 'CVE-2024-7777' }, asset: { assetId: 'sa-uuid-1' } })]);
     });
 
     it('ignores a CVE finding on an asset absent from the inventory, rather than creating it on the spot', async () => {
@@ -635,7 +625,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.getExerciseExpectations).not.toHaveBeenCalled();
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ cveId: 'cve-uuid-1' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ subject: { code: 'CVE-2024-1234' } })]);
     });
 
     it('hands both rows of an (asset, CVE) pair seen twice to one write, without choosing between them', async () => {
@@ -647,7 +637,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.applyObservations).toHaveBeenCalledOnce();
-      expect(mocks.applyObservations.mock.calls[0][0].map((row: { externalReference: string }) => row.externalReference)).toEqual(['finding-newer', 'finding-older']);
+      expect(mocks.applyObservations.mock.calls[0][0].map((message: ObservationMessage) => message.provenance?.link)).toEqual(['finding-newer', 'finding-older']);
     });
 
     it('skips the findings phase on a resumed job that already completed it', async () => {
@@ -687,7 +677,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps({ openaevTenants: [TENANT_1, TENANT_2] }));
 
       expect(mocks.searchFindings).toHaveBeenCalledWith('oa-tenant-2', 0);
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ cveId: 'cve-uuid-1' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ subject: { code: 'CVE-2024-1234' } })]);
       expect(mocks.markSynced).not.toHaveBeenCalled();
     });
 

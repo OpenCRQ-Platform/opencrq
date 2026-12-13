@@ -1,9 +1,10 @@
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, ConnectorAssetInput, EventOrigin } from '@app/module';
-import { cve, supportingAssets, supportingAssetSources, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, cve, supportingAssets, supportingAssetSources, TECHNIQUE_T1003 } from '@app/module';
 import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -365,17 +366,9 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
 
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetAId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM',
-          connectorId, sourceFindingId: 'finding-1',
-        },
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetBId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'prevention', isExposed: false, securityPlatformType: 'EDR',
-          connectorId, sourceFindingId: 'finding-2',
-        },
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [
+        techniqueMessage({ id: 'finding-1', assetId: assetAId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM' }),
+        techniqueMessage({ id: 'finding-2', assetId: assetBId, observedAt: new Date(), technique: 'T1003', tested: 'prevent', family: 'EDR', passed: true }),
       ]);
     });
 
@@ -785,19 +778,11 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
         id: assetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
       });
-      const cveUuid = await insertCve(adminTenantId, 'CVE-2024-888');
-      const evidenceId = uuidv7();
-      await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: evidenceId,
-        evaluatedAt: new Date(),
-        supportingAssetId: assetId,
-        cveId: cveUuid,
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        connectorId,
-        sourceFindingId: 'dev-1:CVE-2024-888',
-      }]);
+      await insertCve(adminTenantId, 'CVE-2024-888');
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+        cveMessage({ id: 'dev-1:CVE-2024-888', assetId, observedAt: new Date(), cve: 'CVE-2024-888' }),
+      ]);
+      const [{ id: evidenceId }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
 
       const own = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId);
       expect(own!.sources).toHaveLength(1);

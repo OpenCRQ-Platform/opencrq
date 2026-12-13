@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, mitreTechniques, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, integrationSettings } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -33,6 +34,7 @@ const DEVICE = 'b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0';
 const OPENAEV_ASSET = 'oaev-asset-7';
 const CVE_ID = 'CVE-2026-78201';
 const SCENARIO = 'scenario-hndl-3';
+const TECHNIQUE = 'T1003';
 
 describe('evidence observations', () => {
   let tenantId: string;
@@ -42,8 +44,6 @@ describe('evidence observations', () => {
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
   let cveRowId: string;
-  let techniqueId: string;
-  let techniqueExternalId: string;
 
   const observationsOf = (assetEvidenceId?: string) => db
     .select({
@@ -68,79 +68,21 @@ describe('evidence observations', () => {
     .where(eq(assetEvidence.tenantId, tenantId))
     .orderBy(asc(assetEvidence.id));
 
-  const defenderReport = (evaluatedAt: Date, sourceFindingId = `${DEVICE}:${CVE_ID}`) => services.withOrigin(defender.origin).supportingAssets.bulkUpsertEvidence([{
-    id: uuidv7(),
-    supportingAssetId: assetId,
-    cveId: cveRowId,
-    mitreTechniqueId: null,
-    expectationType: null,
-    isExposed: true,
-    connectorId: defender.id,
-    sourceFindingId,
-    externalReference: DEVICE,
-    evaluatedAt,
-  }]);
+  const defenderReport = (observedAt: Date, id = `${DEVICE}:${CVE_ID}`) =>
+    fileObservations(services.withOrigin(defender.origin), defender.id, [cveMessage({ id, assetId, observedAt, cve: CVE_ID, provenance: { link: DEVICE } })]);
 
-  const techniqueReport = (isExposed: boolean, evaluatedAt: Date, sourceFindingId = `${OPENAEV_ASSET}:${techniqueExternalId}:prevention:EDR:${SCENARIO}`) =>
-    services.withOrigin(openaev.origin).supportingAssets.bulkUpsertEvidence([{
-      id: uuidv7(),
-      supportingAssetId: assetId,
-      cveId: null,
-      mitreTechniqueId: techniqueId,
-      expectationType: 'prevention',
-      securityPlatformType: 'EDR',
-      sourceScenarioId: SCENARIO,
-      isExposed,
-      connectorId: openaev.id,
-      sourceFindingId,
-      scope: SCENARIO,
-      evaluatedAt,
-    }]);
+  const techniqueReport = (isExposed: boolean, observedAt: Date, id = `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${SCENARIO}`) =>
+    fileObservations(services.withOrigin(openaev.origin), openaev.id, [
+      techniqueMessage({ id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario: SCENARIO, passed: !isExposed }),
+    ]);
 
-  const tlsPqcReport = (evaluatedAt: Date) => services.withOrigin(openaev.origin).supportingAssets.bulkUpsertEvidence([{
-    id: uuidv7(),
-    supportingAssetId: assetId,
-    cveId: null,
-    mitreTechniqueId: null,
-    expectationType: null,
-    misconfigurationCheck: 'tls-pqc',
-    misconfigurationKind: 'no_tls13',
-    misconfigurationPort: 443,
-    isExposed: true,
-    connectorId: openaev.id,
-    sourceFindingId: `${OPENAEV_ASSET}:tls-pqc:no_tls13:443`,
-    scope: `tls-pqc:${OPENAEV_ASSET}:443`,
-    evaluatedAt,
-  }]);
+  const tlsPqcReport = (observedAt: Date) => fileObservations(services.withOrigin(openaev.origin), openaev.id, [
+    tlsPqcMessage({ id: `${OPENAEV_ASSET}:tls-pqc:no_tls13:443`, assetId, observedAt, scope: `tls-pqc:${OPENAEV_ASSET}:443`, kind: 'no_tls13', port: 443, failed: true }),
+  ]);
 
-  const openaevVulnerabilityReport = (evaluatedAt: Date) => services.withOrigin(openaev.origin).supportingAssets.bulkUpsertEvidence([
-    {
-      id: uuidv7(),
-      supportingAssetId: assetId,
-      cveId: cveRowId,
-      mitreTechniqueId: null,
-      expectationType: null,
-      isExposed: true,
-      connectorId: openaev.id,
-      sourceFindingId: `${OPENAEV_ASSET}:${CVE_ID}`,
-      scope: OPENAEV_ASSET,
-      evaluatedAt,
-    },
-    {
-      id: uuidv7(),
-      supportingAssetId: assetId,
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      misconfigurationCheck: 'openaev-weakness',
-      misconfigurationKind: 'openaev_weakness',
-      misconfigurationDetail: 'SMB signing not required',
-      isExposed: true,
-      connectorId: openaev.id,
-      sourceFindingId: `${OPENAEV_ASSET}:weakness:SMB signing not required`,
-      scope: OPENAEV_ASSET,
-      evaluatedAt,
-    },
+  const openaevVulnerabilityReport = (observedAt: Date) => fileObservations(services.withOrigin(openaev.origin), openaev.id, [
+    cveMessage({ id: `${OPENAEV_ASSET}:${CVE_ID}`, assetId, observedAt, scope: OPENAEV_ASSET, cve: CVE_ID }),
+    weaknessMessage({ id: `${OPENAEV_ASSET}:weakness:SMB signing not required`, assetId, observedAt, scope: OPENAEV_ASSET, name: 'SMB signing not required' }),
   ]);
 
   const push = (status: 'open' | 'fixed', observedAt: Date) => services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([{
@@ -187,8 +129,6 @@ describe('evidence observations', () => {
     }]);
     await services.withOrigin(defender.origin).cve.upsertDefenderReports([{ cveId: CVE_ID, cvss: null, isExploitAvailable: null }]);
     [{ id: cveRowId }] = await db.select({ id: cve.id }).from(cve).where(and(eq(cve.tenantId, tenantId), eq(cve.cveId, CVE_ID)));
-    techniqueId = TECHNIQUE_T1003;
-    [{ externalId: techniqueExternalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, techniqueId));
   });
 
   it('stores a status, a time of observation, a scope and a source on every write, and a result on an expectation only', async () => {
@@ -270,9 +210,9 @@ describe('evidence observations', () => {
   });
 
   it('keeps the location an observation holds when a later message names none', async () => {
-    const report = (evaluatedAt: Date, location?: { port: number, url: string }) => services.withOrigin(defender.origin).supportingAssets.bulkUpsertEvidence([{
-      id: uuidv7(), supportingAssetId: assetId, cveId: cveRowId, mitreTechniqueId: null, expectationType: null, isExposed: true,
-      connectorId: defender.id, sourceFindingId: `${DEVICE}:${CVE_ID}`, evaluatedAt, ...(location === undefined ? {} : { location }),
+    const report = (observedAt: Date, location?: { port: number, url: string }) => fileObservations(services.withOrigin(defender.origin), defender.id, [{
+      ...cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt, cve: CVE_ID }),
+      ...(location === undefined ? {} : { location }),
     }]);
     await report(new Date('2026-11-01T00:00:00Z'), { port: 8443, url: 'https://portal.example/login' });
     await report(new Date('2026-11-02T00:00:00Z'));
@@ -281,22 +221,19 @@ describe('evidence observations', () => {
       .toEqual([{ port: 8443, url: 'https://portal.example/login' }]);
   });
 
-  it('files a connector row whose values run past the message bounds as it stands', async () => {
-    const [answer] = await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
-      id: uuidv7(), supportingAssetId: assetId, cveId: cveRowId, mitreTechniqueId: null, expectationType: null, isExposed: true,
-      connectorId: defender.id, sourceFindingId: `${DEVICE}:${CVE_ID}`, evaluatedAt: new Date(), reportedSeverity: 'S'.repeat(80),
-    }]);
+  it('files a message whose values run past the message bounds, cut to them', async () => {
+    const [answer] = await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [
+      cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt: new Date(), cve: CVE_ID, severity: { reported: 'S'.repeat(80) } }),
+    ]);
 
     expect(answer.answer).toEqual({ outcome: 'accepted' });
-    expect(await db.select({ severity: assetEvidenceSources.reportedSeverity }).from(assetEvidenceSources)).toEqual([{ severity: 'S'.repeat(80) }]);
+    expect(await db.select({ severity: assetEvidenceSources.reportedSeverity }).from(assetEvidenceSources)).toEqual([{ severity: 'S'.repeat(64) }]);
   });
 
-  it('files a connector\'s misconfiguration under the namespace its finding gives, whatever the connector', async () => {
-    await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
-      id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null, isExposed: true,
-      misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'SMB signing not required',
-      connectorId: defender.id, sourceFindingId: `${DEVICE}:weakness`, scope: DEVICE, evaluatedAt: new Date(),
-    }]);
+  it('files a connector\'s weakness under the namespace of its source', async () => {
+    await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
+      weaknessMessage({ id: `${OPENAEV_ASSET}:weakness`, assetId, observedAt: new Date(), scope: OPENAEV_ASSET, name: 'SMB signing not required' }),
+    ]);
 
     expect(await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier }).from(findingDefinitions).where(eq(findingDefinitions.tenantId, tenantId)))
       .toEqual([{ namespace: 'openaev', identifier: 'smb signing not required' }]);
@@ -356,7 +293,7 @@ describe('evidence observations', () => {
     expect(migrated.map(({ sourceFindingId, source, status, result }) => ({ sourceFindingId, source, status, result }))).toEqual([
       { sourceFindingId: `${DEVICE}:${CVE_ID}`, source: 'microsoft_graph', status: 'open', result: null },
       { sourceFindingId: `${OPENAEV_ASSET}:${CVE_ID}`, source: 'openaev', status: 'open', result: null },
-      { sourceFindingId: `${OPENAEV_ASSET}:${techniqueExternalId}:prevention:EDR:${SCENARIO}`, source: 'openaev', status: 'open', result: 'fail' },
+      { sourceFindingId: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${SCENARIO}`, source: 'openaev', status: 'open', result: 'fail' },
       { sourceFindingId: `${OPENAEV_ASSET}:tls-pqc:no_tls13:443`, source: 'openaev', status: 'open', result: 'fail' },
       { sourceFindingId: `${OPENAEV_ASSET}:weakness:SMB signing not required`, source: 'openaev', status: 'open', result: null },
       { sourceFindingId: 'xtm_one:tenable:finding-8f3a', source: 'xtm_one', status: 'open', result: null },

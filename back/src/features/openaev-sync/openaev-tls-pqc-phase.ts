@@ -1,13 +1,13 @@
-import type { ObservationAnswer } from '@app/module';
+import type { ObservationAnswer, ObservationMessage } from '@app/module';
 import { tallyUnapplied, TLS_PQC_INJECTOR_TYPE } from '@app/module';
-import type { MisconfigurationEvidenceRow, OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
+import type { OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import { OpenaevNotFoundError } from './openaev-api-client';
 import {
   assetsCheckedBy,
-  buildTlsPqcEvidenceRows,
+  buildTlsPqcMessages,
   candidateAssetsOf,
   latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
@@ -35,7 +35,7 @@ export interface TlsPqcPhaseServices {
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
   },
   supportingAssets: {
-    applyObservations: (connectorId: string, rows: Array<MisconfigurationEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
+    applyObservations: (connectorId: string, messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
     applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
     findMisconfigurationObservedAtByScope: (connectorId: string, scopes: ReadonlyArray<string>) => Promise<Map<string, Date>>,
   },
@@ -280,7 +280,7 @@ export const syncTlsPqcChecks = async (params: {
     if (unrecognised.length > 0) {
       logWarn('A tls-pqc finding has wording this reader does not know: the run passes no check of the asset and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
     }
-    return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId });
+    return buildTlsPqcMessages({ run, openaevAssetId, supportingAssetId });
   });
   // One call per run, oldest first: two runs of a check in one call are two messages for one id, and only the later would stand.
   const rowsByRun = runs.toSorted((a, b) => a.finishedAt.getTime() - b.finishedAt.getTime()).map(rowsOfRun).filter((rows) => rows.length > 0);
@@ -293,7 +293,7 @@ export const syncTlsPqcChecks = async (params: {
     openaevAssetId,
     [
       ...(heldByAssetScope.get(tlsPqcScope(openaevAssetId)) ?? []).map(([scope]) => scope),
-      ...rows.filter((row) => row.scope.startsWith(`${tlsPqcScope(openaevAssetId)}:`)).map((row) => row.scope),
+      ...rows.flatMap(({ scope }) => (scope?.startsWith(`${tlsPqcScope(openaevAssetId)}:`) ? [scope] : [])),
     ],
   ).map((scope) => ({ supportingAssetId, scope })));
   const unapplied = new Map<string, number>();

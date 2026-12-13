@@ -7,6 +7,7 @@ import type { CheckRunInput } from '../../helpers/check-runs';
 import { recordCheckRuns } from '../../helpers/check-runs';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { legacyRuleInput } from '../../helpers/mapping-rules';
@@ -448,13 +449,15 @@ describe('Asset protecting controls', () => {
       await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
         name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
       }));
-      await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
-        misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing', isExposed: true,
-        securityPlatformType: null, evaluatedAt: daysAgo(1), sourceScenarioId: null, sourceScenarioName: null, sourceSimulationId: null,
-        sourceInjectId: 'inject-1', connectorId, sourceFindingId: 'oaev-portal:openaev-weakness:directory-listing',
-        externalReference: null, scope: 'oaev-portal', reason: 'Directory listing',
-      }]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weaknessMessage({
+        id: 'oaev-portal:openaev-weakness:directory-listing',
+        assetId,
+        observedAt: daysAgo(1),
+        scope: 'oaev-portal',
+        evidence: 'Directory listing',
+        provenance: { inject: 'inject-1' },
+        name: 'Directory listing',
+      })]);
 
       const dit = await control('DIT');
       expect(dit).toMatchObject({ result: 'failed', defectCount: 1, compliance: null, sources: ['openaev'] });

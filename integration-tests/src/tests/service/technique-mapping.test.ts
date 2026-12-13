@@ -5,12 +5,12 @@ import {
   cveTechniqueMapping,
   cveTechniqueResolution,
   mitreTechniques,
-  TECHNIQUE_T1003,
 } from '@app/module';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { heldCveFeeds } from '../../helpers/held-cve-feeds';
@@ -130,19 +130,10 @@ describe('Technique Mapping Service', () => {
       const second = await insertCve(adminTenantId, 'CVE-2023-4966', { cwe: ['CWE-119'], cvssVector: LOG4SHELL_VECTOR });
       const otherAssetId = await createAsset(adminOrigin);
 
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: first, mitreTechniqueId: null,
-          expectationType: null, isExposed: true, connectorId, sourceFindingId: 'finding-1',
-        },
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: otherAssetId, cveId: first, mitreTechniqueId: null,
-          expectationType: null, isExposed: true, connectorId, sourceFindingId: 'finding-2',
-        },
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: second, mitreTechniqueId: null,
-          expectationType: null, isExposed: true, connectorId, sourceFindingId: 'finding-3',
-        },
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [
+        cveMessage({ id: 'finding-1', assetId, observedAt: new Date(), cve: LOG4SHELL }),
+        cveMessage({ id: 'finding-2', assetId: otherAssetId, observedAt: new Date(), cve: LOG4SHELL }),
+        cveMessage({ id: 'finding-3', assetId, observedAt: new Date(), cve: 'CVE-2023-4966' }),
       ]);
 
       expect((await resolutionOf(first))?.state).toBe('resolved');
@@ -151,11 +142,9 @@ describe('Technique Mapping Service', () => {
 
     it('should create nothing for a finding naming a technique rather than a vulnerability', async () => {
       const connectorId = await createConnector();
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM',
-        connectorId, sourceScenarioId: 'scenario-1', sourceFindingId: 'finding-1',
-      }]);
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [
+        techniqueMessage({ id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1', passed: false }),
+      ]);
 
       expect(await db.select().from(cveTechniqueResolution)).toEqual([]);
       expect(await db.select().from(cveTechniqueMapping)).toEqual([]);

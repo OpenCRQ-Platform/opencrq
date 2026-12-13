@@ -34,10 +34,10 @@ export const xtmOnePushMessages = (findings: ReadonlyArray<PushedEvidenceInput>)
  * A `withdrawn` message per withdrawn finding XTM One pushed before, dated when it is received, on the
  * asset and the subject its observation is bound to. A finding never pushed sends nothing.
  */
-export const xtmOneWithdrawalMessages = (
+export const xtmOneWithdrawalMessages = ({ findings, heldById }: {
   findings: ReadonlyArray<{ source: string, externalId: string }>,
   heldById: ReadonlyMap<string, { supportingAssetId: string, cveCode: string | null, misconfigurationDetail: string | null }>,
-): Array<ObservationMessage> => findings.flatMap((f): Array<ObservationMessage> => {
+}): Array<ObservationMessage> => findings.flatMap((f): Array<ObservationMessage> => {
   const id = xtmOneFindingId(f);
   const held = heldById.get(id);
   return held === undefined ? [] : [{

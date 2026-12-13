@@ -1,9 +1,10 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
-import { supportingAssetIdentityProperties, supportingAssets, tenants } from '@app/module';
+import { assetEvidence, supportingAssetIdentityProperties, supportingAssets, tenants } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { heldCveFeeds } from '../../helpers/held-cve-feeds';
@@ -514,11 +515,10 @@ describe('identities as assets', () => {
         }],
         ['a finding a person set aside', async (assetId: string) => {
           await heldCveFeeds(services.withOrigin(adminOrigin).cve).upsertEpssScores([{ cveId: 'CVE-2024-0001', epss: 0.05, date: '2024-01-15' }]);
-          const cveRow = await services.withOrigin(adminOrigin).cve.getCveByCveId('CVE-2024-0001');
-          const evidenceId = uuidv7();
-          await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-            id: evidenceId, evaluatedAt: new Date(), supportingAssetId: assetId, cveId: cveRow!.id, mitreTechniqueId: null, expectationType: null, isExposed: true, connectorId, sourceFindingId: 'obj-bare:CVE-2024-0001',
-          }]);
+          await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+            cveMessage({ id: 'obj-bare:CVE-2024-0001', assetId, observedAt: new Date(), cve: 'CVE-2024-0001' }),
+          ]);
+          const [{ id: evidenceId }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
           await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
             evidenceId, dismissalType: 'false_positive', reasonCode: 'detection_error', reason: 'Handled elsewhere', changedByUserId: adminUserId,
           });

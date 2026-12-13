@@ -1,6 +1,6 @@
 import type * as AppModule from '@app/module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobContext } from '@app/module';
+import type { JobContext, ObservationMessage } from '@app/module';
 import type { GraphSyncPayload, GraphSyncState } from './graph-types';
 import type * as PrimaryUsersModule from './graph-primary-users';
 
@@ -47,6 +47,7 @@ vi.mock('../../utils/logger', () => ({
 
 vi.mock('@app/module', async (importOriginal) => ({
   tallyUnapplied: (await importOriginal<typeof AppModule>()).tallyUnapplied,
+  OBSERVATION_MESSAGE_VERSION: '1.0',
   allServiceDefinitions: [],
   ASSET_CRITICALITY_SEVERITY: { unknown: 0, low: 1, medium: 2, high: 3, very_high: 4 },
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),
@@ -868,9 +869,9 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; partial config
-    const evidenceRows = mockApplyObservations.mock.calls[0][1] as Array<{ sourceFindingId: string }>;
-    expect(evidenceRows).toHaveLength(2);
-    expect(evidenceRows.map((row) => row.sourceFindingId)).toEqual(['bb22:CVE-2026-0001', 'bb22:CVE-2026-0001']);
+    const messages = mockApplyObservations.mock.calls[0][1] as Array<ObservationMessage>;
+    expect(messages).toHaveLength(2);
+    expect(messages.map((message) => message.id)).toEqual(['bb22:CVE-2026-0001', 'bb22:CVE-2026-0001']);
   });
 
   it('carries each row\'s own Defender device id as the external reference, outside the canonical key', async () => {
@@ -891,8 +892,8 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; partial config
-    const evidenceRows = mockApplyObservations.mock.calls[0][1] as Array<{ externalReference: string | null }>;
-    expect(evidenceRows.map((row) => row.externalReference)).toEqual(['aa11', 'bb22']);
+    const messages = mockApplyObservations.mock.calls[0][1] as Array<ObservationMessage>;
+    expect(messages.map((message) => message.provenance?.link)).toEqual(['aa11', 'bb22']);
   });
 
   it('leaves the survivor\'s asset unreconciled when the merged device is stored without it, its empty list being no fix', async () => {
@@ -1023,7 +1024,7 @@ describe('graphSyncHandler: the software a finding names', () => {
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
     expect(String(fetchMock.mock.calls[3][1].body)).toContain('SoftwareVendor, SoftwareName, SoftwareVersion');
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; the handler's own rows
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; the handler's own messages
     const evidenceRows = mockApplyObservations.mock.calls[0][1] as Array<{ software: unknown }>;
     expect(evidenceRows.map((row) => row.software)).toEqual([[
       { vendor: 'openssl', name: 'openssl', version: '3.0.15.0' },

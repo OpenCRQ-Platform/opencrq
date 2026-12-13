@@ -7,6 +7,7 @@ import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, tlsPqcMessage } from '../../helpers/finding-messages';
 import { recordDataChanges } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -259,24 +260,16 @@ describe('OpenAEV tls-pqc checks', () => {
 
   it('retires a migrated key exchange finding with no port at the first run testing a port of its asset, which then reads from its ports alone', async () => {
     const migratedAt = hoursAgo(48);
-    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-      id: uuidv7(),
-      supportingAssetId: portalId,
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      misconfigurationCheck: 'tls-pqc',
-      misconfigurationKind: 'no_hybrid_key_exchange',
-      misconfigurationPort: null,
-      isExposed: true,
-      evaluatedAt: migratedAt,
-      sourceInjectId: 'inject-migrated',
-      sourceSimulationId: null,
-      connectorId,
-      sourceFindingId: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:',
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [tlsPqcMessage({
+      id: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:',
+      assetId: portalId,
+      observedAt: migratedAt,
       scope: 'tls-pqc:oaev-portal',
-      reason: null,
-    }]);
+      provenance: { inject: 'inject-migrated' },
+      kind: 'no_hybrid_key_exchange',
+      port: null,
+      failed: true,
+    })]);
     expect(await layerVerdict(portalId)).toBe('failed');
 
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
@@ -290,24 +283,16 @@ describe('OpenAEV tls-pqc checks', () => {
   });
 
   it('retires a migrated key exchange pass with no port at the first run testing a port of its asset, no old pass staying beside the ports', async () => {
-    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-      id: uuidv7(),
-      supportingAssetId: portalId,
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      misconfigurationCheck: 'tls-pqc',
-      misconfigurationKind: 'no_hybrid_key_exchange',
-      misconfigurationPort: null,
-      isExposed: false,
-      evaluatedAt: hoursAgo(48),
-      sourceInjectId: 'inject-migrated',
-      sourceSimulationId: null,
-      connectorId,
-      sourceFindingId: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:',
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [tlsPqcMessage({
+      id: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:',
+      assetId: portalId,
+      observedAt: hoursAgo(48),
       scope: 'tls-pqc:oaev-portal',
-      reason: null,
-    }]);
+      provenance: { inject: 'inject-migrated' },
+      kind: 'no_hybrid_key_exchange',
+      port: null,
+      failed: false,
+    })]);
 
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_HYBRID)], undefined, [endpoint('oaev-portal', 443, { hybrid_pqc: false })])]));
 

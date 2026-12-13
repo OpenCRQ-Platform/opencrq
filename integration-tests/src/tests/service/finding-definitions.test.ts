@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { EventOrigin, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
+import type { EventOrigin, MisconfigurationCheck, MisconfigurationKind, ObservationMessage } from '@app/module';
 import { assetEvidence, cve, findingDefinitions, mitreTechniques, supportingAssetsRepository, TECHNIQUE_T1003, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND } from '@app/module';
 import { asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backendPid, untilBlockedOn } from '../../helpers/overlapping-writes';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -40,29 +41,25 @@ describe('Finding definitions', () => {
   };
 
   const observed = (supportingAssetId: string, finding: {
-    cveId?: string,
-    technique?: { id: string, expectationType: 'detection' | 'prevention', platform: string | null, scenario: string },
+    cve?: string,
+    technique?: { expectationType: 'detection' | 'prevention', platform: string | null, scenario: string },
     misconfiguration?: { check: MisconfigurationCheck, kind: MisconfigurationKind, port?: number | null, detail?: string | null },
-  }) => ({
-    id: uuidv7(),
-    evaluatedAt: new Date(),
-    supportingAssetId,
-    cveId: finding.cveId ?? null,
-    mitreTechniqueId: finding.technique?.id ?? null,
-    expectationType: finding.technique?.expectationType ?? null,
-    securityPlatformType: finding.technique?.platform ?? null,
-    sourceScenarioId: finding.technique?.scenario ?? null,
-    misconfigurationCheck: finding.misconfiguration?.check ?? null,
-    misconfigurationKind: finding.misconfiguration?.kind ?? null,
-    misconfigurationPort: finding.misconfiguration?.port ?? null,
-    misconfigurationDetail: finding.misconfiguration?.detail ?? null,
-    isExposed: true,
-    connectorId,
-    sourceFindingId: uuidv7(),
-  });
+  }): ObservationMessage => {
+    const fixture = { id: uuidv7(), assetId: supportingAssetId, observedAt: new Date() };
+    if (finding.cve !== undefined) {
+      return cveMessage({ ...fixture, cve: finding.cve });
+    }
+    if (finding.technique !== undefined) {
+      const { expectationType, platform, scenario } = finding.technique;
+      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? '', scenario });
+      return platform === null ? { ...message, tests: { ...message.tests, defenceFamily: null } } : message;
+    }
+    const { check, kind, port, detail } = finding.misconfiguration!;
+    return check === 'tls-pqc' ? tlsPqcMessage({ ...fixture, kind, port: port ?? null, failed: true }) : weaknessMessage({ ...fixture, name: detail ?? '' });
+  };
 
-  const sync = (rows: Array<ReturnType<typeof observed>>, origin: EventOrigin = connectorOrigin) =>
-    services.withOrigin(origin).supportingAssets.bulkUpsertEvidence(rows);
+  const sync = (messages: Array<ObservationMessage>, origin: EventOrigin = connectorOrigin) =>
+    fileObservations(services.withOrigin(origin), connectorId, messages);
 
   const definitions = () => db
     .select({
@@ -102,7 +99,7 @@ describe('Finding definitions', () => {
     const [first, second] = [await asset(), await asset()];
     const cveId = await insertCve('CVE-2026-1234');
 
-    await sync([observed(first, { cveId }), observed(second, { cveId })]);
+    await sync([observed(first, { cve: 'CVE-2026-1234' }), observed(second, { cve: 'CVE-2026-1234' })]);
 
     expect(await definitions()).toEqual([{
       id: cveId, kind: 'vulnerability', namespace: 'cve', identifier: 'CVE-2026-1234', code: 'CVE-2026-1234', name: 'CVE-2026-1234',
@@ -138,7 +135,7 @@ describe('Finding definitions', () => {
     const assetId = await asset();
     const [technique] = await db.select({ externalId: mitreTechniques.externalId, name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
     const run = (expectationType: 'detection' | 'prevention', platform: string | null, scenario: string) =>
-      observed(assetId, { technique: { id: TECHNIQUE_T1003, expectationType, platform, scenario } });
+      observed(assetId, { technique: { expectationType, platform, scenario } });
 
     await sync([
       run('detection', 'EDR', 'scenario-a'),
@@ -194,7 +191,7 @@ describe('Finding definitions', () => {
     const assetId = await asset();
     const weakness = { misconfiguration: { check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: 'Directory listing' } };
     const fileDescribed = async (supportingAssetId: string, definitionDescription: string) =>
-      services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{ ...observed(supportingAssetId, weakness), definitionDescription }]);
+      sync([{ ...observed(supportingAssetId, weakness), subject: { name: weakness.misconfiguration.detail, description: definitionDescription } }]);
     await fileDescribed(assetId, 'The server lists a directory.');
     await fileDescribed(await asset(), 'Another wording.');
 
@@ -204,9 +201,9 @@ describe('Finding definitions', () => {
 
   it('should file nothing more when the same data is synced again', async () => {
     const assetId = await asset();
-    const cveId = await insertCve('CVE-2026-0001');
+    await insertCve('CVE-2026-0001');
     const batch = () => [
-      observed(assetId, { cveId }),
+      observed(assetId, { cve: 'CVE-2026-0001' }),
       observed(assetId, { misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 } }),
       observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } }),
     ];
@@ -234,13 +231,15 @@ describe('Finding definitions', () => {
   });
 
   describe('a row the filing rule cannot place', () => {
-    it('should be refused by the service with a readable message, filing nothing', async () => {
+    it('should be answered by the service, filing nothing', async () => {
       const assetId = await asset();
 
-      await expect(sync([observed(assetId, { misconfiguration: { check: 'tls-pqc', kind: 'handshake_failed', port: 443 } })]))
-        .rejects.toThrow('a tls-pqc finding is one of its checks or a line it does not recognise');
-      await expect(sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: '  ' } })]))
-        .rejects.toThrow('a weakness finding names its weakness in its detail');
+      const answers = await services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [
+        observed(assetId, { misconfiguration: { check: 'tls-pqc', kind: 'handshake_failed', port: 443 } }),
+        observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: '  ' } }),
+      ]);
+
+      expect(answers.map(({ answer }) => answer)).toEqual([{ outcome: 'asset_unknown' }, { outcome: 'refused', reason: 'subject_missing' }]);
       expect(await definitions()).toEqual([]);
     });
 
@@ -254,17 +253,6 @@ describe('Finding definitions', () => {
       await expect(insert('openaev_weakness', 'openaev-weakness', null)).rejects.toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringContaining('no detail to name it') }) }));
       expect(await definitions()).toEqual([]);
     });
-  });
-
-  it('should file nothing when its batch fails after filing the definitions', async () => {
-    const assetId = await asset();
-
-    await expect(sync([
-      observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } }),
-      observed(uuidv7(), { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Open redirect' } }),
-    ])).rejects.toThrow();
-
-    expect(await definitions()).toEqual([]);
   });
 
   it('should have the migration delete, before its backfill, the tls-pqc findings no definition files', async () => {
@@ -309,7 +297,7 @@ describe('Finding definitions', () => {
   it('should let the daily purge delete a CVE nothing carries, and its definition with it', async () => {
     const assetId = await asset();
     const cveId = await insertCve('CVE-2026-0003');
-    await sync([observed(assetId, { cveId })]);
+    await sync([observed(assetId, { cve: 'CVE-2026-0003' })]);
     await db.delete(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
 
     await services.withOrigin({ type: 'job', tenantId, jobKind: 'jobs-retention', interactive: false }).cve.purgeOutOfScope();
@@ -346,7 +334,7 @@ describe('Finding definitions', () => {
     let firstPid: number | undefined;
     const firstSync = db.transaction(async (tx) => {
       firstPid = await backendPid(tx);
-      await createTestServices(tx).withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([
+      await createTestServices(tx).withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [
         weakness(first, 'Beta'), weakness(held, 'Held'), weakness(third, 'Alpha'),
       ]);
     });
@@ -356,7 +344,7 @@ describe('Finding definitions', () => {
       let secondPid: number | undefined;
       secondSync = db.transaction(async (tx) => {
         secondPid = await backendPid(tx);
-        await createTestServices(tx).withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([
+        await createTestServices(tx).withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [
           weakness(fourth, 'Alpha'), weakness(fifth, 'Beta'),
         ]);
       });

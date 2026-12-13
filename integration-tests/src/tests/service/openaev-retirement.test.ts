@@ -5,6 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { evidenceRowsOfAsset } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -27,22 +28,16 @@ describe('OpenAEV evidence retirement', () => {
   const writeEvidence = (
     platformType: string,
     options: { connector?: string, scope?: string, technique?: string, asset?: string } = {},
-  ) => services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-    id: uuidv7(),
-    evaluatedAt: new Date(),
-    supportingAssetId: options.asset ?? assetId,
-    cveId: null,
-    mitreTechniqueId: options.technique ?? TECHNIQUE_T1003,
-    expectationType: 'detection',
-    isExposed: true,
-    securityPlatformType: platformType,
-    connectorId: options.connector ?? connectorId,
-    sourceScenarioId: options.scope ?? SCENARIO,
-    sourceSimulationId: 'sim-1',
-    sourceInjectId: 'inject-1',
-    sourceFindingId: `${options.asset ?? assetId}:${options.technique ?? TECHNIQUE_T1003}:${platformType}:${options.scope ?? SCENARIO}`,
-    scope: options.scope ?? SCENARIO,
-  }]);
+  ) => fileObservations(services.withOrigin(connectorOrigin), options.connector ?? connectorId, [techniqueMessage({
+    id: `${options.asset ?? assetId}:${options.technique ?? 'T1003'}:${platformType}:${options.scope ?? SCENARIO}`,
+    assetId: options.asset ?? assetId,
+    observedAt: new Date(),
+    technique: options.technique ?? 'T1003',
+    tested: 'detect',
+    family: platformType,
+    scenario: options.scope ?? SCENARIO,
+    provenance: { run: 'sim-1', inject: 'inject-1' },
+  })]);
 
   const sourcesOf = async () => {
     const rows = await db.select({
@@ -156,8 +151,8 @@ describe('OpenAEV evidence retirement', () => {
 
     it('refreshes the platform types of every key given, each against its own technique', async () => {
       await writeEvidence('EDR');
-      await writeEvidence('SIEM', { technique: TECHNIQUE_T1003_001 });
-      await writeEvidence('EDR', { technique: TECHNIQUE_T1003_001 });
+      await writeEvidence('SIEM', { technique: 'T1003.001' });
+      await writeEvidence('EDR', { technique: 'T1003.001' });
       await pause();
 
       const refreshed = await services.withOrigin(connectorOrigin).supportingAssets.refreshEvidenceSources({
@@ -235,7 +230,7 @@ describe('OpenAEV evidence retirement', () => {
     it('does not refresh a source of another scope or another technique', async () => {
       await writeEvidence('EDR');
       await writeEvidence('EDR', { scope: 'scenario-2' });
-      await writeEvidence('EDR', { technique: TECHNIQUE_T1003_001 });
+      await writeEvidence('EDR', { technique: 'T1003.001' });
       await pause();
       const t0 = new Date();
 
@@ -319,20 +314,10 @@ describe('OpenAEV evidence retirement', () => {
       await writeEvidence('EDR', { asset: secondAssetId });
       await writeEvidence('EDR', { connector: otherConnectorId, scope: 'scenario-3' });
       await services.withOrigin(adminOrigin).cve.upsertCves([{ cveId: 'CVE-2024-555' }]);
-      const cveUuid = (await services.withOrigin(adminOrigin).cve.getCveIdMap(['CVE-2024-555'])).get('CVE-2024-555')!;
       for (const scope of ['', 'oaev-1']) {
-        await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-          id: uuidv7(),
-          evaluatedAt: new Date(),
-          supportingAssetId: assetId,
-          cveId: cveUuid,
-          mitreTechniqueId: null,
-          expectationType: null,
-          isExposed: true,
-          connectorId,
-          sourceFindingId: `${scope}:CVE-2024-555`,
-          scope,
-        }]);
+        await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+          cveMessage({ id: `${scope}:CVE-2024-555`, assetId, observedAt: new Date(), scope, cve: 'CVE-2024-555' }),
+        ]);
       }
 
       const pairs = await services.withOrigin(connectorOrigin).supportingAssets.findEvidenceScopePairsForConnector(connectorId);

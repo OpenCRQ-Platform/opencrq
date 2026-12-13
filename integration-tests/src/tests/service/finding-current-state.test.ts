@@ -1,9 +1,10 @@
 import type { AffectedAssetSortKey, EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, cve, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, cve } from '@app/module';
 import { desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { rederiveFindingStates } from '../../helpers/finding-state-rederivation';
 import { overlappingWrites } from '../../helpers/overlapping-writes';
 import { db } from '../../setup/db';
@@ -218,12 +219,10 @@ describe('The stored current state of a finding', () => {
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test Connector Bot' });
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
-      const observation = (isExposed: boolean, evaluatedAt: string) => ({
-        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection' as const, isExposed, securityPlatformType: 'SIEM',
-        evaluatedAt: new Date(evaluatedAt), connectorId, sourceScenarioId: 'scenario-1', sourceFindingId: 'scenario-scenario-1',
+      const observation = (isExposed: boolean, observedAt: string, id = 'scenario-scenario-1') => techniqueMessage({
+        id, assetId, observedAt: new Date(observedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1', passed: !isExposed,
       });
-      const sync = (...rows: Array<ReturnType<typeof observation>>) => services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence(rows);
+      const sync = (message: ReturnType<typeof observation>) => fileObservations(services.withOrigin(adminOrigin), connectorId, [message]);
 
       await sync(observation(true, '2026-01-10T00:00:00Z'));
       const [finding] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(isNotNull(assetEvidence.mitreTechniqueId));
@@ -234,7 +233,7 @@ describe('The stored current state of a finding', () => {
 
       await services.withOrigin(adminOrigin).supportingAssets.markEvidenceApplicable({ evidenceId: finding.id, changedByUserId: adminUserId });
       const stateChangedAt = await writtenAt(finding.id);
-      await sync(observation(false, '2026-01-05T00:00:00Z'));
+      await sync(observation(false, '2026-01-05T00:00:00Z', 'scenario-scenario-1-late'));
 
       expect(await stored(finding.id)).toMatchObject({ state: 'applicable', changedAt: stateChangedAt });
       await expectFollowsHistory(finding.id);

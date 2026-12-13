@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { EventOrigin, MappingRuleCondition, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
+import type { EventOrigin, MappingRuleCondition, MisconfigurationCheck, MisconfigurationKind, ObservationMessage } from '@app/module';
 import {
   assetEvidence,
   controlCapabilities,
@@ -15,13 +15,13 @@ import {
   MISCONFIGURATION_DEFECT_KIND_VALUES,
   securityPlatformFamilies,
   securityPlatformFamilyControls,
-  TECHNIQUE_T1003,
   TLS_PQC_CHECK_KINDS,
 } from '@app/module';
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -54,37 +54,24 @@ describe('Definition mapping', () => {
     return id;
   };
 
-  const misconfigurationRow = (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => ({
-    id: uuidv7(),
-    evaluatedAt: new Date(),
-    supportingAssetId,
-    cveId: null,
-    mitreTechniqueId: null,
-    expectationType: null,
-    securityPlatformType: null,
-    sourceScenarioId: null,
-    misconfigurationCheck: check,
-    misconfigurationKind: kind,
-    misconfigurationPort: check === 'tls-pqc' ? 443 : null,
-    misconfigurationDetail: detail,
-    isExposed: true,
-    connectorId,
-    sourceFindingId: uuidv7(),
-  });
+  const misconfigurationMessage = (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null): ObservationMessage => {
+    const fixture = { id: uuidv7(), assetId: supportingAssetId, observedAt: new Date() };
+    return check === 'tls-pqc'
+      ? tlsPqcMessage({ ...fixture, kind, port: 443, failed: true })
+      : weaknessMessage({ ...fixture, name: detail! });
+  };
 
-  const techniqueRow = (supportingAssetId: string, expectationType: 'detection' | 'prevention', platform: string) => ({
-    ...misconfigurationRow(supportingAssetId, 'tls-pqc', 'no_tls13'),
-    misconfigurationCheck: null,
-    misconfigurationKind: null,
-    misconfigurationPort: null,
-    mitreTechniqueId: TECHNIQUE_T1003,
-    expectationType,
-    securityPlatformType: platform,
-    sourceScenarioId: 'scenario-a',
-  });
+  const techniqueTested = (supportingAssetId: string, tested: 'detect' | 'prevent', platform: string): ObservationMessage =>
+    techniqueMessage({ id: uuidv7(), assetId: supportingAssetId, observedAt: new Date(), technique: 'T1003', tested, family: platform, scenario: 'scenario-a' });
 
   const syncMisconfiguration = async (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => {
-    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([misconfigurationRow(supportingAssetId, check, kind, detail)]);
+    if (check === 'xtm-one-weakness') {
+      await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
+        { source: 'scanner', externalId: uuidv7(), asset: { supportingAssetId }, weakness: detail!, status: 'open', observedAt: new Date() },
+      ]);
+      return;
+    }
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [misconfigurationMessage(supportingAssetId, check, kind, detail)]);
   };
 
   /** An OpenAEV expectation, filed as the evidence trigger files one. */
@@ -245,12 +232,12 @@ describe('Definition mapping', () => {
 
   it('should map every definition to what the rules by check and kind, the platform families and the measured layer gave, a rule of each pair carried over', async () => {
     const assetId = await asset();
-    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([
-      ...[...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => misconfigurationRow(assetId, 'tls-pqc', kind)),
-      misconfigurationRow(assetId, 'openaev-weakness', 'openaev_weakness', 'Directory listing'),
-      misconfigurationRow(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required'),
-      ...(['EDR', 'XDR', 'NDR', 'SOAR'] as const).flatMap((platform) => [techniqueRow(assetId, 'prevention', platform), techniqueRow(assetId, 'detection', platform)]),
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+      ...[...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => misconfigurationMessage(assetId, 'tls-pqc', kind)),
+      misconfigurationMessage(assetId, 'openaev-weakness', 'openaev_weakness', 'Directory listing'),
+      ...(['EDR', 'XDR', 'NDR', 'SOAR'] as const).flatMap((platform) => [techniqueTested(assetId, 'prevent', platform), techniqueTested(assetId, 'detect', platform)]),
     ]);
+    await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
     const ndr = await capabilityIdOf('NDR');
     const pairs = [
       ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'openaev_weakness' && kind !== 'xtm_one_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),

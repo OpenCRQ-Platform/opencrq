@@ -3,6 +3,7 @@ import { assetEvidence, assetEvidenceSources, cve, supportingAssetManualValues, 
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -413,18 +414,10 @@ describe('Supporting Assets Service', () => {
       const idMap = await resync('host');
       const assetId = idMap.get('dev-1')!;
       await services.withOrigin(adminOrigin).supportingAssets.updateSupportingAsset(assetId, { categoryId: 'identity' });
-      const cveUuid = await insertCve(adminTenantId, 'CVE-2024-777');
-      await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(),
-        evaluatedAt: new Date(),
-        supportingAssetId: assetId,
-        cveId: cveUuid,
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        connectorId,
-        sourceFindingId: 'dev-1:CVE-2024-777',
-      }]);
+      await insertCve(adminTenantId, 'CVE-2024-777');
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+        cveMessage({ id: 'dev-1:CVE-2024-777', assetId, observedAt: new Date(), cve: 'CVE-2024-777' }),
+      ]);
       expect(await db.select().from(supportingAssetSources)).toHaveLength(1);
       expect(await db.select().from(supportingAssetManualValues)).toHaveLength(1);
       expect(await db.select().from(assetEvidenceSources)).toHaveLength(1);
@@ -510,16 +503,13 @@ describe('Supporting Assets Service', () => {
       }]);
       const assetId = graphMap.get('mde-2')!;
       expect(openaevMap.get('ep-3')).toBe(assetId);
-      const cveUuid = await insertCve(adminTenantId, 'CVE-2026-8888');
+      await insertCve(adminTenantId, 'CVE-2026-8888');
 
-      await services.withOrigin(graphOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), supportingAssetId: assetId, cveId: cveUuid, mitreTechniqueId: null, expectationType: null,
-        isExposed: true, connectorId: graphConnectorId, sourceFindingId: `${assetId}:CVE-2026-8888`, evaluatedAt: new Date(),
-      }]);
-      await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), supportingAssetId: assetId, cveId: cveUuid, mitreTechniqueId: null, expectationType: null,
-        isExposed: true, connectorId: openaevConnectorId, sourceFindingId: `${assetId}:CVE-2026-8888`, evaluatedAt: new Date(),
-      }]);
+      const report = (origin: EventOrigin, connector: string) => fileObservations(services.withOrigin(origin), connector, [
+        cveMessage({ id: `${assetId}:CVE-2026-8888`, assetId, observedAt: new Date(), cve: 'CVE-2026-8888' }),
+      ]);
+      await report(graphOrigin, graphConnectorId);
+      await report(openaevOrigin, openaevConnectorId);
 
       const evidences = await findingsOf(adminOrigin, assetId);
       expect(evidences).toHaveLength(1);

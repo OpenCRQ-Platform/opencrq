@@ -5,6 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { holdWriteOpen, waitUntilBlockedByAnotherBackend } from '../../helpers/held-transaction';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -176,12 +177,10 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
 
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM',
-        connectorId,
-        sourceScenarioId: 'scenario-1', sourceSimulationId: 'ex-1', sourceInjectId: 'inject-1', sourceFindingId: 'finding-1',
-      }]);
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
+        id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        scenario: 'scenario-1', provenance: { run: 'ex-1', inject: 'inject-1' },
+      })]);
       const [evidence] = await findingsOf(adminOrigin, assetId);
 
       await expect(
@@ -214,10 +213,9 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test Connector Bot' });
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM', connectorId, sourceFindingId: 'finding-1',
-      }]);
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
+        id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+      })]);
       const [finding] = await findingsOf(adminOrigin, assetId);
       const otherTenantId = await createTenant(services, adminUserId);
       const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
@@ -251,12 +249,10 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
 
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM',
-        connectorId,
-        sourceScenarioId: 'scenario-1', sourceSimulationId: 'ex-1', sourceInjectId: 'inject-1', sourceFindingId: 'finding-1',
-      }]);
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
+        id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        scenario: 'scenario-1', provenance: { run: 'ex-1', inject: 'inject-1' },
+      })]);
       const [evidence] = await findingsOf(adminOrigin, assetId);
       await db.delete(integrationSettings).where(eq(integrationSettings.id, connectorId));
 
@@ -307,7 +303,7 @@ describe('Supporting Assets Service', () => {
         .where(eq(assetEvidenceSources.assetEvidenceId, evidenceId))).map((row) => row.origin).sort()).toEqual(['connector', 'manual']);
     });
 
-    it('requires a userId: connector-attributed findings go through bulkUpsertEvidence, never createEvidence', async () => {
+    it('requires a userId: connector-attributed findings go through observation messages, never createEvidence', async () => {
       const tenantId = adminTenantId;
       const cveUuid = await insertCve(tenantId, 'CVE-2023-5555');
       await expect(
@@ -319,12 +315,7 @@ describe('Supporting Assets Service', () => {
       ).rejects.toThrow();
     });
 
-    it('bulkUpsertEvidence dedupes rows targeting the same DB row within a single call', async () => {
-      // Simulates a connector sync producing several raw rows for the same finding
-      // (e.g. the same MITRE technique reported via two overlapping OpenAEV findings with
-      // no inject reference): bulkUpsertEvidence must not send them in the same INSERT
-      // statement's ON CONFLICT target, or Postgres would raise
-      // "ON CONFLICT DO UPDATE command cannot affect row a second time".
+    it('files two sources reporting one technique in a single call as one finding', async () => {
       const serviceAccountId = uuidv7();
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({
         id: serviceAccountId, name: 'Test Connector Bot',
@@ -332,19 +323,15 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
 
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM',
-          connectorId,
-          sourceScenarioId: 'scenario-1', sourceSimulationId: 'ex-1', sourceInjectId: 'inject-1', sourceFindingId: 'finding-1',
-        },
-        {
-          id: uuidv7(), evaluatedAt: new Date(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection', isExposed: false, securityPlatformType: 'SIEM',
-          connectorId,
-          sourceScenarioId: 'scenario-1', sourceSimulationId: 'ex-2', sourceInjectId: 'inject-2', sourceFindingId: 'f2',
-        },
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [
+        techniqueMessage({
+          id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+          scenario: 'scenario-1', provenance: { run: 'ex-1', inject: 'inject-1' },
+        }),
+        techniqueMessage({
+          id: 'f2', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+          scenario: 'scenario-1', provenance: { run: 'ex-2', inject: 'inject-2' }, passed: true,
+        }),
       ]);
 
       const evidences = await findingsOf(adminOrigin, assetId);
@@ -352,7 +339,7 @@ describe('Supporting Assets Service', () => {
       expect(evidences[0].mitreTechniqueExternalId).toBe('T1003');
     });
 
-    it('bulkUpsertEvidence keeps a finding exposed while one of two sources reporting it at one instant says so, in either order', async () => {
+    it('keeps a finding exposed while one of two sources reporting it at one instant says so, in either order', async () => {
       const serviceAccountId = uuidv7();
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({
         id: serviceAccountId, name: 'Test Connector Bot',
@@ -367,31 +354,26 @@ describe('Supporting Assets Service', () => {
         ownerId: null, exposure: 'internet_facing', categoryId: 'host',
       });
 
-      const upsertForAsset = async (targetAssetId: string, rows: Array<{ id: string, isExposed: boolean, sourceFindingId: string }>) => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence(rows.map((row) => ({
-          id: row.id,
-          supportingAssetId: targetAssetId,
-          cveId: null,
-          mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection',
-          isExposed: row.isExposed,
-          securityPlatformType: 'SIEM',
-          evaluatedAt,
-          connectorId,
-          sourceScenarioId: 'scenario-1',
-          sourceSimulationId: 'sim-1',
-          sourceInjectId: 'inject-1',
-          sourceFindingId: row.sourceFindingId,
+      const upsertForAsset = (targetAssetId: string, rows: Array<{ isExposed: boolean, sourceFindingId: string }>) =>
+        fileObservations(services.withOrigin(adminOrigin), connectorId, rows.map((row) => techniqueMessage({
+          id: `${targetAssetId}:${row.sourceFindingId}`,
+          assetId: targetAssetId,
+          observedAt: evaluatedAt,
+          technique: 'T1003',
+          tested: 'detect',
+          family: 'SIEM',
+          scenario: 'scenario-1',
+          provenance: { run: 'sim-1', inject: 'inject-1' },
+          passed: !row.isExposed,
         })));
-      };
 
       await upsertForAsset(assetId, [
-        { id: uuidv7(), isExposed: true, sourceFindingId: 'finding-b' },
-        { id: uuidv7(), isExposed: false, sourceFindingId: 'finding-a' },
+        { isExposed: true, sourceFindingId: 'finding-b' },
+        { isExposed: false, sourceFindingId: 'finding-a' },
       ]);
       await upsertForAsset(assetId2, [
-        { id: uuidv7(), isExposed: false, sourceFindingId: 'finding-a' },
-        { id: uuidv7(), isExposed: true, sourceFindingId: 'finding-b' },
+        { isExposed: false, sourceFindingId: 'finding-a' },
+        { isExposed: true, sourceFindingId: 'finding-b' },
       ]);
 
       for (const targetAssetId of [assetId, assetId2]) {
@@ -402,7 +384,7 @@ describe('Supporting Assets Service', () => {
       }
     });
 
-    it('bulkUpsertEvidence keeps the most recent evaluatedAt among duplicates targeting the same DB row', async () => {
+    it('keeps the most recent observation time among sources reporting one finding', async () => {
       const serviceAccountId = uuidv7();
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({
         id: serviceAccountId, name: 'Test Connector Bot',
@@ -412,21 +394,17 @@ describe('Supporting Assets Service', () => {
       const older = new Date('2026-01-01T00:00:00Z');
       const newer = new Date('2026-01-10T00:00:00Z');
 
-      // The most recent observation (`newer`) is deliberately placed LAST in the array: a
-      // naive "last occurrence wins" dedup would keep `older` instead.
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-        {
-          id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM', evaluatedAt: newer,
-          connectorId,
-          sourceScenarioId: 'scenario-1', sourceSimulationId: 'ex-1', sourceInjectId: 'inject-1', sourceFindingId: 'finding-newer',
-        },
-        {
-          id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection', isExposed: true, securityPlatformType: 'SIEM', evaluatedAt: older,
-          connectorId,
-          sourceScenarioId: 'scenario-1', sourceSimulationId: 'ex-2', sourceInjectId: 'inject-2', sourceFindingId: 'finding-older',
-        },
+      // The most recent observation (`newer`) is deliberately placed FIRST in the array: a
+      // naive "last occurrence wins" would keep `older` instead.
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [
+        techniqueMessage({
+          id: 'finding-newer', assetId, observedAt: newer, technique: 'T1003', tested: 'detect', family: 'SIEM',
+          scenario: 'scenario-1', provenance: { run: 'ex-1', inject: 'inject-1' }, passed: false,
+        }),
+        techniqueMessage({
+          id: 'finding-older', assetId, observedAt: older, technique: 'T1003', tested: 'detect', family: 'SIEM',
+          scenario: 'scenario-1', provenance: { run: 'ex-2', inject: 'inject-2' }, passed: false,
+        }),
       ]);
 
       const evidences = await findingsOf(adminOrigin, assetId);
@@ -434,21 +412,24 @@ describe('Supporting Assets Service', () => {
       expect(evidences[0].lastEvaluatedAt).toEqual(newer);
     });
 
-    describe('bulkUpsertEvidence over one source', () => {
+    describe('messages over one source', () => {
       let connectorId: string;
 
       const observation = (
         isExposed: boolean,
         evaluatedAt: string,
         extra: { sourceSimulationId?: string, sourceInjectId?: string, reason?: string, sourceInjectorContractId?: string | null } = {},
-      ) => ({
-        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection' as const, isExposed, securityPlatformType: 'SIEM',
-        evaluatedAt: new Date(evaluatedAt), connectorId, sourceScenarioId: 'scenario-1', sourceFindingId: 'scenario-scenario-1',
-        ...extra,
+      ) => techniqueMessage({
+        id: 'scenario-scenario-1', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1',
+        passed: !isExposed,
+        evidence: extra.reason,
+        provenance: { run: extra.sourceSimulationId, inject: extra.sourceInjectId, injectorContract: extra.sourceInjectorContractId },
       });
 
-      const sync = (...rows: Array<ReturnType<typeof observation>>) => services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence(rows);
+      const sync = (...messages: Array<ReturnType<typeof observation>>) => fileObservations(services.withOrigin(adminOrigin), connectorId, messages);
+
+      /** What a source sends again or late: answered, not required to be accepted. */
+      const send = (...messages: Array<ReturnType<typeof observation>>) => services.withOrigin(adminOrigin).supportingAssets.applyObservations(connectorId, messages);
 
       const detail = async () => {
         const [finding] = await findingsOf(adminOrigin, assetId);
@@ -487,31 +468,20 @@ describe('Supporting Assets Service', () => {
         expect((await findingsOf(adminOrigin, assetId))[0].currentState).toBe('dismissed');
       });
 
-      it('logs every verdict change of a batch and writes the state the batch ends on', async () => {
-        await sync(
-          observation(true, '2026-01-01T00:00:00Z'),
-          observation(false, '2026-01-05T00:00:00Z'),
-          observation(true, '2026-01-10T00:00:00Z'),
-        );
-
-        expect(await verdictsOf()).toEqual(['exposed@2026-01-01', 'held@2026-01-05', 'exposed@2026-01-10']);
-        expect(await historyOf()).toEqual(['applicable/exposed']);
-      });
-
-      it('logs nothing and writes nothing when a re-read sends every observation again', async () => {
-        const reRead = () => sync(observation(false, '2026-01-05T00:00:00Z'), observation(true, '2026-01-10T00:00:00Z'));
-        await reRead();
-        await reRead();
-        await reRead();
+      it('logs nothing and writes nothing when a re-read sends the observation again', async () => {
+        await sync(observation(false, '2026-01-05T00:00:00Z'));
+        await sync(observation(true, '2026-01-10T00:00:00Z'));
+        await sync(observation(true, '2026-01-10T00:00:00Z'));
+        await sync(observation(true, '2026-01-10T00:00:00Z'));
 
         expect(await verdictsOf()).toEqual(['held@2026-01-05', 'exposed@2026-01-10']);
-        expect(await historyOf()).toEqual(['applicable/exposed']);
+        expect(await historyOf()).toEqual(['dismissed/not_exposed', 'applicable/exposed']);
       });
 
       it('drops a late observation older than the verdict its source holds, however often it is replayed', async () => {
         await sync(observation(true, '2026-01-10T00:00:00Z'));
         for (let replay = 0; replay < 3; replay += 1) {
-          await sync(observation(false, '2026-01-05T00:00:00Z'));
+          await send(observation(false, '2026-01-05T00:00:00Z'));
         }
 
         expect(await verdictsOf()).toEqual(['exposed@2026-01-10']);
@@ -519,10 +489,11 @@ describe('Supporting Assets Service', () => {
         expect((await findingsOf(adminOrigin, assetId))[0].lastEvaluatedAt).toEqual(new Date('2026-01-10T00:00:00Z'));
       });
 
-      it('never rewrites the past when a late batch changes the state back before the verdict in force', async () => {
-        await sync(observation(true, '2026-01-01T00:00:00Z'), observation(false, '2026-01-10T00:00:00Z'));
+      it('never rewrites the past when a late message changes the state back before the verdict in force', async () => {
+        await sync(observation(true, '2026-01-01T00:00:00Z'));
+        await sync(observation(false, '2026-01-10T00:00:00Z'));
         const before = await historyOf();
-        await sync(observation(false, '2026-01-03T00:00:00Z'), observation(true, '2026-01-05T00:00:00Z'));
+        await send(observation(true, '2026-01-05T00:00:00Z'));
 
         expect(await historyOf()).toEqual(before);
         expect((await findingsOf(adminOrigin, assetId))[0].currentState).toBe('dismissed');
@@ -607,7 +578,7 @@ describe('Supporting Assets Service', () => {
         const retirementPass = async () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
           const svc = services.withOrigin(adminOrigin).supportingAssets;
-          await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(), reason: 'No longer reported' });
+          await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: 'scenario-1' }], asOf: new Date(), reason: 'No longer reported' });
         };
 
         it('retires a finding its source left out, once, with the retirement\'s wording', async () => {
@@ -642,7 +613,7 @@ describe('Supporting Assets Service', () => {
 
       it('keeps the newest verdict on its source when an older observation is replayed, so a retirement pass reads it', async () => {
         await sync(observation(false, '2026-01-10T00:00:00Z', { reason: 'Prevented on the 10th' }));
-        await sync(observation(true, '2026-01-05T00:00:00Z', { reason: 'Exposed on the 5th' }));
+        await send(observation(true, '2026-01-05T00:00:00Z', { reason: 'Exposed on the 5th' }));
 
         const sources = await db
           .select({ isExposed: assetEvidenceSources.isExposed, lastSeenAt: assetEvidenceSources.lastSeenAt, reason: assetEvidenceSources.reason })
@@ -678,7 +649,7 @@ describe('Supporting Assets Service', () => {
 
         it('keeps the contract of the newer observation when an older one is replayed', async () => {
           await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: 'contract-b' }));
-          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+          await send(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
 
           expect(await contractOf()).toEqual(['contract-b']);
         });
@@ -694,14 +665,15 @@ describe('Supporting Assets Service', () => {
       });
     });
 
-    describe('bulkUpsertEvidence and the retirement pass over sources that disagree', () => {
+    describe('messages and the retirement pass over sources that disagree', () => {
       let connectorId: string;
 
-      const observation = (sourceFindingId: string, isExposed: boolean, evaluatedAt: string) => ({
-        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection' as const, isExposed, securityPlatformType: 'SIEM',
-        evaluatedAt: new Date(evaluatedAt), connectorId, sourceFindingId,
+      const observation = (sourceFindingId: string, isExposed: boolean, evaluatedAt: string, run?: string) => techniqueMessage({
+        id: sourceFindingId, assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', passed: !isExposed,
+        provenance: { run },
       });
+
+      const sync = (...messages: Array<ReturnType<typeof observation>>) => fileObservations(services.withOrigin(adminOrigin), connectorId, messages);
 
       const historyOf = async () => {
         const [finding] = await findingsOf(adminOrigin, assetId);
@@ -719,30 +691,27 @@ describe('Supporting Assets Service', () => {
       });
 
       it('agrees with the retirement pass when two sources disagree at one instant', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-          observation('source-a', true, '2026-01-10T00:00:00Z'),
-          observation('source-b', false, '2026-01-10T00:00:00Z'),
-        ]);
+        await sync(observation('source-a', true, '2026-01-10T00:00:00Z'), observation('source-b', false, '2026-01-10T00:00:00Z'));
         await recompute();
 
         expect(await historyOf()).toEqual(['applicable/exposed']);
       });
 
       it('agrees with the retirement pass when two sources disagree at two instants, in separate calls', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation('source-a', true, '2026-01-01T00:00:00Z')]);
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation('source-b', false, '2026-01-03T00:00:00Z')]);
+        await sync(observation('source-a', true, '2026-01-01T00:00:00Z'));
+        await sync(observation('source-b', false, '2026-01-03T00:00:00Z'));
         await recompute();
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation('source-b', false, '2026-01-05T00:00:00Z')]);
+        await sync(observation('source-b', false, '2026-01-05T00:00:00Z'));
         await recompute();
 
         expect(await historyOf()).toEqual(['applicable/exposed']);
       });
 
       it('points the finding at the simulation agreeing with its new state, not at the batch\'s latest', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-          { ...observation('source-a', true, '2026-01-01T00:00:00Z'), sourceSimulationId: 'sim-exposing' },
-          { ...observation('source-b', false, '2026-01-02T00:00:00Z'), sourceSimulationId: 'sim-holding' },
-        ]);
+        await sync(
+          observation('source-a', true, '2026-01-01T00:00:00Z', 'sim-exposing'),
+          observation('source-b', false, '2026-01-02T00:00:00Z', 'sim-holding'),
+        );
 
         const [finding] = await findingsOf(adminOrigin, assetId);
         const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(finding.evidenceId);
@@ -750,11 +719,8 @@ describe('Supporting Assets Service', () => {
       });
 
       it('closes the finding once the last source reporting it exposed says otherwise', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([
-          observation('source-a', true, '2026-01-01T00:00:00Z'),
-          observation('source-b', false, '2026-01-01T00:00:00Z'),
-        ]);
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation('source-a', false, '2026-01-07T00:00:00Z')]);
+        await sync(observation('source-a', true, '2026-01-01T00:00:00Z'), observation('source-b', false, '2026-01-01T00:00:00Z'));
+        await sync(observation('source-a', false, '2026-01-07T00:00:00Z'));
         await recompute();
 
         expect(await historyOf()).toEqual(['applicable/exposed', 'dismissed/not_exposed']);
@@ -793,11 +759,11 @@ describe('Supporting Assets Service', () => {
 
       it('dates the closure at the walk that left out the last exposed source, not at the older test of the source still reporting', async () => {
         const svc = services.withOrigin(adminOrigin).supportingAssets;
-        await svc.bulkUpsertEvidence([observation('source-a', true, '2026-01-01T00:00:00Z'), observation('source-b', false, '2026-01-02T00:00:00Z')]);
+        await sync(observation('source-a', true, '2026-01-01T00:00:00Z'), observation('source-b', false, '2026-01-02T00:00:00Z'));
         await new Promise((resolve) => setTimeout(resolve, 5));
         const walkedAt = new Date();
         await new Promise((resolve) => setTimeout(resolve, 5));
-        await svc.bulkUpsertEvidence([observation('source-b', false, '2026-01-03T00:00:00Z')]);
+        await sync(observation('source-b', false, '2026-01-03T00:00:00Z'));
         await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: walkedAt, reason: 'No longer reported' });
 
         const [finding] = await findingsOf(adminOrigin, assetId);
@@ -809,14 +775,16 @@ describe('Supporting Assets Service', () => {
       });
     });
 
-    describe('bulkUpsertEvidence over several tests of one source', () => {
+    describe('messages over several tests of one source', () => {
       let connectorId: string;
 
-      const observation = (isExposed: boolean) => ({
-        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection' as const, isExposed, securityPlatformType: 'SIEM',
-        evaluatedAt: new Date('2026-01-10T00:00:00Z'), connectorId, sourceFindingId: 'scenario-1',
+      const observation = (isExposed: boolean, options: { observedAt?: string, reason?: string } = {}) => techniqueMessage({
+        id: 'scenario-1', assetId, observedAt: new Date(options.observedAt ?? '2026-01-10T00:00:00Z'), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        passed: !isExposed, evidence: options.reason,
       });
+
+      /** Answered, not required to be accepted: of two results of one id, only one stands. */
+      const send = (...messages: Array<ReturnType<typeof observation>>) => services.withOrigin(adminOrigin).supportingAssets.applyObservations(connectorId, messages);
 
       const readBack = async () => ({
         history: (await db.select({ state: assetEvidenceHistory.state, origin: assetEvidenceHistory.origin }).from(assetEvidenceHistory)
@@ -839,21 +807,21 @@ describe('Supporting Assets Service', () => {
         ['exposed first', [true, false]],
         ['exposed last', [false, true]],
       ])('keeps the exposed one on the source, in the verdict log and in the state, %s in the batch', async (_, verdicts) => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence(verdicts.map(observation));
+        await send(...verdicts.map((isExposed) => observation(isExposed)));
 
         expect(await readBack()).toEqual({ history: ['applicable/exposed'], sources: [true], verdicts: [true] });
       });
 
       it('keeps the exposed one when the other is delivered again in a later call', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation(true)]);
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation(false)]);
+        await send(observation(true));
+        await send(observation(false));
 
         expect(await readBack()).toEqual({ history: ['applicable/exposed'], sources: [true], verdicts: [true] });
       });
 
       it('takes the exposed one when it is delivered in a later call', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation(false)]);
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation(true)]);
+        await send(observation(false));
+        await send(observation(true));
 
         expect(await readBack()).toEqual({ history: ['dismissed/not_exposed', 'applicable/exposed'], sources: [true], verdicts: [false, true] });
       });
@@ -865,22 +833,22 @@ describe('Supporting Assets Service', () => {
         ['exposed', 'in two calls', true, [['first'], ['second']]],
       ])('keeps the later of two %s results of one instant, %s', async (_, __, isExposed, calls) => {
         for (const reasons of calls) {
-          await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence(reasons.map((reason) => ({ ...observation(isExposed), reason })));
+          await send(...reasons.map((reason) => observation(isExposed, { reason })));
         }
 
         expect(await db.select({ reason: assetEvidenceSources.reason }).from(assetEvidenceSources)).toEqual([{ reason: 'second' }]);
       });
 
       it('logs a later run that agrees with the result its source holds, and no replay of that run', async () => {
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation(true)]);
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{ ...observation(true), evaluatedAt: new Date('2026-01-20T00:00:00Z') }]);
-        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{ ...observation(true), evaluatedAt: new Date('2026-01-20T00:00:00Z') }]);
+        await send(observation(true));
+        await send(observation(true, { observedAt: '2026-01-20T00:00:00Z' }));
+        await send(observation(true, { observedAt: '2026-01-20T00:00:00Z' }));
 
         expect(await readBack()).toEqual({ history: ['applicable/exposed'], sources: [true], verdicts: [true, true] });
       });
     });
 
-    it('bulkUpsertEvidence rejects calls without tenant context', async () => {
+    it('applyObservations refuses a call from an origin that sees no registration of the connector, writing nothing', async () => {
       const serviceAccountId = uuidv7();
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({
         id: serviceAccountId, name: 'Test Connector Bot',
@@ -889,29 +857,21 @@ describe('Supporting Assets Service', () => {
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
 
       await expect(
-        services.withOrigin({ type: 'platform', userId: adminUserId }).supportingAssets.bulkUpsertEvidence([{
-          id: uuidv7(),
-          evaluatedAt: new Date(),
-          supportingAssetId: assetId,
-          cveId: null,
-          mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'detection',
-          isExposed: true,
-          securityPlatformType: 'SIEM',
-          connectorId,
-          sourceFindingId: 'missing-tenant',
-        }]),
-      ).rejects.toThrow('Tenant context required');
+        services.withOrigin({ type: 'platform', userId: adminUserId }).supportingAssets.applyObservations(connectorId, [
+          techniqueMessage({ id: 'missing-tenant', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM' }),
+        ]),
+      ).rejects.toThrow('A connector sends observations under its registration');
+      expect(await findingsOf(adminOrigin, assetId)).toHaveLength(0);
     });
 
-    it('bulkUpsertEvidence accepts an empty batch and performs no write', async () => {
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([]);
+    it('applyObservations accepts an empty batch and performs no write', async () => {
+      expect(await services.withOrigin(adminOrigin).supportingAssets.applyObservations(uuidv7(), [])).toEqual([]);
 
       const evidences = await findingsOf(adminOrigin, assetId);
       expect(evidences).toHaveLength(0);
     });
 
-    it('bulkUpsertEvidence persists connector-provided reason into evidence history', async () => {
+    it('persists the evidence of a connector message into evidence history', async () => {
       const serviceAccountId = uuidv7();
       await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({
         id: serviceAccountId, name: 'Test Connector Bot',
@@ -920,19 +880,10 @@ describe('Supporting Assets Service', () => {
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
       const reason = 'Reported by Microsoft Defender';
 
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(),
-        supportingAssetId: assetId,
-        cveId: null,
-        mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'detection',
-        isExposed: false,
-        securityPlatformType: 'SIEM',
-        evaluatedAt: new Date('2026-01-01T00:00:00Z'),
-        connectorId,
-        sourceFindingId: 'finding-with-reason',
-        reason,
-      }]);
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
+        id: 'finding-with-reason', assetId, observedAt: new Date('2026-01-01T00:00:00Z'), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        passed: true, evidence: reason,
+      })]);
 
       const evidences = await findingsOf(adminOrigin, assetId);
       expect(evidences).toHaveLength(1);

@@ -1,11 +1,12 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, compareFindingKeys, cve, supportingAssets, supportingAssetsRepository, TECHNIQUE_T1003, TECHNIQUE_T1003_001 } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, compareFindingKeys, cve, supportingAssets, supportingAssetsRepository } from '@app/module';
 import { asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OverlappingTransaction } from '../../helpers/overlapping-writes';
 import { backendPid, overlappingWrites, untilBlockedOn } from '../../helpers/overlapping-writes';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -33,27 +34,25 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     return id;
   };
 
-  const insertCve = async (): Promise<string> => {
+  const insertCve = async (): Promise<{ id: string, code: string }> => {
     const id = uuidv7();
-    await db.insert(cve).values([{ id, tenantId, cveId: `CVE-2026-${id.slice(-6)}` }]);
-    return id;
+    const code = `CVE-2026-${Number.parseInt(id.slice(-8), 16)}`;
+    await db.insert(cve).values([{ id, tenantId, cveId: code }]);
+    return { id, code };
   };
 
-  const report = (connector: 'defender' | 'openaev', supportingAssetId: string, cveId: string) => ({
-    id: uuidv7(),
-    evaluatedAt: new Date(),
-    supportingAssetId,
-    cveId,
-    mitreTechniqueId: null,
-    expectationType: null,
-    isExposed: true,
-    connectorId: connector === 'defender' ? defenderId : openaevId,
-    sourceFindingId: `${supportingAssetId}:${cveId}`,
-    scope: connector === 'defender' ? '' : OPENAEV_SCOPE,
+  const report = (connector: 'defender' | 'openaev', supportingAssetId: string, { code }: { code: string }) => cveMessage({
+    id: `${supportingAssetId}:${code}`,
+    assetId: supportingAssetId,
+    observedAt: new Date(),
+    cve: code,
+    ...(connector === 'defender' ? {} : { scope: OPENAEV_SCOPE }),
   });
 
-  const openaevSync = (tx: OverlappingTransaction, rows: Array<ReturnType<typeof report>>) =>
-    createTestServices(tx).withOrigin(openaevOrigin).supportingAssets.bulkUpsertEvidence(rows);
+  const defenderSync = (messages: Array<ReturnType<typeof report>>) => fileObservations(services.withOrigin(defenderOrigin), defenderId, messages);
+
+  const openaevSync = (tx: OverlappingTransaction, messages: Array<ReturnType<typeof report>>) =>
+    createTestServices(tx).withOrigin(openaevOrigin).supportingAssets.applyObservations(openaevId, messages);
 
   /** Defender's run walked the asset without reporting the finding, and retires what it no longer reports. */
   const defenderRetirement = async (tx: OverlappingTransaction, supportingAssetId: string, enumeratedAt: Date) => {
@@ -67,7 +66,7 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     .where(eq(assetEvidenceHistory.assetEvidenceId, evidenceId))
     .orderBy(asc(assetEvidenceHistory.stateChangedAt), asc(assetEvidenceHistory.id));
 
-  const findingOf = async (supportingAssetId: string, cveId: string) => (await db
+  const findingOf = async (supportingAssetId: string, { id: cveId }: { id: string }) => (await db
     .select({ id: assetEvidence.id, state: assetEvidence.currentState })
     .from(assetEvidence)
     .where(sql`${assetEvidence.supportingAssetId} = ${supportingAssetId} and ${assetEvidence.cveId} = ${cveId}`))[0];
@@ -91,24 +90,24 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
 
   describe('over a finding the sync reports exposed', () => {
     let assetId: string;
-    let cveId: string;
+    let heldCve: { id: string, code: string };
     let enumeratedAt: Date;
 
     beforeEach(async () => {
       assetId = await asset();
-      cveId = await insertCve();
-      await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([report('defender', assetId, cveId)]);
+      heldCve = await insertCve();
+      await defenderSync([report('defender', assetId, heldCve)]);
       await pause();
       enumeratedAt = new Date();
     });
 
     it('should leave it exposed with no closing row when the sync commits first', async () => {
       await overlappingWrites(
-        (tx) => openaevSync(tx, [report('openaev', assetId, cveId)]),
+        (tx) => openaevSync(tx, [report('openaev', assetId, heldCve)]),
         (tx) => defenderRetirement(tx, assetId, enumeratedAt),
       );
 
-      const finding = await findingOf(assetId, cveId);
+      const finding = await findingOf(assetId, heldCve);
       expect(finding.state).toBe('applicable');
       expect(await historyOf(finding.id)).toEqual([{ state: 'applicable', origin: 'exposed' }]);
     });
@@ -116,10 +115,10 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     it('should reopen it as the sync commits after the retirement, as the two run one after the other', async () => {
       await overlappingWrites(
         (tx) => defenderRetirement(tx, assetId, enumeratedAt),
-        (tx) => openaevSync(tx, [report('openaev', assetId, cveId)]),
+        (tx) => openaevSync(tx, [report('openaev', assetId, heldCve)]),
       );
 
-      const finding = await findingOf(assetId, cveId);
+      const finding = await findingOf(assetId, heldCve);
       expect(finding.state).toBe('applicable');
       expect(await historyOf(finding.id)).toEqual([
         { state: 'applicable', origin: 'exposed' },
@@ -134,10 +133,8 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     const assetId = await asset();
     const otherAssetId = await asset();
     const [low, high, other] = [await insertCve(), await insertCve(), await insertCve()];
-    await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([
-      report('defender', assetId, low), report('defender', assetId, high),
-    ]);
-    await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertEvidence([report('openaev', otherAssetId, other)]);
+    await defenderSync([report('defender', assetId, low), report('defender', assetId, high)]);
+    await fileObservations(services.withOrigin(openaevOrigin), openaevId, [report('openaev', otherAssetId, other)]);
     await pause();
     const enumeratedAt = new Date();
 
@@ -190,19 +187,19 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
   describe('in one transaction', () => {
     it('should refuse a retirement pass after a sync batch', async () => {
       const assetId = await asset();
-      const cveId = await insertCve();
+      const heldCve = await insertCve();
 
       await expect(db.transaction(async (tx) => {
-        await openaevSync(tx, [report('openaev', assetId, cveId)]);
+        await openaevSync(tx, [report('openaev', assetId, heldCve)]);
         await defenderRetirement(tx, assetId, new Date());
       })).rejects.toThrow('A transaction locks findings in one step');
     });
 
     it('should refuse a retirement pass after a person dismissed a finding', async () => {
       const assetId = await asset();
-      const cveId = await insertCve();
-      await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([report('defender', assetId, cveId)]);
-      const { id: evidenceId } = await findingOf(assetId, cveId);
+      const heldCve = await insertCve();
+      await defenderSync([report('defender', assetId, heldCve)]);
+      const { id: evidenceId } = await findingOf(assetId, heldCve);
 
       await expect(db.transaction(async (tx) => {
         await createTestServices(tx).withOrigin(adminOrigin).supportingAssets.dismissEvidence({
@@ -214,13 +211,13 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
 
     it('should refuse a sync batch after a retirement pass that only locked its findings', async () => {
       const assetId = await asset();
-      const cveId = await insertCve();
-      await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([report('defender', assetId, cveId)]);
+      const heldCve = await insertCve();
+      await defenderSync([report('defender', assetId, heldCve)]);
 
       await expect(db.transaction(async (tx) => {
         // Enumerated before the report, so the pass finds nothing to retire and writes no row.
         expect(await defenderRetirement(tx, assetId, new Date(0))).toBe(0);
-        await openaevSync(tx, [report('openaev', assetId, cveId)]);
+        await openaevSync(tx, [report('openaev', assetId, heldCve)]);
       })).rejects.toThrow('A transaction locks findings in one step');
     });
 
@@ -239,15 +236,15 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     // One more than the pass's batch of assets.
     const ASSET_COUNT = 1_001;
     let assetIds: Array<string>;
-    let cveId: string;
+    let heldCve: { id: string, code: string };
 
     beforeEach(async () => {
       assetIds = Array.from({ length: ASSET_COUNT }, () => uuidv7());
       await db.insert(supportingAssets).values(assetIds.map((id, index) => ({ id, tenantId, name: `host-${index}`, categoryId: 'host' as const })));
-      cveId = await insertCve();
+      heldCve = await insertCve();
       // The pass batches the assets, not their findings: one finding per batch is enough.
       const reportedAssetIds = [assetIds[0], assetIds[ASSET_COUNT - 1]];
-      await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence(reportedAssetIds.map((id) => report('defender', id, cveId)));
+      await defenderSync(reportedAssetIds.map((id) => report('defender', id, heldCve)));
       await pause();
     });
 
@@ -258,7 +255,7 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     it('should retire every finding, one batch after another', async () => {
       expect(await retireAll(services.withOrigin(defenderOrigin).supportingAssets)).toBe(2);
 
-      const states = await db.select({ state: assetEvidence.currentState }).from(assetEvidence).where(eq(assetEvidence.cveId, cveId));
+      const states = await db.select({ state: assetEvidence.currentState }).from(assetEvidence).where(eq(assetEvidence.cveId, heldCve.id));
       expect(states).toEqual([{ state: 'dismissed' }, { state: 'dismissed' }]);
     });
 
@@ -270,32 +267,30 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
 
   it('should lock findings in the order a sync sorts its batch', async () => {
     const assetId = await asset();
-    const cveIds = [await insertCve(), await insertCve()];
-    const technique = (techniqueId: string, platformType: string | null, scenarioId: string | null) => ({
-      ...report('openaev', assetId, cveIds[0]),
-      cveId: null,
-      mitreTechniqueId: techniqueId,
-      expectationType: 'detection' as const,
-      securityPlatformType: platformType,
-      sourceScenarioId: scenarioId,
-      sourceFindingId: `${techniqueId}:${platformType}:${scenarioId}`,
-    });
+    const cves = [await insertCve(), await insertCve()];
+    const technique = (externalId: string, platformType: string | null, scenarioId: string | null) => {
+      const message = techniqueMessage({
+        id: `${externalId}:${platformType}:${scenarioId}`, assetId, observedAt: new Date(), technique: externalId, tested: 'detect', family: platformType ?? '',
+        ...(scenarioId === null ? {} : { scenario: scenarioId }),
+      });
+      return platformType === null ? { ...message, tests: { ...message.tests, defenceFamily: null } } : message;
+    };
     // Mixed case, punctuation and nulls: where a collation's order and a byte order part. A
     // character past U+FFFF against one below it: where UTF-16 and UTF-8 orders part.
-    const rows = [
-      technique(TECHNIQUE_T1003, 'EDR-🛡', 'scenario-c'),
-      technique(TECHNIQUE_T1003, 'EDR-Ａ', 'scenario-c'),
-      technique(TECHNIQUE_T1003, 'edr', 'scenario-b'),
-      technique(TECHNIQUE_T1003, 'EDR', 'scenario-b'),
-      technique(TECHNIQUE_T1003, 'a_b', 'scenario-a'),
-      technique(TECHNIQUE_T1003, 'ab', 'scenario-a'),
-      technique(TECHNIQUE_T1003, 'B', null),
-      technique(TECHNIQUE_T1003, null, 'scenario-a'),
-      technique(TECHNIQUE_T1003_001, 'EDR', 'Scenario-a'),
-      report('openaev', assetId, cveIds[1]),
-      report('openaev', assetId, cveIds[0]),
+    const messages = [
+      technique('T1003', 'EDR-🛡', 'scenario-c'),
+      technique('T1003', 'EDR-Ａ', 'scenario-c'),
+      technique('T1003', 'edr', 'scenario-b'),
+      technique('T1003', 'EDR', 'scenario-b'),
+      technique('T1003', 'a_b', 'scenario-a'),
+      technique('T1003', 'ab', 'scenario-a'),
+      technique('T1003', 'B', null),
+      technique('T1003', null, 'scenario-a'),
+      technique('T1003.001', 'EDR', 'Scenario-a'),
+      report('openaev', assetId, cves[1]),
+      report('openaev', assetId, cves[0]),
     ];
-    await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertEvidence(rows);
+    await fileObservations(services.withOrigin(openaevOrigin), openaevId, messages);
 
     const stored = await db.select().from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
     const locked = await db.transaction((tx) => supportingAssetsRepository.lockFindingsOnAssets(repositoryContextOf(tx, openaevOrigin), [assetId]));
