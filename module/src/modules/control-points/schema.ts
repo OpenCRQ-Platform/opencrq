@@ -41,9 +41,8 @@ export const measurementRules = pgTable('measurement_rules', {
   /** The source reporting the misconfiguration, a check today. */
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationDefectKind>(),
-  /** The condition on the definitions: a kind in a namespace, and optionally an identifier and what an expectation tests. */
+  /** The condition on the definitions: a kind, and optionally an identifier and what an expectation tests. */
   definitionKind: text('kind').$type<FindingDefinitionKind>(),
-  namespace: text('namespace'),
   codePattern: text('code_pattern'),
   testsFamily: text('tests_family'),
   testsFunction: text('tests_function').$type<ExpectationFunction>(),
@@ -59,7 +58,7 @@ export const measurementRules = pgTable('measurement_rules', {
     .on(table.tenantId, table.misconfigurationCheck, table.misconfigurationKind, table.capabilityId)
     .where(sql`${table.type} = 'misconfiguration'`),
   index('measurement_rules_capability_idx').on(table.capabilityId),
-  index('measurement_rules_definition_idx').on(table.tenantId, table.definitionKind, table.namespace),
+  index('measurement_rules_definition_idx').on(table.tenantId, table.definitionKind),
   check('measurement_rules_type_ck', sql`${table.type} IN (${literals(MEASUREMENT_RULE_TYPES)})`),
   check('measurement_rules_misconfiguration_check_ck', sql`${table.misconfigurationCheck} IN (${literals(MISCONFIGURATION_CHECK_VALUES)})`),
   check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_DEFECT_KIND_VALUES)})`),
@@ -68,7 +67,7 @@ export const measurementRules = pgTable('measurement_rules', {
   check('measurement_rules_code_pattern_ck', sql`char_length(${table.codePattern}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH))}`),
   check('measurement_rules_tests_ck', sql`${table.definitionKind} = 'expectation' OR (${table.testsFamily} IS NULL AND ${table.testsFunction} IS NULL)`),
   check('measurement_rules_reach_ck', sql`CASE WHEN ${table.measures} THEN coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
-  check('measurement_rules_condition_ck', sql`${table.definitionKind} IS NOT NULL AND ${table.namespace} IS NOT NULL
+  check('measurement_rules_condition_ck', sql`${table.definitionKind} IS NOT NULL
     AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = CASE ${table.type} WHEN 'misconfiguration' THEN 2 ELSE 0 END`),
 ]);
 

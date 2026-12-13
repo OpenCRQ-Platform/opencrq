@@ -11,9 +11,6 @@ import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/s
 export const MEASUREMENT_RULE_TYPES = ['misconfiguration', 'mapping'] as const;
 export type MeasurementRuleType = (typeof MEASUREMENT_RULE_TYPES)[number];
 
-export const FINDING_DEFINITION_NAMESPACE_VALUES = ['cve', 'tls-pqc', 'openaev', 'xtm-one'] as const;
-export type FindingDefinitionNamespace = (typeof FINDING_DEFINITION_NAMESPACE_VALUES)[number];
-
 /** An exact identifier, or a glob where `*` stands for any run of characters and `?` for one. */
 export const MAPPING_RULE_CODE_PATTERN_MAX_LENGTH = 200;
 
@@ -113,9 +110,8 @@ export const DEFAULT_FAMILY_RULES: ReadonlyArray<{ readonly family: string, read
   Object.entries(SECURITY_PLATFORM_FAMILY_CONTROLS).flatMap(([family, controls]) =>
     controls.map((capabilityExternalId) => ({ family, capabilityExternalId })));
 
+/** Every `tls-pqc` check measures the post-quantum key exchange: one rule per check, by its code. */
 export const DEFAULT_MEASURES_RULE = {
-  name: 'tls-pqc: measures the post-quantum key exchange',
-  namespace: 'tls-pqc',
   capabilityExternalId: 'DIT-PQC',
   reach: TLS_PQC_REACH,
 } as const;

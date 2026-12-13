@@ -11,7 +11,6 @@ export type MappingEffect = 'fails' | 'measures' | 'votes';
 export interface MappingDefinition {
   id: string,
   kind: FindingDefinitionKind,
-  namespace: string,
   identifier: string,
   code: string | null,
   name: string,

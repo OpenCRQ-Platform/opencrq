@@ -165,16 +165,6 @@ export type ObservationSource = IntegrationSource | 'xtm_one' | 'manual' | 'unkn
 export const FINDING_SOURCE_PUSH_IDENTITY_VALUES = ['xtm_one'] as const;
 export type FindingSourcePushIdentity = (typeof FINDING_SOURCE_PUSH_IDENTITY_VALUES)[number];
 
-/** The namespaces the platform's own sources file under, which no relayed scanner may take. */
-export const RESERVED_FINDING_NAMESPACES = ['cve', 'openaev', 'tls-pqc'] as const;
-
-export const XTM_ONE_DEFAULT_NAMESPACE = 'xtm-one';
-
-/** The scanners XTM One relays, as it names them in a pushed finding's `source`. */
-export const XTM_ONE_RELAYED_PROVIDERS = [
-  'tenable', 'qualys', 'rapid7', 'crowdstrike', 'sentinelone', 'defender', 'github', 'snyk', 'gitlab', 'wiz', 'prisma_cloud',
-] as const;
-
 /**
  * A typed link a connector observes between two assets, read from its first end to its second.
  * `primary_user_of` runs from an identity to the device it is the primary user of. It is not a
@@ -325,6 +315,7 @@ export const isTlsPqcCheckKind = (kind: string): kind is TlsPqcCheckKind => (TLS
  * defect, so no rule may count it and it never reaches the engine.
  */
 export const UNRECOGNISED_LINE_KIND = 'unrecognised_line';
+export const UNRECOGNISED_LINE_NAME = 'Unrecognised line';
 
 export const MISCONFIGURATION_KIND_VALUES = [...MISCONFIGURATION_DEFECT_KIND_VALUES, UNRECOGNISED_LINE_KIND] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];

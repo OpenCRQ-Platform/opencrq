@@ -9,6 +9,7 @@ import {
   TLS_PQC_CHECK_NAMES,
   TLS_PQC_INJECTOR_TYPE,
   UNRECOGNISED_LINE_KIND,
+  UNRECOGNISED_LINE_NAME,
 } from '@app/module';
 
 /** The statuses of an inject that has not run to its end. */
@@ -499,7 +500,7 @@ const tlsPqcCheckMessage = (
   if (isTlsPqcCheckKind(kind)) {
     return { ...base, kind: 'expectation', subject: { code: TLS_PQC_CHECK_CODES[kind], name: TLS_PQC_CHECK_NAMES[kind] }, result: exposure === null ? 'pass' : 'fail' };
   }
-  return { ...base, kind: 'misconfiguration', subject: kind === UNRECOGNISED_LINE_KIND ? { code: UNRECOGNISED_LINE_KIND } : {} };
+  return { ...base, kind: 'misconfiguration', subject: kind === UNRECOGNISED_LINE_KIND ? { code: UNRECOGNISED_LINE_KIND, name: UNRECOGNISED_LINE_NAME } : {} };
 };
 
 /**

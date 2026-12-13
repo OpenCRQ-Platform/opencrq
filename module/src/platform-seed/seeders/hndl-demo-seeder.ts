@@ -25,7 +25,7 @@ import {
   supportingAssetSources,
 } from '../../modules/supporting-assets/schema';
 import { deriveSeedId } from '../../seed-ids';
-import { TLS_PQC_CHECK_KINDS } from '../../modules/supporting-assets/constants';
+import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_KINDS } from '../../modules/supporting-assets/constants';
 import {
   buildHndlMirrorObjects,
   HNDL_ACCESS_ASSUMED_TEF,
@@ -268,6 +268,7 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
         sourceFindingId,
         scope: tlsPqcScope(openaevAssetId, port),
         source: 'openaev',
+        subSource: TESTED_MISCONFIGURATION_CHECK,
         status: observationStatus({ expectation: true, origin: 'connector', withdrawn: false, exposed: last.line !== null, reporting }),
         result: observationResult(true, last.line !== null),
         // A check the latest run of its asset left out is closed by that run's statement.

@@ -32,7 +32,6 @@ import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
 import type { ObservationAnswer, ObservationMessage, ValidObservationMessage } from './observation-message';
-import type { RegisteredNamespaces } from './finding-source-registration';
 import type { FindingColumns } from './observation-finding';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
@@ -52,7 +51,7 @@ import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, n
 import { buildAssetIdentityIndex } from './asset-identity';
 import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
-import { observationScope, observationSubSource } from './observation-reading';
+import { observationScope } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
@@ -60,7 +59,8 @@ import { loggedVerdicts, supersedes } from './verdict-history';
 import { fitObservationMessage } from './message-bounds';
 import { manualEntryMessages } from './manual-entry';
 import { findingColumnsOf } from './observation-finding';
-import { pushedDefinitionNamespace, XTM_ONE_REGISTRATION } from './finding-source-registration';
+import { XTM_ONE_REGISTRATION } from './finding-source-registration';
+import { definitionTestsDiffer, findingDefinitionOfMessage } from './finding-definition';
 import { XTM_ONE_SOURCE, xtmOneFindingId, xtmOnePushAnswers, xtmOnePushMessages, xtmOneReason, xtmOneWithdrawalAnswers, xtmOneWithdrawalMessages } from './xtm-one-adapter';
 import { resolveAssetAttributes, resolveDerivedName, resolveObservationProperties } from './attribute-resolution';
 import { computeCriticalityLifts, diffCriticalityLifts, toReprojectionBatches } from './criticality-lift';
@@ -178,10 +178,6 @@ type BulkEvidenceRow = FindingColumns & {
   origin: EvidenceSourceOrigin,
   reason: string | null,
   message: ValidObservationMessage,
-  /** The namespace its definition is filed under, when the finding's own columns do not tell it. */
-  definitionNamespace: string | null,
-  /** Written on the definition the row files, when it creates one. */
-  definitionDescription: string | null,
 };
 
 type UpsertedEvidenceRow = {
@@ -369,10 +365,11 @@ type EvidenceWriteContext = Omit<
   'atomic'
 >;
 
+/** Files the re-reports, and returns the ids of those whose `tests` differ from what their definition already holds. */
 const upsertEvidenceBatch = async (
   { repo, deps, eventOrigin }: EvidenceWriteContext,
   evidences: Array<BulkEvidenceRow>,
-): Promise<void> => {
+): Promise<Set<string>> => {
   if (!('tenantId' in eventOrigin)) {
     throw newError('Tenant context required');
   }
@@ -380,7 +377,15 @@ const upsertEvidenceBatch = async (
     assertValidEvidenceFinding(row);
   }
   await claimFindingLocks(repo);
-  const definitionIds = await repo.fileFindingDefinitions(eventOrigin.tenantId, evidences);
+  const filings = evidences.flatMap((e) => {
+    const definition = findingDefinitionOfMessage(e.message, e);
+    return definition === null ? [] : [{ findingId: e.id, definition }];
+  });
+  const definitions = await repo.fileFindingDefinitions(eventOrigin.tenantId, filings);
+  const testsDiffer = new Set(filings.flatMap(({ findingId, definition }) => {
+    const held = definitions.get(findingId);
+    return held !== undefined && definitionTestsDiffer(held, definition) ? [findingId] : [];
+  }));
   // Collapse duplicates targeting the same DB row before the upsert: Postgres rejects a
   // batch INSERT ... ON CONFLICT that targets the same row twice. Keep the most recent
   // evaluatedAt among duplicates. The upsert locks its rows in batch order, so the batch is sorted
@@ -408,7 +413,7 @@ const upsertEvidenceBatch = async (
       sourceSimulationId: e.message.provenance?.run ?? null,
       sourceInjectId: e.message.provenance?.inject ?? null,
       userId: null,
-      definitionId: definitionIds.get(e.id),
+      definitionId: definitions.get(e.id)?.id,
     })));
     upsertResults.push(...results);
   }
@@ -447,7 +452,7 @@ const upsertEvidenceBatch = async (
       status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
-      pushedSource: message.subSource ?? null,
+      subSource: message.subSource ?? null,
       // A source reads versions when it sends the installed one.
       readsVersion: message.versions?.read ?? (message.versions?.installed !== undefined && message.versions.installed !== null),
       withdrawnAt: null,
@@ -524,6 +529,7 @@ const upsertEvidenceBatch = async (
   await deps.techniqueMapping.resolveTechniquesForCves(
     upsertResults.map((row) => row.cveId).filter((cveId) => cveId !== null),
   );
+  return testsDiffer;
 };
 
 /** The per-family property block a left-joined row carries — shared shape between `AssetObservation` and the tRPC-facing source DTO. */
@@ -1285,8 +1291,6 @@ const resolveConnectorObservations = async (
 interface ObservationBatchOptions {
   /** Why each message was sent, kept on its observation and on the history row a closing writes; its evidence when absent. */
   reasonOf?: (message: ValidObservationMessage) => string | null,
-  /** A push's registration, which names the namespace its definitions are stored under. */
-  registration?: RegisteredNamespaces,
 }
 
 const rowOfMessage = (
@@ -1313,8 +1317,6 @@ const rowOfMessage = (
   origin: sender.kind === 'connector' ? 'connector' : sender.identity,
   reason: options.reasonOf === undefined ? message.evidence ?? null : options.reasonOf(message),
   message,
-  definitionNamespace: options.registration === undefined ? null : pushedDefinitionNamespace(message, options.registration),
-  definitionDescription: message.subject.description ?? null,
 });
 
 /**
@@ -1420,7 +1422,13 @@ const applyObservationBatch = async (
     }])));
   } else {
     if (reReports.length > 0) {
-      await upsertEvidenceBatch(ctx, reReports.map(({ entry, target }) => rowOfMessage(sender, entry, target, options)));
+      const rows = reReports.map(({ entry, target }) => ({ index: entry.index, row: rowOfMessage(sender, entry, target, options) }));
+      const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row));
+      for (const { index, row } of rows) {
+        if (testsDiffer.has(row.id) && answers.get(index)?.answer.outcome === 'accepted') {
+          answer(index, row.message, row.supportingAssetId, { outcome: 'accepted', note: 'tests_differ' });
+        }
+      }
     }
     for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
       await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
@@ -2545,7 +2553,7 @@ export const supportingAssetsService = defineService(
         id: observation.id,
         origin: observation.origin,
         source: observation.source,
-        subSource: observationSubSource(observation, evidence),
+        subSource: observation.subSource,
         scope: observationScope(observation, evidence),
         status: observation.status,
         result: observation.result,
@@ -2758,7 +2766,7 @@ export const supportingAssetsService = defineService(
     const tenantId = requireTenantId(eventOrigin);
     return atomic(async (ctx) => {
       const { repo: atomicRepo } = ctx;
-      const registration = await atomicRepo.findOrCreatePushRegistration({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION, namespaces: [...XTM_ONE_REGISTRATION.namespaces] });
+      await atomicRepo.registerPushIdentity({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION });
       const messages = xtmOnePushMessages(findings);
       const known = new Set((await atomicRepo.findObservationsBySourceIds(XTM_ONE_SOURCE, messages.map((m) => m.id))).map((row) => row.sourceFindingId));
       let heldBefore = new Set<string>();
@@ -2771,7 +2779,7 @@ export const supportingAssetsService = defineService(
           ...(await atomicRepo.findWeaknessFindingKeys(targets.flatMap((t) => (t.misconfigurationDetail ? [{ supportingAssetId: t.supportingAssetId, weakness: t.misconfigurationDetail }] : [])))),
         ]);
         return resolvedById;
-      }, { reasonOf: xtmOneReason, registration });
+      }, { reasonOf: xtmOneReason });
       return xtmOnePushAnswers(findings, applied, (id): PushOutcome => {
         const target = resolvedById.get(id);
         if (known.has(id)) {
@@ -2791,7 +2799,7 @@ export const supportingAssetsService = defineService(
   withdrawPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<{ source: string, externalId: string }>) => {
     const tenantId = requireTenantId(eventOrigin);
     return atomic(async (ctx) => {
-      const registration = await ctx.repo.findOrCreatePushRegistration({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION, namespaces: [...XTM_ONE_REGISTRATION.namespaces] });
+      await ctx.repo.registerPushIdentity({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION });
       const ids = findings.map(xtmOneFindingId);
       const heldById = new Map((await ctx.repo.findObservationsBySourceIds(XTM_ONE_SOURCE, ids)).map((row) => [row.sourceFindingId ?? '', row]));
       const messages = xtmOneWithdrawalMessages({ findings, heldById });
@@ -2807,7 +2815,7 @@ export const supportingAssetsService = defineService(
           misconfigurationKind: held.misconfigurationKind,
           misconfigurationDetail: held.misconfigurationDetail,
         }];
-      }))), { reasonOf: xtmOneReason, registration });
+      }))), { reasonOf: xtmOneReason });
       return {
         withdrawn: result.closed,
         closed: result.dismissed,

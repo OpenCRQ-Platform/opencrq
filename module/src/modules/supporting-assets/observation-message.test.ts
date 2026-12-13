@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ObservationMessage } from './observation-message';
 import { isClosingStatus, parseObservationMessage, tallyUnapplied } from './observation-message';
-import { pushedDefinitionNamespace, pushedWeaknessNamespace, XTM_ONE_REGISTRATION } from './finding-source-registration';
 
 const vulnerability: ObservationMessage = {
   version: '1.0',
@@ -129,33 +128,16 @@ describe('isClosingStatus', () => {
   });
 });
 
-describe('pushedWeaknessNamespace', () => {
-  it('files a weakness under the provider XTM One declares', () => {
-    expect(pushedWeaknessNamespace('github', XTM_ONE_REGISTRATION)).toBe('github');
-    expect(pushedWeaknessNamespace(' GitHub ', XTM_ONE_REGISTRATION)).toBe('github');
-  });
-
-  it('files an undeclared or reserved provider under the default namespace', () => {
-    expect(pushedWeaknessNamespace('codeql', XTM_ONE_REGISTRATION)).toBe('xtm-one');
-    expect(pushedWeaknessNamespace('openaev', { ...XTM_ONE_REGISTRATION, namespaces: [...XTM_ONE_REGISTRATION.namespaces, 'openaev'] })).toBe('xtm-one');
-  });
-
-  it('reads a pushed definition namespace from the sub-source, and none for a vulnerability', () => {
-    expect(pushedDefinitionNamespace({ kind: 'misconfiguration', subSource: 'github' }, XTM_ONE_REGISTRATION)).toBe('github');
-    expect(pushedDefinitionNamespace({ kind: 'misconfiguration' }, XTM_ONE_REGISTRATION)).toBe('xtm-one');
-    expect(pushedDefinitionNamespace({ kind: 'vulnerability', subSource: 'github' }, XTM_ONE_REGISTRATION)).toBeNull();
-  });
-});
-
 describe('tallyUnapplied', () => {
-  it('counts what was not accepted by outcome and reason, across calls', () => {
+  it('counts what was not accepted as sent by outcome and reason, across calls', () => {
     const tally = tallyUnapplied(new Map(), [
       { answer: { outcome: 'accepted' } },
+      { answer: { outcome: 'accepted', note: 'tests_differ' } },
       { answer: { outcome: 'refused', reason: 'subject_missing' } },
       { answer: { outcome: 'refused', reason: 'subject_missing' } },
     ]);
     tallyUnapplied(tally, [{ answer: { outcome: 'asset_unknown' } }, { answer: { outcome: 'ignored', reason: 'older' } }]);
 
-    expect(Object.fromEntries(tally)).toEqual({ 'refused:subject_missing': 2, 'asset_unknown': 1, 'ignored:older': 1 });
+    expect(Object.fromEntries(tally)).toEqual({ 'accepted:tests_differ': 1, 'refused:subject_missing': 2, 'asset_unknown': 1, 'ignored:older': 1 });
   });
 });

@@ -1,6 +1,6 @@
 import type { ObservationMessage } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
-import { expectationObservationId, mapExpectationType, openaevCveMessage, techniqueTestMessage } from '../openaev-mapping-utils';
+import { expectationObservationId, isAttackTechniqueId, mapExpectationType, openaevCveMessage, techniqueTestMessage } from '../openaev-mapping-utils';
 
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 const CVE_IDENTIFIER_SEARCH_PATTERN = /\bCVE-\d{4}-\d{4,}\b/i;
@@ -151,11 +151,11 @@ export const collectCveRawRows = (cveFindings: Array<RelatedFindingOutput>): Arr
 /**
  * Builds one message per (expectation × technique OpenCRQ holds × security platform type).
  * Expectations with an unresolved asset, an inject with no cached attack patterns, or an
- * unrecognised expectation type are skipped. Techniques OpenCRQ does not hold (`techniqueNames`) are
- * reported via `onSkippedTechnique` and skipped. Each family's verdict compares that family's best
- * score against the expected score. The global expectation status only gates finality (PENDING skips
- * the expectation) and backs the fallback when the expected score is null or the family has no
- * scored results.
+ * unrecognised expectation type are skipped. Techniques OpenCRQ does not hold (`techniqueNames`), or
+ * whose id is no ATT&CK id, are reported via `onSkippedTechnique` and skipped. Each family's verdict
+ * compares that family's best score against the expected score. The global expectation status only
+ * gates finality (PENDING skips the expectation) and backs the fallback when the expected score is
+ * null or the family has no scored results.
  */
 export const buildExpectationMessages = (params: {
   relevant: Array<InjectExpectationOutput>,
@@ -220,7 +220,7 @@ export const buildExpectationMessages = (params: {
 
     for (const externalId of externalIds) {
       const techniqueName = techniqueNames.get(externalId);
-      if (techniqueName === undefined) {
+      if (techniqueName === undefined || !isAttackTechniqueId(externalId)) {
         onSkippedTechnique?.(externalId);
         continue;
       }

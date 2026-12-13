@@ -90,10 +90,11 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
   });
 
   it('should hold every check of every tested port, passed or failed, a failure fixed by the later wave reading as passed', async () => {
-    const findings = await db.select({ kind: assetEvidence.misconfigurationKind, state: assetEvidence.currentState, origin: assetEvidenceSources.isExposed }).from(assetEvidence)
+    const findings = await db.select({ kind: assetEvidence.misconfigurationKind, state: assetEvidence.currentState, origin: assetEvidenceSources.isExposed, subSource: assetEvidenceSources.subSource }).from(assetEvidence)
       .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
       .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.misconfigurationKind)));
     expect(findings).toHaveLength(54);
+    expect(findings.every((finding) => finding.subSource === 'tls-pqc')).toBe(true);
     expect(new Set(findings.map((finding) => finding.kind))).toEqual(new Set(TLS_PQC_CHECK_KINDS));
     expect(findings.filter((finding) => finding.state === 'applicable')).toHaveLength(10);
     expect(findings.every((finding) => (finding.state === 'applicable') === finding.origin)).toBe(true);
@@ -317,7 +318,6 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
         id: findingDefinitions.id,
         tenantId: findingDefinitions.tenantId,
         kind: findingDefinitions.kind,
-        namespace: findingDefinitions.namespace,
         family: findingDefinitions.testsFamily,
         check: assetEvidence.misconfigurationCheck,
         misconfigurationKind: assetEvidence.misconfigurationKind,
@@ -346,7 +346,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
         controls.set(rule.capabilityId, { measures: false, reach: null });
         (ruleTechniques.get(rule.id) ?? []).forEach((row) => techniques.add(`${rule.capabilityId}:${row.techniqueExternalId}:${row.function}`));
       }
-      if (definition.namespace === 'openaev' && definition.kind === 'expectation') {
+      if (definition.kind === 'expectation') {
         (familyControls.get(definition.family ?? '') ?? []).forEach((row) => controls.set(row.capabilityId, { measures: false, reach: null }));
       }
       if (definition.kind === 'expectation') {
@@ -366,11 +366,11 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       return { controls: Object.fromEntries(controls), techniques: [...new Set(techniques)].sort() };
     };
 
-    expect(new Set(definitions.map((definition) => definition.namespace))).toEqual(new Set(['tls-pqc', 'openaev']));
+    expect(new Set(definitions.map((definition) => definition.check ?? 'technique'))).toEqual(new Set(['tls-pqc', 'technique']));
     for (const definition of definitions) {
       expect({ definition: definition.id, ...actualOf(definition.id) }).toEqual({ definition: definition.id, ...expectedOf(definition) });
     }
-    const checks = definitions.filter((definition) => definition.namespace === 'tls-pqc' && definition.kind === 'expectation');
+    const checks = definitions.filter((definition) => definition.check === 'tls-pqc' && definition.kind === 'expectation');
     expect(new Set(checks.map((definition) => definition.misconfigurationKind)).size).toBe(6);
     expect(checks.map((definition) => actualOf(definition.id).controls[capabilityIdOf.get('DIT-PQC')!]))
       .toEqual(checks.map(() => ({ measures: true, reach: 0.8 })));

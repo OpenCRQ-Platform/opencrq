@@ -108,7 +108,7 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
     it('should offer the built-in rules, the engine reading four by their kind, none naming an OpenAEV scenario', async () => {
       const rules = await listAs(adminClient);
 
-      expect(rules).toHaveLength(17);
+      expect(rules).toHaveLength(22);
       expect(rules.filter((rule) => rule.type === 'misconfiguration').every((rule) => rule.misconfigurationKind !== null)).toBe(true);
       expect(rules.filter((rule) => rule.type === 'misconfiguration')).toHaveLength(4);
       expect(proceduresOf('measurementRules').map(({ path }) => path).filter((path) => /scenario/i.test(path))).toEqual([]);

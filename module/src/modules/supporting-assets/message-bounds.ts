@@ -2,6 +2,7 @@ import type { ObservationMessage } from './observation-message';
 import { FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, MISCONFIGURATION_DETAIL_MAX_LENGTH, REPORTED_CWE_IDS_MAX } from './constants';
 import {
   OBSERVATION_CWE_ID,
+  OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH,
   OBSERVATION_SHORT_TEXT_MAX_LENGTH,
   OBSERVATION_SOFTWARE_MAX,
   OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH,
@@ -14,11 +15,28 @@ const LIST_MAX_LENGTH = 64;
 
 const cut = (value: string | null | undefined, max: number): string | null | undefined => (typeof value === 'string' ? value.slice(0, max) : value);
 
+const fnv1a = (value: string): string => {
+  let hash = 0x81_1C_9D_C5;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = Math.imul(hash ^ value.charCodeAt(i), 0x01_00_01_93) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+};
+
+/**
+ * A defence family cut to its bound, ending in a hash of the whole value when it is cut: the family
+ * keys the finding, and two long families cut alike would otherwise file one finding.
+ */
+export const fitDefenceFamily = (family: string): string => (family.length > OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH
+  ? `${family.slice(0, OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH - 9)}~${fnv1a(family)}`
+  : family);
+
 /**
  * A connector's message cut to the bounds of the schema, so a value a source reads past a bound is
  * cut and never refused: a CWE or a technique id the schema would refuse is left out, every text
- * and list is cut to its length. The id and the location are left as they are, since cutting a key
- * or a port would make another observation.
+ * and list is cut to its length, a technique id read in lower case or padded is read as the id it
+ * spells. The id and the location are left as they are, since cutting a key or a port would make
+ * another observation.
  */
 export const fitObservationMessage = (message: ObservationMessage): ObservationMessage => {
   const { subject, tests, software } = message;
@@ -33,8 +51,8 @@ export const fitObservationMessage = (message: ObservationMessage): ObservationM
     },
     tests: tests === undefined ? undefined : {
       ...tests,
-      techniques: tests.techniques?.filter((id) => OBSERVATION_TECHNIQUE_ID.test(id)).slice(0, LIST_MAX_LENGTH),
-      defenceFamily: cut(tests.defenceFamily, OBSERVATION_SHORT_TEXT_MAX_LENGTH),
+      techniques: tests.techniques?.map((id) => id.trim().toUpperCase()).filter((id) => OBSERVATION_TECHNIQUE_ID.test(id)).slice(0, LIST_MAX_LENGTH),
+      defenceFamily: typeof tests.defenceFamily === 'string' ? fitDefenceFamily(tests.defenceFamily) : tests.defenceFamily,
     },
     scope: message.scope?.slice(0, OBSERVATION_TEXT_MAX_LENGTH),
     provenance: message.provenance === undefined ? undefined : Object.fromEntries(

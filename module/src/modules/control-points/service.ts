@@ -45,9 +45,6 @@ const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput): Promi
   if (input.name.trim() === '') {
     throw new MeasurementRuleRefusedError('A rule needs a name');
   }
-  if (input.condition.namespace.trim() === '') {
-    throw new MeasurementRuleRefusedError('A rule needs a namespace');
-  }
   if (input.condition.kind !== 'expectation' && (input.condition.testsFamily !== null || input.condition.testsFunction !== null || input.measures)) {
     throw new MeasurementRuleRefusedError('Only an expectation tests a defence or measures');
   }
@@ -61,7 +58,7 @@ const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput): Promi
 
 const ruleColumnsOf = (input: MappingRuleInput) => {
   const codePattern = input.condition.codePattern?.trim() ?? '';
-  const condition = { ...input.condition, namespace: input.condition.namespace.trim(), codePattern: codePattern === '' ? null : codePattern };
+  const condition = { ...input.condition, codePattern: codePattern === '' ? null : codePattern };
   const pair = legacyPairOf(condition);
   return {
     name: input.name.trim(),
@@ -71,7 +68,6 @@ const ruleColumnsOf = (input: MappingRuleInput) => {
     misconfigurationCheck: pair?.check ?? null,
     misconfigurationKind: pair?.kind ?? null,
     definitionKind: condition.kind,
-    namespace: condition.namespace,
     codePattern: condition.codePattern,
     testsFamily: condition.testsFamily,
     testsFunction: condition.testsFunction,

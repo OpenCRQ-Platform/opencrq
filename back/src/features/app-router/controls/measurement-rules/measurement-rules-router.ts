@@ -31,7 +31,6 @@ const MISCONFIGURATION_INPUT = z.object({
 
 const CONDITION_SCHEMA = z.object({
   kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  namespace: z.string().trim().min(1).max(64),
   /** An exact identifier, or a glob: `*` any run of characters, `?` one. */
   codePattern: z.string().trim().max(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH).nullable(),
   testsFamily: z.string().trim().min(1).max(64).nullable(),
@@ -76,7 +75,6 @@ const RULE_ROW_SCHEMA = z.object({
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
   definitionKind: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  namespace: z.string(),
   codePattern: z.string().nullable(),
   testsFamily: z.string().nullable(),
   testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
@@ -152,7 +150,6 @@ const FINDING_MAPPING_SCHEMA = z.object({
   definitions: z.array(z.object({
     id: z.uuid(),
     kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
-    namespace: z.string(),
     identifier: z.string(),
     code: z.string().nullable(),
     name: z.string(),

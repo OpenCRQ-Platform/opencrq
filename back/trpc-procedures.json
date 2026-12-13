@@ -7980,11 +7980,6 @@
                   "expectation"
                 ]
               },
-              "namespace": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64
-              },
               "codePattern": {
                 "anyOf": [
                   {
@@ -8025,7 +8020,6 @@
             },
             "required": [
               "kind",
-              "namespace",
               "codePattern",
               "testsFamily",
               "testsFunction"
@@ -8316,11 +8310,6 @@
                   "expectation"
                 ]
               },
-              "namespace": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64
-              },
               "codePattern": {
                 "anyOf": [
                   {
@@ -8361,7 +8350,6 @@
             },
             "required": [
               "kind",
-              "namespace",
               "codePattern",
               "testsFamily",
               "testsFunction"
@@ -8502,11 +8490,6 @@
                   "expectation"
                 ]
               },
-              "namespace": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64
-              },
               "codePattern": {
                 "anyOf": [
                   {
@@ -8547,7 +8530,6 @@
             },
             "required": [
               "kind",
-              "namespace",
               "codePattern",
               "testsFamily",
               "testsFunction"

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin, MisconfigurationCheck, MisconfigurationKind, ObservationMessage } from '@app/module';
-import { assetEvidence, cve, findingDefinitions, mitreTechniques, supportingAssetsRepository, TECHNIQUE_T1003, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND } from '@app/module';
+import { assetEvidence, cve, findingDefinitionIdentifier, findingDefinitions, mitreTechniques, supportingAssetsRepository, TECHNIQUE_T1003, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND } from '@app/module';
 import { asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -51,7 +51,7 @@ describe('Finding definitions', () => {
     }
     if (finding.technique !== undefined) {
       const { expectationType, platform, scenario } = finding.technique;
-      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? '', scenario });
+      const message = techniqueMessage({ ...fixture, technique: 'T1003', name: 'OS Credential Dumping', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? '', scenario });
       return platform === null ? { ...message, tests: { ...message.tests, defenceFamily: null } } : message;
     }
     const { check, kind, port, detail } = finding.misconfiguration!;
@@ -65,7 +65,6 @@ describe('Finding definitions', () => {
     .select({
       id: findingDefinitions.id,
       kind: findingDefinitions.kind,
-      namespace: findingDefinitions.namespace,
       identifier: findingDefinitions.identifier,
       code: findingDefinitions.code,
       name: findingDefinitions.name,
@@ -75,7 +74,7 @@ describe('Finding definitions', () => {
     })
     .from(findingDefinitions)
     .where(eq(findingDefinitions.tenantId, tenantId))
-    .orderBy(asc(findingDefinitions.kind), asc(findingDefinitions.namespace), sql`${findingDefinitions.identifier} collate "C"`);
+    .orderBy(asc(findingDefinitions.kind), sql`${findingDefinitions.identifier} collate "C"`);
 
   const definitionsOfFindings = (supportingAssetId: string) => db
     .select({ findingId: assetEvidence.id, definitionId: assetEvidence.definitionId })
@@ -102,7 +101,7 @@ describe('Finding definitions', () => {
     await sync([observed(first, { cve: 'CVE-2026-1234' }), observed(second, { cve: 'CVE-2026-1234' })]);
 
     expect(await definitions()).toEqual([{
-      id: cveId, kind: 'vulnerability', namespace: 'cve', identifier: 'CVE-2026-1234', code: 'CVE-2026-1234', name: 'CVE-2026-1234',
+      id: cveId, kind: 'vulnerability', identifier: 'CVE-2026-1234', code: 'CVE-2026-1234', name: 'CVE-2026-1234',
       testsTechniques: null, testsFunction: null, testsFamily: null,
     }]);
     expect((await definitionsOfFindings(first)).map((row) => row.definitionId)).toEqual([cveId]);
@@ -124,9 +123,9 @@ describe('Finding definitions', () => {
     };
     expect(await definitions()).toEqual(expect.arrayContaining([
       ...TLS_PQC_CHECK_KINDS.map((kind) => expect.objectContaining({
-        kind: 'expectation', namespace: 'tls-pqc', code: codes[kind], identifier: codes[kind], name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
+        kind: 'expectation', code: codes[kind], identifier: codes[kind], name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
       })),
-      expect.objectContaining({ kind: 'misconfiguration', namespace: 'tls-pqc', code: 'unrecognised_line', identifier: 'unrecognised_line', name: 'Unrecognised line' }),
+      expect.objectContaining({ kind: 'misconfiguration', code: 'unrecognised_line', identifier: 'unrecognised_line', name: 'Unrecognised line' }),
     ]));
     expect(await definitions()).toHaveLength(7);
   });
@@ -146,7 +145,7 @@ describe('Finding definitions', () => {
     ]);
 
     const expectation = (code: string, testsFunction: string, testsFamily: string | null) => ({
-      kind: 'expectation', namespace: 'openaev', identifier: code, code, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily,
+      kind: 'expectation', identifier: code, code, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily,
     });
     expect((await definitions()).map(({ id: _id, ...definition }) => definition)).toEqual([
       expectation(`${technique.externalId}:detection:`, 'detect', null),
@@ -166,24 +165,22 @@ describe('Finding definitions', () => {
       await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: '  directory \t LISTING ' } })]);
 
       expect(await definitions()).toEqual([expect.objectContaining({
-        kind: 'misconfiguration', namespace: 'openaev', identifier: 'directory listing', code: null, name: 'Directory listing', testsTechniques: null,
+        kind: 'misconfiguration', identifier: 'directory listing', code: null, name: 'Directory listing', testsTechniques: null,
       })]);
       const findings = await definitionsOfFindings(assetId);
       expect(findings).toHaveLength(2);
       expect(new Set(findings.map((row) => row.definitionId)).size).toBe(1);
     });
 
-    it('should give the same weakness text from OpenAEV and from XTM One two definitions', async () => {
+    it('should file the same weakness text from OpenAEV and from XTM One under one definition, its provider prefix kept', async () => {
       const assetId = await asset();
       await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'codeql: js/sql-injection' } })]);
       await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([{
         source: 'github_code_scanning', externalId: 'cs-1', asset: { supportingAssetId: assetId }, weakness: 'codeql: js/sql-injection', status: 'open', observedAt: new Date(),
       }]);
 
-      expect((await definitions()).map(({ namespace, identifier }) => ({ namespace, identifier }))).toEqual([
-        { namespace: 'openaev', identifier: 'codeql: js/sql-injection' },
-        { namespace: 'xtm-one', identifier: 'codeql: js/sql-injection' },
-      ]);
+      expect((await definitions()).map(({ identifier }) => identifier)).toEqual(['codeql: js/sql-injection']);
+      expect(new Set((await definitionsOfFindings(assetId)).map((row) => row.definitionId)).size).toBe(1);
     });
   });
 
@@ -224,10 +221,49 @@ describe('Finding definitions', () => {
       id: uuidv7(), supportingAssetId: assetId, tenantId, misconfigurationCheck: 'xtm-one-weakness', misconfigurationKind: 'xtm_one_weakness', misconfigurationDetail: 'Open S3 bucket',
     }]);
 
-    expect((await definitions()).map(({ kind, namespace, identifier }) => ({ kind, namespace, identifier }))).toEqual([
-      { kind: 'misconfiguration', namespace: 'xtm-one', identifier: 'open s3 bucket' },
-      { kind: 'vulnerability', namespace: 'cve', identifier: 'CVE-2026-0002' },
+    expect((await definitions()).map(({ kind, identifier }) => ({ kind, identifier }))).toEqual([
+      { kind: 'misconfiguration', identifier: 'open s3 bucket' },
+      { kind: 'vulnerability', identifier: 'CVE-2026-0002' },
     ]);
+  });
+
+  it('should file every finding a message brings under the definition the database trigger files it under', async () => {
+    const assetId = await asset();
+    await insertCve('CVE-2026-0004');
+    await sync([
+      observed(assetId, { cve: 'CVE-2026-0004' }),
+      ...[...TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND as MisconfigurationKind].map((kind) => observed(assetId, { misconfiguration: { check: 'tls-pqc', kind, port: 443 } })),
+      observed(assetId, { technique: { expectationType: 'detection', platform: 'EDR', scenario: 'scenario-a' } }),
+      observed(assetId, { technique: { expectationType: 'prevention', platform: null, scenario: 'scenario-a' } }),
+      observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'GitHub:\tOpen  S3 bucket' } }),
+    ]);
+
+    const filed = await db.execute<{ kind: string, identifier: string, triggerKind: string, triggerIdentifier: string }>(sql`
+      select f.kind, f.identifier, d.kind as "triggerKind", d.identifier as "triggerIdentifier"
+      from asset_evidence e
+      join finding_definitions f on f.id = e.definition_id
+      left join cve c on c.id = e.cve_id
+      left join mitre_techniques t on t.id = e.mitre_technique_id
+      cross join lateral finding_definition_of(e.id, e.cve_id, c.cve_id, t.external_id, t.name, e.expectation_type, e.security_platform_type,
+        e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
+      where e.supporting_asset_id = ${assetId}`);
+    expect(filed.rows).toHaveLength(11);
+    for (const row of filed.rows) {
+      expect({ kind: row.triggerKind, identifier: row.triggerIdentifier }).toEqual({ kind: row.kind, identifier: row.identifier });
+    }
+  });
+
+  it('should fold a name in the database as the service folds it', async () => {
+    const names = ['  Directory \t\n LISTING ', 'GitHub: js/SQL-Injection', 'ÉCHEC\u00a0TLS  Ünïcode', 'a\u000bb\fc\rd', '\t  ', 'İstanbul ΣΑΣ'];
+    const codes = [null, '', '  T1059:detection:EDR\t', 'hybrid_key_exchange'];
+    const pairs = codes.flatMap((code) => names.map((name) => ({ code, name })));
+
+    const folded = await db.execute<{ identifier: string | null }>(sql`
+      select finding_definition_identifier(p.code, p.name) as identifier
+      from jsonb_to_recordset(${JSON.stringify(pairs.map((pair, n) => ({ ...pair, n })))}::jsonb) as p(code text, name text, n int)
+      order by p.n`);
+
+    expect(folded.rows.map((row) => row.identifier)).toEqual(pairs.map(({ code, name }) => findingDefinitionIdentifier(code, name)));
   });
 
   describe('a row the filing rule cannot place', () => {
@@ -274,7 +310,7 @@ describe('Finding definitions', () => {
     })).rejects.toBe(rollback);
   });
 
-  it('should keep one definition per kind, namespace and identifier within a tenant, and each tenant its own', async () => {
+  it('should keep one definition per kind and identifier within a tenant, and each tenant its own', async () => {
     const assetId = await asset();
     const other = await createTenantWithAdmin(services);
     const otherAssetId = await asset(other.origin);
@@ -285,7 +321,7 @@ describe('Finding definitions', () => {
 
     const [ours] = await definitions();
     await expect(db.insert(findingDefinitions).values([{
-      id: uuidv7(), tenantId, kind: 'misconfiguration', namespace: 'openaev', identifier: 'directory listing', name: 'Directory listing',
+      id: uuidv7(), tenantId, kind: 'misconfiguration', identifier: 'directory listing', name: 'Directory listing',
     }])).rejects.toThrow();
     const theirs = await db.select({ id: findingDefinitions.id }).from(findingDefinitions).where(eq(findingDefinitions.tenantId, other.tenantId));
     expect(theirs).toHaveLength(1);

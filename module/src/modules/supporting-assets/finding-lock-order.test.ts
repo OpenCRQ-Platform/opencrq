@@ -45,10 +45,10 @@ describe('compareFindingKeys', () => {
 });
 
 describe('compareFindingDefinitionKeys', () => {
-  const definition = (identifier: string, namespace = 'openaev') => ({ kind: 'misconfiguration', namespace, identifier });
+  const definition = (identifier: string, kind = 'misconfiguration') => ({ kind, identifier });
 
-  it('orders on the namespace before the identifier', () => {
-    expect(compareFindingDefinitionKeys(definition('a', 'xtm-one'), definition('b'))).toBeGreaterThan(0);
+  it('orders on the kind before the identifier', () => {
+    expect(compareFindingDefinitionKeys(definition('a', 'misconfiguration'), definition('b', 'expectation'))).toBeGreaterThan(0);
   });
 
   it('orders an identifier by its UTF-8 bytes, a character past U+FFFF after one below it', () => {
