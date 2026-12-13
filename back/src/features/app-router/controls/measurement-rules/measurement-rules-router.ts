@@ -1,6 +1,14 @@
 import {
   CapabilityNotFoundError,
   CATALOGUE_EDGE_FUNCTIONS,
+  EXPECTATION_FUNCTION_VALUES,
+  EXPECTATION_TYPE_VALUES,
+  FINDING_DEFINITION_KIND_VALUES,
+  FindingDefinitionNotFoundError,
+  MAPPING_CHANGE_CAUSE_VALUES,
+  MAPPING_CHANGE_VALUES,
+  MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
+  MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TECHNIQUE_LIMIT,
@@ -21,10 +29,19 @@ const MISCONFIGURATION_INPUT = z.object({
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
 });
 
-/** A line the connector does not recognise names no defect, so no rule counts it. */
-const RULE_MISCONFIGURATION_INPUT = z.object({
-  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES),
+const CONDITION_SCHEMA = z.object({
+  kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+  namespace: z.string().trim().min(1).max(64),
+  /** An exact identifier, or a glob: `*` any run of characters, `?` one. */
+  codePattern: z.string().trim().max(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH).nullable(),
+  testsFamily: z.string().trim().min(1).max(64).nullable(),
+  testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+});
+
+const RULE_CONDITION_INPUT = z.object({
+  condition: CONDITION_SCHEMA,
+  measures: z.boolean(),
+  reach: z.number().min(0).max(1).nullable(),
 });
 
 const TECHNIQUE_SCHEMA = z.object({
@@ -58,7 +75,14 @@ const RULE_ROW_SCHEMA = z.object({
   isDefault: z.boolean(),
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
-  /** The applicable findings of its kind. */
+  definitionKind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+  namespace: z.string(),
+  codePattern: z.string().nullable(),
+  testsFamily: z.string().nullable(),
+  testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+  measures: z.boolean(),
+  reach: z.number().nullable(),
+  /** The applicable findings filed under a definition it targets. */
   matchCount: z.number().int(),
   /** The techniques the rule says its defect opens. */
   techniques: z.array(TECHNIQUE_SCHEMA),
@@ -73,7 +97,11 @@ const TARGET_SCHEMA = z.object({
   parentName: z.string().nullable(),
 });
 
-const OPTIONS_SCHEMA = z.object({ targets: z.array(TARGET_SCHEMA) });
+const OPTIONS_SCHEMA = z.object({
+  targets: z.array(TARGET_SCHEMA),
+  /** The defence families an OpenAEV expectation tests. */
+  families: z.array(z.object({ platformTypeKey: z.string(), name: z.string() })),
+});
 
 const CAPABILITY_REF_SCHEMA = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
 
@@ -87,7 +115,7 @@ const MISCONFIGURATION_TARGET_SCHEMA = z.object({
   measured: z.boolean(),
 });
 
-const MISCONFIGURATION_PREVIEW_SCHEMA = z.object({
+const RULE_PREVIEW_SCHEMA = z.object({
   total: z.number().int(),
   findings: z.array(z.object({
     id: z.uuid(),
@@ -95,6 +123,71 @@ const MISCONFIGURATION_PREVIEW_SCHEMA = z.object({
     assetName: z.string().nullable(),
     assetDerivedName: z.string().nullable(),
     port: z.number().int().nullable(),
+    definitionName: z.string(),
+  })),
+});
+
+const FINDING_MAPPING_ADDRESS = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('misconfiguration'),
+    check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+    kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+    detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable(),
+  }),
+  z.object({ type: z.literal('technique'), externalId: z.string().trim().min(1).max(32), expectationType: z.enum(EXPECTATION_TYPE_VALUES) }),
+]);
+
+const MAPPING_VALUE_INPUT = z.object({ definitionId: z.uuid(), capabilityId: z.uuid(), techniqueExternalId: z.string().trim().min(1).max(32).nullable() });
+
+const ORIGIN_SCHEMA = z.object({ ruleId: z.uuid().nullable(), ruleName: z.string().nullable() });
+
+const MAPPED_VALUE_SCHEMA = z.object({
+  definitionId: z.uuid(),
+  capabilityId: z.uuid(),
+  origins: z.array(ORIGIN_SCHEMA),
+  lastAssertedAt: z.date(),
+  removed: z.boolean(),
+});
+
+const FINDING_MAPPING_SCHEMA = z.object({
+  definitions: z.array(z.object({
+    id: z.uuid(),
+    kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+    namespace: z.string(),
+    identifier: z.string(),
+    code: z.string().nullable(),
+    name: z.string(),
+    testsTechniques: z.array(z.string()).nullable(),
+    testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+    testsFamily: z.string().nullable(),
+    assets: z.number().int(),
+  })),
+  controls: z.array(MAPPED_VALUE_SCHEMA.extend({
+    externalId: z.string(),
+    name: z.string(),
+    layerOf: z.string().nullable(),
+    effect: z.enum(['fails', 'measures', 'votes']),
+    reach: z.number().nullable(),
+  })),
+  techniques: z.array(MAPPED_VALUE_SCHEMA.extend({
+    throughExternalId: z.string(),
+    techniqueExternalId: z.string(),
+    name: z.string().nullable(),
+    tactics: z.array(z.string()),
+    function: z.enum(CATALOGUE_EDGE_FUNCTIONS).nullable(),
+    removedWithControl: z.boolean(),
+  })),
+  changes: z.array(z.object({
+    id: z.uuid(),
+    definitionId: z.uuid(),
+    createdAt: z.date(),
+    change: z.enum(MAPPING_CHANGE_VALUES),
+    capabilityExternalId: z.string(),
+    techniqueExternalId: z.string().nullable(),
+    cause: z.enum(MAPPING_CHANGE_CAUSE_VALUES),
+    ruleId: z.uuid().nullable(),
+    ruleName: z.string().nullable(),
+    userName: z.string().nullable(),
   })),
 });
 
@@ -103,7 +196,7 @@ const withRuleErrors = <T>(fn: () => Promise<T>): Promise<T> => withNotFoundOn(M
 
 /** Every member reads the rules, and changing them takes the right to edit the engine settings. */
 export const measurementRulesRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
-  // eslint-disable-next-line app/no-unbounded-list-query -- four built-in rules and the few an administrator writes by hand
+  // eslint-disable-next-line app/no-unbounded-list-query -- the seventeen built-in rules and the few an administrator writes by hand
   listMeasurementRules: procedure
     .output(z.array(RULE_ROW_SCHEMA))
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.listMeasurementRulesWithMatches()),
@@ -112,11 +205,28 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .output(OPTIONS_SCHEMA)
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMeasurementRuleOptions()),
 
-  previewMisconfigurationRule: procedure
-    .input(MISCONFIGURATION_INPUT.extend({ limit: PREVIEW_LIMIT }))
-    .output(MISCONFIGURATION_PREVIEW_SCHEMA)
-    .query(({ input: { limit, ...kind }, ctx: { services, origin } }) =>
-      services.withOrigin(origin).controlPoints.previewMisconfigurationRule(kind, limit)),
+  previewMappingRule: procedure
+    .input(z.object({ condition: CONDITION_SCHEMA, limit: PREVIEW_LIMIT }))
+    .output(RULE_PREVIEW_SCHEMA)
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit)),
+
+  // bounded-by: the definitions of one unique finding, one per defence family, and the newest MAPPING_CHANGE_LIMIT changes
+  getFindingMapping: procedure
+    .input(FINDING_MAPPING_ADDRESS)
+    .output(FINDING_MAPPING_SCHEMA)
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getFindingMapping(input)),
+
+  removeMappingValue: securityProcedure
+    .input(MAPPING_VALUE_INPUT)
+    .output(z.void())
+    .mutation(({ input, ctx: { services, origin } }) =>
+      withNotFoundOn(FindingDefinitionNotFoundError, () => services.withOrigin(origin).controlPoints.removeMappingValue(input))),
+
+  restoreMappingValue: securityProcedure
+    .input(MAPPING_VALUE_INPUT)
+    .output(z.void())
+    .mutation(({ input, ctx: { services, origin } }) =>
+      withNotFoundOn(FindingDefinitionNotFoundError, () => services.withOrigin(origin).controlPoints.restoreMappingValue(input))),
 
   // bounded-by: one enabled rule per control or layer for a kind, so at most the catalogue's controls
   getMisconfigurationTargets: procedure
@@ -151,16 +261,16 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).controlPoints.getAssetMisconfigurationTechniques(input.supportingAssetId)),
 
-  createMisconfigurationRule: securityProcedure
-    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(RULE_TECHNIQUES_INPUT))
+  createMappingRule: securityProcedure
+    .input(RULE_INPUT.and(RULE_CONDITION_INPUT).and(RULE_TECHNIQUES_INPUT))
     .output(z.object({ id: z.uuid() }))
-    .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.createMisconfigurationRule(input))),
+    .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.createMappingRule(input))),
 
-  updateMisconfigurationRule: securityProcedure
-    .input(RULE_INPUT.and(RULE_MISCONFIGURATION_INPUT).and(RULE_TECHNIQUES_INPUT).and(z.object({ id: z.uuid() })))
+  updateMappingRule: securityProcedure
+    .input(RULE_INPUT.and(RULE_CONDITION_INPUT).and(RULE_TECHNIQUES_INPUT).and(z.object({ id: z.uuid() })))
     .output(z.void())
     .mutation(({ input: { id, ...rule }, ctx: { services, origin } }) =>
-      withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMisconfigurationRule(id, rule))),
+      withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMappingRule(id, rule))),
 
   setMeasurementRuleEnabled: securityProcedure
     .input(z.object({ id: z.uuid(), enabled: z.boolean() }))

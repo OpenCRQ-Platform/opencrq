@@ -290,6 +290,16 @@ export const TLS_PQC_CHECK_NAMES: Readonly<Record<TlsPqcCheckKind, string>> = {
   weak_certificate: 'Certificate not weak',
 };
 
+/** The code of each check's definition, `finding_definition_of` in the migrations. */
+export const TLS_PQC_CHECK_CODES: Readonly<Record<TlsPqcCheckKind, string>> = {
+  no_hybrid_key_exchange: 'hybrid_key_exchange',
+  legacy_protocol: 'legacy_protocol_refused',
+  no_tls13: 'tls13_supported',
+  ca_on_p256: 'ca_off_p256',
+  key_below_transition_floor: 'key_above_transition_floor',
+  weak_certificate: 'certificate_not_weak',
+};
+
 export const isTlsPqcCheckKind = (kind: string): kind is TlsPqcCheckKind => (TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).includes(kind);
 
 /**
