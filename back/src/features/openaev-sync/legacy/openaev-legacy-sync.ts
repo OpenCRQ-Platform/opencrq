@@ -1,4 +1,4 @@
-import type { JobContext } from '@app/module';
+import type { JobContext, ObservationAnswer } from '@app/module';
 import { tallyUnapplied } from '@app/module';
 import type { ExpectationEvidenceRow, OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
@@ -36,7 +36,7 @@ export interface LegacySyncServices {
   },
   supportingAssets: {
     getInventoryAssetIdMap: (connectorId: string) => Promise<Map<string, string>>,
-    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow>) => Promise<unknown>,
+    applyObservations: (connectorId: string, rows: Array<ExpectationEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
     findCveScopePairsSince: (connectorId: string, since: Date) => Promise<Array<{ supportingAssetId: string, scope: string }>>,
     applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
   },
@@ -184,13 +184,15 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       connectorId,
       onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
     });
+    const unapplied = new Map<string, number>();
     if (evidenceRows.length > 0) {
-      await svc.supportingAssets.bulkUpsertEvidence(evidenceRows);
+      tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, evidenceRows));
     }
     logTrace('Expectation evidence', {
       exerciseId,
       rows: evidenceRows.length,
       skippedUnknownTechniques: skippedTechniques.size,
+      ...(unapplied.size > 0 ? { notApplied: Object.fromEntries(unapplied) } : {}),
     });
 
     return assetIdMap;

@@ -53,6 +53,8 @@ import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation }
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, messageNamespace, OBSERVATION_MESSAGE_VERSION, validateObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
+import { loggedVerdicts, supersedes } from './verdict-history';
+import { connectorRowMessage } from './connector-row-message';
 import { MANUAL_NAMESPACES, pushedWeaknessNamespace, XTM_ONE_REGISTRATION } from './finding-source-registration';
 import { resolveAssetAttributes, resolveDerivedName, resolveObservationProperties } from './attribute-resolution';
 import { computeCriticalityLifts, diffCriticalityLifts, toReprojectionBatches } from './criticality-lift';
@@ -154,30 +156,6 @@ const evidenceUniqueKey = (row: {
   misconfigurationDetail?: string | null,
 }): string => JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column] ?? null));
 
-// `a` counts as more recent than `b` when it has a later timestamp; a null/undefined
-// timestamp never wins over an actual one (an unknown observation time is treated as
-// the least informative, not as "now").
-const isMoreRecent = (a: Date | null | undefined, b: Date | null | undefined): boolean => {
-  if (!a) {
-    return false;
-  }
-  if (!b) {
-    return true;
-  }
-  return a.getTime() > b.getTime();
-};
-
-/**
- * Whether observation `a` of a source, sent after `b`, replaces it: a later one does, and so does
- * one of the same instant unless it would put a not exposed result over an exposed one, since one
- * test of a run that exposes the finding is enough. The source upsert applies the same rule.
- */
-const supersedes = (
-  a: { evaluatedAt?: Date | null, isExposed: boolean },
-  b: { evaluatedAt?: Date | null, isExposed: boolean },
-): boolean => isMoreRecent(a.evaluatedAt, b.evaluatedAt)
-  || ((a.evaluatedAt?.getTime() ?? null) === (b.evaluatedAt?.getTime() ?? null) && (a.isExposed || !b.isExposed));
-
 type BulkEvidenceRow = {
   id: string,
   supportingAssetId: string,
@@ -274,12 +252,6 @@ const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFi
 
 type SourceStandingRow = { isExposed: boolean, evaluatedAt: Date | null };
 
-/**
- * The verdicts of a batch that change what their source stands on: its first verdict, then each
- * that differs from the one before it, and on a check every later run, which is its occurrence. An
- * observation that does not supersede the verdict its source holds changes nothing, as the source
- * upsert keeps that verdict.
- */
 const buildVerdictChanges = (params: {
   evidences: Array<BulkEvidenceRow>,
   upsertedByKey: ReadonlyMap<string, UpsertedEvidenceRow>,
@@ -299,39 +271,18 @@ const buildVerdictChanges = (params: {
     observationsBySource.set(key, entry);
   }
 
-  const observedAt = (row: BulkEvidenceRow) => row.evaluatedAt.getTime();
-  return [...observationsBySource].flatMap(([key, { assetEvidenceId, rows }]) => {
-    let standing = params.standings.get(key);
-    const changes: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
-    // Ordered so the observation `supersedes` keeps comes last among those of one instant.
-    const sorted = rows.toSorted((a, b) => observedAt(a) - observedAt(b) || Number(a.isExposed) - Number(b.isExposed));
-    const lastOfEachInstant = sorted.filter((row, index) => {
-      const next = sorted[index + 1];
-      return next === undefined || observedAt(next) !== observedAt(row);
-    });
-    for (const row of lastOfEachInstant) {
-      if (standing && !supersedes(row, standing)) {
-        continue;
-      }
-      const isNewRun = (row.misconfigurationCheck ?? null) !== null && (standing === undefined || isMoreRecent(row.evaluatedAt, standing.evaluatedAt));
-      if (standing?.isExposed !== row.isExposed || isNewRun) {
-        changes.push({
-          id: uuidv7(),
-          tenantId: params.tenantId,
-          assetEvidenceId,
-          connectorId: row.connectorId,
-          sourceFindingId: row.sourceFindingId,
-          isExposed: row.isExposed,
-          observedAt: row.evaluatedAt,
-          recordedAt: params.now,
-          sourceSimulationId: row.sourceSimulationId ?? null,
-          sourceInjectId: row.sourceInjectId ?? null,
-        });
-      }
-      standing = { isExposed: row.isExposed, evaluatedAt: row.evaluatedAt };
-    }
-    return changes;
-  });
+  return [...observationsBySource].flatMap(([key, { assetEvidenceId, rows }]) => loggedVerdicts(rows, params.standings.get(key)).map((row) => ({
+    id: uuidv7(),
+    tenantId: params.tenantId,
+    assetEvidenceId,
+    connectorId: row.connectorId,
+    sourceFindingId: row.sourceFindingId,
+    isExposed: row.isExposed,
+    observedAt: row.evaluatedAt,
+    recordedAt: params.now,
+    sourceSimulationId: row.sourceSimulationId ?? null,
+    sourceInjectId: row.sourceInjectId ?? null,
+  })));
 };
 
 type SupportingAssetsRepo = InferRepository<typeof supportingAssetsRepository>;
@@ -1229,6 +1180,7 @@ interface ResolvedObservation {
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
+  securityPlatformType?: string | null,
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationDetail?: string | null,
@@ -1257,7 +1209,10 @@ type HeldObservation = Awaited<ReturnType<SupportingAssetsRepo['findObservations
 const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservation): boolean => (resolved.assetEvidenceId === undefined
   ? held.cveId === resolved.cveId
     && held.mitreTechniqueId === resolved.mitreTechniqueId
+    && held.expectationType === resolved.expectationType
+    && (held.securityPlatformType ?? null) === (resolved.securityPlatformType ?? null)
     && (held.misconfigurationCheck ?? null) === (resolved.misconfigurationCheck ?? null)
+    && (held.misconfigurationKind ?? null) === (resolved.misconfigurationKind ?? null)
     && (held.misconfigurationDetail ?? null) === (resolved.misconfigurationDetail ?? null)
   : held.assetEvidenceId === resolved.assetEvidenceId);
 
@@ -2837,8 +2792,10 @@ export const supportingAssetsService = defineService(
           supportingAssetId: held.supportingAssetId,
           cveId: held.cveId,
           mitreTechniqueId: held.mitreTechniqueId,
-          expectationType: null,
+          expectationType: held.expectationType,
+          securityPlatformType: held.securityPlatformType,
           misconfigurationCheck: held.misconfigurationCheck,
+          misconfigurationKind: held.misconfigurationKind,
           misconfigurationDetail: held.misconfigurationDetail,
         }];
       }))));
@@ -2902,10 +2859,12 @@ export const supportingAssetsService = defineService(
   },
 
   /**
-   * Files a connector's observations on their findings and sources, logs the verdicts that change
-   * a source's standing, and appends the history row each touched finding's sources now call for.
+   * Files observations on their findings and sources as they come, without the message rules of
+   * `applyObservations`, logs the verdicts their sources record (`loggedVerdicts`), and appends the
+   * history row each touched finding's sources now call for.
    * An observation arriving late updates its source if it is still the newest, and never the past.
    */
+  // eslint-disable-next-line app/no-unused-service-method -- the integration tests file their fixtures through it until the old finding columns go; every connector sends through applyObservations
   bulkUpsertEvidence: ({ atomic }, evidences: Array<BulkEvidenceRow>) =>
     atomic((ctx) => upsertEvidenceBatch(ctx, evidences)),
 
@@ -3164,9 +3123,9 @@ export const supportingAssetsService = defineService(
   },
 
   /**
-   * A connector's CVE and weakness rows, applied as its observation messages (`applyObservationBatch`)
-   * under its registration: the later of two messages for an id stands, and an id sent on another
-   * asset moves there, closing the observation it left. Returns one answer per row.
+   * A connector's rows, applied as its observation messages (`connectorRowMessage`, then
+   * `applyObservationBatch`) under its registration: the later of two messages for an id stands, and
+   * an id sent on another asset moves there, closing the observation it left. Returns one answer per row.
    */
   applyObservations: async ({ atomic }, connectorId: string, rows: Array<BulkEvidenceRow>) => {
     if (rows.length === 0) {
@@ -3178,23 +3137,17 @@ export const supportingAssetsService = defineService(
         throw newError('A connector sends observations under its registration, and this one has none', { connectorId });
       }
       const codes = await ctx.repo.findCveCodes([...new Set(rows.flatMap((row) => (row.cveId === null ? [] : [row.cveId])))]);
-      const messages = rows.map((row): ObservationMessage => ({
-        version: OBSERVATION_MESSAGE_VERSION,
-        id: row.sourceFindingId,
-        observedAt: row.evaluatedAt,
-        asset: { assetId: row.supportingAssetId },
-        ...(row.cveId === null
-          ? { kind: 'misconfiguration' as const, subject: { namespace: registration.source === 'openaev' ? 'openaev' : registration.defaultNamespace, name: row.misconfigurationDetail ?? null } }
-          : { kind: 'vulnerability' as const, subject: { namespace: 'cve', code: codes.get(row.cveId) ?? null } }),
-        status: row.isExposed ? 'open' : 'fixed',
-        scope: row.scope ?? '',
-      }));
+      const rowByMessage = new Map(rows.map((row) => [connectorRowMessage(row, registration, row.cveId === null ? null : codes.get(row.cveId) ?? null), row]));
       const { applied } = await applyObservationBatch(
         ctx,
         { kind: 'connector', connectorId, source: registration.source },
         registration,
-        messages,
-        () => Promise.resolve(new Map(rows.map((row) => [row.sourceFindingId, { ...row, row }]))),
+        [...rowByMessage.keys()],
+        // Handed the message that stands for each id, so the row filed is always the one answered.
+        (standing) => Promise.resolve(new Map(standing.flatMap((message) => {
+          const row = rowByMessage.get(message);
+          return row === undefined ? [] : [[message.id, { ...row, row }] as const];
+        }))),
       );
       return applied;
     });

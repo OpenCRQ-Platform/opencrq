@@ -871,11 +871,12 @@ describe('Supporting Assets Service', () => {
         expect(await db.select({ reason: assetEvidenceSources.reason }).from(assetEvidenceSources)).toEqual([{ reason: 'second' }]);
       });
 
-      it('logs no verdict for a later result that agrees with the one its source holds', async () => {
+      it('logs a later run that agrees with the result its source holds, and no replay of that run', async () => {
         await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([observation(true)]);
         await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{ ...observation(true), evaluatedAt: new Date('2026-01-20T00:00:00Z') }]);
+        await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{ ...observation(true), evaluatedAt: new Date('2026-01-20T00:00:00Z') }]);
 
-        expect(await readBack()).toEqual({ history: ['applicable/exposed'], sources: [true], verdicts: [true] });
+        expect(await readBack()).toEqual({ history: ['applicable/exposed'], sources: [true], verdicts: [true, true] });
       });
     });
 

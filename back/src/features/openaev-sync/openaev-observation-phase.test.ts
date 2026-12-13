@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ObservationAnswer } from '@app/module';
 import { NonRetryableError } from '@app/module';
-import type { AttackObservation, CveEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
+import type { AttackObservation, CveEvidenceRow, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
 import type { CveFindingServices } from './cve-findings-transaction';
 import type { ObservationPhaseDeps, ObservationPhaseServices, ObservationStreamState } from './openaev-observation-phase';
 import { syncObservationStreams } from './openaev-observation-phase';
@@ -93,8 +93,7 @@ const makeSvc = (states: Array<ObservationStreamState>) => {
       upsertScanMeasurements: vi.fn<ObservationPhaseServices['openaevConnector']['upsertScanMeasurements']>().mockResolvedValue(undefined),
     },
     supportingAssets: {
-      bulkUpsertEvidence: vi.fn<ObservationPhaseServices['supportingAssets']['bulkUpsertEvidence']>().mockResolvedValue(undefined),
-      applyObservations: vi.fn<(connectorId: string, rows: Array<CveEvidenceRow | WeaknessEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>>().mockResolvedValue([]),
+      applyObservations: vi.fn<(connectorId: string, rows: Array<CveEvidenceRow | WeaknessEvidenceRow | ExpectationEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>>().mockResolvedValue([]),
     },
     cve: {
       upsertCves: vi.fn<CveFindingServices['cve']['upsertCves']>().mockResolvedValue(undefined),
@@ -141,6 +140,10 @@ const makeHarness = (
   return { svc, client, ensureInventory, deps };
 };
 
+const expectationWrites = (svc: ReturnType<typeof makeSvc>): Array<Array<ExpectationEvidenceRow>> => svc.supportingAssets.applyObservations.mock.calls
+  .map(([, rows]) => rows.filter((row): row is ExpectationEvidenceRow => row.mitreTechniqueId !== null))
+  .filter((rows) => rows.length > 0);
+
 const cursorsSaved = (svc: ReturnType<typeof makeSvc>, key: { stream: string }) =>
   svc.openaevConnector.saveStreamCursor.mock.calls
     .filter(([input]) => input.stream === key.stream)
@@ -175,7 +178,7 @@ describe('syncObservationStreams', () => {
 
       expect(cursorsSaved(svc, KEY_ATTACK)).toEqual(['a0']);
       expect(cursorsSaved(svc, KEY_VULNERABILITY)).toEqual(['v0']);
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
       expect(result.attack).toEqual({ fullWalk: null, walked: false, reconcileFrom: RUN_STARTED_AT });
       expect(result.vulnerability).toEqual({ fullWalk: null, walked: false, reconcileFrom: RUN_STARTED_AT });
@@ -364,7 +367,7 @@ describe('syncObservationStreams', () => {
         reportedAt: NOW,
       });
       expect(svc.mitreAttack.getTechniqueIdsByExternalIds).toHaveBeenCalledWith(expect.arrayContaining(['T1110.001', 'T9999']));
-      const [evidence] = svc.supportingAssets.bulkUpsertEvidence.mock.calls[0];
+      const [evidence] = expectationWrites(svc);
       expect(evidence).toHaveLength(2);
       expect(evidence).toEqual(expect.arrayContaining([
         expect.objectContaining({ supportingAssetId: 'sa-1', mitreTechniqueId: 'tech-uuid-1', securityPlatformType: 'SIEM', isExposed: true, connectorId: CONNECTOR_ID }),
@@ -378,7 +381,7 @@ describe('syncObservationStreams', () => {
       const order = [
         svc.openaevConnector.upsertAttackObservations,
         svc.openaevConnector.findCurrentObservations,
-        svc.supportingAssets.bulkUpsertEvidence,
+        svc.supportingAssets.applyObservations,
         svc.openaevConnector.markEvidenceWritten,
         svc.openaevConnector.saveStreamCursor,
       ].map((fn) => fn.mock.invocationCallOrder[0]);
@@ -396,7 +399,7 @@ describe('syncObservationStreams', () => {
       expect(svc.openaevConnector.upsertAttackObservations).toHaveBeenCalledWith(expect.objectContaining({
         observations: [expect.objectContaining({ observationId: 'obs-running', simulationStatus: 'RUNNING' })],
       }));
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
       expect(cursorsSaved(svc, KEY_ATTACK)).toEqual(['a1']);
     });
@@ -426,7 +429,7 @@ describe('syncObservationStreams', () => {
 
       await syncObservationStreams(deps);
 
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
     });
 
@@ -490,7 +493,7 @@ describe('syncObservationStreams', () => {
       expect(svc.openaevConnector.upsertAttackObservations).toHaveBeenCalledWith(expect.objectContaining({
         observations: [expect.objectContaining({ observationId: 'obs-old' }), expect.objectContaining({ observationId: 'obs-current' })],
       }));
-      const [evidence] = svc.supportingAssets.bulkUpsertEvidence.mock.calls[0];
+      const [evidence] = expectationWrites(svc);
       expect(evidence.map((row) => row.mitreTechniqueId)).toEqual(['tech-uuid-1']);
       expect(svc.openaevConnector.markEvidenceWritten).toHaveBeenCalledWith(expect.objectContaining({
         entries: [{ observationId: 'obs-current', platformTypes: ['SIEM'] }],
@@ -504,7 +507,7 @@ describe('syncObservationStreams', () => {
 
       await syncObservationStreams(deps);
 
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
       expect(cursorsSaved(svc, KEY_ATTACK)).toEqual(['a1']);
     });
@@ -516,9 +519,9 @@ describe('syncObservationStreams', () => {
       inject_injector_contract: contractId === null ? null : { injector_contract_id: contractId },
     });
 
-    const writtenContracts = (svc: ReturnType<typeof makeSvc>) => svc.supportingAssets.bulkUpsertEvidence.mock.calls
-      .flatMap(([rows]) => rows)
-      .map((row) => ('sourceInjectorContractId' in row ? `${row.sourceInjectId}:${row.sourceInjectorContractId}` : null));
+    const writtenContracts = (svc: ReturnType<typeof makeSvc>) => expectationWrites(svc)
+      .flat()
+      .map((row) => `${row.sourceInjectId}:${row.sourceInjectorContractId}`);
 
     it('reads the injects of each simulation once for the whole phase, page by page, and stores the contract of each row\'s inject', async () => {
       const { svc, client, deps } = makeHarness();
@@ -557,7 +560,7 @@ describe('syncObservationStreams', () => {
       await syncObservationStreams(deps);
 
       expect(client.searchSimulationInjects).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
     });
 
     it('reads nothing for a document whose simulation or inject OpenAEV pruned, and writes it without a contract', async () => {
@@ -704,8 +707,8 @@ describe('syncObservationStreams', () => {
       await syncObservationStreams(deps);
 
       expect(ensureInventory).toHaveBeenCalledTimes(1);
-      const [firstWrite, secondWrite] = svc.supportingAssets.bulkUpsertEvidence.mock.calls.map(([rows]) => rows);
-      expect(svc.supportingAssets.bulkUpsertEvidence).toHaveBeenCalledTimes(1);
+      const [firstWrite, secondWrite] = expectationWrites(svc);
+      expect(expectationWrites(svc)).toHaveLength(1);
       expect(firstWrite.map((row) => row.supportingAssetId).sort()).toEqual(['sa-1', 'sa-2']);
       expect(secondWrite).toBeUndefined();
       expect(svc.openaevConnector.upsertAttackObservations).toHaveBeenCalledTimes(2);
@@ -725,7 +728,7 @@ describe('syncObservationStreams', () => {
       await syncObservationStreams(deps);
 
       expect(ensureInventory).toHaveBeenCalledTimes(1);
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.upsertAttackObservations).toHaveBeenCalledTimes(1);
       expect(cursorsSaved(svc, KEY_ATTACK)).toEqual(['a1']);
     });
@@ -762,7 +765,7 @@ describe('syncObservationStreams', () => {
       const result = await syncObservationStreams(deps);
 
       expect(svc.openaevConnector.upsertAttackObservations).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.saveStreamCursor).not.toHaveBeenCalled();
       expect(client.searchVulnerabilityObservations).not.toHaveBeenCalled();
       expect(result.attack.fullWalk).toBeNull();
@@ -843,8 +846,8 @@ describe('syncObservationStreams', () => {
       client.searchAttackObservations
         .mockResolvedValueOnce(makePage([makeAttack({ id: 'obs-1' })], { next: 'a1', hasMore: true }))
         .mockResolvedValueOnce(makePage([makeAttack({ id: 'obs-2' })], { next: 'a2' }));
-      svc.supportingAssets.bulkUpsertEvidence
-        .mockResolvedValueOnce(undefined)
+      svc.supportingAssets.applyObservations
+        .mockResolvedValueOnce([])
         .mockRejectedValueOnce(new Error('deadlock'));
 
       await expect(syncObservationStreams(deps)).rejects.toThrow('deadlock');
@@ -895,7 +898,7 @@ describe('syncObservationStreams', () => {
           expect.objectContaining({ observationId: 'scan-failed', supportingAssetId: 'sa-1', scenarioId: 'scenario-2', result: 'findings' }),
         ],
       });
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(expectationWrites(svc)).toEqual([]);
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
       expect(result.counts).toEqual({ read: 2, written: 0, skipped: 0 });
     });
@@ -909,7 +912,7 @@ describe('syncObservationStreams', () => {
 
       await syncObservationStreams(deps);
 
-      const evidence = svc.supportingAssets.bulkUpsertEvidence.mock.calls.flatMap(([rows]) => rows);
+      const evidence = expectationWrites(svc).flat();
       expect(evidence).toHaveLength(1);
       expect(evidence[0]).toEqual(expect.objectContaining({ expectationType: 'detection', mitreTechniqueId: 'tech-uuid-1' }));
       expect(svc.openaevConnector.upsertScanMeasurements.mock.calls.flatMap(([input]) => input.measurements.map((row) => row.observationId)))

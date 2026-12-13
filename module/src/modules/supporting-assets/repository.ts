@@ -2558,6 +2558,8 @@ export const supportingAssetsRepository = defineRepository({
         cveId: views.assetEvidence.cveId,
         cveCode: views.cve.cveId,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
+        expectationType: views.assetEvidence.expectationType,
+        securityPlatformType: views.assetEvidence.securityPlatformType,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,

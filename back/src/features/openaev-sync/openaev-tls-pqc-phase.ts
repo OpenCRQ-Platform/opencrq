@@ -1,4 +1,5 @@
-import { TLS_PQC_INJECTOR_TYPE } from '@app/module';
+import type { ObservationAnswer } from '@app/module';
+import { tallyUnapplied, TLS_PQC_INJECTOR_TYPE } from '@app/module';
 import type { MisconfigurationEvidenceRow, OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import { mapWithConcurrency } from '../../utils';
@@ -34,7 +35,7 @@ export interface TlsPqcPhaseServices {
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
   },
   supportingAssets: {
-    bulkUpsertEvidence: (evidences: Array<MisconfigurationEvidenceRow>) => Promise<unknown>,
+    applyObservations: (connectorId: string, rows: Array<MisconfigurationEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
     applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
     findMisconfigurationObservedAtByScope: (connectorId: string, scopes: ReadonlyArray<string>) => Promise<Map<string, Date>>,
   },
@@ -270,7 +271,7 @@ export const syncTlsPqcChecks = async (params: {
   }
 
   const readAssets = new Set(current.map(({ openaevAssetId }) => openaevAssetId));
-  const rows = runs.flatMap((run) => [...(testedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
+  const rowsOfRun = (run: TlsPqcInjectRun) => [...(testedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
     if (supportingAssetId === undefined || !readAssets.has(openaevAssetId) || heldAt(openaevAssetId) > run.finishedAt.getTime()) {
       return [];
@@ -280,7 +281,10 @@ export const syncTlsPqcChecks = async (params: {
       logWarn('A tls-pqc finding has wording this reader does not know: the run passes no check of the asset and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
     }
     return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId });
-  }));
+  });
+  // One call per run, oldest first: two runs of a check in one call are two messages for one id, and only the later would stand.
+  const rowsByRun = runs.toSorted((a, b) => a.finishedAt.getTime() - b.finishedAt.getTime()).map(rowsOfRun).filter((rows) => rows.length > 0);
+  const rows = rowsByRun.flat();
   // Taken before the findings are written, on the wall clock the evidence service stamps sources
   // with: the statement closes what this run did not report since.
   const enumeratedAt = new Date();
@@ -292,13 +296,14 @@ export const syncTlsPqcChecks = async (params: {
       ...rows.filter((row) => row.scope.startsWith(`${tlsPqcScope(openaevAssetId)}:`)).map((row) => row.scope),
     ],
   ).map((scope) => ({ supportingAssetId, scope })));
-  if (rows.length > 0) {
-    await svc.supportingAssets.bulkUpsertEvidence(rows);
+  const unapplied = new Map<string, number>();
+  for (const runRows of rowsByRun) {
+    tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, runRows));
   }
   await svc.supportingAssets.applyStatement({ connectorId, pairs, asOf: enumeratedAt, reason: RETIREMENT_REASON });
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
   }
-  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: rows.length });
+  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: rows.length, ...(unapplied.size > 0 ? { notApplied: Object.fromEntries(unapplied) } : {}) });
   return { written: rows.length, assets: current.length };
 };

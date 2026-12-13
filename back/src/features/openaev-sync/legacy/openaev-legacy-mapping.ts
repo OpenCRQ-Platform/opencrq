@@ -92,7 +92,7 @@ export const cveIdentifierOf = (finding: RelatedFindingOutput): string | null =>
 /**
  * Splits raw CVE rows into chunks of at most `assetsPerChunk` assets, an asset's rows never split
  * across two. One chunk is one write transaction, and two findings reporting the same (asset, CVE)
- * pair must reach the same `bulkUpsertEvidence` call: the finding's state is derived after each
+ * pair must reach the same `applyObservations` call: the finding's state is derived after each
  * call, so a split would write the state one of them argues for alone before the other arrives.
  */
 export const chunkCveRowsByAsset = (

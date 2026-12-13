@@ -32,7 +32,7 @@ const mocks = {
   getIntegrationSettings: vi.fn(),
   markSynced: vi.fn(),
   getInventoryAssetIdMap: vi.fn(),
-  bulkUpsertEvidence: vi.fn(),
+  applyObservations: vi.fn(),
   applyStatement: vi.fn(),
   findCveScopePairsSince: vi.fn(),
   upsertCves: vi.fn(),
@@ -75,7 +75,7 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
     integrationSettings: { getIntegrationSettings: mocks.getIntegrationSettings, markSynced: mocks.markSynced },
     supportingAssets: {
       getInventoryAssetIdMap: mocks.getInventoryAssetIdMap,
-      bulkUpsertEvidence: mocks.bulkUpsertEvidence,
+      applyObservations: (_connectorId: string, rows: Array<unknown>) => mocks.applyObservations(rows),
       findCveScopePairsSince: mocks.findCveScopePairsSince,
       applyStatement: mocks.applyStatement,
     },
@@ -83,7 +83,7 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
   },
   inCveFindingsTransaction: (work) => work({
     cve: { upsertCves: mocks.upsertCves, getCveIdMap: mocks.getCveIdMap },
-    supportingAssets: { applyObservations: (_connectorId: string, rows: Array<unknown>) => mocks.bulkUpsertEvidence(rows) },
+    supportingAssets: { applyObservations: (_connectorId: string, rows: Array<unknown>) => mocks.applyObservations(rows) },
   }),
   connectorId: CONNECTOR_ID,
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the legacy run makes are provided
@@ -143,7 +143,7 @@ const snapshotsSaved = () => mocks.saveStateSnapshot.mock.calls
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- vi mock.calls is unknown[][]; cast needed to read the typed argument
   .map(([snapshot]) => snapshot as OpenaevSyncState);
 
-const evidenceWritten = () => mocks.bulkUpsertEvidence.mock.calls.flat(2);
+const evidenceWritten = () => mocks.applyObservations.mock.calls.flat(2);
 
 describe('runLegacySync', () => {
   beforeEach(() => {
@@ -152,7 +152,7 @@ describe('runLegacySync', () => {
     mocks.getIntegrationSettings.mockResolvedValue({ lastReportedAt: null });
     mocks.markSynced.mockResolvedValue(undefined);
     mocks.getInventoryAssetIdMap.mockResolvedValue(new Map([['asset-openaev-1', 'sa-uuid-1']]));
-    mocks.bulkUpsertEvidence.mockResolvedValue(undefined);
+    mocks.applyObservations.mockResolvedValue([]);
     mocks.applyStatement.mockResolvedValue(0);
     mocks.findCveScopePairsSince.mockResolvedValue([]);
     mocks.upsertCves.mockResolvedValue(undefined);
@@ -438,7 +438,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(mocks.applyObservations).not.toHaveBeenCalled();
     });
 
     it('skips an inject without attack patterns', async () => {
@@ -446,7 +446,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(mocks.applyObservations).not.toHaveBeenCalled();
     });
 
     it('skips an expectation whose asset the inventory never resolved, rather than creating it on the spot', async () => {
@@ -456,7 +456,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(mocks.applyObservations).not.toHaveBeenCalled();
       expect(mocks.applyStatement).not.toHaveBeenCalled();
     });
 
@@ -466,7 +466,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).toHaveBeenCalledOnce();
+      expect(mocks.applyObservations).toHaveBeenCalledOnce();
       expect(evidenceWritten()).toEqual([expect.objectContaining({
         supportingAssetId: 'sa-uuid-1',
         mitreTechniqueId: 'tech-uuid-1',
@@ -545,9 +545,9 @@ describe('runLegacySync', () => {
       mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation()]);
       mocks.getInject.mockResolvedValueOnce(injectWith('T1110.001'));
       let evidenceWrittenAt = 0;
-      mocks.bulkUpsertEvidence.mockImplementation(() => {
+      mocks.applyObservations.mockImplementation(() => {
         evidenceWrittenAt = Date.now();
-        return Promise.resolve();
+        return Promise.resolve([]);
       });
 
       await runLegacySync(makeDeps());
@@ -609,7 +609,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(mocks.applyObservations).not.toHaveBeenCalled();
     });
 
     it('ignores a finding older than the window', async () => {
@@ -617,7 +617,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(mocks.applyObservations).not.toHaveBeenCalled();
     });
 
     it('reads the findings once per OpenAEV tenant, not once per exercise', async () => {
@@ -646,8 +646,8 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.bulkUpsertEvidence).toHaveBeenCalledOnce();
-      expect(mocks.bulkUpsertEvidence.mock.calls[0][0].map((row: { externalReference: string }) => row.externalReference)).toEqual(['finding-newer', 'finding-older']);
+      expect(mocks.applyObservations).toHaveBeenCalledOnce();
+      expect(mocks.applyObservations.mock.calls[0][0].map((row: { externalReference: string }) => row.externalReference)).toEqual(['finding-newer', 'finding-older']);
     });
 
     it('skips the findings phase on a resumed job that already completed it', async () => {
@@ -672,7 +672,7 @@ describe('runLegacySync', () => {
 
       await expect(runLegacySync(makeDeps())).resolves.toBeUndefined();
 
-      expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(mocks.applyObservations).not.toHaveBeenCalled();
       expect(mocks.getExerciseExpectations).toHaveBeenCalledWith('oa-tenant-1', 'ex-1');
       expect(mocks.markSynced).not.toHaveBeenCalled();
       expect(snapshotsSaved()).not.toHaveLength(0);
