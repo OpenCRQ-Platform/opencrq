@@ -1,10 +1,11 @@
 import { t } from '@lingui/core/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { isTlsPqcCheckKind, TLS_PQC_CHECK_NAMES } from '@app/module/client';
+import { isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_NAMES } from '@app/module/client';
 import type { FlawKind } from './dismissal-vocabulary';
 
-/** A check reports what passed as much as what failed, as a technique's test does: a pass reads "not exposed". */
-export const MISCONFIGURATION_FLAW_KIND: FlawKind = 'technique';
+/** Only a check that tests can pass: one that reports defects alone reads as a CVE does. */
+export const misconfigurationFlawKind = (check: MisconfigurationCheck): FlawKind =>
+  (check === TESTED_MISCONFIGURATION_CHECK ? 'technique' : 'cve');
 
 export const misconfigurationKindLabel = (kind: MisconfigurationKind): string => {
   switch (kind) {

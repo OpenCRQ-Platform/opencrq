@@ -55,6 +55,15 @@ describe('The findings lists by list state', () => {
     return id;
   };
 
+  const weaknessFinding = async (check: 'openaev-weakness' | 'xtm-one-weakness', detail: string): Promise<string> => {
+    const id = uuidv7();
+    await db.insert(assetEvidence).values([{
+      id, supportingAssetId: assetId, tenantId: adminTenantId,
+      misconfigurationCheck: check, misconfigurationKind: check === 'openaev-weakness' ? 'openaev_weakness' : 'xtm_one_weakness', misconfigurationDetail: detail,
+    }]);
+    return id;
+  };
+
   /** One history row per cause, a day apart, oldest first: the order the stored fields derive from. */
   const recordCauses = (evidenceId: string, ...origins: Array<EvidenceHistoryOrigin>) => db.insert(assetEvidenceHistory).values(
     origins.map((origin, index) => ({
@@ -201,6 +210,44 @@ describe('The findings lists by list state', () => {
 
       expect(page.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
       expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
+    });
+  });
+
+  describe('a closing of any source reads resolved, and only a test that holds reads passed', () => {
+    let passedTechnique: string;
+    let passedCheck: string;
+    let fixedWeakness: string;
+    let fixedOpenaevWeakness: string;
+    let silentWeakness: string;
+
+    beforeEach(async () => {
+      passedTechnique = await techniqueFinding();
+      await recordCauses(passedTechnique, 'exposed', 'not_exposed');
+      passedCheck = await checkFinding(443);
+      await recordCauses(passedCheck, 'exposed', 'not_exposed');
+      fixedWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/sql-injection');
+      await recordCauses(fixedWeakness, 'exposed', 'not_exposed');
+      fixedOpenaevWeakness = await weaknessFinding('openaev-weakness', 'TLS 1.0 enabled');
+      await recordCauses(fixedOpenaevWeakness, 'exposed', 'not_exposed');
+      silentWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/xss');
+      await recordCauses(silentWeakness, 'exposed', 'no_longer_reported');
+    });
+
+    it('should read a weakness its source fixed or stopped reporting as resolved, a technique or tls-pqc pass as passed', async () => {
+      const page = await listAsset(null);
+
+      expect(Object.fromEntries(page.items.map((row) => [row.evidenceId, row.listState]))).toEqual({
+        [passedTechnique]: 'passed',
+        [passedCheck]: 'passed',
+        [fixedWeakness]: 'resolved',
+        [fixedOpenaevWeakness]: 'resolved',
+        [silentWeakness]: 'resolved',
+      });
+    });
+
+    it('should return the closings of every kind on Resolved, and the tests alone on Passed', async () => {
+      expect((await listAsset(['resolved'])).items.map((row) => row.evidenceId).sort()).toEqual([fixedWeakness, fixedOpenaevWeakness, silentWeakness].sort());
+      expect((await listAsset(['passed'])).items.map((row) => row.evidenceId).sort()).toEqual([passedTechnique, passedCheck].sort());
     });
   });
 });

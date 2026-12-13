@@ -16,6 +16,8 @@ import {
   findingScoreHistory,
   findingScoreRepository,
   findingScores,
+  measurementRules,
+  measurementRuleTechniques,
   mitreTechniques,
   openaevScanMeasurements,
   organizationAssets,
@@ -28,7 +30,7 @@ import {
   supportToPrimaryLinks,
   tags,
 } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
@@ -405,6 +407,43 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         await insertSyncedVerdict(testId, 'dismissed', new Date());
 
         expect(await hiddenOf(member)).toEqual([{ verdict: 'held', shownAs: 'out_of_category' }]);
+      });
+
+      it('should read the row a misconfiguration opens as its visible row reads it, through the functions kept', async () => {
+        const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
+        const [rule] = await db.select({ id: measurementRules.id }).from(measurementRules)
+          .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.misconfigurationKind, 'legacy_protocol')));
+        await db.insert(measurementRuleTechniques).values({ tenantId, ruleId: rule.id, techniqueExternalId: externalId, function: 'prevent' });
+        await db.insert(assetEvidence).values({
+          id: uuidv7(), supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
+        });
+
+        expect(await hiddenOf(member)).toEqual([{ verdict: 'open_untested', shownAs: 'open_untested' }]);
+        expect((await services.withOrigin(member).findingScore.getAssetTechniqueScores(open, ['detect'])).hidden)
+          .toEqual([{ verdict: 'open_untested', shownAs: 'out_of_category' }]);
+      });
+
+      it('should count a technique a misconfiguration the reader cannot see opens, naming neither the finding nor its technique', async () => {
+        await db.delete(assetTechniqueScores).where(eq(assetTechniqueScores.mitreTechniqueId, outside));
+        const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
+        const [rule] = await db.select({ id: measurementRules.id }).from(measurementRules)
+          .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.misconfigurationKind, 'legacy_protocol')));
+        await db.insert(measurementRuleTechniques).values({ tenantId, ruleId: rule.id, techniqueExternalId: externalId, function: 'prevent' });
+        const hiddenMisconfiguration = uuidv7();
+        await db.insert(assetEvidence).values({
+          id: hiddenMisconfiguration, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
+          markingRefs: [redMarking],
+        });
+
+        const read = await services.withOrigin(member).findingScore.getAssetTechniqueScores(open);
+        // The built-in rule's own technique, which the category carries, comes with the one added here.
+        expect(read.hidden).toHaveLength(2);
+        expect(read.hidden).toEqual(expect.arrayContaining([{ verdict: 'open_untested', shownAs: 'not_assessed' }, { verdict: 'open_untested', shownAs: null }]));
+        expect(JSON.stringify(read)).not.toContain(hiddenMisconfiguration);
+        expect(JSON.stringify(read)).not.toContain(outside);
+        expect(await services.withOrigin(member).controlPoints.getAssetMisconfigurationTechniques(open)).toEqual([]);
+        expect(await hiddenOf(admin)).toEqual([]);
+        expect((await services.withOrigin(member).findingScore.getAssetTechniqueScores(open, ['detect'])).hidden).toEqual([]);
       });
     });
   });

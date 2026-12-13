@@ -3,7 +3,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { Link, linkOptions, Outlet, useParams } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { EntityHero, isOpenableCount, KpiTile, RouteTabs } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
@@ -16,7 +16,7 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
-import { configurationCheckTypeLabel, MISCONFIGURATION_FLAW_KIND, misconfigurationLabel, noEngineEffectLabel } from '../misconfiguration-vocabulary';
+import { configurationCheckTypeLabel, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel } from '../misconfiguration-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 
@@ -37,7 +37,9 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: unique } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions({ check, kind, organizationId: organizationId ?? null }));
+  const { data: unique } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(finding == null
+    ? skipToken
+    : { check, kind, detail: finding.misconfigurationDetail, organizationId: organizationId ?? null }));
   const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
 
   if (!finding) {
@@ -90,8 +92,8 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
         <KpiTile
           icon="activity"
           tone={state === 'applicable' ? 'critical' : 'neutral'}
-          caption={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: MISCONFIGURATION_FLAW_KIND, latest: latest ?? null }) ?? t`State`}
-          value={<EvidenceStateChip state={state} kind={MISCONFIGURATION_FLAW_KIND} origin={latest?.origin ?? null} dismissalType={latest?.dismissalType ?? null} />}
+          caption={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: misconfigurationFlawKind(check), latest: latest ?? null }) ?? t`State`}
+          value={<EvidenceStateChip state={state} kind={misconfigurationFlawKind(check)} origin={latest?.origin ?? null} dismissalType={latest?.dismissalType ?? null} />}
         />
         <HeroStat
           asChild
@@ -110,6 +112,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
               <Link
                 to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
                 params={(prev) => ({ ...prev, tenantId, check, kind })}
+                search={{ detail: finding.misconfigurationDetail ?? undefined }}
               />
             </HeroStat>
           )

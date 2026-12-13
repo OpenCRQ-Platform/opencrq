@@ -18,7 +18,7 @@ afterEach(() => {
 
 const BASE = '/tenant-1/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange';
 
-const renderHeader = (counts: { affected: number, passed: number, thirdParty: number }) => {
+const renderHeader = (counts: { affected: number, passed: number, thirdParty: number }, detail: string | null = null) => {
   const rootRoute = createRootRoute({ component: Outlet });
   const findingRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -26,6 +26,7 @@ const renderHeader = (counts: { affected: number, passed: number, thirdParty: nu
     component: (): ReactNode => (
       <UniqueMisconfigurationFindingHeader
         kind="no_hybrid_key_exchange"
+        detail={detail}
         affectedAssetCount={counts.affected}
         passedAssetCount={counts.passed}
         thirdPartyAssetCount={counts.thirdParty}
@@ -60,6 +61,14 @@ describe('UniqueMisconfigurationFindingHeader', () => {
     expect(hrefOf('Passed assets')).toBe(`${BASE}/assets?state=all`);
     expect(hrefOf('Operated by a third party')).toBe(`${BASE}/assets?operatedBy=third-party`);
     expect(screen.getByText('1 source')).toBeTruthy();
+  });
+
+  it('should name a weakness by its own words, and keep them on every link to its assets', async () => {
+    renderHeader({ affected: 2, passed: 0, thirdParty: 1 }, 'TLS 1.0 enabled');
+
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('TLS 1.0 enabled');
+    expect(hrefOf('Applicable assets')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled`);
+    expect(hrefOf('Operated by a third party')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled&operatedBy=third-party`);
   });
 
   it('should not link a count of none', async () => {

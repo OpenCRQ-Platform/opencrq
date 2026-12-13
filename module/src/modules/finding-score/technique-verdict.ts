@@ -41,17 +41,6 @@ export const techniqueVerdict = (readings: TechniqueReadings): TechniqueVerdict 
   return tested ? 'not_held' : 'not_assessed';
 };
 
-/**
- * An unclassified asset lists no category technique yet carries them all, and a finding scores only
- * a carried technique.
- */
-export const isCarriedByCategory = (
-  categoryId: AssetCategory,
-  categoryTechniqueIds: ReadonlySet<string>,
-  techniqueId: string,
-  isScored: boolean,
-): boolean => categoryId === UNCLASSIFIED_ASSET_CATEGORY || isScored || categoryTechniqueIds.has(techniqueId);
-
 /** Why a technique is relevant on the asset: its category carries it, or a proven door opens it there. */
 export type TechniquePertinence = 'category' | 'vulnerability' | 'misconfiguration';
 
@@ -108,24 +97,32 @@ export const listedTechniqueIds = (reads: {
 ]);
 
 /**
- * The verdicts of the cells a reader cannot see, read as the tab reads a cell: scored, so carried,
- * and listed without its score when `listedIds` (`listedTechniqueIds`) holds it.
+ * The verdicts of the techniques a reader cannot see read in full: a cell a hidden finding scores, or
+ * a technique only a hidden misconfiguration opens. Each comes with the verdict its row reads without
+ * them, null when the tab lists no row for it, read as a visible row reads.
  */
 export const hiddenTechniqueVerdicts = (
-  hiddenTechniqueIds: ReadonlyArray<string>,
+  hidden: { scoredIds: ReadonlyArray<string>, misconfiguredIds: ReadonlySet<string> },
   context: {
     categoryId: AssetCategory,
     carriedIds: ReadonlySet<string>,
     listedIds: ReadonlySet<string>,
     testsOf: (techniqueId: string) => Pick<TechniqueReadings, 'prevention' | 'detection'>,
+    /** The techniques the misconfigurations the reader sees open. */
+    misconfiguredIds: ReadonlySet<string>,
   },
-): Array<HiddenTechniqueVerdict> => hiddenTechniqueIds.map((id) => {
-  // A misconfiguration's opening is not read here: a hidden cell is a finding's, and its row reads none.
-  const tests = { ...context.testsOf(id), misconfigured: false };
-  return {
-    verdict: techniqueVerdict({ inCategory: true, vulnerable: true, ...tests }),
-    shownAs: context.listedIds.has(id)
-      ? techniqueVerdict({ inCategory: isCarriedByCategory(context.categoryId, context.carriedIds, id, false), vulnerable: false, ...tests })
-      : null,
-  };
-});
+): Array<HiddenTechniqueVerdict> => {
+  const scored = new Set(hidden.scoredIds);
+  const opened = [...hidden.misconfiguredIds].filter((id) => !scored.has(id) && !context.misconfiguredIds.has(id));
+  return [...scored, ...opened].map((id) => {
+    const tests = context.testsOf(id);
+    const shownMisconfigured = context.misconfiguredIds.has(id);
+    const pertinence = techniquePertinence(context.categoryId, context.carriedIds, id, { vulnerable: false, misconfigured: shownMisconfigured });
+    return {
+      verdict: techniqueVerdict({ inCategory: true, vulnerable: scored.has(id), misconfigured: shownMisconfigured || hidden.misconfiguredIds.has(id), ...tests }),
+      shownAs: context.listedIds.has(id)
+        ? techniqueVerdict({ inCategory: pertinence !== null, vulnerable: false, misconfigured: shownMisconfigured, ...tests })
+        : null,
+    };
+  });
+};

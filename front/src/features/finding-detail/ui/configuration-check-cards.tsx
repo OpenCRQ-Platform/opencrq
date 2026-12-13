@@ -27,6 +27,7 @@ export const DossierCardFooter: FunctionComponent<{ children: ReactNode }> = ({ 
 interface ConfigurationCheckCardProps {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
+  detail: string | null,
   /** On one asset's finding, the name opens the unique finding grouping the check across the estate. */
   linkToUnique: boolean,
   children: ReactNode,
@@ -34,8 +35,8 @@ interface ConfigurationCheckCardProps {
 }
 
 /** What a configuration check is, as a CVE's record card says what the vulnerability is: nothing in it is particular to one check. */
-export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardProps> = ({ check, kind, linkToUnique, children, footer }) => {
-  const name = configurationCheckName(kind);
+export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardProps> = ({ check, kind, detail, linkToUnique, children, footer }) => {
+  const name = detail ?? configurationCheckName(kind);
   return (
     <DossierCard label={configurationCheckTypeLabel()} className="h-full">
       <DossierCardGrid>
@@ -45,6 +46,7 @@ export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardPro
               <Link
                 to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
                 params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', check, kind })}
+                search={{ detail: detail ?? undefined }}
                 className={dossierLinkClassName}
               >
                 {name}

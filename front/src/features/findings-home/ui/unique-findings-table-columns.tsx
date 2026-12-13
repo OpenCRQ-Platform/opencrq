@@ -21,7 +21,7 @@ const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?:
     return <EmptyValue />;
   }
   if (row.misconfigurationKind !== null) {
-    return <span className="truncate font-medium">{configurationCheckName(row.misconfigurationKind)}</span>;
+    return <span className="truncate font-medium">{row.misconfigurationDetail ?? configurationCheckName(row.misconfigurationKind)}</span>;
   }
   if (row.kind === 'technique') {
     return (

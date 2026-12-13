@@ -12,6 +12,7 @@ export const UniqueFindingRowSchema = z.object({
   expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable(),
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+  misconfigurationDetail: z.string().nullable(),
   score: z.number().int().nullable(),
   band: z.enum(SEVERITY_BANDS).nullable(),
   worstScore: z.number().int().nullable(),

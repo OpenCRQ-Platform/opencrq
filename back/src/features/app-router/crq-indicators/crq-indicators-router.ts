@@ -693,6 +693,7 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       const supportingAssetIds = await svc.findingScore.getUniqueMisconfigurationAssetIds({
         check: input.checkName,
         kind: input.kind,
+        detail: null,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
       return svc.crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, checkName: input.checkName, kind: input.kind });

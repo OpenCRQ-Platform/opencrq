@@ -227,6 +227,7 @@ export {
   isTlsPqcCheckKind,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
+  MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MISCONFIGURATION_KIND_VALUES,
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
@@ -235,6 +236,7 @@ export {
   CONTROL_FILTER_MAX_CONTROLS,
   TLS_PQC_CHECK_KINDS,
   TLS_PQC_CHECK_NAMES,
+  TESTED_MISCONFIGURATION_CHECK,
   UNCLASSIFIED_ASSET_CATEGORY,
   UNRECOGNISED_LINE_KIND,
 } from './modules/supporting-assets/constants';
@@ -280,7 +282,7 @@ export { POSTURE_BANDS, postureBandForScore, postureBandRange, postureSeverityBa
 export type { PostureBand, SeverityBand } from './modules/finding-score/bands';
 export { partFigure } from './modules/finding-score/engine';
 export type { ScorePart, ScoreTermKey } from './modules/finding-score/engine';
-export { isCarriedByCategory, isFullyHeld, isTested, listedTechniqueIds, TECHNIQUE_VERDICTS, techniquePertinence, techniqueVerdict, withCarriedParents } from './modules/finding-score/technique-verdict';
+export { isFullyHeld, isTested, listedTechniqueIds, TECHNIQUE_VERDICTS, techniquePertinence, techniqueVerdict, withCarriedParents } from './modules/finding-score/technique-verdict';
 export type { HiddenTechniqueVerdict, TechniquePertinence, TechniqueReadings, TechniqueVerdict, VerdictTestTally } from './modules/finding-score/technique-verdict';
 export { CVE_ID_MAX_LENGTH, CVE_ID_PATTERN, TECHNIQUE_EXTERNAL_ID_PATTERN } from './modules/finding-score/vulnerability-filter';
 export type { VulnerabilityFilter } from './modules/finding-score/vulnerability-filter';

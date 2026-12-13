@@ -126,7 +126,7 @@ const MonthlyTestsCard: FunctionComponent<{ finding: UniqueMisconfigurationFindi
   const trpc = useTRPC();
   const { timeZone, queryOptions, fallBackOn } = useReaderTimeZone();
   const { data, error } = useQuery(trpc.findingScore.getUniqueMisconfigurationMonthlyTests.queryOptions(
-    { check: finding.check, kind: finding.kind, organizationId, timeZone },
+    { check: finding.check, kind: finding.kind, detail: finding.detail, organizationId, timeZone },
     queryOptions,
   ));
   fallBackOn(error);
@@ -155,7 +155,7 @@ export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigur
     <div className="flex flex-col gap-5">
       <ScenariosCard finding={finding} organizationId={organizationId} />
       <div className="grid items-stretch gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
-        <ConfigurationCheckCard check={finding.check} kind={finding.kind} linkToUnique={false}>
+        <ConfigurationCheckCard check={finding.check} kind={finding.kind} detail={finding.detail} linkToUnique={false}>
           <DossierField label={t`First seen`}>{finding.firstSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.firstSeenAt)}</span>}</DossierField>
           <DossierField label={t`Last check`}>{finding.lastSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.lastSeenAt)}</span>}</DossierField>
         </ConfigurationCheckCard>

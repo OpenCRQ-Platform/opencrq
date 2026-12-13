@@ -63,6 +63,7 @@ const CONTROL = {
 const GROUP = {
   check: 'tls-pqc',
   kind: 'no_hybrid_key_exchange',
+  detail: null,
   countsAgainst: ['00000000-0000-7000-8000-0000000000c2'],
   affectedAssetCount: 5,
   passedAssetCount: 3,

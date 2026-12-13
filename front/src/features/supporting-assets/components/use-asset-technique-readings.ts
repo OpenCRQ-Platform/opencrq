@@ -1,6 +1,6 @@
 import type { AssetCategory, CatalogueEdgeFunction, HiddenTechniqueVerdict } from '@app/module/client';
 import { listedTechniqueIds, techniquePertinence, techniqueVerdict, withCarriedParents } from '@app/module/client';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { DrawerTechnique } from './technique-reading-drawer';
 import type { TechniqueScoreFinding } from './technique-scores-utils';
 import type { TechniqueTests } from './technique-tests-utils';
@@ -33,7 +33,10 @@ export const useAssetTechniqueReadings = (
   const trpc = useTRPC();
   const categoryQuery = useQuery(trpc.supportingAssets.getTechniquesByCategory.queryOptions({ categoryId }));
   const applicableQuery = useQuery(trpc.supportingAssets.getApplicableTechniquesForAsset.queryOptions({ assetId: supportingAssetId }));
-  const scoresQuery = useQuery(trpc.findingScore.getAssetTechniqueScores.queryOptions({ supportingAssetId }));
+  const scoresQuery = useQuery(trpc.findingScore.getAssetTechniqueScores.queryOptions(
+    { supportingAssetId, functions: [...kept] },
+    { placeholderData: keepPreviousData },
+  ));
   const testsQuery = useQuery(trpc.findingScore.getAssetTechniqueTests.queryOptions({ supportingAssetId }));
   const misconfigurationsQuery = useQuery(trpc.measurementRules.getAssetMisconfigurationTechniques.queryOptions({ supportingAssetId }));
   const matrixQuery = useQuery(trpc.mitreAttack.getMatrix.queryOptions());

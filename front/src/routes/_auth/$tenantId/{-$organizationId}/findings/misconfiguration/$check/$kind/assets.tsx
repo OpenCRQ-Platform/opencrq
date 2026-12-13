@@ -16,6 +16,7 @@ const UniqueMisconfigurationFindingAssetsTab = () => {
     <UniqueMisconfigurationAssets
       check={finding.check}
       kind={finding.kind}
+      detail={finding.detail}
       organizationId={organizationId ?? null}
       state={filters.state}
       operatedBy={filters.operatedBy}

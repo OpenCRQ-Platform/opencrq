@@ -15,6 +15,7 @@ const group = (overrides: Partial<UniqueFindingTableSource>): UniqueFindingTable
   expectationType: null,
   misconfigurationCheck: null,
   misconfigurationKind: null,
+  misconfigurationDetail: null,
   score: null,
   band: null,
   worstScore: null,

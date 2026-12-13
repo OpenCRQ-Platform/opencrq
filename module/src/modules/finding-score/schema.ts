@@ -163,6 +163,7 @@ export const uniqueFindingScores = pgTable('unique_finding_scores', {
   expectationType: text('expectation_type').$type<ExpectationType>(),
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
+  misconfigurationDetail: text('misconfiguration_detail'),
   score: doublePrecision('score'),
   band: text('band').$type<SeverityBand>(),
   worstScore: doublePrecision('worst_score'),
@@ -170,7 +171,7 @@ export const uniqueFindingScores = pgTable('unique_finding_scores', {
   firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull(),
 }, (table) => [
   unique('unique_finding_scores_group_uq')
-    .on(table.tenantId, table.organizationId, table.cveId, table.mitreTechniqueId, table.expectationType, table.misconfigurationCheck, table.misconfigurationKind)
+    .on(table.tenantId, table.organizationId, table.cveId, table.mitreTechniqueId, table.expectationType, table.misconfigurationCheck, table.misconfigurationKind, table.misconfigurationDetail)
     .nullsNotDistinct(),
   // NULLS LAST matches the list's default sort, `score desc nulls last`: a group with no score goes last.
   index('unique_finding_scores_scope_score_idx').on(table.tenantId, table.organizationId, table.score.desc().nullsLast()),

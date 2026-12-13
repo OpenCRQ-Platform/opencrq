@@ -34,8 +34,8 @@ export const causeFacts = (origin: EvidenceHistoryOrigin): CauseFacts => {
 
 /**
  * Why a dismissed finding is dismissed: no connector reports it any more, its last test was
- * prevented or detected, or a person set it aside. A connector reports a CVE exposed or not at all,
- * so a CVE never reads as not exposed. A finding with no history reads as set aside.
+ * prevented or detected, or a person set it aside. A source reports a CVE or a weakness exposed or
+ * not at all, so neither ever reads as not exposed. A finding with no history reads as set aside.
  */
 export type DismissalCause = 'no_longer_reported' | 'not_exposed' | 'set_aside';
 
