@@ -77,8 +77,7 @@ describe('OpenAEV evidence retirement', () => {
 
   const enumerateAndRecompute = async (enumeratedAt: Date) => {
     const svc = services.withOrigin(connectorOrigin);
-    await svc.supportingAssets.markAssetsEnumerated({ connectorId, supportingAssetIds: [assetId], scope: SCENARIO, enumeratedAt });
-    return svc.supportingAssets.recomputeEvidenceStateForAssets({ supportingAssetIds: [assetId], reason: RETIREMENT_REASON });
+    return svc.supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: SCENARIO }], asOf: enumeratedAt, reason: RETIREMENT_REASON });
   };
 
   beforeEach(async () => {

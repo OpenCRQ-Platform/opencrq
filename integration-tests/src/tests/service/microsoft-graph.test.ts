@@ -1,6 +1,6 @@
 import type { AssetCategory, AssetCriticality, ConnectorAssetInput, EventOrigin, ReportedSoftware, SupportingAssetExposure } from '@app/module';
-import { assetEvidence, assetEvidenceSourceSoftware } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { assetEvidence, assetEvidenceSources, assetEvidenceSourceSoftware, findingSourceRegistrations, StatementRefusedError } from '@app/module';
+import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
@@ -46,8 +46,8 @@ const materializePage = async (
   }
 
   // Taken before this page's findings are ingested, mirroring graphSyncHandler: the real clock,
-  // never the caller's syncStartedAt, since bulkUpsertEvidence stamps lastReportedAt with the
-  // real clock too and the two must be comparable for the enumeration mark to mean anything.
+  // never the caller's syncStartedAt, since the statement compares it with the time each
+  // observation was received.
   const enumeratedAt = new Date();
 
   const cveMap = new Map<string, { cveId: string, cvss: number | null, isExploitAvailable: boolean | null }>();
@@ -94,15 +94,11 @@ const materializePage = async (
       sourceFindingId: `${row.DeviceId}:${row.CveId}`,
       software: row.software,
     }));
-  await svc.supportingAssets.bulkUpsertEvidence(evidenceRows);
-  await svc.supportingAssets.markAssetsEnumerated({
+  await svc.supportingAssets.applyObservations(connectorId, evidenceRows);
+  const dismissed = await svc.supportingAssets.applyStatement({
     connectorId,
-    supportingAssetIds: [...assetIdMap.values()],
-    scope: '',
-    enumeratedAt,
-  });
-  const dismissed = await svc.supportingAssets.recomputeEvidenceStateForAssets({
-    supportingAssetIds: [...assetIdMap.values()],
+    pairs: [...assetIdMap.values()].map((supportingAssetId) => ({ supportingAssetId, scope: '' })),
+    asOf: enumeratedAt,
     reason: NO_LONGER_REPORTED,
   });
 
@@ -275,8 +271,7 @@ describe('Microsoft Graph sync + materialization', () => {
 
   describe('findings Defender no longer reports', () => {
     const host = { DeviceName: 'Server1', categoryId: 'host' as const, exposure: 'internal' as const, criticality: 'medium' as const };
-    // Real, ordered instants: materializePage compares its own enumeration mark against
-    // lastReportedAt, which bulkUpsertEvidence always stamps with the real clock.
+    // Real, ordered instants: the statement compares the time each observation was received.
     const round = (n: number) => new Date(Date.now() + n * 1000);
 
     const evidenceOf = async (deviceName: string) => {
@@ -307,6 +302,12 @@ describe('Microsoft Graph sync + materialization', () => {
       expect(dismissal.origin).toBe('no_longer_reported');
       expect(dismissal.changedByUserId).toBeNull();
       expect(dismissal.dismissalType).toBeNull();
+      const statuses = await db.select({ sourceFindingId: assetEvidenceSources.sourceFindingId, status: assetEvidenceSources.status })
+        .from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.sourceFindingId));
+      expect(statuses).toEqual([
+        { sourceFindingId: 'dev-1:CVE-2024-001', status: 'open' },
+        { sourceFindingId: 'dev-1:CVE-2024-002', status: 'not_reported' },
+      ]);
 
       const reported = await materializePage(connectorOrigin, [
         { DeviceId: 'dev-1', CveId: 'CVE-2024-001', ...host },
@@ -367,12 +368,10 @@ describe('Microsoft Graph sync + materialization', () => {
     /**
      * Mirrors what a real OpenAEV CVE sync writes: an asset-wide provenance row (scope '')
      * plus the enumeration mark that dates its own silence, taken before the
-     * report the way `openaevSyncHandler` does. `bulkUpsertEvidence` stamps `lastReportedAt` with
-     * the real clock, so this mark must be captured before it for the row to compare as fresh.
+     * report the way `openaevSyncHandler` does.
      */
     const reportViaOpenaev = async (otherConnectorId: string, supportingAssetId: string, cveId: string) => {
-      const enumeratedAt = new Date();
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
+      await services.withOrigin(adminOrigin).supportingAssets.applyObservations(otherConnectorId, [{
         id: uuidv7(),
         evaluatedAt: new Date(),
         supportingAssetId,
@@ -383,13 +382,37 @@ describe('Microsoft Graph sync + materialization', () => {
         connectorId: otherConnectorId,
         sourceFindingId: 'other:CVE-2024-001',
       }]);
-      await services.withOrigin(adminOrigin).supportingAssets.markAssetsEnumerated({
-        connectorId: otherConnectorId,
-        supportingAssetIds: [supportingAssetId],
-        scope: '',
-        enumeratedAt,
-      });
     };
+
+    it('refuses an observation id sent on another asset, and leaves the observation of a device merged away where it is, never sent again', async () => {
+      await materializePage(connectorOrigin, [
+        { DeviceId: 'dev-1', CveId: 'CVE-2024-001', ...host },
+        { DeviceId: 'dev-2', CveId: '', ...host, DeviceName: 'Server2' },
+      ], round(1));
+      const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('microsoft_graph'))!;
+      const [survivor] = (await assetsOf(adminOrigin)).filter((asset) => asset.name === 'Server2');
+      const cveId = (await services.withOrigin(adminOrigin).cve.getCveIdMap(['CVE-2024-001'])).get('CVE-2024-001')!;
+
+      const [moved] = await services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [{
+        id: uuidv7(), evaluatedAt: DEVICE_LAST_SEEN, supportingAssetId: survivor.id, cveId, mitreTechniqueId: null, expectationType: null,
+        isExposed: true, connectorId, sourceFindingId: 'dev-1:CVE-2024-001',
+      }]);
+      // dev-1 merged into dev-2: the survivor is read in full, dev-1 never again.
+      const dismissed = await materializePage(connectorOrigin, [{ DeviceId: 'dev-2', CveId: '', ...host, DeviceName: 'Server2' }], round(2));
+
+      expect(moved.answer).toEqual({ outcome: 'refused', reason: 'moved_asset' });
+      expect(dismissed).toBe(0);
+      expect(await evidenceOf('Server2')).toEqual([]);
+      expect((await evidenceOf('Server1')).map((e) => e.currentState)).toEqual(['applicable']);
+    });
+
+    it('refuses a statement from a source that closes its observations itself', async () => {
+      const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('microsoft_graph'))!;
+      await db.update(findingSourceRegistrations).set({ closesItself: true }).where(eq(findingSourceRegistrations.connectorId, connectorId));
+
+      await expect(services.withOrigin(connectorOrigin).supportingAssets.applyStatement({ connectorId, pairs: [], asOf: new Date(), reason: NO_LONGER_REPORTED }))
+        .rejects.toBeInstanceOf(StatementRefusedError);
+    });
 
     it('leaves alone a finding another connector still reports', async () => {
       await materializePage(connectorOrigin, [{ DeviceId: 'dev-1', CveId: 'CVE-2024-001', ...host }], round(1));
@@ -411,8 +434,8 @@ describe('Microsoft Graph sync + materialization', () => {
 
       const dismissed = await materializePage(connectorOrigin, [{ DeviceId: 'dev-1', CveId: '', ...host }], round(2));
 
-      // OpenAEV's own source still compares as fresher than its own last enumeration mark: the
-      // OR across sources keeps the finding applicable regardless of what Defender now reports.
+      // OpenAEV's own observation is still open: the OR across sources keeps the finding applicable
+      // regardless of what Defender now reports.
       expect(dismissed).toBe(0);
       expect((await evidenceOf('Server1'))[0].currentState).toBe('applicable');
     });
@@ -428,13 +451,13 @@ describe('Microsoft Graph sync + materialization', () => {
       const cveIdMap = await services.withOrigin(adminOrigin).cve.getCveIdMap(['CVE-2024-001']);
       await reportViaOpenaev(otherConnectorId, defenderEvidence.supportingAssetId, cveIdMap.get('CVE-2024-001')!);
 
-      // OpenAEV walks this asset again and does not see the CVE this time: its mark moves past
-      // the report above, so its own source stops standing behind the finding.
-      await services.withOrigin(adminOrigin).supportingAssets.markAssetsEnumerated({
+      // OpenAEV walks this asset again and does not see the CVE this time, so its own
+      // observation closes.
+      await services.withOrigin(adminOrigin).supportingAssets.applyStatement({
         connectorId: otherConnectorId,
-        supportingAssetIds: [defenderEvidence.supportingAssetId],
-        scope: '',
-        enumeratedAt: new Date(),
+        pairs: [{ supportingAssetId: defenderEvidence.supportingAssetId, scope: '' }],
+        asOf: new Date(),
+        reason: NO_LONGER_REPORTED,
       });
 
       const dismissed = await materializePage(connectorOrigin, [{ DeviceId: 'dev-1', CveId: '', ...host }], round(2));

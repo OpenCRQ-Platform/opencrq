@@ -563,7 +563,8 @@ describe('Supporting Assets Service', () => {
       });
 
       describe('after a person handed the finding back', () => {
-        const recompute = () => services.withOrigin(adminOrigin).supportingAssets.recomputeEvidenceStateForAssets({ supportingAssetIds: [assetId], reason: 'No longer reported' });
+        // A statement dated before anything was received closes nothing and derives the finding again.
+        const recompute = () => services.withOrigin(adminOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(0), reason: 'No longer reported' });
         const afterHandover = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
 
         beforeEach(async () => {
@@ -607,8 +608,7 @@ describe('Supporting Assets Service', () => {
         const retirementPass = async () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
           const svc = services.withOrigin(adminOrigin).supportingAssets;
-          await svc.markAssetsEnumerated({ connectorId, supportingAssetIds: [assetId], scope: '', enumeratedAt: new Date() });
-          await svc.recomputeEvidenceStateForAssets({ supportingAssetIds: [assetId], reason: 'No longer reported' });
+          await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(), reason: 'No longer reported' });
         };
 
         it('retires a finding its source left out, once, with the retirement\'s wording', async () => {
@@ -709,7 +709,8 @@ describe('Supporting Assets Service', () => {
         return (await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(finding.evidenceId))!.history.map(({ state, origin }) => `${state}/${origin}`);
       };
 
-      const recompute = () => services.withOrigin(adminOrigin).supportingAssets.recomputeEvidenceStateForAssets({ supportingAssetIds: [assetId], reason: 'No longer reported' });
+      // A statement dated before anything was received closes nothing and derives the finding again.
+      const recompute = () => services.withOrigin(adminOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(0), reason: 'No longer reported' });
 
       beforeEach(async () => {
         const serviceAccountId = uuidv7();
@@ -796,9 +797,9 @@ describe('Supporting Assets Service', () => {
         await svc.bulkUpsertEvidence([observation('source-a', true, '2026-01-01T00:00:00Z'), observation('source-b', false, '2026-01-02T00:00:00Z')]);
         await new Promise((resolve) => setTimeout(resolve, 5));
         const walkedAt = new Date();
-        await svc.markAssetsEnumerated({ connectorId, supportingAssetIds: [assetId], scope: '', enumeratedAt: walkedAt });
         await new Promise((resolve) => setTimeout(resolve, 5));
         await svc.bulkUpsertEvidence([observation('source-b', false, '2026-01-03T00:00:00Z')]);
+        await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: walkedAt, reason: 'No longer reported' });
 
         const [finding] = await findingsOf(adminOrigin, assetId);
         const { history } = (await svc.getEvidenceDetail(finding.evidenceId))!;

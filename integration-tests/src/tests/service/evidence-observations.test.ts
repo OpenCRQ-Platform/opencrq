@@ -154,11 +154,8 @@ describe('evidence observations', () => {
   }]);
 
   const walk = async (connector: { origin: EventOrigin, id: string }, scope: string) => {
-    await services.withOrigin(connector.origin).supportingAssets.markAssetsEnumerated({
-      connectorId: connector.id, supportingAssetIds: [assetId], scope, enumeratedAt: new Date(),
-    });
-    await services.withOrigin(connector.origin).supportingAssets.recomputeEvidenceStateForAssets({
-      supportingAssetIds: [assetId], reason: 'No longer reported',
+    await services.withOrigin(connector.origin).supportingAssets.applyStatement({
+      connectorId: connector.id, pairs: [{ supportingAssetId: assetId, scope }], asOf: new Date(), reason: 'No longer reported',
     });
   };
 

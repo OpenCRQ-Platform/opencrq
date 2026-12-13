@@ -117,6 +117,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { DEFAULT_TENANT_ID } from '../../helpers/sign-in';
+import { sendStatementsClosingNothing } from '../../helpers/statements-closing-nothing';
 
 const TEST_ADMIN_EMAIL = 'admin@test.com';
 const TEST_ADMIN_PASSWORD = 'TestPass123!';
@@ -1017,8 +1018,7 @@ describe('Platform Seed', () => {
 
     // A source whose seeded defaults left it reading as exposed would flip its canonical finding
     // back to applicable right here — exactly the seed bug this proves is fixed.
-    await services.withOrigin({ type: 'job', tenantId: acme.id, jobKind: 'finding-score-recompute', interactive: false })
-      .supportingAssets.recomputeEvidenceStateForAssets({ supportingAssetIds: assetIds, reason: 'test recompute' });
+    await sendStatementsClosingNothing(db, services);
 
     const after = await currentStates();
     for (const id of dismissedBefore) {
@@ -1602,18 +1602,9 @@ describe('Platform Seed', () => {
   });
 
   it('should seed every finding in the state its sources derive, so a retirement pass writes nothing', async () => {
-    const services = createTestServices(db);
-    // Run per tenant, as a connector run is: the pass files what it writes under the run's tenant.
-    const assetsByTenant = Map.groupBy(
-      await db.selectDistinct({ tenantId: assetEvidence.tenantId, assetId: assetEvidence.supportingAssetId }).from(assetEvidence),
-      (row) => row.tenantId,
-    );
     const before = await db.select({ id: assetEvidenceHistory.id }).from(assetEvidenceHistory);
 
-    for (const [tenantId, rows] of assetsByTenant) {
-      await services.withOrigin({ type: 'job', tenantId, jobKind: 'microsoft-graph-sync', interactive: false }).supportingAssets
-        .recomputeEvidenceStateForAssets({ supportingAssetIds: rows.map((row) => row.assetId), reason: 'No longer reported' });
-    }
+    await sendStatementsClosingNothing(db, createTestServices(db));
 
     expect(await db.select({ id: assetEvidenceHistory.id }).from(assetEvidenceHistory)).toHaveLength(before.length);
   });
