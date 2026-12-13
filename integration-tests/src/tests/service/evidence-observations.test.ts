@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, integrationSettings, mitreTechniques, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceSources, cve, findingSourceRegistrations, integrationSettings, mitreTechniques, TECHNIQUE_T1003 } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,14 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const MIGRATION = join(import.meta.dirname, '../../../../module/src/db/migrations/0059_observation_with_a_status.sql');
+
+/** The statements of `0060` that store a check's port as its observation's location. */
+const locationBackfill = () => {
+  const text = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0060_one_message_per_source.sql'), 'utf8');
+  const start = text.indexOf('ALTER TABLE "asset_evidence_sources" DISABLE TRIGGER');
+  const end = text.indexOf('ALTER TABLE "asset_evidence_sources" ENABLE TRIGGER');
+  return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
+};
 
 /** The statements of `0059` that fill the source rows, from its first temporary table to its last drop. */
 const backfillStatements = (): Array<string> => {
@@ -222,6 +230,7 @@ describe('evidence observations', () => {
   });
 
   it('marks a pushed finding its source fixed as fixed, and a withdrawn one as withdrawn', async () => {
+    await push('open', new Date(Date.now() - 1000));
     await push('fixed', new Date());
     expect((await observationsOf()).map(({ status }) => status)).toEqual(['fixed']);
     await services.withOrigin(adminOrigin).supportingAssets.withdrawPushedEvidence([{ source: 'tenable', externalId: 'finding-8f3a' }]);
@@ -236,6 +245,43 @@ describe('evidence observations', () => {
       { source: 'microsoft_graph', status: 'open', connectorId: defender.id },
       { source: 'openaev', status: 'retired', connectorId: null },
     ]);
+    expect((await db.select({ source: findingSourceRegistrations.source }).from(findingSourceRegistrations)
+      .where(eq(findingSourceRegistrations.tenantId, tenantId))).map(({ source }) => source)).toEqual(['microsoft_graph']);
+  });
+
+  it('registers each connector writing findings with the connector, with its namespaces, closing nothing itself', async () => {
+    expect(await db.select({ source: findingSourceRegistrations.source, connectorId: findingSourceRegistrations.connectorId, namespaces: findingSourceRegistrations.namespaces, defaultNamespace: findingSourceRegistrations.defaultNamespace, closesItself: findingSourceRegistrations.closesItself })
+      .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId)).orderBy(asc(findingSourceRegistrations.source))).toEqual([
+      { source: 'microsoft_graph', connectorId: defender.id, namespaces: ['cve'], defaultNamespace: 'cve', closesItself: false },
+      { source: 'openaev', connectorId: openaev.id, namespaces: ['cve', 'openaev', 'tls-pqc'], defaultNamespace: 'cve', closesItself: false },
+    ]);
+  });
+
+  it('stores the port of a check written before the location as its observation\'s location, moving no updated_at', async () => {
+    await tlsPqcReport(new Date());
+    await db.execute(sql`ALTER TABLE asset_evidence_sources DISABLE TRIGGER asset_evidence_sources_notify_data_changed`);
+    await db.update(assetEvidenceSources).set({ locationPort: null });
+    await db.execute(sql`ALTER TABLE asset_evidence_sources ENABLE TRIGGER asset_evidence_sources_notify_data_changed`);
+    const [{ updatedAt }] = await db.select({ updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources);
+
+    for (const statement of locationBackfill()) {
+      await db.execute(sql.raw(statement));
+    }
+
+    expect(await db.select({ port: assetEvidenceSources.locationPort, updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources))
+      .toEqual([{ port: 443, updatedAt }]);
+  });
+
+  it('keeps the location an observation holds when a later message names none', async () => {
+    const report = (evaluatedAt: Date, location?: { port: number, url: string }) => services.withOrigin(defender.origin).supportingAssets.bulkUpsertEvidence([{
+      id: uuidv7(), supportingAssetId: assetId, cveId: cveRowId, mitreTechniqueId: null, expectationType: null, isExposed: true,
+      connectorId: defender.id, sourceFindingId: `${DEVICE}:${CVE_ID}`, evaluatedAt, ...(location === undefined ? {} : { location }),
+    }]);
+    await report(new Date('2026-11-01T00:00:00Z'), { port: 8443, url: 'https://portal.example/login' });
+    await report(new Date('2026-11-02T00:00:00Z'));
+
+    expect(await db.select({ port: assetEvidenceSources.locationPort, url: assetEvidenceSources.locationUrl }).from(assetEvidenceSources))
+      .toEqual([{ port: 8443, url: 'https://portal.example/login' }]);
   });
 
   describe('a finding added by hand', () => {

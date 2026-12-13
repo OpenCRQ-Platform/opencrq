@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSource, ObservationStatus } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
@@ -10,7 +10,7 @@ import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -779,10 +779,18 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /** The sync clock, unlike `lastSeenAt` which carries the connector's own observation time. */
   lastReportedAt: timestamp('last_reported_at', { withTimezone: true }).notNull().defaultNow(),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
+  /** Where on the asset the source made the observation, when it says. */
+  locationPort: integer('location_port'),
+  locationProtocol: text('location_protocol'),
+  locationPath: text('location_path'),
+  locationUrl: text('location_url'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique('asset_evidence_sources_uq').on(table.assetEvidenceId, table.connectorId, table.sourceFindingId).nullsNotDistinct(),
+  // How a message finds the observation its id is bound to, whichever finding it sits on.
+  index('asset_evidence_sources_tenant_source_finding_idx').on(table.tenantId, table.source, table.sourceFindingId),
+  check('asset_evidence_sources_location_port_ck', sql`${table.locationPort} BETWEEN 1 AND 65535`),
   check('asset_evidence_sources_origin_ck', sql`${table.origin} IN (${literals(EVIDENCE_SOURCE_ORIGIN_VALUES)})`),
   check('asset_evidence_sources_pushed_ck', sql`${table.origin} = 'connector' OR ${table.connectorId} IS NULL`),
   check('asset_evidence_sources_status_ck', sql`${table.status} IN (${literals(OBSERVATION_STATUS_VALUES)})`),
@@ -822,6 +830,37 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
+
+/**
+ * Who may send observations, in which namespaces, and whether it sends its closings itself: a
+ * connector of this instance, written with it by `integration_settings_register_finding_source`, or
+ * a push identity, written at its first push.
+ */
+export const findingSourceRegistrations = pgTable('finding_source_registrations', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  connectorId: uuid('connector_id'),
+  pushIdentity: text('push_identity').$type<FindingSourcePushIdentity>(),
+  source: text('source').notNull().$type<ObservationSource>(),
+  namespaces: text('namespaces').array().notNull(),
+  defaultNamespace: text('default_namespace').notNull(),
+  /** The source sends its closings, and never a statement. */
+  closesItself: boolean('closes_itself').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique('finding_source_registrations_connector_uq').on(table.tenantId, table.connectorId),
+  unique('finding_source_registrations_push_identity_uq').on(table.tenantId, table.pushIdentity),
+  check('finding_source_registrations_sender_ck', sql`(${table.connectorId} IS NULL) <> (${table.pushIdentity} IS NULL)`),
+  check('finding_source_registrations_push_identity_ck', sql`${table.pushIdentity} IN (${literals(FINDING_SOURCE_PUSH_IDENTITY_VALUES)})`),
+  foreignKey({
+    name: 'finding_source_registrations_connector_tenant_fk',
+    columns: [table.connectorId, table.tenantId],
+    foreignColumns: [integrationSettings.id, integrationSettings.tenantId],
+  }).onDelete('cascade'),
+]);
+
+defineSecurityPolicies(findingSourceRegistrations, tenantIsolationPolicy);
 
 /**
  * When a connector last walked one asset's findings whole, which is what turns its silence about a

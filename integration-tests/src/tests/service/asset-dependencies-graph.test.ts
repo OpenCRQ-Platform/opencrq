@@ -273,7 +273,7 @@ describe('Asset Dependencies Service', () => {
         { state = 'applicable', tenantId = adminTenantId }: { state?: EvidenceState, tenantId?: string } = {},
       ) => {
         const cveId = uuidv7();
-        await db.insert(cve).values([{ id: cveId, tenantId: adminTenantId, cveId: `CVE-2026-${cveId.slice(-5)}` }]);
+        await db.insert(cve).values([{ id: cveId, tenantId: adminTenantId, cveId: `CVE-2026-${Number.parseInt(cveId.slice(-8), 16)}` }]);
         const evidenceId = uuidv7();
         await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
           id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveId }, userId: adminUserId, changedByUserId: adminUserId,

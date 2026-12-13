@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { EventOrigin, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, supportingAssets } from '@app/module';
-import { and, asc, eq } from 'drizzle-orm';
+import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -10,6 +12,13 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const CVE_ID = 'CVE-2026-71301';
+
+/** The statements of `0060` that move the XTM One weakness definitions under their provider. */
+const refilingStatements = () => {
+  const text = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0060_one_message_per_source.sql'), 'utf8');
+  const start = text.indexOf('ALTER TABLE "finding_definitions" DISABLE TRIGGER');
+  return text.slice(start).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
+};
 
 /** opencrq #713: XTM One's findings land on the one finding per asset and CVE, as one more source. */
 describe('XTM One evidence push', () => {
@@ -133,14 +142,14 @@ describe('XTM One evidence push', () => {
 
     const withdrawn = await withdraw([{ source: 'tenable', externalId: 'f-1' }]);
 
-    expect(withdrawn).toEqual({ withdrawn: 1, closed: 0 });
+    expect(withdrawn).toMatchObject({ withdrawn: 1, closed: 0, items: [{ outcome: 'accepted' }] });
     expect((await findingsOf(assetId))[0].state).toBe('applicable');
 
     const alone = await pushedHost('xtm-host-2');
     await push([finding('f-2', { asset: { sourceAssetId: 'xtm-host-2' } })]);
-    expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toEqual({ withdrawn: 1, closed: 1 });
+    expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toMatchObject({ withdrawn: 1, closed: 1 });
     expect((await findingsOf(alone))[0].state).toBe('dismissed');
-    expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toEqual({ withdrawn: 0, closed: 0 });
+    expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toMatchObject({ withdrawn: 0, closed: 0, items: [{ outcome: 'ignored', reason: 'already_closed' }] });
   });
 
   it('answers asset_unknown for an asset the tenant does not hold, and writes nothing', async () => {
@@ -173,8 +182,8 @@ describe('XTM One evidence push', () => {
     }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, repositoryId));
     expect(rows).toEqual([{ cveId: null, check: 'xtm-one-weakness', kind: 'xtm_one_weakness', detail: 'codeql: js/sql-injection' }]);
 
-    expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-1' }])).toEqual({ withdrawn: 1, closed: 0 });
-    expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-2' }])).toEqual({ withdrawn: 1, closed: 1 });
+    expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-1' }])).toMatchObject({ withdrawn: 1, closed: 0 });
+    expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-2' }])).toMatchObject({ withdrawn: 1, closed: 1 });
     expect((await findingsOf(repositoryId))[0].state).toBe('dismissed');
   });
 
@@ -211,5 +220,96 @@ describe('XTM One evidence push', () => {
       .where(eq(assetEvidence.supportingAssetId, repositoryId));
     expect(row?.observedAt?.toISOString()).toBe(observedAt.toISOString());
     expect(await db.select({ id: supportingAssets.id }).from(supportingAssets)).toHaveLength(1);
+  });
+
+  it('writes nothing for a closing of a finding never pushed open, and answers it ignored', async () => {
+    await pushedHost('xtm-host-1');
+
+    const [fixed] = await push([finding('f-1', { status: 'fixed' })]);
+    const { items: [withdrawal] } = await withdraw([{ source: 'tenable', externalId: 'f-2' }]);
+
+    expect(fixed).toMatchObject({ outcome: 'ignored', reason: 'never_opened' });
+    expect(withdrawal).toMatchObject({ outcome: 'ignored', reason: 'never_opened' });
+    expect(await db.select({ id: assetEvidence.id }).from(assetEvidence)).toHaveLength(0);
+  });
+
+  it('ignores a push older than the one applied, yet dates its last report, and takes an undated withdrawal at its receipt', async () => {
+    const assetId = await pushedHost('xtm-host-1');
+    await push([finding('f-1', { observedAt: new Date('2026-12-02T00:00:00Z') })]);
+    const reportedAt = async () => (await db.select({ at: assetEvidenceSources.lastReportedAt, observedAt: assetEvidenceSources.observedAt, status: assetEvidenceSources.status })
+      .from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'xtm_one:tenable:f-1')))[0];
+    const before = await reportedAt();
+
+    const [older] = await push([finding('f-1', { status: 'fixed', observedAt: new Date('2026-12-01T00:00:00Z') })]);
+    const after = await reportedAt();
+    const receivedFrom = new Date();
+    await withdraw([{ source: 'tenable', externalId: 'f-1' }]);
+
+    expect(older).toMatchObject({ outcome: 'ignored', reason: 'older' });
+    expect(after.status).toBe('open');
+    expect(after.at.getTime()).toBeGreaterThan(before.at.getTime());
+    expect((await findingsOf(assetId))[0].state).toBe('dismissed');
+    const withdrawn = await reportedAt();
+    expect(withdrawn.status).toBe('withdrawn');
+    expect(withdrawn.observedAt.getTime()).toBeGreaterThanOrEqual(receivedFrom.getTime());
+  });
+
+  it('refuses a push that moves an observation to another asset, and applies the rest of its batch', async () => {
+    await pushedHost('xtm-host-1');
+    const otherId = await pushedHost('xtm-host-2');
+    await push([finding('f-1')]);
+
+    const items = await push([finding('f-1', { asset: { sourceAssetId: 'xtm-host-2' } }), finding('f-2', { asset: { sourceAssetId: 'xtm-host-2' } })]);
+
+    expect(items.map((item) => [item.outcome, item.reason])).toEqual([['refused', 'moved_asset'], ['created', undefined]]);
+    expect(await findingsOf(otherId)).toHaveLength(1);
+  });
+
+  it('registers XTM One at its first push, and files a weakness under its provider when declared, else under xtm-one', async () => {
+    await pushedHost('xtm-repo-1', 'source_code');
+    const weaknessOf = (source: string, weakness: string): PushedEvidenceInput => ({
+      source, externalId: weakness, asset: { sourceAssetId: 'xtm-repo-1' }, weakness, status: 'open', observedAt: new Date(),
+    });
+
+    await push([weaknessOf('github', 'github: js/sql-injection'), weaknessOf('codeql', 'codeql: js/xss')]);
+
+    const registrations = await db.select({ source: findingSourceRegistrations.source, closesItself: findingSourceRegistrations.closesItself })
+      .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId)).orderBy(asc(findingSourceRegistrations.source));
+    expect(registrations).toEqual([
+      { source: 'microsoft_graph', closesItself: false },
+      { source: 'openaev', closesItself: false },
+      { source: 'xtm_one', closesItself: true },
+    ]);
+    const definitions = await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier })
+      .from(findingDefinitions).where(eq(findingDefinitions.kind, 'misconfiguration')).orderBy(asc(findingDefinitions.namespace));
+    expect(definitions).toEqual([
+      { namespace: 'github', identifier: 'github: js/sql-injection' },
+      { namespace: 'xtm-one', identifier: 'codeql: js/xss' },
+    ]);
+  });
+
+  it('moves an XTM One weakness filed under xtm-one to its declared provider in place, and leaves a weakness two providers report', async () => {
+    await pushedHost('xtm-repo-1', 'source_code');
+    const weaknessOf = (source: string, externalId: string, weakness: string): PushedEvidenceInput => ({
+      source, externalId, asset: { sourceAssetId: 'xtm-repo-1' }, weakness, status: 'open', observedAt: new Date(),
+    });
+    await push([weaknessOf('github', 'g-1', 'github: js/sql-injection'), weaknessOf('github', 'g-2', 'snyk: lodash'), weaknessOf('snyk', 's-1', 'snyk: lodash')]);
+    // As the previous code filed them: one definition per weakness, under xtm-one.
+    await db.delete(findingDefinitions).where(sql`${findingDefinitions.kind} = 'misconfiguration' AND NOT EXISTS (SELECT 1 FROM asset_evidence e WHERE e.definition_id = ${findingDefinitions.id})`);
+    await db.update(findingDefinitions).set({ namespace: 'xtm-one' }).where(eq(findingDefinitions.kind, 'misconfiguration'));
+    const before = await db.select({ id: findingDefinitions.id, updatedAt: findingDefinitions.updatedAt }).from(findingDefinitions).orderBy(asc(findingDefinitions.id));
+    const findingsBefore = await db.select({ id: assetEvidence.id, definitionId: assetEvidence.definitionId, state: assetEvidence.currentState }).from(assetEvidence).orderBy(asc(assetEvidence.id));
+
+    for (const statement of refilingStatements()) {
+      await db.execute(sql.raw(statement));
+    }
+
+    expect(await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier })
+      .from(findingDefinitions).orderBy(asc(findingDefinitions.identifier))).toEqual([
+      { namespace: 'github', identifier: 'github: js/sql-injection' },
+      { namespace: 'xtm-one', identifier: 'snyk: lodash' },
+    ]);
+    expect(await db.select({ id: findingDefinitions.id, updatedAt: findingDefinitions.updatedAt }).from(findingDefinitions).orderBy(asc(findingDefinitions.id))).toEqual(before);
+    expect(await db.select({ id: assetEvidence.id, definitionId: assetEvidence.definitionId, state: assetEvidence.currentState }).from(assetEvidence).orderBy(asc(assetEvidence.id))).toEqual(findingsBefore);
   });
 });

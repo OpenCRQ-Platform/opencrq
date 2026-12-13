@@ -419,6 +419,13 @@
       "when": 1797140740938,
       "tag": "0059_observation_with_a_status",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797144735577,
+      "tag": "0060_one_message_per_source",
+      "breakpoints": true
     }
   ],
   "version": "7",
