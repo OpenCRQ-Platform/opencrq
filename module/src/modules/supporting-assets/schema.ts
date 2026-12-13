@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
@@ -10,7 +10,7 @@ import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -553,6 +553,49 @@ export const supportingAssetCriticalityLifts = pgTable('supporting_asset_critica
 
 defineSecurityPolicies(supportingAssetCriticalityLifts, tenantIsolationPolicy);
 
+/**
+ * What a finding observes, once per tenant whatever number of assets carry it. A finding is filed
+ * under its definition as it is written, by the `asset_evidence_file_definition` trigger, through
+ * `finding_definition_of`: the one mapping from a finding row, which the sync's batch also calls to
+ * file its new definitions first, in order (`fileFindingDefinitions`).
+ */
+export const findingDefinitions = pgTable('finding_definitions', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull().$type<FindingDefinitionKind>(),
+  /** Whose vocabulary the identifier belongs to: `cve`, `tls-pqc`, `openaev` or `xtm-one`. */
+  namespace: text('namespace').notNull(),
+  /** The code, or when there is none the name trimmed, its runs of whitespace collapsed and lower-cased. */
+  identifier: text('identifier').notNull(),
+  code: text('code'),
+  /** The name of the finding that filed it, so the first spelling of a weakness seen. */
+  name: text('name').notNull(),
+  /** What an expectation tests, from the finding that filed it and never rewritten; null on any other kind. */
+  testsTechniques: text('tests_techniques').array(),
+  testsFunction: text('tests_function').$type<ExpectationFunction>(),
+  testsFamily: text('tests_family'),
+  /** A vulnerability's definition takes the id of its `cve` row: the purge of a CVE nothing carries takes its definition with it. */
+  cveId: uuid('cve_id').generatedAlwaysAs(sql`CASE WHEN kind = 'vulnerability' THEN id END`),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique('finding_definitions_identity_uq').on(table.tenantId, table.kind, table.namespace, table.identifier),
+  // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
+  unique('finding_definitions_id_tenant_id_uq').on(table.id, table.tenantId),
+  index('finding_definitions_cve_idx').on(table.cveId).where(sql`${table.cveId} IS NOT NULL`),
+  check('finding_definitions_kind_ck', sql`${table.kind} IN (${literals(FINDING_DEFINITION_KIND_VALUES)})`),
+  check('finding_definitions_tests_function_ck', sql`${table.testsFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
+  check('finding_definitions_tests_ck', sql`${table.kind} = 'expectation' OR (${table.testsTechniques} IS NULL AND ${table.testsFunction} IS NULL AND ${table.testsFamily} IS NULL)`),
+  foreignKey({
+    name: 'finding_definitions_cve_tenant_fk',
+    columns: [table.cveId, table.tenantId],
+    foreignColumns: [cve.id, cve.tenantId],
+  }).onDelete('cascade'),
+]);
+
+// No marking policy: a definition carries none, and is read beside the findings that carry theirs.
+defineSecurityPolicies(findingDefinitions, tenantIsolationPolicy);
+
 export const assetEvidence = pgTable('asset_evidence', {
   id: uuid('id').primaryKey(),
   supportingAssetId: uuid('supporting_asset_id').notNull(),
@@ -572,6 +615,8 @@ export const assetEvidence = pgTable('asset_evidence', {
    * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
    */
   misconfigurationDetail: text('misconfiguration_detail'),
+  /** Set by the `asset_evidence_file_definition` trigger from the columns above, whatever a writer passes. */
+  definitionId: uuid('definition_id').notNull().$defaultFn(() => sql`default`),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
   sourceScenarioId: text('source_scenario_id'),
@@ -665,6 +710,12 @@ export const assetEvidence = pgTable('asset_evidence', {
     columns: [table.cveId, table.tenantId],
     foreignColumns: [cve.id, cve.tenantId],
   }).onDelete('cascade'),
+  index('asset_evidence_definition_idx').on(table.definitionId),
+  foreignKey({
+    name: 'asset_evidence_definition_tenant_fk',
+    columns: [table.definitionId, table.tenantId],
+    foreignColumns: [findingDefinitions.id, findingDefinitions.tenantId],
+  }),
 ]);
 
 // A finding carries its own markings and follows its asset's (CTEM marking parity, G2 slice 3c).

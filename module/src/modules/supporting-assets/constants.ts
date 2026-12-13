@@ -282,6 +282,17 @@ export const MISCONFIGURATION_KIND_VALUES = [...MISCONFIGURATION_DEFECT_KIND_VAL
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 
 /**
+ * What a finding definition says is observed: a CVE, a defect a check or a scanner names, or
+ * something a test expects to hold (a `tls-pqc` check, a technique OpenAEV tests).
+ */
+export const FINDING_DEFINITION_KIND_VALUES = ['vulnerability', 'misconfiguration', 'expectation'] as const;
+export type FindingDefinitionKind = (typeof FINDING_DEFINITION_KIND_VALUES)[number];
+
+/** What an expectation tests a defence for, read from a technique finding's `expectationType`. */
+export const EXPECTATION_FUNCTION_VALUES = ['prevent', 'detect'] as const;
+export type ExpectationFunction = (typeof EXPECTATION_FUNCTION_VALUES)[number];
+
+/**
  * What a finding is: a flaw named by a CVE, the estate's answer to a technique run against it, or a
  * misconfiguration a check found. Only a vulnerability is scored.
  */

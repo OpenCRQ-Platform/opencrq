@@ -5,6 +5,8 @@ import { ASSET_EVIDENCE_KEY } from './schema';
 
 type FindingKeyColumn = typeof ASSET_EVIDENCE_KEY[number]['column'];
 
+const byBytes = (left: string, right: string): number => Buffer.compare(Buffer.from(left), Buffer.from(right));
+
 /**
  * The one order findings are locked in, by a sync's upsert (its batch sorted with
  * `compareFindingKeys`) and by the retirement pass (`findingLockOrder`): two writers locking
@@ -30,10 +32,20 @@ export const compareFindingKeys = (
     if (type !== 'text') {
       return left < right ? -1 : 1;
     }
-    return Buffer.compare(Buffer.from(String(left)), Buffer.from(String(right)));
+    return byBytes(String(left), String(right));
   }
   return 0;
 };
+
+/**
+ * The one order a batch files its new finding definitions in, ahead of its findings
+ * (`fileFindingDefinitions`): on their key, by its UTF-8 bytes, for the reason findings are locked
+ * in one order.
+ */
+export const compareFindingDefinitionKeys = (
+  a: { kind: string, namespace: string, identifier: string },
+  b: { kind: string, namespace: string, identifier: string },
+): number => byBytes(a.kind, b.kind) || byBytes(a.namespace, b.namespace) || byBytes(a.identifier, b.identifier);
 
 /** The `ORDER BY` of `compareFindingKeys`, for a statement locking findings. */
 export const findingLockOrder = (table: { [column in FindingKeyColumn]: PgColumn }): Array<SQL> =>
