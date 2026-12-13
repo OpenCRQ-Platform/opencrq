@@ -18,7 +18,8 @@ import { ProtectingControlDrawer } from '../../supporting-assets/components/prot
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { targetDrawerControlId } from '../finding-controls-utils';
 import { testLinkOf, testLinksOf } from '../misconfiguration-reading-utils';
-import { misconfigurationFlawKind, unrecognisedLinesText } from '../misconfiguration-vocabulary';
+import { isPostedWeakness, misconfigurationFlawKind, unrecognisedLinesText } from '../misconfiguration-vocabulary';
+import { observationStackSources } from '../observations-utils';
 import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
 import { DossierField } from './dossier-field';
 import { FindingActivityCard } from './finding-activity-card';
@@ -181,6 +182,8 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   // OpenAEV's own sentence, whole and untranslated; a pass reports none.
   const description = reason === null || failed === false ? null : (kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
   const testedAt = latestRun?.observedAt ?? finding.evaluatedAt;
+  const posted = isPostedWeakness(check);
+  const sources = observationStackSources(finding.observationSources);
 
   return (
     <div className="flex flex-col gap-5">
@@ -191,9 +194,9 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           kind={kind}
           detail={finding.misconfigurationDetail}
           linkToUnique
-          footer={<OpenTestLink href={testLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null))} />}
+          footer={posted ? undefined : <OpenTestLink href={testLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null))} />}
         >
-          <DossierField label={t`Tested on`}>{testedAt === null ? <EmptyValue /> : <span>{formatDate(testedAt)}</span>}</DossierField>
+          <DossierField label={posted ? t`Reported on` : t`Tested on`}>{testedAt === null ? <EmptyValue /> : <span>{formatDate(testedAt)}</span>}</DossierField>
           <DossierField label={t`Result`}>{runs === undefined ? null : <CheckResultChip failed={failed} />}</DossierField>
         </ConfigurationCheckCard>
         <FindingInstanceCard
@@ -203,8 +206,8 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           assetName={{ name: finding.assetName, derivedName: finding.assetDerivedName }}
           assetCategoryId={finding.assetCategoryId ?? UNCLASSIFIED_ASSET_CATEGORY}
           software={[]}
-          sources={finding.sources.flatMap((source) => (source.source ? [source.source] : []))}
-          reportedBy={finding.userName}
+          sources={sources}
+          reportedBy={finding.userName ?? (posted ? sources.join(', ') : null)}
           firstSeen={finding.history.at(0)?.stateChangedAt ?? finding.createdAt}
           lastSeen={finding.evaluatedAt}
           state={state}
@@ -216,7 +219,7 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
         />
       </div>
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
-        <CheckActivityCard className="h-full" runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} shown={5} />
+        {!posted && <CheckActivityCard className="h-full" runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} shown={5} />}
         <FindingActivityCard className="h-full" history={finding.history} kind={misconfigurationFlawKind(check)} />
       </div>
     </div>

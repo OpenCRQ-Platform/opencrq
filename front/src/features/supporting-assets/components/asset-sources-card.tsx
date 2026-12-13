@@ -6,7 +6,7 @@ import type { AssetCategory, AssetCriticality } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { OpenaevSourceAsset } from '../source-external-url';
 import { InfoTooltip, MetricInfo } from '../../../components/shared';
-import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
+import { getConnectorIconBySource, getConnectorNameBySource, PushedSourceMark, pushedSourceName } from '../../integrations';
 import { ProductMark } from '../../xtm/xtm-counterparts';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetExposureLabel } from '../../../utils';
@@ -44,8 +44,8 @@ const OutsideSourceRow: FunctionComponent<{ entry: OutsideSourceEntry, isLast: b
   return (
     <div className="flex items-center justify-between gap-4 py-3" style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}>
       <span className="flex min-w-0 items-center gap-2">
-        <span aria-hidden data-testid="asset-source-logo-slot" className="h-5 w-5 shrink-0" />
-        <span className="truncate font-medium">{entry.sourceType}</span>
+        <span data-testid="asset-outside-source-mark" className="flex shrink-0"><PushedSourceMark sourceType={entry.sourceType} size={20} /></span>
+        <span className="truncate font-medium">{pushedSourceName(entry)}</span>
         <InfoTooltip label={t`About this source`}>
           <span><Trans>An external connector, which sends findings on this asset.</Trans></span>
           <span>

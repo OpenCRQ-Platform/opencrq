@@ -7980,6 +7980,9 @@ msgstr "Dernière observation"
 msgid "Last read {lastRead}"
 msgstr "Dernière lecture {lastRead}"
 
+msgid "Last reported"
+msgstr "Dernier signalement"
+
 msgid "Last result"
 msgstr "Dernier résultat"
 
@@ -12198,6 +12201,12 @@ msgstr "Signalé par"
 
 msgid "Reported by {connector}"
 msgstr "Remonté par {connector}"
+
+msgid "Reported on"
+msgstr "Signalé le"
+
+msgid "Reported weakness"
+msgstr "Faiblesse signalée"
 
 msgid "Reported: {reported}"
 msgstr "Rapporté : {reported}"

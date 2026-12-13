@@ -4,7 +4,7 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CHECK_RUNS_LIMIT, CheckRunHistoryCard, FindingActivityCard, FindingHistoryCard, misconfigurationFlawKind } from '../../../../../../features/finding-detail';
+import { CHECK_RUNS_LIMIT, CheckRunHistoryCard, FindingActivityCard, FindingHistoryCard, isPostedWeakness, misconfigurationFlawKind } from '../../../../../../features/finding-detail';
 import { useTRPC } from '../../../../../../lib';
 
 type FindingDetail = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['getEvidenceDetail']>;
@@ -37,7 +37,7 @@ const FindingActivityTab = () => {
     return <FindingActivityCard history={finding.history} kind="technique" />;
   }
 
-  if (finding.misconfigurationCheck !== null) {
+  if (finding.misconfigurationCheck !== null && !isPostedWeakness(finding.misconfigurationCheck)) {
     return <CheckActivityTab evidenceId={evidenceId} check={finding.misconfigurationCheck} history={finding.history} />;
   }
 

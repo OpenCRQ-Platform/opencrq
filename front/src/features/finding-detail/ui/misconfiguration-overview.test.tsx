@@ -81,6 +81,8 @@ const FINDING = {
     openaevTenantId: 'oaev-tenant',
     reason: 'portal.example:443: key exchange negotiated X25519 only, X25519MLKEM768 not offered',
   }],
+  observationSources: ['openaev'],
+  userName: null,
 };
 
 const LAYER_TARGET = {
@@ -103,6 +105,29 @@ const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(
       'supportingAssets.listEvidenceRuns': FAILED_RUNS,
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       ...answers,
+    },
+  },
+);
+
+const POSTED_FINDING = {
+  ...FINDING,
+  misconfigurationCheck: 'outside-weakness',
+  misconfigurationKind: 'outside_weakness',
+  misconfigurationPort: null,
+  misconfigurationDetail: 'SMB-SIGNING-OFF',
+  sourceSimulationId: null,
+  sourceInjectId: null,
+  sources: [{ source: null, connectorId: null, sourceFindingId: 'acme-scanner:m-smb', externalReference: null, openaevTenantId: null, reason: null }],
+  observationSources: ['acme-scanner'],
+};
+
+const renderPosted = () => renderWithTrpc(
+  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" check="outside-weakness" kind="outside_weakness" />,
+  {
+    answers: {
+      'supportingAssets.getEvidenceDetail': POSTED_FINDING,
+      'supportingAssets.listEvidenceRuns': [{ ...run('r1', true, '2026-12-13T02:10:00Z'), source: 'acme-scanner' }],
+      'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
     },
   },
 );
@@ -151,6 +176,21 @@ describe('MisconfigurationOverview', () => {
 
     expect(await screen.findByText('Defect seen')).toBeTruthy();
     expect(screen.queryByText(/fix/i)).toBeNull();
+  });
+
+  it('should name the external connector that posted a weakness as its source, and claim no test in OpenAEV nor any check run', async () => {
+    renderPosted();
+
+    expect(await screen.findByText('SMB-SIGNING-OFF')).toBeTruthy();
+    expect(screen.getAllByText('Reported weakness').length).toBeGreaterThan(0);
+    expect(screen.getByText('Reported on')).toBeTruthy();
+    expect(screen.getByTitle('acme-scanner')).toBeTruthy();
+    expect(screen.getAllByText('acme-scanner').length).toBeGreaterThan(0);
+    expect(screen.queryByTitle('Set by user')).toBeNull();
+    expect(screen.queryByText('Automatic control')).toBeNull();
+    expect(screen.queryByText(/OpenAEV/)).toBeNull();
+    expect(screen.queryByText('Tested on')).toBeNull();
+    expect(screen.queryByText(/^First test/)).toBeNull();
   });
 });
 

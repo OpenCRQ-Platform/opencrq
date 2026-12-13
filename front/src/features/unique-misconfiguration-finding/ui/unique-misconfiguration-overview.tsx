@@ -14,7 +14,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useReaderTimeZone } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatDollar } from '../../../utils';
-import { checkFindingType } from '../../finding-detail/misconfiguration-vocabulary';
+import { checkFindingType, isPostedWeakness } from '../../finding-detail/misconfiguration-vocabulary';
 import { ConfigurationCheckCard, DossierCardFooter, DossierCardGrid, dossierLinkClassName } from '../../finding-detail/ui/configuration-check-cards';
 import { DossierCard } from '../../finding-detail/ui/dossier-card';
 import { DossierField } from '../../finding-detail/ui/dossier-field';
@@ -151,6 +151,7 @@ interface UniqueMisconfigurationOverviewProps {
 export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigurationOverviewProps> = ({ tenantId, organizationId, finding }) => {
   const trpc = useTRPC();
   const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check: finding.check, kind: finding.kind }));
+  const posted = isPostedWeakness(finding.check);
 
   return (
     <div className="flex flex-col gap-5">
@@ -158,11 +159,11 @@ export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigur
       <div className="grid items-stretch gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         <ConfigurationCheckCard check={finding.check} kind={finding.kind} detail={finding.detail} linkToUnique={false}>
           <DossierField label={t`First seen`}>{finding.firstSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.firstSeenAt)}</span>}</DossierField>
-          <DossierField label={t`Last check`}>{finding.lastSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.lastSeenAt)}</span>}</DossierField>
+          <DossierField label={posted ? t`Last reported` : t`Last check`}>{finding.lastSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.lastSeenAt)}</span>}</DossierField>
         </ConfigurationCheckCard>
         <CountsAgainstCard tenantId={tenantId} targets={targets} />
       </div>
-      <MonthlyTestsCard finding={finding} organizationId={organizationId} />
+      {!posted && <MonthlyTestsCard finding={finding} organizationId={organizationId} />}
     </div>
   );
 };

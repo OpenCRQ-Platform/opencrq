@@ -11,7 +11,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UnappliedFilter } from '../pushed-source-utils';
-import { CardField, ConfirmDialog, SectionCard, TooltipHintProvider } from '../../../components/shared';
+import { CardField, ConfirmDialog, CutText, SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -94,14 +94,14 @@ const unappliedColumns = (): Array<ColumnDefWithOptionsHeader<UnappliedRow, unkn
     accessorKey: 'sourceAssetId',
     header: t`Source asset ID`,
     size: 200,
-    cell: ({ row }): ReactElement => <span className="truncate font-mono" title={row.original.sourceAssetId ?? undefined}>{row.original.sourceAssetId ?? EMPTY_VALUE}</span>,
+    cell: ({ row }): ReactElement => <CutText value={row.original.sourceAssetId ?? EMPTY_VALUE} className="font-mono" />,
   },
   {
     id: 'hints',
     accessorKey: 'hints',
     header: t`Hints sent`,
     size: 300,
-    cell: ({ row }): ReactElement => <span className="truncate font-mono" title={row.original.hints ?? undefined}>{row.original.hints ?? EMPTY_VALUE}</span>,
+    cell: ({ row }): ReactElement => <CutText value={row.original.hints ?? EMPTY_VALUE} className="font-mono" />,
   },
 ];
 

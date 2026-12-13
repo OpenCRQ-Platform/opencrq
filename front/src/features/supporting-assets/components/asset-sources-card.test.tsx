@@ -61,6 +61,16 @@ describe('AssetSourcesCard', () => {
     expect(screen.getAllByText('dmz-web-01').length).toBeGreaterThan(0);
   });
 
+  it('gives an external connector a row of its own with the generic connector mark, apart from the OpenAEV row', () => {
+    render(<AssetSourcesCard sources={[entry({ source: 'openaev', connectorId: 'c-1', sourceAssetId: 'oaev-1' })]} outsideSources={[{ sourceType: 'acme-scanner', sourceAssetId: 'scan-host-17', pairedAt: '2026-12-13T02:10:00Z' }]} />);
+    const outsideRow = screen.getByText('acme-scanner').closest('.justify-between');
+    const openaevRow = screen.getByText('OpenAEV').closest('.justify-between');
+    expect(outsideRow).not.toBe(openaevRow);
+    expect(outsideRow?.querySelector('[data-testid="asset-outside-source-mark"]')).toBeTruthy();
+    expect(outsideRow?.querySelector('img')).toBeNull();
+    expect(outsideRow?.textContent).not.toContain('OpenAEV');
+  });
+
   it('lists an external connector on an asset created by hand, instead of saying nothing reports it', () => {
     render(<AssetSourcesCard sources={[]} outsideSources={[{ sourceType: 'acme_scanner', sourceAssetId: 'dmz-web-01', pairedAt: '2026-12-13T02:10:00Z' }]} />);
     expect(screen.getByText('acme_scanner')).toBeTruthy();
