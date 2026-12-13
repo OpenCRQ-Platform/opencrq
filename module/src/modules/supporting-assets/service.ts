@@ -33,6 +33,7 @@ import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
 import type { ObservationAnswer, ObservationMessage, ValidObservationMessage } from './observation-message';
 import type { FindingColumns } from './observation-finding';
+import type { ObservationEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -56,6 +57,7 @@ import { findingIsExpectation, observationResult, observationStatus } from './ob
 import { isClosingStatus, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { loggedVerdicts, supersedes } from './verdict-history';
+import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
 import { manualEntryMessages } from './manual-entry';
 import { isPlatformSeedRunning } from './seed-replay';
@@ -179,6 +181,8 @@ type BulkEvidenceRow = FindingColumns & {
   origin: EvidenceSourceOrigin,
   reason: string | null,
   message: ValidObservationMessage,
+  /** What the message's `effects` writes on its observation; absent when it sends none, which leaves the held ones. */
+  effects?: ReadonlyArray<ObservationEffectRow>,
 };
 
 type UpsertedEvidenceRow = {
@@ -462,7 +466,7 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsExpectation(e);
-    return [{ software: message.software, row: {
+    return [{ software: message.software, effects: e.effects, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -516,6 +520,18 @@ const upsertEvidenceBatch = async (
   });
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE));
+  }
+  const effectReports = sourceReports.flatMap(({ row, effects }) => {
+    const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+    return effects === undefined || (standing && !supersedes(row, standing)) ? [] : [{
+      assetEvidenceId: row.assetEvidenceId,
+      connectorId: row.connectorId,
+      sourceFindingId: row.sourceFindingId,
+      effects,
+    }];
+  });
+  for (let i = 0; i < effectReports.length; i += BATCH_CHUNK_SIZE) {
+    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, effectReports.slice(i, i + BATCH_CHUNK_SIZE));
   }
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
@@ -1342,6 +1358,23 @@ const rowOfMessage = (
 });
 
 /**
+ * The rows each message's `effects` writes and the ids it names that the catalogue does not hold, by
+ * message id; a message without `effects` is absent.
+ */
+const resolveObservationEffects = async ({ repo }: ObservationWriteContext, messages: ReadonlyArray<ValidObservationMessage>) => {
+  const withEffects = messages.filter((message) => message.effects !== undefined);
+  if (withEffects.length === 0) {
+    return new Map<string, ReturnType<typeof observationEffectsOf>>();
+  }
+  const ids = withEffects.map(effectIdsOf);
+  const catalogue = {
+    capabilityIdByExternalId: await repo.findCapabilityIdsByExternalIds([...new Set(ids.flatMap((id) => id.controls))]),
+    knownTechniques: new Set((await repo.findTechniqueIdsByExternalIds([...new Set(ids.flatMap((id) => id.techniques))])).keys()),
+  };
+  return new Map(withEffects.map((message) => [message.id, observationEffectsOf(message, catalogue)]));
+};
+
+/**
  * Applies one sender's messages and answers each. A message the schema or its rules refuse writes
  * nothing. A re-report (`open`, or `fixed` with its date) is filed through `upsertEvidenceBatch`, an
  * older one too since it still dates the source's last report; a closing moves only the observation
@@ -1382,6 +1415,7 @@ const applyObservationBatch = async (
   });
 
   const resolved = await resolve(standing.map(({ index, message }) => ({ index, message })));
+  const effectsById = await resolveObservationEffects(ctx, standing.map(({ message }) => message));
   const heldById = Map.groupBy(
     await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => message.id)),
     (held) => held.sourceFindingId ?? '',
@@ -1413,7 +1447,10 @@ const applyObservationBatch = async (
       continue;
     }
     const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
-    answer(index, message, target.supportingAssetId, older ? { outcome: 'ignored', reason: 'older' } : { outcome: 'accepted' });
+    const ignoredEffects = effectsById.get(message.id)?.ignored;
+    answer(index, message, target.supportingAssetId, older
+      ? { outcome: 'ignored', reason: 'older' }
+      : { outcome: 'accepted', ...(ignoredEffects !== undefined && hasIgnoredEffects(ignoredEffects) ? { ignoredEffects } : {}) });
     if (message.status === 'open' || message.status === 'fixed') {
       reReports.push({ entry, target });
     } else if (bound !== undefined && older) {
@@ -1424,10 +1461,11 @@ const applyObservationBatch = async (
   }
 
   if (sender.kind === 'manual') {
-    await repo.upsertAssetEvidenceSourceBatch(reReports.flatMap(({ entry, target }) => (target.assetEvidenceId === undefined ? [] : [{
+    const manualReports = reReports.flatMap(({ entry, target }) => (target.assetEvidenceId === undefined ? [] : [{ entry, assetEvidenceId: target.assetEvidenceId }]));
+    await repo.upsertAssetEvidenceSourceBatch(manualReports.map(({ entry, assetEvidenceId }) => ({
       id: uuidv7(),
       tenantId,
-      assetEvidenceId: target.assetEvidenceId,
+      assetEvidenceId,
       connectorId: null,
       sourceFindingId: entry.message.id,
       origin: 'manual' as const,
@@ -1441,14 +1479,22 @@ const applyObservationBatch = async (
       locationProtocol: entry.message.location?.protocol ?? null,
       locationPath: entry.message.location?.path ?? null,
       locationUrl: entry.message.location?.url ?? null,
-    }])));
+    })));
+    await repo.writeEvidenceSourceEffects(tenantId, manualReports.flatMap(({ entry, assetEvidenceId }) => {
+      const effects = effectsById.get(entry.message.id)?.rows;
+      return effects === undefined ? [] : [{ assetEvidenceId, connectorId: null, sourceFindingId: entry.message.id, effects }];
+    }));
   } else {
     if (reReports.length > 0) {
-      const rows = reReports.map(({ entry, target }) => ({ index: entry.index, row: rowOfMessage(sender, entry, target, options) }));
+      const rows = reReports.map(({ entry, target }) => ({
+        index: entry.index,
+        row: { ...rowOfMessage(sender, entry, target, options), effects: effectsById.get(entry.message.id)?.rows },
+      }));
       const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);
       for (const { index, row } of rows) {
-        if (testsDiffer.has(row.id) && answers.get(index)?.answer.outcome === 'accepted') {
-          answer(index, row.message, row.supportingAssetId, { outcome: 'accepted', note: 'tests_differ' });
+        const given = answers.get(index)?.answer;
+        if (testsDiffer.has(row.id) && given?.outcome === 'accepted') {
+          answer(index, row.message, row.supportingAssetId, { ...given, note: 'tests_differ' });
         }
       }
     }

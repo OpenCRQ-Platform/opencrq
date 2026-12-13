@@ -267,4 +267,88 @@ describe('Definition mapping', () => {
       expect({ finding, ...ofMapping(finding.definitionId) }).toEqual({ finding, ...today(finding) });
     }
   });
+
+  describe('a source\'s effects', () => {
+    const smb = 'SMB signing not required';
+    const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 0, minutes));
+    const weakness = (id: string, assetId: string, minutes: number, extra: Partial<ObservationMessage> = {}): ObservationMessage =>
+      ({ ...weaknessMessage({ id, assetId, observedAt: at(minutes), name: smb }), ...extra });
+    const effects = (controls: NonNullable<ObservationMessage['effects']>['controls']): Partial<ObservationMessage> => ({ effects: { controls } });
+    const smbAddress = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: smb };
+    const apply = (messages: ReadonlyArray<ObservationMessage>) => services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, messages);
+    const sourceValues = async (definitionId: string) => (await db
+      .select({ control: controlCapabilities.externalId, technique: findingDefinitionMappings.techniqueExternalId, source: findingDefinitionMappings.source })
+      .from(findingDefinitionMappings)
+      .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappings.capabilityId))
+      .where(and(eq(findingDefinitionMappings.definitionId, definitionId), eq(findingDefinitionMappings.origin, 'source'))))
+      .map((row) => `${row.source}:${row.control}:${row.technique ?? ''}`).sort();
+
+    it('should write what an accepted message touches on its definition, the source as origin, and answer the ids it does not know', async () => {
+      const assetId = await asset();
+
+      const [applied] = await apply([weakness('obs-1', assetId, 1, effects([
+        { id: 'OSH', techniques: [{ id: 'T1021.002', function: 'prevent' }, { id: 'T9999', function: 'prevent' }] },
+        { id: 'NOT-A-CONTROL' },
+      ]))]);
+
+      expect(applied.answer).toEqual({ outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: ['T9999'] } });
+      const definitionId = await definitionOf('smb signing not required');
+      expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:', 'openaev:OSH:T1021.002']);
+      const mapping = await scoped().getFindingMapping(smbAddress);
+      expect(mapping.controls.map((control) => [control.externalId, control.origins])).toEqual([
+        ['OSH', [{ kind: 'source', ruleId: null, ruleName: null, source: 'openaev' }]],
+      ]);
+      expect(mapping.changes.map((change) => [change.change, change.cause, change.origin, change.source])).toEqual([
+        ['added', 'source_asserted', 'source', 'openaev'],
+        ['added', 'source_asserted', 'source', 'openaev'],
+      ]);
+    });
+
+    it('should keep a value while one open observation of its source carries it, and let it fall when none does', async () => {
+      const [first, second] = [await asset(), await asset()];
+      const osh = effects([{ id: 'OSH' }]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 1, osh), weakness('obs-b', second, 1, osh)]);
+      const definitionId = await definitionOf('smb signing not required');
+
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 2)]);
+      expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 3, effects([{ id: 'NDR' }]))]);
+      expect(await sourceValues(definitionId)).toEqual(['openaev:NDR:', 'openaev:OSH:']);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 4, { status: 'withdrawn' })]);
+      expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-b', second, 4, effects([]))]);
+
+      expect(await sourceValues(definitionId)).toEqual([]);
+      expect((await changesOf(definitionId)).map(({ change, cause }) => `${change}:${cause}`)).toEqual([
+        'added:source_asserted', 'added:source_asserted', 'fell:source_closed', 'fell:source_changed',
+      ]);
+    });
+
+    it('should keep a value a person removed out when its source asserts it again, until a restore', async () => {
+      const assetId = await asset();
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 1, effects([{ id: 'OSH' }]))]);
+      const definitionId = await definitionOf('smb signing not required');
+      const value = { definitionId, capabilityId: await capabilityIdOf('OSH'), techniqueExternalId: null };
+
+      await scoped().removeMappingValue(value);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 2, { status: 'fixed' })]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 3, effects([{ id: 'OSH' }]))]);
+      expect((await scoped().getFindingMapping(smbAddress)).controls.map((control) => [control.externalId, control.removed])).toEqual([['OSH', true]]);
+
+      await scoped().restoreMappingValue(value);
+      expect((await scoped().getFindingMapping(smbAddress)).controls.map((control) => [control.externalId, control.removed])).toEqual([['OSH', false]]);
+    });
+
+    it('should show a rule\'s reach over a source\'s on the control both measure', async () => {
+      const assetId = await asset();
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+        { ...misconfigurationMessage(assetId, 'tls-pqc', 'no_tls13'), effects: { controls: [{ id: 'DIT-PQC', measures: { reach: 0.5 } }] } },
+      ]);
+
+      const [control] = (await scoped().getFindingMapping({ type: 'misconfiguration', check: 'tls-pqc', kind: 'no_tls13', detail: null })).controls;
+
+      expect(control.reach).toBe(0.8);
+      expect(control.origins.map((origin) => origin.kind).sort()).toEqual(['rule', 'rule', 'source']);
+    });
+  });
 });

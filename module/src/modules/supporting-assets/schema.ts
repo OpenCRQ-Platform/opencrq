@@ -1,11 +1,14 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
+import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
 import { mitreTechniques } from '../mitre-attack/schema';
+import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
+import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
@@ -839,6 +842,37 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
+
+/**
+ * What an observation's last message says a bad outcome touches, one row per control or layer and
+ * per technique opened through one. Read by `apply_mapping_rules` while the observation is open.
+ */
+export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  techniqueExternalId: text('technique_external_id'),
+  function: text('function').$type<CatalogueEdgeFunction>(),
+  /** On the control or layer row of an expectation only: a pass speaks for `reach` of its asset. */
+  measures: boolean('measures').notNull().default(false),
+  reach: doublePrecision('reach'),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_effects_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('asset_evidence_source_effects_value_uq')
+    .on(table.assetEvidenceSourceId, table.capabilityId, table.techniqueExternalId, table.function)
+    .nullsNotDistinct(),
+  index('asset_evidence_source_effects_capability_idx').on(table.capabilityId),
+  check('asset_evidence_source_effects_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
+  check('asset_evidence_source_effects_technique_ck', sql`(${table.techniqueExternalId} IS NULL) = (${table.function} IS NULL)`),
+  check('asset_evidence_source_effects_reach_ck', sql`CASE WHEN ${table.measures} THEN ${table.techniqueExternalId} IS NULL AND coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceEffects, tenantIsolationPolicy);
 
 /**
  * Who may send observations, and whether it sends its closings itself: a

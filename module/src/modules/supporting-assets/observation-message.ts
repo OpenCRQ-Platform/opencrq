@@ -140,8 +140,18 @@ export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_close
 /** An accepted message whose `tests` differ from those its definition holds: the definition keeps its own. */
 type ObservationAcceptedNote = 'tests_differ';
 
+/**
+ * The ids of a message's `effects` written nowhere: a control or layer the catalogue does not hold,
+ * with the techniques under it, a technique ATT&CK does not hold, and a technique with no control,
+ * which a mapping has no place for.
+ */
+export interface IgnoredEffects {
+  controls: Array<string>,
+  techniques: Array<string>,
+}
+
 export type ObservationAnswer =
-  | { outcome: 'accepted', note?: ObservationAcceptedNote }
+  | { outcome: 'accepted', note?: ObservationAcceptedNote, ignoredEffects?: IgnoredEffects }
   | { outcome: 'ignored', reason: ObservationIgnoredReason }
   | { outcome: 'refused', reason: ObservationRefusal }
   | { outcome: 'asset_unknown' };
@@ -198,14 +208,18 @@ export const parseObservationMessage = (input: unknown): { message: ValidObserva
 
 /**
  * Adds to `tally` the messages that were not accepted as sent, by outcome and reason
- * (`refused:subject_missing`, `accepted:tests_differ`), so a sender can report them once per run
- * without naming what they carried.
+ * (`refused:subject_missing`, `accepted:tests_differ`, `accepted:effects_ignored`), so a sender can
+ * report them once per run without naming what they carried.
  */
 export const tallyUnapplied = (tally: Map<string, number>, answers: ReadonlyArray<{ answer: ObservationAnswer }>): Map<string, number> => {
   for (const { answer } of answers) {
-    const key = answer.outcome === 'accepted' ? answer.note && `accepted:${answer.note}` : ('reason' in answer ? `${answer.outcome}:${answer.reason}` : answer.outcome);
-    if (key) {
-      tally.set(key, (tally.get(key) ?? 0) + 1);
+    const keys = answer.outcome === 'accepted'
+      ? [answer.note && `accepted:${answer.note}`, answer.ignoredEffects && 'accepted:effects_ignored']
+      : ['reason' in answer ? `${answer.outcome}:${answer.reason}` : answer.outcome];
+    for (const key of keys) {
+      if (key) {
+        tally.set(key, (tally.get(key) ?? 0) + 1);
+      }
     }
   }
   return tally;
