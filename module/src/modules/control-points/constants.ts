@@ -11,8 +11,21 @@ import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/s
 export const MEASUREMENT_RULE_TYPES = ['misconfiguration', 'mapping'] as const;
 export type MeasurementRuleType = (typeof MEASUREMENT_RULE_TYPES)[number];
 
-/** An exact identifier, or a glob where `*` stands for any run of characters and `?` for one. */
-export const MAPPING_RULE_CODE_PATTERN_MAX_LENGTH = 200;
+/**
+ * How a rule's code or name condition reads: `exact` ignores case and whitespace, `regex` is a POSIX
+ * expression PostgreSQL evaluates case-insensitively, unanchored.
+ */
+export const MAPPING_RULE_TEXT_MATCHES = ['exact', 'regex'] as const;
+export type MappingRuleTextMatch = (typeof MAPPING_RULE_TEXT_MATCHES)[number];
+export const MAPPING_RULE_TEXT_MAX_LENGTH = 200;
+export const MAPPING_RULE_SOURCE_MAX_LENGTH = 200;
+
+/**
+ * `add` asserts its values beside the ones the definitions' sources assert; `replace` also silences
+ * every value a source asserts on the definitions it targets, for as long as it does.
+ */
+export const MAPPING_RULE_MODES = ['add', 'replace'] as const;
+export type MappingRuleMode = (typeof MAPPING_RULE_MODES)[number];
 
 export const MEASUREMENT_RULE_NAME_MAX_LENGTH = 200;
 export const MEASUREMENT_RULE_PREVIEW_LIMIT = 50;
@@ -44,6 +57,7 @@ export const MAPPING_CHANGE_CAUSE_VALUES = [
   'source_asserted',
   'source_closed',
   'source_changed',
+  'rule_replaces_sources',
 ] as const;
 export type MappingChangeCause = (typeof MAPPING_CHANGE_CAUSE_VALUES)[number];
 
@@ -113,8 +127,10 @@ export const DEFAULT_FAMILY_RULES: ReadonlyArray<{ readonly family: string, read
   Object.entries(SECURITY_PLATFORM_FAMILY_CONTROLS).flatMap(([family, controls]) =>
     controls.map((capabilityExternalId) => ({ family, capabilityExternalId })));
 
-/** Every `tls-pqc` check measures the post-quantum key exchange: one rule per check, by its code. */
+/** Every expectation the `tls-pqc` tool reports measures the post-quantum key exchange. */
 export const DEFAULT_MEASURES_RULE = {
+  name: 'tls-pqc: every check measures the post-quantum key exchange',
+  subSource: 'tls-pqc',
   capabilityExternalId: 'DIT-PQC',
   reach: TLS_PQC_REACH,
 } as const;

@@ -816,6 +816,9 @@ msgstr "{declared}% of an asset"
 msgid "{declaredAt} by {declaredBy}"
 msgstr "{declaredAt} by {declaredBy}"
 
+msgid "{definitions, plural, one {They are filed under # definition.} other {They are filed under # definitions.}}"
+msgstr "{definitions, plural, one {They are filed under # definition.} other {They are filed under # definitions.}}"
+
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 
@@ -2231,8 +2234,8 @@ msgstr "A row groups every applicable finding of one CVE, or of one technique in
 msgid "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
 msgstr "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
 
-msgid "A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings."
-msgstr "A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings."
+msgid "A rule maps the finding definitions its conditions target to its controls and layers, adding to what their sources say or replacing it."
+msgstr "A rule maps the finding definitions its conditions target to its controls and layers, adding to what their sources say or replacing it."
 
 msgid "A rule needs at least one condition"
 msgstr "A rule needs at least one condition"
@@ -2546,6 +2549,9 @@ msgstr "Add a budget line"
 msgid "Add a control"
 msgstr "Add a control"
 
+msgid "Add a control or layer"
+msgstr "Add a control or layer"
+
 msgid "Add a line"
 msgstr "Add a line"
 
@@ -2621,6 +2627,9 @@ msgstr "Adding…"
 
 msgid "Adds every country of the region to the selection."
 msgstr "Adds every country of the region to the selection."
+
+msgid "Adds to what the sources say"
+msgstr "Adds to what the sources say"
 
 msgid "adjacent network"
 msgstr "adjacent network"
@@ -2913,6 +2922,9 @@ msgstr "An error occurred while reading this threat's CVEs. Please try again."
 msgid "An expectation without its result"
 msgstr "An expectation without its result"
 
+msgid "An expression cannot refer back to an earlier group, which would slow every sync."
+msgstr "An expression cannot refer back to an earlier group, which would slow every sync."
+
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 
@@ -3080,6 +3092,9 @@ msgstr "Any subcategory"
 
 msgid "Any tag"
 msgstr "Any tag"
+
+msgid "Any type"
+msgstr "Any type"
 
 msgid "Anything that does not fit another category yet"
 msgstr "Anything that does not fit another category yet"
@@ -4336,9 +4351,6 @@ msgstr "Code"
 msgid "Code asset that fits no other subcategory"
 msgstr "Code asset that fits no other subcategory"
 
-msgid "Code or name"
-msgstr "Code or name"
-
 msgid "Code repository"
 msgstr "Code repository"
 
@@ -4347,6 +4359,9 @@ msgstr "Code repository, pipeline or package your teams build and ship"
 
 msgid "Code run on demand by a function platform"
 msgstr "Code run on demand by a function platform"
+
+msgid "Code value"
+msgstr "Code value"
 
 msgid "Collapse all"
 msgstr "Collapse all"
@@ -4765,6 +4780,9 @@ msgstr "Counted at {declared}%, the coverage of {parentControl}"
 
 msgid "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
 msgstr "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
+
+msgid "Counting took too long: open the rule to preview what it matches"
+msgstr "Counting took too long: open the rule to preview what it matches"
 
 msgid "Countries"
 msgstr "Countries"
@@ -6271,9 +6289,6 @@ msgstr "Exact count: {exact}."
 msgid "Exact number"
 msgstr "Exact number"
 
-msgid "Exact, or with * for any run of characters and ? for one. Empty, every definition of the kind."
-msgstr "Exact, or with * for any run of characters and ? for one. Empty, every definition of the kind."
-
 msgid "Example"
 msgstr "Example"
 
@@ -6746,6 +6761,9 @@ msgstr "Findings & Assets"
 
 msgid "Findings activity heatmap"
 msgstr "Findings activity heatmap"
+
+msgid "Findings are being written for this tenant. Try again in a moment."
+msgstr "Findings are being written for this tenant. Try again in a moment."
 
 msgid "Findings backlog, triage and exposed estate"
 msgstr "Findings backlog, triage and exposed estate"
@@ -7715,6 +7733,9 @@ msgstr "is at most"
 msgid "is empty"
 msgstr "is empty"
 
+msgid "Is exactly"
+msgstr "Is exactly"
+
 msgid "is less than"
 msgstr "is less than"
 
@@ -8570,6 +8591,9 @@ msgstr "matches"
 msgid "Matches"
 msgstr "Matches"
 
+msgid "Matches the expression"
+msgstr "Matches the expression"
+
 msgid "Matching assets"
 msgstr "Matching assets"
 
@@ -8827,6 +8851,9 @@ msgstr "Mobile phone running iOS or Android"
 msgid "Modality"
 msgstr "Modality"
 
+msgid "Mode"
+msgstr "Mode"
+
 msgid "Model"
 msgstr "Model"
 
@@ -8971,6 +8998,9 @@ msgstr "Name or email"
 
 msgid "Name or hostname"
 msgstr "Name or hostname"
+
+msgid "Name value"
+msgstr "Name value"
 
 msgid "Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure."
 msgstr "Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure."
@@ -10084,6 +10114,9 @@ msgstr "Not contested by your controls"
 
 msgid "Not contested by your controls ({estateCount})"
 msgstr "Not contested by your controls ({estateCount})"
+
+msgid "Not counted"
+msgstr "Not counted"
 
 msgctxt "engine efficacy"
 msgid "Not covered"
@@ -12120,6 +12153,9 @@ msgstr "Remove from the bar"
 msgid "Remove from this mapping"
 msgstr "Remove from this mapping"
 
+msgid "Remove the control"
+msgstr "Remove the control"
+
 msgid "Remove the country filter"
 msgstr "Remove the country filter"
 
@@ -12174,6 +12210,12 @@ msgstr "Reopen the assessment?"
 
 msgid "Repeatable"
 msgstr "Repeatable"
+
+msgid "Replaced by a rule"
+msgstr "Replaced by a rule"
+
+msgid "Replaces what the sources say"
+msgstr "Replaces what the sources say"
 
 msgid "Report"
 msgstr "Report"
@@ -13440,6 +13482,9 @@ msgstr "Set aside or resolved"
 
 msgid "Set aside, resolved or passed"
 msgstr "Set aside, resolved or passed"
+
+msgid "Set at least one condition"
+msgstr "Set at least one condition"
 
 #. js-lingui-explicit-id
 msgid "Set by {cardLabels} in the risk scope's financial questionnaire."
@@ -15142,8 +15187,8 @@ msgstr "The RTO is longer than the MTPD."
 msgid "The rule “{pendingRuleName}” wrote this dependency. Once you delete it, the rule never links these two assets again."
 msgstr "The rule “{pendingRuleName}” wrote this dependency. Once you delete it, the rule never links these two assets again."
 
-msgid "The rule maps every finding definition that meets all of them, whatever source reported its findings."
-msgstr "The rule maps every finding definition that meets all of them, whatever source reported its findings."
+msgid "The rule maps every finding definition that meets all of them. Exact ignores case and spaces, an expression ignores case."
+msgstr "The rule maps every finding definition that meets all of them. Exact ignores case and spaces, an expression ignores case."
 
 msgid "The run it answers"
 msgstr "The run it answers"
@@ -15258,6 +15303,9 @@ msgstr "The signals heard"
 
 msgid "The simulation only prices a CVE that opens an initial access in this scenario's risk scope (an internet-facing service, a workstation, a user account) with a threat signal (CISA-listed, EPSS above the base, cited by an actor), or that an admitted actor cites. This one does neither."
 msgstr "The simulation only prices a CVE that opens an initial access in this scenario's risk scope (an internet-facing service, a workstation, a user account) with a threat signal (CISA-listed, EPSS above the base, cited by an actor), or that an admitted actor cites. This one does neither."
+
+msgid "The source type of one of its observations. Empty, any source."
+msgstr "The source type of one of its observations. Empty, any source."
 
 msgid "The stream this connector is bound to is not among those the deployment's token can see, so nothing will arrive until another one is chosen."
 msgstr "The stream this connector is bound to is not among those the deployment's token can see, so nothing will arrive until another one is chosen."
@@ -15498,6 +15546,9 @@ msgstr "This buys nothing until the control also has a coverage."
 
 msgid "This concerns you"
 msgstr "This concerns you"
+
+msgid "This condition takes too long to evaluate. Narrow it and try again."
+msgstr "This condition takes too long to evaluate. Narrow it and try again."
 
 msgid "This connector has been deleted or is no longer accessible."
 msgstr "This connector has been deleted or is no longer accessible."

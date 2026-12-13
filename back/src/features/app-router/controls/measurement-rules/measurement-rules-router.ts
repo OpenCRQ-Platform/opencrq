@@ -4,11 +4,17 @@ import {
   EXPECTATION_FUNCTION_VALUES,
   EXPECTATION_TYPE_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
+  FINDING_SOURCE_TYPE_PATTERN,
   FindingDefinitionNotFoundError,
   MAPPING_CHANGE_CAUSE_VALUES,
   MAPPING_CHANGE_VALUES,
   MAPPING_ORIGIN_VALUES,
-  MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
+  MAPPING_RULE_MODES,
+  MAPPING_RULE_SOURCE_MAX_LENGTH,
+  MAPPING_RULE_TEXT_MATCHES,
+  MAPPING_RULE_TEXT_MAX_LENGTH,
+  MappingRulesBusyError,
+  MappingRuleTooSlowError,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TECHNIQUE_LIMIT,
@@ -23,25 +29,30 @@ import {
 import { z } from 'zod';
 import type { TenantProcedure, TenantSecurityProcedure } from '../../app-router-router';
 import { router } from '../../../../trpc';
-import { withBadRequestOn, withNotFoundOn } from '../../structured-error-conflict';
+import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../../structured-error-conflict';
 
 const MISCONFIGURATION_INPUT = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
 });
 
-const CONDITION_SCHEMA = z.object({
-  kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  /** An exact identifier, or a glob: `*` any run of characters, `?` one. */
-  codePattern: z.string().trim().max(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH).nullable(),
-  testsFamily: z.string().trim().min(1).max(64).nullable(),
-  testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+/** Exact ignores case and runs of spaces, a regular expression ignores case. */
+const TEXT_CONDITION_SCHEMA = z.object({
+  match: z.enum(MAPPING_RULE_TEXT_MATCHES),
+  value: z.string().trim().max(MAPPING_RULE_TEXT_MAX_LENGTH),
 });
 
-const RULE_CONDITION_INPUT = z.object({
-  condition: CONDITION_SCHEMA,
-  measures: z.boolean(),
-  reach: z.number().min(0).max(1).nullable(),
+/** Every condition set is a condition the rule holds; a blank value holds none. */
+const CONDITION_SCHEMA = z.object({
+  /** The source type every observation of the definition is read against, closed or not. */
+  source: z.string().regex(FINDING_SOURCE_TYPE_PATTERN).nullable(),
+  subSource: z.string().trim().max(MAPPING_RULE_SOURCE_MAX_LENGTH).nullable(),
+  kind: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable(),
+  /** Read on the definition's identifier. */
+  code: TEXT_CONDITION_SCHEMA.nullable(),
+  name: TEXT_CONDITION_SCHEMA.nullable(),
+  testsFamily: z.string().trim().min(1).max(64).nullable(),
+  testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
 });
 
 const TECHNIQUE_SCHEMA = z.object({
@@ -49,8 +60,11 @@ const TECHNIQUE_SCHEMA = z.object({
   function: z.enum(CATALOGUE_EDGE_FUNCTIONS),
 });
 
-const RULE_TECHNIQUES_INPUT = z.object({
-  /** Among the catalogue edges of the rule's control or layer; left out, an edited rule keeps its own. */
+const CONTROL_INPUT = z.object({
+  capabilityId: z.uuid(),
+  measures: z.boolean(),
+  reach: z.number().min(0).max(1).nullable(),
+  /** Among the catalogue edges of the control or layer; left out, a control the rule already names keeps its own. */
   techniques: z.array(TECHNIQUE_SCHEMA).max(MEASUREMENT_RULE_TECHNIQUE_LIMIT).optional(),
 });
 
@@ -58,33 +72,49 @@ const NAMED_TECHNIQUE_SCHEMA = TECHNIQUE_SCHEMA.extend({ mitreTechniqueId: z.uui
 
 const RULE_INPUT = z.object({
   name: z.string().trim().min(1).max(MEASUREMENT_RULE_NAME_MAX_LENGTH),
-  capabilityId: z.uuid(),
   enabled: z.boolean(),
+  condition: CONDITION_SCHEMA,
+  /** Replace drops what a source says of the definitions the rule targets, while the rule is enabled. */
+  mode: z.enum(MAPPING_RULE_MODES),
+  controls: z.array(CONTROL_INPUT).min(1).max(MEASUREMENT_RULE_PREVIEW_LIMIT),
 });
 
 const PREVIEW_LIMIT = z.number().int().min(1).max(MEASUREMENT_RULE_PREVIEW_LIMIT).default(MEASUREMENT_RULE_PREVIEW_LIMIT);
 
+const TEXT_CONDITION_ROW_SCHEMA = z.object({ match: z.enum(MAPPING_RULE_TEXT_MATCHES), value: z.string() });
+
 const RULE_ROW_SCHEMA = z.object({
+  /** The rule's id, what enabling, editing and deleting name; each control keeps a row id of its own. */
   id: z.uuid(),
   name: z.string(),
-  type: z.enum(MEASUREMENT_RULE_TYPES),
-  capabilityId: z.uuid(),
-  capabilityExternalId: z.string(),
-  enabled: z.boolean(),
-  /** A built-in rule: only whether it is enabled may change, and it is never removed. */
+  /** A built-in rule: only whether it is enabled and its techniques may change, and it is never removed. */
   isDefault: z.boolean(),
-  misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
-  misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
-  definitionKind: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  codePattern: z.string().nullable(),
-  testsFamily: z.string().nullable(),
-  testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
-  measures: z.boolean(),
-  reach: z.number().nullable(),
+  enabled: z.boolean(),
+  condition: z.object({
+    source: z.string().nullable(),
+    subSource: z.string().nullable(),
+    kind: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable(),
+    code: TEXT_CONDITION_ROW_SCHEMA.nullable(),
+    name: TEXT_CONDITION_ROW_SCHEMA.nullable(),
+    testsFamily: z.string().nullable(),
+    testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+  }),
+  mode: z.enum(MAPPING_RULE_MODES),
   /** The applicable findings filed under a definition it targets. */
-  matchCount: z.number().int(),
-  /** The techniques the rule says its defect opens. */
-  techniques: z.array(TECHNIQUE_SCHEMA),
+  matchCount: z.number().int().nullable(),
+  controls: z.array(z.object({
+    ruleId: z.uuid(),
+    capabilityId: z.uuid(),
+    capabilityExternalId: z.string(),
+    enabled: z.boolean(),
+    type: z.enum(MEASUREMENT_RULE_TYPES),
+    misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+    misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
+    measures: z.boolean(),
+    reach: z.number().nullable(),
+    /** The techniques the rule says its defect opens through this control. */
+    techniques: z.array(TECHNIQUE_SCHEMA),
+  })),
 });
 
 const TARGET_SCHEMA = z.object({
@@ -115,6 +145,8 @@ const MISCONFIGURATION_TARGET_SCHEMA = z.object({
 
 const RULE_PREVIEW_SCHEMA = z.object({
   total: z.number().int(),
+  /** The definitions the applicable findings are filed under. */
+  definitions: z.number().int(),
   findings: z.array(z.object({
     id: z.uuid(),
     supportingAssetId: z.uuid(),
@@ -199,11 +231,12 @@ const FINDING_MAPPING_SCHEMA = z.object({
 });
 
 const withRuleErrors = <T>(fn: () => Promise<T>): Promise<T> => withNotFoundOn(MeasurementRuleNotFoundError, () =>
-  withNotFoundOn(CapabilityNotFoundError, () => withBadRequestOn(MeasurementRuleRefusedError, fn)));
+  withNotFoundOn(CapabilityNotFoundError, () => withBadRequestOn(MeasurementRuleRefusedError, () =>
+    withConflictOn(MappingRulesBusyError, () => withBadRequestOn(MappingRuleTooSlowError, fn)))));
 
 /** Every member reads the rules, and changing them takes the right to edit the engine settings. */
 export const measurementRulesRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
-  // eslint-disable-next-line app/no-unbounded-list-query -- the seventeen built-in rules and the few an administrator writes by hand
+  // eslint-disable-next-line app/no-unbounded-list-query -- the built-in rules and the few an administrator writes by hand
   listMeasurementRules: procedure
     .output(z.array(RULE_ROW_SCHEMA))
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.listMeasurementRulesWithMatches()),
@@ -215,7 +248,9 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
   previewMappingRule: procedure
     .input(z.object({ condition: CONDITION_SCHEMA, limit: PREVIEW_LIMIT }))
     .output(RULE_PREVIEW_SCHEMA)
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit)),
+    .query(({ input, ctx: { services, origin } }) =>
+      withBadRequestOn(MeasurementRuleRefusedError, () =>
+        withBadRequestOn(MappingRuleTooSlowError, () => services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit)))),
 
   // bounded-by: the definitions of one unique finding, one per defence family, and the newest MAPPING_CHANGE_LIMIT changes
   getFindingMapping: procedure
@@ -271,12 +306,12 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
       services.withOrigin(origin).controlPoints.getAssetMisconfigurationTechniques(input.supportingAssetId)),
 
   createMappingRule: securityProcedure
-    .input(RULE_INPUT.and(RULE_CONDITION_INPUT).and(RULE_TECHNIQUES_INPUT))
+    .input(RULE_INPUT)
     .output(z.object({ id: z.uuid() }))
     .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.createMappingRule(input))),
 
   updateMappingRule: securityProcedure
-    .input(RULE_INPUT.and(RULE_CONDITION_INPUT).and(RULE_TECHNIQUES_INPUT).and(z.object({ id: z.uuid() })))
+    .input(RULE_INPUT.extend({ id: z.uuid() }))
     .output(z.void())
     .mutation(({ input: { id, ...rule }, ctx: { services, origin } }) =>
       withRuleErrors(() => services.withOrigin(origin).controlPoints.updateMappingRule(id, rule))),
@@ -290,5 +325,5 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
   deleteMeasurementRules: securityProcedure
     .input(z.array(z.uuid()).max(MEASUREMENT_RULE_PREVIEW_LIMIT))
     .output(z.void())
-    .mutation(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.deleteMeasurementRules(input)),
+    .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.deleteMeasurementRules(input))),
 });

@@ -3,33 +3,75 @@ import type { InferRepository } from '../../registry';
 import type { MappingValueRef, MeasurementRuleRow } from './repository';
 import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { ControlCountedKinds, MisconfigurationTarget } from './misconfiguration-rules';
-import type { MeasurementRuleTechnique } from './constants';
-import type { MappingRuleCondition } from './mapping-rules';
+import type { MappingRuleMode, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
+import type { MappingRuleCondition, MappingRuleText } from './mapping-rules';
 import type { FindingMapping } from './definition-mapping';
-import { isUniqueViolationOf } from '../../db/pg-errors';
+import { isLockTimeout, isStatementTimeout, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
 import { measuredCheckOf } from '../controls/capability/measured-coverage';
 import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
 import { countedKindsOfControl } from './misconfiguration-rules';
-import { legacyPairOf } from './mapping-rules';
+import { hasMappingRuleCondition, hasRegularExpressionBackreference, legacyPairOf } from './mapping-rules';
 import { MAPPING_CHANGE_LIMIT } from './constants';
 import { findingMappingOf } from './definition-mapping';
-import { CapabilityNotFoundError, FindingDefinitionNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
+import {
+  CapabilityNotFoundError,
+  FindingDefinitionNotFoundError,
+  MappingRulesBusyError,
+  MappingRuleTooSlowError,
+  MeasurementRuleNotFoundError,
+  MeasurementRuleRefusedError,
+} from './errors';
 import { controlPointsRepository } from './repository';
 
 type Repo = InferRepository<typeof controlPointsRepository>;
 
-export interface MappingRuleInput {
-  name: string,
+/** One control or layer a rule names, with what the rule says of it. */
+export interface MappingRuleControl {
   capabilityId: string,
-  enabled: boolean,
-  condition: MappingRuleCondition,
   /** The targeted expectations' passes speak for `reach` of their asset; null unless `measures`. */
   measures: boolean,
   reach: number | null,
-  /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new rule names none and an edited one keeps its own. */
+  /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new control names none and a kept one keeps its own. */
   techniques?: ReadonlyArray<MeasurementRuleTechnique>,
+}
+
+export interface MappingRuleInput {
+  name: string,
+  enabled: boolean,
+  condition: MappingRuleCondition,
+  mode: MappingRuleMode,
+  controls: ReadonlyArray<MappingRuleControl>,
+}
+
+/** One control of a listed rule: the row the rule keeps for it. */
+export interface MeasurementRuleGroupControl {
+  ruleId: string,
+  capabilityId: string,
+  capabilityExternalId: string,
+  enabled: boolean,
+  type: MeasurementRuleType,
+  misconfigurationCheck: MeasurementRuleRow['misconfigurationCheck'],
+  misconfigurationKind: MeasurementRuleRow['misconfigurationKind'],
+  measures: boolean,
+  reach: number | null,
+  techniques: Array<MeasurementRuleTechnique>,
+}
+
+/** A rule as a person reads it: one condition and mode over the controls it names. */
+export interface MeasurementRuleGroup {
+  /** The rule's own id, its first control's row id when it was created. */
+  id: string,
+  name: string,
+  isDefault: boolean,
+  /** Whether any of its controls is, a rule being switched as a whole. */
+  enabled: boolean,
+  condition: MappingRuleCondition,
+  mode: MappingRuleMode,
+  /** Null when counting took longer than a list may wait. */
+  matchCount: number | null,
+  controls: Array<MeasurementRuleGroupControl>,
 }
 
 /** Where a unique finding's definitions are read from: its address on the findings pages. */
@@ -39,40 +81,104 @@ export type FindingMappingAddress =
 
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
 const MISCONFIGURATION_RULE_UNIQUE = 'measurement_rules_misconfiguration_idx';
+/** How long a preview or the list's counts may evaluate the conditions on the tenant's definitions. */
+const MAPPING_RULE_READ_TIMEOUT = '5s';
 
-/** Any control or layer: a misconfiguration lowers what is declared, so no injector has to read it. */
-const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput): Promise<void> => {
-  if (input.name.trim() === '') {
-    throw new MeasurementRuleRefusedError('A rule needs a name');
-  }
-  if (input.condition.kind !== 'expectation' && (input.condition.testsFamily !== null || input.condition.testsFunction !== null || input.measures)) {
-    throw new MeasurementRuleRefusedError('Only an expectation tests a defence or measures');
-  }
-  if (input.measures && (input.reach === null || input.reach < 0 || input.reach > 1)) {
-    throw new MeasurementRuleRefusedError('A rule that measures needs a reach between 0 and 1');
-  }
-  if ((await repo.findCapabilityExternalId(input.capabilityId)) === null) {
-    throw new CapabilityNotFoundError(input.capabilityId);
+const conditionOfRow = (rule: MeasurementRuleRow): MappingRuleCondition => ({
+  source: rule.source,
+  subSource: rule.subSource,
+  kind: rule.definitionKind,
+  code: rule.codeMatch === null || rule.codeValue === null ? null : { match: rule.codeMatch, value: rule.codeValue },
+  name: rule.nameMatch === null || rule.nameValue === null ? null : { match: rule.nameMatch, value: rule.nameValue },
+  testsFamily: rule.testsFamily,
+  testsFunction: rule.testsFunction,
+});
+
+const trimmedText = (text: MappingRuleText | null): MappingRuleText | null => {
+  const value = text?.value.trim() ?? '';
+  return text === null || value === '' ? null : { match: text.match, value };
+};
+
+const trimmedOrNull = (value: string | null): string | null => {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+};
+
+/** Blank values read as no condition, as the form leaves them. */
+const normalisedCondition = (condition: MappingRuleCondition): MappingRuleCondition => ({
+  ...condition,
+  source: condition.source,
+  subSource: trimmedOrNull(condition.subSource),
+  code: trimmedText(condition.code),
+  name: trimmedText(condition.name),
+  testsFamily: trimmedOrNull(condition.testsFamily),
+});
+
+/** Refused when PostgreSQL cannot compile one of its expressions, before any rule is written. */
+const checkConditionPatterns = async (repo: Repo, condition: MappingRuleCondition): Promise<void> => {
+  for (const text of [condition.code, condition.name]) {
+    if (text?.match === 'regex' && hasRegularExpressionBackreference(text.value)) {
+      throw new MeasurementRuleRefusedError(`The pattern ${text.value} refers back to a group (\\1 to \\9), which a rule may not do`);
+    }
+    if (text?.match === 'regex' && !(await repo.isRegularExpressionValid(text.value))) {
+      throw new MeasurementRuleRefusedError(`The pattern ${text.value} is not a valid regular expression`);
+    }
   }
 };
 
-const ruleColumnsOf = (input: MappingRuleInput) => {
-  const codePattern = input.condition.codePattern?.trim() ?? '';
-  const condition = { ...input.condition, codePattern: codePattern === '' ? null : codePattern };
+/** Any control or layer: a misconfiguration lowers what is declared, so no injector has to read it. */
+const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput, ruleGroupId: string): Promise<void> => {
+  const { condition } = input;
+  if (input.name.trim() === '') {
+    throw new MeasurementRuleRefusedError('A rule needs a name');
+  }
+  if (!hasMappingRuleCondition(condition)) {
+    throw new MeasurementRuleRefusedError('A rule needs at least one condition');
+  }
+  if (condition.kind !== 'expectation' && (condition.testsFamily !== null || condition.testsFunction !== null || input.controls.some((control) => control.measures))) {
+    throw new MeasurementRuleRefusedError('Only an expectation tests a defence or measures');
+  }
+  if (input.controls.length === 0) {
+    throw new MeasurementRuleRefusedError('A rule names at least one control or layer');
+  }
+  if (new Set(input.controls.map((control) => control.capabilityId)).size !== input.controls.length) {
+    throw new MeasurementRuleRefusedError('A rule names each control or layer once');
+  }
+  for (const control of input.controls) {
+    if (control.measures && (control.reach === null || control.reach < 0 || control.reach > 1)) {
+      throw new MeasurementRuleRefusedError('A rule that measures needs a reach between 0 and 1');
+    }
+    if ((await repo.findCapabilityExternalId(control.capabilityId)) === null) {
+      throw new CapabilityNotFoundError(control.capabilityId);
+    }
+  }
+  if (await repo.isRuleNameTaken(input.name.trim(), ruleGroupId)) {
+    throw new MeasurementRuleRefusedError('A rule with this name already exists');
+  }
+};
+
+const ruleColumnsOf = (input: MappingRuleInput, control: MappingRuleControl) => {
+  const { condition } = input;
   const pair = legacyPairOf(condition);
   return {
     name: input.name.trim(),
     type: pair === null ? 'mapping' as const : 'misconfiguration' as const,
-    capabilityId: input.capabilityId,
+    capabilityId: control.capabilityId,
     enabled: input.enabled,
     misconfigurationCheck: pair?.check ?? null,
     misconfigurationKind: pair?.kind ?? null,
+    source: condition.source,
+    subSource: condition.subSource,
     definitionKind: condition.kind,
-    codePattern: condition.codePattern,
+    codeMatch: condition.code?.match ?? null,
+    codeValue: condition.code?.value ?? null,
+    nameMatch: condition.name?.match ?? null,
+    nameValue: condition.name?.value ?? null,
     testsFamily: condition.testsFamily,
     testsFunction: condition.testsFunction,
-    measures: input.measures,
-    reach: input.measures ? input.reach : null,
+    mode: input.mode,
+    measures: control.measures,
+    reach: control.measures ? control.reach : null,
   };
 };
 
@@ -103,29 +209,81 @@ const writeRule = async <T>(write: () => Promise<T>): Promise<T> => {
   }
 };
 
-/** The rule, refused when it is gone or out of the caller's reach. */
-const ruleOf = async (repo: Repo, id: string) => {
-  const rule = await repo.findMeasurementRule(id);
-  if (rule === null) {
-    throw new MeasurementRuleNotFoundError(id);
+/** A timeout of a rule write or read, as the refusal its caller can explain. */
+const withRuleTimeouts = async <T>(fn: () => Promise<T>): Promise<T> => {
+  try {
+    return await fn();
+  } catch (error) {
+    if (isLockTimeout(error)) {
+      throw new MappingRulesBusyError();
+    }
+    if (isStatementTimeout(error)) {
+      throw new MappingRuleTooSlowError();
+    }
+    throw error;
   }
-  return rule;
 };
 
+/** The rule's rows, refused when it is gone or out of the caller's reach. */
+const ruleGroupOf = async (repo: Repo, ruleGroupId: string) => {
+  const rows = await repo.findMeasurementRuleGroup(ruleGroupId);
+  if (rows.length === 0) {
+    throw new MeasurementRuleNotFoundError(ruleGroupId);
+  }
+  return rows;
+};
+
+const groupsOf = (
+  rules: ReadonlyArray<MeasurementRuleRow>,
+  techniquesByRule: ReadonlyMap<string, ReadonlyArray<MeasurementRuleTechnique>>,
+  findings: ReadonlyMap<string, number> | null,
+): Array<MeasurementRuleGroup> => [...Map.groupBy(rules, (rule) => rule.ruleGroupId).values()].map((rows) => {
+  const [first] = rows;
+  return {
+    id: first.ruleGroupId,
+    name: first.name,
+    isDefault: first.isDefault,
+    enabled: rows.some((row) => row.enabled),
+    condition: conditionOfRow(first),
+    mode: first.mode,
+    matchCount: findings === null ? null : Math.max(...rows.map((row) => findings.get(row.id) ?? 0)),
+    controls: rows.map((row) => ({
+      ruleId: row.id,
+      capabilityId: row.capabilityId,
+      capabilityExternalId: row.capabilityExternalId,
+      enabled: row.enabled,
+      type: row.type,
+      misconfigurationCheck: row.misconfigurationCheck,
+      misconfigurationKind: row.misconfigurationKind,
+      measures: row.measures,
+      reach: row.reach,
+      techniques: [...(techniquesByRule.get(row.id) ?? [])],
+    })),
+  };
+});
+
 export const controlPointsService = defineService('controlPoints', controlPointsRepository).implement({
-  /** The tenant's measurement rules, by name, the order in which the first matching one wins. */
+  /** The tenant's measurement rules, one row per control, by name. */
   listMeasurementRules: async ({ repo }): Promise<Array<MeasurementRuleRow>> => repo.listMeasurementRules(),
 
-  /** Each rule with the applicable findings of its kind, enabled or not. */
-  listMeasurementRulesWithMatches: async ({ repo }): Promise<Array<MeasurementRuleRow & { matchCount: number, techniques: Array<MeasurementRuleTechnique> }>> => {
-    const [rules, techniques, matches] = await Promise.all([repo.listMeasurementRules(), repo.findRuleTechniques(), repo.countRuleMatches()]);
-    const techniquesByRule = Map.groupBy(techniques, (row) => row.ruleId);
-    const findings = new Map(matches.map((row) => [row.ruleId, row.findings]));
-    return rules.map((rule) => ({
-      ...rule,
-      matchCount: findings.get(rule.id) ?? 0,
-      techniques: (techniquesByRule.get(rule.id) ?? []).map(({ techniqueExternalId, function: fn }) => ({ techniqueExternalId, function: fn })),
-    }));
+  /** Each rule, its controls together, with the applicable findings its condition targets, enabled or not. */
+  listMeasurementRulesWithMatches: async ({ repo, atomic }): Promise<Array<MeasurementRuleGroup>> => {
+    const [rules, techniques] = await Promise.all([repo.listMeasurementRules(), repo.findRuleTechniques()]);
+    const techniquesByRule = new Map([...Map.groupBy(techniques, (row) => row.ruleId)]
+      .map(([ruleId, rows]) => [ruleId, rows.map(({ techniqueExternalId, function: fn }) => ({ techniqueExternalId, function: fn }))]));
+    let matches: Map<string, number> | null;
+    try {
+      matches = new Map((await atomic(async ({ repo: bounded }) => {
+        await bounded.boundStatements(MAPPING_RULE_READ_TIMEOUT);
+        return bounded.countRuleMatches();
+      })).map((row) => [row.ruleId, row.findings]));
+    } catch (error) {
+      if (!isStatementTimeout(error)) {
+        throw error;
+      }
+      matches = null;
+    }
+    return groupsOf(rules, techniquesByRule, matches);
   },
 
   getMeasurementRuleOptions: async ({ repo }) => {
@@ -156,19 +314,28 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   getAssetMisconfigurationTechniques: async ({ repo }, supportingAssetId: string) =>
     repo.findAssetMisconfigurationTechniques(supportingAssetId),
 
-  previewMappingRule: async ({ repo }, condition: MappingRuleCondition, limit: number) => {
-    const codePattern = condition.codePattern?.trim() ?? '';
-    return repo.previewMappingRule({ ...condition, codePattern: codePattern === '' ? null : codePattern }, limit);
+  /** Refused for a condition set a rule could not hold, or a pattern that does not compile. */
+  previewMappingRule: async ({ repo, atomic }, condition: MappingRuleCondition, limit: number) => {
+    const normalised = normalisedCondition(condition);
+    if (!hasMappingRuleCondition(normalised)) {
+      throw new MeasurementRuleRefusedError('A rule needs at least one condition');
+    }
+    await checkConditionPatterns(repo, normalised);
+    return withRuleTimeouts(() => atomic(async ({ repo: bounded }) => {
+      await bounded.boundStatements(MAPPING_RULE_READ_TIMEOUT);
+      return bounded.previewMappingRule(normalised, limit);
+    }));
   },
 
-  /** Any rule, a default one included. */
-  setMeasurementRuleEnabled: async ({ atomic, eventOrigin }, id: string, enabled: boolean): Promise<void> => {
-    requireTenantId(eventOrigin);
-    await atomic(async ({ repo }) => {
-      if (!(await repo.updateMeasurementRule(id, { enabled }))) {
-        throw new MeasurementRuleNotFoundError(id);
+  /** Any rule, a default one included, all its controls at once. */
+  setMeasurementRuleEnabled: async ({ atomic, eventOrigin }, ruleGroupId: string, enabled: boolean): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await withRuleTimeouts(() => atomic(async ({ repo }) => {
+      await repo.lockTenantMappingRules(tenantId);
+      if (!(await repo.setRuleGroupEnabled(ruleGroupId, enabled))) {
+        throw new MeasurementRuleNotFoundError(ruleGroupId);
       }
-    });
+    }));
   },
 
   /**
@@ -210,53 +377,86 @@ export const controlPointsService = defineService('controlPoints', controlPoints
    * A rule holding a check and kind counts that kind from the next reading on: a measured layer's
    * verdicts from the next sync, any other control's tested efficacy from the next run of each scenario.
    */
-  createMappingRule: async ({ atomic, eventOrigin }, input: MappingRuleInput): Promise<{ id: string }> => {
+  createMappingRule: async ({ repo: outer, atomic, eventOrigin }, rule: MappingRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
-    const id = uuidv7();
-    return atomic(async ({ repo }) => {
-      await checkMappingRuleInput(repo, input);
-      const techniques = input.techniques ?? [];
-      await checkRuleTechniques(repo, input.capabilityId, techniques);
+    const input = { ...rule, condition: normalisedCondition(rule.condition) };
+    await checkConditionPatterns(outer, input.condition);
+    const ruleGroupId = uuidv7();
+    return withRuleTimeouts(() => atomic(async ({ repo }) => {
+      await repo.lockTenantMappingRules(tenantId);
+      await checkMappingRuleInput(repo, input, ruleGroupId);
+      for (const control of input.controls) {
+        await checkRuleTechniques(repo, control.capabilityId, control.techniques ?? []);
+      }
       await repo.withMappingCause('rule_created', async () => {
-        await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ...ruleColumnsOf(input) }));
-        await repo.setRuleTechniques(tenantId, id, techniques);
+        for (const [index, control] of input.controls.entries()) {
+          const id = index === 0 ? ruleGroupId : uuidv7();
+          await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ruleGroupId, ...ruleColumnsOf(input, control) }));
+          await repo.setRuleTechniques(tenantId, id, control.techniques ?? []);
+        }
       });
-      return { id };
-    });
+      return { id: ruleGroupId };
+    }));
   },
 
-  /** A default rule keeps its name, condition and target; only whether it is enabled and its techniques change. */
-  updateMappingRule: async ({ atomic, eventOrigin }, id: string, input: MappingRuleInput): Promise<void> => {
+  /**
+   * A default rule keeps its name, condition, mode and controls; only whether it is enabled and each
+   * control's techniques change. A control left out of a rule's controls leaves it, one added joins it.
+   */
+  updateMappingRule: async ({ repo: outer, atomic, eventOrigin }, ruleGroupId: string, rule: MappingRuleInput): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
-    await atomic(async ({ repo }) => {
-      const rule = await ruleOf(repo, id);
-      if (rule.isDefault) {
-        if (input.techniques !== undefined) {
-          await checkRuleTechniques(repo, rule.capabilityId, input.techniques);
-          await repo.setRuleTechniques(tenantId, id, input.techniques);
+    const input = { ...rule, condition: normalisedCondition(rule.condition) };
+    await checkConditionPatterns(outer, input.condition);
+    await withRuleTimeouts(() => atomic(async ({ repo }) => {
+      await repo.lockTenantMappingRules(tenantId);
+      const rows = await ruleGroupOf(repo, ruleGroupId);
+      const controls = new Map(input.controls.map((control) => [control.capabilityId, control]));
+      if (rows.some((row) => row.isDefault)) {
+        for (const row of rows) {
+          const techniques = controls.get(row.capabilityId)?.techniques;
+          if (techniques !== undefined) {
+            await checkRuleTechniques(repo, row.capabilityId, techniques);
+            await repo.setRuleTechniques(tenantId, row.id, techniques);
+          }
         }
-        await repo.updateMeasurementRule(id, { enabled: input.enabled });
-      } else {
-        await checkMappingRuleInput(repo, input);
-        // A rule moved to another target cannot keep techniques picked among the former one's edges.
-        const techniques = input.techniques ?? (input.capabilityId === rule.capabilityId ? undefined : []);
-        if (techniques !== undefined) {
-          await checkRuleTechniques(repo, input.capabilityId, techniques);
-        }
-        await writeRule(() => repo.updateMeasurementRule(id, ruleColumnsOf(input)));
-        if (techniques !== undefined) {
-          await repo.setRuleTechniques(tenantId, id, techniques);
+        await repo.setRuleGroupEnabled(ruleGroupId, input.enabled);
+        return;
+      }
+      await checkMappingRuleInput(repo, input, ruleGroupId);
+      for (const control of input.controls) {
+        await checkRuleTechniques(repo, control.capabilityId, control.techniques ?? []);
+      }
+      const held = new Map(rows.map((row) => [row.capabilityId, row]));
+      const left = rows.filter((row) => !controls.has(row.capabilityId));
+      if (left.length > 0) {
+        await repo.withMappingCause('rule_edited', () => repo.deleteMeasurementRules(left.map((row) => row.id)));
+      }
+      for (const control of input.controls) {
+        const row = held.get(control.capabilityId);
+        if (row === undefined) {
+          const id = uuidv7();
+          await repo.withMappingCause('rule_edited', async () => {
+            await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ruleGroupId, ...ruleColumnsOf(input, control) }));
+            await repo.setRuleTechniques(tenantId, id, control.techniques ?? []);
+          });
+        } else {
+          await writeRule(() => repo.updateMeasurementRule(row.id, ruleColumnsOf(input, control)));
+          if (control.techniques !== undefined) {
+            await repo.setRuleTechniques(tenantId, row.id, control.techniques);
+          }
         }
       }
-    });
+    }));
   },
 
   /** The default rules are never removed. */
-  deleteMeasurementRules: async ({ atomic, eventOrigin }, ids: ReadonlyArray<string>): Promise<void> => {
-    requireTenantId(eventOrigin);
-    await atomic(async ({ repo }) => {
-      await repo.deleteMeasurementRules(ids);
-    });
+  deleteMeasurementRules: async ({ atomic, eventOrigin }, ruleGroupIds: ReadonlyArray<string>): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    await withRuleTimeouts(() => atomic(async ({ repo }) => {
+      await repo.lockTenantMappingRules(tenantId);
+      const rows = await repo.findRuleGroupRowIds(ruleGroupIds);
+      await repo.deleteMeasurementRules(rows.filter((row) => !row.isDefault).map((row) => row.id));
+    }));
   },
 
   getFindingMapping: async ({ repo, eventOrigin }, address: FindingMappingAddress): Promise<FindingMapping> => {

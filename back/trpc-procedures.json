@@ -8118,30 +8118,97 @@
             "minLength": 1,
             "maxLength": 200
           },
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
           "enabled": {
             "type": "boolean"
           },
           "condition": {
             "type": "object",
             "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "vulnerability",
-                  "misconfiguration",
-                  "expectation"
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
-              "codePattern": {
+              "subSource": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "vulnerability",
+                      "misconfiguration",
+                      "expectation"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "exact",
+                          "regex"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "match",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "exact",
+                          "regex"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "match",
+                      "value"
+                    ]
                   },
                   {
                     "type": "null"
@@ -8176,61 +8243,90 @@
               }
             },
             "required": [
+              "source",
+              "subSource",
               "kind",
-              "codePattern",
+              "code",
+              "name",
               "testsFamily",
               "testsFunction"
             ]
           },
-          "measures": {
-            "type": "boolean"
-          },
-          "reach": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1
-              },
-              {
-                "type": "null"
-              }
+          "mode": {
+            "type": "string",
+            "enum": [
+              "add",
+              "replace"
             ]
           },
-          "techniques": {
-            "maxItems": 1000,
+          "controls": {
+            "minItems": 1,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "techniqueExternalId": {
+                "capabilityId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 32
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 },
-                "function": {
-                  "type": "string",
-                  "enum": [
-                    "prevent",
-                    "detect",
-                    "renders_unusable"
+                "measures": {
+                  "type": "boolean"
+                },
+                "reach": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
+                },
+                "techniques": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "techniqueExternalId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "function": {
+                        "type": "string",
+                        "enum": [
+                          "prevent",
+                          "detect",
+                          "renders_unusable"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "techniqueExternalId",
+                      "function"
+                    ]
+                  }
                 }
               },
               "required": [
-                "techniqueExternalId",
-                "function"
+                "capabilityId",
+                "measures",
+                "reach"
               ]
             }
           }
         },
         "required": [
           "name",
-          "capabilityId",
           "enabled",
           "condition",
-          "measures",
-          "reach"
+          "mode",
+          "controls"
         ]
       }
     },
@@ -8459,19 +8555,91 @@
           "condition": {
             "type": "object",
             "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "vulnerability",
-                  "misconfiguration",
-                  "expectation"
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
-              "codePattern": {
+              "subSource": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "vulnerability",
+                      "misconfiguration",
+                      "expectation"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "exact",
+                          "regex"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "match",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "exact",
+                          "regex"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "match",
+                      "value"
+                    ]
                   },
                   {
                     "type": "null"
@@ -8506,8 +8674,11 @@
               }
             },
             "required": [
+              "source",
+              "subSource",
               "kind",
-              "codePattern",
+              "code",
+              "name",
               "testsFamily",
               "testsFunction"
             ]
@@ -8628,30 +8799,97 @@
             "minLength": 1,
             "maxLength": 200
           },
-          "capabilityId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
           "enabled": {
             "type": "boolean"
           },
           "condition": {
             "type": "object",
             "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "vulnerability",
-                  "misconfiguration",
-                  "expectation"
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
-              "codePattern": {
+              "subSource": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "vulnerability",
+                      "misconfiguration",
+                      "expectation"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "exact",
+                          "regex"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "match",
+                      "value"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "exact",
+                          "regex"
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "match",
+                      "value"
+                    ]
                   },
                   {
                     "type": "null"
@@ -8686,50 +8924,80 @@
               }
             },
             "required": [
+              "source",
+              "subSource",
               "kind",
-              "codePattern",
+              "code",
+              "name",
               "testsFamily",
               "testsFunction"
             ]
           },
-          "measures": {
-            "type": "boolean"
-          },
-          "reach": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1
-              },
-              {
-                "type": "null"
-              }
+          "mode": {
+            "type": "string",
+            "enum": [
+              "add",
+              "replace"
             ]
           },
-          "techniques": {
-            "maxItems": 1000,
+          "controls": {
+            "minItems": 1,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "techniqueExternalId": {
+                "capabilityId": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 32
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 },
-                "function": {
-                  "type": "string",
-                  "enum": [
-                    "prevent",
-                    "detect",
-                    "renders_unusable"
+                "measures": {
+                  "type": "boolean"
+                },
+                "reach": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
+                },
+                "techniques": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "techniqueExternalId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "function": {
+                        "type": "string",
+                        "enum": [
+                          "prevent",
+                          "detect",
+                          "renders_unusable"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "techniqueExternalId",
+                      "function"
+                    ]
+                  }
                 }
               },
               "required": [
-                "techniqueExternalId",
-                "function"
+                "capabilityId",
+                "measures",
+                "reach"
               ]
             }
           },
@@ -8741,11 +9009,10 @@
         },
         "required": [
           "name",
-          "capabilityId",
           "enabled",
           "condition",
-          "measures",
-          "reach",
+          "mode",
+          "controls",
           "id"
         ]
       }

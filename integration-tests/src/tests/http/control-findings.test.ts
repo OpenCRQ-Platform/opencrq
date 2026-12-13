@@ -108,7 +108,7 @@ describe('Control findings (HTTP/tRPC)', () => {
   it('should list nothing once the rule counting a kind is disabled', async () => {
     const rules = await scoped().controlPoints.listMeasurementRules();
     const legacy = rules.find((rule) => rule.misconfigurationKind === 'legacy_protocol')!;
-    await scoped().controlPoints.setMeasurementRuleEnabled(legacy.id, false);
+    await scoped().controlPoints.setMeasurementRuleEnabled(legacy.ruleGroupId, false);
 
     const res = await list({ countsAgainst: ditId });
 

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, doublePrecision, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
-import type { MappingChange, MappingChangeCause, MappingOrigin, MeasurementRuleType } from './constants';
+import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import {
@@ -19,20 +19,25 @@ import {
   MAPPING_CHANGE_CAUSE_VALUES,
   MAPPING_CHANGE_VALUES,
   MAPPING_ORIGIN_VALUES,
-  MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
+  MAPPING_RULE_MODES,
+  MAPPING_RULE_SOURCE_MAX_LENGTH,
+  MAPPING_RULE_TEXT_MATCHES,
+  MAPPING_RULE_TEXT_MAX_LENGTH,
   MEASUREMENT_RULE_TYPES,
 } from './constants';
 
 const literals = (values: ReadonlyArray<string>) => sql.raw(values.map((value) => `'${value}'`).join(', '));
 
 /**
- * A mapping rule: the finding definitions its condition targets touch its control or layer. A
- * `misconfiguration` rule also holds the check and kind the engine still reads it by.
+ * A mapping rule on one control or layer: the finding definitions its condition targets touch it. A
+ * rule naming several controls is one row per control, sharing `ruleGroupId`, name, condition and
+ * mode. A `misconfiguration` rule also holds the check and kind the engine still reads it by.
  * `isDefault` marks the tenant's built-in rules, which can be disabled and not removed.
  */
 export const measurementRules = pgTable('measurement_rules', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  ruleGroupId: uuid('rule_group_id').notNull(),
   name: text('name').notNull(),
   type: text('type').notNull().$type<MeasurementRuleType>(),
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
@@ -41,11 +46,17 @@ export const measurementRules = pgTable('measurement_rules', {
   /** The source reporting the misconfiguration, a check today. */
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationDefectKind>(),
-  /** The condition on the definitions: a kind, and optionally an identifier and what an expectation tests. */
+  /** The condition on the definitions, every part optional and at least one set. */
+  source: text('source').$type<ObservationSource>(),
+  subSource: text('sub_source'),
   definitionKind: text('kind').$type<FindingDefinitionKind>(),
-  codePattern: text('code_pattern'),
+  codeMatch: text('code_match').$type<MappingRuleTextMatch>(),
+  codeValue: text('code_value'),
+  nameMatch: text('name_match').$type<MappingRuleTextMatch>(),
+  nameValue: text('name_value'),
   testsFamily: text('tests_family'),
   testsFunction: text('tests_function').$type<ExpectationFunction>(),
+  mode: text('mode').notNull().default('add').$type<MappingRuleMode>(),
   /** The definitions' passes speak for `reach` of their asset on the control or layer. */
   measures: boolean('measures').notNull().default(false),
   reach: doublePrecision('reach'),
@@ -53,21 +64,30 @@ export const measurementRules = pgTable('measurement_rules', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   unique('measurement_rules_id_tenant_id_uq').on(table.id, table.tenantId),
-  unique('measurement_rules_tenant_name_uq').on(table.tenantId, table.name),
+  unique('measurement_rules_tenant_name_uq').on(table.tenantId, table.name, table.capabilityId),
   uniqueIndex('measurement_rules_misconfiguration_idx')
     .on(table.tenantId, table.misconfigurationCheck, table.misconfigurationKind, table.capabilityId)
     .where(sql`${table.type} = 'misconfiguration'`),
   index('measurement_rules_capability_idx').on(table.capabilityId),
+  index('measurement_rules_group_idx').on(table.ruleGroupId),
   index('measurement_rules_definition_idx').on(table.tenantId, table.definitionKind),
   check('measurement_rules_type_ck', sql`${table.type} IN (${literals(MEASUREMENT_RULE_TYPES)})`),
   check('measurement_rules_misconfiguration_check_ck', sql`${table.misconfigurationCheck} IN (${literals(MISCONFIGURATION_CHECK_VALUES)})`),
   check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_DEFECT_KIND_VALUES)})`),
   check('measurement_rules_kind_ck', sql`${table.definitionKind} IN (${literals(FINDING_DEFINITION_KIND_VALUES)})`),
   check('measurement_rules_tests_function_ck', sql`${table.testsFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
-  check('measurement_rules_code_pattern_ck', sql`char_length(${table.codePattern}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH))}`),
+  check('measurement_rules_source_ck', sql`char_length(${table.source}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_SOURCE_MAX_LENGTH))}`),
+  check('measurement_rules_sub_source_ck', sql`char_length(${table.subSource}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_SOURCE_MAX_LENGTH))}`),
+  check('measurement_rules_code_ck', sql`(${table.codeMatch} IS NULL) = (${table.codeValue} IS NULL)
+    AND ${table.codeMatch} IN (${literals(MAPPING_RULE_TEXT_MATCHES)})
+    AND char_length(${table.codeValue}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_TEXT_MAX_LENGTH))}`),
+  check('measurement_rules_name_ck', sql`(${table.nameMatch} IS NULL) = (${table.nameValue} IS NULL)
+    AND ${table.nameMatch} IN (${literals(MAPPING_RULE_TEXT_MATCHES)})
+    AND char_length(${table.nameValue}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_TEXT_MAX_LENGTH))}`),
+  check('measurement_rules_mode_ck', sql`${table.mode} IN (${literals(MAPPING_RULE_MODES)})`),
   check('measurement_rules_tests_ck', sql`${table.definitionKind} = 'expectation' OR (${table.testsFamily} IS NULL AND ${table.testsFunction} IS NULL)`),
   check('measurement_rules_reach_ck', sql`CASE WHEN ${table.measures} THEN coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
-  check('measurement_rules_condition_ck', sql`${table.definitionKind} IS NOT NULL
+  check('measurement_rules_condition_ck', sql`num_nonnulls(${table.source}, ${table.subSource}, ${table.definitionKind}, ${table.codeValue}, ${table.nameValue}, ${table.testsFamily}, ${table.testsFunction}) > 0
     AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = CASE ${table.type} WHEN 'misconfiguration' THEN 2 ELSE 0 END`),
 ]);
 
