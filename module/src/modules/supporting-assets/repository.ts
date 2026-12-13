@@ -2152,7 +2152,6 @@ export const supportingAssetsRepository = defineRepository({
       ));
     return rows.map((row) => row.id);
   },
-  /** Only the sync clock moves, and never backwards: a stale caller must not make a source look older than it is. */
   /** Reopens those of these observations a statement retired: their source stands behind them again. */
   reopenRetiredObservations: async ({ db }, ids: ReadonlyArray<string>) => {
     if (ids.length === 0) {
@@ -2163,6 +2162,7 @@ export const supportingAssetsRepository = defineRepository({
       .set({ status: 'open', updatedAt: sql`now()` as unknown as Date })
       .where(and(inUuids(assetEvidenceSources.id, [...ids]), eq(assetEvidenceSources.status, 'retired')));
   },
+  /** Only the sync clock moves, and never backwards: a stale caller must not make a source look older than it is. */
   setEvidenceSourcesReportedAt: async ({ db }, ids: Array<string>, reportedAt: Date) => {
     if (ids.length === 0) {
       return 0;
@@ -2495,7 +2495,8 @@ export const supportingAssetsRepository = defineRepository({
       return;
     }
     const weight = (row: string) => sql.raw(`CASE WHEN ${row}.status <> 'open' THEN 0 WHEN ${row}.result = 'pass' THEN 1 ELSE 2 END`);
-    const reopensSilence = sql`(asset_evidence_sources.status IN ('not_reported', 'retired') AND excluded.status IN ('open', 'fixed'))`;
+    const reopensSilence = sql`(asset_evidence_sources.origin = 'connector' AND asset_evidence_sources.status IN ('not_reported', 'retired')
+      AND excluded.status IN ('open', 'fixed'))`;
     const isNewer = sql`(${reopensSilence} OR excluded.observed_at > asset_evidence_sources.observed_at
       OR (excluded.observed_at = asset_evidence_sources.observed_at AND ${weight('excluded')} >= ${weight('asset_evidence_sources')}))`;
     const newerOr = (column: string) => sql`CASE WHEN ${isNewer} THEN ${sql.raw(`excluded.${column}`)} ELSE ${sql.raw(`asset_evidence_sources.${column}`)} END`;
@@ -2550,7 +2551,9 @@ export const supportingAssetsRepository = defineRepository({
         cveCode: views.cve.cveId,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
+        misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        origin: views.assetEvidenceSources.origin,
         status: views.assetEvidenceSources.status,
         result: views.assetEvidenceSources.result,
         observedAt: views.assetEvidenceSources.observedAt,

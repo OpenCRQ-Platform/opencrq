@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ObservationAnswer } from '@app/module';
 import { NonRetryableError } from '@app/module';
 import type { AttackObservation, CveEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
 import type { CveFindingServices } from './cve-findings-transaction';
@@ -93,7 +94,7 @@ const makeSvc = (states: Array<ObservationStreamState>) => {
     },
     supportingAssets: {
       bulkUpsertEvidence: vi.fn<ObservationPhaseServices['supportingAssets']['bulkUpsertEvidence']>().mockResolvedValue(undefined),
-      applyObservations: vi.fn<(connectorId: string, rows: Array<CveEvidenceRow | WeaknessEvidenceRow>) => Promise<unknown>>().mockResolvedValue([]),
+      applyObservations: vi.fn<(connectorId: string, rows: Array<CveEvidenceRow | WeaknessEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>>().mockResolvedValue([]),
     },
     cve: {
       upsertCves: vi.fn<CveFindingServices['cve']['upsertCves']>().mockResolvedValue(undefined),

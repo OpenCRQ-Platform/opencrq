@@ -563,7 +563,7 @@ describe('Supporting Assets Service', () => {
       });
 
       describe('after a person handed the finding back', () => {
-          const recompute = () => services.withOrigin(adminOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(0), reason: 'No longer reported' });
+        const recompute = () => services.withOrigin(adminOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(0), reason: 'No longer reported' });
         const afterHandover = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
 
         beforeEach(async () => {

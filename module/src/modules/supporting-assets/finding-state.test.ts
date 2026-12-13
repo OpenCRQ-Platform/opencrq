@@ -142,12 +142,13 @@ describe('standingOfObservation', () => {
 
 describe('closingOfUnobservedFinding', () => {
   it('retires a finding left with no observation, dated now', () => {
-    expect(closingOfUnobservedFinding(row('applicable', 'exposed'), day(9), RETIRED)).toEqual(toNoLongerReported(9));
-    expect(closingOfUnobservedFinding(null, day(9), RETIRED)).toEqual(toNoLongerReported(9));
+    expect(closingOfUnobservedFinding(row('applicable', 'exposed'), null, day(9), RETIRED)).toEqual(toNoLongerReported(9));
+    expect(closingOfUnobservedFinding(null, null, day(9), RETIRED)).toEqual(toNoLongerReported(9));
   });
 
-  it('leaves a person\'s decision and a finding already retired as they are', () => {
-    expect(closingOfUnobservedFinding(row('applicable', 'user'), day(9), RETIRED)).toBeNull();
-    expect(closingOfUnobservedFinding(row('dismissed', 'no_longer_reported'), day(9), RETIRED)).toBeNull();
+  it('leaves a person\'s decision, a finding a person handed back and a finding already retired as they are', () => {
+    expect(closingOfUnobservedFinding(row('applicable', 'user'), null, day(9), RETIRED)).toBeNull();
+    expect(closingOfUnobservedFinding(row('applicable', 'reset'), day(8), day(9), RETIRED)).toBeNull();
+    expect(closingOfUnobservedFinding(row('dismissed', 'no_longer_reported'), null, day(9), RETIRED)).toBeNull();
   });
 });

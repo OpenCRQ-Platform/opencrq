@@ -397,7 +397,7 @@ const rederiveFindings = async (
     const latest = latestByEvidenceId.get(assetEvidenceId) ?? null;
     const sources = sourcesByEvidenceId.get(assetEvidenceId);
     const derived = sources === undefined
-      ? (observed.has(assetEvidenceId) ? null : closingOfUnobservedFinding(latest, now, retirementReason))
+      ? (observed.has(assetEvidenceId) ? null : closingOfUnobservedFinding(latest, handedBackAtByEvidenceId.get(assetEvidenceId) ?? null, now, retirementReason))
       : deriveFindingState({ sources, latest, handedBackAt: handedBackAtByEvidenceId.get(assetEvidenceId) ?? null, retirementReason });
     return derived === null ? [] : [{
       row: {
@@ -1350,6 +1350,7 @@ const applyObservationBatch = async (
     (held) => held.sourceFindingId ?? '',
   );
   const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation }> = [];
+  const movedAway: Array<HeldObservation> = [];
   const closings: Array<{ entry: (typeof standing)[number], bound: HeldObservation }> = [];
   for (const entry of standing) {
     const { message, index } = entry;
@@ -1362,8 +1363,13 @@ const applyObservationBatch = async (
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target));
     if (bound === undefined && held.length > 0) {
       const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
-      answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: sameAsset ? 'moved_subject' : 'moved_asset' });
-      continue;
+      // A connector's id on another asset is its device or asset matched anew: the observation follows it.
+      if (sender.kind === 'connector' && !sameAsset) {
+        movedAway.push(...held);
+      } else {
+        answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: sameAsset ? 'moved_subject' : 'moved_asset' });
+        continue;
+      }
     }
     if (bound === undefined && isClosingStatus(message.status)) {
       answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
@@ -1402,6 +1408,12 @@ const applyObservationBatch = async (
   } else if (sender.kind === 'connector') {
     if (reReports.length > 0) {
       await upsertEvidenceBatch(ctx, reReports.flatMap(({ target }) => (target.row === undefined ? [] : [target.row])));
+    }
+    for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
+      await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
+    }
+    if (movedAway.length > 0) {
+      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null);
     }
   } else if (reReports.length > 0) {
     await upsertEvidenceBatch(ctx, reReports.map(({ entry: { message, observedAt }, target }) => ({
@@ -3137,8 +3149,8 @@ export const supportingAssetsService = defineService(
 
   /**
    * A connector's CVE and weakness rows, applied as its observation messages (`applyObservationBatch`)
-   * under its registration: an id is bound to its asset and finding, and the later of two messages
-   * stands. Returns one answer per row.
+   * under its registration: the later of two messages for an id stands, and an id sent on another
+   * asset moves there, closing the observation it left. Returns one answer per row.
    */
   applyObservations: async ({ atomic }, connectorId: string, rows: Array<BulkEvidenceRow>) => {
     if (rows.length === 0) {

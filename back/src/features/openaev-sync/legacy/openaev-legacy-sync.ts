@@ -1,4 +1,5 @@
 import type { JobContext } from '@app/module';
+import { tallyUnapplied } from '@app/module';
 import type { ExpectationEvidenceRow, OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
@@ -221,6 +222,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     }
 
     let writtenRows = 0;
+    const unapplied = new Map<string, number>();
     for (const chunk of chunkCveRowsByAsset(rawCveRows, CVE_ASSET_BATCH_SIZE)) {
       if (ctx.signal.aborted) {
         return;
@@ -235,13 +237,13 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
         const cveIdMap = await tx.cve.getCveIdMap(uniqueCveIds);
         const rows = buildCveEvidenceRows({ rawCveRows: chunk, cveIdMap, cveAssetIdMap, connectorId });
         if (rows.length > 0) {
-          await tx.supportingAssets.applyObservations(connectorId, rows);
+          tallyUnapplied(unapplied, await tx.supportingAssets.applyObservations(connectorId, rows));
         }
         return rows;
       });
       writtenRows += cveEvidenceRows.length;
     }
-    logTrace('CVE evidence', { openaevTenantId, rows: writtenRows });
+    logTrace('CVE evidence', { openaevTenantId, rows: writtenRows, ...(unapplied.size > 0 ? { notApplied: Object.fromEntries(unapplied) } : {}) });
   };
 
   // 1. Whole-inventory pass, every run: a resumed job rebuilds the map from what is already on

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ObservationMessage } from './observation-message';
-import { isClosingStatus, messageNamespace, validateObservationMessage } from './observation-message';
+import { isClosingStatus, messageNamespace, tallyUnapplied, validateObservationMessage } from './observation-message';
 import { MANUAL_NAMESPACES, pushedWeaknessNamespace, XTM_ONE_REGISTRATION } from './finding-source-registration';
 
 const allowed = { namespaces: ['cve', 'openaev', 'tls-pqc'], defaultNamespace: 'cve' };
@@ -84,5 +84,18 @@ describe('pushedWeaknessNamespace', () => {
 
   it('lets a person add a CVE without registering', () => {
     expect(validateObservationMessage({ ...vulnerability, asset: { assetId: 'a' } }, MANUAL_NAMESPACES)).toBeNull();
+  });
+});
+
+describe('tallyUnapplied', () => {
+  it('counts what was not accepted by outcome and reason, across calls', () => {
+    const tally = tallyUnapplied(new Map(), [
+      { answer: { outcome: 'accepted' } },
+      { answer: { outcome: 'refused', reason: 'subject_missing' } },
+      { answer: { outcome: 'refused', reason: 'subject_missing' } },
+    ]);
+    tallyUnapplied(tally, [{ answer: { outcome: 'asset_unknown' } }, { answer: { outcome: 'ignored', reason: 'older' } }]);
+
+    expect(Object.fromEntries(tally)).toEqual({ 'refused:subject_missing': 2, 'asset_unknown': 1, 'ignored:older': 1 });
   });
 });

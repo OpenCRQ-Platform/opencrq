@@ -1,3 +1,4 @@
+import type * as AppModule from '@app/module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobContext } from '@app/module';
 import type { GraphSyncPayload, GraphSyncState } from './graph-types';
@@ -44,7 +45,8 @@ vi.mock('../../utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logTrace: mockLogTrace, logFromError: vi.fn(), logTraceFromError: mockLogTraceFromError }),
 }));
 
-vi.mock('@app/module', () => ({
+vi.mock('@app/module', async (importOriginal) => ({
+  tallyUnapplied: (await importOriginal<typeof AppModule>()).tallyUnapplied,
   allServiceDefinitions: [],
   ASSET_CRITICALITY_SEVERITY: { unknown: 0, low: 1, medium: 2, high: 3, very_high: 4 },
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),

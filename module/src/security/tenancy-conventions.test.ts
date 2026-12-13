@@ -155,7 +155,7 @@ const PARENT_SCOPED_TABLES = [
  * `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
  */
 const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
-  asset_enumerations: 'Read only by findEvidenceSourceVerdicts (supporting-assets repository), beside its inner join on views.assetEvidence.',
+  asset_enumerations: 'Read by no member: unread and unwritten since the statement replaced the walk mark, kept until the old columns are dropped.',
   asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
   asset_evidence_source_software: 'Its one member read, findEvidenceSoftwareByEvidenceIds, takes its finding id from findEvidenceById in getEvidenceDetail, which joins views.assetEvidence; the held rows writeEvidenceSourceSoftware reads are a connector\'s alone.',
   asset_evidence_sources: 'Every member read returning rows joins views.assetEvidence or takes its ids from a read that did, and countIngestedRecords counts every finding: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',

@@ -1,9 +1,11 @@
-import type { ObservationResult, ObservationStatus } from './constants';
+import type { EvidenceSourceOrigin, ObservationResult, ObservationStatus } from './constants';
 
 export interface OrderedObservation {
   observedAt: Date,
   status: ObservationStatus,
   result?: ObservationResult | null,
+  /** Who holds it: only a connector's observation is closed by a statement. */
+  origin?: EvidenceSourceOrigin,
 }
 
 // At one instant one failing test of a run is enough, and a source still reporting outweighs its closing.
@@ -15,12 +17,12 @@ const weightAtOneInstant = (observation: OrderedObservation): number => {
 };
 
 /**
- * Whether a report replaces the closing a statement wrote: always, whatever its date. The statement
- * is dated by the platform's clock and closed the observation from the source's silence, while a
- * report is dated by the source's own clock, which can lag behind.
+ * Whether a report replaces the closing a statement wrote on a connector's observation: always,
+ * whatever its date. The statement is dated by the platform's clock and closed the observation from
+ * the source's silence, while a report is dated by the source's own clock, which can lag behind.
  */
 export const reopensSilence = (next: OrderedObservation, held: OrderedObservation): boolean =>
-  (held.status === 'not_reported' || held.status === 'retired') && (next.status === 'open' || next.status === 'fixed');
+  held.origin === 'connector' && (held.status === 'not_reported' || held.status === 'retired') && (next.status === 'open' || next.status === 'fixed');
 
 /**
  * Whether `next`, received after `held`, replaces it: a later observation does, and one of the same

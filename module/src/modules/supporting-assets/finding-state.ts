@@ -48,11 +48,16 @@ export const standingOfObservation = (observation: {
 };
 
 /**
- * The closing the platform writes on a finding left with no observation at all, a person's decision
- * standing until handed back.
+ * The closing the platform writes on a finding left with no observation at all. A person's decision
+ * stands, and so does a finding a person handed back, which only a source may speak for again.
  */
-export const closingOfUnobservedFinding = (latest: FindingStateRow | null, now: Date, reason: string | null): DerivedFindingState | null =>
-  latest?.origin === 'user' || latest?.origin === 'no_longer_reported'
+export const closingOfUnobservedFinding = (
+  latest: FindingStateRow | null,
+  handedBackAt: Date | null,
+  now: Date,
+  reason: string | null,
+): DerivedFindingState | null =>
+  handedBackAt !== null || latest?.origin === 'user' || latest?.origin === 'no_longer_reported'
     ? null
     : { state: 'dismissed', origin: 'no_longer_reported', observedAt: now, reason };
 

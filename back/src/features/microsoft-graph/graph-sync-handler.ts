@@ -1,5 +1,5 @@
 import type { ConnectorAssetInput, EventOrigin, JobHandler } from '@app/module';
-import { allServiceDefinitions, createServices, NonRetryableError } from '@app/module';
+import { allServiceDefinitions, createServices, NonRetryableError, tallyUnapplied } from '@app/module';
 import { fromError, newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
@@ -297,6 +297,7 @@ const materializeChunk = async (
   connectorId: string,
   origin: Extract<EventOrigin, { type: 'connector' }>,
   incompleteDeviceIds: ReadonlySet<string>,
+  unapplied: Map<string, number>,
 ): Promise<{ dismissed: number }> => {
   const stored = await dbEngine.db.transaction(async (tx) => {
     const txServices = createServices([...allServiceDefinitions], tx)
@@ -393,7 +394,7 @@ const materializeChunk = async (
         reason: 'Reported by Microsoft Defender',
         evaluatedAt: lastSeenByDeviceId.get(row.DeviceId)!,
       }));
-    await txServices.supportingAssets.applyObservations(connectorId, evidenceRows);
+    tallyUnapplied(unapplied, await txServices.supportingAssets.applyObservations(connectorId, evidenceRows));
 
     // The page carries each device's vulnerabilities whole, so a CVE Defender fixed is the one missing.
     // A device carrying a row validation rejected is left out: its missing CVEs are a drop, not a fix.
@@ -473,6 +474,8 @@ export const graphSyncHandler: JobHandler<GraphSyncPayload, GraphSyncState> = as
   let pageIndex = ctx.state?.pageIndex ?? 0;
   let devicesProcessed = ctx.state?.devicesProcessed ?? 0;
   let findingsDismissed = ctx.state?.findingsDismissed ?? 0;
+  // Counts only, by outcome and reason: what the messages carried stays out of the log.
+  const unapplied = new Map<string, number>();
   let pageSize = ctx.state?.pageSize ?? MAX_PAGE_DEVICES;
 
   await ctx.updateProgress({ message: 'Acquiring an access token from Microsoft Entra' });
@@ -620,7 +623,7 @@ export const graphSyncHandler: JobHandler<GraphSyncPayload, GraphSyncState> = as
         message: `Storing page ${pageNumber}: ${storedDevices} of ${receivedDevices} devices, ${findingCount} findings, ${dismissedInPage} dismissed`,
         processedTotal: devicesProcessed + storedDevices + identitiesProcessed,
       });
-      const { dismissed } = await materializeChunk(chunk.rows, findingRowsByDeviceId, connectorId, origin, incompleteDeviceIds);
+      const { dismissed } = await materializeChunk(chunk.rows, findingRowsByDeviceId, connectorId, origin, incompleteDeviceIds, unapplied);
       storedDevices += chunk.deviceCount;
       dismissedInPage += dismissed;
     }
@@ -797,6 +800,9 @@ export const graphSyncHandler: JobHandler<GraphSyncPayload, GraphSyncState> = as
     // The run stamp the connector page shows. No query is scoped by it: a sync walks every device
     // whatever it says.
     await services.integrationSettings.markSynced('microsoft_graph', syncStartedAt);
+    if (unapplied.size > 0) {
+      logTrace('Defender findings not applied', Object.fromEntries(unapplied));
+    }
     logTrace(`Sync complete: ${devicesProcessed} devices over ${pageIndex} pages, ${identitiesStored} identities, ${findingsDismissed} findings dismissed as no longer reported`);
   }
 };

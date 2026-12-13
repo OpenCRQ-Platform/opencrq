@@ -1,5 +1,5 @@
-import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps, ObservationPair, OpenaevStream, ScanMeasurementInput } from '@app/module';
-import { isFullWalkDue } from '@app/module';
+import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps, ObservationAnswer, ObservationPair, OpenaevStream, ScanMeasurementInput } from '@app/module';
+import { isFullWalkDue, tallyUnapplied } from '@app/module';
 import type { createOpenaevClient } from './openaev-api-client';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
@@ -55,7 +55,7 @@ export interface ObservationPhaseServices {
   },
   supportingAssets: {
     bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow>) => Promise<unknown>,
-    applyObservations: (connectorId: string, rows: Array<WeaknessEvidenceRow>) => Promise<unknown>,
+    applyObservations: (connectorId: string, rows: Array<WeaknessEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -167,6 +167,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
   const { svc, client, connectorId, openaevTenantId, runStartedAt, signal, now, onProgress, inCveFindingsTransaction } = deps;
   const assets = { map: deps.assetIdMap, inventoryRan: false };
   const counts: ObservationPhaseCounts = { read: 0, written: 0, skipped: 0 };
+  const unapplied = new Map<string, number>();
 
   // The inventory can return a partial map when it aborts, and a page written against it would
   // skip assets and still advance the cursor: the caller must not write once `signal` is aborted.
@@ -306,7 +307,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     // A weakness is a misconfiguration, never a CVE: it needs no CVE row, and is never scored.
     const weaknessRows = buildWeaknessEvidenceRows({ observations: usable, assetIdMap, connectorId });
     if (weaknessRows.length > 0) {
-      await svc.supportingAssets.applyObservations(connectorId, weaknessRows);
+      tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, weaknessRows));
     }
     counts.written += weaknessRows.length;
     // An observation on a known asset naming a CVE or a weakness wrote something: it is not a skip.
@@ -321,7 +322,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       const cveIdMap = await tx.cve.getCveIdMap(cveIds);
       const rows = buildVulnerabilityEvidenceRows({ observations: usable, cveIdMap, assetIdMap, connectorId });
       if (rows.length > 0) {
-        await tx.supportingAssets.applyObservations(connectorId, rows);
+        tallyUnapplied(unapplied, await tx.supportingAssets.applyObservations(connectorId, rows));
       }
       return rows;
     });
@@ -391,5 +392,8 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     writeVulnerabilityPage,
   );
 
+  if (unapplied.size > 0) {
+    logTrace('OpenAEV findings not applied', { openaevTenantId, ...Object.fromEntries(unapplied) });
+  }
   return { attack, vulnerability, counts };
 };
