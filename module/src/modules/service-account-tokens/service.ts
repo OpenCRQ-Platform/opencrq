@@ -130,6 +130,10 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
   revokeToken: async ({ repo }, tokenId: string) =>
     repo.revokeToken(tokenId),
 
+  revokeAccountTokens: async ({ repo }, serviceAccountId: string) => {
+    await repo.revokeAccountTokens(serviceAccountId);
+  },
+
   listTokens: async ({ repo }, serviceAccountId: string) =>
     repo.findTokensByServiceAccountId(serviceAccountId),
 

@@ -1,4 +1,5 @@
 import type { IntegrationSource } from '../integration-settings/constants';
+import { INTEGRATION_SOURCES } from '../integration-settings/constants';
 
 export const ASSET_CATEGORY_VALUES = [
   'host', 'container_workload', 'cloud_resource', 'web_application',
@@ -155,11 +156,20 @@ export type ObservationStatus = (typeof OBSERVATION_STATUS_VALUES)[number];
 export const OBSERVATION_RESULT_VALUES = ['pass', 'fail'] as const;
 export type ObservationResult = (typeof OBSERVATION_RESULT_VALUES)[number];
 
+/** The source type a person registered for a connector written outside OpenCRQ, matching `FINDING_SOURCE_TYPE_PATTERN`. */
+export type OutsideSourceType = string & Record<never, never>;
+
 /**
  * Who reports an observation, kept after its connector is deleted: a connector's integration source,
- * an XTM One push, a person, or `unknown` for a row whose deleted connector left nothing to tell.
+ * an XTM One push, an outside source, a person, or `unknown` for a row whose deleted connector left
+ * nothing to tell.
  */
-export type ObservationSource = IntegrationSource | 'xtm_one' | 'manual' | 'unknown';
+export type ObservationSource = IntegrationSource | 'xtm_one' | 'manual' | 'unknown' | OutsideSourceType;
+
+export const FINDING_SOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_-]{1,31}$/;
+
+/** No outside source takes these: the platform's own sources, and `user`, the findings filter's value for a finding no source reports. */
+export const RESERVED_FINDING_SOURCE_TYPES: ReadonlyArray<string> = [...INTEGRATION_SOURCES, 'xtm_one', 'manual', 'unknown', 'user'];
 
 /** A sender that is no connector of this instance: it registers at its first message. */
 export const FINDING_SOURCE_PUSH_IDENTITY_VALUES = ['xtm_one'] as const;

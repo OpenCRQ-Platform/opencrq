@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, OutsideSourceType } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput } from './types';
@@ -31,19 +31,19 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
-import type { ObservationAnswer, ObservationMessage, ValidObservationMessage } from './observation-message';
+import type { ObservationAnswer, ObservationMessage, ValidObservationClosing, ValidObservationMessage } from './observation-message';
 import type { FindingColumns } from './observation-finding';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
-import { originUserId, requireTenantId } from '../../security';
+import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -53,7 +53,7 @@ import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
-import { isClosingStatus, parseObservationMessage } from './observation-message';
+import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { fitObservationMessage } from './message-bounds';
@@ -172,10 +172,12 @@ type BulkEvidenceRow = FindingColumns & {
   isExposed: boolean,
   /** When the source observed it. Required, or the verdict log and the source would date it differently. */
   evaluatedAt: Date,
-  /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`). */
+  /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`), and on an outside source. */
   connectorId: string | null,
   sourceFindingId: string,
   origin: EvidenceSourceOrigin,
+  /** The outside source the row comes from, which no connector names. */
+  source?: OutsideSourceType,
   reason: string | null,
   message: ValidObservationMessage,
 };
@@ -448,7 +450,7 @@ const upsertEvidenceBatch = async (
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
       origin,
-      source: origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown',
+      source: e.source ?? (origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown'),
       status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
@@ -1174,7 +1176,14 @@ const xtmOneObservationId = (xtmOneAssetId: string) => `${XTM_ONE_SOURCE}:${xtmO
 export type ObservationSender =
   | { kind: 'connector', connectorId: string, source: ObservationSource }
   | { kind: 'push', identity: FindingSourcePushIdentity }
+  | { kind: 'outside', source: OutsideSourceType }
   | { kind: 'manual', userId: string };
+
+/**
+ * The key an observation is stored under. An outside source's ids are prefixed with its type, which
+ * holds no `:`, so they never meet the ids another connector-less source stores on the same finding.
+ */
+const storedObservationId = (sender: ObservationSender, id: string): string => (sender.kind === 'outside' ? `${sender.source}:${id}` : id);
 
 interface ResolvedObservation extends Partial<FindingColumns> {
   supportingAssetId: string,
@@ -1212,7 +1221,7 @@ const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservatio
   : held.assetEvidenceId === resolved.assetEvidenceId);
 
 const observationSourceOf = (sender: ObservationSender): ObservationSource => {
-  if (sender.kind === 'connector') {
+  if (sender.kind === 'connector' || sender.kind === 'outside') {
     return sender.source;
   }
   return sender.kind === 'push' ? sender.identity : 'manual';
@@ -1288,6 +1297,77 @@ const resolveConnectorObservations = async (
   return resolved;
 };
 
+/**
+ * An outside source's messages on the findings they observe: an asset named by OpenCRQ's id, since
+ * the source holds no asset of its own to name it by, a CVE held for the finding, a technique by its
+ * published id. A message whose asset the tenant does not hold, or whose subject it cannot file, is
+ * left out.
+ */
+const resolveOutsideObservations = async (
+  { repo, deps }: ObservationWriteContext,
+  sender: { source: OutsideSourceType },
+  messages: ReadonlyArray<ValidObservationMessage>,
+): Promise<Map<string, ResolvedObservation>> => {
+  const heldIds = new Set(await repo.findHeldAssetIds([...new Set(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : [])))]));
+  const cveIds = new Map<string, string>();
+  for (const code of new Set(messages.flatMap((m) => (m.kind === 'vulnerability' && 'assetId' in m.asset && heldIds.has(m.asset.assetId) ? [m.subject.code?.trim() ?? ''] : [])))) {
+    const cveId = await deps.cve.holdCve(code.toUpperCase());
+    if (cveId !== null) {
+      cveIds.set(code, cveId);
+    }
+  }
+  const references = {
+    cveIds,
+    techniqueIds: await repo.findTechniqueIdsByExternalIds([...new Set(messages.flatMap((m) => m.tests?.techniques?.slice(0, 1) ?? []))]),
+  };
+  const resolved = new Map<string, ResolvedObservation>();
+  for (const message of messages) {
+    const supportingAssetId = 'assetId' in message.asset && heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined;
+    const finding = supportingAssetId === undefined ? null : findingColumnsOf(sender.source, message, references);
+    if (supportingAssetId !== undefined && finding !== null) {
+      resolved.set(message.id, { supportingAssetId, ...finding });
+    }
+  }
+  return resolved;
+};
+
+/** One answer to an item an outside source posted: a closing has no id, nor has an item that is no object. */
+export interface OutsideAnswer {
+  id: string | null,
+  answer: ObservationAnswer,
+}
+
+const idOfItem = (item: unknown): string | null => {
+  const id: unknown = typeof item === 'object' && item !== null ? (item as { id?: unknown }).id : undefined;
+  return typeof id === 'string' ? id : null;
+};
+
+/**
+ * Closes what one reporter holds open or fixed in these scopes of these assets and has not reported
+ * since `asOf`, `not_reported` on a vulnerability or a misconfiguration, `retired` on an expectation,
+ * then derives the assets' findings again. Takes the assets' findings, so it runs in a transaction
+ * holding none. Returns the number of findings that changed to dismissed.
+ */
+const closeUnreportedInScopes = async (
+  repo: SupportingAssetsRepo,
+  tenantId: string,
+  reporter: { connectorId: string } | { outsideSource: string },
+  { scopesByAssetId, assetIds, asOf }: { scopesByAssetId: ReadonlyMap<string, ReadonlySet<string>>, assetIds: Array<string>, asOf: Date },
+  reason: string | null,
+): Promise<number> => {
+  await claimFindingLocks(repo);
+  const lockedIds = new Set((await repo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
+  const unreported = (await repo.findUnreportedObservations(reporter, assetIds, asOf))
+    .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
+  for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
+    for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
+      await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf);
+    }
+  }
+  const written = await rederiveFindings(repo, tenantId, { assetIds, lockedIds }, reason);
+  return written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
+};
+
 interface ObservationBatchOptions {
   /** Why each message was sent, kept on its observation and on the history row a closing writes; its evidence when absent. */
   reasonOf?: (message: ValidObservationMessage) => string | null,
@@ -1313,8 +1393,10 @@ const rowOfMessage = (
   isExposed: message.status === 'open' && message.result !== 'pass',
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
-  sourceFindingId: message.id,
-  origin: sender.kind === 'connector' ? 'connector' : sender.identity,
+  sourceFindingId: storedObservationId(sender, message.id),
+  // An outside source is a connector that runs elsewhere: its observations close by its statement as a connector's do.
+  origin: sender.kind === 'push' ? sender.identity : 'connector',
+  ...(sender.kind === 'outside' ? { source: sender.source } : {}),
   reason: options.reasonOf === undefined ? message.evidence ?? null : options.reasonOf(message),
   message,
 });
@@ -1361,7 +1443,7 @@ const applyObservationBatch = async (
 
   const resolved = await resolve(standing.map(({ index, message }) => ({ index, message })));
   const heldById = Map.groupBy(
-    await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => message.id)),
+    await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => storedObservationId(sender, message.id))),
     (held) => held.sourceFindingId ?? '',
   );
   const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation }> = [];
@@ -1374,7 +1456,7 @@ const applyObservationBatch = async (
       answer(index, message, null, { outcome: 'asset_unknown' });
       continue;
     }
-    const held = heldById.get(message.id) ?? [];
+    const held = heldById.get(storedObservationId(sender, message.id)) ?? [];
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target));
     if (bound === undefined && held.length > 0) {
       const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
@@ -2767,6 +2849,10 @@ export const supportingAssetsService = defineService(
     return atomic(async (ctx) => {
       const { repo: atomicRepo } = ctx;
       await atomicRepo.registerPushIdentity({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION });
+      const pushingAccountId = originServiceAccountId(eventOrigin);
+      if (pushingAccountId !== undefined) {
+        await atomicRepo.bindPushRegistrationAccount('xtm_one', pushingAccountId);
+      }
       const messages = xtmOnePushMessages(findings);
       const known = new Set((await atomicRepo.findObservationsBySourceIds(XTM_ONE_SOURCE, messages.map((m) => m.id))).map((row) => row.sourceFindingId));
       let heldBefore = new Set<string>();
@@ -3108,19 +3194,13 @@ export const supportingAssetsService = defineService(
     let dismissed = 0;
     for (let i = 0; i < allAssetIds.length; i += BATCH_CHUNK_SIZE) {
       const assetIds = allAssetIds.slice(i, i + BATCH_CHUNK_SIZE);
-      dismissed += await atomic(async ({ repo: atomicRepo }) => {
-        await claimFindingLocks(atomicRepo);
-        const lockedIds = new Set((await atomicRepo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
-        const unreported = (await atomicRepo.findUnreportedObservations(statement.connectorId, assetIds, statement.asOf))
-          .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
-        for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
-          for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
-            await atomicRepo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', statement.asOf);
-          }
-        }
-        const written = await rederiveFindings(atomicRepo, tenantId, { assetIds, lockedIds }, statement.reason);
-        return written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
-      });
+      dismissed += await atomic(({ repo: atomicRepo }) => closeUnreportedInScopes(
+        atomicRepo,
+        tenantId,
+        { connectorId: statement.connectorId },
+        { scopesByAssetId, assetIds, asOf: statement.asOf },
+        statement.reason,
+      ));
     }
     return dismissed;
   },
@@ -3148,6 +3228,73 @@ export const supportingAssetsService = defineService(
       );
       return applied;
     });
+  },
+
+  /**
+   * What an outside source posted, as it posted it: observation messages, refused when the schema
+   * does not take them and never cut, and closings, taken only from a source that does not send its
+   * own. Re-reports, closing statuses and each closing are applied in a transaction of their own,
+   * since each takes its findings in one step. Returns one answer per item, in order; a closing has
+   * no id.
+   */
+  applyOutsideMessages: async ({ atomic, repo, eventOrigin }, source: { sourceType: OutsideSourceType, closesItself: boolean }, items: ReadonlyArray<unknown>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    const sender = { kind: 'outside' as const, source: source.sourceType };
+    const answers: Array<OutsideAnswer> = items.map((item) => ({ id: idOfItem(item), answer: { outcome: 'refused', reason: 'invalid_message' } }));
+    const reReports: Array<{ index: number, message: ObservationMessage }> = [];
+    const closingStatuses: Array<{ index: number, message: ObservationMessage }> = [];
+    const closings: Array<{ index: number, closing: ValidObservationClosing }> = [];
+    items.forEach((item, index) => {
+      if (isObservationClosing(item)) {
+        const parsed = observationClosingSchema.safeParse(item);
+        if (parsed.success && source.closesItself) {
+          answers[index] = { id: null, answer: { outcome: 'refused', reason: 'closing_not_allowed' } };
+        } else if (parsed.success) {
+          closings.push({ index, closing: parsed.data });
+        }
+        return;
+      }
+      const parsed = parseObservationMessage(item);
+      if ('refusal' in parsed) {
+        answers[index] = { id: idOfItem(item), answer: { outcome: 'refused', reason: parsed.refusal } };
+      } else if (parsed.message.kind === 'misconfiguration' && parsed.message.subSource !== TESTED_MISCONFIGURATION_CHECK) {
+        // A weakness is filed under its source's own check, and an outside source has none yet.
+        answers[index] = { id: parsed.message.id, answer: { outcome: 'refused', reason: 'kind_not_accepted' } };
+      } else {
+        (isClosingStatus(parsed.message.status) ? closingStatuses : reReports).push({ index, message: item as ObservationMessage });
+      }
+    });
+    for (const group of [reReports, closingStatuses]) {
+      if (group.length === 0) {
+        continue;
+      }
+      const { applied } = await atomic((ctx) => applyObservationBatch(
+        ctx,
+        sender,
+        group.map(({ message }) => message),
+        (standing) => resolveOutsideObservations(ctx, sender, standing.map(({ message }) => message)),
+      ));
+      applied.forEach(({ id, answer }, position) => {
+        answers[group[position]!.index] = { id, answer };
+      });
+    }
+    const heldIds = new Set(await repo.findHeldAssetIds([...new Set(closings.flatMap(({ closing }) => ('assetId' in closing.asset ? [closing.asset.assetId] : [])))]));
+    for (const { index, closing } of closings) {
+      const assetId = 'assetId' in closing.asset && heldIds.has(closing.asset.assetId) ? closing.asset.assetId : null;
+      if (assetId === null) {
+        answers[index] = { id: null, answer: { outcome: 'asset_unknown' } };
+        continue;
+      }
+      await atomic(({ repo: atomicRepo }) => closeUnreportedInScopes(
+        atomicRepo,
+        tenantId,
+        { outsideSource: source.sourceType },
+        { scopesByAssetId: new Map([[assetId, new Set([closing.scope])]]), assetIds: [assetId], asOf: closing.asOf },
+        null,
+      ));
+      answers[index] = { id: null, answer: { outcome: 'accepted' } };
+    }
+    return answers;
   },
 
   /**

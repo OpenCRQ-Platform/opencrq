@@ -85,6 +85,11 @@ export const serviceAccountTokensRepository = defineRepository({
     return revoked.length;
   },
 
+  revokeAccountTokens: ({ db }, serviceAccountId: string) =>
+    db.update(serviceAccountTokens)
+      .set({ revokedAt: sqlAsDate(sql`now()`) })
+      .where(and(eq(serviceAccountTokens.serviceAccountId, serviceAccountId), isNull(serviceAccountTokens.revokedAt))),
+
   updateLastUsed: ({ db }, id: string) =>
     db.update(serviceAccountTokens).set({ lastUsedAt: sqlAsDate(sql`now()`) }).where(eq(serviceAccountTokens.id, id)),
 });
