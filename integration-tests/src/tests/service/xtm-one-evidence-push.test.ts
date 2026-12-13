@@ -326,6 +326,22 @@ describe('XTM One evidence push', () => {
     });
   });
 
+  it('binds XTM One\'s registration to the account of its first push, and keeps it at a push from another', async () => {
+    const pushAs = async () => {
+      const serviceAccountId = uuidv7();
+      await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: `xtm one ${serviceAccountId}` });
+      await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).supportingAssets.upsertPushedEvidence([finding('f-1', { asset: { supportingAssetId: uuidv7() } })]);
+      return serviceAccountId;
+    };
+
+    const first = await pushAs();
+    await pushAs();
+
+    const [registration] = await db.select({ serviceAccountId: findingSourceRegistrations.serviceAccountId })
+      .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.pushIdentity, 'xtm_one'));
+    expect(registration).toEqual({ serviceAccountId: first });
+  });
+
   it('registers XTM One at its first push, and files a weakness under its text, the provider prefix kept', async () => {
     await pushedHost('xtm-repo-1', 'source_code');
     const weaknessOf = (source: string, weakness: string): PushedEvidenceInput => ({
