@@ -6610,6 +6610,9 @@ msgstr "Five readings per technique, and the verdict they give: whether the asse
 msgid "Fix"
 msgstr "Fix"
 
+msgid "Fix available"
+msgstr "Fix available"
+
 msgid "Fix gain"
 msgstr "Fix gain"
 
@@ -6618,6 +6621,9 @@ msgstr "Fix the name pattern to see the matching assets."
 
 msgid "Fix your failing assets"
 msgstr "Fix your failing assets"
+
+msgid "Fixed version"
+msgstr "Fixed version"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
@@ -7372,6 +7378,9 @@ msgstr "Install the license in XTM One"
 
 msgid "Installed on this instance"
 msgstr "Installed on this instance"
+
+msgid "Installed version"
+msgstr "Installed version"
 
 msgid "Installed vulnerable software"
 msgstr "Installed vulnerable software"

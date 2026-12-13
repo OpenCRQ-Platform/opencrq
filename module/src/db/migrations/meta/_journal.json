@@ -426,6 +426,13 @@
       "when": 1797144735577,
       "tag": "0060_one_message_per_source",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797149163132,
+      "tag": "0061_source_reports_cwe_and_versions",
+      "breakpoints": true
     }
   ],
   "version": "7",

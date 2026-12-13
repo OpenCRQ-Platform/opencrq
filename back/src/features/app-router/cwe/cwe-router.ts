@@ -4,7 +4,7 @@ import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-rou
 import { router } from '../../../trpc';
 import { userSessionOnly } from '../user-session-only';
 
-const CweExternalId = z.string().regex(/^CWE-\d+$/);
+export const CweExternalId = z.string().regex(/^CWE-\d+$/);
 
 const CatalogueEntrySchema = z.object({
   externalId: z.string(),

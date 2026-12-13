@@ -257,6 +257,8 @@ export const TESTED_MISCONFIGURATION_CHECK = 'tls-pqc' satisfies Misconfiguratio
 /** The longest wording of a defect a check may give (`misconfigurationDetail`). */
 export const MISCONFIGURATION_DETAIL_MAX_LENGTH = 512;
 
+export const REPORTED_CWE_IDS_MAX = 10;
+
 /** The defects a check names: the kinds a measurement rule may count against a control, and a check verdict may carry. */
 export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
   'handshake_failed',
