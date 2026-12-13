@@ -3137,21 +3137,17 @@ export const supportingAssetsService = defineService(
         throw newError('A connector sends observations under its registration, and this one has none', { connectorId });
       }
       const codes = await ctx.repo.findCveCodes([...new Set(rows.flatMap((row) => (row.cveId === null ? [] : [row.cveId])))]);
-      const sent = rows.map((row) => {
-        const message = connectorRowMessage(row, registration, row.cveId === null ? null : codes.get(row.cveId) ?? null);
-        return { message, row, observedAt: row.evaluatedAt, status: message.status, result: message.result ?? null };
-      });
-      // The row that stands for an id is the one its message ordering keeps, a fail over a pass of one run.
-      const standingRows = new Map([...Map.groupBy(sent, ({ message }) => message.id)].flatMap(([id, entries]) => {
-        const latest = latestObservation(entries);
-        return latest === undefined ? [] : [[id, latest.row] as const];
-      }));
+      const rowByMessage = new Map(rows.map((row) => [connectorRowMessage(row, registration, row.cveId === null ? null : codes.get(row.cveId) ?? null), row]));
       const { applied } = await applyObservationBatch(
         ctx,
         { kind: 'connector', connectorId, source: registration.source },
         registration,
-        sent.map(({ message }) => message),
-        () => Promise.resolve(new Map([...standingRows].map(([id, row]) => [id, { ...row, row }]))),
+        [...rowByMessage.keys()],
+        // Handed the message that stands for each id, so the row filed is always the one answered.
+        (standing) => Promise.resolve(new Map(standing.flatMap((message) => {
+          const row = rowByMessage.get(message);
+          return row === undefined ? [] : [[message.id, { ...row, row }] as const];
+        }))),
       );
       return applied;
     });
