@@ -1,4 +1,3 @@
-import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { Icon, Switch, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -15,7 +14,7 @@ import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { OneLineChips } from '../../asset-dependencies/components/one-line-chips';
-import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { definitionKindLabel, testsFunctionLabel } from '../../definition-mapping/definition-mapping-vocabulary';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { measurementRulesListSearchSchema } from '../measurement-rules-list-search';
 import { conditionSummaries, controlOfTarget, countsAgainstOptions, targetLabel } from '../measurement-rules-utils';
@@ -29,6 +28,8 @@ const CutText = ({ value, className }: { value: string, className?: string }): R
 );
 
 type Editor = { rule: MeasurementRule | null } | null;
+
+const CONDITION_LABELS = { kind: definitionKindLabel, testsFunction: testsFunctionLabel };
 
 /** Read by every member, while only a holder of the right to manage security creates, edits, enables or deletes a rule. */
 export const MeasurementRulesDataTable: FunctionComponent = () => {
@@ -48,6 +49,18 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   }));
 
   const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
+  // A finding's mapping opens a rule, or asks for a new one on its definition, through the address.
+  const linkedRule = filters.rule === undefined ? undefined : rules?.find((rule) => rule.id === filters.rule);
+  const prefill = filters.newKind !== undefined && filters.newNamespace !== undefined
+    ? { kind: filters.newKind, namespace: filters.newNamespace, codePattern: filters.newCode ?? '' }
+    : undefined;
+  const drawerEditor: Editor = editor ?? (linkedRule !== undefined && canEdit ? { rule: linkedRule } : null) ?? (prefill !== undefined && canEdit ? { rule: null } : null);
+  const closeDrawer = () => {
+    setEditor(null);
+    if (filters.rule !== undefined || prefill !== undefined) {
+      setFilters({ rule: undefined, newKind: undefined, newNamespace: undefined, newCode: undefined });
+    }
+  };
   const allTargets = options?.targets ?? [];
   const targets = new Map(allTargets.map((target) => [target.id, targetLabel(target)]));
   const targetOf = (rule: MeasurementRule) => targets.get(rule.capabilityId) ?? rule.capabilityExternalId;
@@ -57,8 +70,6 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const shownRules = countsAgainst === undefined
     ? rules ?? []
     : (rules ?? []).filter((rule) => controlOfTarget(rule.capabilityId, allTargets) === countsAgainst);
-
-  const label = (check: MisconfigurationCheck, kind: MisconfigurationKind) => `${check} · ${misconfigurationKindLabel(kind)}`;
 
   const handleDeleteConfirm = () => {
     const id = confirmationDialog.confirm();
@@ -77,12 +88,12 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
     },
     {
       id: 'conditions',
-      accessorFn: (row) => conditionSummaries(row, label).join(', '),
+      accessorFn: (row) => conditionSummaries(row, CONDITION_LABELS).join(', '),
       enableSorting: false,
       header: t`Conditions`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.conditions,
       cell: ({ row }): ReactElement => (
-        <OneLineChips items={conditionSummaries(row.original, label).map((summary) => ({ key: summary, label: summary }))} />
+        <OneLineChips items={conditionSummaries(row.original, CONDITION_LABELS).map((summary) => ({ key: summary, label: summary }))} />
       ),
     },
     {
@@ -98,7 +109,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       header: t`Matches`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.matchCount,
       cell: ({ row }): ReactElement => (
-        <TooltipHint hint={t`Open findings of this kind`}>
+        <TooltipHint hint={t`Open findings filed under a definition it maps`}>
           <span>{row.original.matchCount}</span>
         </TooltipHint>
       ),
@@ -152,10 +163,10 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   ];
 
   const pendingName = rules?.find((rule) => rule.id === confirmationDialog.pendingId)?.name ?? '';
-  const intro = t`A rule counts one kind of misconfiguration against a control or layer, whatever source reported it.`;
+  const intro = t`A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings.`;
 
   return (
-    <DetailPageLayout title={t`Measurement Rules`}>
+    <DetailPageLayout title={t`Mapping rules`}>
       <Text variant="content-compact" className="text-default-secondary">{intro}</Text>
       {hasManageSecurity === false && (
         <Text variant="content-compact" className="text-default-secondary">
@@ -195,10 +206,10 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
           initialSorting={[{ id: 'name', desc: false }]}
           onCreate={canEdit ? () => setEditor({ rule: null }) : undefined}
           onClickRow={canEdit ? ({ original }) => setEditor({ rule: original }) : undefined}
-          emptyState={<ListEmptyCard title={<Trans>No measurement rules yet</Trans>} body={intro} actions={null} />}
+          emptyState={<ListEmptyCard title={<Trans>No mapping rules yet</Trans>} body={intro} actions={null} />}
         />
       </TooltipHintProvider>
-      {canEdit && <MeasurementRuleDrawer open={editor !== null} rule={editor?.rule ?? null} onClose={() => setEditor(null)} />}
+      {canEdit && <MeasurementRuleDrawer open={drawerEditor !== null} rule={drawerEditor?.rule ?? null} prefill={editor === null ? prefill : undefined} onClose={closeDrawer} />}
       <DeleteConfirmDialog
         open={confirmationDialog.isOpen}
         onOpenChange={(open) => {
@@ -208,7 +219,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
         }}
         onConfirm={handleDeleteConfirm}
         title={<Trans>Delete the rule “{pendingName}”</Trans>}
-        description={<Trans>Its kind of misconfiguration stops counting against its control or layer.</Trans>}
+        description={<Trans>The definitions it maps stop touching its control or layer, each change logged on their mapping.</Trans>}
       />
     </DetailPageLayout>
   );

@@ -34,6 +34,7 @@ const UniqueMisconfigurationFindingLayout = () => {
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: UNIQUE_MISCONFIGURATION_FINDING_ROUTE, to: 'overview', search: true }) },
+    { key: 'mapping', label: t`Mapping`, linkOption: linkOptions({ from: UNIQUE_MISCONFIGURATION_FINDING_ROUTE, to: 'mapping', search: true }) },
     { key: 'assets', label: t`Assets`, linkOption: linkOptions({ from: UNIQUE_MISCONFIGURATION_FINDING_ROUTE, to: 'assets', search: true }) },
     { key: 'events', label: t`Events`, linkOption: linkOptions({ from: UNIQUE_MISCONFIGURATION_FINDING_ROUTE, to: 'events', search: true }) },
   ];

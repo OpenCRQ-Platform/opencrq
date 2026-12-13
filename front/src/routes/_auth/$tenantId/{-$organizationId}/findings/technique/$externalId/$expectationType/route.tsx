@@ -30,6 +30,7 @@ const UniqueTechniqueFindingLayout = () => {
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'overview' }) },
+    { key: 'mapping', label: t`Mapping`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'mapping' }) },
     { key: 'assets', label: t`Assets`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'assets' }) },
     { key: 'events', label: t`Events`, linkOption: linkOptions({ from: UNIQUE_TECHNIQUE_FINDING_ROUTE, to: 'events' }) },
   ];

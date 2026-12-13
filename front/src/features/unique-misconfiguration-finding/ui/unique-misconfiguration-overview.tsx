@@ -36,7 +36,7 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, targets: Array<Mi
         </Text>
         <DossierCardFooter>
           <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={dossierLinkClassName}>
-            <Trans>See the measurement rules</Trans>
+            <Trans>See the mapping rules</Trans>
           </Link>
         </DossierCardFooter>
       </DossierCard>

@@ -1,44 +1,83 @@
 import { uuidv7 } from 'uuidv7';
 import type { InferRepository } from '../../registry';
-import type { MeasurementRuleRow } from './repository';
-import type { MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '../supporting-assets/constants';
+import type { MappingValueRef, MeasurementRuleRow } from './repository';
+import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { ControlCountedKinds, MisconfigurationTarget } from './misconfiguration-rules';
 import type { MeasurementRuleTechnique } from './constants';
+import type { MappingRuleCondition } from './mapping-rules';
+import type { FindingMapping } from './definition-mapping';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
-import { requireTenantId } from '../../security';
+import { originUserId, requireTenantId } from '../../security';
 import { measuredCheckOf } from '../controls/capability/measured-coverage';
 import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
 import { countedKindsOfControl } from './misconfiguration-rules';
-import { CapabilityNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
+import { legacyPairOf } from './mapping-rules';
+import { MAPPING_CHANGE_LIMIT } from './constants';
+import { findingMappingOf } from './definition-mapping';
+import { CapabilityNotFoundError, FindingDefinitionNotFoundError, MeasurementRuleNotFoundError, MeasurementRuleRefusedError } from './errors';
 import { controlPointsRepository } from './repository';
 
 type Repo = InferRepository<typeof controlPointsRepository>;
 
-/** A misconfiguration rule: one kind its source reports counts against the control or layer. */
-export interface MisconfigurationRuleInput {
+export interface MappingRuleInput {
   name: string,
   capabilityId: string,
   enabled: boolean,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationDefectKind,
+  condition: MappingRuleCondition,
+  /** The targeted expectations' passes speak for `reach` of their asset; null unless `measures`. */
+  measures: boolean,
+  reach: number | null,
   /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new rule names none and an edited one keeps its own. */
   techniques?: ReadonlyArray<MeasurementRuleTechnique>,
 }
 
+/** Where a unique finding's definitions are read from: its address on the findings pages. */
+export type FindingMappingAddress =
+  | { type: 'misconfiguration', check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null }
+  | { type: 'technique', externalId: string, expectationType: ExpectationType };
+
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
 const MISCONFIGURATION_RULE_UNIQUE = 'measurement_rules_misconfiguration_idx';
 
-const misconfigurationKey = (check: string, kind: string) => `${check}:${kind}`;
-
 /** Any control or layer: a misconfiguration lowers what is declared, so no injector has to read it. */
-const checkMisconfigurationRuleInput = async (repo: Repo, input: MisconfigurationRuleInput): Promise<void> => {
+const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput): Promise<void> => {
   if (input.name.trim() === '') {
     throw new MeasurementRuleRefusedError('A rule needs a name');
+  }
+  if (input.condition.namespace.trim() === '') {
+    throw new MeasurementRuleRefusedError('A rule needs a namespace');
+  }
+  if (input.condition.kind !== 'expectation' && (input.condition.testsFamily !== null || input.condition.testsFunction !== null || input.measures)) {
+    throw new MeasurementRuleRefusedError('Only an expectation tests a defence or measures');
+  }
+  if (input.measures && (input.reach === null || input.reach < 0 || input.reach > 1)) {
+    throw new MeasurementRuleRefusedError('A rule that measures needs a reach between 0 and 1');
   }
   if ((await repo.findCapabilityExternalId(input.capabilityId)) === null) {
     throw new CapabilityNotFoundError(input.capabilityId);
   }
+};
+
+const ruleColumnsOf = (input: MappingRuleInput) => {
+  const codePattern = input.condition.codePattern?.trim() ?? '';
+  const condition = { ...input.condition, namespace: input.condition.namespace.trim(), codePattern: codePattern === '' ? null : codePattern };
+  const pair = legacyPairOf(condition);
+  return {
+    name: input.name.trim(),
+    type: pair === null ? 'mapping' as const : 'misconfiguration' as const,
+    capabilityId: input.capabilityId,
+    enabled: input.enabled,
+    misconfigurationCheck: pair?.check ?? null,
+    misconfigurationKind: pair?.kind ?? null,
+    definitionKind: condition.kind,
+    namespace: condition.namespace,
+    codePattern: condition.codePattern,
+    testsFamily: condition.testsFamily,
+    testsFunction: condition.testsFunction,
+    measures: input.measures,
+    reach: input.measures ? input.reach : null,
+  };
 };
 
 const techniqueKey = (technique: MeasurementRuleTechnique) => `${technique.techniqueExternalId}:${technique.function}`;
@@ -83,22 +122,22 @@ export const controlPointsService = defineService('controlPoints', controlPoints
 
   /** Each rule with the applicable findings of its kind, enabled or not. */
   listMeasurementRulesWithMatches: async ({ repo }): Promise<Array<MeasurementRuleRow & { matchCount: number, techniques: Array<MeasurementRuleTechnique> }>> => {
-    const rules = await repo.listMeasurementRules();
-    const techniquesByRule = Map.groupBy(await repo.findRuleTechniques(), (row) => row.ruleId);
-    const findings = new Map((await repo.countApplicableMisconfigurations()).map((row) => [misconfigurationKey(row.check, row.kind), row.findings]));
+    const [rules, techniques, matches] = await Promise.all([repo.listMeasurementRules(), repo.findRuleTechniques(), repo.countRuleMatches()]);
+    const techniquesByRule = Map.groupBy(techniques, (row) => row.ruleId);
+    const findings = new Map(matches.map((row) => [row.ruleId, row.findings]));
     return rules.map((rule) => ({
       ...rule,
-      matchCount: findings.get(misconfigurationKey(rule.misconfigurationCheck ?? '', rule.misconfigurationKind ?? '')) ?? 0,
+      matchCount: findings.get(rule.id) ?? 0,
       techniques: (techniquesByRule.get(rule.id) ?? []).map(({ techniqueExternalId, function: fn }) => ({ techniqueExternalId, function: fn })),
     }));
   },
 
-  /** What a rule may name: every control and layer of the catalogue, in its order. */
   getMeasurementRuleOptions: async ({ repo }) => {
-    const capabilities = await repo.findCapabilities();
+    const [capabilities, families] = await Promise.all([repo.findCapabilities(), repo.findDefenceFamilies()]);
     const names = new Map(capabilities.map((capability) => [capability.id, capability.name]));
     return {
       targets: capabilities.map((capability) => ({ ...capability, parentName: capability.parentId === null ? null : names.get(capability.parentId) ?? null })),
+      families,
     };
   },
 
@@ -121,11 +160,9 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   getAssetMisconfigurationTechniques: async ({ repo }, supportingAssetId: string) =>
     repo.findAssetMisconfigurationTechniques(supportingAssetId),
 
-  /** The applicable findings a misconfiguration rule of this kind counts, the first `limit` by asset. */
-  previewMisconfigurationRule: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }, limit: number) => {
-    const total = (await repo.countApplicableMisconfigurations())
-      .find((row) => row.check === input.check && row.kind === input.kind)?.findings ?? 0;
-    return { total, findings: total === 0 ? [] : await repo.findApplicableMisconfigurations(input.check, input.kind, limit) };
+  previewMappingRule: async ({ repo }, condition: MappingRuleCondition, limit: number) => {
+    const codePattern = condition.codePattern?.trim() ?? '';
+    return repo.previewMappingRule({ ...condition, codePattern: codePattern === '' ? null : codePattern }, limit);
   },
 
   /** Any rule, a default one included. */
@@ -174,34 +211,26 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   /**
-   * A kind its source reports counts against the control or layer from the next reading on: a
-   * measured layer's verdicts from the next sync, any other control's tested efficacy from the next
-   * run of each scenario.
+   * A rule holding a check and kind counts that kind from the next reading on: a measured layer's
+   * verdicts from the next sync, any other control's tested efficacy from the next run of each scenario.
    */
-  createMisconfigurationRule: async ({ atomic, eventOrigin }, input: MisconfigurationRuleInput): Promise<{ id: string }> => {
+  createMappingRule: async ({ atomic, eventOrigin }, input: MappingRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
     const id = uuidv7();
     return atomic(async ({ repo }) => {
-      await checkMisconfigurationRuleInput(repo, input);
+      await checkMappingRuleInput(repo, input);
       const techniques = input.techniques ?? [];
       await checkRuleTechniques(repo, input.capabilityId, techniques);
-      await writeRule(() => repo.insertMeasurementRule({
-        id,
-        tenantId,
-        name: input.name.trim(),
-        type: 'misconfiguration',
-        capabilityId: input.capabilityId,
-        enabled: input.enabled,
-        misconfigurationCheck: input.check,
-        misconfigurationKind: input.kind,
-      }));
-      await repo.setRuleTechniques(tenantId, id, techniques);
+      await repo.withMappingCause('rule_created', async () => {
+        await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ...ruleColumnsOf(input) }));
+        await repo.setRuleTechniques(tenantId, id, techniques);
+      });
       return { id };
     });
   },
 
-  /** A default rule keeps its name, kind and target; only whether it is enabled and its techniques change. */
-  updateMisconfigurationRule: async ({ atomic, eventOrigin }, id: string, input: MisconfigurationRuleInput): Promise<void> => {
+  /** A default rule keeps its name, condition and target; only whether it is enabled and its techniques change. */
+  updateMappingRule: async ({ atomic, eventOrigin }, id: string, input: MappingRuleInput): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
       const rule = await ruleOf(repo, id);
@@ -211,23 +240,17 @@ export const controlPointsService = defineService('controlPoints', controlPoints
           await repo.setRuleTechniques(tenantId, id, input.techniques);
         }
         await repo.updateMeasurementRule(id, { enabled: input.enabled });
-        return;
-      }
-      await checkMisconfigurationRuleInput(repo, input);
-      // A rule moved to another target cannot keep techniques picked among the former one's edges.
-      const techniques = input.techniques ?? (input.capabilityId === rule.capabilityId ? undefined : []);
-      if (techniques !== undefined) {
-        await checkRuleTechniques(repo, input.capabilityId, techniques);
-      }
-      await writeRule(() => repo.updateMeasurementRule(id, {
-        name: input.name.trim(),
-        capabilityId: input.capabilityId,
-        enabled: input.enabled,
-        misconfigurationCheck: input.check,
-        misconfigurationKind: input.kind,
-      }));
-      if (techniques !== undefined) {
-        await repo.setRuleTechniques(tenantId, id, techniques);
+      } else {
+        await checkMappingRuleInput(repo, input);
+        // A rule moved to another target cannot keep techniques picked among the former one's edges.
+        const techniques = input.techniques ?? (input.capabilityId === rule.capabilityId ? undefined : []);
+        if (techniques !== undefined) {
+          await checkRuleTechniques(repo, input.capabilityId, techniques);
+        }
+        await writeRule(() => repo.updateMeasurementRule(id, ruleColumnsOf(input)));
+        if (techniques !== undefined) {
+          await repo.setRuleTechniques(tenantId, id, techniques);
+        }
       }
     });
   },
@@ -237,6 +260,49 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
       await repo.deleteMeasurementRules(ids);
+    });
+  },
+
+  getFindingMapping: async ({ repo, eventOrigin }, address: FindingMappingAddress): Promise<FindingMapping> => {
+    requireTenantId(eventOrigin);
+    const definitionIds = address.type === 'misconfiguration'
+      ? await repo.findMisconfigurationDefinitionIds(address)
+      : await repo.findTechniqueDefinitionIds(address.externalId, address.expectationType === 'prevention' ? 'prevent' : 'detect');
+    const [definitions, values, removals, changes] = await Promise.all([
+      repo.findDefinitions(definitionIds),
+      repo.findMappingValues(definitionIds),
+      repo.findMappingRemovals(definitionIds),
+      repo.findMappingChanges(definitionIds, MAPPING_CHANGE_LIMIT),
+    ]);
+    const techniqueIds = [...new Set(values.flatMap((value) => (value.techniqueExternalId === null ? [] : [value.techniqueExternalId])))];
+    const tactics = await repo.findTechniqueTactics(techniqueIds);
+    return findingMappingOf({ definitions, values, removals, changes, tactics });
+  },
+
+  /** The value stays out of the definition's mapping whatever asserts it, until restored: a control or layer takes its techniques along. */
+  removeMappingValue: async ({ atomic, eventOrigin }, value: MappingValueRef): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const userId = originUserId(eventOrigin) ?? null;
+    await atomic(async ({ repo }) => {
+      if ((await repo.findDefinitions([value.definitionId])).length === 0) {
+        throw new FindingDefinitionNotFoundError(value.definitionId);
+      }
+      if (await repo.insertMappingRemoval({ id: uuidv7(), tenantId, ...value, removedBy: userId })) {
+        await repo.insertMappingChange({ id: uuidv7(), tenantId, ...value, change: 'removed', cause: 'removed_by_user', userId });
+      }
+    });
+  },
+
+  restoreMappingValue: async ({ atomic, eventOrigin }, value: MappingValueRef): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const userId = originUserId(eventOrigin) ?? null;
+    await atomic(async ({ repo }) => {
+      if ((await repo.findDefinitions([value.definitionId])).length === 0) {
+        throw new FindingDefinitionNotFoundError(value.definitionId);
+      }
+      if (await repo.deleteMappingRemoval(value)) {
+        await repo.insertMappingChange({ id: uuidv7(), tenantId, ...value, change: 'restored', cause: 'restored_by_user', userId });
+      }
     });
   },
 });

@@ -65,7 +65,7 @@ const EffectChip: FunctionComponent<{ supportingAssetId: string, target: Misconf
 
 const MeasurementRulesLink: FunctionComponent<{ tenantId: string }> = ({ tenantId }) => (
   <Link to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules" params={{ tenantId }} className={dossierLinkClassName}>
-    <Trans>See the measurement rules</Trans>
+    <Trans>See the mapping rules</Trans>
   </Link>
 );
 

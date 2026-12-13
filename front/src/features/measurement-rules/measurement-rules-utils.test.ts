@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MeasurementRule } from './measurement-rules-utils';
-import { conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, isRuleTechniqueSelected, targetLabel, toggleRuleTechnique } from './measurement-rules-utils';
+import { conditionOfDraft, conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, isRuleTechniqueSelected, targetLabel, toggleRuleTechnique } from './measurement-rules-utils';
 
 const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   id: '00000000-0000-4000-8000-000000000001',
@@ -12,12 +12,19 @@ const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   isDefault: false,
   misconfigurationCheck: null,
   misconfigurationKind: null,
+  definitionKind: 'expectation',
+  namespace: 'tls-pqc',
+  codePattern: null,
+  testsFamily: null,
+  testsFunction: null,
+  measures: false,
+  reach: null,
   matchCount: 0,
   techniques: [],
   ...overrides,
 });
 
-const label = (check: string, kind: string) => `${check} ${kind}`;
+const labels = { kind: (kind: string) => kind, testsFunction: (fn: string) => fn };
 
 const target = (id: string, name: string, parentName: string | null = null, parentId: string | null = null) => ({ id, externalId: id.toUpperCase(), name, parentId, parentName });
 
@@ -29,13 +36,18 @@ describe('targetLabel', () => {
 });
 
 describe('draftOf', () => {
-  it('starts a new rule enabled, with no target and no kind', () => {
-    expect(draftOf(null)).toMatchObject({ capabilityId: null, enabled: true, check: 'tls-pqc', kind: null });
+  it('starts a new rule enabled, with no target and no identifier', () => {
+    expect(draftOf(null)).toMatchObject({ capabilityId: null, enabled: true, kind: 'expectation', namespace: 'tls-pqc', codePattern: '' });
   });
 
-  it('keeps an existing rule\'s kind and target', () => {
-    expect(draftOf(rule({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', enabled: false })))
-      .toMatchObject({ capabilityId: '00000000-0000-4000-8000-000000000002', check: 'tls-pqc', kind: 'no_tls13', enabled: false });
+  it('starts a new rule from the definition its page asked for', () => {
+    expect(draftOf(null, { kind: 'misconfiguration', namespace: 'openaev', codePattern: 'smb signing not required' }))
+      .toMatchObject({ kind: 'misconfiguration', namespace: 'openaev', codePattern: 'smb signing not required' });
+  });
+
+  it('keeps an existing rule\'s condition, target and reach, in percent', () => {
+    expect(draftOf(rule({ codePattern: 'tls13_supported', measures: true, reach: 0.8, enabled: false })))
+      .toMatchObject({ capabilityId: '00000000-0000-4000-8000-000000000002', codePattern: 'tls13_supported', measures: true, reachPercent: 80, enabled: false });
   });
 });
 
@@ -54,8 +66,16 @@ describe('the techniques of a misconfiguration rule', () => {
 });
 
 describe('conditionSummaries', () => {
-  it('names a rule by its source and kind', () => {
-    expect(conditionSummaries(rule({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol' }), label)).toEqual(['tls-pqc legacy_protocol']);
+  it('names a rule by its namespace and kind, then each condition it sets', () => {
+    expect(conditionSummaries(rule({ codePattern: 'legacy_protocol_refused' }), labels)).toEqual(['tls-pqc · expectation', 'legacy_protocol_refused']);
+    expect(conditionSummaries(rule({ namespace: 'openaev', testsFamily: 'EDR', testsFunction: 'detect' }), labels)).toEqual(['openaev · expectation', 'EDR', 'detect']);
+  });
+});
+
+describe('conditionOfDraft', () => {
+  it('sends an empty pattern as none, and what an expectation tests only on an expectation', () => {
+    expect(conditionOfDraft({ kind: 'misconfiguration', namespace: 'xtm-one', codePattern: '  ', testsFamily: 'EDR', testsFunction: 'detect' }))
+      .toEqual({ kind: 'misconfiguration', namespace: 'xtm-one', codePattern: null, testsFamily: null, testsFunction: null });
   });
 });
 

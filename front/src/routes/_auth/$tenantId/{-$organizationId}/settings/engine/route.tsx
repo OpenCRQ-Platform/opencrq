@@ -11,7 +11,7 @@ const EngineSettingsLayout = () => {
   const { hasManageSecurity } = Route.useRouteContext();
   const measurementRules = {
     linkOption: linkOptions({ from: '/$tenantId/{-$organizationId}/settings/engine', to: 'measurement-rules' }),
-    label: t`Measurement Rules`,
+    label: t`Mapping rules`,
     icon: <Icon name="flask-conical" size={16} />,
   };
   const entries = hasManageSecurity
@@ -30,7 +30,7 @@ const EngineSettingsLayout = () => {
   );
 };
 
-/** A member without MANAGE_SECURITY reads the measurement rules only, the rest of the engine settings being refused to them. */
+/** A member without MANAGE_SECURITY reads the mapping rules only, the rest of the engine settings being refused to them. */
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/engine')({
   beforeLoad: async ({ params, location }) => {
     const hasManageSecurity = await trpcClient.capabilities.hasManageSecurity.query();

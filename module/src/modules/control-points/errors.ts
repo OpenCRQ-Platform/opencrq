@@ -29,3 +29,13 @@ export class MeasurementRuleNotFoundError extends StructuredError {
     super('No measurement rule has this id', { data: { ruleId } });
   }
 }
+
+export class FindingDefinitionNotFoundError extends StructuredError {
+  override readonly name: string = 'FindingDefinitionNotFoundError';
+
+  override readonly reason: string = 'FINDING_DEFINITION_NOT_FOUND';
+
+  constructor(definitionId: string) {
+    super('No finding definition has this id', { data: { definitionId } });
+  }
+}

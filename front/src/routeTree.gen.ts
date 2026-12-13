@@ -247,10 +247,12 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThr
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindLogsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs'
@@ -2224,6 +2226,15 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindE
         AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindRouteRoute,
     } as any,
   )
+const AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRouteImport.update(
+    {
+      id: '/mapping',
+      path: '/mapping',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindRouteRoute,
+    } as any,
+  )
 const AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute =
   AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRouteImport.update(
     {
@@ -2256,6 +2267,15 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpecta
     {
       id: '/events',
       path: '/events',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRouteImport.update(
+    {
+      id: '/mapping',
+      path: '/mapping',
       getParentRoute: () =>
         AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRoute,
     } as any,
@@ -2670,9 +2690,11 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitreAttackTechniquesTechniqueExternalIdRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRoute
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute
+  '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute
+  '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindLogsRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/overview': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindOverviewRoute
@@ -2860,9 +2882,11 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/threat-center/threats/$threatId': typeof AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdIndexRoute
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRoute
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute
+  '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute
   '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute
+  '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindLogsRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/overview': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindOverviewRoute
@@ -3124,9 +3148,11 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitreAttackTechniquesTechniqueExternalIdRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRoute
   '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute
   '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute
   '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRoute
   '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute
   '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindLogsRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/overview': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindOverviewRoute
@@ -3388,9 +3414,11 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId'
     | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets'
     | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events'
+    | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping'
     | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events'
+    | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/overview'
@@ -3578,9 +3606,11 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/threat-center/threats/$threatId'
     | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets'
     | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events'
+    | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping'
     | '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events'
+    | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/overview'
@@ -3841,9 +3871,11 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId'
     | '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets'
     | '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events'
+    | '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping'
     | '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview'
     | '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets'
     | '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events'
+    | '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping'
     | '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/logs'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/overview'
@@ -5540,6 +5572,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindRouteRoute
     }
+    '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping'
+      path: '/mapping'
+      fullPath: '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindRouteRoute
+    }
     '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview': {
       id: '/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview'
       path: '/overview'
@@ -5566,6 +5605,13 @@ declare module '@tanstack/react-router' {
       path: '/events'
       fullPath: '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping'
+      path: '/mapping'
+      fullPath: '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRoute
     }
     '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview': {
@@ -6109,6 +6155,7 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteWithChildren 
 interface AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindRouteRouteChildren {
   AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindIndexRoute
 }
@@ -6119,6 +6166,8 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindR
       AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindAssetsRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindEventsRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindMappingRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindOverviewRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindIndexRoute:
@@ -6133,6 +6182,7 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsMisconfigurationCheckKindR
 interface AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRouteChildren {
   AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeIndexRoute
 }
@@ -6143,6 +6193,8 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpecta
       AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeAssetsRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeEventsRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeMappingRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeOverviewRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeIndexRoute:

@@ -719,6 +719,9 @@ msgstr "{count} ({sharePercent}%)"
 msgid "{count} items"
 msgstr "{count} items"
 
+msgid "{count} rules"
+msgstr "{count} rules"
+
 msgid "{count} techniques"
 msgstr "{count} techniques"
 
@@ -1168,6 +1171,9 @@ msgstr "{name} is supported by…"
 msgid "{name} not reached"
 msgstr "{name} not reached"
 
+msgid "{name} on port {port}"
+msgstr "{name} on port {port}"
+
 msgid "{name} partly reached"
 msgstr "{name} partly reached"
 
@@ -1313,6 +1319,9 @@ msgstr "{pending, plural, one {# threat being processed} other {# threats being 
 
 msgid "{pendingCount, plural, one {Show pending changes · #} other {Show pending changes · #}}"
 msgstr "{pendingCount, plural, one {Show pending changes · #} other {Show pending changes · #}}"
+
+msgid "{pendingCount, plural, one {The # technique opened through it is removed too. The removal holds after every sync and every rule change, until someone restores it.} other {The # techniques opened through it are removed too. The removal holds after every sync and every rule change, until someone restores it.}}"
+msgstr "{pendingCount, plural, one {The # technique opened through it is removed too. The removal holds after every sync and every rule change, until someone restores it.} other {The # techniques opened through it are removed too. The removal holds after every sync and every rule change, until someone restores it.}}"
 
 msgid "{percent}%"
 msgstr "{percent}%"
@@ -1643,11 +1652,11 @@ msgstr "{total, plural, one {# notification} other {# notifications}}"
 msgid "{total, plural, one {# pending change} other {# pending changes}}"
 msgstr "{total, plural, one {# pending change} other {# pending changes}}"
 
-msgid "{total, plural, one {Counts # open finding against the target.} other {Counts # open findings against the target.}}"
-msgstr "{total, plural, one {Counts # open finding against the target.} other {Counts # open findings against the target.}}"
-
 msgid "{total, plural, one {Links # supporting asset.} other {Links # supporting assets.}}"
 msgstr "{total, plural, one {Links # supporting asset.} other {Links # supporting assets.}}"
+
+msgid "{total, plural, one {Maps # open finding to the target.} other {Maps # open findings to the target.}}"
+msgstr "{total, plural, one {Maps # open finding to the target.} other {Maps # open findings to the target.}}"
 
 msgid "{total, plural, one {Save # change} other {Save # changes}}"
 msgstr "{total, plural, one {Save # change} other {Save # changes}}"
@@ -2063,9 +2072,6 @@ msgstr "A detected attack costs three quarters of an undetected one, the rate th
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 
-msgid "A finding counts when its source reported this kind."
-msgstr "A finding counts when its source reported this kind."
-
 msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 msgstr "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 
@@ -2168,11 +2174,11 @@ msgstr "A risk scope with no simulated scenario is left out."
 msgid "A row groups every applicable finding of one CVE, or of one technique in prevention or in detection, over the scope's assets. Its score is that of its worst finding, which the row opens."
 msgstr "A row groups every applicable finding of one CVE, or of one technique in prevention or in detection, over the scope's assets. Its score is that of its worst finding, which the row opens."
 
-msgid "A rule counts one kind of misconfiguration against a control or layer, whatever source reported it."
-msgstr "A rule counts one kind of misconfiguration against a control or layer, whatever source reported it."
-
 msgid "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
 msgstr "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
+
+msgid "A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings."
+msgstr "A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings."
 
 msgid "A rule needs at least one condition"
 msgstr "A rule needs at least one condition"
@@ -2963,6 +2969,12 @@ msgstr "Any connector"
 msgid "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 msgstr "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 
+msgid "Any family"
+msgstr "Any family"
+
+msgid "Any function"
+msgstr "Any function"
+
 msgid "Any initial access"
 msgstr "Any initial access"
 
@@ -3022,6 +3034,9 @@ msgstr "Application incompatibility"
 
 msgid "Applications"
 msgstr "Applications"
+
+msgid "Applied"
+msgstr "Applied"
 
 msgid "Applied to each scenario of the scope on its own, never to their sum. A scenario can set its own threshold from its loss exceedance curve."
 msgstr "Applied to each scenario of the scope on its own, never to their sum. A scenario can set its own threshold from its loss exceedance curve."
@@ -3792,6 +3807,9 @@ msgstr "Business Resources"
 msgid "Business resources are platform reference data and cannot be edited."
 msgstr "Business resources are platform reference data and cannot be edited."
 
+msgid "By"
+msgstr "By"
+
 msgid "By detecting it"
 msgstr "By detecting it"
 
@@ -3884,6 +3902,9 @@ msgstr "carried by the category, no finding and no test here"
 msgid "Carried over from the control the catalogue split into layers."
 msgstr "Carried over from the control the catalogue split into layers."
 
+msgid "Carried over from the former rules"
+msgstr "Carried over from the former rules"
+
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Carried over when the catalogue moved this layer under another control."
 
@@ -3924,6 +3945,9 @@ msgstr "Category TTPs"
 
 msgid "Category: except {categoryLabel}"
 msgstr "Category: except {categoryLabel}"
+
+msgid "Cause"
+msgstr "Cause"
 
 msgid "Centre on this asset"
 msgstr "Centre on this asset"
@@ -3991,12 +4015,6 @@ msgstr "Checked on {checkedOn}"
 msgid "Checking"
 msgstr "Checking"
 
-msgid "Choose a kind of misconfiguration"
-msgstr "Choose a kind of misconfiguration"
-
-msgid "Choose a kind of misconfiguration to see the findings this rule counts."
-msgstr "Choose a kind of misconfiguration to see the findings this rule counts."
-
 msgid "Choose a plan, or create a new one."
 msgstr "Choose a plan, or create a new one."
 
@@ -4012,8 +4030,8 @@ msgstr "Choose how much of the attack the scenario prices and where it starts. B
 msgid "Choose the control or layer first: a rule names only techniques it acts on."
 msgstr "Choose the control or layer first: a rule names only techniques it acts on."
 
-msgid "Choose the control or layer the rule measures"
-msgstr "Choose the control or layer the rule measures"
+msgid "Choose the control or layer the rule maps"
+msgstr "Choose the control or layer the rule maps"
 
 msgid "Choose the controls"
 msgstr "Choose the controls"
@@ -4192,6 +4210,9 @@ msgstr "Code"
 
 msgid "Code asset that fits no other subcategory"
 msgstr "Code asset that fits no other subcategory"
+
+msgid "Code or name"
+msgstr "Code or name"
 
 msgid "Code repository"
 msgstr "Code repository"
@@ -4485,6 +4506,9 @@ msgstr "Controls against the exploitation"
 msgid "Controls against the impact"
 msgstr "Controls against the impact"
 
+msgid "Controls and layers"
+msgstr "Controls and layers"
+
 msgid "Controls are not counted here: their effect is read on the Controls tab of a risk scenario."
 msgstr "Controls are not counted here: their effect is read on the Controls tab of a risk scenario."
 
@@ -4732,8 +4756,8 @@ msgstr "Create a budget review"
 msgid "Create a dependency rule"
 msgstr "Create a dependency rule"
 
-msgid "Create a measurement rule"
-msgstr "Create a measurement rule"
+msgid "Create a mapping rule"
+msgstr "Create a mapping rule"
 
 msgid "Create a new group"
 msgstr "Create a new group"
@@ -5173,6 +5197,12 @@ msgstr "Defect seen"
 
 msgid "Defects"
 msgstr "Defects"
+
+msgid "Defence family"
+msgstr "Defence family"
+
+msgid "Defence family tested"
+msgstr "Defence family tested"
 
 msgid "Defense sources"
 msgstr "Defense sources"
@@ -5701,8 +5731,8 @@ msgstr "Edit the layer {externalId}"
 msgid "Edit the link with {name}"
 msgstr "Edit the link with {name}"
 
-msgid "Edit the measurement rule"
-msgstr "Edit the measurement rule"
+msgid "Edit the mapping rule"
+msgstr "Edit the mapping rule"
 
 msgid "Edit the risk scope threshold"
 msgstr "Edit the risk scope threshold"
@@ -6092,6 +6122,9 @@ msgstr "Exact count: {exact}."
 msgid "Exact number"
 msgstr "Exact number"
 
+msgid "Exact, or with * for any run of characters and ? for one. Empty, every definition of the namespace."
+msgstr "Exact, or with * for any run of characters and ? for one. Empty, every definition of the namespace."
+
 msgid "Example"
 msgstr "Example"
 
@@ -6319,6 +6352,9 @@ msgstr "federation services"
 
 msgid "Feeds controls"
 msgstr "Feeds controls"
+
+msgid "Fell"
+msgstr "Fell"
 
 msgid "Figure shown"
 msgstr "Figure shown"
@@ -6556,6 +6592,9 @@ msgstr "Finished at"
 msgid "Firewall"
 msgstr "Firewall"
 
+msgid "First finding filed"
+msgstr "First finding filed"
+
 msgid "First named"
 msgstr "First named"
 
@@ -6748,6 +6787,9 @@ msgstr "Full name"
 msgid "Function"
 msgstr "Function"
 
+msgid "Function tested"
+msgstr "Function tested"
+
 msgid "Funded controls · {count}"
 msgstr "Funded controls · {count}"
 
@@ -6822,6 +6864,9 @@ msgstr "gets through"
 
 msgid "Git repository on GitHub, GitLab, Bitbucket or Azure Repos; its SBOM is attached to it"
 msgstr "Git repository on GitHub, GitLab, Bitbucket or Azure Repos; its SBOM is attached to it"
+
+msgid "Give the share of the asset a pass speaks for"
+msgstr "Give the share of the asset a pass speaks for"
 
 msgid "given by the assigned user"
 msgstr "given by the assigned user"
@@ -7568,9 +7613,6 @@ msgstr "Its findings are not scored yet. The score appears once the next recompu
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 
-msgid "Its kind of misconfiguration stops counting against its control or layer."
-msgstr "Its kind of misconfiguration stops counting against its control or layer."
-
 msgid "Its latest test has expired"
 msgstr "Its latest test has expired"
 
@@ -7699,6 +7741,9 @@ msgstr "Last activity observed: {date}"
 #. js-lingui-explicit-id
 msgid "Last answer: {at} ({ago})."
 msgstr "Last answer: {at} ({ago})."
+
+msgid "Last asserted"
+msgstr "Last asserted"
 
 msgid "Last attempt"
 msgstr "Last attempt"
@@ -8266,6 +8311,15 @@ msgstr "Mapped assets"
 msgid "Mapped assets only"
 msgstr "Mapped assets only"
 
+msgid "Mapping"
+msgstr "Mapping"
+
+msgid "Mapping changes"
+msgstr "Mapping changes"
+
+msgid "Mapping rules"
+msgstr "Mapping rules"
+
 msgid "Margin (within tolerance)"
 msgstr "Margin (within tolerance)"
 
@@ -8424,11 +8478,14 @@ msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-qua
 msgid "Measurement rule"
 msgstr "Measurement rule"
 
-msgid "Measurement rules"
-msgstr "Measurement rules"
+msgid "Measures the control"
+msgstr "Measures the control"
 
-msgid "Measurement Rules"
-msgstr "Measurement Rules"
+msgid "Measures the control or layer"
+msgstr "Measures the control or layer"
+
+msgid "Measures the layer"
+msgstr "Measures the layer"
 
 msgid "Media device"
 msgstr "Media device"
@@ -8713,6 +8770,9 @@ msgstr "Named here because a reader who cannot tell a default from a decision ha
 
 msgid "Named set of permissions"
 msgstr "Named set of permissions"
+
+msgid "Namespace"
+msgstr "Namespace"
 
 msgid "Native type"
 msgstr "Native type"
@@ -9303,6 +9363,12 @@ msgstr "No loss estimate has been recorded on the scenarios naming this outcome.
 msgid "No mapped asset"
 msgstr "No mapped asset"
 
+msgid "No mapping rule maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
+msgstr "No mapping rule maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
+
+msgid "No mapping rules yet"
+msgstr "No mapping rules yet"
+
 msgid "No mapping source resolves this vulnerability to techniques."
 msgstr "No mapping source resolves this vulnerability to techniques."
 
@@ -9317,9 +9383,6 @@ msgstr "No matching business function"
 
 msgid "No measurement rule names a technique this misconfiguration opens."
 msgstr "No measurement rule names a technique this misconfiguration opens."
-
-msgid "No measurement rules yet"
-msgstr "No measurement rules yet"
 
 msgid "No misconfiguration"
 msgstr "No misconfiguration"
@@ -9861,6 +9924,9 @@ msgstr "Not linked"
 msgid "Not listed"
 msgstr "Not listed"
 
+msgid "Not mapped"
+msgstr "Not mapped"
+
 msgid "Not matched:"
 msgstr "Not matched:"
 
@@ -10232,8 +10298,8 @@ msgstr "Open findings"
 msgid "Open findings at month end"
 msgstr "Open findings at month end"
 
-msgid "Open findings of this kind"
-msgstr "Open findings of this kind"
+msgid "Open findings filed under a definition it maps"
+msgstr "Open findings filed under a definition it maps"
 
 #. js-lingui-explicit-id
 msgid "Open for more than {days} days"
@@ -10293,6 +10359,9 @@ msgstr "Open the failing findings of {layerExternalId}"
 msgid "Open the layer's findings"
 msgstr "Open the layer's findings"
 
+msgid "Open the mapping rules"
+msgstr "Open the mapping rules"
+
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
 
@@ -10301,6 +10370,9 @@ msgstr "Open the passed findings of {layerExternalId}"
 
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
+
+msgid "Open the rule"
+msgstr "Open the rule"
 
 msgid "Open the test in OpenAEV"
 msgstr "Open the test in OpenAEV"
@@ -10323,9 +10395,6 @@ msgstr "OpenAEV"
 
 msgid "OpenAEV assets found"
 msgstr "OpenAEV assets found"
-
-msgid "OpenAEV injector weakness (openaev-weakness)"
-msgstr "OpenAEV injector weakness (openaev-weakness)"
 
 msgid "OpenAEV posture"
 msgstr "OpenAEV posture"
@@ -11413,6 +11482,9 @@ msgstr "Reach"
 msgid "Reach of a pass"
 msgstr "Reach of a pass"
 
+msgid "Reach of a pass (%)"
+msgstr "Reach of a pass (%)"
+
 msgid "reachability"
 msgstr "reachability"
 
@@ -11743,11 +11815,17 @@ msgstr "Remove"
 msgid "Remove {controlName}"
 msgstr "Remove {controlName}"
 
+msgid "Remove {pendingLabel} from this mapping?"
+msgstr "Remove {pendingLabel} from this mapping?"
+
 msgid "Remove from tenant"
 msgstr "Remove from tenant"
 
 msgid "Remove from the bar"
 msgstr "Remove from the bar"
+
+msgid "Remove from this mapping"
+msgstr "Remove from this mapping"
 
 msgid "Remove the country filter"
 msgstr "Remove the country filter"
@@ -11773,6 +11851,9 @@ msgstr "Removed"
 msgctxt "a dependency about to be deleted"
 msgid "Removed"
 msgstr "Removed"
+
+msgid "Removed by a user"
+msgstr "Removed by a user"
 
 msgid "Rename"
 msgstr "Rename"
@@ -11906,6 +11987,12 @@ msgstr "Restore"
 
 msgid "Restore test recency"
 msgstr "Restore test recency"
+
+msgid "Restored"
+msgstr "Restored"
+
+msgid "Restored by a user"
+msgstr "Restored by a user"
 
 msgid "Result"
 msgstr "Result"
@@ -12177,17 +12264,32 @@ msgctxt "why an actor counts toward harvest now, decrypt later"
 msgid "Rule"
 msgstr "Rule"
 
+msgid "Rule created"
+msgstr "Rule created"
+
 msgid "Rule created. It applies now and at every sync."
 msgstr "Rule created. It applies now and at every sync."
 
 msgid "Rule created. Its links are written in the background."
 msgstr "Rule created. Its links are written in the background."
 
+msgid "Rule deleted"
+msgstr "Rule deleted"
+
 msgid "Rule deleted."
 msgstr "Rule deleted."
 
 msgid "Rule deleted. Its links are removed; links made by hand stay."
 msgstr "Rule deleted. Its links are removed; links made by hand stay."
+
+msgid "Rule disabled"
+msgstr "Rule disabled"
+
+msgid "Rule edited"
+msgstr "Rule edited"
+
+msgid "Rule enabled"
+msgstr "Rule enabled"
 
 msgid "Rule saved. It applies now and at every sync."
 msgstr "Rule saved. It applies now and at every sync."
@@ -12318,9 +12420,6 @@ msgstr "SCADA historian"
 
 msgid "Scaling variable"
 msgstr "Scaling variable"
-
-msgid "Scanner weakness through XTM One (xtm-one-weakness)"
-msgstr "Scanner weakness through XTM One (xtm-one-weakness)"
 
 msgid "Scenario"
 msgstr "Scenario"
@@ -12728,8 +12827,8 @@ msgstr "See the gap to tolerance"
 msgid "See the layer"
 msgstr "See the layer"
 
-msgid "See the measurement rules"
-msgstr "See the measurement rules"
+msgid "See the mapping rules"
+msgstr "See the mapping rules"
 
 msgid "See the reports, relationships and context of this object in OpenCTI."
 msgstr "See the reports, relationships and context of this object in OpenCTI."
@@ -12790,9 +12889,6 @@ msgstr "Select a control or layer"
 
 msgid "Select a framework"
 msgstr "Select a framework"
-
-msgid "Select a kind"
-msgstr "Select a kind"
 
 msgid "Select a Live Stream"
 msgstr "Select a Live Stream"
@@ -13889,6 +13985,9 @@ msgstr "Techniques"
 msgid "Techniques ({techniqueCount})"
 msgstr "Techniques ({techniqueCount})"
 
+msgid "Techniques a failure opens"
+msgstr "Techniques a failure opens"
+
 msgid "Techniques are curated on this attack outcome."
 msgstr "Techniques are curated on this attack outcome."
 
@@ -14277,6 +14376,9 @@ msgstr "The defect is seen again: the finding stays applicable."
 msgid "The defect is seen: the finding becomes applicable."
 msgstr "The defect is seen: the finding becomes applicable."
 
+msgid "The definitions it maps stop touching its control or layer, each change logged on their mapping."
+msgstr "The definitions it maps stop touching its control or layer, each change logged on their mapping."
+
 msgid "The dependencies of this asset could not be loaded."
 msgstr "The dependencies of this asset could not be loaded."
 
@@ -14656,6 +14758,9 @@ msgstr "The record names this component as affected without naming a version tha
 msgid "The registration answer cannot be read."
 msgstr "The registration answer cannot be read."
 
+msgid "The removal holds after every sync and every rule change, until someone restores it."
+msgstr "The removal holds after every sync and every rule change, until someone restores it."
+
 msgid "The return of the build work alone, across scopes: the loss it avoided minus what it cost, divided by what it cost. Both are summed over the latest review of each scope that priced and paid for its build work, then divided. The run spending is left out: its return is measured against removing every existing control."
 msgstr "The return of the build work alone, across scopes: the loss it avoided minus what it cost, divided by what it cost. Both are summed over the latest review of each scope that priced and paid for its build work, then divided. The run spending is left out: its return is measured against removing every existing control."
 
@@ -14682,6 +14787,9 @@ msgstr "The RTO is longer than the MTPD."
 
 msgid "The rule “{pendingRuleName}” wrote this dependency. Once you delete it, the rule never links these two assets again."
 msgstr "The rule “{pendingRuleName}” wrote this dependency. Once you delete it, the rule never links these two assets again."
+
+msgid "The rule maps every finding definition that meets all of them, whatever source reported its findings."
+msgstr "The rule maps every finding definition that meets all of them, whatever source reported its findings."
 
 msgid "The run it answers"
 msgstr "The run it answers"
@@ -15587,9 +15695,6 @@ msgstr "Title"
 msgid "TLS 1.3 not supported"
 msgstr "TLS 1.3 not supported"
 
-msgid "TLS and post-quantum readiness (tls-pqc)"
-msgstr "TLS and post-quantum readiness (tls-pqc)"
-
 msgctxt "short column header"
 msgid "TLS check"
 msgstr "TLS check"
@@ -16076,6 +16181,12 @@ msgstr "Value"
 msgid "Value of interdicting"
 msgstr "Value of interdicting"
 
+msgid "Value removed from this mapping."
+msgstr "Value removed from this mapping."
+
+msgid "Value restored."
+msgstr "Value restored."
+
 msgid "Values have changed, run a new CRQ simulation to update estimates."
 msgstr "Values have changed, run a new CRQ simulation to update estimates."
 
@@ -16156,6 +16267,9 @@ msgstr "Virtual machine"
 
 msgid "Vision"
 msgstr "Vision"
+
+msgid "Votes on its tested efficacy"
+msgstr "Votes on its tested efficacy"
 
 msgid "VPN gateway"
 msgstr "VPN gateway"
@@ -16340,6 +16454,9 @@ msgstr "What it measures"
 
 msgid "What it returned"
 msgstr "What it returned"
+
+msgid "What it tests"
+msgstr "What it tests"
 
 msgid "What share of each slice of the estate carries at least one open finding."
 msgstr "What share of each slice of the estate carries at least one open finding."

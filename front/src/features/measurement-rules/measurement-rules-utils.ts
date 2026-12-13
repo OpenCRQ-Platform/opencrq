@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import type { CatalogueEdgeFunction, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind } from '@app/module/client';
+import type { CatalogueEdgeFunction, ExpectationFunction, FindingDefinitionKind } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -29,27 +29,58 @@ export interface MeasurementRuleDraft {
   name: string,
   capabilityId: string | null,
   enabled: boolean,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationDefectKind | null,
+  kind: FindingDefinitionKind,
+  namespace: string,
+  codePattern: string,
+  testsFamily: string | null,
+  testsFunction: ExpectationFunction | null,
+  measures: boolean,
+  /** The share of the asset a pass speaks for, in percent, while `measures`. */
+  reachPercent: number | null,
   techniques: Array<RuleTechnique>,
 }
 
-export const draftOf = (rule: MeasurementRule | null): MeasurementRuleDraft => ({
+export interface MeasurementRulePrefill {
+  kind: FindingDefinitionKind,
+  namespace: string,
+  codePattern: string,
+}
+
+export const draftOf = (rule: MeasurementRule | null, prefill?: MeasurementRulePrefill): MeasurementRuleDraft => ({
   name: rule?.name ?? '',
   capabilityId: rule?.capabilityId ?? null,
   enabled: rule?.enabled ?? true,
-  check: rule?.misconfigurationCheck ?? 'tls-pqc',
-  kind: rule?.misconfigurationKind ?? null,
+  kind: rule?.definitionKind ?? prefill?.kind ?? 'expectation',
+  namespace: rule?.namespace ?? prefill?.namespace ?? 'tls-pqc',
+  codePattern: rule?.codePattern ?? prefill?.codePattern ?? '',
+  testsFamily: rule?.testsFamily ?? null,
+  testsFunction: rule?.testsFunction ?? null,
+  measures: rule?.measures ?? false,
+  reachPercent: rule?.reach === null || rule?.reach === undefined ? null : Math.round(rule.reach * 100),
   techniques: (rule?.techniques ?? []).map(({ techniqueExternalId, function: fn }) => ({ techniqueExternalId, function: fn })),
 });
 
-/** The rule's condition as one short line, none for a rule naming no kind. */
+/** The condition a draft sends: only an expectation tests a defence or measures, and an empty pattern targets every identifier. */
+export const conditionOfDraft = (draft: Pick<MeasurementRuleDraft, 'kind' | 'namespace' | 'codePattern' | 'testsFamily' | 'testsFunction'>) => {
+  const expectation = draft.kind === 'expectation';
+  return {
+    kind: draft.kind,
+    namespace: draft.namespace,
+    codePattern: draft.codePattern.trim() === '' ? null : draft.codePattern.trim(),
+    testsFamily: expectation ? draft.testsFamily : null,
+    testsFunction: expectation ? draft.testsFunction : null,
+  };
+};
+
 export const conditionSummaries = (
-  rule: MeasurementRule,
-  label: (check: MisconfigurationCheck, kind: MisconfigurationKind) => string,
-): Array<string> => (rule.misconfigurationCheck === null || rule.misconfigurationKind === null
-  ? []
-  : [label(rule.misconfigurationCheck, rule.misconfigurationKind)]);
+  rule: Pick<MeasurementRule, 'definitionKind' | 'namespace' | 'codePattern' | 'testsFamily' | 'testsFunction'>,
+  labels: { kind: (kind: FindingDefinitionKind) => string, testsFunction: (fn: ExpectationFunction) => string },
+): Array<string> => [
+  `${rule.namespace} · ${labels.kind(rule.definitionKind)}`,
+  ...(rule.codePattern === null ? [] : [rule.codePattern]),
+  ...(rule.testsFamily === null ? [] : [rule.testsFamily]),
+  ...(rule.testsFunction === null ? [] : [labels.testsFunction(rule.testsFunction)]),
+];
 
 /** The control a rule counts against: its target, or the control its target layer belongs to. */
 export const controlOfTarget = (capabilityId: string, targets: ReadonlyArray<{ id: string, parentId: string | null }>): string =>
