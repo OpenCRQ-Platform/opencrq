@@ -226,6 +226,9 @@ const PUSHED_FINDING_KEY_SCHEMA = z.object({
   externalId: z.string().min(1).max(256),
 });
 
+/** A blank version reads as none: a sender writing `""` for unknown must not lose its whole batch to a refusal. */
+const PUSHED_VERSION_SCHEMA = z.string().max(256).nullable().optional().transform((version) => version?.trim() || null);
+
 /** A CVE on the asset, or a weakness no CVE names (opencrq #762): exactly one of the two. */
 const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ id a push answered. */
@@ -242,8 +245,8 @@ const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   externalReference: z.string().max(2048).nullable().optional(),
   /** Each push states the four values whole: one left out clears the one held. */
   cwes: z.array(CweExternalId.max(16)).max(REPORTED_CWE_IDS_MAX).optional(),
-  installedVersion: z.string().trim().min(1).max(256).nullable().optional(),
-  fixedVersion: z.string().trim().min(1).max(256).nullable().optional(),
+  installedVersion: PUSHED_VERSION_SCHEMA,
+  fixedVersion: PUSHED_VERSION_SCHEMA,
   fixAvailable: z.boolean().nullable().optional(),
 }).refine((finding) => (finding.cveId === undefined) !== (finding.weakness === undefined), {
   error: 'A pushed finding names exactly one of cveId and weakness',

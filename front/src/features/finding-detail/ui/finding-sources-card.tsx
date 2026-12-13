@@ -89,7 +89,11 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
               <td className="py-3">
                 {entry.reportedCweIds === null || entry.reportedCweIds.length === 0
                   ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
-                  : <span className="font-content-code text-content-code">{entry.reportedCweIds.join(', ')}</span>}
+                  : (
+                    <span className="flex flex-wrap gap-1">
+                      {entry.reportedCweIds.map((cweId) => <Chip key={cweId} label={cweId} />)}
+                    </span>
+                  )}
               </td>
               <td className="py-3">
                 {entry.installedVersion === null

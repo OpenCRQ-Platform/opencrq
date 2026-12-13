@@ -13,7 +13,7 @@ describe('XTM One evidence push, input (HTTP/tRPC)', () => {
   let client: ReturnType<typeof createTrpcTestClient>;
   let tenantId: string;
 
-  const pushed = (cwes: Array<string>) => ({
+  const pushed = (cwes: Array<string>, versions: { installedVersion?: string, fixedVersion?: string } = { installedVersion: '4.17.20', fixedVersion: '4.17.21' }) => ({
     origin: 'xtm_one',
     findings: [{
       source: 'github',
@@ -23,8 +23,7 @@ describe('XTM One evidence push, input (HTTP/tRPC)', () => {
       status: 'open',
       observedAt: new Date().toISOString(),
       cwes,
-      installedVersion: '4.17.20',
-      fixedVersion: '4.17.21',
+      ...versions,
       fixAvailable: true,
     }],
   });
@@ -62,5 +61,16 @@ describe('XTM One evidence push, input (HTTP/tRPC)', () => {
       fixedVersion: assetEvidenceSources.fixedVersion,
       fixAvailable: assetEvidenceSources.fixAvailable,
     }).from(assetEvidenceSources)).toEqual([{ reportedCweIds: ['CWE-89'], installedVersion: '4.17.20', fixedVersion: '4.17.21', fixAvailable: true }]);
+  });
+
+  it('reads an empty or blank version as none, and keeps the rest of the finding', async () => {
+    const res = await client.mutation('supportingAssets.upsertPushedEvidence', pushed(['CWE-89'], { installedVersion: '', fixedVersion: '   ' }), { tenantId });
+
+    expect(res.json.result.data.items).toMatchObject([{ outcome: 'created' }]);
+    expect(await db.select({
+      reportedCweIds: assetEvidenceSources.reportedCweIds,
+      installedVersion: assetEvidenceSources.installedVersion,
+      fixedVersion: assetEvidenceSources.fixedVersion,
+    }).from(assetEvidenceSources)).toEqual([{ reportedCweIds: ['CWE-89'], installedVersion: null, fixedVersion: null }]);
   });
 });

@@ -46,7 +46,9 @@ describe('FindingSourcesCard', () => {
       </I18nProvider>,
     );
 
-    expect(cellsOfRow('cs-1').slice(4, 8)).toEqual(['CWE-89, CWE-564', 'Unknown', 'Unknown', 'Unknown']);
+    const [cweCell] = within(screen.getByText('cs-1').closest('tr')!).getAllByRole('cell').slice(4, 5);
+    expect([...cweCell.firstElementChild!.children].map((chip) => chip.textContent)).toEqual(['CWE-89', 'CWE-564']);
+    expect(cellsOfRow('cs-1').slice(5, 8)).toEqual(['Unknown', 'Unknown', 'Unknown']);
     expect(cellsOfRow('tn-1').slice(4, 8)).toEqual(['Unknown', '2.14.1', '2.17.1', 'Yes']);
     expect(cellsOfRow('dp-1').slice(4, 8)).toEqual(['Unknown', 'Unknown', 'Unknown', 'No']);
   });
