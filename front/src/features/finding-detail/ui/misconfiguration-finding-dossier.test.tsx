@@ -122,16 +122,22 @@ describe('MisconfigurationFindingDossier', () => {
   it('should count the other assets the check fails and passes on, and open its unique finding', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('other assets Failed · 3 Passed')).toBeTruthy();
+    expect(await screen.findByText('other failed assets · 3 passed')).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
-    expect(hrefOf('other assets Failed · 3 Passed')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other failed assets · 3 passed')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
   });
 
   it('should open the unique finding of a check failing on no other asset while others pass it', async () => {
     renderDossier({ 'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 0, passedAssetCount: 16 } });
 
-    expect(await screen.findByText('other assets Failed · 16 Passed')).toBeTruthy();
-    expect(hrefOf('other assets Failed · 16 Passed')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(await screen.findByText('other failed assets · 16 passed')).toBeTruthy();
+    expect(hrefOf('other failed assets · 16 passed')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
+  });
+
+  it('should name one other failed asset in the singular', async () => {
+    renderDossier({ 'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 1, passedAssetCount: 1 } });
+
+    expect(await screen.findByText('other failed asset · 1 passed')).toBeTruthy();
   });
 
   it('should count the other impacted assets of a definition no test passes, with no link when there is none', async () => {

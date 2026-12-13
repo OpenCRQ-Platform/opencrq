@@ -873,8 +873,8 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
-msgid "{failed, plural, one {other asset} other {other assets}} {failedLabel} · {passedCount} {passedLabel}"
-msgstr "{failed, plural, one {other asset} other {other assets}} {failedLabel} · {passedCount} {passedLabel}"
+msgid "{failed, plural, one {other failed asset} other {other failed assets}} · {passed, plural, one {# passed} other {# passed}}"
+msgstr "{failed, plural, one {other failed asset} other {other failed assets}} · {passed, plural, one {# passed} other {# passed}}"
 
 msgid "{familyCount} independent families"
 msgstr "{familyCount} independent families"

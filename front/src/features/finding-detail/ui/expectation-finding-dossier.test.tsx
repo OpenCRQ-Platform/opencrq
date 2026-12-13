@@ -113,7 +113,7 @@ describe('ExpectationFindingDossier', () => {
     expect(screen.getByText('Failed')).toBeTruthy();
     expect(hrefOf('Host asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
     expect(hrefOf('Counts against')).toBe(`/${TENANT_ID}/controls/${CONTROL_ID}`);
-    expect(hrefOf('other assets Failed · 12 Passed')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
+    expect(hrefOf('other failed assets · 12 passed')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
     expect(screen.getByText('1 observation')).toBeTruthy();
   });
 
@@ -128,7 +128,7 @@ describe('ExpectationFindingDossier', () => {
 
     expect(await screen.findByText('Nothing')).toBeTruthy();
     expect(screen.getByText('Nothing').closest('a')).toBeNull();
-    expect(screen.getByText('other assets Failed · 0 Passed').closest('a')).toBeNull();
+    expect(screen.getByText('other failed assets · 0 passed').closest('a')).toBeNull();
   });
 
   it('should offer to rerun the test in OpenAEV beside the state actions', async () => {
