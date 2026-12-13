@@ -1999,9 +1999,6 @@ msgstr "1 M – 5 M"
 msgid "2 – 8% of revenue"
 msgstr "2 – 8 % du chiffre d'affaires"
 
-msgid "2 to 32 characters: lower case letters, digits, \"_\" and \"-\", starting with a letter."
-msgstr "2 à 32 caractères : lettres minuscules, chiffres, « _ » et « - », en commençant par une lettre."
-
 msgid "2. Link the assets that support it"
 msgstr "2. Liez les actifs qui le supportent"
 
@@ -3853,9 +3850,6 @@ msgstr "Les ressources métier sont des données de référence de la plateforme
 msgid "By"
 msgstr "Par"
 
-msgid "By a closing message"
-msgstr "Par un message de clôture"
-
 msgid "By detecting it"
 msgstr "En la détectant"
 
@@ -4224,9 +4218,6 @@ msgstr "Fermé signifie ignoré, pas corrigé : un finding qu'un connecteur ne r
 
 msgid "Closed on"
 msgstr "Clôturé le"
-
-msgid "Closings"
-msgstr "Clôtures"
 
 msgid "Cloud"
 msgstr "Cloud"
@@ -5325,9 +5316,6 @@ msgstr "Supprimer le tag « {name} »"
 
 msgid "Delete third party"
 msgstr "Supprimer le tiers"
-
-msgid "Delete this finding source"
-msgstr "Supprimer cette source de findings"
 
 msgid "Delete threat"
 msgstr "Supprimer la menace"
@@ -6601,15 +6589,6 @@ msgstr "Score du finding : {score} sur 100, tranche {bandWord}"
 msgid "Finding set aside by user."
 msgstr "Finding mis de côté par un utilisateur."
 
-msgid "Finding source deleted successfully."
-msgstr "Source de findings supprimée avec succès."
-
-msgid "Finding source registered successfully."
-msgstr "Source de findings enregistrée avec succès."
-
-msgid "Finding sources"
-msgstr "Sources de findings"
-
 msgid "Finding state heatmap"
 msgstr "Carte thermique de l'état du finding"
 
@@ -7692,9 +7671,6 @@ msgstr "Ses scénarios seront recalculés."
 
 msgid "Its strength target, {strength}, is kept."
 msgstr "Sa cible de robustesse, {strength}, est conservée."
-
-msgid "Its tokens are revoked and its service account disabled at once. The observations it sent stay on their findings."
-msgstr "Ses jetons sont révoqués et son compte de service désactivé immédiatement. Les observations qu'elle a envoyées restent sur leurs findings."
 
 msgid "Job kind"
 msgstr "Type de tâche"
@@ -11811,12 +11787,6 @@ msgstr "Références"
 msgid "Region"
 msgstr "Région"
 
-msgid "Register a finding source"
-msgstr "Enregistrer une source de findings"
-
-msgid "Registered"
-msgstr "Enregistrée le"
-
 msgid "Registration refused"
 msgstr "Enregistrement refusé"
 
@@ -12673,9 +12643,6 @@ msgstr "Rechercher des tableaux de bord..."
 msgid "Search files..."
 msgstr "Rechercher des fichiers..."
 
-msgid "Search finding sources..."
-msgstr "Rechercher des sources de findings..."
-
 msgid "Search findings..."
 msgstr "Rechercher des findings..."
 
@@ -13121,9 +13088,6 @@ msgstr "Sélectionne par {keys}, et ne nomme aucun type."
 msgid "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 msgstr "Envoyez-lui plutôt ce lien d'invitation : il lui permet de créer son compte XTM One, puis ouvre OpenCRQ."
 
-msgid "Sends its own closings: otherwise it sends a closing message for what it no longer sees"
-msgstr "Envoie ses propres clôtures : sinon elle envoie un message de clôture pour ce qu'elle ne voit plus"
-
 msgid "Sensitive forever"
 msgstr "Sensible pour toujours"
 
@@ -13135,9 +13099,6 @@ msgstr "Durée de sensibilité"
 
 msgid "Sensitivity lifetime (years)"
 msgstr "Durée de sensibilité (années)"
-
-msgid "Sent by the source"
-msgstr "Envoyées par la source"
 
 msgid "Separate multiple addresses with commas."
 msgstr "Séparez les adresses par des virgules."
@@ -13556,9 +13517,6 @@ msgstr "Code source"
 
 msgid "Source finding"
 msgstr "Finding source"
-
-msgid "Source type"
-msgstr "Type de source"
 
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source : {sourceLabel}, {respondents} experts interrogés, publié en {publishedOn}."
@@ -14747,9 +14705,6 @@ msgstr "L'exposition la plus sévère rapportée : Exposé à Internet > Interne
 msgid "The name reported by the source most recently seen. Reported — {reported}"
 msgstr "Le nom rapporté par la source vue le plus récemment. Rapporté — {reported}"
 
-msgid "The name rules and findings know this source by. It cannot be changed."
-msgstr "Le nom sous lequel les règles et les findings connaissent cette source. Il ne peut pas être modifié."
-
 msgid "The next connector sync will be free to update this finding's state again."
 msgstr "La prochaine synchronisation du connecteur sera libre de mettre de nouveau à jour l'état de ce finding."
 
@@ -15396,9 +15351,6 @@ msgstr "Cette mesure d'atténuation a été supprimée ou n'est plus accessible.
 msgid "This move does not lower the simulated annual loss of this scenario."
 msgstr "Cette mesure ne réduit pas la perte annuelle simulée de ce scénario."
 
-msgid "This name belongs to a source of the platform."
-msgstr "Ce nom appartient à une source de la plateforme."
-
 msgid "This name is already taken"
 msgstr "Ce nom est déjà pris"
 
@@ -15885,9 +15837,6 @@ msgstr "Jeton révoqué avec succès."
 
 msgid "Token, key or workload identity used by software"
 msgstr "Jeton, clé ou identité de charge de travail utilisés par un logiciel"
-
-msgid "Tokens"
-msgstr "Jetons"
 
 msgid "Tolerance"
 msgstr "Tolérance"

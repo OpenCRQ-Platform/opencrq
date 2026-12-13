@@ -35,7 +35,6 @@ const buildEntries = (tenantId: string, organizationId: string | undefined, secu
   groups: buildEntry(tenantId, organizationId, securityScope, 'groups'),
   users: buildEntry(tenantId, organizationId, securityScope, 'users'),
   'service-accounts': buildEntry(tenantId, organizationId, securityScope, 'service-accounts'),
-  'finding-sources': buildEntry(tenantId, organizationId, securityScope, 'finding-sources'),
   tenants: buildEntry(tenantId, organizationId, securityScope, 'tenants'),
 });
 

@@ -243,8 +243,6 @@ export {
   TESTED_MISCONFIGURATION_CHECK,
   UNCLASSIFIED_ASSET_CATEGORY,
   UNRECOGNISED_LINE_KIND,
-  FINDING_SOURCE_TYPE_PATTERN,
-  RESERVED_FINDING_SOURCE_TYPES,
 } from './modules/supporting-assets/constants';
 export type {
   AiTargetModality,

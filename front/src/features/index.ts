@@ -28,7 +28,6 @@ export * from './cwe-catalogue';
 export * from './finding-score';
 export * from './file-storage';
 export * from './service-accounts';
-export * from './finding-sources';
 export * from './countries';
 export * from './sectors';
 export * from './financial-profiles';
