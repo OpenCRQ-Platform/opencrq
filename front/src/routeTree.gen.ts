@@ -166,6 +166,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsQueueRoute
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsSchedulesRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/schedules'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsParametersIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/parameters/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/index'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/groups/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/roles/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts/route'
@@ -213,6 +214,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndex
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/runs/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsRunIdRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/jobs/runs/$runId'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/groups/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/roles/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts/index'
@@ -1498,6 +1500,15 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityIndexRoute =
         AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRoute,
     } as any,
   )
+const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRoute =
+  AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteImport.update(
+    {
+      id: '/finding-sources',
+      path: '/finding-sources',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRoute,
+    } as any,
+  )
 const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRoute =
   AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteImport.update(
     {
@@ -1919,6 +1930,15 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsRunIdRoute =
       path: '/runs/$runId',
       getParentRoute: () =>
         AuthTenantIdChar123OrganizationIdChar125SettingsJobsRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute =
+  AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRouteImport.update(
+    {
+      id: '/',
+      path: '/',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRoute,
     } as any,
   )
 const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRoute =
@@ -2561,6 +2581,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/controls/$controlId/findings': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugRouteRouteWithChildren
+  '/$tenantId/{-$organizationId}/settings/security/finding-sources': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/security/groups': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/security/roles': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/security/service-accounts': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsRouteRouteWithChildren
@@ -2682,6 +2703,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/settings/engine/threat-relevance/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/runs/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRoute
+  '/$tenantId/{-$organizationId}/settings/security/finding-sources/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/groups/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/roles/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/service-accounts/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsIndexRoute
@@ -2876,6 +2898,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/settings/engine/threat-relevance': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/kinds': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRoute
   '/$tenantId/{-$organizationId}/settings/jobs/runs': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRoute
+  '/$tenantId/{-$organizationId}/settings/security/finding-sources': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/groups': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/roles': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/service-accounts': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsIndexRoute
@@ -3021,6 +3044,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugRouteRouteWithChildren
+  '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/security/groups': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/security/roles': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsRouteRouteWithChildren
@@ -3142,6 +3166,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineThreatRelevanceIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/runs/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsIndexRoute
+  '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/security/groups/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/security/roles/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsIndexRoute
@@ -3288,6 +3313,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings'
     | '/$tenantId/{-$organizationId}/controls/$controlId/findings'
     | '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
+    | '/$tenantId/{-$organizationId}/settings/security/finding-sources'
     | '/$tenantId/{-$organizationId}/settings/security/groups'
     | '/$tenantId/{-$organizationId}/settings/security/roles'
     | '/$tenantId/{-$organizationId}/settings/security/service-accounts'
@@ -3409,6 +3435,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/engine/threat-relevance/'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/'
     | '/$tenantId/{-$organizationId}/settings/jobs/runs/'
+    | '/$tenantId/{-$organizationId}/settings/security/finding-sources/'
     | '/$tenantId/{-$organizationId}/settings/security/groups/'
     | '/$tenantId/{-$organizationId}/settings/security/roles/'
     | '/$tenantId/{-$organizationId}/settings/security/service-accounts/'
@@ -3603,6 +3630,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/engine/threat-relevance'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds'
     | '/$tenantId/{-$organizationId}/settings/jobs/runs'
+    | '/$tenantId/{-$organizationId}/settings/security/finding-sources'
     | '/$tenantId/{-$organizationId}/settings/security/groups'
     | '/$tenantId/{-$organizationId}/settings/security/roles'
     | '/$tenantId/{-$organizationId}/settings/security/service-accounts'
@@ -3747,6 +3775,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings'
     | '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
+    | '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/groups'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/roles'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts'
@@ -3868,6 +3897,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/settings/engine/threat-relevance/'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/runs/'
+    | '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources/'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/groups/'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/roles/'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts/'
@@ -5021,6 +5051,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityIndexRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRoute
     }
+    '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources': {
+      id: '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources'
+      path: '/finding-sources'
+      fullPath: '/$tenantId/{-$organizationId}/settings/security/finding-sources'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRoute
+    }
     '/_auth/$tenantId/{-$organizationId}/settings/security/groups': {
       id: '/_auth/$tenantId/{-$organizationId}/settings/security/groups'
       path: '/groups'
@@ -5349,6 +5386,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$tenantId/{-$organizationId}/settings/jobs/runs/$runId'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRunsRunIdRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources/': {
+      id: '/_auth/$tenantId/{-$organizationId}/settings/security/finding-sources/'
+      path: '/'
+      fullPath: '/$tenantId/{-$organizationId}/settings/security/finding-sources/'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRoute
     }
     '/_auth/$tenantId/{-$organizationId}/settings/security/groups/': {
       id: '/_auth/$tenantId/{-$organizationId}/settings/security/groups/'
@@ -6625,6 +6669,21 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsParametersRouteRouteWithCh
     AuthTenantIdChar123OrganizationIdChar125SettingsParametersRouteRouteChildren,
   )
 
+interface AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteChildren {
+  AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute
+}
+
+const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteChildren: AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteChildren =
+  {
+    AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute:
+      AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesIndexRoute,
+  }
+
+const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteWithChildren =
+  AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRoute._addFileChildren(
+    AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteChildren,
+  )
+
 interface AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteChildren {
   AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsIndexRoute
 }
@@ -6707,6 +6766,7 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityUsersRouteRouteWit
   )
 
 interface AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRouteChildren {
+  AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsRouteRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityServiceAccountsRouteRouteWithChildren
@@ -6717,6 +6777,8 @@ interface AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRouteChil
 
 const AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRouteChildren: AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRouteRouteChildren =
   {
+    AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRoute:
+      AuthTenantIdChar123OrganizationIdChar125SettingsSecurityFindingSourcesRouteRouteWithChildren,
     AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRoute:
       AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteWithChildren,
     AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRoute:

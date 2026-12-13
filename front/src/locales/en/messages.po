@@ -1999,6 +1999,9 @@ msgstr "1M – 5M"
 msgid "2 – 8% of revenue"
 msgstr "2 – 8% of revenue"
 
+msgid "2 to 32 characters: lower case letters, digits, \"_\" and \"-\", starting with a letter."
+msgstr "2 to 32 characters: lower case letters, digits, \"_\" and \"-\", starting with a letter."
+
 msgid "2. Link the assets that support it"
 msgstr "2. Link the assets that support it"
 
@@ -3850,6 +3853,9 @@ msgstr "Business resources are platform reference data and cannot be edited."
 msgid "By"
 msgstr "By"
 
+msgid "By a closing message"
+msgstr "By a closing message"
+
 msgid "By detecting it"
 msgstr "By detecting it"
 
@@ -4218,6 +4224,9 @@ msgstr "Closed means dismissed, not remediated: a finding a connector no longer 
 
 msgid "Closed on"
 msgstr "Closed on"
+
+msgid "Closings"
+msgstr "Closings"
 
 msgid "Cloud"
 msgstr "Cloud"
@@ -5316,6 +5325,9 @@ msgstr "Delete the tag “{name}”"
 
 msgid "Delete third party"
 msgstr "Delete third party"
+
+msgid "Delete this finding source"
+msgstr "Delete this finding source"
 
 msgid "Delete threat"
 msgstr "Delete threat"
@@ -6589,6 +6601,15 @@ msgstr "Finding score: {score} out of 100, {bandWord} band"
 msgid "Finding set aside by user."
 msgstr "Finding set aside by user."
 
+msgid "Finding source deleted successfully."
+msgstr "Finding source deleted successfully."
+
+msgid "Finding source registered successfully."
+msgstr "Finding source registered successfully."
+
+msgid "Finding sources"
+msgstr "Finding sources"
+
 msgid "Finding state heatmap"
 msgstr "Finding state heatmap"
 
@@ -7671,6 +7692,9 @@ msgstr "Its scenarios will be recalculated."
 
 msgid "Its strength target, {strength}, is kept."
 msgstr "Its strength target, {strength}, is kept."
+
+msgid "Its tokens are revoked and its service account disabled at once. The observations it sent stay on their findings."
+msgstr "Its tokens are revoked and its service account disabled at once. The observations it sent stay on their findings."
 
 msgid "Job kind"
 msgstr "Job kind"
@@ -11787,6 +11811,12 @@ msgstr "References"
 msgid "Region"
 msgstr "Region"
 
+msgid "Register a finding source"
+msgstr "Register a finding source"
+
+msgid "Registered"
+msgstr "Registered"
+
 msgid "Registration refused"
 msgstr "Registration refused"
 
@@ -12643,6 +12673,9 @@ msgstr "Search dashboards..."
 msgid "Search files..."
 msgstr "Search files..."
 
+msgid "Search finding sources..."
+msgstr "Search finding sources..."
+
 msgid "Search findings..."
 msgstr "Search findings..."
 
@@ -13088,6 +13121,9 @@ msgstr "Selects by {keys}, and names no type."
 msgid "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 msgstr "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 
+msgid "Sends its own closings: otherwise it sends a closing message for what it no longer sees"
+msgstr "Sends its own closings: otherwise it sends a closing message for what it no longer sees"
+
 msgid "Sensitive forever"
 msgstr "Sensitive forever"
 
@@ -13099,6 +13135,9 @@ msgstr "Sensitivity lifetime"
 
 msgid "Sensitivity lifetime (years)"
 msgstr "Sensitivity lifetime (years)"
+
+msgid "Sent by the source"
+msgstr "Sent by the source"
 
 msgid "Separate multiple addresses with commas."
 msgstr "Separate multiple addresses with commas."
@@ -13517,6 +13556,9 @@ msgstr "Source code"
 
 msgid "Source finding"
 msgstr "Source finding"
+
+msgid "Source type"
+msgstr "Source type"
 
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
@@ -14705,6 +14747,9 @@ msgstr "The most severe exposure reported: Internet-facing > Internal > Unknown.
 msgid "The name reported by the source most recently seen. Reported — {reported}"
 msgstr "The name reported by the source most recently seen. Reported — {reported}"
 
+msgid "The name rules and findings know this source by. It cannot be changed."
+msgstr "The name rules and findings know this source by. It cannot be changed."
+
 msgid "The next connector sync will be free to update this finding's state again."
 msgstr "The next connector sync will be free to update this finding's state again."
 
@@ -15351,6 +15396,9 @@ msgstr "This mitigation has been deleted or is no longer accessible."
 msgid "This move does not lower the simulated annual loss of this scenario."
 msgstr "This move does not lower the simulated annual loss of this scenario."
 
+msgid "This name belongs to a source of the platform."
+msgstr "This name belongs to a source of the platform."
+
 msgid "This name is already taken"
 msgstr "This name is already taken"
 
@@ -15837,6 +15885,9 @@ msgstr "Token revoked successfully."
 
 msgid "Token, key or workload identity used by software"
 msgstr "Token, key or workload identity used by software"
+
+msgid "Tokens"
+msgstr "Tokens"
 
 msgid "Tolerance"
 msgstr "Tolerance"

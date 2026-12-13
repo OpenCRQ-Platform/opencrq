@@ -4,25 +4,26 @@ import { scopePath } from '../../utils/scope-path-utils';
 
 export type SecurityScope = 'tenant' | 'platform';
 
-export type SecurityEntryKey = 'roles' | 'groups' | 'users' | 'service-accounts' | 'tenants';
+export type SecurityEntryKey = 'roles' | 'groups' | 'users' | 'service-accounts' | 'finding-sources' | 'tenants';
 
-const TENANT_ENTRIES: Array<SecurityEntryKey> = ['roles', 'groups', 'users', 'service-accounts'];
+const TENANT_ENTRIES: Array<SecurityEntryKey> = ['roles', 'groups', 'users', 'service-accounts', 'finding-sources'];
 const PLATFORM_ENTRIES: Array<SecurityEntryKey> = ['roles', 'groups', 'users', 'tenants'];
 const PLATFORM_ENTRIES_TENANTS_ONLY: Array<SecurityEntryKey> = ['tenants'];
-const ALL_ENTRY_KEYS: Array<SecurityEntryKey> = ['roles', 'groups', 'users', 'service-accounts', 'tenants'];
+const ALL_ENTRY_KEYS: Array<SecurityEntryKey> = ['roles', 'groups', 'users', 'service-accounts', 'finding-sources', 'tenants'];
 
 /**
  * The design system icon a Security nav entry renders, shared by the tenant-scoped and the tenant-less
  * menu. The same glyph per entry as the OpenAEV Security menu (one table for both products): Users
  * `user`, Groups `users`, Roles `shield`, Organizations `building-2`, Sessions `key`, Policies
  * `shield-check`, Marking definitions `focus`, Service accounts `key-round`, Tenants `landmark`,
- * This tenant `building-2`, Platform `earth`.
+ * This tenant `building-2`, Platform `earth`; Finding sources `satellite-dish`, which OpenAEV has not.
  */
 export const SECURITY_ENTRY_ICONS: Record<SecurityEntryKey, IconName> = {
   roles: 'shield',
   groups: 'users',
   users: 'user',
   'service-accounts': 'key-round',
+  'finding-sources': 'satellite-dish',
   tenants: 'landmark',
 };
 
@@ -33,6 +34,7 @@ export const securityEntryLabel = (entry: SecurityEntryKey): string => {
     case 'groups': return t`Groups`;
     case 'users': return t`Users`;
     case 'service-accounts': return t`Service accounts`;
+    case 'finding-sources': return t`Finding sources`;
     case 'tenants': return t`Tenants`;
   }
 };
@@ -45,7 +47,7 @@ export interface SecurityScopeReader {
 
 /**
  * The scope a Security page renders: a surface pin (Tenants only exists under the platform
- * scope, Service accounts only under the tenant scope) wins over the address,
+ * scope, Service accounts and Finding sources only under the tenant scope) wins over the address,
  * which wins over the reader's capabilities. A pin only wins when the reader can actually open
  * that scope, otherwise it is dropped rather than serving a page the reader has no right to.
  * Falls back to whichever scope the reader can open, tenant first, so an address requesting a
@@ -76,7 +78,7 @@ export const securityScopePin = (entry: SecurityEntryKey | undefined): SecurityS
   if (entry === 'tenants') {
     return 'platform';
   }
-  if (entry === 'service-accounts') {
+  if (entry === 'service-accounts' || entry === 'finding-sources') {
     return 'tenant';
   }
   return undefined;

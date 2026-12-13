@@ -6451,15 +6451,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "first",
-                  "nist",
-                  "cisa",
-                  "microsoft_graph",
-                  "openaev",
-                  "drata",
-                  "user"
-                ]
+                "pattern": "^[a-z][a-z0-9_-]{1,31}$"
               },
               {
                 "type": "null"
@@ -6654,15 +6646,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "first",
-                  "nist",
-                  "cisa",
-                  "microsoft_graph",
-                  "openaev",
-                  "drata",
-                  "user"
-                ]
+                "pattern": "^[a-z][a-z0-9_-]{1,31}$"
               },
               {
                 "type": "null"
@@ -6940,6 +6924,48 @@
         "required": [
           "externalId",
           "expectationType"
+        ]
+      }
+    },
+    {
+      "path": "findingSources.deleteOutsideSource",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "path": "findingSources.listOutsideSources",
+      "type": "query",
+      "input": null
+    },
+    {
+      "path": "findingSources.registerOutsideSource",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+          },
+          "closesItself": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sourceType",
+          "closesItself"
         ]
       }
     },

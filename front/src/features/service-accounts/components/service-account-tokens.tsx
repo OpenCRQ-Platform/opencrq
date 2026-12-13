@@ -18,7 +18,7 @@ import { useTRPC } from '../../../lib';
 import { arrayOfAll, formatDate } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 
-const TokenRevealDialog: FunctionComponent<{
+export const TokenRevealDialog: FunctionComponent<{
   open: boolean,
   token: string,
   onClose: () => void,

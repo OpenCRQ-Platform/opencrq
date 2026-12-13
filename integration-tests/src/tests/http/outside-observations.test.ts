@@ -69,7 +69,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
     const { plainToken } = await register('acme');
     const body = { messages: [cve('m-1')] };
     await post(plainToken, body);
-    const historyCount = async () => (await db.select({ value: count() }).from(assetEvidenceHistory))[0]!.value;
+    const historyCount = async () => (await db.select({ value: count() }).from(assetEvidenceHistory))[0].value;
     const before = { observations: await observationsOfAsset(), history: await historyCount() };
 
     const retried = await post(plainToken, body);

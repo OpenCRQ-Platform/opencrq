@@ -1,4 +1,5 @@
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
@@ -30,6 +31,7 @@ export const FindingSourceFilter: FunctionComponent<FindingSourceFilterProps> = 
           <span className="flex items-center gap-1.5">
             {source === NO_SOURCE && <GapIcon name="user-round" size={16} />}
             {icon !== null && <img src={icon} alt="" className="h-3.5 w-3.5 rounded-full object-contain" />}
+            {source !== NO_SOURCE && icon === null && <Icon name="puzzle" size={16} aria-hidden className="size-3.5" />}
             {sourceFilterLabel(source)}
             <span className="text-default-secondary">({findingCount})</span>
           </span>

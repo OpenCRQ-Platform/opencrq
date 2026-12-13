@@ -2636,7 +2636,8 @@ export const supportingAssetsRepository = defineRepository({
       .where(eq(views.findingSourceRegistrations.serviceAccountId, serviceAccountId));
     if (held === undefined) {
       await db.update(findingSourceRegistrations)
-        .set({ serviceAccountId, updatedAt: new Date() })
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+        .set({ serviceAccountId, updatedAt: sql`now()` as unknown as Date })
         .where(and(eq(findingSourceRegistrations.pushIdentity, pushIdentity), isNull(findingSourceRegistrations.serviceAccountId)));
     }
   },

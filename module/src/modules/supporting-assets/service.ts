@@ -3241,8 +3241,8 @@ export const supportingAssetsService = defineService(
     const tenantId = requireTenantId(eventOrigin);
     const sender = { kind: 'outside' as const, source: source.sourceType };
     const answers: Array<OutsideAnswer> = items.map((item) => ({ id: idOfItem(item), answer: { outcome: 'refused', reason: 'invalid_message' } }));
-    const reReports: Array<{ index: number, message: ObservationMessage }> = [];
-    const closingStatuses: Array<{ index: number, message: ObservationMessage }> = [];
+    const reReports: Array<{ index: number, message: ValidObservationMessage }> = [];
+    const closingStatuses: Array<{ index: number, message: ValidObservationMessage }> = [];
     const closings: Array<{ index: number, closing: ValidObservationClosing }> = [];
     items.forEach((item, index) => {
       if (isObservationClosing(item)) {
@@ -3258,10 +3258,10 @@ export const supportingAssetsService = defineService(
       if ('refusal' in parsed) {
         answers[index] = { id: idOfItem(item), answer: { outcome: 'refused', reason: parsed.refusal } };
       } else if (parsed.message.kind === 'misconfiguration' && parsed.message.subSource !== TESTED_MISCONFIGURATION_CHECK) {
-        // A weakness is filed under its source's own check, and an outside source has none yet.
+        // A weakness is filed under its source's own check, and an outside source has none.
         answers[index] = { id: parsed.message.id, answer: { outcome: 'refused', reason: 'kind_not_accepted' } };
       } else {
-        (isClosingStatus(parsed.message.status) ? closingStatuses : reReports).push({ index, message: item as ObservationMessage });
+        (isClosingStatus(parsed.message.status) ? closingStatuses : reReports).push({ index, message: parsed.message });
       }
     });
     for (const group of [reReports, closingStatuses]) {
@@ -3275,7 +3275,7 @@ export const supportingAssetsService = defineService(
         (standing) => resolveOutsideObservations(ctx, sender, standing.map(({ message }) => message)),
       ));
       applied.forEach(({ id, answer }, position) => {
-        answers[group[position]!.index] = { id, answer };
+        answers[group[position].index] = { id, answer };
       });
     }
     const heldIds = new Set(await repo.findHeldAssetIds([...new Set(closings.flatMap(({ closing }) => ('assetId' in closing.asset ? [closing.asset.assetId] : [])))]));

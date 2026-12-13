@@ -92,7 +92,7 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
       let next = 0;
       const answers = messages.map((item, index): WireAnswer => (oversized[index]
         ? { id: echoedId(item), outcome: 'refused', reason: 'invalid_message' }
-        : toWire(applied[next++]!)));
+        : toWire(applied[next++])));
       return reply.send({ answers });
     } catch (error) {
       deps.logError(error, 'Applying the observations an outside source posted failed');

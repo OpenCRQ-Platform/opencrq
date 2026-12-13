@@ -62,6 +62,7 @@ describe('securityScopePin', () => {
 
   it('pins Service accounts to the tenant scope', () => {
     expect(securityScopePin('service-accounts')).toBe('tenant');
+    expect(securityScopePin('finding-sources')).toBe('tenant');
   });
 
   it('pins nothing for entries shared by both scopes, or no entry', () => {
@@ -75,7 +76,7 @@ describe('securityScopePin', () => {
 describe('securityScopeEntries', () => {
   it('offers the four tenant entries regardless of platform capability', () => {
     expect(securityScopeEntries('tenant', { hasPlatformManageUsers: false }))
-      .toEqual(['roles', 'groups', 'users', 'service-accounts']);
+      .toEqual(['roles', 'groups', 'users', 'service-accounts', 'finding-sources']);
   });
 
   it('offers Roles, Groups, Users and Tenants under the platform scope with manage-users', () => {

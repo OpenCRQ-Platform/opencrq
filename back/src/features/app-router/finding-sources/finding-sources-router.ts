@@ -12,9 +12,10 @@ export const findingSourcesRouter = (securityProcedure: TenantSecurityProcedure)
       sourceType: z.string(),
       closesItself: z.boolean(),
       serviceAccountId: z.string().nullable(),
-      createdAt: z.date(),
+      createdAt: z.string(),
     })))
-    .query(({ ctx: { services, origin } }) => services.withOrigin(origin).findingSources.listOutsideSources()),
+    .query(async ({ ctx: { services, origin } }) => (await services.withOrigin(origin).findingSources.listOutsideSources())
+      .map((source) => ({ ...source, createdAt: source.createdAt.toISOString() }))),
   /** Answers the account's token, which is never shown again. */
   registerOutsideSource: securityProcedure
     .input(z.object({ sourceType: z.string().regex(FINDING_SOURCE_TYPE_PATTERN), closesItself: z.boolean() }))
