@@ -816,6 +816,9 @@ msgstr "{declared} % d'un actif"
 msgid "{declaredAt} by {declaredBy}"
 msgstr "{declaredAt} par {declaredBy}"
 
+msgid "{definitions, plural, one {They are filed under # definition.} other {They are filed under # definitions.}}"
+msgstr "{definitions, plural, one {Ils relèvent de # définition.} other {Ils relèvent de # définitions.}}"
+
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# actif supprimé depuis n'est plus listé.} other {# actifs supprimés depuis ne sont plus listés.}}"
 
@@ -2231,8 +2234,8 @@ msgstr "Une ligne regroupe tous les findings applicables d'une même CVE, ou d'u
 msgid "A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins."
 msgstr "Une règle lie à un actif primaire les actifs supports qui remplissent ses conditions, maintenant et à chaque synchronisation. Un lien créé ou supprimé à la main l'emporte toujours."
 
-msgid "A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings."
-msgstr "Une règle associe à un contrôle ou une couche les définitions de findings que visent ses conditions, quelle que soit la source qui a remonté leurs findings."
+msgid "A rule maps the finding definitions its conditions target to its controls and layers, adding to what their sources say or replacing it."
+msgstr "Une règle relie les définitions de finding que ciblent ses conditions à ses contrôles et couches, en complétant ce que disent leurs sources ou en le remplaçant."
 
 msgid "A rule needs at least one condition"
 msgstr "Une règle a besoin d'au moins une condition"
@@ -2546,6 +2549,9 @@ msgstr "Ajouter une ligne budgétaire"
 msgid "Add a control"
 msgstr "Ajouter un contrôle"
 
+msgid "Add a control or layer"
+msgstr "Ajouter un contrôle ou une couche"
+
 msgid "Add a line"
 msgstr "Ajouter une ligne"
 
@@ -2621,6 +2627,9 @@ msgstr "Ajout…"
 
 msgid "Adds every country of the region to the selection."
 msgstr "Ajoute à la sélection tous les pays de la région."
+
+msgid "Adds to what the sources say"
+msgstr "Complète ce que disent les sources"
 
 msgid "adjacent network"
 msgstr "réseau adjacent"
@@ -3080,6 +3089,9 @@ msgstr "Toute sous-catégorie"
 
 msgid "Any tag"
 msgstr "Tout tag"
+
+msgid "Any type"
+msgstr "Tout type"
 
 msgid "Anything that does not fit another category yet"
 msgstr "Tout ce qui ne rentre dans aucune autre catégorie"
@@ -4336,9 +4348,6 @@ msgstr "Code"
 msgid "Code asset that fits no other subcategory"
 msgstr "Actif de code qui n'entre dans aucune autre sous-catégorie"
 
-msgid "Code or name"
-msgstr "Code ou nom"
-
 msgid "Code repository"
 msgstr "Dépôt de code"
 
@@ -4347,6 +4356,9 @@ msgstr "Dépôt de code, pipeline ou paquet que vos équipes construisent et liv
 
 msgid "Code run on demand by a function platform"
 msgstr "Code exécuté à la demande par une plateforme de fonctions"
+
+msgid "Code value"
+msgstr "Valeur du code"
 
 msgid "Collapse all"
 msgstr "Tout replier"
@@ -6271,9 +6283,6 @@ msgstr "Nombre exact : {exact}."
 msgid "Exact number"
 msgstr "Nombre exact"
 
-msgid "Exact, or with * for any run of characters and ? for one. Empty, every definition of the kind."
-msgstr "Exact, ou avec * pour toute suite de caractères et ? pour un seul. Vide, toutes les définitions du type."
-
 msgid "Example"
 msgstr "Exemple"
 
@@ -7715,6 +7724,9 @@ msgstr "est au plus"
 msgid "is empty"
 msgstr "est vide"
 
+msgid "Is exactly"
+msgstr "Est exactement"
+
 msgid "is less than"
 msgstr "est inférieur à"
 
@@ -8570,6 +8582,9 @@ msgstr "correspond à"
 msgid "Matches"
 msgstr "Correspondances"
 
+msgid "Matches the expression"
+msgstr "Correspond à l'expression"
+
 msgid "Matching assets"
 msgstr "Actifs correspondants"
 
@@ -8827,6 +8842,9 @@ msgstr "Téléphone mobile sous iOS ou Android"
 msgid "Modality"
 msgstr "Modalité"
 
+msgid "Mode"
+msgstr "Mode"
+
 msgid "Model"
 msgstr "Modèle"
 
@@ -8971,6 +8989,9 @@ msgstr "Nom ou e-mail"
 
 msgid "Name or hostname"
 msgstr "Nom ou nom d'hôte"
+
+msgid "Name value"
+msgstr "Valeur du nom"
 
 msgid "Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure."
 msgstr "Nommées ici parce qu'un lecteur qui ne distingue pas une valeur par défaut d'une décision n'a aucun moyen de poser la bonne question sur le chiffre."
@@ -12120,6 +12141,9 @@ msgstr "Retirer de la barre"
 msgid "Remove from this mapping"
 msgstr "Retirer de cette association"
 
+msgid "Remove the control"
+msgstr "Retirer le contrôle"
+
 msgid "Remove the country filter"
 msgstr "Retirer le filtre sur le pays"
 
@@ -12174,6 +12198,12 @@ msgstr "Rouvrir l'évaluation ?"
 
 msgid "Repeatable"
 msgstr "Reproductible"
+
+msgid "Replaced by a rule"
+msgstr "Remplacé par une règle"
+
+msgid "Replaces what the sources say"
+msgstr "Remplace ce que disent les sources"
 
 msgid "Report"
 msgstr "Rapport"
@@ -13440,6 +13470,9 @@ msgstr "Mis de côté ou résolu"
 
 msgid "Set aside, resolved or passed"
 msgstr "Mis de côté, résolu ou réussi"
+
+msgid "Set at least one condition"
+msgstr "Définissez au moins une condition"
 
 #. js-lingui-explicit-id
 msgid "Set by {cardLabels} in the risk scope's financial questionnaire."
@@ -15142,8 +15175,8 @@ msgstr "Le RTO dépasse la DMIA."
 msgid "The rule “{pendingRuleName}” wrote this dependency. Once you delete it, the rule never links these two assets again."
 msgstr "La règle « {pendingRuleName} » a écrit cette dépendance. Une fois supprimée, la règle ne lie plus jamais ces deux actifs."
 
-msgid "The rule maps every finding definition that meets all of them, whatever source reported its findings."
-msgstr "La règle associe chaque définition de finding qui les remplit toutes, quelle que soit la source qui a remonté ses findings."
+msgid "The rule maps every finding definition that meets all of them. Exact ignores case and spaces, an expression ignores case."
+msgstr "La règle relie chaque définition de finding qui les remplit toutes. Une valeur exacte ignore la casse et les espaces, une expression ignore la casse."
 
 msgid "The run it answers"
 msgstr "L'exécution à laquelle elle répond"
@@ -15258,6 +15291,9 @@ msgstr "Les signaux entendus"
 
 msgid "The simulation only prices a CVE that opens an initial access in this scenario's risk scope (an internet-facing service, a workstation, a user account) with a threat signal (CISA-listed, EPSS above the base, cited by an actor), or that an admitted actor cites. This one does neither."
 msgstr "La simulation ne chiffre qu'une CVE qui ouvre un accès initial dans le périmètre de risque de ce scénario (un service exposé à internet, un poste de travail, un compte utilisateur) avec un signal de menace (listée par la CISA, EPSS au-dessus de la base, citée par un acteur), ou qu'un acteur admis cite. Celle-ci ne remplit aucune des deux conditions."
+
+msgid "The source type of one of its observations. Empty, any source."
+msgstr "Le type de source de l'une de ses observations. Vide, toute source."
 
 msgid "The stream this connector is bound to is not among those the deployment's token can see, so nothing will arrive until another one is chosen."
 msgstr "Le flux auquel ce connecteur est lié ne fait pas partie de ceux que le jeton du déploiement peut voir : rien n'arrivera tant qu'un autre ne sera pas choisi."
