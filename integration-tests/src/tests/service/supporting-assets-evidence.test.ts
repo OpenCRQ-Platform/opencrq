@@ -780,7 +780,7 @@ describe('Supporting Assets Service', () => {
         for (const [id, sourceFindingId, reason] of [[largerId, 'source-a', 'wording of the larger id'], [smallerId, 'source-b', 'wording of the smaller id']]) {
           await db.insert(assetEvidenceSources).values({
             source: 'openaev', id, tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId, isExposed, reason,
-            evaluatedAt: new Date('2026-01-10T00:00:00Z'),
+            result: isExposed ? 'fail' : 'pass', evaluatedAt: new Date('2026-01-10T00:00:00Z'), observedAt: new Date('2026-01-10T00:00:00Z'),
           });
         }
 
