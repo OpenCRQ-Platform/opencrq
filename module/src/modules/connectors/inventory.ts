@@ -15,7 +15,8 @@ export type ConnectorSource = (typeof CONNECTOR_SOURCES)[number];
 /** The feeds that enrich the CVEs a tenant holds, and never bring one into its scope. */
 export const CVE_FEED_SOURCES = ['nist', 'first', 'cisa'] as const satisfies ReadonlyArray<ConnectorSource>;
 
-export const CONNECTOR_DOMAINS = ['vulnerability', 'simulation', 'compliance', 'threat_intelligence'] as const;
+/** `findings` holds the pushed sources, which may send every kind of finding. */
+export const CONNECTOR_DOMAINS = ['vulnerability', 'simulation', 'compliance', 'threat_intelligence', 'findings'] as const;
 export type ConnectorDomain = (typeof CONNECTOR_DOMAINS)[number];
 
 export const CONNECTOR_MECHANISMS = ['scheduled_pull', 'live_stream'] as const;

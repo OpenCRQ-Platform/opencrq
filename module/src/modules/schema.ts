@@ -24,6 +24,7 @@ export * from './mitre-attack/schema';
 export * from './controls/capability/schema';
 export * from './primary-assets/schema';
 export * from './supporting-assets/schema';
+export * from './finding-sources/schema';
 export * from './asset-dependencies/schema';
 export * from './threat-relevance-settings/schema';
 export * from './crq-indicator-settings/schema';

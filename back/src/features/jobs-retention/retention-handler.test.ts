@@ -4,11 +4,13 @@ import type { JobContext } from '@app/module';
 const mockPurgeExpiredRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeExpiredCrqRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeOutOfScope = vi.fn().mockResolvedValue(0);
+const mockPurgeExpiredActivity = vi.fn().mockResolvedValue(0);
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   jobs: { purgeExpiredRuns: mockPurgeExpiredRuns },
   crqIndicators: { purgeExpiredRuns: mockPurgeExpiredCrqRuns },
   cve: { purgeOutOfScope: mockPurgeOutOfScope },
+  findingSources: { purgeExpiredActivity: mockPurgeExpiredActivity },
 });
 
 vi.mock('@app/module', () => ({
@@ -56,6 +58,7 @@ describe('jobsRetentionHandler', () => {
     mockPurgeExpiredRuns.mockClear();
     mockPurgeExpiredCrqRuns.mockClear();
     mockPurgeOutOfScope.mockClear();
+    mockPurgeExpiredActivity.mockClear();
     mockWithOrigin.mockClear();
   });
 
@@ -80,6 +83,28 @@ describe('jobsRetentionHandler', () => {
     await jobsRetentionHandler(makeCtx());
 
     expect(mockPurgeExpiredCrqRuns).toHaveBeenCalledWith(new Date(NOW));
+  });
+
+  it('purges the calls of the pushed sources as of now, handing the run\'s signal down', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    const ctx = makeCtx();
+
+    await jobsRetentionHandler(ctx);
+
+    expect(mockPurgeExpiredActivity).toHaveBeenCalledWith(new Date(NOW), ctx.signal);
+  });
+
+  it('stops before the pushed sources when the run is aborted during the CRQ purge', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    const ctrl = new AbortController();
+    mockPurgeExpiredCrqRuns.mockImplementationOnce(() => {
+      ctrl.abort();
+      return Promise.resolve({ runsDeleted: 0 });
+    });
+
+    await jobsRetentionHandler(makeCtx({ signal: ctrl.signal }));
+
+    expect(mockPurgeExpiredActivity).not.toHaveBeenCalled();
   });
 
   it('purges the CVEs out of the tenant\'s scope, handing the run\'s signal down', async () => {

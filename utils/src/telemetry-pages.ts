@@ -93,6 +93,7 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/stream',
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/works',
   '/$tenantId/{-$organizationId}/integrations/deployed',
+  '/$tenantId/{-$organizationId}/integrations/pushed/$sourceType',
   '/$tenantId/{-$organizationId}/notifications',
   '/$tenantId/{-$organizationId}/primary-assets',
   '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
