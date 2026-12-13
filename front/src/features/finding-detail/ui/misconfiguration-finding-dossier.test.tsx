@@ -38,6 +38,7 @@ const FINDING = {
   assetCategoryId: 'web_application',
   currentState: 'applicable',
   history: [{ id: 'h1', state: 'applicable', stateChangedAt: new Date('2026-11-27T10:00:00Z'), origin: 'connector', reason: null, testedAt: null, dismissalType: null }],
+  observationSources: ['openaev'],
   sources: [{
     source: 'openaev',
     connectorId: 'connector-1',
@@ -123,7 +124,7 @@ describe('MisconfigurationFindingDossier', () => {
 
     expect(await screen.findByText('Applicable')).toBeTruthy();
     expect(hrefOf('Web application asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
-    expect(screen.getByText('1 source')).toBeTruthy();
+    expect(screen.getByText('1 observation')).toBeTruthy();
     expect(screen.queryByText(/fix gain/i)).toBeNull();
     expect(screen.queryByText('Counts against')).toBeNull();
   });
@@ -147,6 +148,6 @@ describe('MisconfigurationFindingDossier', () => {
     renderDossier({});
 
     expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Controls', 'Attack', 'Activity', 'Events']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Observations', 'Controls', 'Attack', 'Activity', 'Events']);
   });
 });

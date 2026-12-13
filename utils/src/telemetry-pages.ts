@@ -53,6 +53,7 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/findings/$evidenceId/controls',
   '/$tenantId/{-$organizationId}/findings/$evidenceId/events',
   '/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation',
+  '/$tenantId/{-$organizationId}/findings/$evidenceId/observations',
   '/$tenantId/{-$organizationId}/findings/$evidenceId/overview',
   '/$tenantId/{-$organizationId}/findings/$evidenceId/remediation',
   '/$tenantId/{-$organizationId}/findings/$evidenceId/score',
