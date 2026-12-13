@@ -8,7 +8,7 @@ import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
-import { setMappingCause } from './mapping-cause';
+import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
@@ -111,10 +111,9 @@ export const controlPointsRepository = defineRepository({
     await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
   },
 
-  setMappingCause: async ({ rawDb }, cause: MappingChangeCause): Promise<void> => {
+  withMappingCause: async ({ rawDb }, cause: MappingChangeCause, write: () => Promise<void>): Promise<void> =>
     // eslint-disable-next-line no-restricted-syntax -- a setting of the caller's own transaction, no table data
-    await setMappingCause(rawDb(), cause);
-  },
+    withMappingCause(rawDb(), cause, write),
 
   /** Per rule, the applicable findings filed under a definition its condition targets, enabled or not. */
   countRuleMatches: async ({ db, views }): Promise<Array<{ ruleId: string, findings: number }>> => {

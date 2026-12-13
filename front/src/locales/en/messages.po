@@ -10387,9 +10387,6 @@ msgstr "OpenAEV"
 msgid "OpenAEV assets found"
 msgstr "OpenAEV assets found"
 
-msgid "OpenAEV injector weakness (openaev-weakness)"
-msgstr "OpenAEV injector weakness (openaev-weakness)"
-
 msgid "OpenAEV posture"
 msgstr "OpenAEV posture"
 
@@ -12414,9 +12411,6 @@ msgstr "SCADA historian"
 
 msgid "Scaling variable"
 msgstr "Scaling variable"
-
-msgid "Scanner weakness through XTM One (xtm-one-weakness)"
-msgstr "Scanner weakness through XTM One (xtm-one-weakness)"
 
 msgid "Scenario"
 msgstr "Scenario"
@@ -15691,9 +15685,6 @@ msgstr "Title"
 
 msgid "TLS 1.3 not supported"
 msgstr "TLS 1.3 not supported"
-
-msgid "TLS and post-quantum readiness (tls-pqc)"
-msgstr "TLS and post-quantum readiness (tls-pqc)"
 
 msgctxt "short column header"
 msgid "TLS check"

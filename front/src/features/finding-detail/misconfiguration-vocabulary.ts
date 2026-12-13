@@ -31,15 +31,6 @@ export const configurationCheckName = (kind: MisconfigurationKind): string =>
 /** The type of every finding a configuration check writes, passed or failed. */
 export const configurationCheckTypeLabel = (): string => t`Configuration check`;
 
-export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string => {
-  switch (check) {
-    case 'tls-pqc': return t`TLS and post-quantum readiness (tls-pqc)`;
-    case 'openaev-weakness': return t`OpenAEV injector weakness (openaev-weakness)`;
-    case 'xtm-one-weakness': return t`Scanner weakness through XTM One (xtm-one-weakness)`;
-    default: return check satisfies never;
-  }
-};
-
 /**
  * A finding's name with its port, which tells two findings of one check on one asset apart. A defect
  * its kind alone does not name (an OpenAEV or XTM One weakness) is named by its detail, the injector's own words.

@@ -8,7 +8,7 @@ import { controlCapabilitiesData } from '../controls/capability/data/capabilitie
 import { seedControlCapabilities } from '../controls/capability/data/control-capabilities-seed';
 import { tenants } from '../tenants/schema';
 import { DEFAULT_FAMILY_RULES, DEFAULT_MEASUREMENT_RULE_CATALOG_ID, DEFAULT_MEASURES_RULE, DEFAULT_MISCONFIGURATION_RULES } from './constants';
-import { setMappingCause } from './mapping-cause';
+import { withMappingCause } from './mapping-cause';
 import { conditionOfLegacyPair } from './mapping-rules';
 import { measurementRules, measurementRuleTechniques } from './schema';
 
@@ -110,10 +110,7 @@ export const insertDefaultMeasurementRules = async (
     await insertMissingDefaults(db, tenantIds);
     return;
   }
-  await db.transaction(async (tx) => {
-    await setMappingCause(tx, cause);
-    await insertMissingDefaults(tx, tenantIds);
-  });
+  await db.transaction(async (tx) => withMappingCause(tx, cause, () => insertMissingDefaults(tx, tenantIds)));
 };
 
 /**

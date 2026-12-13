@@ -2,13 +2,21 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin, MappingRuleCondition, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
 import {
+  assetEvidence,
   controlCapabilities,
   defaultMisconfigurationRuleId,
   findingDefinitionMappingChanges,
   findingDefinitionMappings,
   findingDefinitions,
+  isTlsPqcCheckKind,
+  MEASURED_CONTROLS,
   measurementRules,
   measurementRuleTechniques,
+  MISCONFIGURATION_DEFECT_KIND_VALUES,
+  securityPlatformFamilies,
+  securityPlatformFamilyControls,
+  TECHNIQUE_T1003,
+  TLS_PQC_CHECK_KINDS,
 } from '@app/module';
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -46,24 +54,37 @@ describe('Definition mapping', () => {
     return id;
   };
 
+  const misconfigurationRow = (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => ({
+    id: uuidv7(),
+    evaluatedAt: new Date(),
+    supportingAssetId,
+    cveId: null,
+    mitreTechniqueId: null,
+    expectationType: null,
+    securityPlatformType: null,
+    sourceScenarioId: null,
+    misconfigurationCheck: check,
+    misconfigurationKind: kind,
+    misconfigurationPort: check === 'tls-pqc' ? 443 : null,
+    misconfigurationDetail: detail,
+    isExposed: true,
+    connectorId,
+    sourceFindingId: uuidv7(),
+  });
+
+  const techniqueRow = (supportingAssetId: string, expectationType: 'detection' | 'prevention', platform: string) => ({
+    ...misconfigurationRow(supportingAssetId, 'tls-pqc', 'no_tls13'),
+    misconfigurationCheck: null,
+    misconfigurationKind: null,
+    misconfigurationPort: null,
+    mitreTechniqueId: TECHNIQUE_T1003,
+    expectationType,
+    securityPlatformType: platform,
+    sourceScenarioId: 'scenario-a',
+  });
+
   const syncMisconfiguration = async (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => {
-    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-      id: uuidv7(),
-      evaluatedAt: new Date(),
-      supportingAssetId,
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      securityPlatformType: null,
-      sourceScenarioId: null,
-      misconfigurationCheck: check,
-      misconfigurationKind: kind,
-      misconfigurationPort: check === 'tls-pqc' ? 443 : null,
-      misconfigurationDetail: detail,
-      isExposed: true,
-      connectorId,
-      sourceFindingId: uuidv7(),
-    }]);
+    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([misconfigurationRow(supportingAssetId, check, kind, detail)]);
   };
 
   /** An OpenAEV expectation, filed as the evidence trigger files one. */
@@ -220,5 +241,70 @@ describe('Definition mapping', () => {
     const mapping = await db.select({ ruleId: findingDefinitionMappings.ruleId, technique: findingDefinitionMappings.techniqueExternalId })
       .from(findingDefinitionMappings).where(and(eq(findingDefinitionMappings.definitionId, definitionId), eq(findingDefinitionMappings.ruleId, id)));
     expect(mapping.map((row) => row.technique)).toEqual(expect.arrayContaining([null, 'T1557']));
+  });
+
+  it('should map every definition to what the rules by check and kind, the platform families and the measured layer gave, a rule of each pair carried over', async () => {
+    const assetId = await asset();
+    await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([
+      ...[...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => misconfigurationRow(assetId, 'tls-pqc', kind)),
+      misconfigurationRow(assetId, 'openaev-weakness', 'openaev_weakness', 'Directory listing'),
+      misconfigurationRow(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required'),
+      ...(['EDR', 'XDR', 'NDR', 'SOAR'] as const).flatMap((platform) => [techniqueRow(assetId, 'prevention', platform), techniqueRow(assetId, 'detection', platform)]),
+    ]);
+    const ndr = await capabilityIdOf('NDR');
+    const pairs = [
+      ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'openaev_weakness' && kind !== 'xtm_one_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),
+      { check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const },
+      { check: 'xtm-one-weakness' as const, kind: 'xtm_one_weakness' as const },
+    ];
+    const legacy = pairs.map((pair) => ({ ...pair, id: uuidv7() }));
+    await db.insert(measurementRules).values(legacy.map(({ id, check, kind }) => ({
+      id, tenantId, name: `Older ${check} ${kind}`, type: 'misconfiguration' as const, capabilityId: ndr, enabled: true,
+      misconfigurationCheck: check, misconfigurationKind: kind, definitionKind: 'vulnerability' as const, namespace: 'cve',
+    })));
+    await db.insert(measurementRuleTechniques).values(legacy.map(({ id }) => ({ tenantId, ruleId: id, techniqueExternalId: 'T1040', function: 'detect' as const })));
+    await db.execute(sql.raw(conditionBackfill()));
+
+    const rules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
+      .from(measurementRules).where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
+    const ruleTechniques = Map.groupBy(await db.select().from(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId)), (row) => row.ruleId);
+    const familyControls = Map.groupBy(await db
+      .select({ family: securityPlatformFamilies.platformTypeKey, capabilityId: securityPlatformFamilyControls.capabilityId })
+      .from(securityPlatformFamilyControls)
+      .innerJoin(securityPlatformFamilies, eq(securityPlatformFamilies.id, securityPlatformFamilyControls.familyId)), (row) => row.family);
+    const measured = await Promise.all(MEASURED_CONTROLS.map(async (control) => ({ ...control, capabilityId: await capabilityIdOf(control.capabilityExternalId) })));
+    const findings = await db
+      .select({ definitionId: assetEvidence.definitionId, check: assetEvidence.misconfigurationCheck, kind: assetEvidence.misconfigurationKind, platform: assetEvidence.securityPlatformType })
+      .from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
+    const mapped = Map.groupBy(await db.select().from(findingDefinitionMappings).where(eq(findingDefinitionMappings.tenantId, tenantId)), (row) => row.definitionId);
+
+    const today = (finding: (typeof findings)[number]) => {
+      const controls: Record<string, { measures: boolean, reach: number | null }> = {};
+      const techniques = new Set<string>();
+      for (const rule of rules.filter((candidate) => candidate.check === finding.check && candidate.kind === finding.kind)) {
+        controls[rule.capabilityId] = { measures: false, reach: null };
+        (ruleTechniques.get(rule.id) ?? []).forEach((row) => techniques.add(`${rule.capabilityId}:${row.techniqueExternalId}:${row.function}`));
+      }
+      (familyControls.get(finding.platform ?? '') ?? []).forEach((row) => {
+        controls[row.capabilityId] = { measures: false, reach: null };
+      });
+      measured.filter((control) => control.checkName === finding.check && finding.kind !== null && isTlsPqcCheckKind(finding.kind)).forEach((control) => {
+        controls[control.capabilityId] = { measures: true, reach: control.reach };
+      });
+      return { controls, techniques: [...techniques].sort() };
+    };
+    const ofMapping = (definitionId: string) => {
+      const rows = mapped.get(definitionId) ?? [];
+      const controls: Record<string, { measures: boolean, reach: number | null }> = {};
+      for (const row of rows.filter((candidate) => candidate.techniqueExternalId === null)) {
+        controls[row.capabilityId] = row.measures ? { measures: true, reach: row.reach } : controls[row.capabilityId] ?? { measures: false, reach: null };
+      }
+      return { controls, techniques: [...new Set(rows.filter((row) => row.techniqueExternalId !== null).map((row) => `${row.capabilityId}:${row.techniqueExternalId}:${row.function}`))].sort() };
+    };
+
+    expect(findings).toHaveLength(17);
+    for (const finding of findings) {
+      expect({ finding, ...ofMapping(finding.definitionId) }).toEqual({ finding, ...today(finding) });
+    }
   });
 });

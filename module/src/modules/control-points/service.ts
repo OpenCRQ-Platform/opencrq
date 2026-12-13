@@ -219,11 +219,12 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     const id = uuidv7();
     return atomic(async ({ repo }) => {
       await checkMappingRuleInput(repo, input);
-      await repo.setMappingCause('rule_created');
       const techniques = input.techniques ?? [];
       await checkRuleTechniques(repo, input.capabilityId, techniques);
-      await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ...ruleColumnsOf(input) }));
-      await repo.setRuleTechniques(tenantId, id, techniques);
+      await repo.withMappingCause('rule_created', async () => {
+        await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ...ruleColumnsOf(input) }));
+        await repo.setRuleTechniques(tenantId, id, techniques);
+      });
       return { id };
     });
   },
