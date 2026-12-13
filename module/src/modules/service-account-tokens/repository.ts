@@ -87,6 +87,19 @@ export const serviceAccountTokensRepository = defineRepository({
     return revoked.length;
   },
 
+  /** Whether the account carries an outside source, which no connector and no push identity holds. */
+  carriesOutsideSource: async ({ db, views }, serviceAccountId: string): Promise<boolean> => {
+    const rows = await db.select({ id: views.findingSourceRegistrations.id })
+      .from(views.findingSourceRegistrations)
+      .where(and(
+        eq(views.findingSourceRegistrations.serviceAccountId, serviceAccountId),
+        isNull(views.findingSourceRegistrations.connectorId),
+        isNull(views.findingSourceRegistrations.pushIdentity),
+      ))
+      .limit(1);
+    return rows.length > 0;
+  },
+
   revokeAccountTokens: ({ db }, serviceAccountId: string) =>
     db.update(serviceAccountTokens)
       .set({ revokedAt: sqlAsDate(sql`now()`) })

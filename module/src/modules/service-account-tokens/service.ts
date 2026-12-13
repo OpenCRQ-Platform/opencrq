@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-import { newError, SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils';
+import { newError, SERVICE_ACCOUNT_TOKEN_PREFIX, StructuredError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { ServiceAccountTokenScope } from './schema';
 import { defineService } from '../../registry';
@@ -36,6 +36,15 @@ const generateTokenParts = () => {
 
 const DEFAULT_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
+/** A full token asked for the account of an outside source, whose token opens the observations endpoint alone. */
+export class OutsideSourceTokenRefusedError extends StructuredError {
+  override readonly name: string = 'OutsideSourceTokenRefusedError';
+
+  constructor() {
+    super('The account of an outside source holds no token beyond the observations endpoint', { data: {} });
+  }
+}
+
 export const serviceAccountTokensService = defineService('serviceAccountTokens', serviceAccountTokensRepository).implement({
 
   generateToken: async ({ repo, eventOrigin }, params: { serviceAccountId: string, name: string, expiresAt?: Date | null, scope?: ServiceAccountTokenScope }) => {
@@ -44,6 +53,11 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
     const saTenantId = await repo.findServiceAccountTenantId(params.serviceAccountId);
     if (saTenantId !== tenantId) {
       throw newError('service account does not belong to this tenant');
+    }
+
+    const scope = params.scope ?? 'all';
+    if (scope !== 'observations' && await repo.carriesOutsideSource(params.serviceAccountId)) {
+      throw new OutsideSourceTokenRefusedError();
     }
 
     const { tokenIdPart, plainToken, tokenHash } = generateTokenParts();
@@ -61,7 +75,7 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
       tokenId: tokenIdPart,
       tokenHash,
       expiresAt,
-      scope: params.scope ?? 'all',
+      scope,
     });
 
     return { id, plainToken };

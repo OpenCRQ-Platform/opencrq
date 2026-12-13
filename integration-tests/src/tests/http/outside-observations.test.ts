@@ -1,5 +1,5 @@
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
 import { asc, count, eq } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
@@ -147,6 +147,16 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect((await call(fullToken, 'GET', 'organizations.getOrganizations')).statusCode).toBe(200);
   });
 
+  it('refuses a full token for the account of an outside source, which only its registration gives a token', async () => {
+    const { serviceAccountId } = await register('acme');
+
+    const generated = services.withOrigin(adminOrigin).serviceAccountTokens.generateToken({ serviceAccountId, name: 'shadow', expiresAt: null });
+
+    await expect(generated).rejects.toBeInstanceOf(OutsideSourceTokenRefusedError);
+    const tokens = await services.withOrigin(adminOrigin).serviceAccountTokens.listTokens(serviceAccountId);
+    expect(tokens).toHaveLength(1);
+  });
+
   it('refuses a call of more than 200 messages, and answers 429 with a Retry-After past 60 calls a minute', async () => {
     const { plainToken } = await register('acme');
     const message: ObservationMessage = { version: OBSERVATION_MESSAGE_VERSION, id: 'x', asset: { assetId }, kind: 'vulnerability', subject: { code: CVE_ID } };
@@ -164,6 +174,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
   it('refuses to register a built-in or a taken source type', async () => {
     await expect(register('xtm_one')).rejects.toMatchObject({ data: { reason: 'reserved' } });
     await expect(register('openaev')).rejects.toMatchObject({ data: { reason: 'reserved' } });
+    await expect(register('opencti')).rejects.toMatchObject({ data: { reason: 'reserved' } });
     await register('acme');
     await expect(register('acme')).rejects.toMatchObject({ data: { reason: 'taken' } });
 

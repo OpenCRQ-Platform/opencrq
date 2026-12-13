@@ -1,5 +1,5 @@
 import type { IntegrationSource } from '../integration-settings/constants';
-import { INTEGRATION_SOURCES } from '../integration-settings/constants';
+import { CONNECTOR_SOURCES } from '../connectors/inventory';
 
 export const ASSET_CATEGORY_VALUES = [
   'host', 'container_workload', 'cloud_resource', 'web_application',
@@ -168,8 +168,12 @@ export type ObservationSource = IntegrationSource | 'xtm_one' | 'manual' | 'unkn
 
 export const FINDING_SOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_-]{1,31}$/;
 
-/** No outside source takes these: the platform's own sources, and `user`, the findings filter's value for a finding no source reports. */
-export const RESERVED_FINDING_SOURCE_TYPES: ReadonlyArray<string> = [...INTEGRATION_SOURCES, 'xtm_one', 'manual', 'unknown', 'user'];
+/**
+ * No outside source takes these, so none borrows the name and icon screens show for one of the
+ * platform's own: every connector source, XTM One under both its spellings, a person, a deleted
+ * connector, and `user`, the findings filter's value for a finding no source reports.
+ */
+export const RESERVED_FINDING_SOURCE_TYPES: ReadonlyArray<string> = [...CONNECTOR_SOURCES, 'xtm_one', 'xtmone', 'manual', 'unknown', 'user'];
 
 /** A sender that is no connector of this instance: it registers at its first message. */
 export const FINDING_SOURCE_PUSH_IDENTITY_VALUES = ['xtm_one'] as const;

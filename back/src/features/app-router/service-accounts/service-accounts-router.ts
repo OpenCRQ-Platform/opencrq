@@ -1,4 +1,5 @@
-import { serviceAccounts } from '@app/module';
+import { OutsideSourceTokenRefusedError, serviceAccounts } from '@app/module';
+import { withConflictOn } from '../structured-error-conflict';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { TenantSecurityProcedure } from '../app-router-router';
@@ -122,11 +123,11 @@ export const serviceAccountsRouter = (securityProcedure: TenantSecurityProcedure
     .output(z.object({ plainToken: z.string() }))
     .mutation(async ({ input, ctx: { services, origin } }) => {
       const expiresAt = input.expiresAt != null ? new Date(input.expiresAt) : input.expiresAt;
-      const { plainToken } = await services.withOrigin(origin).serviceAccountTokens.generateToken({
+      const { plainToken } = await withConflictOn(OutsideSourceTokenRefusedError, () => services.withOrigin(origin).serviceAccountTokens.generateToken({
         serviceAccountId: input.serviceAccountId,
         name: input.name,
         expiresAt,
-      });
+      }));
       return { plainToken };
     }),
 
