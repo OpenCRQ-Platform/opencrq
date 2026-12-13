@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind, ObservationStatus } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, ObservationStatus } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, PushedEvidenceOutcome, ReportedSoftware } from './types';
@@ -31,6 +31,7 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
+import type { ObservationAnswer, ObservationLocation, ObservationMessage, ObservationNamespaces } from './observation-message';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -51,6 +52,9 @@ import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-fresh
 import { compareFindingKeys } from './finding-lock-order';
 import { deriveFindingState } from './finding-state';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
+import { isClosingStatus, messageNamespace, OBSERVATION_MESSAGE_VERSION, validateObservationMessage } from './observation-message';
+import { latestObservation, observationEffect } from './observation-ordering';
+import { MANUAL_NAMESPACES, pushedWeaknessNamespace, XTM_ONE_REGISTRATION } from './finding-source-registration';
 import { resolveAssetAttributes, resolveDerivedName, resolveObservationProperties } from './attribute-resolution';
 import { computeCriticalityLifts, diffCriticalityLifts, toReprojectionBatches } from './criticality-lift';
 import { assembleManagedTags, checkTagMerge, displayAssetTags, resolveTagRoot, subtreeAssetCounts } from './tag-merge';
@@ -198,6 +202,10 @@ type BulkEvidenceRow = {
   reason?: string | null,
   /** The whole list the source now names, replacing the one it held unless the source holds a newer observation. Absent, the held list stays. */
   software?: ReadonlyArray<ReportedSoftware>,
+  /** Where the source looked. A check's port stands for its location when it names none. */
+  location?: ObservationLocation,
+  /** The namespace its definition is filed under, when the finding's own columns do not tell it. */
+  definitionNamespace?: string | null,
 };
 
 type UpsertedEvidenceRow = {
@@ -508,6 +516,10 @@ const upsertEvidenceBatch = async (
       // compares against the mark of the run that walked the asset.
       lastReportedAt: now,
       evaluatedAt: e.evaluatedAt,
+      locationPort: e.location?.port ?? e.misconfigurationPort ?? null,
+      locationProtocol: e.location?.protocol ?? null,
+      locationPath: e.location?.path ?? null,
+      locationUrl: e.location?.url ?? null,
     } }];
   });
   const sourceRows = sourceReports.map(({ row }) => row);
@@ -1206,6 +1218,240 @@ const xtmOneObservationId = (xtmOneAssetId: string) => `${XTM_ONE_SOURCE}:${xtmO
 
 /** The source key of an XTM One finding: the tool it came from and XTM One's own id, under no connector. */
 const xtmOneFindingId = (source: string, externalId: string) => `${XTM_ONE_SOURCE}:${source}:${externalId}`;
+
+/** Who sends a batch of observation messages, which the messages themselves never say. */
+export type ObservationSender =
+  | { kind: 'push', identity: FindingSourcePushIdentity }
+  | { kind: 'manual', userId: string };
+
+/** The finding a message observes, as its sender resolved it from the message's asset and subject. */
+interface ResolvedObservation {
+  supportingAssetId: string,
+  cveId: string | null,
+  mitreTechniqueId: string | null,
+  expectationType: ExpectationType | null,
+  misconfigurationCheck?: MisconfigurationCheck | null,
+  misconfigurationKind?: MisconfigurationKind | null,
+  misconfigurationDetail?: string | null,
+  /** The finding a person just added, which their observation joins. */
+  assetEvidenceId?: string,
+}
+
+export interface AppliedObservation {
+  id: string,
+  supportingAssetId: string | null,
+  answer: ObservationAnswer,
+}
+
+type ObservationWriteContext = Omit<
+  ServiceContext<
+    SupportingAssetsRepo,
+    { techniqueMapping: ExtractPublicFromDef<typeof techniqueMappingService>, cve: ExtractPublicFromDef<typeof cveService> }
+  >,
+  'atomic'
+>;
+
+type HeldObservation = Awaited<ReturnType<SupportingAssetsRepo['findObservationsBySourceIds']>>[number];
+
+const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservation): boolean => (resolved.assetEvidenceId === undefined
+  ? held.cveId === resolved.cveId
+    && held.mitreTechniqueId === resolved.mitreTechniqueId
+    && (held.misconfigurationCheck ?? null) === (resolved.misconfigurationCheck ?? null)
+    && (held.misconfigurationDetail ?? null) === (resolved.misconfigurationDetail ?? null)
+  : held.assetEvidenceId === resolved.assetEvidenceId);
+
+const observationSourceOf = (sender: ObservationSender): ObservationSource => (sender.kind === 'push' ? sender.identity : 'manual');
+
+/**
+ * Resolves pushed messages to the asset XTM One pushed or the OpenCRQ asset it names, and to the CVE
+ * row a vulnerability names, held until the finding commits since the daily purge deletes a CVE
+ * nothing carries. A message whose asset or CVE the tenant does not hold is left out.
+ */
+const resolvePushedObservations = async (
+  { repo, deps }: ObservationWriteContext,
+  messages: ReadonlyArray<ObservationMessage>,
+): Promise<Map<string, ResolvedObservation>> => {
+  const pushedAssetKeys = messages.flatMap((m) => ('sourceAssetId' in m.asset ? [xtmOneObservationId(m.asset.sourceAssetId)] : []));
+  const bySourceAssetId = new Map((await repo.findSourcesByConnectorAndSourceAssetIds(null, pushedAssetKeys, 'xtm_one'))
+    .map((row) => [row.sourceAssetId, row.supportingAssetId]));
+  const heldIds = new Set(await repo.findHeldAssetIds(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : []))));
+  const cveIds = new Map<string, string | null>();
+  const resolved = new Map<string, ResolvedObservation>();
+  for (const message of messages) {
+    const supportingAssetId = 'sourceAssetId' in message.asset
+      ? bySourceAssetId.get(xtmOneObservationId(message.asset.sourceAssetId))
+      : (heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined);
+    if (supportingAssetId === undefined) {
+      continue;
+    }
+    if (message.kind === 'vulnerability') {
+      const published = message.subject.code?.trim().toUpperCase() ?? '';
+      if (!cveIds.has(published)) {
+        cveIds.set(published, await deps.cve.holdCve(published));
+      }
+      const cveId = cveIds.get(published) ?? null;
+      if (cveId !== null) {
+        resolved.set(message.id, { supportingAssetId, cveId, mitreTechniqueId: null, expectationType: null });
+      }
+    } else if (message.kind === 'misconfiguration' && message.subject.name?.trim()) {
+      // A weakness no CVE names is filed as the OpenAEV weakness is: a misconfiguration named by its detail.
+      resolved.set(message.id, {
+        supportingAssetId,
+        cveId: null,
+        mitreTechniqueId: null,
+        expectationType: null,
+        misconfigurationCheck: 'xtm-one-weakness',
+        misconfigurationKind: 'xtm_one_weakness',
+        misconfigurationDetail: message.subject.name.trim(),
+      });
+    }
+  }
+  return resolved;
+};
+
+/**
+ * Applies one sender's messages and answers each one. Validation, the registration's namespaces, the
+ * binding of an id to its asset and finding, and the order of two messages for one id
+ * (`supersedesObservation`) are settled here and nowhere in a sender. A message re-reporting an
+ * observation (`open`, or `fixed` with its date) is filed through `upsertEvidenceBatch`, older ones
+ * included since they still date the source's last report; a closing only moves the observation it
+ * closes. A batch holds one of the two: each takes its findings in one step (`claimFindingLocks`).
+ */
+const applyObservationBatch = async (
+  ctx: ObservationWriteContext,
+  sender: ObservationSender,
+  allowed: ObservationNamespaces,
+  messages: ReadonlyArray<ObservationMessage>,
+  resolve: (messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyMap<string, ResolvedObservation>>,
+): Promise<{ applied: Array<AppliedObservation>, closed: number, dismissed: number }> => {
+  const { repo, eventOrigin } = ctx;
+  const tenantId = requireTenantId(eventOrigin);
+  const receivedAt = new Date();
+  const answers = new Map<number, AppliedObservation>();
+  const answer = (index: number, message: ObservationMessage, supportingAssetId: string | null, value: ObservationAnswer) =>
+    answers.set(index, { id: message.id, supportingAssetId, answer: value });
+
+  const valid = messages.flatMap((message, index) => {
+    const refusal = validateObservationMessage(message, allowed);
+    if (refusal !== null) {
+      answer(index, message, null, { outcome: 'refused', reason: refusal });
+      return [];
+    }
+    return [{ index, message, observedAt: message.observedAt ?? receivedAt, status: message.status, result: message.result ?? null }];
+  });
+  const standing = [...Map.groupBy(valid, (entry) => entry.message.id).values()].flatMap((entries) => {
+    const latest = latestObservation(entries);
+    for (const entry of entries) {
+      if (entry !== latest) {
+        answer(entry.index, entry.message, null, { outcome: 'ignored', reason: 'older' });
+      }
+    }
+    return latest === undefined ? [] : [latest];
+  });
+
+  const resolved = await resolve(standing.map(({ message }) => message));
+  const heldById = Map.groupBy(
+    await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => message.id)),
+    (held) => held.sourceFindingId ?? '',
+  );
+  const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation }> = [];
+  const closings: Array<{ entry: (typeof standing)[number], bound: HeldObservation }> = [];
+  for (const entry of standing) {
+    const { message, index } = entry;
+    const target = resolved.get(message.id);
+    if (target === undefined) {
+      answer(index, message, null, { outcome: 'asset_unknown' });
+      continue;
+    }
+    const held = heldById.get(message.id) ?? [];
+    const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target));
+    if (bound === undefined && held.length > 0) {
+      const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
+      answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: sameAsset ? 'moved_subject' : 'moved_asset' });
+      continue;
+    }
+    if (bound === undefined && isClosingStatus(message.status)) {
+      answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
+      continue;
+    }
+    const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
+    answer(index, message, target.supportingAssetId, older ? { outcome: 'ignored', reason: 'older' } : { outcome: 'accepted' });
+    if (message.status === 'open' || message.status === 'fixed') {
+      reReports.push({ entry, target });
+    } else if (bound !== undefined && older) {
+      await repo.setEvidenceSourcesReportedAt([bound.id], receivedAt);
+    } else if (bound !== undefined) {
+      closings.push({ entry, bound });
+    }
+  }
+
+  if (sender.kind === 'manual') {
+    await repo.upsertAssetEvidenceSourceBatch(reReports.flatMap(({ entry, target }) => (target.assetEvidenceId === undefined ? [] : [{
+      id: uuidv7(),
+      tenantId,
+      assetEvidenceId: target.assetEvidenceId,
+      connectorId: null,
+      sourceFindingId: entry.message.id,
+      origin: 'manual' as const,
+      source: 'manual' as const,
+      status: entry.message.status,
+      result: entry.message.result ?? null,
+      observedAt: entry.observedAt,
+      createdBy: sender.userId,
+      lastReportedAt: entry.observedAt,
+      locationPort: entry.message.location?.port ?? null,
+      locationProtocol: entry.message.location?.protocol ?? null,
+      locationPath: entry.message.location?.path ?? null,
+      locationUrl: entry.message.location?.url ?? null,
+    }])));
+  } else if (reReports.length > 0) {
+    await upsertEvidenceBatch(ctx, reReports.map(({ entry: { message, observedAt }, target }) => ({
+      id: uuidv7(),
+      supportingAssetId: target.supportingAssetId,
+      cveId: target.cveId,
+      mitreTechniqueId: target.mitreTechniqueId,
+      expectationType: target.expectationType,
+      misconfigurationCheck: target.misconfigurationCheck ?? null,
+      misconfigurationKind: target.misconfigurationKind ?? null,
+      misconfigurationDetail: target.misconfigurationDetail ?? null,
+      isExposed: message.status === 'open' && message.result !== 'pass',
+      evaluatedAt: observedAt,
+      connectorId: null,
+      sourceFindingId: message.id,
+      origin: sender.identity,
+      pushedSource: message.pushedSource ?? null,
+      scope: message.scope ?? '',
+      readsVersion: message.readsVersion ?? false,
+      externalReference: message.externalReference ?? null,
+      reportedSeverity: message.reportedSeverity ?? null,
+      reason: message.reason ?? null,
+      location: message.location,
+      definitionNamespace: message.kind === 'vulnerability' ? null : messageNamespace(message, allowed),
+    })));
+  }
+
+  let dismissed = 0;
+  const closedIds = new Set<string>();
+  if (closings.length > 0) {
+    await claimFindingLocks(repo);
+    for (const group of Map.groupBy(closings, ({ entry }) => `${entry.status}\u0000${entry.observedAt.toISOString()}`).values()) {
+      const [{ entry }] = group as [(typeof group)[number]];
+      for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt)) {
+        closedIds.add(id);
+      }
+    }
+    const closed = closings.filter(({ bound }) => closedIds.has(bound.id));
+    for (const [reason, group] of Map.groupBy(closed, ({ entry }) => entry.message.reason ?? null)) {
+      const written = await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(group.map(({ bound }) => bound.assetEvidenceId))] }, reason);
+      dismissed += written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
+    }
+  }
+  return {
+    applied: messages.map((message, index) => answers.get(index) ?? { id: message.id, supportingAssetId: null, answer: { outcome: 'ignored', reason: 'older' } }),
+    closed: closedIds.size,
+    dismissed,
+  };
+};
 
 /** The family block of a pushed asset, from the identifiers XTM One holds, for the family of its category. */
 const pushedProperties = (a: PushedAssetInput): ConnectorAssetProperties | undefined => {
@@ -2081,7 +2327,8 @@ export const supportingAssetsService = defineService(
       throw new SupportingAssetNotFoundError();
     }
     const now = new Date();
-    await atomic(async ({ repo: atomicRepo, deps }) => {
+    await atomic(async (ctx) => {
+      const { repo: atomicRepo, deps } = ctx;
       // The row is held until the finding commits: the daily purge deletes a CVE nothing carries.
       let cveId: string | null = null;
       if (named !== null && 'rowId' in named) {
@@ -2108,13 +2355,28 @@ export const supportingAssetsService = defineService(
         }
         throw error;
       }
-      await atomicRepo.insertManualObservation({
+      const userId = values.userId!;
+      const cveCode = cveId === null ? null : (await atomicRepo.findCveCodes([cveId]))[0] ?? null;
+      const message: ObservationMessage = {
+        version: OBSERVATION_MESSAGE_VERSION,
         id: uuidv7(),
-        tenantId: eventOrigin.tenantId,
-        assetEvidenceId: values.id,
-        createdBy: values.userId ?? null,
         observedAt: now,
-      });
+        asset: { assetId: values.supportingAssetId },
+        ...(mitreTechniqueId === null
+          ? { kind: 'vulnerability' as const, subject: { namespace: 'cve', code: cveCode } }
+          : { kind: 'expectation' as const, subject: { namespace: 'openaev', code: `${mitreTechniqueId}:${expectationType}` }, result: 'fail' as const }),
+        status: 'open',
+      };
+      const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId }, MANUAL_NAMESPACES, [message], () => Promise.resolve(new Map([[message.id, {
+        supportingAssetId: values.supportingAssetId,
+        cveId,
+        mitreTechniqueId,
+        expectationType,
+        assetEvidenceId: values.id,
+      }]])));
+      if (observation?.answer.outcome !== 'accepted') {
+        throw newError('The observation of a finding added by hand was not accepted', { answer: observation?.answer });
+      }
       await atomicRepo.insertEvidenceHistory({
         id: uuidv7(),
         tenantId: eventOrigin.tenantId,
@@ -2449,116 +2711,113 @@ export const supportingAssetsService = defineService(
   /**
    * Files XTM One's findings (opencrq #713) on the one finding per asset and CVE, as one more source
    * beside the connectors': a CVE XTM One, Defender and OpenAEV all report is one finding with three
-   * sources. Keyed by (source, external id), so a second push refreshes its source and never adds a
-   * finding. The asset is the one XTM One pushed, or an OpenCRQ id; a finding on an asset this tenant
-   * does not hold answers `asset_unknown` and writes nothing.
+   * sources. Each finding is a message keyed by (source, external id), so a second push refreshes its
+   * source and never adds a finding, and a `fixed` for one never pushed open writes nothing. The asset
+   * is the one XTM One pushed, or an OpenCRQ id; a finding on an asset this tenant does not hold answers
+   * `asset_unknown` and writes nothing. A weakness is filed under the namespace of its provider.
    */
   upsertPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<PushedEvidenceInput>) => {
-    requireTenantId(eventOrigin);
-    // The last entry of a finding listed twice wins, as the asset push does.
-    const byKey = new Map(findings.map((f) => [xtmOneFindingId(f.source, f.externalId), f]));
+    const tenantId = requireTenantId(eventOrigin);
     return atomic(async (ctx) => {
-      const { repo: atomicRepo, deps } = ctx;
-      const pushedAssetKeys = [...byKey.values()].flatMap((f) => ('sourceAssetId' in f.asset ? [xtmOneObservationId(f.asset.sourceAssetId)] : []));
-      const bySourceAssetId = new Map((await atomicRepo.findSourcesByConnectorAndSourceAssetIds(null, pushedAssetKeys, 'xtm_one'))
-        .map((row) => [row.sourceAssetId, row.supportingAssetId]));
-      const namedIds = [...byKey.values()].flatMap((f) => ('supportingAssetId' in f.asset ? [f.asset.supportingAssetId] : []));
-      const heldIds = new Set(await atomicRepo.findHeldAssetIds(namedIds));
-      const assetOf = (f: PushedEvidenceInput): string | undefined => {
-        if ('sourceAssetId' in f.asset) {
-          return bySourceAssetId.get(xtmOneObservationId(f.asset.sourceAssetId)) ?? undefined;
-        }
-        return heldIds.has(f.asset.supportingAssetId) ? f.asset.supportingAssetId : undefined;
-      };
-
-      const cveIds = new Map<string, string | null>();
-      for (const f of byKey.values()) {
-        if (f.cveId === undefined) {
-          continue;
-        }
-        const published = f.cveId.trim().toUpperCase();
-        if (!cveIds.has(published)) {
-          // Held until the finding commits: the daily purge deletes a CVE nothing carries.
-          cveIds.set(published, await deps.cve.holdCve(published));
-        }
-      }
-
-      const rows: Array<BulkEvidenceRow> = [];
-      const items: Array<{ source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome }> = [];
-      for (const [key, f] of byKey) {
-        const supportingAssetId = assetOf(f);
+      const { repo: atomicRepo } = ctx;
+      const registration = await atomicRepo.findOrCreatePushRegistration({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION, namespaces: [...XTM_ONE_REGISTRATION.namespaces] });
+      const messages = findings.map((f): ObservationMessage => {
         const weakness = f.weakness?.trim() || null;
-        const cveId = f.cveId === undefined ? null : cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
-        if (supportingAssetId === undefined || (cveId === null && weakness === null)) {
-          items.push({ source: f.source, externalId: f.externalId, supportingAssetId: null, outcome: 'asset_unknown' });
-          continue;
-        }
-        rows.push({
-          id: uuidv7(),
-          supportingAssetId,
-          cveId,
-          mitreTechniqueId: null,
-          expectationType: null,
-          // A weakness no CVE names is filed as the OpenAEV weakness is: a misconfiguration named by its detail.
-          ...(cveId === null ? { misconfigurationCheck: 'xtm-one-weakness' as const, misconfigurationKind: 'xtm_one_weakness' as const, misconfigurationDetail: weakness } : {}),
-          isExposed: f.status === 'open',
-          evaluatedAt: f.observedAt,
-          connectorId: null,
-          sourceFindingId: key,
-          origin: 'xtm_one',
-          pushedSource: f.source,
+        return {
+          version: OBSERVATION_MESSAGE_VERSION,
+          id: xtmOneFindingId(f.source, f.externalId),
+          observedAt: f.observedAt,
+          asset: 'sourceAssetId' in f.asset ? { sourceAssetId: f.asset.sourceAssetId } : { assetId: f.asset.supportingAssetId },
+          ...(f.cveId === undefined
+            ? { kind: 'misconfiguration' as const, subject: { namespace: pushedWeaknessNamespace(f.source, registration), name: weakness } }
+            : { kind: 'vulnerability' as const, subject: { namespace: 'cve', code: f.cveId.trim().toUpperCase() } }),
+          status: f.status,
           scope: f.source,
+          pushedSource: f.source,
           readsVersion: f.readsVersion ?? false,
           externalReference: f.externalReference ?? null,
           reportedSeverity: f.severity ?? null,
           reason: f.status === 'open' ? `Reported by ${f.source} through XTM One` : `Reported fixed by ${f.source} through XTM One`,
-        });
-        items.push({ source: f.source, externalId: f.externalId, supportingAssetId, outcome: 'updated' });
-      }
-      const known = new Set((await atomicRepo.findPushedEvidenceSources(rows.map((r) => r.sourceFindingId))).map((r) => r.sourceFindingId));
-      const cveRows = rows.flatMap((r) => (r.cveId === null ? [] : [{ supportingAssetId: r.supportingAssetId, cveId: r.cveId }]));
-      const weaknessRows = rows.flatMap((r) => (r.misconfigurationDetail ? [{ supportingAssetId: r.supportingAssetId, weakness: r.misconfigurationDetail }] : []));
-      const heldBefore = new Set([
-        ...(await atomicRepo.findCveFindingKeys(cveRows)),
-        ...(await atomicRepo.findWeaknessFindingKeys(weaknessRows)),
-      ]);
-      await upsertEvidenceBatch(ctx, rows);
-      const rowByKey = new Map(rows.map((r) => [r.sourceFindingId, r]));
-      return items.map((item) => {
-        const row = rowByKey.get(xtmOneFindingId(item.source, item.externalId));
-        if (item.outcome === 'asset_unknown' || row === undefined) {
-          return item;
+        };
+      });
+      const known = new Set((await atomicRepo.findObservationsBySourceIds(XTM_ONE_SOURCE, messages.map((m) => m.id))).map((row) => row.sourceFindingId));
+      let heldBefore = new Set<string>();
+      let resolvedById: ReadonlyMap<string, ResolvedObservation> = new Map();
+      const { applied } = await applyObservationBatch(ctx, { kind: 'push', identity: 'xtm_one' }, registration, messages, async (resolving) => {
+        resolvedById = await resolvePushedObservations(ctx, resolving);
+        const targets = [...resolvedById.values()];
+        heldBefore = new Set([
+          ...(await atomicRepo.findCveFindingKeys(targets.flatMap((t) => (t.cveId === null ? [] : [{ supportingAssetId: t.supportingAssetId, cveId: t.cveId }])))),
+          ...(await atomicRepo.findWeaknessFindingKeys(targets.flatMap((t) => (t.misconfigurationDetail ? [{ supportingAssetId: t.supportingAssetId, weakness: t.misconfigurationDetail }] : [])))),
+        ]);
+        return resolvedById;
+      });
+      return applied.map((item, index): { source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome, reason?: string } => {
+        const f = findings[index]!;
+        const base = { source: f.source, externalId: f.externalId, supportingAssetId: item.supportingAssetId };
+        if (item.answer.outcome === 'asset_unknown') {
+          return { ...base, supportingAssetId: null, outcome: 'asset_unknown' };
         }
+        if (item.answer.outcome !== 'accepted') {
+          return { ...base, outcome: item.answer.outcome, reason: item.answer.reason };
+        }
+        const target = resolvedById.get(item.id);
         let outcome: PushedEvidenceOutcome = 'created';
-        if (known.has(row.sourceFindingId)) {
+        if (known.has(item.id)) {
           outcome = 'updated';
-        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId ?? row.misconfigurationDetail}`)) {
+        } else if (target !== undefined && heldBefore.has(`${target.supportingAssetId}:${target.cveId ?? target.misconfigurationDetail}`)) {
           outcome = 'matched';
         }
-        return { ...item, outcome };
+        return { ...base, outcome };
       });
     });
   },
 
   /**
-   * Withdraws XTM One's report of these findings (source and external id) and nothing else: a
-   * finding another source still reports keeps its state, and one left with no source standing
-   * closes as no longer reported. An unknown or already withdrawn key is ignored, so a replay is harmless.
+   * Withdraws XTM One's report of these findings (source and external id) and nothing else, each as a
+   * `withdrawn` message dated when it is received: a finding another source still reports keeps its
+   * state, and one left with no source standing closes as no longer reported. A key never pushed is
+   * answered ignored, and one already withdrawn changes nothing, so a replay is harmless.
    */
   withdrawPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<{ source: string, externalId: string }>) => {
     const tenantId = requireTenantId(eventOrigin);
-    return atomic(async ({ repo: atomicRepo }) => {
-      const rows = (await atomicRepo.findPushedEvidenceSources(findings.map((f) => xtmOneFindingId(f.source, f.externalId))))
-        .filter((row) => row.withdrawnAt === null);
-      if (rows.length === 0) {
-        return { withdrawn: 0, closed: 0 };
-      }
-      await claimFindingLocks(atomicRepo);
-      await atomicRepo.withdrawPushedEvidenceSources(rows.map((row) => row.id), new Date());
-      const evidenceIds = [...new Set(rows.map((row) => row.assetEvidenceId))];
-      const written = await rederiveFindings(atomicRepo, tenantId, { evidenceIds }, 'Withdrawn by XTM One');
-      const closed = written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
-      return { withdrawn: rows.length, closed };
+    return atomic(async (ctx) => {
+      const registration = await ctx.repo.findOrCreatePushRegistration({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION, namespaces: [...XTM_ONE_REGISTRATION.namespaces] });
+      const ids = findings.map((f) => xtmOneFindingId(f.source, f.externalId));
+      const heldById = new Map((await ctx.repo.findObservationsBySourceIds(XTM_ONE_SOURCE, ids)).map((row) => [row.sourceFindingId ?? '', row]));
+      const messages = ids.flatMap((id): Array<ObservationMessage> => {
+        const held = heldById.get(id);
+        return held === undefined ? [] : [{
+          version: OBSERVATION_MESSAGE_VERSION,
+          id,
+          asset: { assetId: held.supportingAssetId },
+          ...(held.cveId === null
+            ? { kind: 'misconfiguration' as const, subject: { name: held.misconfigurationDetail } }
+            : { kind: 'vulnerability' as const, subject: { namespace: 'cve', code: held.cveCode } }),
+          status: 'withdrawn',
+          reason: 'Withdrawn by XTM One',
+        }];
+      });
+      const result = await applyObservationBatch(ctx, { kind: 'push', identity: 'xtm_one' }, registration, messages, () => Promise.resolve(new Map(messages.map((m) => {
+        const held = heldById.get(m.id)!;
+        return [m.id, {
+          supportingAssetId: held.supportingAssetId,
+          cveId: held.cveId,
+          mitreTechniqueId: held.mitreTechniqueId,
+          expectationType: null,
+          misconfigurationCheck: held.misconfigurationCheck,
+          misconfigurationDetail: held.misconfigurationDetail,
+        }];
+      }))));
+      const answerById = new Map(result.applied.map((item) => [item.id, item.answer]));
+      return {
+        withdrawn: result.closed,
+        closed: result.dismissed,
+        items: findings.map((f, index) => {
+          const answer: ObservationAnswer = answerById.get(ids[index]!) ?? { outcome: 'ignored', reason: 'never_opened' };
+          return { source: f.source, externalId: f.externalId, ...answer };
+        }),
+      };
     });
   },
 
