@@ -199,6 +199,10 @@ type BulkEvidenceRow = {
   externalReference?: string | null,
   sourceInjectorContractId?: string | null,
   reportedSeverity?: string | null,
+  reportedCweIds?: ReadonlyArray<string> | null,
+  installedVersion?: string | null,
+  fixedVersion?: string | null,
+  fixAvailable?: boolean | null,
   reason?: string | null,
   /** The whole list the source now names, replacing the one it held unless the source holds a newer observation. Absent, the held list stays. */
   software?: ReadonlyArray<ReportedSoftware>,
@@ -510,6 +514,10 @@ const upsertEvidenceBatch = async (
       externalReference: e.externalReference ?? null,
       sourceInjectorContractId: e.sourceInjectorContractId ?? null,
       reportedSeverity: e.reportedSeverity ?? null,
+      reportedCweIds: e.reportedCweIds?.length ? [...e.reportedCweIds] : null,
+      installedVersion: e.installedVersion ?? null,
+      fixedVersion: e.fixedVersion ?? null,
+      fixAvailable: e.fixAvailable ?? null,
       firstSeenAt: e.evaluatedAt,
       lastSeenAt: e.evaluatedAt,
       // The sync clock, never the connector's evaluation time: this is what the derived state
@@ -1420,6 +1428,10 @@ const applyObservationBatch = async (
       readsVersion: message.readsVersion ?? false,
       externalReference: message.externalReference ?? null,
       reportedSeverity: message.reportedSeverity ?? null,
+      reportedCweIds: message.reportedCweIds,
+      installedVersion: message.installedVersion,
+      fixedVersion: message.fixedVersion,
+      fixAvailable: message.fixAvailable,
       reason: message.reason ?? null,
       location: message.location,
       definitionNamespace: message.kind === 'vulnerability' ? null : messageNamespace(message, allowed),
@@ -2739,6 +2751,10 @@ export const supportingAssetsService = defineService(
           readsVersion: f.readsVersion ?? false,
           externalReference: f.externalReference ?? null,
           reportedSeverity: f.severity ?? null,
+          reportedCweIds: f.cwes === undefined ? null : [...new Set(f.cwes)],
+          installedVersion: f.installedVersion ?? null,
+          fixedVersion: f.fixedVersion ?? null,
+          fixAvailable: f.fixAvailable ?? null,
           reason: f.status === 'open' ? `Reported by ${f.source} through XTM One` : `Reported fixed by ${f.source} through XTM One`,
         };
       });

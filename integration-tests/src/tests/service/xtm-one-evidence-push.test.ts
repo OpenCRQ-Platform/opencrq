@@ -265,6 +265,67 @@ describe('XTM One evidence push', () => {
     expect(await findingsOf(otherId)).toHaveLength(1);
   });
 
+  describe('the CWE and the versions a source reports', () => {
+    const reportedBy = async (assetId: string) => {
+      const [{ id }] = await findingsOf(assetId);
+      const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(id);
+      return detail!.sources.map(({ sourceFindingId, reportedCweIds, installedVersion, fixedVersion, fixAvailable }) =>
+        ({ sourceFindingId, reportedCweIds, installedVersion, fixedVersion, fixAvailable }));
+    };
+
+    it('serves the CWE of a pushed weakness and the versions of a pushed CVE with their source, and nothing for a push naming none', async () => {
+      const repositoryId = await pushedHost('xtm-repo-1', 'source_code');
+      const hostId = await pushedHost('xtm-host-1');
+      const plainId = await pushedHost('xtm-host-2');
+
+      await push([
+        { source: 'github', externalId: 'cs-1', asset: { sourceAssetId: 'xtm-repo-1' }, weakness: 'github: js/sql-injection', status: 'open', observedAt: new Date(), cwes: ['CWE-89', 'CWE-89', 'CWE-564'] },
+        finding('f-1', { installedVersion: '2.14.1', fixedVersion: '2.17.1', fixAvailable: true }),
+        finding('f-2', { asset: { sourceAssetId: 'xtm-host-2' } }),
+      ]);
+
+      expect(await reportedBy(repositoryId)).toEqual([
+        { sourceFindingId: 'xtm_one:github:cs-1', reportedCweIds: ['CWE-89', 'CWE-564'], installedVersion: null, fixedVersion: null, fixAvailable: null },
+      ]);
+      expect(await reportedBy(hostId)).toEqual([
+        { sourceFindingId: 'xtm_one:tenable:f-1', reportedCweIds: null, installedVersion: '2.14.1', fixedVersion: '2.17.1', fixAvailable: true },
+      ]);
+      expect(await reportedBy(plainId)).toEqual([
+        { sourceFindingId: 'xtm_one:tenable:f-2', reportedCweIds: null, installedVersion: null, fixedVersion: null, fixAvailable: null },
+      ]);
+    });
+
+    it('replaces them at a later push, clears the one it leaves out, and keeps them at an older push', async () => {
+      const assetId = await pushedHost('xtm-host-1');
+      await push([finding('f-1', { observedAt: new Date('2026-12-02T00:00:00Z'), cwes: ['CWE-79'], installedVersion: '1.0', fixedVersion: '1.1', fixAvailable: true })]);
+
+      await push([finding('f-1', { observedAt: new Date('2026-12-03T00:00:00Z'), cwes: ['CWE-89'], installedVersion: '1.0.1', fixAvailable: false })]);
+      const replaced = await reportedBy(assetId);
+      const [older] = await push([finding('f-1', { observedAt: new Date('2026-12-01T00:00:00Z'), cwes: ['CWE-20'], installedVersion: '0.9', fixedVersion: '0.9.1', fixAvailable: true })]);
+
+      expect(replaced).toEqual([{ sourceFindingId: 'xtm_one:tenable:f-1', reportedCweIds: ['CWE-89'], installedVersion: '1.0.1', fixedVersion: null, fixAvailable: false }]);
+      expect(older).toMatchObject({ outcome: 'ignored', reason: 'older' });
+      expect(await reportedBy(assetId)).toEqual(replaced);
+    });
+
+    it('keeps each source\'s own values when two sources and a connector report the same finding', async () => {
+      const assetId = await pushedHost('xtm-host-1');
+      await push([
+        finding('t-1', { installedVersion: '2.14.1', fixedVersion: '2.17.1', fixAvailable: true }),
+        finding('d-1', { source: 'defender_tvm', installedVersion: '2.14.0', fixAvailable: false }),
+      ]);
+      await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([connectorReport('defender', assetId, await cveRowId())]);
+
+      await push([finding('t-1', { installedVersion: '2.17.1', fixedVersion: '2.17.1', fixAvailable: true })]);
+
+      expect((await reportedBy(assetId)).sort((a, b) => (a.sourceFindingId ?? '').localeCompare(b.sourceFindingId ?? ''))).toEqual([
+        { sourceFindingId: `${assetId}:${CVE_ID}`, reportedCweIds: null, installedVersion: null, fixedVersion: null, fixAvailable: null },
+        { sourceFindingId: 'xtm_one:defender_tvm:d-1', reportedCweIds: null, installedVersion: '2.14.0', fixedVersion: null, fixAvailable: false },
+        { sourceFindingId: 'xtm_one:tenable:t-1', reportedCweIds: null, installedVersion: '2.17.1', fixedVersion: '2.17.1', fixAvailable: true },
+      ]);
+    });
+  });
+
   it('registers XTM One at its first push, and files a weakness under its provider when declared, else under xtm-one', async () => {
     await pushedHost('xtm-repo-1', 'source_code');
     const weaknessOf = (source: string, weakness: string): PushedEvidenceInput => ({

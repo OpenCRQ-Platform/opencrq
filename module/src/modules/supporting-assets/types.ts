@@ -222,6 +222,10 @@ export interface PushedEvidenceInput {
   /** Whether the source reads installed versions, so its look counts as patch coverage. */
   readsVersion?: boolean,
   externalReference?: string | null,
+  cwes?: ReadonlyArray<string>,
+  installedVersion?: string | null,
+  fixedVersion?: string | null,
+  fixAvailable?: boolean | null,
 }
 
 /**

@@ -6649,6 +6649,9 @@ msgstr "Cinq lectures par technique, et le verdict qu'elles donnent : si la cat�
 msgid "Fix"
 msgstr "Correction"
 
+msgid "Fix available"
+msgstr "Correctif disponible"
+
 msgid "Fix gain"
 msgstr "Gain de la correction"
 
@@ -6657,6 +6660,9 @@ msgstr "Corrigez le motif de nom pour voir les actifs correspondants."
 
 msgid "Fix your failing assets"
 msgstr "Corriger vos actifs en échec"
+
+msgid "Fixed version"
+msgstr "Version corrigée"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Figé à la création du scénario : les hypothèses de délai et le renseignement sur la menace rattachés à ce scénario en découlent."
@@ -7417,6 +7423,9 @@ msgstr "Installer la licence dans XTM One"
 
 msgid "Installed on this instance"
 msgstr "Installée sur cette instance"
+
+msgid "Installed version"
+msgstr "Version installée"
 
 msgid "Installed vulnerable software"
 msgstr "Logiciel vulnérable installé"
