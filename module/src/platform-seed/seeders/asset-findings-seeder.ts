@@ -32,7 +32,7 @@ const DEFENDER_STATEMENT_REASON = 'No longer reported by Microsoft Defender';
 const acmeJobOrigin = (jobKind: 'microsoft-graph-sync' | 'openaev-findings-sync') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
 const acmeAdminOrigin = { type: 'client', userId: User_Admin, tenantId: Tenant_Acme } as const;
 
-/** One dated write of the replay; of two at one instant, the lower `order` runs first. */
+/** One dated write of the replay. Of two at one instant, the lower `order` runs first. */
 interface Step {
   at: Date,
   order: number,
