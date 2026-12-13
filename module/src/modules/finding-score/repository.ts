@@ -516,10 +516,14 @@ const misconfigurationDefinitionId = (
   ref: { check: SQLWrapper | string, kind: SQLWrapper | string, detail: SQLWrapper | string | null },
 ) => sql<string | null>`(
   select ${views.findingDefinitions.id}
-  from ${views.findingDefinitions}, public.finding_definition_of(
-    null::uuid, null::uuid, null::text, null::text, null::text, null::text, null::text, ${ref.check}::text, ${ref.kind}::text, ${ref.detail}::text
+  from ${views.findingDefinitions}, (
+    -- Renamed: a select over one table writes its columns unqualified, and the function returns an id and a kind too.
+    select filing.kind as filed_kind, filing.identifier as filed_identifier
+    from public.finding_definition_of(
+      null::uuid, null::uuid, null::text, null::text, null::text, null::text, null::text, ${ref.check}::text, ${ref.kind}::text, ${ref.detail}::text
+    ) filing
   ) filed
-  where ${views.findingDefinitions.kind} = filed.kind and ${views.findingDefinitions.identifier} = filed.identifier
+  where ${views.findingDefinitions.kind} = filed.filed_kind and ${views.findingDefinitions.identifier} = filed.filed_identifier
 )`;
 
 /**
