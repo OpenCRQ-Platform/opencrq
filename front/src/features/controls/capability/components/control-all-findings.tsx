@@ -22,7 +22,7 @@ import { findingTypeLabel } from '../../../findings-home/ui/finding-type-filter'
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { controlFindingsListSearchSchema } from '../control-findings-list-search';
 import { useControlFindingsQueryInput } from '../hooks/use-control-findings-query-input';
-import { controlFindingName, controlFindingType, controlMembersOf, toControlFindingRow } from '../utils/control-finding-rows';
+import { controlFindingFlawKind, controlFindingName, controlFindingType, controlMembersOf, toControlFindingRow } from '../utils/control-finding-rows';
 import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick } from './control-finding-cells';
 
 const TABLE_ID = 'control-findings';
@@ -64,7 +64,7 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
       cell: ({ row }): ReactElement => (
         <EvidenceStateChip
           state={row.original.currentState}
-          kind={row.original.cveId === null ? 'technique' : 'cve'}
+          kind={controlFindingFlawKind(row.original)}
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />

@@ -18,7 +18,7 @@ export const dismissalTypeLabel = (type: DismissalType): string => {
   }
 };
 
-/** A CVE finding, reported by a scanner, or a technique finding, tested by an attack simulation. */
+/** A flaw a source reports, a CVE or a weakness, or what a test checked: a technique or a `tls-pqc` check. */
 export type FlawKind = 'cve' | 'technique';
 
 /** A dismissed finding as its latest history row wrote it: a sync's dismissal never reads as a person's decision. */

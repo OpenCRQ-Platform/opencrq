@@ -25,6 +25,7 @@ const CVE_ROW: UniqueFindingTableRow = {
   expectationType: null,
   misconfigurationCheck: null,
   misconfigurationKind: null,
+  misconfigurationDetail: null,
   score: 91,
   band: 'critical',
   worstScore: 85,
@@ -83,6 +84,12 @@ describe('uniqueFindingsTableColumns row marks', () => {
     expect(screen.getByText('Hybrid key exchange')).toBeTruthy();
     expect(screen.queryByText('tls-pqc')).toBeNull();
     expect(screen.queryByText('mark no_hybrid_key_exchange')).toBeNull();
+  });
+
+  it('should name a weakness by its own words, which tell it apart from another of its kind', () => {
+    renderNameCell({ ...MISCONFIGURATION_ROW, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'TLS 1.0 enabled' });
+
+    expect(screen.getByText('TLS 1.0 enabled')).toBeTruthy();
   });
 
   it('should type each row and name the test of a misconfiguration in columns of their own, offered only when asked', () => {

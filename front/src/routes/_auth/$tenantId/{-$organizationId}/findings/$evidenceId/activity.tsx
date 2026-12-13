@@ -1,18 +1,20 @@
 import { t } from '@lingui/core/macro';
+import type { MisconfigurationCheck } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { ComponentProps } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CHECK_RUNS_LIMIT, CheckRunHistoryCard, FindingActivityCard, FindingHistoryCard, FindingSourcesCard, MISCONFIGURATION_FLAW_KIND } from '../../../../../../features/finding-detail';
+import { CHECK_RUNS_LIMIT, CheckRunHistoryCard, FindingActivityCard, FindingHistoryCard, FindingSourcesCard, misconfigurationFlawKind } from '../../../../../../features/finding-detail';
 import { buildLinks } from '../../../../../../features/supporting-assets/connectors-utils';
 import { useTRPC } from '../../../../../../lib';
 
 type FindingDetail = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['getEvidenceDetail']>;
 
 /** A check logs every run: its history is the runs, not the source reports. */
-const CheckActivityTab = ({ evidenceId, history, sources }: {
+const CheckActivityTab = ({ evidenceId, check, history, sources }: {
   evidenceId: string,
+  check: MisconfigurationCheck,
   history: FindingDetail['history'],
   sources: ComponentProps<typeof FindingSourcesCard>['sources'],
 }) => {
@@ -20,7 +22,7 @@ const CheckActivityTab = ({ evidenceId, history, sources }: {
   const { data: runs } = useQuery(trpc.supportingAssets.listEvidenceRuns.queryOptions({ evidenceId, limit: CHECK_RUNS_LIMIT }));
   return (
     <div className="flex flex-col gap-5">
-      <FindingActivityCard history={history} kind={MISCONFIGURATION_FLAW_KIND} />
+      <FindingActivityCard history={history} kind={misconfigurationFlawKind(check)} />
       {sources.length > 0 && <FindingSourcesCard sources={sources} />}
       <CheckRunHistoryCard runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} />
     </div>
@@ -55,8 +57,8 @@ const FindingActivityTab = () => {
     }).finding ?? null,
   }));
 
-  if (finding.misconfigurationKind !== null) {
-    return <CheckActivityTab evidenceId={evidenceId} history={finding.history} sources={sourcesWithLinks} />;
+  if (finding.misconfigurationCheck !== null) {
+    return <CheckActivityTab evidenceId={evidenceId} check={finding.misconfigurationCheck} history={finding.history} sources={sourcesWithLinks} />;
   }
 
   return (

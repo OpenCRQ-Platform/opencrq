@@ -12,6 +12,7 @@ const UNIQUE_MISCONFIGURATION_ROUTE = '/$tenantId/{-$organizationId}/findings/mi
 
 interface UniqueMisconfigurationFindingHeaderProps {
   kind: MisconfigurationKind,
+  detail: string | null,
   affectedAssetCount: number,
   passedAssetCount: number,
   thirdPartyAssetCount: number,
@@ -21,6 +22,7 @@ interface UniqueMisconfigurationFindingHeaderProps {
 /** A check carries no score: the control it counts against carries the risk. */
 export const UniqueMisconfigurationFindingHeader: FunctionComponent<UniqueMisconfigurationFindingHeaderProps> = ({
   kind,
+  detail,
   affectedAssetCount,
   passedAssetCount,
   thirdPartyAssetCount,
@@ -29,27 +31,28 @@ export const UniqueMisconfigurationFindingHeader: FunctionComponent<UniqueMiscon
   const applicableLabel = plural(affectedAssetCount, { one: 'Applicable asset', other: 'Applicable assets' });
   const passedLabel = plural(passedAssetCount, { one: 'Passed asset', other: 'Passed assets' });
   const thirdPartyLabel = t`Operated by a third party`;
+  const search = { detail: detail ?? undefined };
 
   return (
-    <EntityHero kindIcon="sliders-horizontal" overline={t`Unique configuration check`} title={configurationCheckName(kind)}>
+    <EntityHero kindIcon="sliders-horizontal" overline={t`Unique configuration check`} title={detail ?? configurationCheckName(kind)}>
       {isOpenableCount(affectedAssetCount)
         ? (
           <HeroStat asChild icon="layers" severity="critical" value={formatNumber(affectedAssetCount)} label={applicableLabel}>
-            <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" />
+            <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" search={search} />
           </HeroStat>
         )
         : <HeroStat icon="layers" value={formatNumber(affectedAssetCount)} label={applicableLabel} />}
       {isOpenableCount(passedAssetCount)
         ? (
           <HeroStat asChild icon="check" value={formatNumber(passedAssetCount)} label={passedLabel}>
-            <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" search={{ state: 'all' }} />
+            <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" search={{ ...search, state: 'all' }} />
           </HeroStat>
         )
         : <HeroStat icon="check" value={formatNumber(passedAssetCount)} label={passedLabel} />}
       {isOpenableCount(thirdPartyAssetCount)
         ? (
           <HeroStat asChild icon="users" value={formatNumber(thirdPartyAssetCount)} label={thirdPartyLabel}>
-            <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" search={{ operatedBy: 'third-party' }} />
+            <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" search={{ ...search, operatedBy: 'third-party' }} />
           </HeroStat>
         )
         : <HeroStat icon="users" value={formatNumber(thirdPartyAssetCount)} label={thirdPartyLabel} />}

@@ -5,6 +5,7 @@ import type { FlawKind } from './dismissal-vocabulary';
 import { describeHistoryRow } from '../supporting-assets/components/finding-history';
 import { stateDurationLabel } from '../finding-score/ui/red-duration';
 import { dismissedStateFilterLabel, dismissedStateLabel } from './dismissal-vocabulary';
+import { misconfigurationFlawKind } from './misconfiguration-vocabulary';
 
 const getHistoryTitle = (entry: FindingHistoryEntry, previousEntry: FindingHistoryEntry | null, kind: FlawKind) =>
   describeHistoryRow(entry, previousEntry, { kind, connectorName: 'OpenAEV' }).title;
@@ -24,6 +25,12 @@ describe('dismissedStateLabel', () => {
   it('reads a technique test that held as passed, and a CVE as resolved', () => {
     expect(dismissedStateLabel({ kind: 'technique', origin: 'not_exposed', dismissalType: null })).toBe('Passed');
     expect(dismissedStateLabel({ kind: 'cve', origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+  });
+
+  it('reads a tls-pqc check that held as passed, and a weakness its source fixed as resolved', () => {
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('tls-pqc'), origin: 'not_exposed', dismissalType: null })).toBe('Passed');
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('xtm-one-weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('openaev-weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
   });
 
   it('keeps a person\'s decision set aside, by the type it was filed under', () => {

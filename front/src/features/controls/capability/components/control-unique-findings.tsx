@@ -33,7 +33,7 @@ const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: n
       from="/$tenantId/{-$organizationId}/controls/$controlId"
       to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets"
       params={{ check: row.check, kind: row.kind }}
-      search={{ state, protectedBy }}
+      search={{ detail: row.detail ?? undefined, state, protectedBy }}
       className={`${cellLinkClassName} tabular-nums`}
       aria-label={label}
       onClick={stopRowClick}
@@ -42,7 +42,7 @@ const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: n
     </Link>
   ));
 
-/** The control's findings grouped by check and kind, whatever the port: one row a check. */
+/** The control's findings grouped by check, kind and wording, whatever the port. */
 export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef & { layers: ReadonlyArray<ControlRef> } }> = ({ capability }) => {
   const trpc = useTRPC();
   const navigate = useNavigate();
@@ -75,6 +75,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
             from="/$tenantId/{-$organizationId}/controls/$controlId"
             to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
             params={{ check: row.original.check, kind: row.original.kind }}
+            search={{ detail: row.original.detail ?? undefined }}
             className={cellLinkClassName}
             title={name}
             onClick={stopRowClick}
@@ -180,6 +181,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
           from: '/$tenantId/{-$organizationId}/controls/$controlId',
           to: '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview',
           params: { check: row.original.check, kind: row.original.kind },
+          search: { detail: row.original.detail ?? undefined },
         });
       }}
     />

@@ -18,7 +18,7 @@ import { ProtectingControlDrawer } from '../../supporting-assets/components/prot
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { targetDrawerControlId } from '../finding-controls-utils';
 import { testLinkOf, testLinksOf } from '../misconfiguration-reading-utils';
-import { MISCONFIGURATION_FLAW_KIND, unrecognisedLinesText } from '../misconfiguration-vocabulary';
+import { misconfigurationFlawKind, unrecognisedLinesText } from '../misconfiguration-vocabulary';
 import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
 import { DossierField } from './dossier-field';
 import { FindingActivityCard } from './finding-activity-card';
@@ -189,6 +189,7 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
         <ConfigurationCheckCard
           check={check}
           kind={kind}
+          detail={finding.misconfigurationDetail}
           linkToUnique
           footer={<OpenTestLink href={testLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null))} />}
         >
@@ -210,13 +211,13 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           stateOrigin={latest?.origin ?? null}
           dismissalType={latest?.dismissalType ?? null}
           dismissalReasonCode={latest?.dismissalReasonCode ?? null}
-          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: MISCONFIGURATION_FLAW_KIND, latest })}
-          kind={MISCONFIGURATION_FLAW_KIND}
+          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: misconfigurationFlawKind(check), latest })}
+          kind={misconfigurationFlawKind(check)}
         />
       </div>
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         <CheckActivityCard className="h-full" runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} shown={5} />
-        <FindingActivityCard className="h-full" history={finding.history} kind={MISCONFIGURATION_FLAW_KIND} />
+        <FindingActivityCard className="h-full" history={finding.history} kind={misconfigurationFlawKind(check)} />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TechniqueReadings } from './technique-verdict';
-import { hiddenTechniqueVerdicts, isCarriedByCategory, listedTechniqueIds, techniquePertinence, techniqueVerdict, withCarriedParents } from './technique-verdict';
+import { hiddenTechniqueVerdicts, listedTechniqueIds, techniquePertinence, techniqueVerdict, withCarriedParents } from './technique-verdict';
 
 const NEVER_TESTED = { prevention: null, detection: null };
 const FAILED = { held: 0, total: 8 };
@@ -54,23 +54,6 @@ describe('techniqueVerdict', () => {
   });
 });
 
-describe('isCarriedByCategory', () => {
-  const carried = new Set(['t1210']);
-
-  it('should carry a technique the category lists, and no other', () => {
-    expect(isCarriedByCategory('host', carried, 't1210', false)).toBe(true);
-    expect(isCarriedByCategory('host', carried, 't1595', false)).toBe(false);
-  });
-
-  it('should carry a technique a finding scores, since a finding scores only those', () => {
-    expect(isCarriedByCategory('host', carried, 't1595', true)).toBe(true);
-  });
-
-  it('should carry every technique on an unclassified asset, whose category lists none', () => {
-    expect(isCarriedByCategory('generic_asset', new Set(), 't1595', false)).toBe(true);
-  });
-});
-
 describe('withCarriedParents', () => {
   const techniques = [
     { id: 't1020', parentTechniqueId: null },
@@ -105,6 +88,7 @@ describe('hiddenTechniqueVerdicts', () => {
     carriedIds: new Set<string>(),
     listedIds: new Set<string>(),
     testsOf: () => NEVER_TESTED,
+    misconfiguredIds: new Set<string>(),
     ...overrides,
   });
   const listed = new Set(['t1190']);
@@ -130,6 +114,13 @@ describe('hiddenTechniqueVerdicts', () => {
       .toEqual([{ verdict: 'open_untested', shownAs: 'out_of_category' }]);
     expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed, testsOf: () => ({ prevention: null, detection: HELD }) })))
       .toEqual([{ verdict: 'held', shownAs: 'out_of_category' }]);
+  });
+
+  it('should read a misconfiguration opening the technique on both sides, as a visible row does', () => {
+    expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed, misconfiguredIds: listed })))
+      .toEqual([{ verdict: 'open_untested', shownAs: 'open_untested' }]);
+    expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed, misconfiguredIds: listed, testsOf: () => ({ prevention: FAILED, detection: null }) })))
+      .toEqual([{ verdict: 'exposed', shownAs: 'exposed' }]);
   });
 
   it('should read every row of an unclassified asset as carried', () => {

@@ -124,12 +124,13 @@ const UniqueFindingsList = () => {
           </div>
         )}
         onClickRow={(row) => {
-          const { kind, name, expectationType, misconfigurationCheck, misconfigurationKind, vulnerabilityToken } = row.original;
+          const { kind, name, expectationType, misconfigurationCheck, misconfigurationKind, misconfigurationDetail, vulnerabilityToken } = row.original;
           if (misconfigurationCheck !== null && misconfigurationKind !== null) {
             void navigate({
               from: '/$tenantId/{-$organizationId}/findings/unique',
               to: '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview',
               params: { check: misconfigurationCheck, kind: misconfigurationKind },
+              search: { detail: misconfigurationDetail ?? undefined },
             });
             return;
           }

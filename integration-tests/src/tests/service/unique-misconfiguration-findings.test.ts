@@ -1,4 +1,4 @@
-import type { EventOrigin, IntegrationSource, MisconfigurationKind } from '@app/module';
+import type { EventOrigin, IntegrationSource, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
 import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, findingScores, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -46,7 +46,7 @@ describe('Misconfigurations as unique findings', () => {
   const misconfiguration = async (
     supportingAssetId: string,
     kind: MisconfigurationKind,
-    options: { port?: number, state?: 'applicable' | 'dismissed', createdAt?: Date, evaluatedAt?: Date } = {},
+    options: { port?: number | null, state?: 'applicable' | 'dismissed', createdAt?: Date, evaluatedAt?: Date, check?: MisconfigurationCheck, detail?: string } = {},
   ): Promise<string> => {
     const id = uuidv7();
     const createdAt = options.createdAt ?? new Date();
@@ -54,9 +54,10 @@ describe('Misconfigurations as unique findings', () => {
       id,
       supportingAssetId,
       tenantId,
-      misconfigurationCheck: 'tls-pqc',
+      misconfigurationCheck: options.check ?? 'tls-pqc',
       misconfigurationKind: kind,
-      misconfigurationPort: options.port ?? 443,
+      misconfigurationPort: options.port === undefined ? 443 : options.port,
+      misconfigurationDetail: options.detail ?? null,
       createdAt,
       evaluatedAt: options.evaluatedAt ?? createdAt,
     }]);
@@ -96,7 +97,7 @@ describe('Misconfigurations as unique findings', () => {
       sortDesc: true,
     });
 
-  const ref = { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', mappedToOrganizationId: null } as const;
+  const ref = { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', detail: null, mappedToOrganizationId: null } as const;
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -184,6 +185,55 @@ describe('Misconfigurations as unique findings', () => {
 
       const top = await scoped().findingScore.getTopVulnerabilities(null, 10);
       expect(top.map((row) => row.cveId)).toEqual(['CVE-2026-1000']);
+    });
+  });
+
+  describe('the weaknesses a check names in its own words', () => {
+    const weakness = (supportingAssetId: string, detail: string, options: { state?: 'applicable' | 'dismissed' } = {}) =>
+      misconfiguration(supportingAssetId, 'openaev_weakness', { check: 'openaev-weakness', detail, port: null, ...options });
+    const weaknessRef = (detail: string) => ({ check: 'openaev-weakness', kind: 'openaev_weakness', detail, mappedToOrganizationId: null } as const);
+
+    beforeEach(async () => {
+      await weakness(assetIds[0], 'TLS 1.0 enabled');
+      await weakness(assetIds[1], 'TLS 1.0 enabled');
+      await weakness(assetIds[2], 'Self-signed certificate');
+      // A source reporting the weakness fixed, as it reports a defect: no test held.
+      await run(await weakness(assetIds[3], 'Self-signed certificate', { state: 'dismissed' }), false, daysAgo(1));
+    });
+
+    it('should store one unique finding per wording, never one for the kind', async () => {
+      await recompute();
+
+      const rows = await db.select().from(uniqueFindingScores).where(eq(uniqueFindingScores.misconfigurationCheck, 'openaev-weakness'));
+      expect(rows.map((row) => [row.misconfigurationDetail, row.affectedAssetCount]).sort()).toEqual([['Self-signed certificate', 1], ['TLS 1.0 enabled', 2]]);
+    });
+
+    it('should list each wording as its own unique finding, found by its words', async () => {
+      await recompute();
+
+      const weaknesses = (await listUnique({ type: 'misconfiguration' })).items.filter((row) => row.misconfigurationCheck === 'openaev-weakness');
+      expect(weaknesses.map((row) => [row.key, row.misconfigurationDetail, row.affectedAssetCount])).toEqual([
+        ['misconfiguration:openaev-weakness:openaev_weakness:TLS 1.0 enabled', 'TLS 1.0 enabled', 2],
+        ['misconfiguration:openaev-weakness:openaev_weakness:Self-signed certificate', 'Self-signed certificate', 1],
+      ]);
+      expect((await listUnique({ search: 'self-signed' })).items.map((row) => row.misconfigurationDetail)).toEqual(['Self-signed certificate']);
+      expect((await listUnique({ source: 'openaev' })).total).toBe(4);
+    });
+
+    it('should figure a wording\'s page over its own findings alone, and count no asset passed on a closed weakness', async () => {
+      expect(await scoped().findingScore.getUniqueMisconfigurationFinding(weaknessRef('TLS 1.0 enabled')))
+        .toMatchObject({ detail: 'TLS 1.0 enabled', affectedAssetCount: 2, passedAssetCount: 0, ports: [] });
+      expect(await scoped().findingScore.getUniqueMisconfigurationFinding(weaknessRef('Self-signed certificate')))
+        .toMatchObject({ affectedAssetCount: 1, passedAssetCount: 0, thirdPartyAssetCount: 1 });
+
+      const assets = await scoped().findingScore.listUniqueMisconfigurationAssets({
+        ...weaknessRef('Self-signed certificate'), state: null, operatedBy: 'all', page: 1, limit: 50,
+      });
+      expect(assets.items.map((row) => [row.supportingAssetId, row.currentState, row.passed])).toEqual(expect.arrayContaining([
+        [assetIds[2], 'applicable', false],
+        [assetIds[3], 'dismissed', false],
+      ]));
+      expect(assets.total).toBe(2);
     });
   });
 

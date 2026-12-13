@@ -217,6 +217,12 @@ export const MISCONFIGURATION_CHECK_VALUES = [
 ] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
 
+/** The one check that tests a port and reports what held, where the others report defects only. */
+export const TESTED_MISCONFIGURATION_CHECK = 'tls-pqc' satisfies MisconfigurationCheck;
+
+/** The longest wording of a defect a check may give (`misconfigurationDetail`). */
+export const MISCONFIGURATION_DETAIL_MAX_LENGTH = 512;
+
 /** The defects a check names: the kinds a measurement rule may count against a control, and a check verdict may carry. */
 export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
   'handshake_failed',

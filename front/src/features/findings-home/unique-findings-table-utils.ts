@@ -15,6 +15,7 @@ export interface UniqueFindingTableRow {
   expectationType: ExpectationType | null,
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
+  misconfigurationDetail: string | null,
   /** Null on a technique or misconfiguration group, whose findings carry no score, and on a CVE group pending a vector. */
   score: number | null,
   band: SeverityBand | null,
@@ -43,6 +44,7 @@ export interface UniqueFindingTableSource {
   expectationType: ExpectationType | null,
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
+  misconfigurationDetail: string | null,
   score: number | null,
   band: SeverityBand | null,
   worstScore: number | null,
@@ -81,6 +83,7 @@ export const toUniqueFindingTableRow = (group: UniqueFindingTableSource, now: Da
     expectationType: group.expectationType,
     misconfigurationCheck: group.misconfigurationCheck,
     misconfigurationKind: group.misconfigurationKind,
+    misconfigurationDetail: group.misconfigurationDetail,
     score: group.score,
     band: group.band,
     worstScore: group.worstScore,

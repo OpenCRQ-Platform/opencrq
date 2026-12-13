@@ -3,15 +3,23 @@ import type { ReactElement } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FindingKind, FindingMisconfiguration, FindingTableRow } from '../findings-table-utils';
+import type { FlawKind } from '../../finding-detail';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { CutText } from '../../../components/shared/cut-text';
 import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
-import { configurationCheckTypeLabel, EvidenceStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
+import { configurationCheckTypeLabel, EvidenceStateChip, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
+
+const flawKindOf = (row: FindingTableRow): FlawKind => {
+  if (row.misconfiguration !== null) {
+    return misconfigurationFlawKind(row.misconfiguration.check);
+  }
+  return row.kind === 'vulnerability' ? 'cve' : 'technique';
+};
 
 const findingKindLabel = (kind: FindingKind): string => {
   switch (kind) {
@@ -47,7 +55,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       cell: ({ row }): ReactElement => (
         <EvidenceStateChip
           state={row.original.currentState}
-          kind={row.original.kind === 'vulnerability' ? 'cve' : 'technique'}
+          kind={flawKindOf(row.original)}
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />

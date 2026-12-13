@@ -391,6 +391,13 @@
       "when": 1797120023574,
       "tag": "0055_retire_scenario_attachment",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797124087738,
+      "tag": "0056_unique_findings_by_misconfiguration_detail",
+      "breakpoints": true
     }
   ],
   "version": "7",

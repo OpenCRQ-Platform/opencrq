@@ -5502,6 +5502,24 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "functions": {
+            "default": [
+              "prevent",
+              "detect",
+              "renders_unusable"
+            ],
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "prevent",
+                "detect",
+                "renders_unusable"
+              ]
+            }
           }
         },
         "required": [
@@ -5869,6 +5887,19 @@
               "xtm_one_weakness",
               "unrecognised_line"
             ]
+          },
+          "detail": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5918,6 +5949,19 @@
               "openaev_weakness",
               "xtm_one_weakness",
               "unrecognised_line"
+            ]
+          },
+          "detail": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "timeZone": {
@@ -6700,6 +6744,19 @@
               "unrecognised_line"
             ]
           },
+          "detail": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "page": {
             "default": 1,
             "type": "integer",
@@ -6803,6 +6860,19 @@
               "openaev_weakness",
               "xtm_one_weakness",
               "unrecognised_line"
+            ]
+          },
+          "detail": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "page": {

@@ -10,6 +10,7 @@ const UniqueMisconfigurationFindingEventsTab = () => {
     <UniqueMisconfigurationEvents
       check={finding.check}
       kind={finding.kind}
+      detail={finding.detail}
       organizationId={organizationId ?? null}
       connectorName={finding.sources.at(0) ?? t`Connector`}
     />

@@ -1,6 +1,6 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
-import type { CapabilityFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { CapabilityFunction, CatalogueEdgeFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingListState, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
@@ -58,6 +58,8 @@ import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses';
 import { techniqueMappingService } from '../technique-mapping/service';
+import { controlPointsService } from '../control-points/service';
+import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
 import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
 import { composeParts, computeFindingScore, exposureWeightsByExposure, partFigure, resolveLimitingTerm } from './engine';
 import { computeAssetPosture, explainAssetPosture } from './asset-posture';
@@ -195,7 +197,7 @@ export interface ScoredFindingPage {
 
 export interface UniqueFindingPage {
   items: Array<{
-    /** Stable across pages and requests: the CVE, the technique and its expectation, or the misconfiguration's check and kind. */
+    /** Stable across pages and requests: the CVE, the technique and its expectation, or the misconfiguration's check, kind and wording. */
     key: string,
     cveId: string | null,
     cveTitle: string | null,
@@ -206,6 +208,7 @@ export interface UniqueFindingPage {
     expectationType: ExpectationType | null,
     misconfigurationCheck: MisconfigurationCheck | null,
     misconfigurationKind: MisconfigurationKind | null,
+    misconfigurationDetail: string | null,
     /** Truncated as a finding's score is. Null on a technique or misconfiguration group, as on its findings. */
     score: number | null,
     /** The unique score's own band, which breadth can lift above the worst finding's. */
@@ -633,16 +636,19 @@ interface UniqueFindingGroupRefs {
   expectationType: string | null,
   misconfigurationCheck: string | null,
   misconfigurationKind: string | null,
+  misconfigurationDetail: string | null,
 }
 
-/** The CVE's catalogue row, the technique's, or the misconfiguration's check and kind, whatever its port. */
+/** The CVE's catalogue row, the technique's, or the misconfiguration's check, kind and wording, whatever its port. */
 const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => {
   if (group.cveId !== null) {
     return `cve:${group.cveId}`;
   }
-  return group.misconfigurationKind === null
-    ? `technique:${group.mitreTechniqueId}:${group.expectationType}`
-    : `misconfiguration:${group.misconfigurationCheck}:${group.misconfigurationKind}`;
+  if (group.misconfigurationKind === null) {
+    return `technique:${group.mitreTechniqueId}:${group.expectationType}`;
+  }
+  const key = `misconfiguration:${group.misconfigurationCheck}:${group.misconfigurationKind}`;
+  return group.misconfigurationDetail === null ? key : `${key}:${group.misconfigurationDetail}`;
 };
 
 type UniqueFindingInput = Awaited<ReturnType<Repo['findUniqueFindingInputs']>>[number];
@@ -667,6 +673,7 @@ const projectUniqueFindingScores = async (
       expectationType: group.expectationType,
       misconfigurationCheck: group.misconfigurationCheck,
       misconfigurationKind: group.misconfigurationKind,
+      misconfigurationDetail: group.misconfigurationDetail,
       score,
       band: score === null ? null : resolveSeverityBand(truncateScore(score)),
       worstScore: group.scores.length === 0 ? null : group.scores.reduce((worst, member) => Math.max(worst, member)),
@@ -745,6 +752,7 @@ interface Deps {
   techniqueMapping: ExtractPublicFromDef<typeof techniqueMappingService>,
   attackSurfaces: ExtractPublicFromDef<typeof attackSurfacesService>,
   mitreAttack: ExtractPublicFromDef<typeof mitreAttackService>,
+  controlPoints: ExtractPublicFromDef<typeof controlPointsService>,
 }
 
 /**
@@ -1344,18 +1352,20 @@ const assetTechniqueTestsOf = (
 /**
  * The verdicts of the cells the reader's markings hide, each with the one the reader's row shows in
  * its place, read from what the reader's TTP tab reads: the category, the open findings' techniques,
- * the tests and ATT&CK's matrix. No technique id leaves: which technique a hidden finding opens is the
- * finding's own.
+ * the misconfigurations' techniques, the tests and ATT&CK's matrix, through the functions `kept`. No
+ * technique id leaves: which technique a hidden finding opens is the finding's own.
  */
 const hiddenCellVerdicts = async (
   { repo, deps }: { repo: Repo, deps: Deps },
   supportingAssetId: string,
   categoryId: AssetCategory,
   hiddenTechniqueIds: Array<string>,
+  kept: ReadonlyArray<CatalogueEdgeFunction>,
 ): Promise<Array<HiddenTechniqueVerdict>> => {
-  const [category, findingTechniques, testRows, matrix] = await Promise.all([
+  const [category, findingTechniques, misconfigurations, testRows, matrix] = await Promise.all([
     deps.attackSurfaces.getApplicableTechniques(categoryId),
     repo.findAssetFindingTechniqueIds(supportingAssetId),
+    deps.controlPoints.getAssetMisconfigurationTechniques(supportingAssetId),
     repo.findAssetTechniqueTestRecords(supportingAssetId),
     deps.mitreAttack.getMatrix(),
   ]);
@@ -1366,11 +1376,18 @@ const hiddenCellVerdicts = async (
     carriedIds,
     listedIds: listedTechniqueIds({
       carriedIds,
-      findingTechniqueIds: findingTechniques.map(({ id }) => id),
+      findingTechniqueIds: [...findingTechniques.map(({ id }) => id), ...misconfigurations.map((row) => row.mitreTechniqueId)],
       testedIds: testsById.keys(),
       matrixIds: new Set(matrix.techniques.map(({ id }) => id)),
     }),
-    testsOf: (id) => testsById.get(id) ?? { prevention: null, detection: null },
+    testsOf: (id) => {
+      const tests = testsById.get(id);
+      return {
+        prevention: kept.includes('prevent') ? tests?.prevention ?? null : null,
+        detection: kept.includes('detect') ? tests?.detection ?? null : null,
+      };
+    },
+    misconfiguredIds: new Set(misconfigurations.filter((row) => kept.includes(row.function)).map((row) => row.mitreTechniqueId)),
   });
 };
 
@@ -1713,6 +1730,7 @@ export const findingScoreService = defineService(
   techniqueMappingService,
   attackSurfacesService,
   mitreAttackService,
+  controlPointsService,
 ]).implement({
   /**
    * The only writer of `finding_scores`. Runs in the worker: an estate allocates one object per finding.
@@ -2019,7 +2037,7 @@ export const findingScoreService = defineService(
     return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
   },
 
-  /** `listMisconfigurationKindFindings` grouped by check and kind whatever the port, one group a kind. */
+  /** `listMisconfigurationKindFindings` grouped by check, kind and wording whatever the port. */
   listMisconfigurationKindGroups: async (
     { repo, eventOrigin },
     params: {
@@ -2075,6 +2093,7 @@ export const findingScoreService = defineService(
         expectationType: row.expectationType,
         misconfigurationCheck: row.misconfigurationCheck,
         misconfigurationKind: row.misconfigurationKind,
+        misconfigurationDetail: row.misconfigurationDetail,
         score,
         band: score === null ? null : resolveSeverityBand(score),
         worstScore,
@@ -2402,7 +2421,11 @@ export const findingScoreService = defineService(
    * stored. A person's phishing cell is computed here from the tenant's settings, and takes the
    * technique over any finding cell.
    */
-  getAssetTechniqueScores: async ({ repo, deps, eventOrigin }, supportingAssetId: string): Promise<AssetTechniqueScores> => {
+  getAssetTechniqueScores: async (
+    { repo, deps, eventOrigin },
+    supportingAssetId: string,
+    kept: ReadonlyArray<CatalogueEdgeFunction> = CATALOGUE_EDGE_FUNCTIONS,
+  ): Promise<AssetTechniqueScores> => {
     requireTenantId(eventOrigin);
     const [profile, settings, phishingTechnique, stored] = await Promise.all([
       repo.findAssetEntryProfile(supportingAssetId),
@@ -2417,7 +2440,7 @@ export const findingScoreService = defineService(
     const hiddenTechniqueIds = cells.flatMap((row) => (row.readable ? [] : [row.mitreTechniqueId]));
     const hidden = profile === undefined || hiddenTechniqueIds.length === 0
       ? []
-      : await hiddenCellVerdicts({ repo, deps }, supportingAssetId, profile.categoryId, hiddenTechniqueIds);
+      : await hiddenCellVerdicts({ repo, deps }, supportingAssetId, profile.categoryId, hiddenTechniqueIds, kept);
     const susceptibilityTechnique = personCell === null || phishing === undefined
       ? []
       : [{

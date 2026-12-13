@@ -41,17 +41,6 @@ export const techniqueVerdict = (readings: TechniqueReadings): TechniqueVerdict 
   return tested ? 'not_held' : 'not_assessed';
 };
 
-/**
- * An unclassified asset lists no category technique yet carries them all, and a finding scores only
- * a carried technique.
- */
-export const isCarriedByCategory = (
-  categoryId: AssetCategory,
-  categoryTechniqueIds: ReadonlySet<string>,
-  techniqueId: string,
-  isScored: boolean,
-): boolean => categoryId === UNCLASSIFIED_ASSET_CATEGORY || isScored || categoryTechniqueIds.has(techniqueId);
-
 /** Why a technique is relevant on the asset: its category carries it, or a proven door opens it there. */
 export type TechniquePertinence = 'category' | 'vulnerability' | 'misconfiguration';
 
@@ -109,7 +98,8 @@ export const listedTechniqueIds = (reads: {
 
 /**
  * The verdicts of the cells a reader cannot see, read as the tab reads a cell: scored, so carried,
- * and listed without its score when `listedIds` (`listedTechniqueIds`) holds it.
+ * and listed without its score when `listedIds` (`listedTechniqueIds`) holds it, a misconfiguration
+ * opening it keeping it pertinent as on a visible row.
  */
 export const hiddenTechniqueVerdicts = (
   hiddenTechniqueIds: ReadonlyArray<string>,
@@ -118,14 +108,15 @@ export const hiddenTechniqueVerdicts = (
     carriedIds: ReadonlySet<string>,
     listedIds: ReadonlySet<string>,
     testsOf: (techniqueId: string) => Pick<TechniqueReadings, 'prevention' | 'detection'>,
+    misconfiguredIds: ReadonlySet<string>,
   },
 ): Array<HiddenTechniqueVerdict> => hiddenTechniqueIds.map((id) => {
-  // A misconfiguration's opening is not read here: a hidden cell is a finding's, and its row reads none.
-  const tests = { ...context.testsOf(id), misconfigured: false };
+  const readings = { ...context.testsOf(id), misconfigured: context.misconfiguredIds.has(id) };
+  const pertinence = techniquePertinence(context.categoryId, context.carriedIds, id, { vulnerable: false, misconfigured: readings.misconfigured });
   return {
-    verdict: techniqueVerdict({ inCategory: true, vulnerable: true, ...tests }),
+    verdict: techniqueVerdict({ inCategory: true, vulnerable: true, ...readings }),
     shownAs: context.listedIds.has(id)
-      ? techniqueVerdict({ inCategory: isCarriedByCategory(context.categoryId, context.carriedIds, id, false), vulnerable: false, ...tests })
+      ? techniqueVerdict({ inCategory: pertinence !== null, vulnerable: false, ...readings })
       : null,
   };
 });

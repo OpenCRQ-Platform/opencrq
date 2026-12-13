@@ -2,6 +2,7 @@ import {
   ASSET_CATEGORY_VALUES,
   ASSET_CRITICALITY_VALUES,
   CAPABILITY_FUNCTIONS,
+  CATALOGUE_EDGE_FUNCTIONS,
   CONTROL_EXTERNAL_ID_MAX_LENGTH,
   CONTROL_FILTER_MAX_CONTROLS,
   countedAgainstOf,
@@ -21,6 +22,7 @@ import {
   isWithinValidity,
   MAPPING_CONFIDENCE_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MISCONFIGURATION_KIND_VALUES,
   MISCONFIGURATION_OPERATORS,
   RiskScopeNotFoundError,
@@ -471,6 +473,7 @@ const ControlFindingsInput = estateInput.extend({
 const ControlUniqueFindingRowSchema = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  detail: z.string().nullable(),
   countsAgainst: z.array(z.uuid()),
   /** The assets whose worst port of the kind is applicable. */
   affectedAssetCount: z.number().int(),
@@ -518,6 +521,7 @@ const UniqueTechniqueFindingSchema = z.object({
 const UniqueMisconfigurationFindingSchema = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  detail: z.string().nullable(),
   affectedAssetCount: z.number().int(),
   passedAssetCount: z.number().int(),
   thirdPartyAssetCount: z.number().int(),
@@ -572,6 +576,7 @@ const UniqueTechniqueEventSchema = UniqueFindingMemberEventSchema.extend({ secur
 const uniqueMisconfigurationInput = estateInput.extend({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable().default(null),
 });
 
 const UniqueCveFindingSchema = z.object({
@@ -842,6 +847,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       return svc.findingScore.getUniqueMisconfigurationFinding({
         check: input.check,
         kind: input.kind,
+        detail: input.detail,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
     }),
@@ -862,6 +868,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       return svc.findingScore.listUniqueMisconfigurationAssets({
         check: input.check,
         kind: input.kind,
+        detail: input.detail,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         state: input.state,
         operatedBy: input.operatedBy,
@@ -884,6 +891,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       return svc.findingScore.getUniqueMisconfigurationMonthlyTests({
         check: input.check,
         kind: input.kind,
+        detail: input.detail,
         timeZone: input.timeZone,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
@@ -900,6 +908,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       return svc.findingScore.listUniqueMisconfigurationEvents({
         check: input.check,
         kind: input.kind,
+        detail: input.detail,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         page: input.page,
         limit: input.limit,
@@ -1074,10 +1083,13 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       services.withOrigin(origin).findingScore.getFindingScoreHistory(input.evidenceId)),
 
   getAssetTechniqueScores: procedure
-    .input(z.object({ supportingAssetId: z.uuid() }))
+    .input(z.object({
+      supportingAssetId: z.uuid(),
+      functions: z.array(z.enum(CATALOGUE_EDGE_FUNCTIONS)).min(1).max(CATALOGUE_EDGE_FUNCTIONS.length).default([...CATALOGUE_EDGE_FUNCTIONS]),
+    }))
     .output(AssetTechniqueScoresSchema)
     .query(({ input, ctx: { services, origin } }) =>
-      services.withOrigin(origin).findingScore.getAssetTechniqueScores(input.supportingAssetId)),
+      services.withOrigin(origin).findingScore.getAssetTechniqueScores(input.supportingAssetId, input.functions)),
 
   getAssetTechniqueTests: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))

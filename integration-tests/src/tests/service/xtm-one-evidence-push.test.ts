@@ -178,6 +178,28 @@ describe('XTM One evidence push', () => {
     expect((await findingsOf(repositoryId))[0].state).toBe('dismissed');
   });
 
+  it('reads a pushed CVE or weakness its source fixed, and a pushed finding it withdrew, as resolved', async () => {
+    const hostId = await pushedHost('xtm-host-1');
+    const weakness = (externalId: string, status: 'open' | 'fixed'): PushedEvidenceInput => ({
+      source: 'tenable', externalId, asset: { sourceAssetId: 'xtm-host-1' }, weakness: `weakness ${externalId}`, status, observedAt: new Date(),
+    });
+    await push([finding('cve-1'), weakness('w-1', 'open'), weakness('w-2', 'open')]);
+
+    await push([finding('cve-1', { status: 'fixed' }), weakness('w-1', 'fixed')]);
+    await withdraw([{ source: 'tenable', externalId: 'w-2' }]);
+
+    const page = await services.withOrigin(adminOrigin).findingScore.listAssetFindings({
+      supportingAssetId: hostId, page: 1, limit: 50, state: null, states: null, mitreTechniqueExternalId: null, expectationType: null,
+      search: null, sortBy: 'score', sortDesc: true,
+    });
+    expect(page.items.map((row) => [row.cveId ?? row.misconfigurationDetail, row.listState]).sort()).toEqual([
+      [CVE_ID, 'resolved'],
+      ['weakness w-1', 'resolved'],
+      ['weakness w-2', 'resolved'],
+    ]);
+    expect(page.stateCounts.passed).toBe(0);
+  });
+
   it('dates a measurement on a repository asset from a pushed Dependabot finding', async () => {
     const repositoryId = await pushedHost('xtm-repo-1', 'source_code');
     const observedAt = new Date('2026-12-01T10:00:00Z');
