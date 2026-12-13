@@ -141,6 +141,10 @@ BEGIN
 END
 $function$;
 --> statement-breakpoint
+-- No definition files a tls-pqc line that is none of its checks: `0051` deleted them, older data restored since may hold some.
+DELETE FROM "asset_evidence"
+WHERE "misconfiguration_check" = 'tls-pqc'
+  AND "misconfiguration_kind" NOT IN ('no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'ca_on_p256', 'key_below_transition_floor', 'weak_certificate', 'unrecognised_line');--> statement-breakpoint
 CREATE TEMPORARY TABLE "finding_definition_backfill" AS
 SELECT e.id AS evidence_id, e.tenant_id, e.created_at, d.*
 FROM "asset_evidence" e

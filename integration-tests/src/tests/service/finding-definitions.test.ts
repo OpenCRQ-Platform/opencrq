@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { EventOrigin, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
-import { assetEvidence, cve, findingDefinitions, mitreTechniques, supportingAssetsRepository, TECHNIQUE_T1003, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES } from '@app/module';
+import { assetEvidence, cve, findingDefinitions, mitreTechniques, supportingAssetsRepository, TECHNIQUE_T1003, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND } from '@app/module';
 import { asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -9,6 +11,12 @@ import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
+
+const MIGRATIONS = join(import.meta.dirname, '../../../../module/src/db/migrations');
+const legacyTlsPqcDelete = (): string => {
+  const file = readdirSync(MIGRATIONS).find((name) => name.endsWith('_every_finding_has_a_definition.sql'))!;
+  return /DELETE FROM "asset_evidence"[^;]*;/.exec(readFileSync(join(MIGRATIONS, file), 'utf8'))![0];
+};
 
 describe('Finding definitions', () => {
   let tenantId: string;
@@ -234,6 +242,36 @@ describe('Finding definitions', () => {
       await expect(insert('openaev_weakness', 'openaev-weakness', null)).rejects.toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringContaining('no detail to name it') }) }));
       expect(await definitions()).toEqual([]);
     });
+  });
+
+  it('should file nothing when its batch fails after filing the definitions', async () => {
+    const assetId = await asset();
+
+    await expect(sync([
+      observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } }),
+      observed(uuidv7(), { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Open redirect' } }),
+    ])).rejects.toThrow();
+
+    expect(await definitions()).toEqual([]);
+  });
+
+  it('should have the migration delete, before its backfill, the tls-pqc findings no definition files', async () => {
+    const assetId = await asset();
+    const filed: Array<MisconfigurationKind> = [...TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND];
+    await sync(filed.map((kind) => observed(assetId, { misconfiguration: { check: 'tls-pqc', kind, port: 443 } })));
+    const [{ id: definitionId }] = await definitions();
+    const rollback = new Error('rollback');
+
+    await expect(db.transaction(async (tx) => {
+      await tx.execute(sql`ALTER TABLE asset_evidence DISABLE TRIGGER asset_evidence_file_definition`);
+      await tx.insert(assetEvidence).values((['handshake_failed', 'not_checked'] as const).map((kind) => ({
+        id: uuidv7(), supportingAssetId: assetId, tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, misconfigurationPort: 443, definitionId,
+      })));
+      await tx.execute(sql.raw(legacyTlsPqcDelete()));
+      const kept = await tx.select({ kind: assetEvidence.misconfigurationKind }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+      expect(kept.map((row) => row.kind).toSorted()).toEqual(filed.toSorted());
+      throw rollback;
+    })).rejects.toBe(rollback);
   });
 
   it('should keep one definition per kind, namespace and identifier within a tenant, and each tenant its own', async () => {
