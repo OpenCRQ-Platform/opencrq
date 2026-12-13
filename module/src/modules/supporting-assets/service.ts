@@ -1224,7 +1224,6 @@ export type ObservationSender =
   | { kind: 'push', identity: FindingSourcePushIdentity }
   | { kind: 'manual', userId: string };
 
-/** The finding a message observes, as its sender resolved it from the message's asset and subject. */
 interface ResolvedObservation {
   supportingAssetId: string,
   cveId: string | null,
@@ -1263,9 +1262,8 @@ const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservatio
 const observationSourceOf = (sender: ObservationSender): ObservationSource => (sender.kind === 'push' ? sender.identity : 'manual');
 
 /**
- * Resolves pushed messages to the asset XTM One pushed or the OpenCRQ asset it names, and to the CVE
- * row a vulnerability names, held until the finding commits since the daily purge deletes a CVE
- * nothing carries. A message whose asset or CVE the tenant does not hold is left out.
+ * Holds a vulnerability's CVE row until the finding commits: the daily purge deletes a CVE nothing
+ * carries. A message whose asset or CVE the tenant does not hold is left out.
  */
 const resolvePushedObservations = async (
   { repo, deps }: ObservationWriteContext,
@@ -1433,7 +1431,7 @@ const applyObservationBatch = async (
   if (closings.length > 0) {
     await claimFindingLocks(repo);
     for (const group of Map.groupBy(closings, ({ entry }) => `${entry.status}\u0000${entry.observedAt.toISOString()}`).values()) {
-      const { entry } = group[0]!;
+      const { entry } = group[0];
       for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt)) {
         closedIds.add(id);
       }

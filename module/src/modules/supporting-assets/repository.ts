@@ -2452,8 +2452,7 @@ export const supportingAssetsRepository = defineRepository({
     if (rows.length === 0) {
       return;
     }
-    // `supersedesObservation` (observation-ordering.ts): a replay or a late call can carry an
-    // observation older than the one held, which must not replace it.
+    // The rule of `supersedesObservation`.
     const weight = (row: string) => sql.raw(`CASE WHEN ${row}.status <> 'open' THEN 0 WHEN ${row}.result = 'pass' THEN 1 ELSE 2 END`);
     const isNewer = sql`(excluded.observed_at > asset_evidence_sources.observed_at
       OR (excluded.observed_at = asset_evidence_sources.observed_at AND ${weight('excluded')} >= ${weight('asset_evidence_sources')}))`;
@@ -2494,10 +2493,7 @@ export const supportingAssetsRepository = defineRepository({
       setWhere: valuesChange(assetEvidenceSources, written),
     });
   },
-  /**
-   * The observations a source holds under these ids, with the asset and the finding each is bound
-   * to: what a message for one of them is ordered against, or refused by when it moves it.
-   */
+  /** With the asset and the finding each is bound to, which a message for its id must not move. */
   findObservationsBySourceIds: ({ db, views }, source: ObservationSource, sourceFindingIds: ReadonlyArray<string>) => {
     if (sourceFindingIds.length === 0) {
       return Promise.resolve([]);
@@ -2551,7 +2547,6 @@ export const supportingAssetsRepository = defineRepository({
       .returning();
     return closed.map((row) => row.id);
   },
-  /** The push identity's registration, written with these defaults the first time it sends. */
   findOrCreatePushRegistration: async ({ db, views }, row: typeof findingSourceRegistrations.$inferInsert & { pushIdentity: FindingSourcePushIdentity }) => {
     await db.insert(findingSourceRegistrations).values(row).onConflictDoNothing({
       target: [findingSourceRegistrations.tenantId, findingSourceRegistrations.pushIdentity],

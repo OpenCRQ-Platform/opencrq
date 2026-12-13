@@ -27,7 +27,6 @@ export interface ObservationMessage {
   observedAt?: Date | null,
   asset: { sourceAssetId: string } | { assetId: string },
   kind: FindingDefinitionKind,
-  /** The namespace defaults to the registration's. */
   subject: { namespace?: string | null, code?: string | null, name?: string | null },
   /** On an expectation only. */
   result?: ObservationResult | null,
@@ -71,7 +70,6 @@ export type ObservationAnswer =
   | { outcome: 'refused', reason: ObservationRefusal }
   | { outcome: 'asset_unknown' };
 
-/** The namespaces a sender may file under, from its registration, or the hand entry's own. */
 export interface ObservationNamespaces {
   namespaces: ReadonlyArray<string>,
   defaultNamespace: string,

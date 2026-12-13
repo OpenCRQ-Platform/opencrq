@@ -1,10 +1,7 @@
 import type { ObservationNamespaces } from './observation-message';
 import { RESERVED_FINDING_NAMESPACES, XTM_ONE_DEFAULT_NAMESPACE, XTM_ONE_RELAYED_PROVIDERS } from './constants';
 
-/**
- * XTM One's registration, written at its first push. A connector's is written with the connector by
- * the trigger `integration_settings_register_finding_source`, which holds the defaults per source.
- */
+/** Written at XTM One's first push. */
 export const XTM_ONE_REGISTRATION = {
   source: 'xtm_one',
   namespaces: ['cve', XTM_ONE_DEFAULT_NAMESPACE, ...XTM_ONE_RELAYED_PROVIDERS],
