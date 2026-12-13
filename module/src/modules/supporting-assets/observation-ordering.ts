@@ -15,11 +15,22 @@ const weightAtOneInstant = (observation: OrderedObservation): number => {
 };
 
 /**
+ * Whether a report replaces the closing a statement wrote: always, whatever its date. The statement
+ * is dated by the platform's clock and closed the observation from the source's silence, while a
+ * report is dated by the source's own clock, which can lag behind.
+ */
+export const reopensSilence = (next: OrderedObservation, held: OrderedObservation): boolean =>
+  (held.status === 'not_reported' || held.status === 'retired') && (next.status === 'open' || next.status === 'fixed');
+
+/**
  * Whether `next`, received after `held`, replaces it: a later observation does, and one of the same
  * instant unless it weighs less. The source upsert (`upsertAssetEvidenceSourceBatch`) applies the
  * same rule in SQL.
  */
 export const supersedesObservation = (next: OrderedObservation, held: OrderedObservation): boolean => {
+  if (reopensSilence(next, held)) {
+    return true;
+  }
   const delta = next.observedAt.getTime() - held.observedAt.getTime();
   return delta > 0 || (delta === 0 && weightAtOneInstant(next) >= weightAtOneInstant(held));
 };

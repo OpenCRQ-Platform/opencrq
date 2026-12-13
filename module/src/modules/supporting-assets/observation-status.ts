@@ -19,7 +19,7 @@ export const observationResult = (expectation: boolean, exposed: boolean): Obser
 };
 
 /**
- * Where an observation stands, from what `isSourceStillReporting` reads of it. Migration `0059` and
+ * Where an observation stands, from whether its source still reports it. Migration `0059` and
  * the source-closing trigger on `integration_settings` apply the same rule in SQL.
  */
 export const observationStatus = (observation: {

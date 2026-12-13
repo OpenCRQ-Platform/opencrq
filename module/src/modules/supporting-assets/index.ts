@@ -8,4 +8,4 @@ export type { IdentityFamily } from './identity-families';
 export { isMdeExecutor } from './matchers/machine';
 export { normalizeMacs } from './normalization';
 export { supportingAssetsRepository } from './repository';
-export { ConnectorBackedEvidenceError, CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';
+export { ConnectorBackedEvidenceError, CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, StatementRefusedError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';

@@ -64,7 +64,7 @@ import { resolveSeverityBand } from '../../modules/finding-score/bands';
 import { riskScenarioBusinessValueCategories, riskScenarioPrimaryAssets, riskScenarios } from '../../modules/risk-scenarios/schema';
 import { scenarioLossEstimates } from '../../modules/scenario-loss-estimates/schema';
 import { supportToPrimaryLinks, supportToSupportLinks } from '../../modules/asset-dependencies/schema';
-import { assetEnumerations, assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetMachineProperties, supportingAssets, supportingAssetSources } from '../../modules/supporting-assets/schema';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetMachineProperties, supportingAssets, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { countryCatalogId } from '../../modules/countries/data';
 import { sectorCatalogId } from '../../modules/sectors/data';
 import { acmeCorpDeclaredEstate } from '../data/declared-estate';
@@ -555,7 +555,6 @@ const seedFindings = async (
   let evidenceSources: Array<typeof assetEvidenceSources.$inferInsert> = [];
   let history: Array<typeof assetEvidenceHistory.$inferInsert> = [];
   let verdicts: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
-  let enumerations: Array<typeof assetEnumerations.$inferInsert> = [];
   let scores: Array<typeof findingScores.$inferInsert> = [];
   let written = 0;
 
@@ -568,8 +567,6 @@ const seedFindings = async (
     history = [];
     await insertInBatches(verdicts, (rows) => db.insert(assetEvidenceVerdicts).values(rows));
     verdicts = [];
-    await insertInBatches(enumerations, (rows) => db.insert(assetEnumerations).values(rows));
-    enumerations = [];
     await insertInBatches(scores, (rows) => db.insert(findingScores).values(rows));
     scores = [];
   };
@@ -577,16 +574,7 @@ const seedFindings = async (
   for (let assetIndex = 0; assetIndex < assetCount; assetIndex++) {
     const drawn = new Set<number>();
     const assetLastSeen = assetLastSeenAt(now, prng);
-    // The scanner's last walk of the asset: what it left out then reads as no longer reported.
-    if (counts[assetIndex] > 0) {
-      enumerations.push({
-        tenantId: Tenant_Acme,
-        connectorId: IntegrationSetting_AcmeMicrosoftGraph,
-        supportingAssetId: largeEstateAssetId(assetIndex),
-        scope: '',
-        lastReportedAt: assetLastSeen,
-      });
-    }
+    // The scanner's last walk of the asset: what it left out then is no longer reported.
     for (let position = 0; position < counts[assetIndex]; position++) {
       // The same pair twice is one finding, and the unique index says so: a collision walks to the
       // next CVE rather than dropping the finding the plan counted on.
@@ -651,7 +639,7 @@ const seedFindings = async (
         lastSeenAt: lastReportedAt,
         lastReportedAt,
         evaluatedAt: lastReportedAt,
-        observedAt: lastReportedAt,
+        observedAt: dismissed ? assetLastSeen : lastReportedAt,
       });
 
       // The sync writes a finding's opening row when it first reports it.
