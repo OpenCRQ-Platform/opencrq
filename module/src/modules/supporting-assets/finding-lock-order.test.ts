@@ -1,7 +1,7 @@
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { compareFindingKeys } from './finding-lock-order';
+import { compareFindingDefinitionKeys, compareFindingKeys } from './finding-lock-order';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, assetEvidence } from './schema';
 
 describe('ASSET_EVIDENCE_KEY', () => {
@@ -41,5 +41,18 @@ describe('compareFindingKeys', () => {
     });
     expect(compareFindingKeys(misconfiguration(443), misconfiguration(8443))).toBeLessThan(0);
     expect(compareFindingKeys(misconfiguration(8443), misconfiguration(10443))).toBeLessThan(0);
+  });
+});
+
+describe('compareFindingDefinitionKeys', () => {
+  const definition = (identifier: string, namespace = 'openaev') => ({ kind: 'misconfiguration', namespace, identifier });
+
+  it('orders on the namespace before the identifier', () => {
+    expect(compareFindingDefinitionKeys(definition('a', 'xtm-one'), definition('b'))).toBeGreaterThan(0);
+  });
+
+  it('orders an identifier by its UTF-8 bytes, a character past U+FFFF after one below it', () => {
+    expect(compareFindingDefinitionKeys(definition('edr-🛡'), definition('edr-ａ'))).toBeGreaterThan(0);
+    expect(compareFindingDefinitionKeys(definition('alpha'), definition('alpha'))).toBe(0);
   });
 });

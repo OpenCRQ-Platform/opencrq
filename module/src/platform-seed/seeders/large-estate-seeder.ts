@@ -912,6 +912,8 @@ registerPlatformSeed('large-estate', async (ctx) => {
   for (const table of BULK_TABLES) {
     await db.execute(sql.raw(`ALTER TABLE ${table} DISABLE TRIGGER USER`));
   }
+  // The trigger filing a finding's definition is what fills its not-null `definition_id`.
+  await db.execute(sql.raw('ALTER TABLE asset_evidence ENABLE TRIGGER asset_evidence_file_definition'));
   const firstSeenDaysAgo = await seedAssets(ctx, { assetCount: options.assets, now });
   await seedScopeAndScenarios(ctx, { assetCount: options.assets, mappedCount: options.mappedAssets, now });
   await seedFindings(ctx, { assetCount: options.assets, findingCount: options.findings, now, firstSeenDaysAgo });

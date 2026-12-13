@@ -281,6 +281,13 @@ export const UNRECOGNISED_LINE_KIND = 'unrecognised_line';
 export const MISCONFIGURATION_KIND_VALUES = [...MISCONFIGURATION_DEFECT_KIND_VALUES, UNRECOGNISED_LINE_KIND] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 
+/** An expectation is what a test expects to hold: a `tls-pqc` check, a technique OpenAEV tests. */
+export const FINDING_DEFINITION_KIND_VALUES = ['vulnerability', 'misconfiguration', 'expectation'] as const;
+export type FindingDefinitionKind = (typeof FINDING_DEFINITION_KIND_VALUES)[number];
+
+export const EXPECTATION_FUNCTION_VALUES = ['prevent', 'detect'] as const;
+export type ExpectationFunction = (typeof EXPECTATION_FUNCTION_VALUES)[number];
+
 /**
  * What a finding is: a flaw named by a CVE, the estate's answer to a technique run against it, or a
  * misconfiguration a check found. Only a vulnerability is scored.

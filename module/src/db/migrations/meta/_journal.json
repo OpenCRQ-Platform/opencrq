@@ -405,6 +405,13 @@
       "when": 1797131514540,
       "tag": "0057_evidence_source_injector_contract",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797137432264,
+      "tag": "0058_every_finding_has_a_definition",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -41,7 +41,7 @@ import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -92,7 +92,8 @@ const refusingUnreadableEvidence = async (
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`
 // DB constraint: exactly one of cveId, mitreTechniqueId or misconfigurationKind is set,
-// expectationType goes with a technique alone, and a misconfiguration names its check.
+// expectationType goes with a technique alone, and a misconfiguration names its check. A
+// misconfiguration is also one `finding_definition_of` can file, which the database refuses otherwise.
 const assertValidEvidenceFinding = (row: {
   cveId: string | null,
   mitreTechniqueId: string | null,
@@ -115,6 +116,12 @@ const assertValidEvidenceFinding = (row: {
   if (misconfigured !== Boolean(row.misconfigurationCheck)
     || (!misconfigured && ((row.misconfigurationPort ?? null) !== null || (row.misconfigurationDetail ?? null) !== null))) {
     throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check, a port or a detail');
+  }
+  if (row.misconfigurationCheck === 'tls-pqc' && !isTlsPqcCheckKind(row.misconfigurationKind ?? '') && row.misconfigurationKind !== UNRECOGNISED_LINE_KIND) {
+    throw newError('assetEvidence: a tls-pqc finding is one of its checks or a line it does not recognise');
+  }
+  if ((row.misconfigurationCheck === 'openaev-weakness' || row.misconfigurationCheck === 'xtm-one-weakness') && !row.misconfigurationDetail?.trim()) {
+    throw newError('assetEvidence: a weakness finding names its weakness in its detail');
   }
 };
 
@@ -416,6 +423,7 @@ const upsertEvidenceBatch = async (
     assertValidEvidenceFinding(row);
   }
   await claimFindingLocks(repo);
+  const definitionIds = await repo.fileFindingDefinitions(eventOrigin.tenantId, evidences);
   // Collapse duplicates targeting the same DB row before the upsert: Postgres rejects a
   // batch INSERT ... ON CONFLICT that targets the same row twice. Keep the most recent
   // evaluatedAt among duplicates. The upsert locks its rows in batch order, so the batch is sorted
@@ -429,6 +437,7 @@ const upsertEvidenceBatch = async (
       ...e,
       tenantId: eventOrigin.tenantId,
       userId: null,
+      definitionId: definitionIds.get(e.id),
     })));
     upsertResults.push(...results);
   }

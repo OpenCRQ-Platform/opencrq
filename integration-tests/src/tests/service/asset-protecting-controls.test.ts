@@ -445,19 +445,19 @@ describe('Asset protecting controls', () => {
 
     it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {
       await services.withOrigin(adminOrigin).controlPoints.createMisconfigurationRule({
-        name: 'tls-pqc: handshake failed', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'tls-pqc', kind: 'handshake_failed',
+        name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
       });
       await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
         id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
-        misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'handshake_failed', misconfigurationPort: 443, isExposed: true,
+        misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing', isExposed: true,
         securityPlatformType: null, evaluatedAt: daysAgo(1), sourceScenarioId: null, sourceScenarioName: null, sourceSimulationId: null,
-        sourceInjectId: 'inject-1', connectorId, sourceFindingId: 'oaev-portal:tls-pqc:handshake_failed:443',
-        externalReference: null, scope: 'tls-pqc:oaev-portal:443', reason: 'host:443: handshake failed',
+        sourceInjectId: 'inject-1', connectorId, sourceFindingId: 'oaev-portal:openaev-weakness:directory-listing',
+        externalReference: null, scope: 'oaev-portal', reason: 'Directory listing',
       }]);
 
       const dit = await control('DIT');
       expect(dit).toMatchObject({ result: 'failed', defectCount: 1, compliance: null, sources: ['openaev'] });
-      expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'handshake_failed', failing: 1, passed: null })]);
+      expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'openaev_weakness', failing: 1, passed: null })]);
     });
 
     it('should fail a control on an attack let through and lead the findings list to every result behind it', async () => {

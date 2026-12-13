@@ -4,7 +4,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, ExpectationFunction, ExpectationType, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
 import type { OwnerCandidate } from './owner-resolution';
@@ -22,7 +22,7 @@ import { estateFilter, estateOfMappedScope } from '../organizations/estate-filte
 import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
 import { findingAsset } from './finding-asset';
-import { findingLockOrder } from './finding-lock-order';
+import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
 import {
@@ -35,6 +35,7 @@ import {
   assetEvidenceVerdicts,
   assetGroupMembers,
   assetGroups,
+  findingDefinitions,
   supportingAssetAiTargetProperties,
   supportingAssetCriticalityLifts,
   supportingAssetIdentityProperties,
@@ -116,6 +117,7 @@ const lockTagRows = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, tag
 const REPROJECT_CHUNK_SIZE = 500;
 /** Six columns a row: well under the 65,535 bind parameters a statement takes. */
 const SOFTWARE_INSERT_CHUNK = 5000;
+const FINDING_DEFINITION_CHUNK_SIZE = 1000;
 
 /**
  * The key `attribute-resolution.ts` ranks sources of one authority on: the later of the source's
@@ -2274,6 +2276,103 @@ export const supportingAssetsRepository = defineRepository({
       .leftJoin(observedEnabled, eq(observedEnabled.supportingAssetId, views.supportingAssets.id))
       .where(buildEstateFilter({ db, views }, mappedToOrganizationId))
       .groupBy(views.supportingAssets.categoryId, views.supportingAssets.subcategoryId, identityEnabled);
+  },
+  /**
+   * Files, ahead of a batch of findings, the definitions it brings, in the order of their key: the
+   * trigger filing each finding's definition as its row is written takes them in the batch's order,
+   * and two syncs taking the same new definitions in different orders deadlock. Mapped by
+   * `finding_definition_of`, as the trigger maps them; the first finding of a definition files it.
+   * Returns each finding's definition, which spares the trigger mapping the row again.
+   */
+  fileFindingDefinitions: async ({ db, views }, tenantId: string, findings: ReadonlyArray<{
+    id: string,
+    cveId: string | null,
+    mitreTechniqueId: string | null,
+    expectationType: ExpectationType | null,
+    securityPlatformType?: string | null,
+    misconfigurationCheck?: MisconfigurationCheck | null,
+    misconfigurationKind?: MisconfigurationKind | null,
+    misconfigurationDetail?: string | null,
+  }>): Promise<Map<string, string>> => {
+    const cveIds = [...new Set(findings.flatMap((finding) => (finding.cveId === null ? [] : [finding.cveId])))];
+    const techniqueIds = [...new Set(findings.flatMap((finding) => (finding.mitreTechniqueId === null ? [] : [finding.mitreTechniqueId])))];
+    const publishedIds = new Map((cveIds.length === 0 ? [] : await db
+      .select({ id: views.cve.id, cveId: views.cve.cveId })
+      .from(views.cve)
+      .where(inUuids(views.cve.id, cveIds))).map((row) => [row.id, row.cveId]));
+    const techniques = new Map((techniqueIds.length === 0 ? [] : await db
+      .select({ id: views.mitreTechniques.id, externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
+      .from(views.mitreTechniques)
+      .where(inUuids(views.mitreTechniques.id, techniqueIds))).map((row) => [row.id, row]));
+
+    const filed = new Map<string, typeof findingDefinitions.$inferInsert & { kind: FindingDefinitionKind }>();
+    const keyByFindingId = new Map<string, string>();
+    const definitionKey = (definition: { kind: string, namespace: string, identifier: string }) =>
+      JSON.stringify([definition.kind, definition.namespace, definition.identifier]);
+    for (let i = 0; i < findings.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
+      const payload = JSON.stringify(findings.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE).map((finding) => {
+        const technique = finding.mitreTechniqueId === null ? undefined : techniques.get(finding.mitreTechniqueId);
+        return {
+          finding_id: finding.id,
+          cve_row_id: finding.cveId,
+          cve_published_id: finding.cveId === null ? null : publishedIds.get(finding.cveId) ?? null,
+          technique_external_id: technique?.externalId ?? null,
+          technique_name: technique?.name ?? null,
+          expectation_type: finding.expectationType,
+          security_platform_type: finding.securityPlatformType ?? null,
+          misconfiguration_check: finding.misconfigurationCheck ?? null,
+          misconfiguration_kind: finding.misconfigurationKind ?? null,
+          misconfiguration_detail: finding.misconfigurationDetail ?? null,
+        };
+      }));
+      const mapped = await db
+        .select({
+          findingId: sql<string>`f.finding_id`,
+          id: sql<string>`d.id`,
+          kind: sql<FindingDefinitionKind>`d.kind`,
+          namespace: sql<string>`d.namespace`,
+          identifier: sql<string>`d.identifier`,
+          code: sql<string | null>`d.code`,
+          name: sql<string>`d.name`,
+          testsTechniques: sql<Array<string> | null>`d.tests_techniques`,
+          testsFunction: sql<ExpectationFunction | null>`d.tests_function`,
+          testsFamily: sql<string | null>`d.tests_family`,
+        })
+        .from(sql`jsonb_to_recordset(${payload}::jsonb) as f(
+          finding_id uuid, cve_row_id uuid, cve_published_id text, technique_external_id text, technique_name text, expectation_type text,
+          security_platform_type text, misconfiguration_check text, misconfiguration_kind text, misconfiguration_detail text
+        ) cross join lateral finding_definition_of(
+          f.finding_id, f.cve_row_id, f.cve_published_id, f.technique_external_id, f.technique_name, f.expectation_type,
+          f.security_platform_type, f.misconfiguration_check, f.misconfiguration_kind, f.misconfiguration_detail
+        ) as d`);
+      for (const { findingId, ...definition } of mapped) {
+        const key = definitionKey(definition);
+        keyByFindingId.set(findingId, key);
+        if (!filed.has(key)) {
+          filed.set(key, { ...definition, tenantId });
+        }
+      }
+    }
+    const ordered = [...filed.values()].toSorted(compareFindingDefinitionKeys);
+    const idByKey = new Map<string, string>();
+    for (let i = 0; i < ordered.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
+      const chunk = ordered.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE);
+      await db.insert(findingDefinitions).values(chunk).onConflictDoNothing();
+      const stored = await db
+        .select({ id: views.findingDefinitions.id, kind: views.findingDefinitions.kind, namespace: views.findingDefinitions.namespace, identifier: views.findingDefinitions.identifier })
+        .from(views.findingDefinitions)
+        .where(and(
+          eq(views.findingDefinitions.tenantId, tenantId),
+          inArray(views.findingDefinitions.identifier, [...new Set(chunk.map((definition) => definition.identifier))]),
+        ));
+      for (const definition of stored) {
+        idByKey.set(definitionKey(definition), definition.id);
+      }
+    }
+    return new Map([...keyByFindingId].flatMap(([findingId, key]) => {
+      const id = idByKey.get(key);
+      return id === undefined ? [] : [[findingId, id]];
+    }));
   },
   upsertAssetEvidenceBatch: async ({ db }, rows: Array<typeof assetEvidence.$inferInsert>) => {
     if (rows.length === 0) {

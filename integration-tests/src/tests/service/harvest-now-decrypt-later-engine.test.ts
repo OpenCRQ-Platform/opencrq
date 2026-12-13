@@ -6,6 +6,7 @@ import {
   controlCapabilities,
   crqIndicatorsRepository,
   mitreTechniquesData,
+  PRICE_RUN_PROFILE,
   primaryAssets,
   riskScenarios,
   supportingAssets,
@@ -33,7 +34,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
   let tenantId: string;
   let scenario: AttackRunScenario;
 
-  const run = async () => (await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId)).result;
+  const run = async () => (await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId, PRICE_RUN_PROFILE)).result;
 
   const setScenario = (values: Partial<typeof riskScenarios.$inferInsert>) =>
     db.update(riskScenarios).set(values).where(eq(riskScenarios.id, scenario.riskScenarioId));
@@ -97,7 +98,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
     await setScenario({ entryPath: 'outside_perimeter' });
     await exposeCrownJewels();
     expect((await run()).vulnerability.mean).toBe(1);
-  }, 120_000);
+  });
 
   it('should record the traffic outside the perimeter, uncontested, only where a data holder is exposed', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
@@ -253,7 +254,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
       expect(enforcedOnAll.vulnerability.mean).toBeLessThan(offeredOnAll.vulnerability.mean);
       expect(enforcedOnAll.ale.mean).toBeLessThan(absent.ale.mean);
     }
-  }, 120_000);
+  });
 
   it('should lower the likelihood by classical encryption only where the data stops being sensitive before the arrival', async () => {
     await setScenario({ entryPath: 'outside_perimeter' });
@@ -287,7 +288,7 @@ describe('the encrypted data exfiltration outcome on a real tenant', () => {
     expect(wider.vulnerability).toEqual(atControl.vulnerability);
     expect(wider.ale).toEqual(atControl.ale);
     expect(atControl.vulnerability.mean).toBeLessThan(none.vulnerability.mean);
-  }, 120_000);
+  });
 
   it('should read DIT and its post-quantum layer on one connection as one barrier, the stronger of the two', async () => {
     await setScenario({ framing: 'access_assumed' });
@@ -309,7 +310,7 @@ describe('the post-quantum control on another outcome', () => {
     await truncateAllTables(db);
     const { origin, tenantId } = await createTenantWithAdmin(services);
     const ransomware = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
-    const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId)).result;
+    const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId, PRICE_RUN_PROFILE)).result;
 
     await declarePosture(origin, 'DIT', 'L2', 'L1');
     await declarePosture(origin, 'DIT-PQC', 'L0', 'L0');
@@ -340,7 +341,7 @@ describe('the decrypt-later loss on every other outcome', () => {
       eq(threatAnalysisOutcomeProbabilities.attackOutcomeId, seeded.attackOutcomeId),
     ));
     await recomputeAttackOutcomeMixtures(services, tenantId);
-    const run = async () => (await runAttackRun(services, origin, seeded.riskScenarioId, tenantId)).result;
+    const run = async () => (await runAttackRun(services, origin, seeded.riskScenarioId, tenantId, PRICE_RUN_PROFILE)).result;
     const setLifetime = (sensitivityLifetimeYears: number | null) =>
       db.update(primaryAssets).set({ sensitivityLifetimeYears }).where(eq(primaryAssets.id, seeded.primaryAssetId));
 
@@ -354,7 +355,7 @@ describe('the decrypt-later loss on every other outcome', () => {
     expect(oneYear.magnitude).toEqual(forever.magnitude);
     expect(oneYear.ale).toEqual(forever.ale);
     expect(oneYear.vulnerability).toEqual(forever.vulnerability);
-  }, 120_000);
+  });
 });
 
 const declarePosture = async (origin: EventOrigin, capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) => {
