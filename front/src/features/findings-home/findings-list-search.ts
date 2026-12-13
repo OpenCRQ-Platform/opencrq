@@ -1,4 +1,4 @@
-import { FINDING_DEFINITION_KIND_VALUES, FINDINGS_SEARCH_MAX_LENGTH, INTEGRATION_SOURCES } from '@app/module/client';
+import { FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_TYPE_PATTERN, FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import { z } from 'zod';
 import { DEFAULT_FINDING_LIST_STATES, findingListStatesForType, findingListStatesParam, formatFindingListStates, parseFindingListStates, urlSearchText } from '../../utils';
 import { isVulnerabilityToken } from './vulnerability-filter-utils';
@@ -7,10 +7,9 @@ import { isVulnerabilityToken } from './vulnerability-filter-utils';
 // the address, so the menu entry stays a bare link.
 export const FINDINGS_LIST_SEARCH_DEFAULTS = { search: '', state: DEFAULT_FINDING_LIST_STATES, source: 'all', type: 'all' } as const;
 
-// Which sources a tenant actually has is data, resolved by `resolveOptionFilter`; which strings
-// name a source at all is a fixed enumeration, and the same one the server validates against.
-// Reading it here is what keeps an invented `?source=` from reaching the list query.
-export const findingSourceSearchParam = z.enum([...INTEGRATION_SOURCES, 'user', 'all']).catch('all').default('all');
+// Which sources a tenant actually has is data, resolved by `resolveOptionFilter`; a string that
+// cannot name a source, by the rule the server validates against, never reaches the list query.
+export const findingSourceSearchParam = z.union([z.literal('all'), z.string().regex(FINDING_SOURCE_TYPE_PATTERN)]).catch('all').default('all');
 
 // Held to the server's bound, which refuses the whole query past it.
 export const findingsSearchParam = urlSearchText.transform((search) => search.slice(0, FINDINGS_SEARCH_MAX_LENGTH));

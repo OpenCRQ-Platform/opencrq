@@ -810,12 +810,21 @@ const estateRunVerdictsUpTo = (
 );
 
 /**
+ * The names of the sources behind a set of observations joined to their connector: a connector's
+ * source, or an outside source's type, which no connector carries.
+ */
+const reportedSourceNames = (views: RepositoryContext['views']) => {
+  const name = sql`coalesce(${views.integrationSettings.source}, case when ${isOutsideObservation(views)} then ${views.assetEvidenceSources.source} end)`;
+  return sql<Array<string>>`coalesce(array_agg(distinct ${name}) filter (where ${name} is not null), array[]::text[])`;
+};
+
+/**
  * Every source that reports a finding, as an array on the row. One canonical finding can carry
  * several reporting connectors (CAP-3); a scalar subquery avoids grouping the whole projection
  * just to aggregate this one column.
  */
 const reportingSources = ({ views }: Pick<RepositoryContext, 'views'>) => sql<Array<string>>`(
-  select coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])
+  select ${reportedSourceNames(views)}
   from ${views.assetEvidenceSources}
   left join ${views.integrationSettings} on ${views.integrationSettings.id} = ${views.assetEvidenceSources.connectorId}
   where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
@@ -2185,7 +2194,7 @@ export const findingScoreRepository = defineRepository({
         check: views.assetEvidence.misconfigurationCheck,
         kind: views.assetEvidence.misconfigurationKind,
         detail: views.assetEvidence.misconfigurationDetail,
-        sources: sql<Array<string>>`coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])`,
+        sources: reportedSourceNames(views),
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
@@ -2273,7 +2282,7 @@ export const findingScoreRepository = defineRepository({
         score: worstScore,
         impactedAssetCount,
         worstEvidenceId: sql<string>`(array_agg(${views.assetEvidence.id} order by ${views.findingScores.score} desc nulls last, ${views.assetEvidence.id}))[1]`,
-        sources: sql<Array<string>>`coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])`,
+        sources: reportedSourceNames(views),
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
@@ -2463,7 +2472,7 @@ export const findingScoreRepository = defineRepository({
     const definitionSources = definitionIds.length === 0 ? [] : await db
       .select({
         definitionId: views.assetEvidence.definitionId,
-        sources: sql<Array<string>>`coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])`,
+        sources: reportedSourceNames(views),
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))

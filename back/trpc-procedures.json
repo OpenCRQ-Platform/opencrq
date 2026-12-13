@@ -6975,9 +6975,62 @@
       }
     },
     {
+      "path": "findingSources.getPushedSource",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "sourceType"
+        ]
+      }
+    },
+    {
       "path": "findingSources.listOutsideSources",
       "type": "query",
       "input": null
+    },
+    {
+      "path": "findingSources.listPushedSources",
+      "type": "query",
+      "input": null
+    },
+    {
+      "path": "findingSources.listUnappliedMessages",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "refused",
+                  "asset_unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "registrationId",
+          "outcome"
+        ]
+      }
     },
     {
       "path": "findingSources.registerOutsideSource",
@@ -6991,10 +7044,88 @@
           },
           "closesItself": {
             "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "sourceType",
+          "closesItself"
+        ]
+      }
+    },
+    {
+      "path": "findingSources.revokeOutsideSourceToken",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "path": "findingSources.rotateOutsideSourceToken",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "path": "findingSources.updateOutsideSource",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closesItself": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "description",
           "closesItself"
         ]
       }

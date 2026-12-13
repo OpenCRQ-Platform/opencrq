@@ -1,12 +1,15 @@
 import type { TerminalRunStatus } from '../jobs/schema';
 
+/** `never_received` and `silent` are a pushed source's alone: a connector that runs here never reads them. */
 export const CONNECTOR_STATES = [
   'unavailable',
   'not_configured',
   'never_synced',
+  'never_received',
   'syncing',
   'healthy',
   'failing',
+  'silent',
 ] as const;
 export type ConnectorState = (typeof CONNECTOR_STATES)[number];
 

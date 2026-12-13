@@ -12,6 +12,7 @@ const buildServer = (overrides: Partial<ObservationsRouteDeps> = {}) => {
     authenticate: vi.fn().mockResolvedValue(ACCOUNT),
     findSource: vi.fn().mockResolvedValue(SOURCE),
     apply: vi.fn((_account, _source, items: ReadonlyArray<unknown>) => Promise.resolve(items.map((_, index) => ({ id: `m${index}`, answer: { outcome: 'accepted' as const } })))),
+    record: vi.fn().mockResolvedValue(undefined),
     limiter: createRateLimiter({ capacity: 60, windowMs: 60_000 }),
     logError: vi.fn(),
     ...overrides,
@@ -79,6 +80,47 @@ describe('POST /api/observations', () => {
     const res = await post(server, { messages: [{ id: 'a' }] });
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({ error: 'Applying the observations failed' });
+    expect(deps.logError).toHaveBeenCalled();
+  });
+
+  it('answers 500, logs and records nothing when authenticating or finding the source fails', async () => {
+    for (const overrides of [{ authenticate: vi.fn().mockRejectedValue(new Error('db down')) }, { findSource: vi.fn().mockRejectedValue(new Error('db down')) }]) {
+      const { server, deps } = buildServer(overrides);
+      const res = await post(server, { messages: [{ id: 'a' }] });
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toEqual({ error: 'Internal server error' });
+      expect(deps.logError).toHaveBeenCalled();
+      expect(deps.record).not.toHaveBeenCalled();
+    }
+  });
+
+  it('records nothing for a caller refused at the door', async () => {
+    const unknown = buildServer({ authenticate: vi.fn().mockResolvedValue(null) });
+    await post(unknown.server, '{"messages": [');
+    await post(unknown.server, { messages: [] }, null);
+    expect(unknown.deps.record).not.toHaveBeenCalled();
+  });
+
+  it('records each call with its answers, and a call refused whole with its reason', async () => {
+    const { server, deps } = buildServer();
+    await post(server, { messages: [{ id: 'big', evidence: 'x'.repeat(OBSERVATION_LIMIT_BYTES) }, { id: 'small' }] });
+    await post(server, { messages: Array.from({ length: 201 }, (_, index) => ({ id: String(index) })) });
+    await post(server, '{"messages": [');
+    await post(server, { messages: [{ id: 'x', evidence: 'x'.repeat(OBSERVATIONS_BODY_LIMIT_BYTES) }] });
+    expect(vi.mocked(deps.record).mock.calls.map(([, , call]) => call)).toEqual([
+      { answers: [{ id: 'big', answer: { outcome: 'refused', reason: 'invalid_message' } }, { id: 'm0', answer: { outcome: 'accepted' } }] },
+      { refusal: 'too_many_messages' },
+      { refusal: 'not_json' },
+      { refusal: 'body_too_large' },
+    ]);
+  });
+
+  it('records a throttled source once per spell, and still answers when recording fails', async () => {
+    const { server, deps } = buildServer({ limiter: createRateLimiter({ capacity: 1, windowMs: 60_000 }), record: vi.fn().mockRejectedValue(new Error('down')) });
+    expect((await post(server, { messages: [] })).statusCode).toBe(200);
+    await post(server, { messages: [] });
+    expect((await post(server, { messages: [] })).statusCode).toBe(429);
+    expect(vi.mocked(deps.record).mock.calls.map(([, , call]) => call)).toEqual([{ answers: [] }, { refusal: 'rate_limited' }]);
     expect(deps.logError).toHaveBeenCalled();
   });
 });
