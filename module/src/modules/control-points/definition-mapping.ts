@@ -1,5 +1,5 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
-import type { ExpectationFunction, FindingDefinitionKind } from '../supporting-assets/constants';
+import type { ExpectationFunction, FindingDefinitionKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingChange, MappingChangeCause, MappingOrigin } from './constants';
 
 /**
@@ -21,9 +21,12 @@ export interface MappingDefinition {
   assets: number,
 }
 
+/** A rule, by its id and current name, or a source type, whose connections assert as one. */
 export interface MappingOriginRef {
+  kind: MappingOrigin,
   ruleId: string | null,
   ruleName: string | null,
+  source: ObservationSource | null,
 }
 
 interface ValueRow {
@@ -40,6 +43,7 @@ interface ValueRow {
   origin: MappingOrigin,
   ruleId: string | null,
   ruleName: string | null,
+  source: ObservationSource | null,
   lastAssertedAt: Date,
 }
 
@@ -57,15 +61,17 @@ export interface MappingChangeRow {
   capabilityExternalId: string,
   techniqueExternalId: string | null,
   cause: MappingChangeCause,
+  origin: MappingOrigin | null,
   ruleId: string | null,
   ruleName: string | null,
+  source: ObservationSource | null,
   userName: string | null,
 }
 
 interface MappedValue {
   definitionId: string,
   capabilityId: string,
-  /** Several when more than one rule asserts the value. */
+  /** Several when more than one rule or source asserts the value. */
   origins: Array<MappingOriginRef>,
   lastAssertedAt: Date,
   removed: boolean,
@@ -100,6 +106,14 @@ export interface FindingMapping {
 
 const refKey = (ref: ValueRef): string => `${ref.definitionId}:${ref.capabilityId}:${ref.techniqueExternalId ?? ''}`;
 
+/** Among the origins that measure, a rule's reach wins over a source's, and the lowest wins among either. */
+const reachOf = (rows: ReadonlyArray<ValueRow>): number | null => {
+  const measuring = rows.filter((row) => row.measures && row.reach !== null);
+  const ruled = measuring.filter((row) => row.origin === 'rule');
+  const reaches = (ruled.length > 0 ? ruled : measuring).flatMap((row) => (row.reach === null ? [] : [row.reach]));
+  return reaches.length === 0 ? null : Math.min(...reaches);
+};
+
 const effectOf = (definition: MappingDefinition | undefined, measures: boolean): MappingEffect => {
   if (measures) {
     return 'measures';
@@ -128,7 +142,7 @@ export const findingMappingOf = (input: {
     const base = {
       definitionId: first.definitionId,
       capabilityId: first.capabilityId,
-      origins: rows.map(({ ruleId, ruleName }) => ({ ruleId, ruleName })),
+      origins: rows.map(({ origin, ruleId, ruleName, source }) => ({ kind: origin, ruleId, ruleName, source })),
       lastAssertedAt: new Date(Math.max(...rows.map((row) => row.lastAssertedAt.getTime()))),
     };
     const controlRemoved = removed.has(refKey({ ...first, techniqueExternalId: null }));
@@ -141,7 +155,7 @@ export const findingMappingOf = (input: {
         name: first.capabilityName,
         layerOf: first.layerOf,
         effect: effectOf(definitionById.get(first.definitionId), measures),
-        reach: measures ? Math.max(...rows.flatMap((row) => (row.reach === null ? [] : [row.reach]))) : null,
+        reach: measures ? reachOf(rows) : null,
       });
     } else {
       const ownRemoval = removed.has(refKey(first));

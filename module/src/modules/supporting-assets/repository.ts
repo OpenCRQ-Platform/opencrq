@@ -7,6 +7,7 @@ import type { DependencyCandidateRelation } from '../asset-dependencies/constant
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
+import type { ObservationEffectRow } from './observation-effects';
 import type { OwnerCandidate } from './owner-resolution';
 import type { DefinitionTests, FiledDefinition } from './finding-definition';
 import type { AssetSortKey, SupportingAssetExposure } from './schema';
@@ -32,6 +33,7 @@ import {
   ASSET_EVIDENCE_KEY,
   assetEvidence,
   assetEvidenceHistory,
+  assetEvidenceSourceEffects,
   assetEvidenceSources,
   assetEvidenceSourceSoftware,
   assetEvidenceVerdicts,
@@ -120,6 +122,8 @@ const lockTagRows = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, tag
 const REPROJECT_CHUNK_SIZE = 500;
 /** Six columns a row: well under the 65,535 bind parameters a statement takes. */
 const SOFTWARE_INSERT_CHUNK = 5000;
+/** Eight columns a row, under the 65,535 parameters of one statement. */
+const EFFECT_INSERT_CHUNK = 5000;
 const FINDING_DEFINITION_CHUNK_SIZE = 1000;
 
 /**
@@ -2038,6 +2042,80 @@ export const supportingAssetsRepository = defineRepository({
     for (let i = 0; i < missing.length; i += SOFTWARE_INSERT_CHUNK) {
       await db.insert(assetEvidenceSourceSoftware).values(missing.slice(i, i + SOFTWARE_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
     }
+  },
+  /**
+   * Replaces what each observation's last message says it touches, as a diff: a value it keeps is
+   * not rewritten, and one whose reach changed is updated in place rather than falling and coming back.
+   */
+  writeEvidenceSourceEffects: async (
+    { db, views },
+    tenantId: string,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationEffectRow> }>,
+  ) => {
+    if (reports.length === 0) {
+      return;
+    }
+    const sources = await db
+      .select({
+        id: views.assetEvidenceSources.id,
+        assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
+        connectorId: views.assetEvidenceSources.connectorId,
+        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+      })
+      .from(views.assetEvidenceSources)
+      .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...new Set(reports.map((report) => report.assetEvidenceId))]));
+    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null }) =>
+      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId]);
+    const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
+    const wanted = reports.flatMap((report) => {
+      const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
+      return assetEvidenceSourceId === undefined ? [] : report.effects.map((effect) => ({ tenantId, assetEvidenceSourceId, ...effect }));
+    });
+    const effects = views.assetEvidenceSourceEffects;
+    const held = await db
+      .select({
+        id: effects.id,
+        assetEvidenceSourceId: effects.assetEvidenceSourceId,
+        capabilityId: effects.capabilityId,
+        techniqueExternalId: effects.techniqueExternalId,
+        function: effects.function,
+        measures: effects.measures,
+        reach: effects.reach,
+      })
+      .from(effects)
+      .where(inUuids(effects.assetEvidenceSourceId, [...new Set(reports.flatMap((report) => sourceIdByKey.get(sourceKey(report)) ?? []))]));
+    const valueKey = (row: { assetEvidenceSourceId: string, capabilityId: string, techniqueExternalId: string | null, function: string | null }) =>
+      JSON.stringify([row.assetEvidenceSourceId, row.capabilityId, row.techniqueExternalId, row.function]);
+    const { stale, missing } = diffRows(held, wanted, valueKey, valueKey);
+    const wantedByKey = new Map(wanted.map((row) => [valueKey(row), row]));
+    const moved = held.flatMap((row) => {
+      const target = wantedByKey.get(valueKey(row));
+      return target !== undefined && (target.measures !== row.measures || target.reach !== row.reach) ? [{ id: row.id, measures: target.measures, reach: target.reach }] : [];
+    });
+    if (stale.length > 0) {
+      await db.delete(assetEvidenceSourceEffects).where(inUuids(assetEvidenceSourceEffects.id, stale.map((row) => row.id)));
+    }
+    for (const group of Map.groupBy(moved, (row) => `${row.measures}:${row.reach}`).values()) {
+      const [first] = group;
+      if (first !== undefined) {
+        await db.update(assetEvidenceSourceEffects).set({ measures: first.measures, reach: first.reach })
+          .where(inUuids(assetEvidenceSourceEffects.id, group.map((row) => row.id)));
+      }
+    }
+    for (let i = 0; i < missing.length; i += EFFECT_INSERT_CHUNK) {
+      await db.insert(assetEvidenceSourceEffects).values(missing.slice(i, i + EFFECT_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
+    }
+  },
+  /** The catalogue's controls and layers by their external id, as a message names them. */
+  findCapabilityIdsByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>): Promise<Map<string, string>> => {
+    if (externalIds.length === 0) {
+      return new Map();
+    }
+    const rows = await db
+      .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId })
+      .from(views.controlCapabilities)
+      .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
+    return new Map(rows.map((row) => [row.externalId, row.id]));
   },
   /**
    * Every source verdict on the given assets, each paired with the mark of the run that could

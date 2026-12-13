@@ -749,8 +749,8 @@ msgstr "{count} ({sharePercent}%)"
 msgid "{count} items"
 msgstr "{count} items"
 
-msgid "{count} rules"
-msgstr "{count} rules"
+msgid "{count} origins"
+msgstr "{count} origins"
 
 msgid "{count} techniques"
 msgstr "{count} techniques"
@@ -3186,6 +3186,9 @@ msgstr "Ask the third party to fix its failing endpoints"
 
 msgid "Ask your administrator for access."
 msgstr "Ask your administrator for access."
+
+msgid "Asserted by a source"
+msgstr "Asserted by a source"
 
 msgid "Assess"
 msgstr "Assess"
@@ -9395,6 +9398,9 @@ msgstr "No logs available"
 msgid "No longer reported by any connector."
 msgstr "No longer reported by any connector."
 
+msgid "No longer sent by the source"
+msgstr "No longer sent by the source"
+
 msgid "No loss driver estimate"
 msgstr "No loss driver estimate"
 
@@ -9413,8 +9419,8 @@ msgstr "No loss estimate has been recorded on the scenarios naming this outcome.
 msgid "No mapped asset"
 msgstr "No mapped asset"
 
-msgid "No mapping rule maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
-msgstr "No mapping rule maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
+msgid "No mapping rule or source maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
+msgstr "No mapping rule or source maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
 
 msgid "No mapping rules yet"
 msgstr "No mapping rules yet"
@@ -13520,6 +13526,9 @@ msgstr "Source code"
 
 msgid "Source finding"
 msgstr "Source finding"
+
+msgid "Source observation closed"
+msgstr "Source observation closed"
 
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."

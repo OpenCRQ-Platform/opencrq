@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, doublePrecision, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingChange, MappingChangeCause, MappingOrigin, MeasurementRuleType } from './constants';
-import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind } from '../supporting-assets/constants';
+import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import {
   EXPECTATION_FUNCTION_VALUES,
@@ -99,8 +99,9 @@ defineSecurityPolicies(measurementRuleTechniques, tenantIsolationPolicy);
 
 /**
  * What a definition touches, one row per control or layer, or technique opened through one, and per
- * origin asserting it. Written only by the `apply_mapping_rules` triggers, so every writer of a rule
- * or a definition keeps it current.
+ * origin asserting it: a rule, or a source type, whose connections assert as one. Written only by the
+ * `apply_mapping_rules` triggers, so every writer of a rule, a definition or an observation's effects
+ * keeps it current.
  */
 export const findingDefinitionMappings = pgTable('finding_definition_mappings', {
   id: uuid('id').primaryKey(),
@@ -113,10 +114,11 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   reach: doublePrecision('reach'),
   origin: text('origin').notNull().$type<MappingOrigin>(),
   ruleId: uuid('rule_id'),
+  source: text('source').$type<ObservationSource>(),
   lastAssertedAt: timestamp('last_asserted_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   unique('finding_definition_mappings_value_uq')
-    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.origin, table.ruleId)
+    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.origin, table.ruleId, table.source)
     .nullsNotDistinct(),
   index('finding_definition_mappings_tenant_definition_idx').on(table.tenantId, table.definitionId),
   index('finding_definition_mappings_rule_idx').on(table.ruleId).where(sql`${table.ruleId} IS NOT NULL`),
@@ -135,6 +137,7 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   check('finding_definition_mappings_origin_ck', sql`${table.origin} IN (${literals(MAPPING_ORIGIN_VALUES)})`),
   check('finding_definition_mappings_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
   check('finding_definition_mappings_rule_ck', sql`(${table.origin} = 'rule') = (${table.ruleId} IS NOT NULL)`),
+  check('finding_definition_mappings_source_ck', sql`(${table.origin} = 'source') = (${table.source} IS NOT NULL)`),
 ]);
 
 defineSecurityPolicies(findingDefinitionMappings, tenantIsolationPolicy);
@@ -177,6 +180,7 @@ export const findingDefinitionMappingChanges = pgTable('finding_definition_mappi
   origin: text('origin').$type<MappingOrigin>(),
   ruleId: uuid('rule_id'),
   ruleName: text('rule_name'),
+  source: text('source').$type<ObservationSource>(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
@@ -192,6 +196,7 @@ export const findingDefinitionMappingChanges = pgTable('finding_definition_mappi
   check('finding_definition_mapping_changes_change_ck', sql`${table.change} IN (${literals(MAPPING_CHANGE_VALUES)})`),
   check('finding_definition_mapping_changes_cause_ck', sql`${table.cause} IN (${literals(MAPPING_CHANGE_CAUSE_VALUES)})`),
   check('finding_definition_mapping_changes_origin_ck', sql`${table.origin} IN (${literals(MAPPING_ORIGIN_VALUES)})`),
+  check('finding_definition_mapping_changes_source_ck', sql`(${table.origin} = 'source') = (${table.source} IS NOT NULL)`),
 ]);
 
 defineSecurityPolicies(findingDefinitionMappingChanges, tenantIsolationPolicy);
