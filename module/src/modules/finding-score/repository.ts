@@ -510,6 +510,9 @@ const techniqueGroupKey = (group: { mitreTechniqueRef: string | null, expectatio
  * The definition a misconfiguration's check, kind and wording are filed under, by the function the
  * filing trigger runs, so a misconfiguration unique finding reads its definition's findings whatever
  * their source or spelling. Null for a check and kind no definition files.
+ *
+ * The function's columns are renamed: the secured view writes its own unqualified, and the function
+ * returns an `id` and a `kind` too.
  */
 const misconfigurationDefinitionId = (
   views: RepositoryContext['views'],
@@ -517,7 +520,6 @@ const misconfigurationDefinitionId = (
 ) => sql<string | null>`(
   select ${views.findingDefinitions.id}
   from ${views.findingDefinitions}, (
-    -- Renamed: a select over one table writes its columns unqualified, and the function returns an id and a kind too.
     select filing.kind as filed_kind, filing.identifier as filed_identifier
     from public.finding_definition_of(
       null::uuid, null::uuid, null::text, null::text, null::text, null::text, null::text, ${ref.check}::text, ${ref.kind}::text, ${ref.detail}::text
@@ -542,9 +544,17 @@ const misconfigurationDefinitionsOf = async ({ db, views }: Pick<RepositoryConte
     .where(and(isNotNull(stored.misconfigurationKind), where));
 };
 
-/** `finding_definition_of` raises on a `tls-pqc` kind that is no check, which a stored row never carries but a request may. */
-const filesADefinition = (ref: { check: MisconfigurationCheck, kind: MisconfigurationKind }) =>
-  ref.check !== TESTED_MISCONFIGURATION_CHECK || isTlsPqcCheckKind(ref.kind) || ref.kind === UNRECOGNISED_LINE_KIND;
+/** The blanks `finding_definition_identifier` trims, fewer than `String.prototype.trim` does. */
+const DEFINITION_BLANKS = /^[\t\n\v\f\r ]*$/;
+
+/**
+ * `finding_definition_of` raises on a `tls-pqc` kind that is no check and on a weakness with no
+ * wording, which a stored row never carries but a request may.
+ */
+const filesADefinition = (ref: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null }) =>
+  (ref.check === TESTED_MISCONFIGURATION_CHECK
+    ? isTlsPqcCheckKind(ref.kind) || ref.kind === UNRECOGNISED_LINE_KIND
+    : ref.detail !== null && !DEFINITION_BLANKS.test(ref.detail));
 
 /** A misconfiguration unique finding: its check, kind and wording, whatever the port, in one estate. */
 export interface UniqueMisconfigurationRef {
