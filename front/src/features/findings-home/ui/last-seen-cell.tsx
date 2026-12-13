@@ -1,13 +1,13 @@
-import type { StaleTest } from '@app/module/client';
 import { Icon, Text } from '@filigran/design-system';
 import { plural } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import type { FindingStaleTest } from '../findings-table-utils';
 import { TooltipHint } from '../../../components/shared/tooltip-hint';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDate } from '../../../utils';
 
-const staleTestHint = (lastTestedAt: string | Date, { afterDays, counts }: StaleTest): string => {
-  const date = formatDate(lastTestedAt);
+const staleTestHint = ({ since, afterDays, counts }: FindingStaleTest): string => {
+  const date = formatDate(since);
   return counts
     ? plural(afterDays, {
       one: `Last tested on ${date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.`,
@@ -20,14 +20,11 @@ const staleTestHint = (lastTestedAt: string | Date, { afterDays, counts }: Stale
 };
 
 /** Rendered inside a `TooltipHintProvider`. */
-export const LastSeenCell: FunctionComponent<{ lastEvaluatedAt: string | Date | null, staleTest?: StaleTest | null }> = ({ lastEvaluatedAt, staleTest }) => {
-  if (lastEvaluatedAt === null) {
-    return <EmptyValue />;
-  }
+export const LastSeenCell: FunctionComponent<{ lastEvaluatedAt: string | Date | null, staleTest?: FindingStaleTest | null }> = ({ lastEvaluatedAt, staleTest }) => {
   if (staleTest == null) {
-    return <span className="text-default-secondary">{formatDate(lastEvaluatedAt)}</span>;
+    return lastEvaluatedAt === null ? <EmptyValue /> : <span className="text-default-secondary">{formatDate(lastEvaluatedAt)}</span>;
   }
-  const hint = staleTestHint(lastEvaluatedAt, staleTest);
+  const hint = staleTestHint(staleTest);
   return (
     <TooltipHint hint={hint}>
       <Text as="span" variant="content-base" className="inline-flex min-w-0 items-center gap-1.5 text-feedback-warning-primary">

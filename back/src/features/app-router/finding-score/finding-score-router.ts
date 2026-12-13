@@ -416,12 +416,13 @@ const FindingBaselinesSchema = z.object({
 });
 
 const StaleTestSchema = z.object({
+  since: z.date(),
   days: z.number().int(),
   afterDays: z.number().int(),
   counts: z.boolean(),
 }) satisfies z.ZodType<StaleTest>;
 
-const withStaleTests = <T extends { type: FindingDefinitionKind, lastEvaluatedAt: Date | null }>(items: Array<T>, validity: TestResultValidity) => {
+const withStaleTests = <T extends { type: FindingDefinitionKind, listState: FindingListState, lastEvaluatedAt: Date | null, firstSeenAt: Date }>(items: Array<T>, validity: TestResultValidity) => {
   const now = new Date();
   return items.map((item) => ({ ...item, staleTest: staleTest(item, validity, now) }));
 };

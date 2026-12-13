@@ -139,7 +139,7 @@ describe('Control findings (HTTP/tRPC)', () => {
 
     await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 1 });
 
-    expect(await stale()).toEqual(Array.from({ length: 4 }, () => ({ days: 2, afterDays: 1, counts: false })));
+    expect(await stale()).toEqual(Array.from({ length: 4 }, () => expect.objectContaining({ days: 2, afterDays: 1, counts: false })));
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 0, passed: 0, failed: 0, inScope: 2 });
   });
 

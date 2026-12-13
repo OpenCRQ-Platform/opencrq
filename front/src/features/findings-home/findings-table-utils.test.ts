@@ -57,7 +57,7 @@ describe('toFindingTableRow', () => {
   });
 
   it('should keep the stale reading of an expectation the server computed', () => {
-    const staleTest = { days: 94, afterDays: 35, counts: true };
+    const staleTest = { since: new Date('2026-09-10T12:00:00Z'), days: 94, afterDays: 35, counts: true };
     expect(toFindingTableRow(source({ type: 'expectation', staleTest })).staleTest).toEqual(staleTest);
   });
 

@@ -1,6 +1,9 @@
 import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind, SeverityBand, StaleTest } from '@app/module/client';
 import { daysSince, getExpectationTypeLabel } from '../../utils';
 
+/** `StaleTest` as the wire carries it, its date serialised. */
+export type FindingStaleTest = Omit<StaleTest, 'since'> & { since: string | Date };
+
 export interface FindingMisconfiguration {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
@@ -38,7 +41,7 @@ export interface FindingTableRow {
   assetCategoryId: AssetCategory | null,
   sources: Array<string>,
   lastEvaluatedAt: string | Date | null,
-  staleTest: StaleTest | null,
+  staleTest: FindingStaleTest | null,
   ageDays: number | null,
 }
 
@@ -71,7 +74,7 @@ export interface FindingTableSource {
   assetCategoryId: AssetCategory | null,
   sources: Array<string>,
   lastEvaluatedAt: string | Date | null,
-  staleTest: StaleTest | null,
+  staleTest: FindingStaleTest | null,
   firstSeenAt: string | Date | null,
 }
 
