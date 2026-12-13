@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ExpectationType } from '@app/module';
 import type { OpenaevLegacyResumeState } from './legacy/openaev-legacy-types';
 
 export const openaevPageSchema = <T extends z.ZodType>(itemSchema: T) =>
@@ -279,69 +278,4 @@ export interface OpenaevSyncState extends Record<string, unknown>, Partial<Opena
    * run.
    */
   inventoryComplete: boolean,
-}
-
-export interface ExpectationEvidenceRow {
-  id: string,
-  supportingAssetId: string,
-  cveId: null,
-  mitreTechniqueId: string,
-  expectationType: ExpectationType,
-  isExposed: boolean,
-  securityPlatformType: string,
-  evaluatedAt: Date,
-  sourceScenarioId: string,
-  sourceScenarioName: string | null,
-  sourceSimulationId: string | null,
-  sourceInjectId: string | null,
-  sourceInjectorContractId: string | null,
-  connectorId: string,
-  sourceFindingId: string,
-  scope: string,
-  reason: string | null,
-}
-
-/** An OpenAEV weakness read from the vulnerability stream: a misconfiguration named in the injector's own words, never scored. */
-export interface WeaknessEvidenceRow {
-  id: string,
-  supportingAssetId: string,
-  cveId: null,
-  mitreTechniqueId: null,
-  expectationType: null,
-  misconfigurationCheck: 'openaev-weakness',
-  misconfigurationKind: 'openaev_weakness',
-  misconfigurationPort: null,
-  misconfigurationDetail: string,
-  isExposed: true,
-  securityPlatformType: null,
-  evaluatedAt: Date,
-  sourceScenarioId: null,
-  sourceScenarioName: null,
-  sourceSimulationId: string | null,
-  sourceInjectId: null,
-  connectorId: string,
-  sourceFindingId: string,
-  externalReference: string | null,
-  scope: string,
-  reason: string,
-}
-
-export interface CveEvidenceRow {
-  id: string,
-  supportingAssetId: string,
-  cveId: string,
-  mitreTechniqueId: null,
-  expectationType: null,
-  isExposed: boolean,
-  securityPlatformType: null,
-  evaluatedAt: Date,
-  sourceScenarioId: null,
-  sourceScenarioName: null,
-  sourceSimulationId: string | null,
-  sourceInjectId: string | null,
-  connectorId: string,
-  sourceFindingId: string,
-  externalReference: string | null,
-  scope: string,
-  reason: string | null,
 }

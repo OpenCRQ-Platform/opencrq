@@ -75,7 +75,7 @@ describe('xtmOneWithdrawalMessages', () => {
       [xtmOneFindingId(weakness), { supportingAssetId: ASSET_ID, cveCode: null, misconfigurationDetail: 'codeql: js/sql-injection' }],
     ]);
 
-    const messages = xtmOneWithdrawalMessages([cve, weakness, { source: 'snyk', externalId: 'never' }], held);
+    const messages = xtmOneWithdrawalMessages({ findings: [cve, weakness, { source: 'snyk', externalId: 'never' }], heldById: held });
 
     expect(messages).toEqual([
       { version: '1.0', id: 'xtm_one:tenable:f-1', status: 'withdrawn', asset: { assetId: ASSET_ID }, kind: 'vulnerability', subject: { code: 'CVE-2024-38063' }, subSource: 'tenable' },

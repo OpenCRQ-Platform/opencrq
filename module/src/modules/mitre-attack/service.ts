@@ -14,4 +14,7 @@ export const mitreAttackService = defineService(
   getMatrix: async ({ repo }) => await repo.findMatrixData(),
   getTechniqueIdsByExternalIds: async ({ repo }, externalIds: Array<string>) =>
     repo.findTechniqueIdsByExternalIds(externalIds),
+  /** The techniques OpenCRQ holds of these external ids, with their names. */
+  getTechniqueNamesByExternalIds: async ({ repo }, externalIds: Array<string>) =>
+    repo.findTechniqueNamesByExternalIds(externalIds),
 });

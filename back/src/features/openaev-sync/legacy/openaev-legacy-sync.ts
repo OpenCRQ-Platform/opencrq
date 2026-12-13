@@ -1,6 +1,6 @@
-import type { JobContext, ObservationAnswer } from '@app/module';
+import type { JobContext, ObservationAnswer, ObservationMessage } from '@app/module';
 import { tallyUnapplied } from '@app/module';
-import type { ExpectationEvidenceRow, OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
+import type { OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
 import type { CveFindingsTransaction } from '../cve-findings-transaction';
@@ -10,7 +10,7 @@ import { OpenaevNotFoundError } from '../openaev-api-client';
 import { DESCRIPTION_FETCH_BUDGET, descriptionBudgetShare } from '../openaev-description-phase';
 import { mapExpectationType } from '../openaev-mapping-utils';
 import { paginateUntilWatermark, streamUntilWatermark } from './openaev-legacy-client';
-import { buildCveEvidenceRows, buildExpectationEvidenceRows, chunkCveRowsByAsset, collectCveRawRows } from './openaev-legacy-mapping';
+import { buildCveMessages, buildExpectationMessages, chunkCveRowsByAsset, collectCveRawRows } from './openaev-legacy-mapping';
 
 const { logTrace, logWarn, logFromError } = createLogger({ feature: 'openaev-sync' });
 
@@ -36,12 +36,12 @@ export interface LegacySyncServices {
   },
   supportingAssets: {
     getInventoryAssetIdMap: (connectorId: string) => Promise<Map<string, string>>,
-    applyObservations: (connectorId: string, rows: Array<ExpectationEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
+    applyObservations: (connectorId: string, messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
     findCveScopePairsSince: (connectorId: string, since: Date) => Promise<Array<{ supportingAssetId: string, scope: string }>>,
     applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
   },
   mitreAttack: {
-    getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
+    getTechniqueNamesByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
   },
 }
 
@@ -159,29 +159,28 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     }
 
     const allExternalIds = [...new Set([...exerciseInjectPatterns.values()].flat())];
-    const techniqueIdMap: Map<string, string> = allExternalIds.length > 0
-      ? await svc.mitreAttack.getTechniqueIdsByExternalIds(allExternalIds)
+    const techniqueNames: Map<string, string> = allExternalIds.length > 0
+      ? await svc.mitreAttack.getTechniqueNamesByExternalIds(allExternalIds)
       : new Map();
-    logTrace('Techniques resolved', { exerciseId, requested: allExternalIds.length, resolved: techniqueIdMap.size });
+    logTrace('Techniques resolved', { exerciseId, requested: allExternalIds.length, resolved: techniqueNames.size });
 
     const expectationAssetIds = [...new Set(relevant.map((e) => e.inject_expectation_asset!))];
     const assetIdMap = resolveAgainstInventory(tenantAssetMap, expectationAssetIds);
     logTrace('Expectation assets resolved', { exerciseId, resolved: assetIdMap.size, total: expectationAssetIds.length });
 
     const skippedTechniques = new Set<string>();
-    const evidenceRows = buildExpectationEvidenceRows({
+    const evidenceRows = buildExpectationMessages({
       relevant,
       assetIdMap,
       exerciseInjectPatterns,
       injectTitleMap,
       injectorContractIdMap,
-      techniqueIdMap,
+      techniqueNames,
       scenarioId,
       scenarioName,
       exerciseId,
       exerciseUpdatedAt,
       exerciseName,
-      connectorId,
       onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
     });
     const unapplied = new Map<string, number>();
@@ -236,8 +235,8 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       const uniqueCveIds = [...new Set(chunk.map((r) => r.cveIdentifier))];
       const cveEvidenceRows = await inCveFindingsTransaction(async (tx) => {
         await tx.cve.upsertCves(uniqueCveIds.map((cveId) => ({ cveId })));
-        const cveIdMap = await tx.cve.getCveIdMap(uniqueCveIds);
-        const rows = buildCveEvidenceRows({ rawCveRows: chunk, cveIdMap, cveAssetIdMap, connectorId });
+        const heldCves = new Set((await tx.cve.getCveIdMap(uniqueCveIds)).keys());
+        const rows = buildCveMessages({ rawCveRows: chunk, heldCves, cveAssetIdMap });
         if (rows.length > 0) {
           tallyUnapplied(unapplied, await tx.supportingAssets.applyObservations(connectorId, rows));
         }

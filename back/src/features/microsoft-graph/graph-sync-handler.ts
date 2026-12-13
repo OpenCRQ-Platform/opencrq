@@ -1,7 +1,6 @@
 import type { ConnectorAssetInput, EventOrigin, JobHandler } from '@app/module';
 import { allServiceDefinitions, createServices, NonRetryableError, tallyUnapplied } from '@app/module';
 import { fromError, newError } from '@app/utils';
-import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
 import type { TokenResult } from './graph-auth';
 import type { DeviceId, GraphSyncPayload, GraphSyncState } from './graph-types';
@@ -29,7 +28,7 @@ import {
 import { countTokenFlagMatches } from './identity-criticality-rules';
 import { describePrimaryUserPass, readEntraDevices, readIntuneDevices, resolvePrimaryUsers, retiredPrimaryUsers } from './graph-primary-users';
 import { deviceCriticality, parseDeviceRoles, unratedDeviceRoles } from './device-criticality-rules';
-import { defenderObservationId, groupFindingSoftware, mapDefenderOs, mapDeviceCategory, mapDeviceSubcategory, mapExposure } from './graph-mapping-utils';
+import { defenderVulnerabilityMessages, groupFindingSoftware, mapDefenderOs, mapDeviceCategory, mapDeviceSubcategory, mapExposure } from './graph-mapping-utils';
 import {
   chunkRowsByDevice,
   growPageSize,
@@ -365,36 +364,13 @@ const materializeChunk = async (
     });
     const assetIdMap = await txServices.supportingAssets.bulkUpsertAssets(assetRows);
 
-    // Resolve CVE UUIDs for evidence FK
+    // The CVEs OpenCRQ now holds, the only ones a message may name.
     const cveIdMap = await txServices.cve.getCveIdMap([...cveMap.keys()]);
-
-    // Per device, not per CVE: Defender's last contact with the machine, not this finding's own
-    // observation time.
-    const lastSeenByDeviceId = new Map(deviceRows.map((row) => [row.DeviceId, new Date(row.LastSeen)]));
-    const mergedToByDeviceId = new Map(deviceRows.map((row) => [row.DeviceId, row.MergedToDeviceId ?? null]));
 
     // One observation per DeviceId×CveId pair: two merged devices reporting the same CVE send
     // one id, and the later of the two stands.
-    const evidenceRows = findingRows
-      .filter((row) => cveIdMap.has(row.CveId) && assetIdMap.has(row.DeviceId))
-      .map((row) => ({
-        id: uuidv7(),
-        supportingAssetId: assetIdMap.get(row.DeviceId)!,
-        cveId: cveIdMap.get(row.CveId)!,
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        connectorId,
-        sourceFindingId: defenderObservationId(row.DeviceId, mergedToByDeviceId.get(row.DeviceId) ?? null, row.CveId),
-        // Defender's own device id, the only one its pages answer to; of two merged devices the
-        // row kept by the upsert's dedupe decides, and either one resolves.
-        externalReference: row.DeviceId,
-        reportedSeverity: row.VulnerabilitySeverityLevel ?? null,
-        software: row.software,
-        reason: 'Reported by Microsoft Defender',
-        evaluatedAt: lastSeenByDeviceId.get(row.DeviceId)!,
-      }));
-    tallyUnapplied(unapplied, await txServices.supportingAssets.applyObservations(connectorId, evidenceRows));
+    const messages = defenderVulnerabilityMessages({ findings: findingRows, devices: deviceRows, assetIdMap, heldCves: new Set(cveIdMap.keys()) });
+    tallyUnapplied(unapplied, await txServices.supportingAssets.applyObservations(connectorId, messages));
 
     // The page carries each device's vulnerabilities whole, so a CVE Defender fixed is the one missing.
     // A device carrying a row validation rejected is left out: its missing CVEs are a drop, not a fix.

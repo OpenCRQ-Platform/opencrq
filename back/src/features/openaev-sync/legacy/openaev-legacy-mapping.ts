@@ -1,7 +1,6 @@
-import { uuidv7 } from 'uuidv7';
-import type { CveEvidenceRow, ExpectationEvidenceRow } from '../openaev-types';
+import type { ObservationMessage } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
-import { expectationObservationId, mapExpectationType } from '../openaev-mapping-utils';
+import { expectationObservationId, mapExpectationType, openaevCveMessage, techniqueTestMessage } from '../openaev-mapping-utils';
 
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 const CVE_IDENTIFIER_SEARCH_PATTERN = /\bCVE-\d{4}-\d{4,}\b/i;
@@ -150,45 +149,43 @@ export const collectCveRawRows = (cveFindings: Array<RelatedFindingOutput>): Arr
 };
 
 /**
- * Builds one evidence row per (expectation × resolved MITRE technique × security platform type).
+ * Builds one message per (expectation × technique OpenCRQ holds × security platform type).
  * Expectations with an unresolved asset, an inject with no cached attack patterns, or an
- * unrecognised expectation type are skipped. Techniques not found locally are reported via
- * `onSkippedTechnique` and skipped (evidence can't reference a technique we don't know about).
- * Each family's `isExposed` compares that family's best score against the expected score. The
- * global expectation status only gates finality (PENDING skips the expectation) and backs the
- * fallback when the expected score is null or the family has no scored results.
+ * unrecognised expectation type are skipped. Techniques OpenCRQ does not hold (`techniqueNames`) are
+ * reported via `onSkippedTechnique` and skipped. Each family's verdict compares that family's best
+ * score against the expected score. The global expectation status only gates finality (PENDING skips
+ * the expectation) and backs the fallback when the expected score is null or the family has no
+ * scored results.
  */
-export const buildExpectationEvidenceRows = (params: {
+export const buildExpectationMessages = (params: {
   relevant: Array<InjectExpectationOutput>,
   assetIdMap: Map<string, string>,
   exerciseInjectPatterns: Map<string, Array<string>>,
   injectTitleMap: Map<string, string | null>,
   injectorContractIdMap?: ReadonlyMap<string, string>,
-  techniqueIdMap: Map<string, string>,
+  techniqueNames: ReadonlyMap<string, string>,
   scenarioId: string,
   scenarioName: string | null,
   exerciseId: string,
   exerciseUpdatedAt: string | null,
   exerciseName: string | null,
-  connectorId: string,
   onSkippedTechnique?: (externalId: string) => void,
-}): Array<ExpectationEvidenceRow> => {
+}): Array<ObservationMessage> => {
   const {
     relevant,
     assetIdMap,
     exerciseInjectPatterns,
     injectTitleMap,
     injectorContractIdMap,
-    techniqueIdMap,
+    techniqueNames,
     scenarioId,
     scenarioName,
     exerciseId,
     exerciseUpdatedAt,
     exerciseName,
-    connectorId,
     onSkippedTechnique,
   } = params;
-  const rows: Array<ExpectationEvidenceRow> = [];
+  const messages: Array<ObservationMessage> = [];
   const simulationLabel = exerciseName ?? exerciseId;
 
   for (const exp of relevant) {
@@ -222,8 +219,8 @@ export const buildExpectationEvidenceRows = (params: {
     const injectTitle = injectTitleMap.get(exp.inject_expectation_inject!) ?? null;
 
     for (const externalId of externalIds) {
-      const mitreTechniqueId = techniqueIdMap.get(externalId);
-      if (!mitreTechniqueId) {
+      const techniqueName = techniqueNames.get(externalId);
+      if (techniqueName === undefined) {
         onSkippedTechnique?.(externalId);
         continue;
       }
@@ -232,90 +229,67 @@ export const buildExpectationEvidenceRows = (params: {
         const verb = expectationType === 'prevention'
           ? (isExposed ? 'Not prevented' : 'Prevented')
           : (isExposed ? 'Not detected' : 'Detected');
-        const reason = `${verb} by ${securityPlatformType} in simulation ${simulationLabel}${injectTitle ? ` (inject: ${injectTitle})` : ''}`;
-        rows.push({
-          id: uuidv7(),
-          supportingAssetId,
-          cveId: null,
-          mitreTechniqueId,
-          expectationType,
-          isExposed,
-          securityPlatformType,
-          evaluatedAt: exerciseUpdatedAt ? new Date(exerciseUpdatedAt) : new Date(),
-          sourceScenarioId: scenarioId,
-          sourceScenarioName: scenarioName,
-          sourceSimulationId: exerciseId,
-          sourceInjectId: exp.inject_expectation_inject!,
-          sourceInjectorContractId: injectorContractIdMap?.get(exp.inject_expectation_inject!) ?? null,
-          connectorId,
-          sourceFindingId: expectationObservationId({
+        messages.push(techniqueTestMessage({
+          id: expectationObservationId({
             openaevAssetId: exp.inject_expectation_asset!,
             techniqueExternalId: externalId,
             expectationType,
             securityPlatformType,
             scenarioId,
           }),
-          scope: scenarioId,
-          reason,
-        });
+          assetId: supportingAssetId,
+          observedAt: exerciseUpdatedAt ? new Date(exerciseUpdatedAt) : new Date(),
+          technique: { externalId, name: techniqueName },
+          expectationType,
+          securityPlatformType,
+          isExposed,
+          scenarioId,
+          scenarioName,
+          simulationId: exerciseId,
+          injectId: exp.inject_expectation_inject!,
+          injectorContractId: injectorContractIdMap?.get(exp.inject_expectation_inject!) ?? null,
+          reason: `${verb} by ${securityPlatformType} in simulation ${simulationLabel}${injectTitle ? ` (inject: ${injectTitle})` : ''}`,
+        }));
       }
     }
   }
 
-  return rows;
+  return messages;
 };
 
 /**
- * Builds one evidence row per raw CVE row whose CVE and asset were both successfully resolved to a
- * UUID. The source is keyed and scoped by the id OpenAEV gives the asset, as on the snapshot path.
+ * Builds one message per raw CVE row whose CVE OpenCRQ holds (`heldCves`) on a resolved asset, keyed
+ * and scoped by the id OpenAEV gives the asset, as on the snapshot path.
  */
-export const buildCveEvidenceRows = (params: {
+export const buildCveMessages = (params: {
   rawCveRows: Array<OpenaevCveRawRow>,
-  cveIdMap: Map<string, string>,
+  heldCves: ReadonlySet<string>,
   cveAssetIdMap: Map<string, string>,
-  connectorId: string,
-}): Array<CveEvidenceRow> => {
-  const { rawCveRows, cveIdMap, cveAssetIdMap, connectorId } = params;
-  const rows: Array<CveEvidenceRow> = [];
+}): Array<ObservationMessage> => {
+  const { rawCveRows, heldCves, cveAssetIdMap } = params;
+  const messages: Array<ObservationMessage> = [];
 
   for (const row of rawCveRows) {
-    const cveUuid = cveIdMap.get(row.cveIdentifier);
-    if (!cveUuid) {
+    if (!heldCves.has(row.cveIdentifier)) {
       continue;
     }
     const supportingAssetId = cveAssetIdMap.get(row.supportingAssetId);
     if (!supportingAssetId) {
       continue;
     }
-    // An atomic test (no exercise) leaves `simulationId` null, so the reason drops "in
-    // simulation" rather than naming a simulation that doesn't exist.
-    const reason = row.simulationId
-      ? `Reported by OpenAEV in simulation ${row.simulationName ?? row.simulationId}`
-      : 'Reported by OpenAEV';
-    rows.push({
-      id: uuidv7(),
-      supportingAssetId,
-      cveId: cveUuid,
-      mitreTechniqueId: null,
-      expectationType: null,
-      isExposed: true,
-      securityPlatformType: null,
-      evaluatedAt: row.findingUpdatedAt ? new Date(row.findingUpdatedAt) : new Date(),
-      // A CVE is a property of the machine, so the scenario stays out of the canonical identity
-      // and OpenAEV lands on the same row as any other scanner reporting it.
-      sourceScenarioId: null,
-      sourceScenarioName: null,
-      sourceSimulationId: row.simulationId,
-      sourceInjectId: row.injectId,
-      connectorId,
-      // Stable across replays, unlike OpenAEV's own finding id, which is new every run.
-      sourceFindingId: `${row.supportingAssetId}:${row.cveIdentifier}`,
-      // That volatile id, kept out of the key but refreshed here, is what the deep link needs.
-      externalReference: row.findingId,
-      scope: row.supportingAssetId,
-      reason,
-    });
+    messages.push(openaevCveMessage({
+      openaevAssetId: row.supportingAssetId,
+      assetId: supportingAssetId,
+      cve: row.cveIdentifier,
+      observedAt: row.findingUpdatedAt ? new Date(row.findingUpdatedAt) : new Date(),
+      simulationId: row.simulationId,
+      injectId: row.injectId,
+      findingId: row.findingId,
+      // An atomic test (no exercise) leaves `simulationId` null, so the evidence drops "in simulation"
+      // rather than naming a simulation that doesn't exist.
+      reason: row.simulationId ? `Reported by OpenAEV in simulation ${row.simulationName ?? row.simulationId}` : 'Reported by OpenAEV',
+    }));
   }
 
-  return rows;
+  return messages;
 };

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MisconfigurationEvidenceRow, OpenaevInjectDetail, OpenaevInjectFinding } from './openaev-tls-pqc';
+import type { ObservationMessage } from '@app/module';
+import type { OpenaevInjectDetail, OpenaevInjectFinding } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { TlsPqcPhaseServices } from './openaev-tls-pqc-phase';
 import { OpenaevNotFoundError } from './openaev-api-client';
@@ -100,7 +101,8 @@ const resetMocks = () => {
   mocks.applyObservations.mockResolvedValue([]);
 };
 
-const writtenRows = (): Array<MisconfigurationEvidenceRow> => mocks.applyObservations.mock.calls.flatMap(([, rows]: Array<Array<MisconfigurationEvidenceRow>>) => rows);
+const writtenRows = (): Array<ObservationMessage> => mocks.applyObservations.mock.calls.flatMap(([, messages]: Array<Array<ObservationMessage>>) => messages);
+const injectOf = (inject: string) => expect.objectContaining({ provenance: expect.objectContaining({ inject }) });
 
 describe('syncTlsPqcChecks', () => {
   beforeEach(() => {
@@ -115,7 +117,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(writtenRows()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', misconfigurationKind: 'no_tls13', misconfigurationPort: 443, sourceInjectId: 'inject-1' })]);
+    expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-a' }, id: 'asset-a:tls-pqc:no_tls13:443', location: { port: 443 }, provenance: expect.objectContaining({ inject: 'inject-1' }) })]);
   });
 
   it('skips a finding on an asset OpenCRQ does not know, and one on a target with no asset', async () => {
@@ -168,7 +170,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(writtenRows()).toEqual([expect.objectContaining({ sourceInjectId: 'inject-old', misconfigurationKind: 'no_tls13' })]);
+    expect(writtenRows()).toEqual([expect.objectContaining({ id: expect.stringContaining(':tls-pqc:no_tls13:'), provenance: expect.objectContaining({ inject: 'inject-old' }) })]);
     expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
@@ -187,8 +189,8 @@ describe('syncTlsPqcChecks', () => {
     await sync();
 
     expect(mocks.applyObservations).toHaveBeenCalledTimes(2);
-    expect(mocks.applyObservations).toHaveBeenNthCalledWith(1, 'connector-1', [expect.objectContaining({ sourceInjectId: 'inject-old' })]);
-    expect(mocks.applyObservations).toHaveBeenNthCalledWith(2, 'connector-1', [expect.objectContaining({ sourceInjectId: 'inject-new' })]);
+    expect(mocks.applyObservations).toHaveBeenNthCalledWith(1, 'connector-1', [injectOf('inject-old')]);
+    expect(mocks.applyObservations).toHaveBeenNthCalledWith(2, 'connector-1', [injectOf('inject-new')]);
   });
 
   it('reaches an asset through the group the check targeted', async () => {
@@ -287,7 +289,7 @@ describe('the checks of syncTlsPqcChecks', () => {
     asset_id: assetId, port, reachable: true, hybrid_pqc: true, negotiated_group: 'X25519MLKEM768', accepted_versions: ['TLSv1.3'], ...overrides,
   });
   const states = (): Array<string> => writtenRows()
-    .map((row) => `${row.sourceInjectId} ${row.supportingAssetId} ${row.misconfigurationKind}:${row.misconfigurationPort ?? ''} ${row.isExposed ? 'failed' : 'passed'}`);
+    .map((row) => `${row.provenance?.inject} ${'assetId' in row.asset ? row.asset.assetId : ''} ${row.id.split(':')[2]}:${row.location?.port ?? ''} ${row.result === 'pass' ? 'passed' : 'failed'}`);
 
   it('writes every check of every port the report proves tested, failed where the run reported its defect, with its run', async () => {
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'], { inject_exercise: 'simulation-1' })], {
@@ -305,7 +307,7 @@ describe('the checks of syncTlsPqcChecks', () => {
       'inject-1 sa-a key_below_transition_floor:443 passed',
       'inject-1 sa-a weak_certificate:443 passed',
     ]);
-    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ sourceSimulationId: 'simulation-1', sourceInjectId: 'inject-1' })]));
+    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ provenance: expect.objectContaining({ run: 'simulation-1', inject: 'inject-1' }) })]));
     expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));

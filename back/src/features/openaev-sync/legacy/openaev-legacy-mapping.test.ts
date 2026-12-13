@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ObservationMessage } from '@app/module';
+import { parseObservationMessage } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
 import {
   aggregateByPlatformType,
-  buildCveEvidenceRows,
-  buildExpectationEvidenceRows,
+  buildCveMessages,
+  buildExpectationMessages,
   chunkCveRowsByAsset,
   collectCveRawRows,
   cveIdentifierOf,
 } from './openaev-legacy-mapping';
+
+// The fixtures name assets by short labels, where a message names an OpenCRQ asset by its UUID.
+const parsed = (message: ObservationMessage) => parseObservationMessage({ ...message, asset: { assetId: '0193f2a0-0000-7000-8000-000000000001' } });
 
 const r = (sourcePlatform: string | null, score: number | null): InjectExpectationResult =>
   ({ sourceId: 'x', sourcePlatform, score });
@@ -247,7 +252,7 @@ describe('collectCveRawRows', () => {
   });
 });
 
-describe('buildExpectationEvidenceRows', () => {
+describe('buildExpectationMessages', () => {
   const expectation = (overrides: Partial<InjectExpectationOutput> = {}): InjectExpectationOutput => ({
     inject_expectation_id: 'exp-1',
     inject_expectation_type: 'DETECTION',
@@ -263,72 +268,72 @@ describe('buildExpectationEvidenceRows', () => {
     assetIdMap: new Map([['asset-1', 'sa-1']]),
     exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']]]),
     injectTitleMap: new Map<string, string | null>(),
-    techniqueIdMap: new Map([['T1110.001', 'tech-uuid-1']]),
+    techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
     scenarioId: 'scenario-1',
     scenarioName: 'Credential Harvesting',
     exerciseId: 'ex-1',
     exerciseUpdatedAt: null as string | null,
     exerciseName: null as string | null,
-    connectorId: 'connector-1',
   };
+  const family = (rows: ReadonlyArray<ObservationMessage>, name: string) => rows.find((row) => row.tests?.defenceFamily === name);
 
   it('carries the injector contract of each expectation\'s inject, and none for an inject that names none', () => {
-    const rows = buildExpectationEvidenceRows({
+    const rows = buildExpectationMessages({
       ...baseParams,
       exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']], ['inject-2', ['T1110.001']]]),
       injectorContractIdMap: new Map([['inject-1', 'contract-a']]),
       relevant: [expectation(), expectation({ inject_expectation_id: 'exp-2', inject_expectation_inject: 'inject-2' })],
     });
 
-    expect(rows.map((row) => `${row.sourceInjectId}:${row.sourceInjectorContractId}`)).toEqual(['inject-1:contract-a', 'inject-2:null']);
+    expect(rows.map((row) => `${row.provenance?.inject}:${row.provenance?.injectorContract}`)).toEqual(['inject-1:contract-a', 'inject-2:null']);
   });
 
-  it('skips expectations whose asset has no resolved supportingAssetId', () => {
-    const rows = buildExpectationEvidenceRows({ ...baseParams, relevant: [expectation({ inject_expectation_asset: 'unknown-asset' })] });
+  it('skips expectations whose asset has no resolved supporting asset', () => {
+    const rows = buildExpectationMessages({ ...baseParams, relevant: [expectation({ inject_expectation_asset: 'unknown-asset' })] });
     expect(rows).toHaveLength(0);
   });
 
   it('skips expectations whose inject has no cached attack patterns', () => {
-    const rows = buildExpectationEvidenceRows({ ...baseParams, exerciseInjectPatterns: new Map(), relevant: [expectation()] });
+    const rows = buildExpectationMessages({ ...baseParams, exerciseInjectPatterns: new Map(), relevant: [expectation()] });
     expect(rows).toHaveLength(0);
   });
 
   it('skips expectations with an unrecognised expectation type', () => {
-    const rows = buildExpectationEvidenceRows({ ...baseParams, relevant: [expectation({ inject_expectation_type: 'MANUAL' })] });
+    const rows = buildExpectationMessages({ ...baseParams, relevant: [expectation({ inject_expectation_type: 'MANUAL' })] });
     expect(rows).toHaveLength(0);
   });
 
   it('reports and skips techniques not found locally', () => {
     const onSkippedTechnique = vi.fn();
-    const rows = buildExpectationEvidenceRows({ ...baseParams, techniqueIdMap: new Map(), relevant: [expectation()], onSkippedTechnique });
+    const rows = buildExpectationMessages({ ...baseParams, techniqueNames: new Map(), relevant: [expectation()], onSkippedTechnique });
     expect(rows).toHaveLength(0);
     expect(onSkippedTechnique).toHaveBeenCalledWith('T1110.001');
   });
 
-  it('builds one row per (technique × security platform type)', () => {
-    const rows = buildExpectationEvidenceRows({
+  it('sends one message per (technique × security platform type)', () => {
+    const rows = buildExpectationMessages({
       ...baseParams,
       exerciseInjectPatterns: new Map([['inject-1', ['T1110.001', 'T1078']]]),
-      techniqueIdMap: new Map([['T1110.001', 'tech-uuid-1'], ['T1078', 'tech-uuid-2']]),
+      techniqueNames: new Map([['T1110.001', 'Password Guessing'], ['T1078', 'Valid Accounts']]),
       relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'SIEM', score: 0 }, { sourceId: 'y', sourcePlatform: 'EDR', score: 100 }] })],
     });
     expect(rows).toHaveLength(4); // 2 techniques × 2 platform types
-    expect(rows.every((row) => row.cveId === null && row.supportingAssetId === 'sa-1')).toBe(true);
-    expect(rows.find((row) => row.mitreTechniqueId === 'tech-uuid-1' && row.securityPlatformType === 'SIEM')).toMatchObject({ isExposed: true, expectationType: 'detection' });
-    expect(rows.find((row) => row.mitreTechniqueId === 'tech-uuid-1' && row.securityPlatformType === 'EDR')).toMatchObject({ isExposed: false });
+    expect(rows.every((row) => row.kind === 'expectation' && 'assetId' in row.asset && row.asset.assetId === 'sa-1')).toBe(true);
+    expect(rows.find((row) => row.tests?.techniques?.[0] === 'T1110.001' && row.tests.defenceFamily === 'SIEM')).toMatchObject({ result: 'fail', tests: { function: 'detect' } });
+    expect(rows.find((row) => row.tests?.techniques?.[0] === 'T1110.001' && row.tests.defenceFamily === 'EDR')).toMatchObject({ result: 'pass' });
   });
 
-  it('derives exposure from the family score even when the global status disagrees', () => {
-    const rows = buildExpectationEvidenceRows({
+  it('derives the result from the family score even when the global status disagrees', () => {
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({ inject_expectation_status: 'SUCCESS', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'SIEM', score: 0 }] })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].isExposed).toBe(true);
+    expect(rows[0].result).toBe('fail');
   });
 
-  it('gives each family its own verdict and reason when results diverge', () => {
-    const rows = buildExpectationEvidenceRows({
+  it('gives each family its own verdict and evidence when results diverge', () => {
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({
         inject_expectation_status: 'SUCCESS',
@@ -339,16 +344,16 @@ describe('buildExpectationEvidenceRows', () => {
       })],
     });
     expect(rows).toHaveLength(2);
-    const edr = rows.find((row) => row.securityPlatformType === 'EDR');
-    const siem = rows.find((row) => row.securityPlatformType === 'SIEM');
-    expect(edr).toMatchObject({ isExposed: false });
-    expect(edr?.reason).toMatch(/^Detected by EDR/);
-    expect(siem).toMatchObject({ isExposed: true });
-    expect(siem?.reason).toMatch(/^Not detected by SIEM/);
+    const edr = family(rows, 'EDR');
+    const siem = family(rows, 'SIEM');
+    expect(edr).toMatchObject({ result: 'pass' });
+    expect(edr?.evidence).toMatch(/^Detected by EDR/);
+    expect(siem).toMatchObject({ result: 'fail' });
+    expect(siem?.evidence).toMatch(/^Not detected by SIEM/);
   });
 
   it.each([null, undefined])('falls back to the status verdict when the expected score is %s', (expectedScore) => {
-    const rows = buildExpectationEvidenceRows({
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({
         inject_expectation_status: 'FAILED',
@@ -357,20 +362,20 @@ describe('buildExpectationEvidenceRows', () => {
       })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].isExposed).toBe(true);
+    expect(rows[0].result).toBe('fail');
   });
 
   it('keeps the status verdict for the unknown family (no scored results)', () => {
-    const rows = buildExpectationEvidenceRows({
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({ inject_expectation_status: 'SUCCESS', inject_expectation_results: [] })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ securityPlatformType: 'unknown', isExposed: false });
+    expect(rows[0]).toMatchObject({ tests: { defenceFamily: 'unknown' }, result: 'pass' });
   });
 
   it('matches a padded sourcePlatform to its aggregate instead of the status fallback', () => {
-    const rows = buildExpectationEvidenceRows({
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({
         inject_expectation_status: 'FAILED',
@@ -378,49 +383,48 @@ describe('buildExpectationEvidenceRows', () => {
       })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ securityPlatformType: 'SIEM', isExposed: false });
+    expect(rows[0]).toMatchObject({ tests: { defenceFamily: 'SIEM' }, result: 'pass' });
   });
 
   it('skips pending expectations (not measured yet)', () => {
-    const rows = buildExpectationEvidenceRows({
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({ inject_expectation_status: 'PENDING' })],
     });
     expect(rows).toHaveLength(0);
   });
 
-  it('falls back to unknown securityPlatformType when sourcePlatform is missing', () => {
-    const rows = buildExpectationEvidenceRows({
+  it('falls back to the unknown defence family when sourcePlatform is missing', () => {
+    const rows = buildExpectationMessages({
       ...baseParams,
       relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: null, score: 0 }] })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].securityPlatformType).toBe('unknown');
+    expect(rows[0].tests?.defenceFamily).toBe('unknown');
   });
 
-  it('stamps sourceFindingId from the OpenAEV asset, the technique, the expectation type, the platform and the scenario, never the expectation id', () => {
-    const rows = buildExpectationEvidenceRows({ ...baseParams, relevant: [expectation({ inject_expectation_id: 'exp-42' })] });
-    expect(rows[0].sourceFindingId).toBe('asset-1:T1110.001:detection:SIEM:scenario-1');
+  it('keys the message by the OpenAEV asset, the technique, the expectation type, the platform and the scenario, never the expectation id', () => {
+    const rows = buildExpectationMessages({ ...baseParams, relevant: [expectation({ inject_expectation_id: 'exp-42' })] });
+    expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1');
     expect(rows[0].scope).toBe('scenario-1');
   });
 
-  it('uses exerciseUpdatedAt as evaluatedAt when provided', () => {
-    const rows = buildExpectationEvidenceRows({ ...baseParams, exerciseUpdatedAt: '2026-02-01T08:00:00Z', relevant: [expectation()] });
-    expect(rows[0].evaluatedAt).toEqual(new Date('2026-02-01T08:00:00Z'));
+  it('dates the message by exerciseUpdatedAt when provided', () => {
+    const rows = buildExpectationMessages({ ...baseParams, exerciseUpdatedAt: '2026-02-01T08:00:00Z', relevant: [expectation()] });
+    expect(rows[0].observedAt).toEqual(new Date('2026-02-01T08:00:00Z'));
   });
 
   it('falls back to the current date when exerciseUpdatedAt is null', () => {
     const before = new Date();
-    const rows = buildExpectationEvidenceRows({ ...baseParams, exerciseUpdatedAt: null, relevant: [expectation()] });
-    expect(rows[0].evaluatedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    const rows = buildExpectationMessages({ ...baseParams, exerciseUpdatedAt: null, relevant: [expectation()] });
+    expect(new Date(rows[0].observedAt ?? 0).getTime()).toBeGreaterThanOrEqual(before.getTime());
   });
 });
 
-describe('buildCveEvidenceRows', () => {
+describe('buildCveMessages', () => {
   const baseParams = {
-    cveIdMap: new Map([['CVE-2024-1234', 'cve-uuid-1']]),
+    heldCves: new Set(['CVE-2024-1234']),
     cveAssetIdMap: new Map([['asset-1', 'sa-1']]),
-    connectorId: 'connector-1',
   };
   const rawRow = {
     cveIdentifier: 'CVE-2024-1234',
@@ -432,63 +436,58 @@ describe('buildCveEvidenceRows', () => {
     findingUpdatedAt: null as string | null,
   };
 
-  it('skips rows whose CVE could not be resolved to a UUID', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, cveIdMap: new Map(), rawCveRows: [rawRow] });
+  it('skips rows whose CVE OpenCRQ does not hold', () => {
+    const rows = buildCveMessages({ ...baseParams, heldCves: new Set(), rawCveRows: [rawRow] });
     expect(rows).toHaveLength(0);
   });
 
   it('skips rows whose asset could not be resolved to a UUID', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, cveAssetIdMap: new Map(), rawCveRows: [rawRow] });
+    const rows = buildCveMessages({ ...baseParams, cveAssetIdMap: new Map(), rawCveRows: [rawRow] });
     expect(rows).toHaveLength(0);
   });
 
-  it('builds an evidence row with cveId set and technique fields null', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, rawCveRows: [rawRow] });
+  it('sends an open CVE scoped by the OpenAEV asset, with its simulation and inject', () => {
+    const rows = buildCveMessages({ ...baseParams, rawCveRows: [rawRow] });
     expect(rows).toEqual([
       expect.objectContaining({
-        supportingAssetId: 'sa-1',
-        cveId: 'cve-uuid-1',
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        securityPlatformType: null,
-        sourceScenarioId: null,
-        sourceScenarioName: null,
+        asset: { assetId: 'sa-1' },
+        kind: 'vulnerability',
+        subject: { code: 'CVE-2024-1234' },
+        status: 'open',
         scope: 'asset-1',
-        sourceSimulationId: 'ex-1',
-        sourceInjectId: 'inject-1',
-        connectorId: 'connector-1',
+        provenance: { run: 'ex-1', inject: 'inject-1', link: 'finding-1' },
         // Stable across replays, unlike the finding id OpenAEV rebuilds with every inject.
-        sourceFindingId: 'asset-1:CVE-2024-1234',
+        id: 'asset-1:CVE-2024-1234',
       }),
     ]);
+    expect(parsed(rows[0])).toHaveProperty('message');
   });
 
-  it('uses findingUpdatedAt as evaluatedAt when provided', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, rawCveRows: [{ ...rawRow, findingUpdatedAt: '2026-03-10T12:00:00Z' }] });
-    expect(rows[0].evaluatedAt).toEqual(new Date('2026-03-10T12:00:00Z'));
+  it('dates the message by findingUpdatedAt when provided', () => {
+    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, findingUpdatedAt: '2026-03-10T12:00:00Z' }] });
+    expect(rows[0].observedAt).toEqual(new Date('2026-03-10T12:00:00Z'));
   });
 
   it('falls back to the current date when findingUpdatedAt is null', () => {
     const before = new Date();
-    const rows = buildCveEvidenceRows({ ...baseParams, rawCveRows: [rawRow] });
-    expect(rows[0].evaluatedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    const rows = buildCveMessages({ ...baseParams, rawCveRows: [rawRow] });
+    expect(new Date(rows[0].observedAt ?? 0).getTime()).toBeGreaterThanOrEqual(before.getTime());
   });
 
-  it('names the simulation in the reason when the row carries a named simulation', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: 'Ransomware Drill' }] });
-    expect(rows[0].sourceSimulationId).toBe('ex-1');
-    expect(rows[0].reason).toBe('Reported by OpenAEV in simulation Ransomware Drill');
+  it('names the simulation in the evidence when the row carries a named simulation', () => {
+    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: 'Ransomware Drill' }] });
+    expect(rows[0].provenance?.run).toBe('ex-1');
+    expect(rows[0].evidence).toBe('Reported by OpenAEV in simulation Ransomware Drill');
   });
 
-  it('falls back to the simulation id in the reason when the simulation has no name', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: null }] });
-    expect(rows[0].reason).toBe('Reported by OpenAEV in simulation ex-1');
+  it('falls back to the simulation id in the evidence when the simulation has no name', () => {
+    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: null }] });
+    expect(rows[0].evidence).toBe('Reported by OpenAEV in simulation ex-1');
   });
 
-  it('drops "in simulation" from the reason and leaves sourceSimulationId null for an atomic test row', () => {
-    const rows = buildCveEvidenceRows({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: null, simulationName: null }] });
-    expect(rows[0].sourceSimulationId).toBeNull();
-    expect(rows[0].reason).toBe('Reported by OpenAEV');
+  it('drops "in simulation" from the evidence and names no run for an atomic test row', () => {
+    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: null, simulationName: null }] });
+    expect(rows[0].provenance?.run).toBeNull();
+    expect(rows[0].evidence).toBe('Reported by OpenAEV');
   });
 });

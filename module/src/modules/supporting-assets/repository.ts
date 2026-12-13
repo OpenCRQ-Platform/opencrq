@@ -2075,15 +2075,24 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).where(inUuids(views.cve.id, [...ids]));
     return new Map(rows.map((row) => [row.id, row.cveId]));
   },
-  findTechniqueReferences: async ({ db, views }, ids: ReadonlyArray<string>): Promise<Map<string, { externalId: string, name: string }>> => {
-    if (ids.length === 0) {
+  /** The tenant's CVE rows by published id, as a message names them. */
+  findCveIdsByCodes: async ({ db, views }, codes: ReadonlyArray<string>): Promise<Map<string, string>> => {
+    if (codes.length === 0) {
+      return new Map();
+    }
+    const rows = await db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).where(inArray(views.cve.cveId, [...codes]));
+    return new Map(rows.map((row) => [row.cveId, row.id]));
+  },
+  /** The ATT&CK techniques by their external id, as a message names them. */
+  findTechniqueIdsByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>): Promise<Map<string, string>> => {
+    if (externalIds.length === 0) {
       return new Map();
     }
     const rows = await db
-      .select({ id: views.mitreTechniques.id, externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
+      .select({ id: views.mitreTechniques.id, externalId: views.mitreTechniques.externalId })
       .from(views.mitreTechniques)
-      .where(inUuids(views.mitreTechniques.id, [...ids]));
-    return new Map(rows.map((row) => [row.id, { externalId: row.externalId, name: row.name }]));
+      .where(inArray(views.mitreTechniques.externalId, [...externalIds]));
+    return new Map(rows.map((row) => [row.externalId, row.id]));
   },
   /** The verdict each source of these findings holds, which a new observation is compared against before it replaces it. */
   findEvidenceSourceStandings: ({ db, views }, evidenceIds: Array<string>) => {

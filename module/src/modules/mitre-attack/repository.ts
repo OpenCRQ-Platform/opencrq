@@ -221,4 +221,15 @@ export const mitreAttackRepository = defineRepository({
       .where(inArray(views.mitreTechniques.externalId, externalIds));
     return new Map(rows.map((r) => [r.externalId, r.id]));
   },
+
+  findTechniqueNamesByExternalIds: async ({ db, views }, externalIds: Array<string>) => {
+    if (externalIds.length === 0) {
+      return new Map<string, string>();
+    }
+    const rows = await db
+      .select({ externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
+      .from(views.mitreTechniques)
+      .where(inArray(views.mitreTechniques.externalId, externalIds));
+    return new Map(rows.map((r) => [r.externalId, r.name]));
+  },
 });

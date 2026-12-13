@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { ObservationMessage } from '@app/module';
+import { parseObservationMessage } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcEndpoint, TlsPqcInjectRun } from './openaev-tls-pqc';
 import {
   assetsCheckedBy,
-  buildTlsPqcEvidenceRows,
+  buildTlsPqcMessages,
   candidateAssetsOf,
   findingAssetIdsOf,
   latestRunPerAssetGroup,
@@ -13,6 +15,9 @@ import {
   tlsPqcRunTestedAsset,
   toTlsPqcInjectRun,
 } from './openaev-tls-pqc';
+
+// The fixtures name assets by short labels, where a message names an OpenCRQ asset by its UUID.
+const parsed = (message: ObservationMessage) => parseObservationMessage({ ...message, asset: { assetId: '0193f2a0-0000-7000-8000-000000000001' } });
 
 const finding = (value: string, assetIds: Array<string>, id = 'finding-1'): OpenaevInjectFinding => ({
   finding_id: id,
@@ -280,44 +285,45 @@ describe('tlsPqcEndpointsOf', () => {
   });
 });
 
-describe('buildTlsPqcEvidenceRows', () => {
-  const build = (findings: Array<OpenaevInjectFinding>, endpoints: TlsPqcInjectRun['endpoints'] = null) => buildTlsPqcEvidenceRows({
+describe('buildTlsPqcMessages', () => {
+  const build = (findings: Array<OpenaevInjectFinding>, endpoints: TlsPqcInjectRun['endpoints'] = null) => buildTlsPqcMessages({
     run: run({ injectId: 'inject-9', simulationId: 'simulation-9', findings, endpoints }),
     openaevAssetId: 'asset-a',
     supportingAssetId: 'sa-a',
-    connectorId: 'connector-1',
   });
+  const kindOf = (message: ObservationMessage) => message.id.split(':')[2];
+  const portOf = (message: ObservationMessage) => message.location?.port ?? null;
+  const failed = (message: ObservationMessage) => message.result === 'fail' || message.kind === 'misconfiguration';
   const endpoint = (port: number, overrides: Partial<TlsPqcEndpoint> = {}): TlsPqcEndpoint => ({
     openaevAssetId: 'asset-a', port, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'], ...overrides,
   });
-  const states = (rows: ReturnType<typeof build>) => rows.map((row) => `${row.misconfigurationKind}:${row.misconfigurationPort ?? ''}:${row.isExposed ? 'failed' : 'passed'}`);
+  const states = (rows: ReturnType<typeof build>) => rows.map((row) => `${kindOf(row)}:${portOf(row) ?? ''}:${failed(row) ? 'failed' : 'passed'}`);
 
-  it('writes a failed check on the asset, with its kind, its port, the check and the run it came from', () => {
-    expect(build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')])).toEqual([expect.objectContaining({
-      supportingAssetId: 'sa-a',
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      misconfigurationCheck: 'tls-pqc',
-      misconfigurationKind: 'no_tls13',
-      misconfigurationPort: 443,
-      isExposed: true,
-      evaluatedAt: new Date('2026-12-01T10:00:00Z'),
-      sourceSimulationId: 'simulation-9',
-      sourceInjectId: 'inject-9',
-      connectorId: 'connector-1',
-      sourceFindingId: 'asset-a:tls-pqc:no_tls13:443',
-      externalReference: 'finding-7',
+  it('sends a failed check on the asset, under the tls-pqc sub-source, with its code, its port and the run it came from', () => {
+    const messages = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')]);
+    expect(messages).toEqual([{
+      version: '1.0',
+      id: 'asset-a:tls-pqc:no_tls13:443',
+      observedAt: new Date('2026-12-01T10:00:00Z'),
+      asset: { assetId: 'sa-a' },
+      subSource: 'tls-pqc',
+      status: 'open',
       scope: 'tls-pqc:asset-a:443',
-      reason: 'example.com:443: TLS 1.3 not supported',
-    })]);
+      location: { port: 443 },
+      provenance: { run: 'simulation-9', inject: 'inject-9', link: 'finding-7' },
+      evidence: 'example.com:443: TLS 1.3 not supported',
+      kind: 'expectation',
+      subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },
+      result: 'fail',
+    }]);
+    expect(parsed(messages[0])).toHaveProperty('message');
   });
 
   it('keys a check on its asset, kind and port, never on an OpenAEV id', () => {
     const [first] = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-1')]);
     const [second] = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-2')]);
 
-    expect(second.sourceFindingId).toBe(first.sourceFindingId);
+    expect(second.id).toBe(first.id);
   });
 
   it('writes one row per kind and port', () => {
@@ -327,7 +333,7 @@ describe('buildTlsPqcEvidenceRows', () => {
       finding('example.com:8443: legacy protocol TLSv1 accepted [legacy protocol]', ['asset-a'], 'f-3'),
     ]);
 
-    expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort])).toEqual([['legacy_protocol', 443], ['legacy_protocol', 8443]]);
+    expect(rows.map((row) => [kindOf(row), portOf(row)])).toEqual([['legacy_protocol', 443], ['legacy_protocol', 8443]]);
   });
 
   it('passes every check of a port the report proves tested and that the run reported no defect on, failing the reported ones', () => {
@@ -341,7 +347,7 @@ describe('buildTlsPqcEvidenceRows', () => {
       'key_below_transition_floor:443:passed',
       'weak_certificate:443:passed',
     ]);
-    expect(rows[1]).toEqual(expect.objectContaining({ reason: null, externalReference: null, scope: 'tls-pqc:asset-a:443', sourceFindingId: 'asset-a:tls-pqc:no_hybrid_key_exchange:443' }));
+    expect(rows[1]).toEqual(expect.objectContaining({ evidence: null, provenance: expect.objectContaining({ link: null }), scope: 'tls-pqc:asset-a:443', id: 'asset-a:tls-pqc:no_hybrid_key_exchange:443', result: 'pass' }));
   });
 
   it('passes nothing on a port the run did not reach, nor on another asset port', () => {
@@ -365,7 +371,7 @@ describe('buildTlsPqcEvidenceRows', () => {
 
     expect(states(rows).filter((state) => state.endsWith('failed'))).toEqual(['no_hybrid_key_exchange:8443:failed', 'legacy_protocol:8443:failed']);
     expect(states(rows)).toContain('no_hybrid_key_exchange:443:passed');
-    expect(rows.find((row) => row.misconfigurationKind === 'no_hybrid_key_exchange' && row.isExposed)?.externalReference).toBe('e-1');
+    expect(rows.find((row) => kindOf(row) === 'no_hybrid_key_exchange' && failed(row))?.provenance?.link).toBe('e-1');
   });
 
   it('passes no check of a port the run reports a failed handshake or no check on, whatever its report says', () => {
@@ -374,7 +380,7 @@ describe('buildTlsPqcEvidenceRows', () => {
       finding('example.com:9443: not checked (scan time limit reached)', ['asset-a']),
     ], [endpoint(443), endpoint(8443), endpoint(9443)]);
 
-    expect(new Set(rows.map((row) => row.misconfigurationPort))).toEqual(new Set([443]));
+    expect(new Set(rows.map((row) => portOf(row)))).toEqual(new Set([443]));
   });
 
   it.each(['TLSv1', 'TLSv1.0', 'TLSv1.1', 'SSLv3', 'SSLv2'])('places a legacy protocol exposure on a port that accepts %s', (version) => {
@@ -408,12 +414,12 @@ describe('buildTlsPqcEvidenceRows', () => {
       { finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_assets: [{ asset_id: 'asset-a' }] },
     ]);
 
-    expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort, row.externalReference])).toEqual([
+    expect(rows.map((row) => [kindOf(row), portOf(row), row.provenance?.link])).toEqual([
       ['weak_certificate', 443, 'w-1'],
       ['key_below_transition_floor', 443, 'n-1'],
       ['legacy_protocol', null, 'e-1'],
     ]);
-    expect(rows[0].reason).toBe('api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption');
+    expect(rows[0].evidence).toBe('api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption');
   });
 
   it('writes no check from a failed handshake or a port not checked, which say the run did not see the port', () => {
@@ -439,12 +445,12 @@ describe('buildTlsPqcEvidenceRows', () => {
       finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-3'),
     ]);
 
-    expect(rows.map((row) => [row.misconfigurationKind, row.misconfigurationPort, row.externalReference])).toEqual([
+    expect(rows.map((row) => [kindOf(row), portOf(row), row.provenance?.link])).toEqual([
       ['no_tls13', 443, 'd-1'],
       ['unrecognised_line', null, 'u-1'],
     ]);
-    expect(rows[1].sourceFindingId).toBe('asset-a:tls-pqc:unrecognised_line:');
-    expect(rows[1].reason).toBe('CVE-2024-1234 [open]\nexample.com:443: hybrid key agreement missing');
+    expect(rows[1].id).toBe('asset-a:tls-pqc:unrecognised_line:');
+    expect(rows[1].evidence).toBe('CVE-2024-1234 [open]\nexample.com:443: hybrid key agreement missing');
   });
 
   it('passes no check of an asset the run reported a line on that this reader does not recognise', () => {
@@ -459,7 +465,7 @@ describe('buildTlsPqcEvidenceRows', () => {
       finding('CVE-2024-1234 [open]', ['asset-a'], 'u-9'),
       finding('CVE-2024-1234 [open]', ['asset-a'], 'u-1'),
     ];
-    const references = [findings, findings.toReversed()].map((listed) => build(listed).map((row) => row.externalReference));
+    const references = [findings, findings.toReversed()].map((listed) => build(listed).map((row) => row.provenance?.link));
 
     expect(references).toEqual([['u-1'], ['u-1']]);
   });

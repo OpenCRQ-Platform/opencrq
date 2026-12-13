@@ -1,7 +1,15 @@
 import { z } from 'zod';
-import { uuidv7 } from 'uuidv7';
-import type { MisconfigurationKind } from '@app/module';
-import { TLS_PQC_CHECK_KINDS, TLS_PQC_INJECTOR_TYPE, UNRECOGNISED_LINE_KIND } from '@app/module';
+import type { MisconfigurationKind, ObservationMessage } from '@app/module';
+import {
+  isTlsPqcCheckKind,
+  OBSERVATION_MESSAGE_VERSION,
+  TESTED_MISCONFIGURATION_CHECK,
+  TLS_PQC_CHECK_CODES,
+  TLS_PQC_CHECK_KINDS,
+  TLS_PQC_CHECK_NAMES,
+  TLS_PQC_INJECTOR_TYPE,
+  UNRECOGNISED_LINE_KIND,
+} from '@app/module';
 
 /** The statuses of an inject that has not run to its end. */
 const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']);
@@ -421,29 +429,6 @@ export const tlsPqcScope = (openaevAssetId: string, port: number | null = null):
 /** The asset scope a `tls-pqc` scope belongs to, its port left out. */
 export const tlsPqcAssetScopeOf = (scope: string): string => scope.split(':').slice(0, 2).join(':');
 
-export interface MisconfigurationEvidenceRow {
-  id: string,
-  supportingAssetId: string,
-  cveId: null,
-  mitreTechniqueId: null,
-  expectationType: null,
-  misconfigurationCheck: 'tls-pqc',
-  misconfigurationKind: MisconfigurationKind,
-  misconfigurationPort: number | null,
-  isExposed: boolean,
-  securityPlatformType: null,
-  evaluatedAt: Date,
-  sourceScenarioId: null,
-  sourceScenarioName: null,
-  sourceSimulationId: string | null,
-  sourceInjectId: string,
-  connectorId: string,
-  sourceFindingId: string,
-  externalReference: string | null,
-  scope: string,
-  reason: string | null,
-}
-
 const byCodeUnits = (a: string, b: string): number => Number(a > b) - Number(a < b);
 
 // The injector lists TLS 1.0 and 1.1 as `TLSv1.0` and `TLSv1.1` and probes no SSL, which a report would list as `SSLv2` or `SSLv3`.
@@ -487,46 +472,55 @@ const exposurePortsOf = (kind: MisconfigurationKind, tested: ReadonlyMap<number,
   .sort((a, b) => a - b);
 
 /**
- * The rows one run writes on one OpenAEV asset, one per check and port.
+ * The message of one check of a run on one port: an expectation of the check's code, failed when the
+ * run reports its defect, or the misconfiguration holding the lines the reader does not recognise.
+ */
+const tlsPqcCheckMessage = (
+  run: TlsPqcInjectRun,
+  openaevAssetId: string,
+  supportingAssetId: string,
+  kind: MisconfigurationKind,
+  port: number | null,
+  exposure: { findingId: string, reason: string } | null,
+): ObservationMessage => {
+  const base = {
+    version: OBSERVATION_MESSAGE_VERSION,
+    // OpenCRQ's own identity of the check, stable across runs whatever ids OpenAEV hands out.
+    id: `${openaevAssetId}:tls-pqc:${kind}:${port ?? ''}`,
+    observedAt: run.finishedAt,
+    asset: { assetId: supportingAssetId },
+    subSource: TESTED_MISCONFIGURATION_CHECK,
+    status: 'open' as const,
+    scope: tlsPqcScope(openaevAssetId, port),
+    ...(port === null ? {} : { location: { port } }),
+    provenance: { run: run.simulationId, inject: run.injectId, link: exposure?.findingId ?? null },
+    evidence: exposure?.reason ?? null,
+  };
+  if (isTlsPqcCheckKind(kind)) {
+    return { ...base, kind: 'expectation', subject: { code: TLS_PQC_CHECK_CODES[kind], name: TLS_PQC_CHECK_NAMES[kind] }, result: exposure === null ? 'pass' : 'fail' };
+  }
+  return { ...base, kind: 'misconfiguration', subject: kind === UNRECOGNISED_LINE_KIND ? { code: UNRECOGNISED_LINE_KIND } : {} };
+};
+
+/**
+ * The messages one run sends on one OpenAEV asset, one per check and port.
  *
  * A defect it reports fails its check on its port; two findings of one kind on one port, such as
  * two legacy protocols, are one. On each port its report proves it tested, every check it did not
  * fail passes, except the transition floor of a port whose certificate it reported weak, which the
  * injector then does not check. A run with no report, or one reporting a line this reader does not
- * recognise, passes nothing. The unrecognised lines make one more row, holding them; the ready line,
- * an empty value, a failed handshake and a port not checked make none.
+ * recognise, passes nothing. The unrecognised lines make one more message, holding them; the ready
+ * line, an empty value, a failed handshake and a port not checked make none.
  */
-export const buildTlsPqcEvidenceRows = (params: {
+export const buildTlsPqcMessages = (params: {
   run: TlsPqcInjectRun,
   openaevAssetId: string,
   supportingAssetId: string,
-  connectorId: string,
-}): Array<MisconfigurationEvidenceRow> => {
-  const { run, openaevAssetId, supportingAssetId, connectorId } = params;
-  const rows = new Map<string, MisconfigurationEvidenceRow>();
-  const toRow = (kind: MisconfigurationKind, port: number | null, exposure: { findingId: string, reason: string } | null): MisconfigurationEvidenceRow => ({
-    id: uuidv7(),
-    supportingAssetId,
-    cveId: null,
-    mitreTechniqueId: null,
-    expectationType: null,
-    misconfigurationCheck: 'tls-pqc',
-    misconfigurationKind: kind,
-    misconfigurationPort: port,
-    isExposed: exposure !== null,
-    securityPlatformType: null,
-    evaluatedAt: run.finishedAt,
-    sourceScenarioId: null,
-    sourceScenarioName: null,
-    sourceSimulationId: run.simulationId,
-    sourceInjectId: run.injectId,
-    connectorId,
-    // OpenCRQ's own identity of the check, stable across runs whatever ids OpenAEV hands out.
-    sourceFindingId: `${openaevAssetId}:tls-pqc:${kind}:${port ?? ''}`,
-    externalReference: exposure?.findingId ?? null,
-    scope: tlsPqcScope(openaevAssetId, port),
-    reason: exposure?.reason ?? null,
-  });
+}): Array<ObservationMessage> => {
+  const { run, openaevAssetId, supportingAssetId } = params;
+  const messages = new Map<string, ObservationMessage>();
+  const toMessage = (kind: MisconfigurationKind, port: number | null, exposure: { findingId: string, reason: string } | null) =>
+    tlsPqcCheckMessage(run, openaevAssetId, supportingAssetId, kind, port, exposure);
   const tested = testedPortsOf(run, openaevAssetId);
   const unrecognised: Array<{ findingId: string, value: string }> = [];
   for (const finding of run.findings) {
@@ -547,17 +541,17 @@ export const buildTlsPqcEvidenceRows = (params: {
     const placed = defect.port === null && tested !== null ? exposurePortsOf(defect.kind, tested) : [];
     for (const port of placed.length > 0 ? placed : [defect.port]) {
       const key = `${defect.kind}:${port ?? ''}`;
-      if (!rows.has(key)) {
-        rows.set(key, toRow(defect.kind, port, { findingId: finding.finding_id, reason: defect.line }));
+      if (!messages.has(key)) {
+        messages.set(key, toMessage(defect.kind, port, { findingId: finding.finding_id, reason: defect.line }));
       }
     }
   }
   if (tested !== null && unrecognised.length === 0) {
     for (const port of [...tested.keys()].sort((a, b) => a - b)) {
       for (const kind of TLS_PQC_CHECK_KINDS) {
-        const floorNotChecked = kind === 'key_below_transition_floor' && rows.has(`weak_certificate:${port}`);
-        if (!rows.has(`${kind}:${port}`) && !floorNotChecked) {
-          rows.set(`${kind}:${port}`, toRow(kind, port, null));
+        const floorNotChecked = kind === 'key_below_transition_floor' && messages.has(`weak_certificate:${port}`);
+        if (!messages.has(`${kind}:${port}`) && !floorNotChecked) {
+          messages.set(`${kind}:${port}`, toMessage(kind, port, null));
         }
       }
     }
@@ -565,10 +559,10 @@ export const buildTlsPqcEvidenceRows = (params: {
   // OpenAEV lists findings in no stable order: the smallest line names the row, so identical lines keep one reference.
   const [first] = unrecognised.toSorted((a, b) => byCodeUnits(a.value, b.value) || byCodeUnits(a.findingId, b.findingId));
   if (first === undefined) {
-    return [...rows.values()];
+    return [...messages.values()];
   }
   const lines = [...new Set(unrecognised.map(({ value }) => value))].sort();
-  return [...rows.values(), toRow(UNRECOGNISED_LINE_KIND, null, { findingId: first.findingId, reason: lines.join('\n') })];
+  return [...messages.values(), toMessage(UNRECOGNISED_LINE_KIND, null, { findingId: first.findingId, reason: lines.join('\n') })];
 };
 
 /**

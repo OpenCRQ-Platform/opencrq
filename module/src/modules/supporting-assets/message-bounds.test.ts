@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import type { ObservationMessage } from './observation-message';
+import { fitObservationMessage } from './message-bounds';
+import { parseObservationMessage } from './observation-message';
+
+const ASSET_ID = '0193f2a0-0000-7000-8000-000000000001';
+const long = (length: number) => 'x'.repeat(length);
+
+const technique: ObservationMessage = {
+  version: '1.0',
+  id: 'oaev-asset-7:T1059.001:prevention:EDR:scenario-1',
+  observedAt: new Date('2026-12-01T10:00:00Z'),
+  asset: { assetId: ASSET_ID },
+  kind: 'expectation',
+  subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
+  tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
+  result: 'fail',
+  status: 'open',
+  scope: 'scenario-1',
+};
+
+describe('fitObservationMessage', () => {
+  it('leaves a message within the bounds as it is', () => {
+    expect(fitObservationMessage(technique)).toEqual(technique);
+  });
+
+  it('cuts what a source read past the bounds, so its message is never refused for its lengths', () => {
+    const message = fitObservationMessage({
+      ...technique,
+      subject: { code: long(600), name: long(600), description: long(5000), cwe: ['CWE-79', 'not a CWE', 'CWE-1234567890123456'] },
+      tests: { techniques: ['T1059.001', 'TA0001'], function: 'prevent', defenceFamily: long(100) },
+      scope: long(3000),
+      provenance: { scenario: long(3000), run: 'sim-12', link: long(3000) },
+      severity: { reported: long(100) },
+      software: Array.from({ length: 300 }, () => ({ vendor: long(600), name: long(600), version: long(600) })),
+      versions: { installed: long(300), fixed: long(300), fixAvailable: true },
+      evidence: long(3000),
+      remediation: long(3000),
+    });
+
+    expect(parseObservationMessage(message)).toHaveProperty('message');
+    expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] }, tests: { techniques: ['T1059.001'] }, provenance: { run: 'sim-12' } });
+  });
+
+  it('keeps the id and the location, which say which observation it is', () => {
+    const message = fitObservationMessage({ ...technique, id: long(10), location: { port: 8443, protocol: 'tcp' } });
+
+    expect(message).toMatchObject({ id: long(10), location: { port: 8443, protocol: 'tcp' } });
+  });
+});

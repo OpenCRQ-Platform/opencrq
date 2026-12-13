@@ -1,5 +1,5 @@
-import type { AssetCategory, AssetSubcategory, ReportedSoftware, SupportingAssetExposure } from '@app/module';
-import { SUBCATEGORY_TO_CATEGORY } from '@app/module';
+import type { AssetCategory, AssetSubcategory, ObservationMessage, ReportedSoftware, SupportingAssetExposure } from '@app/module';
+import { OBSERVATION_MESSAGE_VERSION, SUBCATEGORY_TO_CATEGORY } from '@app/module';
 
 export const mapDeviceCategory = (deviceCategory: string, deviceType: string): AssetCategory => {
   const cat = deviceCategory.toLowerCase();
@@ -179,4 +179,40 @@ export const groupFindingSoftware = <Row extends FindingSoftwareRow>(rows: Reado
     }
   }
   return [...pairs.values()].map(({ row, software }) => ({ ...row, software: [...software.values()] }));
+};
+
+/**
+ * One message per device and CVE of a chunk, on the asset its device was stored as, dated by
+ * Defender's last contact with the device rather than the finding's own time. A pair whose CVE
+ * OpenCRQ does not hold or whose device it did not store sends nothing.
+ */
+export const defenderVulnerabilityMessages = (read: {
+  findings: ReadonlyArray<{ DeviceId: string, CveId: string, VulnerabilitySeverityLevel?: string | null, software: ReadonlyArray<ReportedSoftware> }>,
+  devices: ReadonlyArray<{ DeviceId: string, LastSeen: string, MergedToDeviceId?: string | null }>,
+  assetIdMap: ReadonlyMap<string, string>,
+  heldCves: ReadonlySet<string>,
+}): Array<ObservationMessage> => {
+  const deviceById = new Map(read.devices.map((device) => [device.DeviceId, device]));
+  return read.findings.flatMap((finding): Array<ObservationMessage> => {
+    const assetId = read.assetIdMap.get(finding.DeviceId);
+    const device = deviceById.get(finding.DeviceId);
+    if (assetId === undefined || device === undefined || !read.heldCves.has(finding.CveId)) {
+      return [];
+    }
+    return [{
+      version: OBSERVATION_MESSAGE_VERSION,
+      id: defenderObservationId(finding.DeviceId, device.MergedToDeviceId ?? null, finding.CveId),
+      observedAt: new Date(device.LastSeen),
+      asset: { assetId },
+      kind: 'vulnerability',
+      subject: { code: finding.CveId },
+      status: 'open',
+      // Defender's own device id, the only one its pages answer to; of two merged devices the row
+      // kept by the upsert's dedupe decides, and either one resolves.
+      provenance: { link: finding.DeviceId },
+      severity: { reported: finding.VulnerabilitySeverityLevel ?? null },
+      software: [...finding.software],
+      evidence: 'Reported by Microsoft Defender',
+    }];
+  });
 };

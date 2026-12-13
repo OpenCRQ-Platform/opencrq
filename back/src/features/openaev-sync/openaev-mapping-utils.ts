@@ -1,4 +1,3 @@
-import { uuidv7 } from 'uuidv7';
 import type {
   AiTargetConnectorProperties,
   AiTargetModality,
@@ -11,6 +10,7 @@ import type {
   EndpointArch,
   ExpectationType,
   MachineConnectorProperties,
+  ObservationMessage,
 } from '@app/module';
 import {
   AI_TARGET_MODALITY_VALUES,
@@ -20,6 +20,7 @@ import {
   CLOUD_PROVIDER_VALUES,
   ENDPOINT_ARCH_VALUES,
   isMdeExecutor,
+  OBSERVATION_MESSAGE_VERSION,
   TLS_PQC_INJECTOR_TYPE,
 } from '@app/module';
 import type {
@@ -27,13 +28,10 @@ import type {
   AssetInventoryRow,
   AssetOverview,
   AttackObservation,
-  CveEvidenceRow,
   EndpointEntity,
-  ExpectationEvidenceRow,
   OpenaevAgent,
   OpenaevUser,
   VulnerabilityObservation,
-  WeaknessEvidenceRow,
 } from './openaev-types';
 import type { OpenaevInjectResult } from './openaev-tls-pqc';
 
@@ -458,31 +456,92 @@ export const expectationObservationId = (key: {
   scenarioId: string,
 }): string => `${key.openaevAssetId}:${key.techniqueExternalId}:${key.expectationType}:${key.securityPlatformType}:${key.scenarioId}`;
 
+const TESTED_FUNCTIONS: Readonly<Record<ExpectationType, 'prevent' | 'detect'>> = { prevention: 'prevent', detection: 'detect' };
+
+/** One verdict of a defence OpenAEV tested on a technique, as both syncs read it. */
+export interface TechniqueTest {
+  id: string,
+  assetId: string,
+  observedAt: Date,
+  technique: { externalId: string, name: string },
+  expectationType: ExpectationType,
+  securityPlatformType: string,
+  isExposed: boolean,
+  scenarioId: string,
+  scenarioName: string | null,
+  simulationId: string | null,
+  injectId: string | null,
+  injectorContractId: string | null,
+  reason: string,
+}
+
 /**
- * Builds the evidence rows of attack observations, one per security platform type an observation
- * reports. Skips (without a row) an observation whose simulation is not `FINISHED` (a running replay
- * leaves the previous evidence standing), whose asset is not in `assetIdMap`, whose technique is not
- * in `techniqueIdMap` (reported through `onSkippedTechnique`) or whose expectation type is neither
+ * The message of a technique test, scoped by its scenario, the unit a defence test is voted in. Its
+ * code tells two tests of one technique apart by their expectation and security platform types.
+ */
+export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage => ({
+  version: OBSERVATION_MESSAGE_VERSION,
+  id: test.id,
+  observedAt: test.observedAt,
+  asset: { assetId: test.assetId },
+  kind: 'expectation',
+  subject: { code: `${test.technique.externalId}:${test.expectationType}:${test.securityPlatformType}`, name: test.technique.name },
+  tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily: test.securityPlatformType },
+  result: test.isExposed ? 'fail' : 'pass',
+  status: 'open',
+  scope: test.scenarioId,
+  provenance: { scenario: test.scenarioName, run: test.simulationId, inject: test.injectId, injectorContract: test.injectorContractId },
+  evidence: test.reason,
+});
+
+/** The message of a CVE OpenAEV found on an asset, keyed and scoped by the id OpenAEV gives the asset. */
+export const openaevCveMessage = (finding: {
+  openaevAssetId: string,
+  assetId: string,
+  cve: string,
+  observedAt: Date,
+  simulationId: string | null,
+  injectId: string | null,
+  findingId: string | null,
+  reason: string,
+}): ObservationMessage => ({
+  version: OBSERVATION_MESSAGE_VERSION,
+  // Stable across replays, unlike OpenAEV's own finding id, which is new every run and is the deep link.
+  id: `${finding.openaevAssetId}:${finding.cve}`,
+  observedAt: finding.observedAt,
+  asset: { assetId: finding.assetId },
+  kind: 'vulnerability',
+  subject: { code: finding.cve },
+  status: 'open',
+  scope: finding.openaevAssetId,
+  provenance: { run: finding.simulationId, inject: finding.injectId, link: finding.findingId },
+  evidence: finding.reason,
+});
+
+/**
+ * Builds the messages of attack observations, one per security platform type an observation
+ * reports. Skips an observation whose simulation is not `FINISHED` (a running replay leaves the
+ * previous evidence standing), whose asset is not in `assetIdMap`, whose technique OpenCRQ does not
+ * hold (`techniqueNames`, reported through `onSkippedTechnique`) or whose expectation type is neither
  * detection nor prevention.
  *
- * Platform types are trimmed, deduplicated and blanks dropped; none left yields one `'unknown'` row.
- * A type is exposed unless it is in `platform_types_succeeded`; the `'unknown'` row, which has no
+ * Platform types are trimmed, deduplicated and blanks dropped; none left yields one `'unknown'`
+ * message. A type fails unless it is in `platform_types_succeeded`; the `'unknown'` one, which has no
  * per-type verdict to look up, follows `expectation_status` (anything but `SUCCESS`, `PARTIAL`
- * included, is exposed).
+ * included, fails).
  *
- * `sourceFindingId` is `expectationObservationId` and `scope` the scenario, so every replay of it
- * lands on the same evidence. A simulation or inject OpenAEV pruned stays `null`, and the reason
- * then drops its "in simulation" clause.
+ * The id is `expectationObservationId` and the scope the scenario, so every replay of it lands on the
+ * same finding. A simulation or inject OpenAEV pruned stays `null`, and the evidence then drops its
+ * "in simulation" clause.
  */
-export const buildAttackEvidenceRows = (params: {
+export const buildAttackMessages = (params: {
   observations: ReadonlyArray<AttackObservation>,
   assetIdMap: ReadonlyMap<string, string>,
-  techniqueIdMap: ReadonlyMap<string, string>,
-  connectorId: string,
+  techniqueNames: ReadonlyMap<string, string>,
   onSkippedTechnique?: (externalId: string) => void,
-}): Array<ExpectationEvidenceRow> => {
-  const { observations, assetIdMap, techniqueIdMap, connectorId, onSkippedTechnique } = params;
-  const rows: Array<ExpectationEvidenceRow> = [];
+}): Array<ObservationMessage> => {
+  const { observations, assetIdMap, techniqueNames, onSkippedTechnique } = params;
+  const messages: Array<ObservationMessage> = [];
 
   for (const observation of observations) {
     if (observation.last_simulation_status !== 'FINISHED') {
@@ -496,8 +555,8 @@ export const buildAttackEvidenceRows = (params: {
     if (!expectationType) {
       continue;
     }
-    const mitreTechniqueId = techniqueIdMap.get(observation.attack_pattern_external_id);
-    if (!mitreTechniqueId) {
+    const techniqueName = techniqueNames.get(observation.attack_pattern_external_id);
+    if (techniqueName === undefined) {
       onSkippedTechnique?.(observation.attack_pattern_external_id);
       continue;
     }
@@ -517,35 +576,31 @@ export const buildAttackEvidenceRows = (params: {
       const verb = expectationType === 'prevention'
         ? (isExposed ? 'Not prevented' : 'Prevented')
         : (isExposed ? 'Not detected' : 'Detected');
-      rows.push({
-        id: uuidv7(),
-        supportingAssetId,
-        cveId: null,
-        mitreTechniqueId,
-        expectationType,
-        isExposed,
-        securityPlatformType,
-        evaluatedAt: new Date(observation.last_verified_at),
-        sourceScenarioId: observation.scenario_id,
-        sourceScenarioName: observation.scenario_name,
-        sourceSimulationId: observation.last_simulation_id,
-        sourceInjectId: observation.last_inject_id,
-        sourceInjectorContractId: null,
-        connectorId,
-        sourceFindingId: expectationObservationId({
+      messages.push(techniqueTestMessage({
+        id: expectationObservationId({
           openaevAssetId: observation.asset_id,
           techniqueExternalId: observation.attack_pattern_external_id,
           expectationType,
           securityPlatformType,
           scenarioId: observation.scenario_id,
         }),
-        scope: observation.scenario_id,
+        assetId: supportingAssetId,
+        observedAt: new Date(observation.last_verified_at),
+        technique: { externalId: observation.attack_pattern_external_id, name: techniqueName },
+        expectationType,
+        securityPlatformType,
+        isExposed,
+        scenarioId: observation.scenario_id,
+        scenarioName: observation.scenario_name,
+        simulationId: observation.last_simulation_id,
+        injectId: observation.last_inject_id,
+        injectorContractId: null,
         reason: `${verb} by ${securityPlatformType}${simulationClause}`,
-      });
+      }));
     }
   }
 
-  return rows;
+  return messages;
 };
 
 export const injectorContractsOf = (injects: ReadonlyArray<OpenaevInjectResult>): Map<string, string> => {
@@ -559,19 +614,27 @@ export const injectorContractsOf = (injects: ReadonlyArray<OpenaevInjectResult>)
   return contracts;
 };
 
-export const simulationsOfInjects = (rows: ReadonlyArray<ExpectationEvidenceRow>): Array<string> => [...new Set(
-  rows.flatMap((row) => (row.sourceSimulationId !== null && row.sourceInjectId !== null ? [row.sourceSimulationId] : [])),
+/** The simulation and inject a message names, when it names both. */
+const injectOf = (message: ObservationMessage): { run: string, inject: string } | null => {
+  const run = message.provenance?.run ?? null;
+  const inject = message.provenance?.inject ?? null;
+  return run === null || inject === null ? null : { run, inject };
+};
+
+export const simulationsOfInjects = (messages: ReadonlyArray<ObservationMessage>): Array<string> => [...new Set(
+  messages.flatMap((message) => injectOf(message)?.run ?? []),
 )];
 
 export const withInjectorContracts = (
-  rows: ReadonlyArray<ExpectationEvidenceRow>,
+  messages: ReadonlyArray<ObservationMessage>,
   contractsBySimulation: ReadonlyMap<string, ReadonlyMap<string, string>>,
-): Array<ExpectationEvidenceRow> => rows.map((row) => ({
-  ...row,
-  sourceInjectorContractId: row.sourceSimulationId === null || row.sourceInjectId === null
-    ? null
-    : contractsBySimulation.get(row.sourceSimulationId)?.get(row.sourceInjectId) ?? null,
-}));
+): Array<ObservationMessage> => messages.map((message) => {
+  const named = injectOf(message);
+  return {
+    ...message,
+    provenance: { ...message.provenance, injectorContract: named === null ? null : contractsBySimulation.get(named.run)?.get(named.inject) ?? null },
+  };
+});
 
 /**
  * The CVE identifier a vulnerability observation names: `finding_type` equal to `cve` in any case and
@@ -588,26 +651,23 @@ export const cveIdentifierOfObservation = (observation: VulnerabilityObservation
 };
 
 /**
- * Builds one CVE evidence row per vulnerability observation whose CVE (`cveIdMap`, keyed by the
- * normalised identifier) and asset (`assetIdMap`) both resolve. `sourceFindingId` is stable across
- * replays (`${openaevAssetId}:${cve}`) and `scope` is the id OpenAEV gives the asset: OpenAEV
- * assets folded onto one OpenCRQ asset each keep their own source and their own enumeration, so
- * the reconciliation of one never retires what another still reports. OpenAEV's own finding id,
- * new every run, goes to `externalReference`.
+ * Builds one CVE message per vulnerability observation whose CVE OpenCRQ holds (`heldCves`, the
+ * normalised identifiers) on a resolved asset (`assetIdMap`). The id is stable across replays
+ * (`${openaevAssetId}:${cve}`) and the scope is the id OpenAEV gives the asset: OpenAEV assets folded
+ * onto one OpenCRQ asset each keep their own observation and their own enumeration, so the
+ * reconciliation of one never retires what another still reports.
  */
-export const buildVulnerabilityEvidenceRows = (params: {
+export const buildVulnerabilityMessages = (params: {
   observations: ReadonlyArray<VulnerabilityObservation>,
-  cveIdMap: ReadonlyMap<string, string>,
+  heldCves: ReadonlySet<string>,
   assetIdMap: ReadonlyMap<string, string>,
-  connectorId: string,
-}): Array<CveEvidenceRow> => {
-  const { observations, cveIdMap, assetIdMap, connectorId } = params;
-  const rows: Array<CveEvidenceRow> = [];
+}): Array<ObservationMessage> => {
+  const { observations, heldCves, assetIdMap } = params;
+  const messages: Array<ObservationMessage> = [];
 
   for (const observation of observations) {
     const cveIdentifier = cveIdentifierOfObservation(observation);
-    const cveUuid = cveIdentifier === null ? undefined : cveIdMap.get(cveIdentifier);
-    if (cveIdentifier === null || !cveUuid) {
+    if (cveIdentifier === null || !heldCves.has(cveIdentifier)) {
       continue;
     }
     const supportingAssetId = assetIdMap.get(observation.asset_id);
@@ -615,28 +675,19 @@ export const buildVulnerabilityEvidenceRows = (params: {
       continue;
     }
     const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
-    rows.push({
-      id: uuidv7(),
-      supportingAssetId,
-      cveId: cveUuid,
-      mitreTechniqueId: null,
-      expectationType: null,
-      isExposed: true,
-      securityPlatformType: null,
-      evaluatedAt: new Date(observation.last_verified_at),
-      sourceScenarioId: null,
-      sourceScenarioName: null,
-      sourceSimulationId: observation.last_simulation_id,
-      sourceInjectId: null,
-      connectorId,
-      sourceFindingId: `${observation.asset_id}:${cveIdentifier}`,
-      externalReference: observation.last_finding_id,
-      scope: observation.asset_id,
+    messages.push(openaevCveMessage({
+      openaevAssetId: observation.asset_id,
+      assetId: supportingAssetId,
+      cve: cveIdentifier,
+      observedAt: new Date(observation.last_verified_at),
+      simulationId: observation.last_simulation_id,
+      injectId: null,
+      findingId: observation.last_finding_id,
       reason: simulationLabel ? `Reported by OpenAEV in simulation ${simulationLabel}` : 'Reported by OpenAEV',
-    });
+    }));
   }
 
-  return rows;
+  return messages;
 };
 
 /** The longest weakness value kept as a finding's detail: an injector's line, never a report. */
@@ -657,56 +708,44 @@ export const weaknessOfObservation = (observation: VulnerabilityObservation): st
 };
 
 /**
- * Builds one `openaev-weakness` misconfiguration row per vulnerability observation naming a weakness
- * (`weaknessOfObservation`) on a resolved asset: the weakness value is the finding's detail and its
- * reason names OpenAEV and the simulation, never the injector type key (`openaev_nmap` is no name a
- * person reads, and the stream carries no injector display name). Never scored: a weakness is no
- * CVE. `sourceFindingId` and `scope` follow the CVE rows, so the reconciliation of the stream
- * retires a weakness OpenAEV no longer reports for that asset alone. An OpenAEV that streams no
- * weakness writes nothing new.
+ * Builds one weakness message per vulnerability observation naming a weakness
+ * (`weaknessOfObservation`) on a resolved asset: a misconfiguration named by the weakness value, its
+ * evidence naming OpenAEV and the simulation, never the injector type key (`openaev_nmap` is no name
+ * a person reads, and the stream carries no injector display name). Never scored: a weakness is no
+ * CVE. The id and the scope follow the CVE messages, so the reconciliation of the stream retires a
+ * weakness OpenAEV no longer reports for that asset alone. An OpenAEV that streams no weakness sends
+ * nothing new.
  */
-export const buildWeaknessEvidenceRows = (params: {
+export const buildWeaknessMessages = (params: {
   observations: ReadonlyArray<VulnerabilityObservation>,
   assetIdMap: ReadonlyMap<string, string>,
-  connectorId: string,
-}): Array<WeaknessEvidenceRow> => {
-  const { observations, assetIdMap, connectorId } = params;
-  const rows = new Map<string, WeaknessEvidenceRow>();
+}): Array<ObservationMessage> => {
+  const { observations, assetIdMap } = params;
+  const messages = new Map<string, ObservationMessage>();
   for (const observation of observations) {
     const weakness = weaknessOfObservation(observation);
     const supportingAssetId = assetIdMap.get(observation.asset_id);
     if (weakness === null || !supportingAssetId) {
       continue;
     }
-    const sourceFindingId = `${observation.asset_id}:weakness:${weakness}`;
-    if (rows.has(sourceFindingId)) {
+    const id = `${observation.asset_id}:weakness:${weakness}`;
+    if (messages.has(id)) {
       continue;
     }
     const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
     const by = 'Reported by OpenAEV';
-    rows.set(sourceFindingId, {
-      id: uuidv7(),
-      supportingAssetId,
-      cveId: null,
-      mitreTechniqueId: null,
-      expectationType: null,
-      misconfigurationCheck: 'openaev-weakness',
-      misconfigurationKind: 'openaev_weakness',
-      misconfigurationPort: null,
-      misconfigurationDetail: weakness,
-      isExposed: true,
-      securityPlatformType: null,
-      evaluatedAt: new Date(observation.last_verified_at),
-      sourceScenarioId: null,
-      sourceScenarioName: null,
-      sourceSimulationId: observation.last_simulation_id,
-      sourceInjectId: null,
-      connectorId,
-      sourceFindingId,
-      externalReference: observation.last_finding_id,
+    messages.set(id, {
+      version: OBSERVATION_MESSAGE_VERSION,
+      id,
+      observedAt: new Date(observation.last_verified_at),
+      asset: { assetId: supportingAssetId },
+      kind: 'misconfiguration',
+      subject: { name: weakness },
+      status: 'open',
       scope: observation.asset_id,
-      reason: simulationLabel ? `${by} in simulation ${simulationLabel}` : by,
+      provenance: { run: observation.last_simulation_id, link: observation.last_finding_id },
+      evidence: simulationLabel ? `${by} in simulation ${simulationLabel}` : by,
     });
   }
-  return [...rows.values()];
+  return [...messages.values()];
 };

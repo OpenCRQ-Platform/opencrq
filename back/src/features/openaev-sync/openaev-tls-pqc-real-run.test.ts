@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OpenaevInjectFinding, OpenaevInjectStatus, TlsPqcInjectRun } from './openaev-tls-pqc';
-import { buildTlsPqcEvidenceRows, openaevInjectFindingSchema, openaevInjectStatusSchema, tlsPqcEndpointsOf, toTlsPqcInjectRun } from './openaev-tls-pqc';
+import { buildTlsPqcMessages, openaevInjectFindingSchema, openaevInjectStatusSchema, tlsPqcEndpointsOf, toTlsPqcInjectRun } from './openaev-tls-pqc';
 
 // A finished atomic testing of the tls-pqc injector on OpenAEV 3.261210.0 against three public hosts,
 // as `GET /injects/status-all-traces` and `POST /findings/injects/{id}/search` served it, trimmed to
@@ -139,8 +139,8 @@ const readRun = (): TlsPqcInjectRun => {
 };
 const run = readRun();
 
-const checksOf = (openaevAssetId: string) => buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId: `sa-${openaevAssetId}`, connectorId: 'connector-1' })
-  .map((row) => `${row.misconfigurationKind}:${row.misconfigurationPort ?? ''} ${row.isExposed ? 'failed' : 'passed'}`)
+const checksOf = (openaevAssetId: string) => buildTlsPqcMessages({ run, openaevAssetId, supportingAssetId: `sa-${openaevAssetId}` })
+  .map((message) => `${message.id.split(':')[2]}:${message.location?.port ?? ''} ${message.result === 'pass' ? 'passed' : 'failed'}`)
   .sort();
 
 describe('a tls-pqc run as a recent OpenAEV serves it', () => {

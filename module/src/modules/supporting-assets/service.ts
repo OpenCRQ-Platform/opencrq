@@ -23,7 +23,7 @@ import type {
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, ReportedSoftware } from './types';
+import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput } from './types';
 import type { IdentityFamily } from './identity-families';
 import type { FindingStateRow, SourceStanding } from './finding-state';
 import type { DependencyCandidateScope } from './repository';
@@ -31,8 +31,9 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
-import type { ObservationAnswer, ObservationLocation, ObservationMessage, ValidObservationMessage } from './observation-message';
+import type { ObservationAnswer, ObservationMessage, ValidObservationMessage } from './observation-message';
 import type { RegisteredNamespaces } from './finding-source-registration';
+import type { FindingColumns } from './observation-finding';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -52,10 +53,12 @@ import { buildAssetIdentityIndex } from './asset-identity';
 import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
-import { isClosingStatus, OBSERVATION_MESSAGE_VERSION, parseObservationMessage } from './observation-message';
+import { isClosingStatus, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { loggedVerdicts, supersedes } from './verdict-history';
-import { connectorRowMessage } from './connector-row-message';
+import { fitObservationMessage } from './message-bounds';
+import { manualEntryMessages } from './manual-entry';
+import { findingColumnsOf } from './observation-finding';
 import { pushedDefinitionNamespace, XTM_ONE_REGISTRATION } from './finding-source-registration';
 import { XTM_ONE_SOURCE, xtmOneFindingId, xtmOnePushAnswers, xtmOnePushMessages, xtmOneReason, xtmOneWithdrawalAnswers, xtmOneWithdrawalMessages } from './xtm-one-adapter';
 import { resolveAssetAttributes, resolveDerivedName, resolveObservationProperties } from './attribute-resolution';
@@ -158,48 +161,26 @@ const evidenceUniqueKey = (row: {
   misconfigurationDetail?: string | null,
 }): string => JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column] ?? null));
 
-type BulkEvidenceRow = {
+/**
+ * One re-report of an observation message, filed on its finding: the finding's columns, read from
+ * the message, and the message itself, which holds what the observation stores.
+ */
+type BulkEvidenceRow = FindingColumns & {
   id: string,
   supportingAssetId: string,
-  cveId: string | null,
-  mitreTechniqueId: string | null,
-  expectationType: ExpectationType | null,
-  misconfigurationCheck?: MisconfigurationCheck | null,
-  misconfigurationKind?: MisconfigurationKind | null,
-  misconfigurationPort?: number | null,
-  misconfigurationDetail?: string | null,
   isExposed: boolean,
-  securityPlatformType?: string | null,
-  /** When the connector observed it. Required, or the verdict log and the source would date it differently. */
+  /** When the source observed it. Required, or the verdict log and the source would date it differently. */
   evaluatedAt: Date,
-  sourceScenarioId?: string | null,
-  sourceScenarioName?: string | null,
-  sourceSimulationId?: string | null,
-  sourceInjectId?: string | null,
   /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`). */
   connectorId: string | null,
   sourceFindingId: string,
-  origin?: EvidenceSourceOrigin,
-  pushedSource?: string | null,
-  readsVersion?: boolean,
-  /** Which repeated probe made this assertion, matched against the connector's enumeration marks. */
-  scope?: string,
-  externalReference?: string | null,
-  sourceInjectorContractId?: string | null,
-  reportedSeverity?: string | null,
-  reportedCweIds?: ReadonlyArray<string> | null,
-  installedVersion?: string | null,
-  fixedVersion?: string | null,
-  fixAvailable?: boolean | null,
-  reason?: string | null,
-  /** The whole list the source now names, replacing the one it held unless the source holds a newer observation. Absent, the held list stays. */
-  software?: ReadonlyArray<ReportedSoftware>,
-  /** Where the source looked. A check's port stands for its location when it names none. */
-  location?: ObservationLocation,
+  origin: EvidenceSourceOrigin,
+  reason: string | null,
+  message: ValidObservationMessage,
   /** The namespace its definition is filed under, when the finding's own columns do not tell it. */
-  definitionNamespace?: string | null,
+  definitionNamespace: string | null,
   /** Written on the definition the row files, when it creates one. */
-  definitionDescription?: string | null,
+  definitionDescription: string | null,
 };
 
 type UpsertedEvidenceRow = {
@@ -284,8 +265,8 @@ const buildVerdictChanges = (params: {
     isExposed: row.isExposed,
     observedAt: row.evaluatedAt,
     recordedAt: params.now,
-    sourceSimulationId: row.sourceSimulationId ?? null,
-    sourceInjectId: row.sourceInjectId ?? null,
+    sourceSimulationId: row.message.provenance?.run ?? null,
+    sourceInjectId: row.message.provenance?.inject ?? null,
   })));
 };
 
@@ -409,8 +390,22 @@ const upsertEvidenceBatch = async (
   for (let i = 0; i < dedupedForUpsert.length; i += BATCH_CHUNK_SIZE) {
     const chunk = dedupedForUpsert.slice(i, i + BATCH_CHUNK_SIZE);
     const results = await repo.upsertAssetEvidenceBatch(chunk.map((e) => ({
-      ...e,
+      id: e.id,
+      supportingAssetId: e.supportingAssetId,
       tenantId: eventOrigin.tenantId,
+      cveId: e.cveId,
+      mitreTechniqueId: e.mitreTechniqueId,
+      expectationType: e.expectationType,
+      securityPlatformType: e.securityPlatformType,
+      sourceScenarioId: e.sourceScenarioId,
+      misconfigurationCheck: e.misconfigurationCheck,
+      misconfigurationKind: e.misconfigurationKind,
+      misconfigurationPort: e.misconfigurationPort,
+      misconfigurationDetail: e.misconfigurationDetail,
+      evaluatedAt: e.evaluatedAt,
+      sourceScenarioName: e.message.provenance?.scenario ?? null,
+      sourceSimulationId: e.message.provenance?.run ?? null,
+      sourceInjectId: e.message.provenance?.inject ?? null,
       userId: null,
       definitionId: definitionIds.get(e.id),
     })));
@@ -438,9 +433,9 @@ const upsertEvidenceBatch = async (
     if (!upserted) {
       return [];
     }
-    const origin = e.origin ?? 'connector';
+    const { origin, message } = e;
     const expectation = findingIsExpectation(e);
-    return [{ software: e.software, row: {
+    return [{ software: message.software, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -451,29 +446,30 @@ const upsertEvidenceBatch = async (
       status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
-      pushedSource: e.pushedSource ?? null,
-      readsVersion: e.readsVersion ?? false,
+      pushedSource: message.subSource ?? null,
+      // A source reads versions when it sends the installed one.
+      readsVersion: message.versions?.read ?? (message.versions?.installed !== undefined && message.versions.installed !== null),
       withdrawnAt: null,
-      scope: e.scope ?? '',
+      scope: message.scope ?? '',
       isExposed: e.isExposed,
-      reason: e.reason ?? null,
-      externalReference: e.externalReference ?? null,
-      sourceInjectorContractId: e.sourceInjectorContractId ?? null,
-      reportedSeverity: e.reportedSeverity ?? null,
-      reportedCweIds: e.reportedCweIds?.length ? [...e.reportedCweIds] : null,
-      installedVersion: e.installedVersion ?? null,
-      fixedVersion: e.fixedVersion ?? null,
-      fixAvailable: e.fixAvailable ?? null,
+      reason: e.reason,
+      externalReference: message.provenance?.link ?? null,
+      sourceInjectorContractId: message.provenance?.injectorContract ?? null,
+      reportedSeverity: message.severity?.reported ?? null,
+      reportedCweIds: message.subject.cwe?.length ? [...message.subject.cwe] : null,
+      installedVersion: message.versions?.installed ?? null,
+      fixedVersion: message.versions?.fixed ?? null,
+      fixAvailable: message.versions?.fixAvailable ?? null,
       firstSeenAt: e.evaluatedAt,
       lastSeenAt: e.evaluatedAt,
       // The sync clock, never the connector's evaluation time: this is what the derived state
       // compares against the mark of the run that walked the asset.
       lastReportedAt: now,
       evaluatedAt: e.evaluatedAt,
-      locationPort: e.location?.port ?? e.misconfigurationPort ?? null,
-      locationProtocol: e.location?.protocol ?? null,
-      locationPath: e.location?.path ?? null,
-      locationUrl: e.location?.url ?? null,
+      locationPort: message.location?.port ?? null,
+      locationProtocol: message.location?.protocol ?? null,
+      locationPath: message.location?.path ?? null,
+      locationUrl: message.location?.url ?? null,
     } }];
   });
   const sourceRows = sourceReports.map(({ row }) => row);
@@ -514,11 +510,11 @@ const upsertEvidenceBatch = async (
       agreeingByEvidenceId.set(evidenceId, evidence);
     }
   }
-  const sourceRefsUpdates: Array<EvidenceSourceRefsUpdateRow> = [...agreeingByEvidenceId].map(([id, evidence]) => ({
+  const sourceRefsUpdates: Array<EvidenceSourceRefsUpdateRow> = [...agreeingByEvidenceId].map(([id, { message }]) => ({
     id,
-    sourceScenarioName: evidence.sourceScenarioName ?? null,
-    sourceSimulationId: evidence.sourceSimulationId ?? null,
-    sourceInjectId: evidence.sourceInjectId ?? null,
+    sourceScenarioName: message.provenance?.scenario ?? null,
+    sourceSimulationId: message.provenance?.run ?? null,
+    sourceInjectId: message.provenance?.inject ?? null,
   }));
   for (let i = 0; i < sourceRefsUpdates.length; i += BATCH_CHUNK_SIZE) {
     await repo.updateEvidenceSourceRefsBatch(sourceRefsUpdates.slice(i, i + BATCH_CHUNK_SIZE));
@@ -1173,19 +1169,13 @@ export type ObservationSender =
   | { kind: 'push', identity: FindingSourcePushIdentity }
   | { kind: 'manual', userId: string };
 
-interface ResolvedObservation {
+interface ResolvedObservation extends Partial<FindingColumns> {
   supportingAssetId: string,
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
-  securityPlatformType?: string | null,
-  misconfigurationCheck?: MisconfigurationCheck | null,
-  misconfigurationKind?: MisconfigurationKind | null,
-  misconfigurationDetail?: string | null,
   /** The finding a person just added, which their observation joins. */
   assetEvidenceId?: string,
-  /** The row a connector built, filed as it is. */
-  row?: BulkEvidenceRow,
 }
 
 export interface AppliedObservation {
@@ -1233,7 +1223,8 @@ const resolvePushedObservations = async (
   const bySourceAssetId = new Map((await repo.findSourcesByConnectorAndSourceAssetIds(null, pushedAssetKeys, 'xtm_one'))
     .map((row) => [row.sourceAssetId, row.supportingAssetId]));
   const heldIds = new Set(await repo.findHeldAssetIds(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : []))));
-  const cveIds = new Map<string, string | null>();
+  const cveIds = new Map<string, string>();
+  const heldCodes = new Set<string>();
   const resolved = new Map<string, ResolvedObservation>();
   for (const message of messages) {
     const supportingAssetId = 'sourceAssetId' in message.asset
@@ -1242,40 +1233,63 @@ const resolvePushedObservations = async (
     if (supportingAssetId === undefined) {
       continue;
     }
-    if (message.kind === 'vulnerability') {
-      const published = message.subject.code?.trim().toUpperCase() ?? '';
-      if (!cveIds.has(published)) {
-        cveIds.set(published, await deps.cve.holdCve(published));
-      }
-      const cveId = cveIds.get(published) ?? null;
+    const code = message.subject.code?.trim() ?? '';
+    if (message.kind === 'vulnerability' && !heldCodes.has(code)) {
+      heldCodes.add(code);
+      const cveId = await deps.cve.holdCve(code.toUpperCase());
       if (cveId !== null) {
-        resolved.set(message.id, { supportingAssetId, cveId, mitreTechniqueId: null, expectationType: null });
+        cveIds.set(code, cveId);
       }
-    } else if (message.kind === 'misconfiguration' && message.subject.name?.trim()) {
-      // A weakness no CVE names is filed as the OpenAEV weakness is: a misconfiguration named by its detail.
-      resolved.set(message.id, {
-        supportingAssetId,
-        cveId: null,
-        mitreTechniqueId: null,
-        expectationType: null,
-        misconfigurationCheck: 'xtm-one-weakness',
-        misconfigurationKind: 'xtm_one_weakness',
-        misconfigurationDetail: message.subject.name.trim(),
-      });
+    }
+    const finding = findingColumnsOf(XTM_ONE_SOURCE, message, { cveIds, techniqueIds: new Map() });
+    if (finding !== null) {
+      resolved.set(message.id, { supportingAssetId, ...finding });
+    }
+  }
+  return resolved;
+};
+
+/**
+ * A connector's messages on the findings they observe: an asset named by the connector's own id or
+ * by OpenCRQ's, a CVE or a technique by its published id. A message whose asset or subject the tenant
+ * does not hold is left out.
+ */
+const resolveConnectorObservations = async (
+  { repo }: ObservationWriteContext,
+  connector: { connectorId: string, source: ObservationSource },
+  messages: ReadonlyArray<ValidObservationMessage>,
+): Promise<Map<string, ResolvedObservation>> => {
+  const sourceAssetIds = [...new Set(messages.flatMap((m) => ('sourceAssetId' in m.asset ? [m.asset.sourceAssetId] : [])))];
+  const bySourceAssetId = new Map(sourceAssetIds.length === 0
+    ? []
+    : (await repo.findSourcesByConnectorAndSourceAssetIds(connector.connectorId, sourceAssetIds)).map((row) => [row.sourceAssetId, row.supportingAssetId]));
+  const heldIds = new Set(await repo.findHeldAssetIds([...new Set(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : [])))]));
+  const references = {
+    cveIds: await repo.findCveIdsByCodes([...new Set(messages.flatMap((m) => (m.kind === 'vulnerability' ? [m.subject.code?.trim() ?? ''] : [])))]),
+    techniqueIds: await repo.findTechniqueIdsByExternalIds([...new Set(messages.flatMap((m) => m.tests?.techniques?.slice(0, 1) ?? []))]),
+  };
+  const resolved = new Map<string, ResolvedObservation>();
+  for (const message of messages) {
+    const supportingAssetId = 'sourceAssetId' in message.asset
+      ? bySourceAssetId.get(message.asset.sourceAssetId)
+      : (heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined);
+    const finding = supportingAssetId === undefined ? null : findingColumnsOf(connector.source, message, references);
+    if (supportingAssetId !== undefined && finding !== null) {
+      resolved.set(message.id, { supportingAssetId, ...finding });
     }
   }
   return resolved;
 };
 
 interface ObservationBatchOptions {
-  /** Why each message was sent, kept on its observation and on the history row a closing writes. */
+  /** Why each message was sent, kept on its observation and on the history row a closing writes; its evidence when absent. */
   reasonOf?: (message: ValidObservationMessage) => string | null,
   /** A push's registration, which names the namespace its definitions are stored under. */
   registration?: RegisteredNamespaces,
 }
 
-const rowOfPushedMessage = (
-  identity: FindingSourcePushIdentity,
+const rowOfMessage = (
+  sender: Exclude<ObservationSender, { kind: 'manual' }>,
   { message, observedAt }: { message: ValidObservationMessage, observedAt: Date },
   target: ResolvedObservation,
   options: ObservationBatchOptions,
@@ -1285,26 +1299,19 @@ const rowOfPushedMessage = (
   cveId: target.cveId,
   mitreTechniqueId: target.mitreTechniqueId,
   expectationType: target.expectationType,
+  securityPlatformType: target.securityPlatformType ?? null,
+  sourceScenarioId: target.sourceScenarioId ?? null,
   misconfigurationCheck: target.misconfigurationCheck ?? null,
   misconfigurationKind: target.misconfigurationKind ?? null,
+  misconfigurationPort: target.misconfigurationPort ?? null,
   misconfigurationDetail: target.misconfigurationDetail ?? null,
   isExposed: message.status === 'open' && message.result !== 'pass',
   evaluatedAt: observedAt,
-  connectorId: null,
+  connectorId: sender.kind === 'connector' ? sender.connectorId : null,
   sourceFindingId: message.id,
-  origin: identity,
-  pushedSource: message.subSource ?? null,
-  scope: message.scope ?? '',
-  readsVersion: message.versions?.read ?? (message.versions?.installed !== undefined && message.versions.installed !== null),
-  externalReference: message.provenance?.link ?? null,
-  sourceInjectorContractId: message.provenance?.injectorContract ?? null,
-  reportedSeverity: message.severity?.reported ?? null,
-  reportedCweIds: message.subject.cwe ?? null,
-  installedVersion: message.versions?.installed ?? null,
-  fixedVersion: message.versions?.fixed ?? null,
-  fixAvailable: message.versions?.fixAvailable ?? null,
-  reason: options.reasonOf?.(message) ?? null,
-  location: message.location,
+  origin: sender.kind === 'connector' ? 'connector' : sender.identity,
+  reason: options.reasonOf === undefined ? message.evidence ?? null : options.reasonOf(message),
+  message,
   definitionNamespace: options.registration === undefined ? null : pushedDefinitionNamespace(message, options.registration),
   definitionDescription: message.subject.description ?? null,
 });
@@ -1410,9 +1417,9 @@ const applyObservationBatch = async (
       locationPath: entry.message.location?.path ?? null,
       locationUrl: entry.message.location?.url ?? null,
     }])));
-  } else if (sender.kind === 'connector') {
+  } else {
     if (reReports.length > 0) {
-      await upsertEvidenceBatch(ctx, reReports.flatMap(({ target }) => (target.row === undefined ? [] : [target.row])));
+      await upsertEvidenceBatch(ctx, reReports.map(({ entry, target }) => rowOfMessage(sender, entry, target, options)));
     }
     for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
       await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
@@ -1420,8 +1427,6 @@ const applyObservationBatch = async (
     if (movedAway.length > 0) {
       await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null);
     }
-  } else if (reReports.length > 0) {
-    await upsertEvidenceBatch(ctx, reReports.map(({ entry, target }) => rowOfPushedMessage(sender.identity, entry, target, options)));
   }
 
   let dismissed = 0;
@@ -2357,21 +2362,7 @@ export const supportingAssetsService = defineService(
       }
       const userId = values.userId!;
       const cveCode = cveId === null ? null : (await atomicRepo.findCveCodes([cveId])).get(cveId) ?? null;
-      const message: ObservationMessage = {
-        version: OBSERVATION_MESSAGE_VERSION,
-        id: uuidv7(),
-        observedAt: now,
-        asset: { assetId: values.supportingAssetId },
-        ...(mitreTechniqueId === null
-          ? { kind: 'vulnerability' as const, subject: { code: cveCode } }
-          : {
-            kind: 'expectation' as const,
-            subject: { code: `${mitreTechniqueId}:${expectationType}` },
-            tests: { function: expectationType === 'detection' ? 'detect' as const : 'prevent' as const },
-            result: 'fail' as const,
-          }),
-        status: 'open',
-      };
+      const [message] = manualEntryMessages([{ id: uuidv7(), observedAt: now, assetId: values.supportingAssetId, cveCode, mitreTechniqueId, expectationType }]);
       const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId }, [message], () => Promise.resolve(new Map([[message.id, {
         supportingAssetId: values.supportingAssetId,
         cveId,
@@ -2761,7 +2752,7 @@ export const supportingAssetsService = defineService(
       const registration = await ctx.repo.findOrCreatePushRegistration({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION, namespaces: [...XTM_ONE_REGISTRATION.namespaces] });
       const ids = findings.map(xtmOneFindingId);
       const heldById = new Map((await ctx.repo.findObservationsBySourceIds(XTM_ONE_SOURCE, ids)).map((row) => [row.sourceFindingId ?? '', row]));
-      const messages = xtmOneWithdrawalMessages(findings, heldById);
+      const messages = xtmOneWithdrawalMessages({ findings, heldById });
       const result = await applyObservationBatch(ctx, { kind: 'push', identity: 'xtm_one' }, messages, (standing) => Promise.resolve(new Map(standing.map(({ message }) => {
         const held = heldById.get(message.id)!;
         return [message.id, {
@@ -2829,16 +2820,6 @@ export const supportingAssetsService = defineService(
       }
     });
   },
-
-  /**
-   * Files observations on their findings and sources as they come, without the message rules of
-   * `applyObservations`, logs the verdicts their sources record (`loggedVerdicts`), and appends the
-   * history row each touched finding's sources now call for.
-   * An observation arriving late updates its source if it is still the newest, and never the past.
-   */
-  // eslint-disable-next-line app/no-unused-service-method -- the integration tests file their fixtures through it until the old finding columns go; every connector sends through applyObservations
-  bulkUpsertEvidence: ({ atomic }, evidences: Array<BulkEvidenceRow>) =>
-    atomic((ctx) => upsertEvidenceBatch(ctx, evidences)),
 
   /**
    * Drops the observations a connector keyed under an identifier it has since replaced with a
@@ -3095,12 +3076,12 @@ export const supportingAssetsService = defineService(
   },
 
   /**
-   * A connector's rows, applied as its observation messages (`connectorRowMessage`, then
-   * `applyObservationBatch`) under its registration: the later of two messages for an id stands, and
-   * an id sent on another asset moves there, closing the observation it left. Returns one answer per row.
+   * A connector's observation messages, cut to the bounds of the schema (`fitObservationMessage`) and
+   * applied under its registration: the later of two messages for an id stands, and an id sent on
+   * another asset moves there, closing the observation it left. Returns one answer per message.
    */
-  applyObservations: async ({ atomic }, connectorId: string, rows: Array<BulkEvidenceRow>) => {
-    if (rows.length === 0) {
+  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>) => {
+    if (messages.length === 0) {
       return [];
     }
     return atomic(async (ctx) => {
@@ -3108,18 +3089,12 @@ export const supportingAssetsService = defineService(
       if (registration === undefined) {
         throw newError('A connector sends observations under its registration, and this one has none', { connectorId });
       }
-      const codes = await ctx.repo.findCveCodes([...new Set(rows.flatMap((row) => (row.cveId === null ? [] : [row.cveId])))]);
-      const techniques = await ctx.repo.findTechniqueReferences([...new Set(rows.flatMap((row) => (row.mitreTechniqueId === null ? [] : [row.mitreTechniqueId])))]);
-      const messages = rows.map((row) => connectorRowMessage(row, {
-        cveCode: row.cveId === null ? null : codes.get(row.cveId) ?? null,
-        technique: row.mitreTechniqueId === null ? null : techniques.get(row.mitreTechniqueId) ?? null,
-      }));
+      const connector = { kind: 'connector' as const, connectorId, source: registration.source };
       const { applied } = await applyObservationBatch(
         ctx,
-        { kind: 'connector', connectorId, source: registration.source },
-        messages,
-        // The row filed is the one whose message stands for its id, so it is always the one answered.
-        (standing) => Promise.resolve(new Map(standing.map(({ index, message }) => [message.id, { ...rows[index], row: rows[index] }] as const))),
+        connector,
+        messages.map(fitObservationMessage),
+        (standing) => resolveConnectorObservations(ctx, connector, standing.map(({ message }) => message)),
       );
       return applied;
     });
