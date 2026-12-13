@@ -2792,8 +2792,10 @@ export const supportingAssetsService = defineService(
           supportingAssetId: held.supportingAssetId,
           cveId: held.cveId,
           mitreTechniqueId: held.mitreTechniqueId,
-          expectationType: null,
+          expectationType: held.expectationType,
+          securityPlatformType: held.securityPlatformType,
           misconfigurationCheck: held.misconfigurationCheck,
+          misconfigurationKind: held.misconfigurationKind,
           misconfigurationDetail: held.misconfigurationDetail,
         }];
       }))));
