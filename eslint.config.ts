@@ -5,7 +5,7 @@ import importPlugin from 'eslint-plugin-import-x';
 import nodePlugin from 'eslint-plugin-n';
 import sort from 'eslint-plugin-sort';
 import { appVersionRules, drizzleSchemaRules, fileFormat, importRules, javascriptOnlyRules, javascriptRules, localeFormattingSelectors, nodeRules, noRawErrorRules, repositorySecurityRules, securityPolicyRules, stylisticRules, typescriptRules } from 'eslint-rules/src/rules';
-import { appPlugin, historyTables } from 'eslint-rules/src/plugins';
+import { appPlugin, findingTables, historyTables } from 'eslint-rules/src/plugins';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
 import fs from 'node:fs';
@@ -148,6 +148,21 @@ export default (async () => {
       plugins: { app: appPlugin },
       rules: {
         'app/no-implicit-index-nulls-order': 'error',
+      },
+    },
+    {
+      files: ['module/src/**/*.ts', 'module/scripts/**/*.ts', 'back/src/**/*.ts', 'utils/src/**/*.ts'],
+      ignores: [
+        '**/*.test.ts',
+        // The findings writer.
+        'module/src/modules/supporting-assets/repository.ts',
+        // Seeds hundreds of thousands of findings for performance measures, which the writer's one
+        // lock step and per-message filing cannot do in the time a measure allows.
+        'module/src/platform-seed/seeders/large-estate-seeder.ts',
+      ],
+      plugins: { app: appPlugin },
+      rules: {
+        'app/no-finding-table-write': ['error', { tables: findingTables }],
       },
     },
     {
