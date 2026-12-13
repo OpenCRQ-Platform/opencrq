@@ -43,21 +43,58 @@ any field the schema does not know, is refused.
 | `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one. |
 | `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. |
 | `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an expectation. |
-| `asset` | yes | `{ "assetId": "<OpenCRQ asset id>" }`. An asset this tenant does not hold is answered `asset_unknown`. |
+| `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). |
 | `kind` | yes | `vulnerability`, `misconfiguration` or `expectation`. |
-| `subject` | yes | `code` and or `name`, at least one. A vulnerability's `code` is a CVE id. |
+| `subject` | yes | `code` and or `name`, at least one. A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. |
 | `result` | for an expectation | `pass` or `fail`; refused on any other kind. |
 | `severity` | no | `{ "level": "critical" \| "high" \| "medium" \| "low" \| "info", "reported": "...", "cvss": 0 to 10 }`. |
 | `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. |
-| `location`, `software`, `versions`, `evidence`, `remediation`, `tags`, `tests`, `effects`, `provenance` | no | Details shown with the observation. |
+| `effects` | no | The controls and techniques the finding touches: see [Effects](#effects). |
+| `location`, `software`, `versions`, `evidence`, `remediation`, `tags`, `tests`, `provenance` | no | Details shown with the observation. |
+
+### Naming the asset
+
+An external connector never creates an asset: it names one the tenant already holds, in either of
+two ways.
+
+- **By what the connector knows of it**:
+  `{ "sourceAssetId": "<the connector's own id>", "hints": { ... } }`. The first time OpenCRQ meets a
+  `sourceAssetId`, it looks for the asset the hints name, with the identity matching it applies to
+  the connectors it ships. When exactly one asset matches, the `sourceAssetId` is paired with it:
+  later messages with that `sourceAssetId` land on the same asset, hints or not, even when their hints
+  would match another one. The asset's **Sources** card lists the connector with its id.
+- **By OpenCRQ's id**: `{ "assetId": "<OpenCRQ asset id>" }`, as shown on the asset's page.
+
+| Hint | Matched against |
+| --- | --- |
+| `hostname`, `fqdn` | A machine's host name, whole, case and a trailing dot ignored: a short name matches the same short name, never a full one starting with it. |
+| `cloudId` | A machine's cloud VM id or cloud resource id. |
+| `hardwareUuid` | A machine's hardware UUID. |
+| `directoryDeviceId` | A machine's device id in the directory. |
+| `macAddresses` | A machine's MAC addresses, any separator, up to 16. |
+| `defenderMachineId` | The machine id Microsoft Defender for Endpoint gives the machine. |
+| `endpointUrl` | An AI target's endpoint URL. |
+| `directoryObjectId` | An identity's object id in the directory. |
+| `sid` | An identity's security identifier. |
+
+The strongest identifier sent decides, in the order of this table from `defenderMachineId` and
+`hardwareUuid` down to the host names: a disagreeing stronger identifier rules an asset out. An IP
+address is never a hint, since it never identifies an asset on its own.
+
+When no asset matches, or when several do, nothing is written and the message is answered
+`asset_unknown`, with the detail `several_assets_match` in the second case. The connector's page
+shows it with the `sourceAssetId` and the hints sent. Deleting the connector forgets its pairings,
+and keeps the findings it sent.
 
 ### A closing statement
 
 Only from a source that sends what it sees in a scope:
 
 ```json
-{ "asset": { "assetId": "<OpenCRQ asset id>" }, "scope": "dmz", "asOf": "2026-12-13T02:10:00Z" }
+{ "asset": { "sourceAssetId": "dmz-web-01" }, "scope": "dmz", "asOf": "2026-12-13T02:10:00Z" }
 ```
+
+The asset is named as in a message, either way.
 
 It closes the observations of this source on that asset and in that scope that were not sent again
 since `asOf`, and no others. A source that sends its own closings gets it refused with
@@ -71,15 +108,16 @@ since `asOf`, and no others. A source that sends its own closings gets it refuse
 { "answers": [
   { "id": "dmz-web-01:CVE-2024-38063", "outcome": "accepted" },
   { "id": "dmz-web-01:tls-weak-cipher", "outcome": "refused", "reason": "subject_not_cve" },
-  { "id": "dmz-db-03:CVE-2025-1094", "outcome": "asset_unknown" }
+  { "id": "dmz-db-03:CVE-2025-1094", "outcome": "asset_unknown" },
+  { "id": "web:CVE-2025-1094", "outcome": "asset_unknown", "detail": "several_assets_match" }
 ] }
 ```
 
 | Outcome | Meaning |
 | --- | --- |
-| `accepted` | Applied. |
+| `accepted` | Applied. Carries `ignoredEffects` when `effects` named ids OpenCRQ does not know. |
 | `ignored` | Changed nothing: a message older than what the observation already holds or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
-| `asset_unknown` | The tenant holds no asset with that id. Nothing is written. |
+| `asset_unknown` | The asset named is not one this tenant holds, or the hints match no asset, or several (`"detail": "several_assets_match"`). Nothing is written. |
 | `refused` | Not applied, with a `reason`. The other items of the call are applied. |
 
 | Refusal reason | Meaning |
@@ -93,7 +131,35 @@ since `asOf`, and no others. A source that sends its own closings gets it refuse
 | `location_invalid` | A port outside 1 to 65535, or a location field too long. |
 | `moved_asset`, `moved_subject` | The id was first sent on another asset, or for another finding. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |
-| `kind_not_accepted` | A misconfiguration, which an external connector cannot send. |
+
+## Effects
+
+`effects` says which controls of the OpenCRQ catalogue a finding touches, and through which ATT&CK
+techniques. It is written on the mapping of the finding's definition, with the connector as origin:
+the unique finding's **Mapping** tab shows it, without any rule. A value stays while an open
+observation of the connector carries it, and falls when none does.
+
+```json
+"effects": {
+  "controls": [
+    { "id": "OSH", "techniques": [ { "id": "T1021.002", "function": "prevent" } ] }
+  ]
+}
+```
+
+- `controls[].id`: a control's id in the catalogue.
+- `controls[].techniques`: the techniques the control acts on for this finding, each with its
+  `function`: `prevent`, `detect` or `renders_unusable`.
+- `controls[].measures`: `{ "reach": 0 to 1 }`, read on an expectation only.
+
+An id OpenCRQ does not know is written nowhere and comes back in the answer:
+
+```json
+{ "id": "dmz-web-02:SMB-SIGNING-OFF", "outcome": "accepted", "ignoredEffects": { "controls": ["NOT-A-CONTROL"], "techniques": ["T9999"] } }
+```
+
+A misconfiguration an external connector sends shows on the asset and its unique finding, but the
+risk figures do not count it yet.
 
 ## Bounds
 
@@ -124,9 +190,17 @@ curl -X POST https://opencrq.example.com/api/observations \
     "version": "1.0",
     "id": "dmz-web-01:CVE-2024-38063",
     "observedAt": "2026-12-13T02:10:00Z",
-    "asset": { "assetId": "0193f1c2-5b7e-7d2a-9c41-2f6a8e0b4d17" },
+    "asset": { "sourceAssetId": "dmz-web-01", "hints": { "hostname": "dmz-web-01", "fqdn": "dmz-web-01.corp.example" } },
     "kind": "vulnerability",
     "subject": { "code": "CVE-2024-38063" },
     "severity": { "level": "critical" }
+  }, {
+    "version": "1.0",
+    "id": "dmz-web-02:SMB-SIGNING-OFF",
+    "observedAt": "2026-12-13T02:10:00Z",
+    "asset": { "assetId": "0193f1c2-5b7e-7d2a-9c41-2f6a8e0b4d17" },
+    "kind": "misconfiguration",
+    "subject": { "code": "SMB-SIGNING-OFF", "name": "SMB signing not required" },
+    "severity": { "level": "high" }
   }]}'
 ```
