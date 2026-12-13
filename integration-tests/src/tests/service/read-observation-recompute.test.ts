@@ -79,6 +79,7 @@ describe('statement observation of the finding-score recompute', () => {
       'cwe_technique_overrides',
       'cwe_weaknesses',
       'entry_openings',
+      'finding_definitions',
       'finding_score_history',
       'finding_scores',
       'mitre_techniques',
