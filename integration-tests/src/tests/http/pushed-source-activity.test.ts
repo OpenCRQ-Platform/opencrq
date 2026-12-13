@@ -1,14 +1,22 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidenceSources, findingSourceCalls, findingSourceUnappliedMessages, serviceAccountTokens } from '@app/module';
+import {
+  assetEvidenceSources,
+  findingSourceCalls,
+  FindingSourceNotFoundError,
+  findingSourceRegistrations,
+  findingSourceUnappliedMessages,
+  serviceAccountTokens,
+  UNAPPLIED_MESSAGES_KEPT_PER_CALL,
+} from '@app/module';
 import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage } from '../../helpers/finding-messages';
-import { db } from '../../setup/db';
+import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
@@ -53,7 +61,7 @@ describe('What a pushed source sent, kept for its page (HTTP)', () => {
     expect(await pushed('acme')).toMatchObject({
       description: 'Nightly scan', state: 'healthy', objects: 1, observations: 1, acceptedInRetention: 1, assetUnknownInRetention: 1, refusedInRetention: 1,
     });
-    expect((await admin().listUnappliedMessages(id, null, new Date())).map(({ messageId, outcome, reason }) => ({ messageId, outcome, reason }))).toEqual(expect.arrayContaining([
+    expect((await admin().listUnappliedMessages(id, null, new Date())).rows.map(({ messageId, outcome, reason }) => ({ messageId, outcome, reason }))).toEqual(expect.arrayContaining([
       { messageId: 'm-2', outcome: 'refused', reason: 'subject_not_cve' },
       { messageId: 'm-3', outcome: 'asset_unknown', reason: null },
     ]));
@@ -61,9 +69,9 @@ describe('What a pushed source sent, kept for its page (HTTP)', () => {
     await post(plainToken, { messages: Array.from({ length: 201 }, () => cve('m-4')) });
 
     expect(await pushed('acme')).toMatchObject({ state: 'failing', refusedInRetention: 2 });
-    const [newest] = await admin().listUnappliedMessages(id, 'refused', new Date());
+    const [newest] = (await admin().listUnappliedMessages(id, 'refused', new Date())).rows;
     expect(newest).toMatchObject({ messageId: null, outcome: 'call_refused', reason: 'too_many_messages' });
-    expect(await admin().listUnappliedMessages(id, 'asset_unknown', new Date())).toHaveLength(1);
+    expect((await admin().listUnappliedMessages(id, 'asset_unknown', new Date())).rows).toHaveLength(1);
   });
 
   it('records the XTM One push like any pushed source', async () => {
@@ -74,7 +82,7 @@ describe('What a pushed source sent, kept for its page (HTTP)', () => {
 
     const xtmOne = await pushed('xtm_one');
     expect(xtmOne).toMatchObject({ pushIdentity: 'xtm_one', state: 'healthy', objects: 1, acceptedInRetention: 1, assetUnknownInRetention: 1 });
-    expect(await admin().listUnappliedMessages(xtmOne!.id, null, new Date())).toEqual([expect.objectContaining({ outcome: 'asset_unknown' })]);
+    expect(await admin().listUnappliedMessages(xtmOne!.id, null, new Date())).toEqual({ rows: [expect.objectContaining({ outcome: 'asset_unknown' })], cut: false });
   });
 
   it('rotates a token that keeps the observations scope, revokes it, saves the description and closings, and deletes the source leaving its observations', async () => {
@@ -112,6 +120,88 @@ describe('What a pushed source sent, kept for its page (HTTP)', () => {
     await services.withOrigin({ type: 'job', tenantId, jobKind: 'jobs-retention', interactive: false }).findingSources.purgeExpiredActivity(new Date());
 
     expect((await db.select({ total: count() }).from(findingSourceCalls).where(eq(findingSourceCalls.registrationId, id)))[0].total).toBe(1);
-    expect((await admin().listUnappliedMessages(id, null, new Date())).map(({ messageId }) => messageId)).toEqual(['m-2']);
+    expect((await admin().listUnappliedMessages(id, null, new Date())).rows.map(({ messageId }) => messageId)).toEqual(['m-2']);
+  });
+
+  it('keeps the first messages not applied of a call, while its counts number them all', async () => {
+    const { id, plainToken } = await admin().registerOutsideSource({ sourceType: 'acme', closesItself: true });
+    const over = UNAPPLIED_MESSAGES_KEPT_PER_CALL + 5;
+
+    await post(plainToken, { messages: Array.from({ length: over }, (_, index) => cve(`m-${index}`, { cve: 'TLS-1' })) });
+    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence(Array.from({ length: over }, (_, index) => ({
+      source: 'tenable', externalId: `f-${index}`, asset: { supportingAssetId: uuidv7() }, cveId: CVE_ID, status: 'open' as const, observedAt: new Date(),
+    })));
+
+    expect(await pushed('acme')).toMatchObject({ refusedInRetention: over });
+    const acme = await admin().listUnappliedMessages(id, null, new Date());
+    expect(acme.rows).toHaveLength(UNAPPLIED_MESSAGES_KEPT_PER_CALL);
+    expect(acme.cut).toBe(true);
+    const xtmOne = (await pushed('xtm_one'))!;
+    expect(xtmOne.assetUnknownInRetention).toBe(over);
+    expect(await admin().listUnappliedMessages(xtmOne.id, null, new Date())).toMatchObject({ rows: { length: UNAPPLIED_MESSAGES_KEPT_PER_CALL }, cut: true });
+  });
+
+  it('runs two rotations at once one after the other, leaving live only the token of the last', async () => {
+    const { id, serviceAccountId } = await admin().registerOutsideSource({ sourceType: 'acme', closesItself: true });
+
+    // Both rotations start while the registration is held, so neither can have revoked before the other reads.
+    const blocker = await pool.connect();
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT id FROM finding_source_registrations WHERE id = $1 FOR UPDATE', [id]);
+    const returned: Array<string> = [];
+    const rotations = Promise.all([0, 1].map(() => admin().rotateOutsideSourceToken(id).then(({ plainToken }) => returned.push(plainToken))));
+    try {
+      await vi.waitFor(async () => {
+        const waiting = await db.execute<{ count: string }>(sql`SELECT count(*) AS count FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+        expect(Number(waiting.rows[0].count)).toBe(2);
+      }, { timeout: 10_000 });
+    } finally {
+      await blocker.query('COMMIT');
+      blocker.release();
+    }
+    await rotations;
+
+    const live = await db.select({ id: serviceAccountTokens.id }).from(serviceAccountTokens)
+      .where(and(eq(serviceAccountTokens.serviceAccountId, serviceAccountId), isNull(serviceAccountTokens.revokedAt)));
+    expect(live).toHaveLength(1);
+    expect((await post(returned[0], { messages: [] })).statusCode).toBe(401);
+    expect((await post(returned[1], { messages: [] })).statusCode).toBe(200);
+  });
+
+  it('refuses another tenant\'s source to a member of this one, and the token changes of a source it does not register', async () => {
+    const { id } = await admin().registerOutsideSource({ sourceType: 'acme', closesItself: true });
+    const other = services.withOrigin((await createTenantWithAdmin(services)).origin).findingSources;
+
+    await expect(other.rotateOutsideSourceToken(id)).rejects.toThrow(FindingSourceNotFoundError);
+    await expect(other.revokeOutsideSourceToken(id)).rejects.toThrow(FindingSourceNotFoundError);
+    await expect(other.updateOutsideSource(id, { description: 'Taken', closesItself: false })).rejects.toThrow(FindingSourceNotFoundError);
+    expect((await other.listPushedSources(new Date())).find((source) => source.sourceType === 'acme')).toBeUndefined();
+    expect(await other.listUnappliedMessages(id, null, new Date())).toEqual({ rows: [], cut: false });
+    expect(await pushed('acme')).toMatchObject({ description: null, closesItself: true });
+
+    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
+      { source: 'tenable', externalId: 'f-1', asset: { supportingAssetId: assetId }, cveId: CVE_ID, status: 'open', observedAt: new Date() },
+    ]);
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'openaev bot' });
+    await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const connectorId = (await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).integrationSettings.getConnectorId('openaev'))!;
+    await db.insert(findingSourceRegistrations).values({ id: uuidv7(), tenantId, connectorId, source: 'openaev', closesItself: true }).onConflictDoNothing();
+    const [builtIn] = await db.select({ id: findingSourceRegistrations.id }).from(findingSourceRegistrations).where(eq(findingSourceRegistrations.connectorId, connectorId));
+    for (const registrationId of [(await pushed('xtm_one'))!.id, builtIn.id]) {
+      await expect(admin().rotateOutsideSourceToken(registrationId)).rejects.toThrow(FindingSourceNotFoundError);
+      await expect(admin().revokeOutsideSourceToken(registrationId)).rejects.toThrow(FindingSourceNotFoundError);
+    }
+  });
+
+  it('writes no call for a request without a token, with an unknown one or with a revoked one', async () => {
+    const { id, plainToken } = await admin().registerOutsideSource({ sourceType: 'acme', closesItself: true });
+    await admin().revokeOutsideSourceToken(id);
+    const unauthenticated = await server.inject({ method: 'POST', url: OBSERVATIONS_PATH, headers: { 'content-type': 'application/json' }, payload: '{"messages":[]}' });
+
+    expect(unauthenticated.statusCode).toBe(401);
+    expect((await post('ocrq_unknown', { messages: [cve('m-1')] })).statusCode).toBe(401);
+    expect((await post(plainToken, { messages: [cve('m-1')] })).statusCode).toBe(401);
+    expect(await db.select({ id: findingSourceCalls.id }).from(findingSourceCalls)).toEqual([]);
   });
 });
