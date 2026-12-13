@@ -86,8 +86,22 @@ const unappliedColumns = (): Array<ColumnDefWithOptionsHeader<UnappliedRow, unkn
     id: 'reason',
     accessorKey: 'reason',
     header: t`Reason`,
-    size: 380,
+    size: 300,
     cell: ({ row }): ReactElement => <span className="truncate">{unappliedReason(row.original)}</span>,
+  },
+  {
+    id: 'sourceAssetId',
+    accessorKey: 'sourceAssetId',
+    header: t`Source asset ID`,
+    size: 200,
+    cell: ({ row }): ReactElement => <span className="truncate font-mono" title={row.original.sourceAssetId ?? undefined}>{row.original.sourceAssetId ?? EMPTY_VALUE}</span>,
+  },
+  {
+    id: 'hints',
+    accessorKey: 'hints',
+    header: t`Hints sent`,
+    size: 300,
+    cell: ({ row }): ReactElement => <span className="truncate font-mono" title={row.original.hints ?? undefined}>{row.original.hints ?? EMPTY_VALUE}</span>,
   },
 ];
 

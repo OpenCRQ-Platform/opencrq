@@ -68,7 +68,7 @@ const SupportingAssetOverviewPage = () => {
   const sourcesBesidePosture = !hasPropertyCard(properties);
   const sourcesCard = (
     <SectionCard title={<span className="flex items-center gap-1.5">{t`Sources`}<AssetSourcesCardInfo /></span>}>
-      <AssetSourcesCard sources={supportingAsset.sources} />
+      <AssetSourcesCard sources={supportingAsset.sources} outsideSources={supportingAsset.outsideSources} />
     </SectionCard>
   );
 

@@ -2141,9 +2141,6 @@ msgstr "Une capture réussie n'est jamais détectée : aucun taux de base d'inci
 msgid "A high worst finding, or a breadth lifting a medium one into this band."
 msgstr "Un pire finding élevé, ou une largeur qui y porte un pire finding moyen."
 
-msgid "A kind of finding this source cannot send"
-msgstr "Un type de finding que cette source ne peut pas envoyer"
-
 msgid "A line takes every function its controls map to in the CSF 2.0 crosswalk, and counts its whole spend in each."
 msgstr "Une ligne prend toutes les fonctions auxquelles ses contrôles correspondent dans la table de correspondance CSF 2.0, et compte toute sa dépense dans chacune."
 
@@ -2912,6 +2909,9 @@ msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veui
 
 msgid "An expectation without its result"
 msgstr "Une attente sans son résultat"
+
+msgid "An external connector, which sends findings on this asset."
+msgstr "Un connecteur externe, qui envoie des findings sur cet actif."
 
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire, qui a donné {band}"
@@ -6184,8 +6184,8 @@ msgstr "Chaque appel est refusé jusqu'à ce que vous renouveliez le jeton. Le c
 msgid "Every column splits the same total, the mean annual loss exposure of each scenario's latest simulation. The six largest primary assets and scenarios are shown, the rest folded into one node."
 msgstr "Chaque colonne répartit le même total, la perte annuelle attendue moyenne de la dernière simulation de chaque scénario. Les six actifs primaires et les six scénarios les plus lourds sont affichés, les autres regroupés en un seul nœud."
 
-msgid "Every connector currently reporting this asset, plus the category fields someone filled in by hand."
-msgstr "Tous les connecteurs qui rapportent cet actif, ainsi que les champs de catégorie saisis à la main."
+msgid "Every connector currently reporting this asset, every external connector sending findings on it, plus the category fields someone filled in by hand."
+msgstr "Chaque connecteur qui remonte actuellement cet actif, chaque connecteur externe qui envoie des findings dessus, ainsi que les champs de catégorie saisis à la main."
 
 msgid "Every connector currently reporting this finding."
 msgstr "Tous les connecteurs signalant actuellement ce finding."
@@ -7246,6 +7246,9 @@ msgstr "Findings élevés"
 msgid "High: {high}"
 msgstr "Élevé : {high}"
 
+msgid "Hints sent"
+msgstr "Indices envoyés"
+
 msgid "History"
 msgstr "Historique"
 
@@ -7801,6 +7804,9 @@ msgstr "Ses findings ne sont pas encore scorés. Le score apparaît après le pr
 
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Ses findings ont été vus pour la dernière fois avant la validité de {validityDays} jours d'un résultat de test fixée dans les paramètres."
+
+msgid "Its hints match several assets"
+msgstr "Ses indices correspondent à plusieurs actifs"
 
 msgid "Its id was first sent for another finding"
 msgstr "Son identifiant a d'abord été envoyé pour un autre finding"
@@ -8560,6 +8566,9 @@ msgstr "Associer une organisation"
 
 msgid "Match the third party to an organization of the threat intelligence to see whether it is named as a victim."
 msgstr "Associez le tiers à une organisation du renseignement sur la menace pour voir s'il est cité comme victime."
+
+msgid "Matched on: {pairedAt}"
+msgstr "Associé le : {pairedAt}"
 
 msgid "Matched:"
 msgstr "Correspondance :"
@@ -10467,8 +10476,8 @@ msgstr "Une des deux parties est basse : soit la faille aboutit difficilement ic
 msgid "One posture question. Not a likelihood."
 msgstr "Une seule question de posture. Pas une vraisemblance."
 
-msgid "One row per connector that has an observation on this asset in the tenant, and one for a hand-typed observation when there is one."
-msgstr "Une ligne par connecteur ayant une observation sur cet actif dans le tenant, et une pour l'observation saisie à la main lorsqu'il y en a une."
+msgid "One row per connector that has an observation on this asset in the tenant, one per id an external connector knows it by, and one for a hand-typed observation when there is one."
+msgstr "Une ligne par connecteur qui a une observation sur cet actif dans le tenant, une par identifiant sous lequel un connecteur externe le connaît, et une pour l'observation saisie à la main s'il y en a une."
 
 msgid "One row per control: the ALE reduction of its best single upgrade in each scenario, summed across the scenarios it appears in, so a control is credited once per scenario, not once per candidate upgrade. The chip names the axis to move. Rows within 2× of each other share a tier and are not ranked against one another, because a ±30% weight error would reorder them. Hover a row to project it onto the timeline; select it to open the control."
 msgstr "Une ligne par contrôle : la réduction d'ALE de sa meilleure amélioration unique dans chaque scénario, additionnée sur les scénarios où il apparaît, un contrôle étant donc crédité une fois par scénario et non une fois par amélioration candidate. La puce nomme l'axe à faire bouger. Les lignes situées à moins d'un facteur 2 l'une de l'autre partagent un palier et ne sont pas classées entre elles, car une erreur de pondération de ±30 % suffirait à les réordonner. Survolez une ligne pour la projeter sur la chronologie, sélectionnez-la pour ouvrir le contrôle."
@@ -13756,6 +13765,9 @@ msgstr "Trier par"
 msgid "Source"
 msgstr "Source"
 
+msgid "Source asset ID"
+msgstr "Identifiant dans la source"
+
 msgid "Source asset id:"
 msgstr "Identifiant dans la source :"
 
@@ -16696,6 +16708,9 @@ msgstr "Chemin le plus faible"
 
 msgid "Weakness classes (CWE)"
 msgstr "Classes de faiblesse (CWE)"
+
+msgid "Weakness reported by an external connector"
+msgstr "Faiblesse signalée par un connecteur externe"
 
 msgid "Weakness reported by OpenAEV"
 msgstr "Faiblesse signalée par OpenAEV"

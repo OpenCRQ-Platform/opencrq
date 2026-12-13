@@ -19,6 +19,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'not_checked': return t`Not checked`;
     case 'openaev_weakness': return t`Weakness reported by OpenAEV`;
     case 'xtm_one_weakness': return t`Weakness reported through XTM One`;
+    case 'outside_weakness': return t`Weakness reported by an external connector`;
     case 'unrecognised_line': return t`Unrecognised line`;
     default: return kind satisfies never;
   }

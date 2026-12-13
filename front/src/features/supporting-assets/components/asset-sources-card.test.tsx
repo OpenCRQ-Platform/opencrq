@@ -53,4 +53,17 @@ describe('AssetSourcesCard', () => {
     expect(screen.getByTestId('asset-source-logo-slot').className).toContain('h-5 w-5');
     expect(screen.queryByTestId('xtm-mark')).toBeNull();
   });
+
+  it('lists an external connector with the id it knows the asset by, beside the connectors reporting it', () => {
+    render(<AssetSourcesCard sources={[entry({ origin: 'user' })]} outsideSources={[{ sourceType: 'acme_scanner', sourceAssetId: 'dmz-web-01', pairedAt: '2026-12-13T02:10:00Z' }]} />);
+    expect(screen.getByText('Set by hand')).toBeTruthy();
+    expect(screen.getByText('acme_scanner')).toBeTruthy();
+    expect(screen.getAllByText('dmz-web-01').length).toBeGreaterThan(0);
+  });
+
+  it('lists an external connector on an asset created by hand, instead of saying nothing reports it', () => {
+    render(<AssetSourcesCard sources={[]} outsideSources={[{ sourceType: 'acme_scanner', sourceAssetId: 'dmz-web-01', pairedAt: '2026-12-13T02:10:00Z' }]} />);
+    expect(screen.getByText('acme_scanner')).toBeTruthy();
+    expect(screen.queryByText('This asset was created by hand.')).toBeNull();
+  });
 });
