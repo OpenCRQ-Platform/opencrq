@@ -472,8 +472,15 @@
     {
       "idx": 67,
       "version": "7",
-      "when": 1797195036035,
-      "tag": "0067_mapping_rules_on_the_message",
+      "when": 1797186610607,
+      "tag": "0067_finding_source_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797198567372,
+      "tag": "0068_mapping_rules_on_the_message",
       "breakpoints": true
     }
   ],

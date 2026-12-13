@@ -48,6 +48,11 @@ import { pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
 import { router } from '../../../trpc';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
+import { createLogger } from '../../../utils/logger';
+
+const { logFromError } = createLogger({ feature: 'supporting-assets' });
+
+const logRecordingFailure = (error: unknown) => logFromError(error, 'Recording a call of XTM One failed');
 
 const SUPPORTING_ASSET_SOURCE_SCHEMA = z.object({
   supportingAssetId: z.uuid(),
@@ -305,7 +310,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
       })),
     }))
     .mutation(async ({ input, ctx: { services, origin } }) => ({
-      items: await services.withOrigin(origin).supportingAssets.upsertPushedEvidence(input.findings),
+      items: await services.withOrigin(origin).supportingAssets.upsertPushedEvidence(input.findings, logRecordingFailure),
     })),
   /** Withdraws XTM One's report of these findings; a finding another source reports stays as it is. */
   // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its findings through it, by name; no screen calls it
@@ -325,7 +330,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
       })),
     }))
     .mutation(({ input, ctx: { services, origin } }) =>
-      services.withOrigin(origin).supportingAssets.withdrawPushedEvidence(input.findings)),
+      services.withOrigin(origin).supportingAssets.withdrawPushedEvidence(input.findings, logRecordingFailure)),
   /**
    * An XTM One push (opencrq #669): each asset is resolved through the identity matcher against the
    * tenant's assets, so a host another source already reports is joined, never duplicated.

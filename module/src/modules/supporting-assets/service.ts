@@ -39,6 +39,7 @@ import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
+import { findingSourcesService } from '../finding-sources/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
@@ -74,6 +75,14 @@ import { diffMemberships, matchPushedGroup, normalizePushedGroups } from './asse
 
 // PostgreSQL limit: 65535 params per query. With ~10 cols per row, 1000 rows stays safe.
 const BATCH_CHUNK_SIZE = 1000;
+
+/**
+ * Takes what failed when a push's call was recorded, after its observations committed: the push
+ * stands, since an error would have XTM One retry what already applied.
+ */
+export type RecordingFailureHandler = (error: unknown) => void;
+
+const ignoreRecordingFailure: RecordingFailureHandler = () => undefined;
 
 export class EvidenceAlreadyExistsError extends StructuredError {
   override readonly name: string = 'EvidenceAlreadyExistsError';
@@ -1997,7 +2006,7 @@ const writeAssetObservations = async (
 export const supportingAssetsService = defineService(
   'supportingAssets',
   supportingAssetsRepository,
-).dependsOn(() => [cveService, organizationsService, techniqueMappingService]).implement({
+).dependsOn(() => [cveService, organizationsService, techniqueMappingService, findingSourcesService]).implement({
   /**
    * Folds the tenant's duplicate assets (opencrq #767): re-runs the identity resolution over every
    * observation on file, and merges each group the resolution now joins into its survivor (the
@@ -2919,9 +2928,9 @@ export const supportingAssetsService = defineService(
    * writes nothing. The asset is the one XTM One pushed, or an OpenCRQ id; a finding on an asset this
    * tenant does not hold answers `asset_unknown` and writes nothing.
    */
-  upsertPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<PushedEvidenceInput>) => {
+  upsertPushedEvidence: async ({ atomic, eventOrigin, deps }, findings: Array<PushedEvidenceInput>, onRecordingFailure: RecordingFailureHandler = ignoreRecordingFailure) => {
     const tenantId = requireTenantId(eventOrigin);
-    return atomic(async (ctx) => {
+    const { answers, applied: recorded } = await atomic(async (ctx) => {
       const { repo: atomicRepo } = ctx;
       await atomicRepo.registerPushIdentity({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION });
       const pushingAccountId = originServiceAccountId(eventOrigin);
@@ -2941,14 +2950,19 @@ export const supportingAssetsService = defineService(
         ]);
         return resolvedById;
       }, { reasonOf: xtmOneReason });
-      return xtmOnePushAnswers(findings, applied, (id): PushOutcome => {
-        const target = resolvedById.get(id);
-        if (known.has(id)) {
-          return 'updated';
-        }
-        return target !== undefined && heldBefore.has(`${target.supportingAssetId}:${target.cveId ?? target.misconfigurationDetail}`) ? 'matched' : 'created';
-      });
+      return {
+        applied,
+        answers: xtmOnePushAnswers(findings, applied, (id): PushOutcome => {
+          const target = resolvedById.get(id);
+          if (known.has(id)) {
+            return 'updated';
+          }
+          return target !== undefined && heldBefore.has(`${target.supportingAssetId}:${target.cveId ?? target.misconfigurationDetail}`) ? 'matched' : 'created';
+        }),
+      };
     });
+    await deps.findingSources.recordPushCall('xtm_one', recorded).catch(onRecordingFailure);
+    return answers;
   },
 
   /**
@@ -2957,9 +2971,9 @@ export const supportingAssetsService = defineService(
    * state, and one left with no source standing closes as no longer reported. A key never pushed is
    * answered ignored, and one already withdrawn changes nothing, so a replay is harmless.
    */
-  withdrawPushedEvidence: async ({ atomic, eventOrigin }, findings: Array<{ source: string, externalId: string }>) => {
+  withdrawPushedEvidence: async ({ atomic, eventOrigin, deps }, findings: Array<{ source: string, externalId: string }>, onRecordingFailure: RecordingFailureHandler = ignoreRecordingFailure) => {
     const tenantId = requireTenantId(eventOrigin);
-    return atomic(async (ctx) => {
+    const { withdrawal, applied } = await atomic(async (ctx) => {
       await ctx.repo.registerPushIdentity({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION });
       const ids = findings.map(xtmOneFindingId);
       const heldById = new Map((await ctx.repo.findObservationsBySourceIds(XTM_ONE_SOURCE, ids)).map((row) => [row.sourceFindingId ?? '', row]));
@@ -2978,11 +2992,16 @@ export const supportingAssetsService = defineService(
         }];
       }))), { reasonOf: xtmOneReason });
       return {
-        withdrawn: result.closed,
-        closed: result.dismissed,
-        items: xtmOneWithdrawalAnswers(findings, new Map(result.applied.map((item) => [item.id, item.answer]))),
+        applied: result.applied,
+        withdrawal: {
+          withdrawn: result.closed,
+          closed: result.dismissed,
+          items: xtmOneWithdrawalAnswers(findings, new Map(result.applied.map((item) => [item.id, item.answer]))),
+        },
       };
     });
+    await deps.findingSources.recordPushCall('xtm_one', applied).catch(onRecordingFailure);
+    return withdrawal;
   },
 
   /**

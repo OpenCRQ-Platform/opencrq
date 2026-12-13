@@ -66,8 +66,14 @@ describe('findingsListSearchSchema', () => {
     expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable', source: 'cisa', type: 'all' });
   });
 
-  it('should fall back to no source filter for a value that names no source at all', async () => {
-    const router = await at('/findings?source=retired_connector');
+  it('should carry the source type of an external connector', async () => {
+    const router = await at('/findings?source=acme-scanner');
+
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ source: 'acme-scanner' });
+  });
+
+  it('should fall back to no source filter for a value that cannot name a source', async () => {
+    const router = await at('/findings?source=Retired%20Connector');
 
     expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable', source: 'all', type: 'all' });
   });

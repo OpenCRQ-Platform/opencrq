@@ -67,9 +67,11 @@ export const connectorStateLabel = (state: ConnectorState): string => {
     case 'unavailable': return t`Unavailable`;
     case 'not_configured': return t`Not configured`;
     case 'never_synced': return t`Never synced`;
+    case 'never_received': return t`Never received`;
     case 'syncing': return t`Syncing`;
     case 'healthy': return t`Healthy`;
     case 'failing': return t`Failing`;
+    case 'silent': return t`Silent`;
   }
 };
 
@@ -79,9 +81,11 @@ export const connectorStateNextMove = (state: ConnectorState, enabled = true): s
     case 'unavailable': return t`Nothing you can do here. Ask an administrator to add the credentials.`;
     case 'not_configured': return t`Bind a service account with Configure.`;
     case 'never_synced': return enabled ? t`Nothing has been imported yet. Press Sync now.` : t`Switched off. Turn it on with Configure.`;
+    case 'never_received': return t`No message has arrived yet. Post one with the token.`;
     case 'syncing': return t`A run is under way.`;
     case 'healthy': return t`The last run went through.`;
     case 'failing': return t`Read the errors, then retry.`;
+    case 'silent': return t`No message for 7 days. Check that the source still posts.`;
   }
 };
 
@@ -93,9 +97,11 @@ export const CONNECTOR_STATE_SEVERITY: Record<ConnectorState, ChipSeverity> = {
   unavailable: 'high',
   not_configured: 'neutral',
   never_synced: 'neutral',
+  never_received: 'neutral',
   syncing: 'info',
   healthy: 'low',
   failing: 'critical',
+  silent: 'medium',
 };
 
 /** The mark a domain carries, the same one on its section header and beside its facet group. */
@@ -104,6 +110,7 @@ export const CONNECTOR_DOMAIN_ICON: Record<ConnectorDomain, AnyIconName> = {
   simulation: 'crosshair',
   compliance: 'clipboard-check',
   threat_intelligence: 'radar',
+  findings: 'inbox',
 };
 
 export const connectorDomainLabel = (domain: ConnectorDomain): string => {
@@ -112,6 +119,7 @@ export const connectorDomainLabel = (domain: ConnectorDomain): string => {
     case 'simulation': return t`Simulation`;
     case 'compliance': return t`Compliance`;
     case 'threat_intelligence': return t`Threat intelligence`;
+    case 'findings': return t`Findings`;
   }
 };
 

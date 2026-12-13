@@ -7,7 +7,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ConnectorListEntry, ConnectorSort, ConnectorTab } from '../connector-list-utils';
+import type { ConnectorListEntry, ConnectorSort, ConnectorTab, IntegrationListEntry, PushCatalogueListEntry, PushedSourceListEntry } from '../connector-list-utils';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import {
@@ -15,6 +15,7 @@ import {
   countConnectorFacets,
   filterConnectors,
   groupConnectorsByDomain,
+  integrationEntryKey,
   offersConfigure,
   scopeFiltersToTab,
   sortConnectors,
@@ -32,6 +33,8 @@ import { ConnectorFacets } from './connector-facets';
 import { ConnectorSectionHeader } from './connector-section';
 import { ConnectorStateChip } from './connector-state-chip';
 import { getConnectors } from './connectors-list';
+import { PushCatalogueCard, PushCatalogueRow, PushedSourceCard, PushedSourceRow } from './pushed-source-cards';
+import { pushedSourceDescription, pushedSourceName } from './pushed-source-identity';
 
 const VIEW_STORAGE_KEY = 'integrations-connectors';
 const VIEWS = ['grid', 'table'] as const;
@@ -39,11 +42,12 @@ const VIEWS = ['grid', 'table'] as const;
 const isIntegrationSource = (source: string): source is IntegrationSource =>
   (INTEGRATION_SOURCES as ReadonlyArray<string>).includes(source);
 
-const useConnectorEntries = (): Array<ConnectorListEntry> => {
+const useConnectorEntries = (): Array<ConnectorListEntry & { kind: 'connector' }> => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.connectors.listConnectors.queryOptions());
   const copy = getConnectors();
   return (data ?? []).map((row) => ({
+    kind: 'connector',
     source: row.source,
     name: copy[row.source].name,
     shortDescription: copy[row.source].shortDescription,
@@ -60,6 +64,45 @@ const useConnectorEntries = (): Array<ConnectorListEntry> => {
     lastRun: row.lastRun,
     schedule: row.schedule,
   }));
+};
+
+const usePushedEntries = (): Array<PushedSourceListEntry> => {
+  const trpc = useTRPC();
+  const { data } = useQuery(trpc.findingSources.listPushedSources.queryOptions());
+  return (data ?? []).map((row) => ({
+    kind: 'pushed',
+    sourceType: row.sourceType,
+    isXtmOne: row.pushIdentity !== null,
+    name: pushedSourceName(row),
+    shortDescription: pushedSourceDescription(row),
+    domain: 'findings',
+    scopeKinds: ['findings'],
+    state: row.state,
+    objects: row.objects,
+    lastMessageAt: row.lastMessageAt,
+    refusedInRetention: row.refusedInRetention,
+  }));
+};
+
+const pushCatalogueEntry = (): PushCatalogueListEntry => ({
+  kind: 'push_catalogue',
+  name: t`External connector (push)`,
+  shortDescription: t`A tool of your own posts its findings to OpenCRQ as observation messages, with a token that can do nothing else.`,
+  domain: 'findings',
+  scopeKinds: ['findings'],
+  state: 'not_configured',
+});
+
+const EntryCard: FunctionComponent<{ entry: IntegrationListEntry, tab: ConnectorTab, canConfigure: boolean }> = ({ entry, tab, canConfigure }) => {
+  if (entry.kind === 'pushed') {
+    return <PushedSourceCard entry={entry} />;
+  }
+  if (entry.kind === 'push_catalogue') {
+    return <PushCatalogueCard entry={entry} />;
+  }
+  return tab === 'deployed'
+    ? <DeployedConnectorCard entry={entry} configureAction={offersConfigure(entry.state, canConfigure) ? <ConfigureAction entry={entry} /> : null} />
+    : <CatalogueConnectorCard entry={entry} />;
 };
 
 /**
@@ -145,9 +188,13 @@ export const ConnectorsPage: FunctionComponent<{ tab: ConnectorTab }> = ({ tab }
     { value: 'table', icon: <Icon name="list" size={16} />, tooltip: t`Lines view` },
   ];
 
-  const entries = useConnectorEntries();
+  const connectors = useConnectorEntries();
+  const pushed = usePushedEntries();
   // Disjoint by construction: the deployment either carries a connector's credentials or it does not.
-  const onTab = entries.filter((entry) => (tab === 'deployed' ? entry.platformConfigured : !entry.platformConfigured));
+  const onTab: Array<IntegrationListEntry> = [
+    ...connectors.filter((entry) => (tab === 'deployed' ? entry.platformConfigured : !entry.platformConfigured)),
+    ...(tab === 'deployed' ? pushed : [pushCatalogueEntry()]),
+  ];
   const counts = countConnectorFacets(onTab, filters);
   const sections = groupConnectorsByDomain(sortConnectors(filterConnectors(onTab, filters), sort));
   const matched = sections.reduce((total, section) => total + section.connectors.length, 0);
@@ -202,23 +249,21 @@ export const ConnectorsPage: FunctionComponent<{ tab: ConnectorTab }> = ({ tab }
             >
               {view === 'grid' ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {section.connectors.map((entry) => (tab === 'deployed'
-                    ? (
-                      <DeployedConnectorCard
-                        key={entry.source}
-                        entry={entry}
-                        configureAction={offersConfigure(entry.state, canConfigure)
-                          ? <ConfigureAction entry={entry} />
-                          : null}
-                      />
-                    )
-                    : <CatalogueConnectorCard key={entry.source} entry={entry} />))}
+                  {section.connectors.map((entry) => (
+                    <EntryCard key={integrationEntryKey(entry)} entry={entry} tab={tab} canConfigure={canConfigure} />
+                  ))}
                 </div>
               ) : (
                 <div className="flex flex-col">
-                  {section.connectors.map((entry) => (
-                    <ConnectorRow key={entry.source} entry={entry} tab={tab} canConfigure={canConfigure} />
-                  ))}
+                  {section.connectors.map((entry) => {
+                    if (entry.kind === 'pushed') {
+                      return <PushedSourceRow key={integrationEntryKey(entry)} entry={entry} />;
+                    }
+                    if (entry.kind === 'push_catalogue') {
+                      return <PushCatalogueRow key={integrationEntryKey(entry)} entry={entry} />;
+                    }
+                    return <ConnectorRow key={integrationEntryKey(entry)} entry={entry} tab={tab} canConfigure={canConfigure} />;
+                  })}
                 </div>
               )}
             </ConnectorSectionHeader>

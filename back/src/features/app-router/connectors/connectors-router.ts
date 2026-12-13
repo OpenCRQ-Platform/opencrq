@@ -208,13 +208,14 @@ export const connectorsRouter = (
       }
       const scoped = services.withOrigin(origin);
       const staleAfterSeconds = workerStaleAfterSeconds();
-      const [settings, openctiSettings, defaultThreats, activeCounts, recordsIngested, workerAnswering] = await Promise.all([
+      const [settings, openctiSettings, defaultThreats, activeCounts, recordsIngested, workerAnswering, pushedSources] = await Promise.all([
         scoped.integrationSettings.getAllIntegrationSettings(),
         scoped.openctiConnector.getSettings(tenantId),
         scoped.defaultThreats.getSettings(tenantId),
         scoped.jobs.getActiveRunCounts(tenantId, JOB_BACKED_CONNECTOR_KINDS),
         scoped.connectors.countIngestedRecords(tenantId),
         scoped.workers.isAnyWorkerAlive(staleAfterSeconds),
+        scoped.findingSources.countPushedSources(),
       ]);
       const configurations = resolveConnectorConfigurations(config().connectors, tenantId, settings, openctiSettings, defaultThreatsRunState(defaultThreats));
       return {
@@ -222,7 +223,7 @@ export const connectorsRouter = (
       // Default Threats is on for every tenant by default, so it says nothing about what the tenant configured.
         configuredConnectors: Object.entries(configurations)
           .filter(([source, c]) => source !== 'default_threats' && c.platformConfigured && c.tenantConfigured && c.enabled)
-          .length,
+          .length + pushedSources,
         queuedRuns: activeCounts.queued,
         runningNow: activeCounts.running,
         recordsIngested,

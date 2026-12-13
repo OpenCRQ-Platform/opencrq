@@ -13,6 +13,7 @@ export const createObservationsRouteDeps = (db: DrizzleDB, logError: Observation
     authenticate: (rawToken) => services.withOrigin({ type: 'system' }).serviceAccountTokens.validateToken(rawToken),
     findSource: (account) => asAccount(account).findingSources.findOutsideSourceByAccount(account.serviceAccountId),
     apply: (account, source, items) => asAccount(account).supportingAssets.applyOutsideMessages(source, items),
+    record: (account, source, call) => asAccount(account).findingSources.recordCall(source.id, call),
     limiter: createRateLimiter({ capacity: CALLS_PER_MINUTE, windowMs: 60_000 }),
     logError,
   };
