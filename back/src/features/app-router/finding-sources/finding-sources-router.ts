@@ -17,6 +17,7 @@ export const findingSourcesRouter = (securityProcedure: TenantSecurityProcedure)
     .query(async ({ ctx: { services, origin } }) => (await services.withOrigin(origin).findingSources.listOutsideSources())
       .map((source) => ({ ...source, createdAt: source.createdAt.toISOString() }))),
   /** Answers the account's token, which is never shown again. */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- API clients call it to register an external connector; no screen does
   registerOutsideSource: securityProcedure
     .input(z.object({ sourceType: z.string().regex(FINDING_SOURCE_TYPE_PATTERN), closesItself: z.boolean() }))
     .output(z.object({ id: z.string(), serviceAccountId: z.string(), plainToken: z.string() }))
@@ -24,6 +25,7 @@ export const findingSourcesRouter = (securityProcedure: TenantSecurityProcedure)
       FindingSourceTypeRefusedError,
       () => services.withOrigin(origin).findingSources.registerOutsideSource(input),
     )),
+  // eslint-disable-next-line app/no-unused-router-endpoint -- API clients call it to delete an external connector; no screen does
   deleteOutsideSource: securityProcedure
     .input(z.object({ id: z.uuid() }))
     .output(z.void())
