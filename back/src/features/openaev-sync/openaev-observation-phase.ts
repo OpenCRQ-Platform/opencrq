@@ -54,8 +54,7 @@ export interface ObservationPhaseServices {
     upsertScanMeasurements: (input: { connectorId: string, measurements: Array<ScanMeasurementInput> }) => Promise<void>,
   },
   supportingAssets: {
-    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow>) => Promise<unknown>,
-    applyObservations: (connectorId: string, rows: Array<WeaknessEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
+    applyObservations: (connectorId: string, rows: Array<ExpectationEvidenceRow | WeaknessEvidenceRow>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -268,7 +267,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     }
     const evidenceRows = withInjectorContracts(uncontractedRows, contractsBySimulation);
     if (evidenceRows.length > 0) {
-      await svc.supportingAssets.bulkUpsertEvidence(evidenceRows);
+      tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, evidenceRows));
       await svc.openaevConnector.markEvidenceWritten({ connectorId, entries: written, writtenAt: now() });
     }
     // A VULNERABILITY document is a scan of the asset, not a technique test: it writes a measurement

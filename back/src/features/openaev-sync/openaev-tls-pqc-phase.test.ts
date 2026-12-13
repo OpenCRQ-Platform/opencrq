@@ -41,7 +41,7 @@ const mocks = {
   getInjectStatusAllTraces: vi.fn(),
   getTlsPqcCursor: vi.fn(),
   saveTlsPqcCursor: vi.fn(),
-  bulkUpsertEvidence: vi.fn(),
+  applyObservations: vi.fn(),
   applyStatement: vi.fn(),
   findMisconfigurationObservedAtByScope: vi.fn(),
 };
@@ -65,7 +65,7 @@ const svc: TlsPqcPhaseServices = {
     saveTlsPqcCursor: mocks.saveTlsPqcCursor,
   },
   supportingAssets: {
-    bulkUpsertEvidence: mocks.bulkUpsertEvidence,
+    applyObservations: mocks.applyObservations,
     applyStatement: mocks.applyStatement,
     findMisconfigurationObservedAtByScope: mocks.findMisconfigurationObservedAtByScope,
   },
@@ -97,9 +97,10 @@ const resetMocks = () => {
   mocks.getInjectStatusAllTraces.mockResolvedValue({});
   mocks.getTlsPqcCursor.mockResolvedValue(null);
   mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
+  mocks.applyObservations.mockResolvedValue([]);
 };
 
-const writtenRows = (): Array<MisconfigurationEvidenceRow> => mocks.bulkUpsertEvidence.mock.calls.flatMap((call: Array<Array<MisconfigurationEvidenceRow>>) => call[0]);
+const writtenRows = (): Array<MisconfigurationEvidenceRow> => mocks.applyObservations.mock.calls.flatMap(([, rows]: Array<Array<MisconfigurationEvidenceRow>>) => rows);
 
 describe('syncTlsPqcChecks', () => {
   beforeEach(() => {
@@ -127,16 +128,16 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.applyObservations).not.toHaveBeenCalled();
     expect(mocks.applyStatement).not.toHaveBeenCalled();
   });
 
   it('writes the checks, then sends the statement of each asset its latest check targeted, dated before the writes', async () => {
     const order: Array<string> = [];
     const startedAt = new Date();
-    mocks.bulkUpsertEvidence.mockImplementation(() => {
+    mocks.applyObservations.mockImplementation(() => {
       order.push('write');
-      return Promise.resolve();
+      return Promise.resolve([]);
     });
     mocks.applyStatement.mockImplementation(() => {
       order.push('statement');
@@ -173,6 +174,23 @@ describe('syncTlsPqcChecks', () => {
     }));
   });
 
+  it('sends each run of the window as its own messages, oldest first, so every run is one more result of its checks', async () => {
+    givenInjects([
+      tlsPqcInject('inject-new', '2026-12-04T10:00:00Z', ['asset-a']),
+      tlsPqcInject('inject-old', '2026-12-01T10:00:00Z', ['asset-a']),
+    ], {
+      'inject-new': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+      'inject-old': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+    mocks.applyObservations.mockResolvedValue([{ answer: { outcome: 'ignored', reason: 'older' } }]);
+
+    await sync();
+
+    expect(mocks.applyObservations).toHaveBeenCalledTimes(2);
+    expect(mocks.applyObservations).toHaveBeenNthCalledWith(1, 'connector-1', [expect.objectContaining({ sourceInjectId: 'inject-old' })]);
+    expect(mocks.applyObservations).toHaveBeenNthCalledWith(2, 'connector-1', [expect.objectContaining({ sourceInjectId: 'inject-new' })]);
+  });
+
   it('reaches an asset through the group the check targeted', async () => {
     mocks.listAssetGroups.mockResolvedValue([{ asset_group_id: 'group-1', asset_group_name: 'Edge', asset_group_assets: ['asset-b'], asset_group_dynamic_assets: [] }]);
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', [], { inject_asset_groups: ['group-1'] })], {});
@@ -191,7 +209,7 @@ describe('syncTlsPqcChecks', () => {
     await sync();
 
     expect(mocks.applyStatement).not.toHaveBeenCalled();
-    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.applyObservations).not.toHaveBeenCalled();
   });
 
   it('finds the checks of the simulations that finished, and ignores the injects of any other injector', async () => {
@@ -366,7 +384,7 @@ describe('the checks of syncTlsPqcChecks', () => {
 
     await sync({ signal: controller.signal });
 
-    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.applyObservations).not.toHaveBeenCalled();
     expect(mocks.saveTlsPqcCursor).not.toHaveBeenCalled();
   });
 });
