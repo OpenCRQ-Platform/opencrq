@@ -81,6 +81,21 @@ const READS: { [Name in keyof typeof FINDINGS_SOURCES]: Parameters<(typeof FINDI
     heldCves: new Set(['CVE-2024-38063']),
     cveAssetIdMap: assetIdMap,
   },
+  'platform-seed-defender-vulnerabilities': {
+    observedAt: new Date(at),
+    findings: [{ assetId: ASSET_ID, deviceId: 'device-1', cve: 'CVE-2024-38063' }],
+  },
+  'platform-seed-technique-tests': [{
+    openaevAssetId: 'oaev-asset-7', assetId: ASSET_ID, observedAt: new Date(at), technique: { externalId: 'T1059.001', name: 'PowerShell' },
+    expectationType: 'prevention', securityPlatformType: 'EDR', failed: true, scenario: { id: 'scenario-1', name: 'Ransomware' }, simulationId: 'sim-1', injectId: 'inject-1',
+  }],
+  'platform-seed-tls-pqc-checks': {
+    run: { simulationId: 'sim-1', injectId: 'inject-1', finishedAt: new Date(at) },
+    checks: [
+      { openaevAssetId: 'oaev-asset-7', assetId: ASSET_ID, kind: 'no_hybrid_key_exchange', port: 8443, line: 'pay.example:8443: no hybrid key exchange' },
+      { openaevAssetId: 'oaev-asset-7', assetId: ASSET_ID, kind: 'no_tls13', port: 8443, line: null },
+    ],
+  },
 };
 
 const sent = (name: keyof typeof FINDINGS_SOURCES): ReadonlyArray<ObservationMessage> => {
