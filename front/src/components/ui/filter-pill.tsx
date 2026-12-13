@@ -55,6 +55,9 @@ export const FilterPill: FunctionComponent<FilterPillProps> = ({ label, valueLab
 interface FilterPillCheckboxItemProps {
   checked: boolean,
   onToggle: () => void,
+  /** Listed but not choosable, so the menu keeps its shape; `hint` says why. */
+  disabled?: boolean,
+  hint?: string,
   children: ReactNode,
 }
 
@@ -62,17 +65,25 @@ interface FilterPillCheckboxItemProps {
  * One choice of a filter that takes several at once. The menu stays open on a toggle, so several are
  * checked in one visit; the box is drawn only, the row being the control.
  */
-export const FilterPillCheckboxItem: FunctionComponent<FilterPillCheckboxItemProps> = ({ checked, onToggle, children }) => (
+export const FilterPillCheckboxItem: FunctionComponent<FilterPillCheckboxItemProps> = ({ checked, onToggle, disabled, hint, children }) => (
   <MenuItem
     role="menuitemcheckbox"
     aria-checked={checked}
-    startIcon={<Checkbox checked={checked} tabIndex={-1} aria-hidden className="pointer-events-none" />}
+    disabled={disabled}
+    startIcon={<Checkbox checked={checked} disabled={disabled} tabIndex={-1} aria-hidden className="pointer-events-none" />}
     onSelect={(event) => {
       event.preventDefault();
       onToggle();
     }}
   >
-    {children}
+    {hint === undefined
+      ? children
+      : (
+        <span className="flex flex-col">
+          {children}
+          <Text as="span" variant="content-compact" className="text-default-secondary">{hint}</Text>
+        </span>
+      )}
   </MenuItem>
 );
 

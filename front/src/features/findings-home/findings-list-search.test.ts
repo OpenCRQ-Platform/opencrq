@@ -72,6 +72,22 @@ describe('findingsListSearchSchema', () => {
     expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable', source: 'all', type: 'all' });
   });
 
+  it('should open a saved address on the technique type as the expectations', async () => {
+    const router = await at('/findings?type=technique');
+
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ type: 'expectation' });
+  });
+
+  it.each(['vulnerability', 'misconfiguration'])('should open an address asking Passed of the %s type without it', async (type) => {
+    expect((await at(`/findings?state=passed&type=${type}`)).state.matches.at(-1)?.search).toMatchObject({ state: 'applicable', type });
+    expect((await at(`/findings?state=passed,resolved&type=${type}`)).state.matches.at(-1)?.search).toMatchObject({ state: 'resolved', type });
+  });
+
+  it('should keep Passed for the expectations and every type', async () => {
+    expect((await at('/findings?state=passed&type=expectation')).state.matches.at(-1)?.search).toMatchObject({ state: 'passed' });
+    expect((await at('/findings?state=passed')).state.matches.at(-1)?.search).toMatchObject({ state: 'passed', type: 'all' });
+  });
+
   it.each(['CVE-2023-4966', 'T1059.001:detection', 'T1003:prevention'])('should read the vulnerability %j from the address', async (token) => {
     const router = await at(`/findings?state=all&vulnerability=${encodeURIComponent(token)}`);
 

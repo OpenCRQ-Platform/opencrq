@@ -2,34 +2,18 @@ import { Chip, Text } from '@filigran/design-system';
 import type { ReactElement } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { FindingKind, FindingMisconfiguration, FindingTableRow } from '../findings-table-utils';
-import type { FlawKind } from '../../finding-detail';
+import type { FindingMisconfiguration, FindingTableRow } from '../findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { CutText } from '../../../components/shared/cut-text';
 import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
-import { configurationCheckTypeLabel, EvidenceStateChip, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
+import { FindingListStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
-import { formatDate, getAssetCategoryLabel } from '../../../utils';
+import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
-
-const flawKindOf = (row: FindingTableRow): FlawKind => {
-  if (row.misconfiguration !== null) {
-    return misconfigurationFlawKind(row.misconfiguration.check);
-  }
-  return row.kind === 'vulnerability' ? 'cve' : 'technique';
-};
-
-const findingKindLabel = (kind: FindingKind): string => {
-  switch (kind) {
-    case 'vulnerability': return t`Vulnerability`;
-    case 'detection_response': return t`Control Response: Detection`;
-    case 'prevention_response': return t`Control Response: Prevention`;
-    case 'control_response': return t`Control Response`;
-    case 'misconfiguration': return configurationCheckTypeLabel();
-  }
-};
+import { findingTypeLabel } from './finding-type-filter';
+import { LastSeenCell } from './last-seen-cell';
 
 const misconfigurationDetail = ({ kind, port, detail, line }: FindingMisconfiguration): string =>
   (line === null ? misconfigurationLabel(kind, port, detail) : unrecognisedLinesText(line));
@@ -49,17 +33,10 @@ export const findingsTableColumns = <T extends FindingTableRow>(
   const stateColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showState
     ? [{
       id: 'currentState',
-      accessorFn: (row) => row.currentState,
+      accessorFn: (row) => row.listState,
       header: t`State`,
       size: 170,
-      cell: ({ row }): ReactElement => (
-        <EvidenceStateChip
-          state={row.original.currentState}
-          kind={flawKindOf(row.original)}
-          origin={row.original.stateOrigin}
-          dismissalType={row.original.dismissalType}
-        />
-      ),
+      cell: ({ row }): ReactElement => <FindingListStateChip state={row.original.listState} dismissalType={row.original.dismissalType} />,
     }]
     : [];
 
@@ -140,12 +117,10 @@ export const findingsTableColumns = <T extends FindingTableRow>(
     },
     {
       id: 'kind',
-      accessorFn: (row) => findingKindLabel(row.kind),
+      accessorFn: (row) => findingTypeLabel(row.kind),
       header: t`Type`,
-      size: 200,
-      cell: ({ row }): ReactElement => (
-        <Chip label={findingKindLabel(row.original.kind)} />
-      ),
+      size: 160,
+      cell: ({ row }): ReactElement => <Chip label={findingTypeLabel(row.original.kind)} />,
     },
     ...stateColumns,
     ...reappearanceColumns,
@@ -187,11 +162,11 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       accessorFn: (row) => row.lastEvaluatedAt,
       sortUndefined: 'last',
       header: t`Last seen`,
-      size: 140,
+      size: 190,
       cell: ({ row }): ReactElement => (
-        row.original.lastEvaluatedAt === null
-          ? <EmptyValue />
-          : <span className="text-default-secondary">{formatDate(row.original.lastEvaluatedAt)}</span>
+        <TooltipHintProvider>
+          <LastSeenCell lastEvaluatedAt={row.original.lastEvaluatedAt} staleTest={row.original.staleTest} />
+        </TooltipHintProvider>
       ),
     },
     {

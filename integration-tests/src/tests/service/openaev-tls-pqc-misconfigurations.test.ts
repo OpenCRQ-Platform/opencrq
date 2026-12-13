@@ -71,7 +71,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       now: () => new Date(),
     });
 
-  const list = async (params: { type?: 'misconfiguration' | 'vulnerability' | 'technique' | null, state?: 'applicable' | 'dismissed' | null } = {}) =>
+  const list = async (params: { type?: 'misconfiguration' | 'vulnerability' | 'expectation' | null, state?: 'applicable' | 'dismissed' | null } = {}) =>
     services.withOrigin(adminOrigin).findingScore.listScoredFindings({
       page: 1, limit: 50, state: params.state === undefined ? null : params.state, source: null, type: params.type ?? null, search: null, mappedToOrganizationId: null, sortBy: 'name', sortDesc: false,
     });
@@ -166,12 +166,12 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect((await list({ state: 'applicable' })).total).toBe(0);
   });
 
-  it('filters the findings list on the misconfiguration type', async () => {
+  it('filters the findings list on the expectation type, which a tls-pqc check is', async () => {
     await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
 
-    expect((await list({ type: 'misconfiguration' })).total).toBe(1);
+    expect((await list({ type: 'expectation' })).total).toBe(1);
+    expect((await list({ type: 'misconfiguration' })).total).toBe(0);
     expect((await list({ type: 'vulnerability' })).total).toBe(0);
-    expect((await list({ type: 'technique' })).total).toBe(0);
   });
 
   it('counts a weak certificate against data in transit encryption and a key below the transition floor against nothing, with no effect on the engine', async () => {

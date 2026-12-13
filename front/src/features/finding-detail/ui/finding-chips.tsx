@@ -1,9 +1,9 @@
 import { Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { CvssSeverityLevel, DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
+import type { CvssSeverityLevel, DismissalType, EvidenceHistoryOrigin, FindingListState } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { FlawKind } from '../dismissal-vocabulary';
-import { dismissedStateLabel } from '../dismissal-vocabulary';
+import { dismissalTypeLabel, dismissedStateLabel, findingListStateLabel } from '../dismissal-vocabulary';
 import { CVSS_SEVERITY_TONES, getCvssSeverityLabel } from '../../../utils';
 
 /** CVSS severity, never the finding's own band: the two vocabularies stay apart on this page. */
@@ -32,4 +32,12 @@ export const EvidenceStateChip: FunctionComponent<{
     return <Chip severity="critical" label={t`Applicable`} />;
   }
   return <Chip severity="neutral" label={dismissedStateLabel({ kind, origin, dismissalType })} />;
+};
+
+/** A finding's state on the lists, as the server read it; a person's decision keeps the type it was recorded under. */
+export const FindingListStateChip: FunctionComponent<{ state: FindingListState, dismissalType: DismissalType | null }> = ({ state, dismissalType }) => {
+  if (state === 'applicable') {
+    return <Chip severity="critical" label={findingListStateLabel(state)} />;
+  }
+  return <Chip severity="neutral" label={state === 'set_aside' && dismissalType !== null ? dismissalTypeLabel(dismissalType) : findingListStateLabel(state)} />;
 };

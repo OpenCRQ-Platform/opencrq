@@ -9,6 +9,7 @@ import type { AssetImpact, AttackShare, ImpactContribution } from './impact';
 import type { ScenarioReadiness } from './readiness';
 import type { ScenarioFindingsQuery, ScenarioPageQuery, ScenarioSupportingAssetSortKey } from './scenario-lists';
 import type { TefMode } from './schema';
+import type { FindingDefinitionKind } from '../supporting-assets/constants';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import type { CveExploitationAnswer, CveExploitationReachedAsset } from './cve-exploitation';
 import type { EvidenceHealthReading, EvidenceHealthSource, EvidenceHealthState, SourceRunHealth } from './evidence-health';
@@ -319,7 +320,7 @@ const placeOnReach = async <T extends { supportingAssetId: string }>(
  * third parties operating its asset, none for the tenant's own, and for a misconfiguration, which no
  * score line carries, the sources reporting it.
  */
-const describeFindingRows = async <T extends { id: string, supportingAssetId: string, cveId: string | null }>(
+const describeFindingRows = async <T extends { id: string, supportingAssetId: string, cveId: string | null, kind: FindingDefinitionKind }>(
   repo: Repo,
   primaryAssets: Array<{ id: string, name: string }>,
   rows: Array<T>,
@@ -334,7 +335,7 @@ const describeFindingRows = async <T extends { id: string, supportingAssetId: st
   const sourcesById = new Map(sources.map((row) => [row.evidenceId, row.sources]));
   return placed.map((row) => ({
     ...row,
-    findingType: row.cveId === null ? 'misconfiguration' as const : 'vulnerability' as const,
+    findingType: row.kind,
     thirdParties: (operatorsByAssetId.get(row.supportingAssetId) ?? []).map(({ id, name }) => ({ id, name })),
     misconfigurationSources: row.cveId === null ? sourcesById.get(row.id) ?? [] : null,
   }));

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { RouteTab } from '../../../components/shared';
 import { RouteTabs } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
-import { findingsListSearchSchema } from '../findings-list-search';
+import { findingTypeSearchParam } from '../findings-list-search';
 import { FindingsKpiPanel, UniqueFindingsKpiPanel } from './findings-kpi-panel';
 
 interface FindingsListShellProps {
@@ -17,7 +17,7 @@ export const FindingsListShell: FunctionComponent<FindingsListShellProps> = ({ v
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
   const { type: searchedType } = useSearch({ strict: false });
-  const typeFilter = view === 'all' ? findingsListSearchSchema.shape.type.parse(searchedType) : 'all';
+  const typeFilter = view === 'all' ? findingTypeSearchParam.parse(searchedType) : 'all';
   const type = typeFilter === 'all' ? null : typeFilter;
   const { data: scope } = useQuery(trpc.organizations.getOrganization.queryOptions(
     { id: organizationId ?? '' },

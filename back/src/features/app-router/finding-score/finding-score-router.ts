@@ -14,12 +14,11 @@ import {
   DISMISSAL_TYPE_VALUES,
   EVIDENCE_HISTORY_ORIGINS,
   EXPECTATION_TYPE_VALUES,
+  FINDING_DEFINITION_KIND_VALUES,
   FINDING_LIST_STATES,
   FINDING_SORT_KEYS,
-  FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
   INTEGRATION_SOURCES,
-  isWithinValidity,
   MAPPING_CONFIDENCE_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
@@ -27,6 +26,7 @@ import {
   MISCONFIGURATION_OPERATORS,
   RiskScopeNotFoundError,
   SEVERITY_BANDS,
+  staleTest,
   STRENGTH_REFERENCE_RUNGS,
   STRENGTH_RUNGS,
   SupportingAssetNotFoundError,
@@ -36,7 +36,7 @@ import {
   UNIQUE_FINDING_PAGE_SORT_KEYS,
   UNKNOWN_EXPOSURE_COUNTS_AS_VALUES,
 } from '@app/module';
-import type { FindingListState } from '@app/module';
+import type { FindingDefinitionKind, FindingListState, StaleTest, TestResultValidity } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -415,6 +415,18 @@ const FindingBaselinesSchema = z.object({
   newInPreviousWindow: z.number().int(),
 });
 
+const StaleTestSchema = z.object({
+  days: z.number().int(),
+  afterDays: z.number().int(),
+  counts: z.boolean(),
+}) satisfies z.ZodType<StaleTest>;
+
+/** Every row of a page read against one validity and one instant, so the rows and their tooltips agree. */
+const withStaleTests = <T extends { type: FindingDefinitionKind, lastEvaluatedAt: Date | null }>(items: Array<T>, validity: TestResultValidity) => {
+  const now = new Date();
+  return items.map((item) => ({ ...item, staleTest: staleTest(item, validity, now) }));
+};
+
 const FindingListRowSchema = z.object({
   evidenceId: z.uuid(),
   supportingAssetId: z.uuid(),
@@ -424,6 +436,7 @@ const FindingListRowSchema = z.object({
   nvdRecordMissing: z.boolean(),
   currentState: z.enum(EVIDENCE_STATE_VALUES),
   listState: z.enum(FINDING_LIST_STATES),
+  type: z.enum(FINDING_DEFINITION_KIND_VALUES),
   reappearanceCount: z.number().int(),
   /** Of the latest history row, null on a finding that has none. */
   stateOrigin: z.enum(EVIDENCE_HISTORY_ORIGINS).nullable(),
@@ -451,14 +464,14 @@ const FindingListRowSchema = z.object({
   sources: z.array(z.string()),
   sourceCount: z.number().int(),
   lastEvaluatedAt: z.date().nullable(),
+  /** Set on an expectation whose last test is older than the validity of a test result alone. */
+  staleTest: StaleTestSchema.nullable(),
   firstSeenAt: z.date(),
 });
 
 /** A finding of a control's list, with the members of the control a measurement rule counts it against. */
 const ControlFindingRowSchema = FindingListRowSchema.extend({
   countsAgainst: z.array(z.uuid()),
-  /** An applicable or passed finding last seen before the tenant's validity of a test result, which the engine therefore does not count. */
-  tooOldToCount: z.boolean(),
 });
 
 const ControlFindingsInput = estateInput.extend({
@@ -471,6 +484,7 @@ const ControlFindingsInput = estateInput.extend({
 });
 
 const ControlUniqueFindingRowSchema = z.object({
+  type: z.enum(FINDING_DEFINITION_KIND_VALUES),
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
   detail: z.string().nullable(),
@@ -721,7 +735,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       states: ListStatesFilterSchema,
       source: FindingSourceFilterSchema,
       vulnerability: VulnerabilityFilterSchema.nullable().default(null),
-      type: z.enum(FINDING_TYPE_VALUES).nullable().default(null),
+      type: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable().default(null),
       technique: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN).nullable().default(null),
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
     }).refine((input) => input.technique === null || input.vulnerability?.kind === 'cve', {
@@ -734,7 +748,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       if (input.technique !== null && !(await svc.mitreAttack.getTechniqueIdsByExternalIds([input.technique])).has(input.technique)) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'No ATT&CK technique has this external id' });
       }
-      return svc.findingScore.listScoredFindings({
+      const [page, validity] = await Promise.all([svc.findingScore.listScoredFindings({
         page: input.page,
         limit: input.limit,
         state: input.state,
@@ -747,14 +761,15 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         sortBy: input.sortBy ?? 'score',
         sortDesc: input.sortDesc,
-      });
+      }), svc.crqIndicatorSettings.getCrqIndicatorSettings()]);
+      return { ...page, items: withStaleTests(page.items, validity) };
     }),
 
   listUniqueFindings: procedure
     .input(pagedInput(UNIQUE_FINDING_PAGE_SORT_KEYS).extend(estateInput.shape).extend({
       source: FindingSourceFilterSchema,
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
-      type: z.enum(FINDING_TYPE_VALUES).nullable().default(null),
+      type: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable().default(null),
     }))
     .output(pagedOutput(UniqueFindingRowSchema))
     .query(async ({ input, ctx: { services, origin } }) => {
@@ -793,14 +808,11 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         }),
         svc.crqIndicatorSettings.getCrqIndicatorSettings(),
       ]);
-      const now = new Date();
       return {
         ...page,
-        items: page.items.map((item) => ({
+        items: withStaleTests(page.items, validity).map((item) => ({
           ...item,
           countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind, item.assetCategoryId),
-          tooOldToCount: (item.listState === 'applicable' || item.listState === 'passed')
-            && !isWithinValidity(item.lastEvaluatedAt ?? item.firstSeenAt, validity, now),
         })),
       };
     }),
@@ -1004,7 +1016,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     }),
 
   getFindingsPanelCounts: procedure
-    .input(estateInput.extend({ type: z.enum(FINDING_TYPE_VALUES).nullable().default(null) }))
+    .input(estateInput.extend({ type: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable().default(null) }))
     .output(FindingsPanelCountsSchema)
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
@@ -1059,7 +1071,11 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         capabilityExternalIds: controls,
         organizationId,
       })));
-      return svc.findingScore.listAssetFindings({ ...input, evidenceIds, sortBy: input.sortBy ?? 'score' });
+      const [page, validity] = await Promise.all([
+        svc.findingScore.listAssetFindings({ ...input, evidenceIds, sortBy: input.sortBy ?? 'score' }),
+        svc.crqIndicatorSettings.getCrqIndicatorSettings(),
+      ]);
+      return { ...page, items: withStaleTests(page.items, validity) };
     }),
 
   getAssetPosture: procedure

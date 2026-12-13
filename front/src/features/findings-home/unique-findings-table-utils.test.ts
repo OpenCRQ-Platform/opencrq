@@ -6,6 +6,7 @@ const NOW = new Date('2026-10-07T12:00:00Z');
 
 const group = (overrides: Partial<UniqueFindingTableSource>): UniqueFindingTableSource => ({
   key: 'k1',
+  type: 'vulnerability',
   cveId: null,
   cveTitle: null,
   knownExploited: null,

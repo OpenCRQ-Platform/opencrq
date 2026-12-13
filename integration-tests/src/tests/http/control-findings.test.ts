@@ -132,14 +132,14 @@ describe('Control findings (HTTP/tRPC)', () => {
     expect(res.json.result.data.map((row: { kind: string }) => row.kind)).toEqual(['no_hybrid_key_exchange']);
   });
 
-  it('should say on a row that its finding is too old to count once the tenant sets a validity, as the engine then reads it', async () => {
-    const tooOld = async () => (await list({})).json.result.data.items.map((item: { tooOldToCount: boolean }) => item.tooOldToCount);
-    expect(await tooOld()).toEqual([false, false, false, false]);
+  it('should mark an expectation tested before the tenant\'s validity as stale and no longer counting, as the engine then reads it', async () => {
+    const stale = async () => (await list({})).json.result.data.items.map((item: { staleTest: unknown }) => item.staleTest);
+    expect(await stale()).toEqual([null, null, null, null]);
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 2, passed: 1, failed: 1 });
 
     await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 1 });
 
-    expect(await tooOld()).toEqual([true, true, true, true]);
+    expect(await stale()).toEqual(Array.from({ length: 4 }, () => ({ days: 2, afterDays: 1, counts: false })));
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 0, passed: 0, failed: 0, inScope: 2 });
   });
 

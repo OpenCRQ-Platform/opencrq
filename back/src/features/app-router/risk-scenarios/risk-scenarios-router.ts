@@ -16,6 +16,7 @@ import {
   DISMISSAL_TYPE_VALUES,
   EVIDENCE_HEALTH_STATES,
   EVIDENCE_HISTORY_ORIGINS,
+  FINDING_DEFINITION_KIND_VALUES,
   leverRank,
   MISCONFIGURATION_KIND_VALUES,
   organizations,
@@ -312,7 +313,7 @@ const RiskScenarioFindingSchema = createSelectSchema(assetEvidence).pick({
 }).extend({
   supportingAssetName: z.string().nullable(),
   supportingAssetDerivedName: z.string().nullable(),
-  findingType: z.enum(['vulnerability', 'misconfiguration']),
+  findingType: z.enum(FINDING_DEFINITION_KIND_VALUES),
   // Null on a misconfiguration, which names its defect and port instead.
   cveId: z.string().nullable(),
   cveTitle: z.string().nullable(),

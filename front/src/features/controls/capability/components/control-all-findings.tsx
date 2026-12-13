@@ -9,20 +9,21 @@ import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { ControlRef } from '../types/capability';
 import type { ControlFindingRow } from '../utils/control-finding-rows';
-import { DebouncedSearchField, TooltipHint, TooltipHintProvider } from '../../../../components/shared';
+import { DebouncedSearchField, TooltipHintProvider } from '../../../../components/shared';
 import { AssetName } from '../../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../../components/ui/empty-value';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
-import { formatDate, formatFindingListStates } from '../../../../utils';
-import { EvidenceStateChip } from '../../../finding-detail';
+import { formatFindingListStates } from '../../../../utils';
+import { FindingListStateChip } from '../../../finding-detail';
 import { FindingListStateFilter, toFindingSort } from '../../../findings-home';
 import { findingTypeLabel } from '../../../findings-home/ui/finding-type-filter';
+import { LastSeenCell } from '../../../findings-home/ui/last-seen-cell';
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { controlFindingsListSearchSchema } from '../control-findings-list-search';
 import { useControlFindingsQueryInput } from '../hooks/use-control-findings-query-input';
-import { controlFindingFlawKind, controlFindingName, controlFindingType, controlMembersOf, toControlFindingRow } from '../utils/control-finding-rows';
+import { controlFindingName, controlMembersOf, toControlFindingRow } from '../utils/control-finding-rows';
 import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick } from './control-finding-cells';
 
 const TABLE_ID = 'control-findings';
@@ -61,14 +62,7 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
       id: 'currentState',
       header: t`State`,
       size: 150,
-      cell: ({ row }): ReactElement => (
-        <EvidenceStateChip
-          state={row.original.currentState}
-          kind={controlFindingFlawKind(row.original)}
-          origin={row.original.stateOrigin}
-          dismissalType={row.original.dismissalType}
-        />
-      ),
+      cell: ({ row }): ReactElement => <FindingListStateChip state={row.original.listState} dismissalType={row.original.dismissalType} />,
     },
     {
       id: 'assetName',
@@ -111,8 +105,8 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
     {
       id: 'kind',
       header: t`Type`,
-      size: 190,
-      cell: ({ row }): ReactElement => <Chip label={findingTypeLabel(controlFindingType(row.original))} />,
+      size: 160,
+      cell: ({ row }): ReactElement => <Chip label={findingTypeLabel(row.original.type)} />,
     },
     {
       id: 'countsAgainst',
@@ -132,18 +126,7 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
       id: 'lastEvaluatedAt',
       header: t`Last seen`,
       size: 190,
-      cell: ({ row }): ReactElement => (
-        <span className="flex min-w-0 items-center gap-2">
-          {row.original.lastEvaluatedAt === null
-            ? <EmptyValue />
-            : <span className="text-default-secondary">{formatDate(row.original.lastEvaluatedAt)}</span>}
-          {row.original.tooOldToCount && (
-            <TooltipHint hint={t`Last seen before the validity of a test result: it does not count for the control.`}>
-              <span><Chip label={t({ message: 'Too old', context: 'a finding last seen before the validity of a test result' })} /></span>
-            </TooltipHint>
-          )}
-        </span>
-      ),
+      cell: ({ row }): ReactElement => <LastSeenCell lastEvaluatedAt={row.original.lastEvaluatedAt} staleTest={row.original.staleTest} />,
     },
     {
       id: 'ageDays',

@@ -1,9 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { i18n } from '@lingui/core';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { FindingTableSource } from './findings-table-utils';
 import { toFindingSort, toFindingTableRow } from './findings-table-utils';
 
+beforeAll(() => {
+  i18n.load('en', {});
+  i18n.activate('en');
+});
+
 const source = (overrides: Partial<FindingTableSource>): FindingTableSource => ({
   evidenceId: 'e1',
+  type: 'misconfiguration',
   cveId: null,
   cveTitle: null,
   mitreTechniqueExternalId: null,
@@ -28,26 +35,37 @@ const source = (overrides: Partial<FindingTableSource>): FindingTableSource => (
   assetCategoryId: null,
   sources: [],
   lastEvaluatedAt: null,
+  staleTest: null,
   firstSeenAt: null,
   ...overrides,
 });
 
 describe('toFindingTableRow', () => {
   it('should name a CVE finding by its id and detail it by its title', () => {
-    const row = toFindingTableRow(source({ cveId: 'CVE-2024-3400', cveTitle: 'PAN-OS injection', mitreTechniqueName: 'ignored' }));
+    const row = toFindingTableRow(source({ type: 'vulnerability', cveId: 'CVE-2024-3400', cveTitle: 'PAN-OS injection', mitreTechniqueName: 'ignored' }));
     expect(row).toMatchObject({ name: 'CVE-2024-3400', detail: 'PAN-OS injection', kind: 'vulnerability' });
   });
 
-  it('should name a technique finding by its external id and read its kind off the expectation', () => {
-    const row = toFindingTableRow(source({ mitreTechniqueExternalId: 'T1003', mitreTechniqueName: 'OS Credential Dumping', expectationType: 'prevention' }));
-    expect(row).toMatchObject({ name: 'T1003', detail: 'OS Credential Dumping', kind: 'prevention_response' });
+  it('should name a technique test by its external id and append the function it tests to its name', () => {
+    const row = toFindingTableRow(source({ type: 'expectation', mitreTechniqueExternalId: 'T1003', mitreTechniqueName: 'OS Credential Dumping', expectationType: 'prevention' }));
+    expect(row).toMatchObject({ name: 'T1003', detail: 'OS Credential Dumping, Prevention', kind: 'expectation' });
+  });
+
+  it('should take the type the server read off the definition, a tls-pqc check being an expectation', () => {
+    expect(toFindingTableRow(source({ type: 'expectation', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' })).kind).toBe('expectation');
+    expect(toFindingTableRow(source({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' })).kind).toBe('misconfiguration');
+  });
+
+  it('should keep the stale reading of an expectation the server computed', () => {
+    const staleTest = { days: 94, afterDays: 35, counts: true };
+    expect(toFindingTableRow(source({ type: 'expectation', staleTest })).staleTest).toEqual(staleTest);
   });
 
   it('should name a misconfiguration by the check that found it and keep its defect and port for the table to word', () => {
-    const row = toFindingTableRow(source({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 }));
+    const row = toFindingTableRow(source({ type: 'expectation', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 }));
     expect(row).toMatchObject({
       name: 'tls-pqc',
-      kind: 'misconfiguration',
+      kind: 'expectation',
       misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 },
     });
   });

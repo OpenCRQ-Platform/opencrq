@@ -1,5 +1,5 @@
 import type { EventOrigin, EvidenceHistoryOrigin, FindingListState } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, cve, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, cve, findingScores, TECHNIQUE_T1003 } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -38,22 +38,33 @@ describe('The findings lists by list state', () => {
     return id;
   };
 
-  const techniqueFinding = async (): Promise<string> => {
+  const techniqueFinding = async (expectationType: 'prevention' | 'detection' = 'prevention'): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values([{
-      id, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention',
+      id, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType,
     }]);
     return id;
   };
 
-  const checkFinding = async (port: number): Promise<string> => {
+  const checkFinding = async (port: number, kind: 'no_tls13' | 'unrecognised_line' = 'no_tls13'): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values([{
       id, supportingAssetId: assetId, tenantId: adminTenantId,
-      misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: port,
+      misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
     }]);
     return id;
   };
+
+  const scoredCveFinding = async (cveId: string): Promise<string> => {
+    const id = await cveFinding(cveId);
+    await db.insert(findingScores).values([{ assetEvidenceId: id, tenantId: adminTenantId, score: 60, band: 'medium' }]);
+    return id;
+  };
+
+  const listPage = (type: 'vulnerability' | 'misconfiguration' | 'expectation' | null, states: Array<FindingListState> | null = null) =>
+    services.withOrigin(adminOrigin).findingScore.listScoredFindings({
+      page: 1, limit: 50, state: null, states, source: null, type, mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
+    });
 
   const weaknessFinding = async (check: 'openaev-weakness' | 'xtm-one-weakness', detail: string): Promise<string> => {
     const id = uuidv7();
@@ -189,7 +200,7 @@ describe('The findings lists by list state', () => {
       await recordCauses(failedTechnique, 'exposed');
       const read = services.withOrigin(adminOrigin).findingScore;
 
-      for (const type of [null, 'misconfiguration', 'technique', 'vulnerability'] as const) {
+      for (const type of [null, 'misconfiguration', 'expectation', 'vulnerability'] as const) {
         const [tile, list] = await Promise.all([
           read.getFindingsPanelCounts(null, type),
           read.listScoredFindings({
@@ -198,18 +209,16 @@ describe('The findings lists by list state', () => {
         ]);
         expect({ type, tile: tile.findings }).toEqual({ type, tile: list.stateCounts.applicable });
       }
-      expect((await read.getFindingsPanelCounts(null, 'misconfiguration')).findings).toBe(1);
+      expect((await read.getFindingsPanelCounts(null, 'expectation')).findings).toBe(2);
+      expect((await read.getFindingsPanelCounts(null, 'misconfiguration')).findings).toBe(0);
       expect((await read.getFindingsPanelCounts(null)).findings).toBe(2);
     });
 
     it('should count each state within the type and the source on the findings page', async () => {
-      const page = await services.withOrigin(adminOrigin).findingScore.listScoredFindings({
-        page: 1, limit: 50, state: null, states: ['passed'], source: null, type: 'misconfiguration',
-        mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
-      });
+      const page = await listPage('expectation', ['passed']);
 
       expect(page.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
-      expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
+      expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 1 });
     });
   });
 
@@ -248,6 +257,71 @@ describe('The findings lists by list state', () => {
     it('should return the closings of every kind on Resolved, and the tests alone on Passed', async () => {
       expect((await listAsset(['resolved'])).items.map((row) => row.evidenceId).sort()).toEqual([fixedWeakness, fixedOpenaevWeakness, silentWeakness].sort());
       expect((await listAsset(['passed'])).items.map((row) => row.evidenceId).sort()).toEqual([passedTechnique, passedCheck].sort());
+    });
+  });
+
+  describe('the type, read from the kind of the finding\'s definition', () => {
+    let passedTechnique: string;
+    let retiredTechnique: string;
+    let passedCheck: string;
+    let closedUnrecognisedLine: string;
+    let fixedWeakness: string;
+    let resolvedCve: string;
+    let setAsideCve: string;
+
+    beforeEach(async () => {
+      passedTechnique = await techniqueFinding();
+      await recordCauses(passedTechnique, 'exposed', 'not_exposed');
+      retiredTechnique = await techniqueFinding('detection');
+      await recordCauses(retiredTechnique, 'exposed', 'no_longer_reported');
+      passedCheck = await checkFinding(443);
+      await recordCauses(passedCheck, 'exposed', 'not_exposed');
+      closedUnrecognisedLine = await checkFinding(8443, 'unrecognised_line');
+      await recordCauses(closedUnrecognisedLine, 'exposed', 'not_exposed');
+      fixedWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/sql-injection');
+      await recordCauses(fixedWeakness, 'exposed', 'not_exposed');
+      resolvedCve = await scoredCveFinding('CVE-2023-38408');
+      await recordCauses(resolvedCve, 'exposed', 'not_exposed');
+      setAsideCve = await scoredCveFinding('CVE-2022-0778');
+      await recordCauses(setAsideCve, 'exposed', 'user');
+    });
+
+    it('should type each finding by its definition, a tls-pqc check an expectation and its unrecognised line a misconfiguration', async () => {
+      const page = await listAsset(null);
+
+      expect(Object.fromEntries(page.items.map((row) => [row.evidenceId, [row.type, row.listState]]))).toEqual({
+        [passedTechnique]: ['expectation', 'passed'],
+        [retiredTechnique]: ['expectation', 'resolved'],
+        [passedCheck]: ['expectation', 'passed'],
+        [closedUnrecognisedLine]: ['misconfiguration', 'resolved'],
+        [fixedWeakness]: ['misconfiguration', 'resolved'],
+        [resolvedCve]: ['vulnerability', 'resolved'],
+        [setAsideCve]: ['vulnerability', 'set_aside'],
+      });
+    });
+
+    it('should narrow on each type, and count Passed for the expectations alone', async () => {
+      const [all, vulnerabilities, misconfigurations, expectations] = await Promise.all([
+        listPage(null), listPage('vulnerability'), listPage('misconfiguration'), listPage('expectation'),
+      ]);
+
+      expect(all.stateCounts).toEqual({ applicable: 0, passed: 2, resolved: 4, set_aside: 1 });
+      expect(vulnerabilities.items.map((row) => row.evidenceId).sort()).toEqual([resolvedCve, setAsideCve].sort());
+      expect(vulnerabilities.stateCounts).toEqual({ applicable: 0, passed: 0, resolved: 1, set_aside: 1 });
+      expect(misconfigurations.items.map((row) => row.evidenceId).sort()).toEqual([closedUnrecognisedLine, fixedWeakness].sort());
+      expect(misconfigurations.stateCounts).toEqual({ applicable: 0, passed: 0, resolved: 2, set_aside: 0 });
+      expect(expectations.items.map((row) => row.evidenceId).sort()).toEqual([passedTechnique, retiredTechnique, passedCheck].sort());
+      expect(expectations.stateCounts).toEqual({ applicable: 0, passed: 2, resolved: 1, set_aside: 0 });
+    });
+
+    it('should sort on the kind of the definition', async () => {
+      const page = await services.withOrigin(adminOrigin).findingScore.listScoredFindings({
+        page: 1, limit: 50, state: null, states: null, source: null, type: null, mappedToOrganizationId: null, sortBy: 'kind', sortDesc: false,
+      });
+
+      expect(page.items.map((row) => row.type)).toEqual([
+        'expectation', 'expectation', 'expectation', 'misconfiguration', 'misconfiguration', 'vulnerability', 'vulnerability',
+      ]);
     });
   });
 });

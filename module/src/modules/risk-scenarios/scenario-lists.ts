@@ -1,6 +1,7 @@
 import type { SeverityBand } from '../finding-score/bands';
 import type { EvidenceState } from '../supporting-assets/constants';
 import { SEVERITY_BANDS } from '../finding-score/bands';
+import { FINDING_DEFINITION_KIND_VALUES } from '../supporting-assets/constants';
 
 /**
  * The orderings of a scenario's supporting assets. The walk below a primary asset can reach tens of
@@ -20,7 +21,7 @@ export type ScenarioFindingStateFilter = (typeof SCENARIO_FINDING_STATE_FILTERS)
 export const SCENARIO_FINDING_SEVERITY_FILTERS = ['all', ...SEVERITY_BANDS, 'unscored'] as const;
 export type ScenarioFindingSeverityFilter = SeverityBand | 'all' | 'unscored';
 
-export const SCENARIO_FINDING_TYPE_FILTERS = ['all', 'vulnerability', 'misconfiguration'] as const;
+export const SCENARIO_FINDING_TYPE_FILTERS = ['all', ...FINDING_DEFINITION_KIND_VALUES] as const;
 export type ScenarioFindingTypeFilter = (typeof SCENARIO_FINDING_TYPE_FILTERS)[number];
 
 /** `own` is an asset no third party operates, `third-party` one a third party operates. */

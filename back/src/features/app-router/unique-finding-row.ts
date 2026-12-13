@@ -1,8 +1,9 @@
-import { EXPECTATION_TYPE_VALUES, MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_KIND_VALUES, SEVERITY_BANDS } from '@app/module';
+import { EXPECTATION_TYPE_VALUES, FINDING_DEFINITION_KIND_VALUES, MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_KIND_VALUES, SEVERITY_BANDS } from '@app/module';
 import { z } from 'zod';
 
 export const UniqueFindingRowSchema = z.object({
   key: z.string(),
+  type: z.enum(FINDING_DEFINITION_KIND_VALUES),
   cveId: z.string().nullable(),
   cveTitle: z.string().nullable(),
   knownExploited: z.boolean().nullable(),

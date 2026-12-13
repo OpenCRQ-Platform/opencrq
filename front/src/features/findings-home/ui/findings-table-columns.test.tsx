@@ -36,6 +36,7 @@ const MISCONFIGURATION_ROW: FindingTableRow = {
   assetCategoryId: 'host',
   sources: [],
   lastEvaluatedAt: null,
+  staleTest: null,
   ageDays: 2,
 };
 
@@ -68,5 +69,44 @@ describe('findingsTableColumns finding cell', () => {
 
     expect(screen.getByText('portal.example:443: hybrid key agreement missing')).toBeTruthy();
     expect(screen.getByText('No effect on the engine')).toBeTruthy();
+  });
+});
+
+const renderColumns = (rows: Array<FindingTableRow>, ids: Array<string>) => {
+  const columns = findingsTableColumns({ showState: true, showAsset: false }).filter((column) => ids.includes(column.id ?? ''));
+  return render(<DataPageLayout data={rows} columns={columns} storageKey="findings-columns-test" hideToolbar />);
+};
+
+describe('findingsTableColumns type, state and last seen', () => {
+  it('should show one chip of the three types', () => {
+    renderColumns([
+      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'expectation' },
+      { ...MISCONFIGURATION_ROW, id: 'b', kind: 'misconfiguration' },
+      { ...MISCONFIGURATION_ROW, id: 'c', kind: 'vulnerability' },
+    ], ['kind']);
+
+    expect(screen.getAllByText(/^(Expectation|Misconfiguration|Vulnerability)$/).map((chip) => chip.textContent)).toEqual(['Expectation', 'Misconfiguration', 'Vulnerability']);
+    expect(screen.queryByText(/Control Response|Configuration check/)).toBeNull();
+  });
+
+  it('should read the list state the server returned, whatever the type', () => {
+    renderColumns([
+      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'vulnerability', currentState: 'dismissed', listState: 'resolved', stateOrigin: 'not_exposed' },
+      { ...MISCONFIGURATION_ROW, id: 'b', kind: 'expectation', currentState: 'dismissed', listState: 'passed', stateOrigin: 'not_exposed' },
+    ], ['currentState']);
+
+    expect(screen.getByText('Resolved')).toBeTruthy();
+    expect(screen.getByText('Passed')).toBeTruthy();
+  });
+
+  it('should show the age of a stale expectation in place of its date, and the date of any other row', () => {
+    renderColumns([
+      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'expectation', lastEvaluatedAt: new Date('2026-09-10T12:00:00Z'), staleTest: { days: 94, afterDays: 35, counts: true } },
+      { ...MISCONFIGURATION_ROW, id: 'b', kind: 'vulnerability', lastEvaluatedAt: new Date('2026-08-01T12:00:00Z'), staleTest: null },
+    ], ['lastEvaluatedAt']);
+
+    expect(screen.getByText('Last tested 94 days ago')).toBeTruthy();
+    expect(screen.getByText('Aug 1, 2026')).toBeTruthy();
+    expect(screen.queryByText('Sep 10, 2026')).toBeNull();
   });
 });

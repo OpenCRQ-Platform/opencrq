@@ -1,7 +1,7 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CatalogueEdgeFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingListState, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
 import type { MappingRole } from '../technique-mapping/data/curated-technique-mappings';
@@ -40,6 +40,7 @@ import type { CvssTerms } from '../cve/cvss-vector';
 import type { EntryAsset } from '../attack-surfaces/entry-applicability';
 import type { HiddenTechniqueVerdict } from './technique-verdict';
 import type { EntryOpeningKey, EntryOpeningRow, HeldOpening, HeldOpenings, SusceptibilityCell, TechniqueScoreCellKey, TechniqueScoreSource } from './technique-scores';
+import { findingKindOf } from '../supporting-assets/finding-kind';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { impactTechniquesOf, readAttackClaims, techniquesInReachOf } from '../technique-mapping/attack-claims';
@@ -153,6 +154,7 @@ export interface ScoredFindingPage {
     nvdRecordMissing: boolean,
     currentState: EvidenceState,
     listState: FindingListState,
+    type: FindingDefinitionKind,
     /** How many times a source reported it exposed again after closing it. */
     reappearanceCount: number,
     stateOrigin: EvidenceHistoryOrigin | null,
@@ -199,6 +201,7 @@ export interface UniqueFindingPage {
   items: Array<{
     /** Stable across pages and requests: the CVE, the technique and its expectation, or the misconfiguration's check, kind and wording. */
     key: string,
+    type: FindingDefinitionKind,
     cveId: string | null,
     cveTitle: string | null,
     knownExploited: boolean | null,
@@ -1914,7 +1917,7 @@ export const findingScoreService = defineService(
       states?: ReadonlyArray<FindingListState> | null,
       source: string | null,
       vulnerability?: VulnerabilityFilter | null,
-      type?: FindingType | null,
+      type?: FindingDefinitionKind | null,
       /**
        * The findings this way in holds on, by its external id. It is resolved per CVE, so it narrows
        * a CVE's list only, and a technique the CVE does not open there matches nothing.
@@ -2048,7 +2051,7 @@ export const findingScoreService = defineService(
     },
   ) => {
     requireTenantId(eventOrigin);
-    return repo.findMisconfigurationKindGroups({
+    const groups = await repo.findMisconfigurationKindGroups({
       state: null,
       states: params.states,
       source: null,
@@ -2056,6 +2059,10 @@ export const findingScoreService = defineService(
       mappedToOrganizationId: params.mappedToOrganizationId,
       misconfigurationKinds: params.misconfigurationKinds,
     });
+    return groups.map((group) => ({
+      ...group,
+      type: findingKindOf({ cveId: null, mitreTechniqueId: null, misconfigurationCheck: group.check, misconfigurationKind: group.kind }),
+    }));
   },
 
   listUniqueFindings: async (
@@ -2084,6 +2091,7 @@ export const findingScoreService = defineService(
       const worstScore = row.worstScore === null ? null : truncateScore(row.worstScore);
       return {
         key: uniqueFindingKey({ ...row, cveId: row.cveRef, mitreTechniqueId: row.mitreTechniqueRef }),
+        type: findingKindOf({ ...row, cveId: row.cveRef, mitreTechniqueId: row.mitreTechniqueRef }),
         cveId: row.cveId,
         cveTitle: row.cveTitle,
         knownExploited: row.cveRef === null ? null : isCisaListed(row),
@@ -2329,7 +2337,7 @@ export const findingScoreService = defineService(
   getFindingsPanelCounts: async (
     { repo, eventOrigin },
     mappedToOrganizationId: string | null = null,
-    type: FindingType | null = null,
+    type: FindingDefinitionKind | null = null,
   ): Promise<FindingsPanelCounts> => {
     requireTenantId(eventOrigin);
     const { windowStart } = resolveFindingTrendWindow(new Date());

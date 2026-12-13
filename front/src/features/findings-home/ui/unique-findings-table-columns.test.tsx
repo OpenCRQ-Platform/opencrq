@@ -22,6 +22,7 @@ const CVE_ROW: UniqueFindingTableRow = {
   name: 'CVE-2023-4966',
   detail: 'Citrix Bleed',
   kind: 'cve',
+  type: 'vulnerability',
   expectationType: null,
   misconfigurationCheck: null,
   misconfigurationKind: null,
@@ -48,6 +49,7 @@ const MISCONFIGURATION_ROW: UniqueFindingTableRow = {
   name: 'no_hybrid_key_exchange',
   detail: 'tls-pqc',
   kind: 'misconfiguration',
+  type: 'expectation',
   misconfigurationCheck: 'tls-pqc',
   misconfigurationKind: 'no_hybrid_key_exchange',
   score: null,
@@ -97,7 +99,7 @@ describe('uniqueFindingsTableColumns row marks', () => {
     render(<DataPageLayout data={[CVE_ROW, MISCONFIGURATION_ROW]} columns={columns} storageKey="unique-findings-type-test" hideToolbar />);
 
     expect(screen.getByText('Vulnerability')).toBeTruthy();
-    expect(screen.getByText('Configuration check')).toBeTruthy();
+    expect(screen.getByText('Expectation')).toBeTruthy();
     expect(screen.getByText('tls-pqc')).toBeTruthy();
     expect(uniqueFindingsTableColumns().some((column) => column.id === 'type' || column.id === 'test')).toBe(false);
   });

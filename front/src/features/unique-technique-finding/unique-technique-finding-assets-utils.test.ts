@@ -1,9 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { i18n } from '@lingui/core';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { UniqueTechniqueFindingAssetSource } from './unique-technique-finding-assets-utils';
 import { toUniqueTechniqueFindingAssetRow } from './unique-technique-finding-assets-utils';
 
+beforeAll(() => {
+  i18n.load('en', {});
+  i18n.activate('en');
+});
+
 const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTechniqueFindingAssetSource => ({
   evidenceId: 'e1',
+  type: 'expectation',
   cveId: null,
   cveTitle: null,
   mitreTechniqueExternalId: 'T1059',
@@ -30,6 +37,7 @@ const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTe
   assetPlatforms: ['linux', 'windows'],
   sources: ['openaev'],
   lastEvaluatedAt: null,
+  staleTest: null,
   firstSeenAt: null,
   ...overrides,
 });
@@ -41,7 +49,7 @@ describe('toUniqueTechniqueFindingAssetRow', () => {
     expect(row).toMatchObject({
       id: 'e1',
       name: 'T1059',
-      kind: 'detection_response',
+      kind: 'expectation',
       assetName: 'ws-fin-014',
       assetCriticality: 'high',
       assetPlatforms: ['linux', 'windows'],

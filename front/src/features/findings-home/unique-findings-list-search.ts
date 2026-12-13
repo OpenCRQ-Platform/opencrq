@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { findingsListSearchSchema, findingSourceSearchParam, findingsSearchParam } from './findings-list-search';
+import { findingSourceSearchParam, findingsSearchParam, findingTypeSearchParam } from './findings-list-search';
 
 export const UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS = { search: '', source: 'all', type: 'all' } as const;
 
@@ -7,5 +7,5 @@ export const UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS = { search: '', source: 'all',
 export const uniqueFindingsListSearchSchema = z.object({
   search: findingsSearchParam,
   source: findingSourceSearchParam,
-  type: findingsListSearchSchema.shape.type,
+  type: findingTypeSearchParam,
 });
