@@ -123,12 +123,17 @@ BEGIN
       ) THEN
         RETURN NULL;
       END IF;
+      -- The opened or closed observations first: a re-report rarely changes one.
+      WITH flipped AS MATERIALIZED (
+        SELECT n.id, n.tenant_id, n.asset_evidence_id
+        FROM new_rows n
+        JOIN old_rows o ON o.id = n.id
+        WHERE (n.status = 'open') <> (o.status = 'open')
+      )
       SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
-      FROM new_rows n
-      JOIN old_rows o ON o.id = n.id
-      JOIN public.asset_evidence e ON e.id = n.asset_evidence_id AND e.tenant_id = n.tenant_id
-      WHERE (n.status = 'open') <> (o.status = 'open')
-        AND EXISTS (SELECT 1 FROM public.asset_evidence_source_effects fx WHERE fx.asset_evidence_source_id = n.id);
+      FROM flipped f
+      JOIN public.asset_evidence e ON e.id = f.asset_evidence_id AND e.tenant_id = f.tenant_id
+      WHERE EXISTS (SELECT 1 FROM public.asset_evidence_source_effects fx WHERE fx.asset_evidence_source_id = f.id);
     ELSE
       SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
       FROM old_rows o
