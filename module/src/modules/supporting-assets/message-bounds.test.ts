@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ObservationMessage } from './observation-message';
-import { fitObservationMessage } from './message-bounds';
+import { fitDefenceFamily, fitObservationMessage } from './message-bounds';
 import { parseObservationMessage } from './observation-message';
 
 const ASSET_ID = '0193f2a0-0000-7000-8000-000000000001';
@@ -40,6 +40,24 @@ describe('fitObservationMessage', () => {
 
     expect(parseObservationMessage(message)).toHaveProperty('message');
     expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] }, tests: { techniques: ['T1059.001'] }, provenance: { run: 'sim-12' } });
+  });
+
+  it('cuts two long defence families that share their start into two families, never one', () => {
+    const edr = fitDefenceFamily(`${long(300)}-edr`);
+    const ndr = fitDefenceFamily(`${long(300)}-ndr`);
+
+    expect(edr).toHaveLength(256);
+    expect(edr).not.toBe(ndr);
+    expect(fitDefenceFamily(edr)).toBe(edr);
+    expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, defenceFamily: `${long(300)}-edr` } }).tests?.defenceFamily).toBe(edr);
+  });
+
+  it('cuts a defence family between two characters, never inside one', () => {
+    expect(fitDefenceFamily(`${'y'.repeat(246)}🛡🛡${long(20)}`).startsWith(`${'y'.repeat(246)}~`)).toBe(true);
+  });
+
+  it('reads a technique id in lower case or padded as the id it spells', () => {
+    expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, techniques: [' t1059.001 '] } }).tests?.techniques).toEqual(['T1059.001']);
   });
 
   it('keeps the id and the location, which say which observation it is', () => {

@@ -28,7 +28,6 @@ export {
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
 export {
-  FINDING_DEFINITION_NAMESPACE_VALUES,
   MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,

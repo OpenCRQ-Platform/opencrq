@@ -22,6 +22,7 @@ const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
 export const OBSERVATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_SHORT_TEXT_MAX_LENGTH = 64;
+export const OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH = 256;
 export const OBSERVATION_VERSION_MAX_LENGTH = 256;
 export const OBSERVATION_SOFTWARE_MAX = 256;
 export const OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH = 512;
@@ -62,7 +63,7 @@ export const observationMessageSchema = z.strictObject({
   tests: z.strictObject({
     techniques: z.array(techniqueId).max(LIST_MAX_LENGTH).optional(),
     function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
-    defenceFamily: text(OBSERVATION_SHORT_TEXT_MAX_LENGTH),
+    defenceFamily: text(OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH),
   }).optional(),
   effects: z.strictObject({
     controls: z.array(z.strictObject({
@@ -136,8 +137,11 @@ export type ObservationRefusal =
 
 export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_closed';
 
+/** An accepted message whose `tests` differ from those its definition holds: the definition keeps its own. */
+type ObservationAcceptedNote = 'tests_differ';
+
 export type ObservationAnswer =
-  | { outcome: 'accepted' }
+  | { outcome: 'accepted', note?: ObservationAcceptedNote }
   | { outcome: 'ignored', reason: ObservationIgnoredReason }
   | { outcome: 'refused', reason: ObservationRefusal }
   | { outcome: 'asset_unknown' };
@@ -193,13 +197,14 @@ export const parseObservationMessage = (input: unknown): { message: ValidObserva
 };
 
 /**
- * Adds to `tally` the messages that were not accepted, by outcome and reason (`refused:subject_missing`),
- * so a sender can report them once per run without naming what they carried.
+ * Adds to `tally` the messages that were not accepted as sent, by outcome and reason
+ * (`refused:subject_missing`, `accepted:tests_differ`), so a sender can report them once per run
+ * without naming what they carried.
  */
 export const tallyUnapplied = (tally: Map<string, number>, answers: ReadonlyArray<{ answer: ObservationAnswer }>): Map<string, number> => {
   for (const { answer } of answers) {
-    if (answer.outcome !== 'accepted') {
-      const key = 'reason' in answer ? `${answer.outcome}:${answer.reason}` : answer.outcome;
+    const key = answer.outcome === 'accepted' ? answer.note && `accepted:${answer.note}` : ('reason' in answer ? `${answer.outcome}:${answer.reason}` : answer.outcome);
+    if (key) {
       tally.set(key, (tally.get(key) ?? 0) + 1);
     }
   }

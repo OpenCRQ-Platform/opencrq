@@ -1,5 +1,5 @@
 import type { AssetCategory, EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, mitreTechniquesData, RiskScopeNotFoundError, SupportingAssetNotFoundError } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, measurementRules, mitreTechniquesData, RiskScopeNotFoundError, SupportingAssetNotFoundError } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -445,10 +445,16 @@ describe('Asset protecting controls', () => {
       expect(await control('DIT')).toMatchObject({ result: 'untested', compliance: null, results: [] });
     });
 
-    it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {
-      await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
+    /** A weakness rule written before the re-keying keeps the check and kind the engine reads; one written since has none. */
+    const weaknessRuleOnDit = async () => {
+      const { id } = await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
         name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
       }));
+      await db.update(measurementRules).set({ type: 'misconfiguration', misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness' }).where(eq(measurementRules.id, id));
+    };
+
+    it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {
+      await weaknessRuleOnDit();
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weaknessMessage({
         id: 'oaev-portal:openaev-weakness:directory-listing',
         assetId,
@@ -465,9 +471,7 @@ describe('Asset protecting controls', () => {
     });
 
     it('should tally each finding by its definition on a mixed asset: an expectation testing a defence, one testing none, a misconfiguration', async () => {
-      await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
-        name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
-      }));
+      await weaknessRuleOnDit();
       await insertMeasuredResult('applicable', { technique: 'T1110' });
       await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weaknessMessage({

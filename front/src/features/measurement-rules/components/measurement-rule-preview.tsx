@@ -21,7 +21,6 @@ const onPort = (name: string, port: number | null): string => (port === null ? n
 
 interface PreviewCondition {
   kind: FindingDefinitionKind,
-  namespace: string,
   codePattern: string | null,
   testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
@@ -31,7 +30,7 @@ export const MeasurementRulePreview: FunctionComponent<{ condition: PreviewCondi
   const trpc = useTRPC();
   const preview = useQuery(trpc.measurementRules.previewMappingRule.queryOptions(
     { condition },
-    { enabled: condition.namespace !== '', placeholderData: (previous) => previous, retry: false },
+    { placeholderData: (previous) => previous, retry: false },
   ));
 
   if (preview.isError) {

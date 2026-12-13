@@ -422,7 +422,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
                     onClick={() => void navigate({
                       from: RULES_FROM,
                       to: 'settings/engine/measurement-rules',
-                      search: { newKind: firstDefinition.kind, newNamespace: firstDefinition.namespace, newCode: firstDefinition.identifier },
+                      search: { newKind: firstDefinition.kind, newCode: firstDefinition.identifier },
                     })}
                   >
                     {t`Create a mapping rule`}

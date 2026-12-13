@@ -22,9 +22,9 @@ const locationBackfill = () => {
   return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
 };
 
-/** The statements of `0059` that fill the source rows, from its first temporary table to its last drop. */
+/** The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the column `0064` renamed. */
 const backfillStatements = (): Array<string> => {
-  const text = readFileSync(MIGRATION, 'utf8');
+  const text = readFileSync(MIGRATION, 'utf8').replaceAll('"pushed_source"', '"sub_source"');
   const start = text.indexOf('CREATE TEMPORARY TABLE "observation_asset_sources"');
   const end = text.indexOf('DROP TABLE "observation_asset_sources";') + 'DROP TABLE "observation_asset_sources";'.length;
   return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
@@ -186,11 +186,11 @@ describe('evidence observations', () => {
       .where(eq(findingSourceRegistrations.tenantId, tenantId))).map(({ source }) => source)).toEqual(['microsoft_graph']);
   });
 
-  it('registers each connector writing findings with the connector, with its namespaces, closing nothing itself', async () => {
-    expect(await db.select({ source: findingSourceRegistrations.source, connectorId: findingSourceRegistrations.connectorId, namespaces: findingSourceRegistrations.namespaces, defaultNamespace: findingSourceRegistrations.defaultNamespace, closesItself: findingSourceRegistrations.closesItself })
+  it('registers each connector writing findings with the connector, closing nothing itself', async () => {
+    expect(await db.select({ source: findingSourceRegistrations.source, connectorId: findingSourceRegistrations.connectorId, closesItself: findingSourceRegistrations.closesItself })
       .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId)).orderBy(asc(findingSourceRegistrations.source))).toEqual([
-      { source: 'microsoft_graph', connectorId: defender.id, namespaces: ['cve'], defaultNamespace: 'cve', closesItself: false },
-      { source: 'openaev', connectorId: openaev.id, namespaces: ['cve', 'openaev', 'tls-pqc'], defaultNamespace: 'cve', closesItself: false },
+      { source: 'microsoft_graph', connectorId: defender.id, closesItself: false },
+      { source: 'openaev', connectorId: openaev.id, closesItself: false },
     ]);
   });
 
@@ -230,13 +230,28 @@ describe('evidence observations', () => {
     expect(await db.select({ severity: assetEvidenceSources.reportedSeverity }).from(assetEvidenceSources)).toEqual([{ severity: 'S'.repeat(64) }]);
   });
 
-  it('files a connector\'s weakness under the namespace of its source', async () => {
+  it('files one definition for a weakness two sources word alike, and one for a CVE two sources report, each holding both observations', async () => {
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
       weaknessMessage({ id: `${OPENAEV_ASSET}:weakness`, assetId, observedAt: new Date(), scope: OPENAEV_ASSET, name: 'SMB signing not required' }),
+      cveMessage({ id: `${OPENAEV_ASSET}:${CVE_ID}`, assetId, observedAt: new Date(), cve: CVE_ID }),
+    ]);
+    await defenderReport(new Date());
+    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
+      { source: 'tenable', externalId: 'weakness-1', asset: { supportingAssetId: assetId }, weakness: '  SMB  Signing not REQUIRED ', status: 'open', observedAt: new Date() },
     ]);
 
-    expect(await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier }).from(findingDefinitions).where(eq(findingDefinitions.tenantId, tenantId)))
-      .toEqual([{ namespace: 'openaev', identifier: 'smb signing not required' }]);
+    const definitions = await db
+      .select({ identifier: findingDefinitions.identifier, sources: sql<Array<string>>`array_agg(${assetEvidenceSources.source} order by ${assetEvidenceSources.source})` })
+      .from(findingDefinitions)
+      .innerJoin(assetEvidence, eq(assetEvidence.definitionId, findingDefinitions.id))
+      .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
+      .where(eq(findingDefinitions.tenantId, tenantId))
+      .groupBy(findingDefinitions.identifier)
+      .orderBy(asc(findingDefinitions.identifier));
+    expect(definitions).toEqual([
+      { identifier: CVE_ID, sources: ['microsoft_graph', 'openaev'] },
+      { identifier: 'smb signing not required', sources: ['openaev', 'xtm_one'] },
+    ]);
   });
 
   describe('the observations a finding page lists', () => {

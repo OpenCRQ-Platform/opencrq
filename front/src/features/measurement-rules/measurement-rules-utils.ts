@@ -30,7 +30,6 @@ export interface MeasurementRuleDraft {
   capabilityId: string | null,
   enabled: boolean,
   kind: FindingDefinitionKind,
-  namespace: string,
   codePattern: string,
   testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
@@ -42,7 +41,6 @@ export interface MeasurementRuleDraft {
 
 export interface MeasurementRulePrefill {
   kind: FindingDefinitionKind,
-  namespace: string,
   codePattern: string,
 }
 
@@ -51,7 +49,6 @@ export const draftOf = (rule: MeasurementRule | null, prefill?: MeasurementRuleP
   capabilityId: rule?.capabilityId ?? null,
   enabled: rule?.enabled ?? true,
   kind: rule?.definitionKind ?? prefill?.kind ?? 'expectation',
-  namespace: rule?.namespace ?? prefill?.namespace ?? 'tls-pqc',
   codePattern: rule?.codePattern ?? prefill?.codePattern ?? '',
   testsFamily: rule?.testsFamily ?? null,
   testsFunction: rule?.testsFunction ?? null,
@@ -61,11 +58,10 @@ export const draftOf = (rule: MeasurementRule | null, prefill?: MeasurementRuleP
 });
 
 /** The condition a draft sends: only an expectation tests a defence or measures, and an empty pattern targets every identifier. */
-export const conditionOfDraft = (draft: Pick<MeasurementRuleDraft, 'kind' | 'namespace' | 'codePattern' | 'testsFamily' | 'testsFunction'>) => {
+export const conditionOfDraft = (draft: Pick<MeasurementRuleDraft, 'kind' | 'codePattern' | 'testsFamily' | 'testsFunction'>) => {
   const expectation = draft.kind === 'expectation';
   return {
     kind: draft.kind,
-    namespace: draft.namespace,
     codePattern: draft.codePattern.trim() === '' ? null : draft.codePattern.trim(),
     testsFamily: expectation ? draft.testsFamily : null,
     testsFunction: expectation ? draft.testsFunction : null,
@@ -73,10 +69,10 @@ export const conditionOfDraft = (draft: Pick<MeasurementRuleDraft, 'kind' | 'nam
 };
 
 export const conditionSummaries = (
-  rule: Pick<MeasurementRule, 'definitionKind' | 'namespace' | 'codePattern' | 'testsFamily' | 'testsFunction'>,
+  rule: Pick<MeasurementRule, 'definitionKind' | 'codePattern' | 'testsFamily' | 'testsFunction'>,
   labels: { kind: (kind: FindingDefinitionKind) => string, testsFunction: (fn: ExpectationFunction) => string },
 ): Array<string> => [
-  `${rule.namespace} · ${labels.kind(rule.definitionKind)}`,
+  labels.kind(rule.definitionKind),
   ...(rule.codePattern === null ? [] : [rule.codePattern]),
   ...(rule.testsFamily === null ? [] : [rule.testsFamily]),
   ...(rule.testsFunction === null ? [] : [labels.testsFunction(rule.testsFunction)]),

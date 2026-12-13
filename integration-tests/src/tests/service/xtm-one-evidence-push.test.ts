@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { EventOrigin, PushedEvidenceInput } from '@app/module';
 import { assetEvidence, assetEvidenceSources, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -13,13 +11,6 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const CVE_ID = 'CVE-2026-71301';
-
-/** The statements of `0060` that move the XTM One weakness definitions under their provider. */
-const refilingStatements = () => {
-  const text = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0060_one_message_per_source.sql'), 'utf8');
-  const start = text.indexOf('ALTER TABLE "finding_definitions" DISABLE TRIGGER');
-  return text.slice(start).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
-};
 
 /** opencrq #713: XTM One's findings land on the one finding per asset and CVE, as one more source. */
 describe('XTM One evidence push', () => {
@@ -60,10 +51,10 @@ describe('XTM One evidence push', () => {
     .where(eq(assetEvidence.supportingAssetId, supportingAssetId));
 
   const sourcesOf = (assetEvidenceId: string) => db
-    .select({ origin: assetEvidenceSources.origin, connectorId: assetEvidenceSources.connectorId, pushedSource: assetEvidenceSources.pushedSource })
+    .select({ origin: assetEvidenceSources.origin, connectorId: assetEvidenceSources.connectorId, subSource: assetEvidenceSources.subSource })
     .from(assetEvidenceSources)
     .where(eq(assetEvidenceSources.assetEvidenceId, assetEvidenceId))
-    .orderBy(asc(assetEvidenceSources.origin), asc(assetEvidenceSources.pushedSource));
+    .orderBy(asc(assetEvidenceSources.origin), asc(assetEvidenceSources.subSource));
 
   const connectorReport = (connector: 'defender' | 'openaev', supportingAssetId: string) => fileObservations(
     services.withOrigin(connector === 'defender' ? defenderOrigin : openaevOrigin),
@@ -103,7 +94,7 @@ describe('XTM One evidence push', () => {
     expect(second.map((item) => item.outcome)).toEqual(['updated']);
     const findings = await findingsOf(assetId);
     expect(findings).toHaveLength(1);
-    expect(await sourcesOf(findings[0].id)).toEqual([{ origin: 'xtm_one', connectorId: null, pushedSource: 'tenable' }]);
+    expect(await sourcesOf(findings[0].id)).toEqual([{ origin: 'xtm_one', connectorId: null, subSource: 'tenable' }]);
   });
 
   it('gives one finding with three sources when XTM One, Defender and OpenAEV report the same CVE', async () => {
@@ -335,7 +326,7 @@ describe('XTM One evidence push', () => {
     });
   });
 
-  it('registers XTM One at its first push, and files a weakness under its provider when declared, else under xtm-one', async () => {
+  it('registers XTM One at its first push, and files a weakness under its text, the provider prefix kept', async () => {
     await pushedHost('xtm-repo-1', 'source_code');
     const weaknessOf = (source: string, weakness: string): PushedEvidenceInput => ({
       source, externalId: weakness, asset: { sourceAssetId: 'xtm-repo-1' }, weakness, status: 'open', observedAt: new Date(),
@@ -350,36 +341,20 @@ describe('XTM One evidence push', () => {
       { source: 'openaev', closesItself: false },
       { source: 'xtm_one', closesItself: true },
     ]);
-    const definitions = await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier })
-      .from(findingDefinitions).where(eq(findingDefinitions.kind, 'misconfiguration')).orderBy(asc(findingDefinitions.namespace));
-    expect(definitions).toEqual([
-      { namespace: 'github', identifier: 'github: js/sql-injection' },
-      { namespace: 'xtm-one', identifier: 'codeql: js/xss' },
-    ]);
+    const definitions = await db.select({ identifier: findingDefinitions.identifier })
+      .from(findingDefinitions).where(eq(findingDefinitions.kind, 'misconfiguration')).orderBy(asc(findingDefinitions.identifier));
+    expect(definitions).toEqual([{ identifier: 'codeql: js/xss' }, { identifier: 'github: js/sql-injection' }]);
   });
 
-  it('moves an XTM One weakness filed under xtm-one to its declared provider in place, and leaves a weakness two providers report', async () => {
+  it('files a weakness XTM One relays from a tool named tls-pqc as a weakness, never as a tls-pqc check', async () => {
     await pushedHost('xtm-repo-1', 'source_code');
-    const weaknessOf = (source: string, externalId: string, weakness: string): PushedEvidenceInput => ({
-      source, externalId, asset: { sourceAssetId: 'xtm-repo-1' }, weakness, status: 'open', observedAt: new Date(),
-    });
-    await push([weaknessOf('github', 'g-1', 'github: js/sql-injection'), weaknessOf('github', 'g-2', 'snyk: lodash'), weaknessOf('snyk', 's-1', 'snyk: lodash')]);
-    // As the previous code filed them: one definition per weakness, under xtm-one.
-    await db.delete(findingDefinitions).where(sql`${findingDefinitions.kind} = 'misconfiguration' AND NOT EXISTS (SELECT 1 FROM asset_evidence e WHERE e.definition_id = ${findingDefinitions.id})`);
-    await db.update(findingDefinitions).set({ namespace: 'xtm-one' }).where(eq(findingDefinitions.kind, 'misconfiguration'));
-    const before = await db.select({ id: findingDefinitions.id, updatedAt: findingDefinitions.updatedAt }).from(findingDefinitions).orderBy(asc(findingDefinitions.id));
-    const findingsBefore = await db.select({ id: assetEvidence.id, definitionId: assetEvidence.definitionId, state: assetEvidence.currentState }).from(assetEvidence).orderBy(asc(assetEvidence.id));
 
-    for (const statement of refilingStatements()) {
-      await db.execute(sql.raw(statement));
-    }
+    const [answer] = await push([{
+      source: 'tls-pqc', externalId: 'w-1', asset: { sourceAssetId: 'xtm-repo-1' }, weakness: 'hybrid_key_exchange', status: 'open', observedAt: new Date(),
+    }]);
 
-    expect(await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier })
-      .from(findingDefinitions).orderBy(asc(findingDefinitions.identifier))).toEqual([
-      { namespace: 'github', identifier: 'github: js/sql-injection' },
-      { namespace: 'xtm-one', identifier: 'snyk: lodash' },
-    ]);
-    expect(await db.select({ id: findingDefinitions.id, updatedAt: findingDefinitions.updatedAt }).from(findingDefinitions).orderBy(asc(findingDefinitions.id))).toEqual(before);
-    expect(await db.select({ id: assetEvidence.id, definitionId: assetEvidence.definitionId, state: assetEvidence.currentState }).from(assetEvidence).orderBy(asc(assetEvidence.id))).toEqual(findingsBefore);
+    expect(answer.outcome).toBe('created');
+    expect(await db.select({ check: assetEvidence.misconfigurationCheck, detail: assetEvidence.misconfigurationDetail }).from(assetEvidence))
+      .toEqual([{ check: 'xtm-one-weakness', detail: 'hybrid_key_exchange' }]);
   });
 });

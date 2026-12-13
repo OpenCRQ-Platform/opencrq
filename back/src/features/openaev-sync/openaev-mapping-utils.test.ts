@@ -621,6 +621,29 @@ describe('buildAttackMessages', () => {
     expect(onSkippedTechnique).toHaveBeenCalledExactlyOnceWith('T1110.001');
   });
 
+  it('reports and skips a technique OpenCRQ holds under an id that is no ATT&CK id, rather than sending a message no asset files', () => {
+    const onSkippedTechnique = vi.fn();
+    const rows = buildAttackMessages({
+      ...baseParams,
+      techniqueNames: new Map([['TA0006', 'Credential Access']]),
+      observations: [observation({ attack_pattern_external_id: 'TA0006' })],
+      onSkippedTechnique,
+    });
+    expect(rows).toHaveLength(0);
+    expect(onSkippedTechnique).toHaveBeenCalledExactlyOnceWith('TA0006');
+  });
+
+  it('files two long platform types that share their start as two tests, the code and the family cut alike', () => {
+    const long = 'P'.repeat(300);
+    const rows = buildAttackMessages({ ...baseParams, observations: [observation({ platform_types_reporting: [`${long}-a`, `${long}-b`] })] });
+
+    expect(new Set(rows.map((row) => row.tests?.defenceFamily)).size).toBe(2);
+    for (const row of rows) {
+      expect(row.subject.code).toBe(`T1110.001:detection:${row.tests?.defenceFamily}`);
+      expect(parsed(row)).toHaveProperty('message');
+    }
+  });
+
   it('does not report a technique for an observation skipped earlier', () => {
     const onSkippedTechnique = vi.fn();
     buildAttackMessages({

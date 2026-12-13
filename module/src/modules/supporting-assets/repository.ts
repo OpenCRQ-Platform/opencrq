@@ -1,14 +1,14 @@
-import { newError } from '@app/utils';
 import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, ObservationStatus } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
 import type { OwnerCandidate } from './owner-resolution';
+import type { DefinitionTests, FiledDefinition } from './finding-definition';
 import type { AssetSortKey, SupportingAssetExposure } from './schema';
 import type { RepositoryContext } from '../../registry';
 import { LATERAL_ON } from '../../db/lateral';
@@ -1910,7 +1910,7 @@ export const supportingAssetsRepository = defineRepository({
         status: observation.status,
         result: observation.result,
         scope: observation.scope,
-        pushedSource: observation.pushedSource,
+        subSource: observation.subSource,
         createdByName: views.users.name,
         // The asset as the source names it: a `tls-pqc` scope names the OpenAEV asset before its
         // port, an OpenAEV weakness's the asset alone, and a connector walking the asset whole none.
@@ -2111,8 +2111,6 @@ export const supportingAssetsRepository = defineRepository({
     const [registration] = await db
       .select({
         source: views.findingSourceRegistrations.source,
-        namespaces: views.findingSourceRegistrations.namespaces,
-        defaultNamespace: views.findingSourceRegistrations.defaultNamespace,
         closesItself: views.findingSourceRegistrations.closesItself,
       })
       .from(views.findingSourceRegistrations)
@@ -2434,110 +2432,46 @@ export const supportingAssetsRepository = defineRepository({
       .groupBy(views.supportingAssets.categoryId, views.supportingAssets.subcategoryId, identityEnabled);
   },
   /**
-   * Files, ahead of a batch of findings, the definitions it brings, in the order of their key: the
-   * trigger filing each finding's definition as its row is written takes them in the batch's order,
-   * and two syncs taking the same new definitions in different orders deadlock. Mapped by
-   * `finding_definition_of`, as the trigger maps them; the first finding of a definition files it.
-   * Returns each finding's definition, which spares the trigger mapping the row again.
+   * Files, ahead of a batch of findings, the definitions it brings, in the order of their key: two
+   * syncs taking the same new definitions in different orders deadlock. The first finding of a
+   * definition files it, and one already filed keeps what it holds. Returns, per finding, the id and
+   * the tests of the definition it is filed under.
    */
-  fileFindingDefinitions: async ({ db, views }, tenantId: string, findings: ReadonlyArray<{
-    id: string,
-    cveId: string | null,
-    mitreTechniqueId: string | null,
-    expectationType: ExpectationType | null,
-    securityPlatformType?: string | null,
-    misconfigurationCheck?: MisconfigurationCheck | null,
-    misconfigurationKind?: MisconfigurationKind | null,
-    misconfigurationDetail?: string | null,
-    /** Overrides the namespace `finding_definition_of` files under, which reads no observation. */
-    definitionNamespace?: string | null,
-    definitionDescription?: string | null,
-  }>): Promise<Map<string, string>> => {
-    const cveIds = [...new Set(findings.flatMap((finding) => (finding.cveId === null ? [] : [finding.cveId])))];
-    const techniqueIds = [...new Set(findings.flatMap((finding) => (finding.mitreTechniqueId === null ? [] : [finding.mitreTechniqueId])))];
-    const publishedIds = new Map((cveIds.length === 0 ? [] : await db
-      .select({ id: views.cve.id, cveId: views.cve.cveId })
-      .from(views.cve)
-      .where(inUuids(views.cve.id, cveIds))).map((row) => [row.id, row.cveId]));
-    const techniques = new Map((techniqueIds.length === 0 ? [] : await db
-      .select({ id: views.mitreTechniques.id, externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
-      .from(views.mitreTechniques)
-      .where(inUuids(views.mitreTechniques.id, techniqueIds))).map((row) => [row.id, row]));
-
-    const filed = new Map<string, typeof findingDefinitions.$inferInsert & { kind: FindingDefinitionKind }>();
-    const keyByFindingId = new Map<string, string>();
-    const definitionKey = (definition: { kind: string, namespace: string, identifier: string }) =>
-      JSON.stringify([definition.kind, definition.namespace, definition.identifier]);
-    const namespaceByFindingId = new Map(findings.flatMap((finding) => (finding.definitionNamespace ? [[finding.id, finding.definitionNamespace]] : [])));
-    const descriptionByFindingId = new Map(findings.flatMap((finding) => (finding.definitionDescription ? [[finding.id, finding.definitionDescription]] : [])));
-    for (let i = 0; i < findings.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
-      const payload = JSON.stringify(findings.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE).map((finding) => {
-        const technique = finding.mitreTechniqueId === null ? undefined : techniques.get(finding.mitreTechniqueId);
-        return {
-          finding_id: finding.id,
-          cve_row_id: finding.cveId,
-          cve_published_id: finding.cveId === null ? null : publishedIds.get(finding.cveId) ?? null,
-          technique_external_id: technique?.externalId ?? null,
-          technique_name: technique?.name ?? null,
-          expectation_type: finding.expectationType,
-          security_platform_type: finding.securityPlatformType ?? null,
-          misconfiguration_check: finding.misconfigurationCheck ?? null,
-          misconfiguration_kind: finding.misconfigurationKind ?? null,
-          misconfiguration_detail: finding.misconfigurationDetail ?? null,
-        };
-      }));
-      const mapped = await db
-        .select({
-          findingId: sql<string>`f.finding_id`,
-          id: sql<string>`d.id`,
-          kind: sql<FindingDefinitionKind>`d.kind`,
-          namespace: sql<string>`d.namespace`,
-          identifier: sql<string>`d.identifier`,
-          code: sql<string | null>`d.code`,
-          name: sql<string>`d.name`,
-          testsTechniques: sql<Array<string> | null>`d.tests_techniques`,
-          testsFunction: sql<ExpectationFunction | null>`d.tests_function`,
-          testsFamily: sql<string | null>`d.tests_family`,
-        })
-        .from(sql`jsonb_to_recordset(${payload}::jsonb) as f(
-          finding_id uuid, cve_row_id uuid, cve_published_id text, technique_external_id text, technique_name text, expectation_type text,
-          security_platform_type text, misconfiguration_check text, misconfiguration_kind text, misconfiguration_detail text
-        ) cross join lateral finding_definition_of(
-          f.finding_id, f.cve_row_id, f.cve_published_id, f.technique_external_id, f.technique_name, f.expectation_type,
-          f.security_platform_type, f.misconfiguration_check, f.misconfiguration_kind, f.misconfiguration_detail
-        ) as d`);
-      for (const { findingId, ...mappedDefinition } of mapped) {
-        const definition = {
-          ...mappedDefinition,
-          namespace: namespaceByFindingId.get(findingId) ?? mappedDefinition.namespace,
-          description: descriptionByFindingId.get(findingId) ?? null,
-        };
-        const key = definitionKey(definition);
-        keyByFindingId.set(findingId, key);
-        if (!filed.has(key)) {
-          filed.set(key, { ...definition, tenantId });
-        }
+  fileFindingDefinitions: async ({ db, views }, tenantId: string, filings: ReadonlyArray<{ findingId: string, definition: FiledDefinition }>) => {
+    const definitionKey = (definition: { kind: string, identifier: string }) => JSON.stringify([definition.kind, definition.identifier]);
+    const filed = new Map<string, FiledDefinition>();
+    for (const { definition } of filings) {
+      const key = definitionKey(definition);
+      if (!filed.has(key)) {
+        filed.set(key, definition);
       }
     }
     const ordered = [...filed.values()].toSorted(compareFindingDefinitionKeys);
-    const idByKey = new Map<string, string>();
+    const storedByKey = new Map<string, DefinitionTests & { id: string }>();
     for (let i = 0; i < ordered.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
       const chunk = ordered.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE);
-      await db.insert(findingDefinitions).values(chunk).onConflictDoNothing();
+      await db.insert(findingDefinitions).values(chunk.map((definition) => ({ ...definition, tenantId }))).onConflictDoNothing();
       const stored = await db
-        .select({ id: views.findingDefinitions.id, kind: views.findingDefinitions.kind, namespace: views.findingDefinitions.namespace, identifier: views.findingDefinitions.identifier })
+        .select({
+          id: views.findingDefinitions.id,
+          kind: views.findingDefinitions.kind,
+          identifier: views.findingDefinitions.identifier,
+          testsTechniques: views.findingDefinitions.testsTechniques,
+          testsFunction: views.findingDefinitions.testsFunction,
+          testsFamily: views.findingDefinitions.testsFamily,
+        })
         .from(views.findingDefinitions)
         .where(and(
           eq(views.findingDefinitions.tenantId, tenantId),
           inArray(views.findingDefinitions.identifier, [...new Set(chunk.map((definition) => definition.identifier))]),
         ));
-      for (const definition of stored) {
-        idByKey.set(definitionKey(definition), definition.id);
+      for (const { kind, identifier, ...definition } of stored) {
+        storedByKey.set(definitionKey({ kind, identifier }), definition);
       }
     }
-    return new Map([...keyByFindingId].flatMap(([findingId, key]) => {
-      const id = idByKey.get(key);
-      return id === undefined ? [] : [[findingId, id]];
+    return new Map(filings.flatMap(({ findingId, definition }) => {
+      const stored = storedByKey.get(definitionKey(definition));
+      return stored === undefined ? [] : [[findingId, stored]];
     }));
   },
   upsertAssetEvidenceBatch: async ({ db }, rows: Array<typeof assetEvidence.$inferInsert>) => {
@@ -2617,7 +2551,7 @@ export const supportingAssetsRepository = defineRepository({
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
       withdrawnAt: newerOr('withdrawn_at'),
       readsVersion: sql`excluded.reads_version`,
-      pushedSource: sql`excluded.pushed_source`,
+      subSource: sql`excluded.sub_source`,
       locationPort: location('location_port'),
       locationProtocol: location('location_protocol'),
       locationPath: location('location_path'),
@@ -2687,18 +2621,10 @@ export const supportingAssetsRepository = defineRepository({
       .returning();
     return closed.map((row) => row.id);
   },
-  findOrCreatePushRegistration: async ({ db, views }, row: typeof findingSourceRegistrations.$inferInsert & { pushIdentity: FindingSourcePushIdentity }) => {
+  registerPushIdentity: async ({ db }, row: typeof findingSourceRegistrations.$inferInsert & { pushIdentity: FindingSourcePushIdentity }): Promise<void> => {
     await db.insert(findingSourceRegistrations).values(row).onConflictDoNothing({
       target: [findingSourceRegistrations.tenantId, findingSourceRegistrations.pushIdentity],
     });
-    const [registration] = await db
-      .select({ namespaces: views.findingSourceRegistrations.namespaces, defaultNamespace: views.findingSourceRegistrations.defaultNamespace })
-      .from(views.findingSourceRegistrations)
-      .where(and(eq(views.findingSourceRegistrations.tenantId, row.tenantId), eq(views.findingSourceRegistrations.pushIdentity, row.pushIdentity)));
-    if (registration === undefined) {
-      throw newError('The push registration could not be read back');
-    }
-    return registration;
   },
   /** The ids among these the tenant holds an asset under, read through the asset view. */
   findHeldAssetIds: async ({ db, views }, ids: Array<string>) => {

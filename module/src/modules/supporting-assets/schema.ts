@@ -561,9 +561,7 @@ export const findingDefinitions = pgTable('finding_definitions', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   kind: text('kind').notNull().$type<FindingDefinitionKind>(),
-  /** Whose vocabulary the identifier belongs to: `cve`, `tls-pqc`, `openaev` or `xtm-one`. */
-  namespace: text('namespace').notNull(),
-  /** The code, or when there is none the name trimmed, its runs of whitespace collapsed and lower-cased. */
+  /** The code, or when there is none the name folded (`findingDefinitionIdentifier`). */
   identifier: text('identifier').notNull(),
   code: text('code'),
   /** Taken from the finding that filed it: the first spelling of a weakness seen. */
@@ -579,7 +577,7 @@ export const findingDefinitions = pgTable('finding_definitions', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  unique('finding_definitions_identity_uq').on(table.tenantId, table.kind, table.namespace, table.identifier),
+  unique('finding_definitions_identity_uq').on(table.tenantId, table.kind, table.identifier),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('finding_definitions_id_tenant_id_uq').on(table.id, table.tenantId),
   index('finding_definitions_cve_idx').on(table.cveId).where(sql`${table.cveId} IS NOT NULL`),
@@ -753,7 +751,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /** The person who added the finding by hand, on its `manual` observation only. */
   createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   /** The message's sub-source: the tool behind its source (`tenable` behind XTM One, `tls-pqc` behind OpenAEV), null when it names none. */
-  pushedSource: text('pushed_source'),
+  subSource: text('sub_source'),
   /** Whether the source reads installed versions, so its look at the asset counts as patch coverage. */
   readsVersion: boolean('reads_version').notNull().default(false),
   /** When XTM One withdrew its report: the source then no longer stands behind any verdict. */
@@ -761,7 +759,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /**
    * Which repeated probe made this assertion, the scope a statement names: the scenario for
    * OpenAEV, empty for a connector whose sync walks an asset whole. An XTM One push takes its
-   * `pushedSource`, which groups a scanner's observations.
+   * `subSource`, which groups a scanner's observations.
    */
   scope: text('scope').notNull().default(''),
   /**
@@ -843,7 +841,7 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
 
 /**
- * Who may send observations, in which namespaces, and whether it sends its closings itself: a
+ * Who may send observations, and whether it sends its closings itself: a
  * connector of this instance, written with it by `integration_settings_register_finding_source`, or
  * a push identity, written at its first push.
  */
@@ -853,8 +851,6 @@ export const findingSourceRegistrations = pgTable('finding_source_registrations'
   connectorId: uuid('connector_id'),
   pushIdentity: text('push_identity').$type<FindingSourcePushIdentity>(),
   source: text('source').notNull().$type<ObservationSource>(),
-  namespaces: text('namespaces').array().notNull(),
-  defaultNamespace: text('default_namespace').notNull(),
   /** The source sends its closings, and never a statement. */
   closesItself: boolean('closes_itself').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

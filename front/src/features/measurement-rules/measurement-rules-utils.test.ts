@@ -13,7 +13,6 @@ const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   misconfigurationCheck: null,
   misconfigurationKind: null,
   definitionKind: 'expectation',
-  namespace: 'tls-pqc',
   codePattern: null,
   testsFamily: null,
   testsFunction: null,
@@ -37,12 +36,12 @@ describe('targetLabel', () => {
 
 describe('draftOf', () => {
   it('starts a new rule enabled, with no target and no identifier', () => {
-    expect(draftOf(null)).toMatchObject({ capabilityId: null, enabled: true, kind: 'expectation', namespace: 'tls-pqc', codePattern: '' });
+    expect(draftOf(null)).toMatchObject({ capabilityId: null, enabled: true, kind: 'expectation', codePattern: '' });
   });
 
   it('starts a new rule from the definition its page asked for', () => {
-    expect(draftOf(null, { kind: 'misconfiguration', namespace: 'openaev', codePattern: 'smb signing not required' }))
-      .toMatchObject({ kind: 'misconfiguration', namespace: 'openaev', codePattern: 'smb signing not required' });
+    expect(draftOf(null, { kind: 'misconfiguration', codePattern: 'smb signing not required' }))
+      .toMatchObject({ kind: 'misconfiguration', codePattern: 'smb signing not required' });
   });
 
   it('keeps an existing rule\'s condition, target and reach, in percent', () => {
@@ -66,16 +65,16 @@ describe('the techniques of a misconfiguration rule', () => {
 });
 
 describe('conditionSummaries', () => {
-  it('names a rule by its namespace and kind, then each condition it sets', () => {
-    expect(conditionSummaries(rule({ codePattern: 'legacy_protocol_refused' }), labels)).toEqual(['tls-pqc · expectation', 'legacy_protocol_refused']);
-    expect(conditionSummaries(rule({ namespace: 'openaev', testsFamily: 'EDR', testsFunction: 'detect' }), labels)).toEqual(['openaev · expectation', 'EDR', 'detect']);
+  it('names a rule by its kind, then each condition it sets', () => {
+    expect(conditionSummaries(rule({ codePattern: 'legacy_protocol_refused' }), labels)).toEqual(['expectation', 'legacy_protocol_refused']);
+    expect(conditionSummaries(rule({ testsFamily: 'EDR', testsFunction: 'detect' }), labels)).toEqual(['expectation', 'EDR', 'detect']);
   });
 });
 
 describe('conditionOfDraft', () => {
   it('sends an empty pattern as none, and what an expectation tests only on an expectation', () => {
-    expect(conditionOfDraft({ kind: 'misconfiguration', namespace: 'xtm-one', codePattern: '  ', testsFamily: 'EDR', testsFunction: 'detect' }))
-      .toEqual({ kind: 'misconfiguration', namespace: 'xtm-one', codePattern: null, testsFamily: null, testsFunction: null });
+    expect(conditionOfDraft({ kind: 'misconfiguration', codePattern: '  ', testsFamily: 'EDR', testsFunction: 'detect' }))
+      .toEqual({ kind: 'misconfiguration', codePattern: null, testsFamily: null, testsFunction: null });
   });
 });
 

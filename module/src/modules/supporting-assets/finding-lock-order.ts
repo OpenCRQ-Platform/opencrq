@@ -39,9 +39,9 @@ export const compareFindingKeys = (
 
 /** The one order a batch files its new definitions in (`fileFindingDefinitions`), for the reason findings are locked in one: their key, by its UTF-8 bytes. */
 export const compareFindingDefinitionKeys = (
-  a: { kind: string, namespace: string, identifier: string },
-  b: { kind: string, namespace: string, identifier: string },
-): number => byBytes(a.kind, b.kind) || byBytes(a.namespace, b.namespace) || byBytes(a.identifier, b.identifier);
+  a: { kind: string, identifier: string },
+  b: { kind: string, identifier: string },
+): number => byBytes(a.kind, b.kind) || byBytes(a.identifier, b.identifier);
 
 /** The `ORDER BY` of `compareFindingKeys`, for a statement locking findings. */
 export const findingLockOrder = (table: { [column in FindingKeyColumn]: PgColumn }): Array<SQL> =>

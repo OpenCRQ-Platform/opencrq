@@ -27,7 +27,6 @@ export interface MeasurementRuleRow {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationDefectKind | null,
   definitionKind: FindingDefinitionKind,
-  namespace: string,
   codePattern: string | null,
   testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
@@ -46,9 +45,9 @@ type Operand = SQLWrapper | string | null;
 
 /** The definitions a condition targets, as `apply_mapping_rules` matches them. */
 const definitionMatches = (
-  definition: Record<'kind' | 'namespace' | 'identifier' | 'testsFamily' | 'testsFunction', SQLWrapper>,
-  condition: Record<'kind' | 'namespace' | 'codePattern' | 'testsFamily' | 'testsFunction', Operand>,
-): SQL => sql`${definition.kind} = ${condition.kind} AND ${definition.namespace} = ${condition.namespace}
+  definition: Record<'kind' | 'identifier' | 'testsFamily' | 'testsFunction', SQLWrapper>,
+  condition: Record<'kind' | 'codePattern' | 'testsFamily' | 'testsFunction', Operand>,
+): SQL => sql`${definition.kind} = ${condition.kind}
   AND (${condition.codePattern}::text IS NULL OR lower(${definition.identifier}) LIKE public.mapping_rule_like(${condition.codePattern}) ESCAPE '\\')
   AND (${condition.testsFamily}::text IS NULL OR ${definition.testsFamily} = ${condition.testsFamily})
   AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})`;
@@ -72,7 +71,6 @@ export const controlPointsRepository = defineRepository({
       misconfigurationCheck: views.measurementRules.misconfigurationCheck,
       misconfigurationKind: views.measurementRules.misconfigurationKind,
       definitionKind: sql<FindingDefinitionKind>`${views.measurementRules.definitionKind}`,
-      namespace: sql<string>`${views.measurementRules.namespace}`,
       codePattern: views.measurementRules.codePattern,
       testsFamily: views.measurementRules.testsFamily,
       testsFunction: views.measurementRules.testsFunction,
@@ -125,7 +123,7 @@ export const controlPointsRepository = defineRepository({
       .select({ ruleId: rules.id, findings: count(evidence.id) })
       .from(rules)
       .innerJoin(definitions, definitionMatches(definitions, {
-        kind: rules.definitionKind, namespace: rules.namespace, codePattern: rules.codePattern, testsFamily: rules.testsFamily, testsFunction: rules.testsFunction,
+        kind: rules.definitionKind, codePattern: rules.codePattern, testsFamily: rules.testsFamily, testsFunction: rules.testsFunction,
       }))
       .innerJoin(evidence, and(eq(evidence.definitionId, definitions.id), eq(evidence.currentState, 'applicable')))
       .groupBy(rules.id);
@@ -172,13 +170,12 @@ export const controlPointsRepository = defineRepository({
       finding.detail === null ? isNull(views.assetEvidence.misconfigurationDetail) : eq(views.assetEvidence.misconfigurationDetail, finding.detail),
     ))).map((row) => row.id),
 
-  /** The OpenAEV expectations testing one technique for one function, one per defence family. */
+  /** The expectations testing one technique for one function, one per defence family. */
   findTechniqueDefinitionIds: async ({ db, views }, externalId: string, testsFunction: ExpectationFunction): Promise<Array<string>> => (await db
     .select({ id: views.findingDefinitions.id })
     .from(views.findingDefinitions)
     .where(and(
       eq(views.findingDefinitions.kind, 'expectation'),
-      eq(views.findingDefinitions.namespace, 'openaev'),
       sql`${views.findingDefinitions.testsTechniques} = ARRAY[${externalId}]::text[]`,
       eq(views.findingDefinitions.testsFunction, testsFunction),
     ))).map((row) => row.id),
@@ -192,7 +189,6 @@ export const controlPointsRepository = defineRepository({
       .select({
         id: definitions.id,
         kind: definitions.kind,
-        namespace: definitions.namespace,
         identifier: definitions.identifier,
         code: definitions.code,
         name: definitions.name,

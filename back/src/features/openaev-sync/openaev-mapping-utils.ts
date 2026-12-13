@@ -19,8 +19,10 @@ import {
   ASSET_SUBCATEGORY_VALUES,
   CLOUD_PROVIDER_VALUES,
   ENDPOINT_ARCH_VALUES,
+  fitDefenceFamily,
   isMdeExecutor,
   OBSERVATION_MESSAGE_VERSION,
+  OBSERVATION_TECHNIQUE_ID,
   TLS_PQC_INJECTOR_TYPE,
 } from '@app/module';
 import type {
@@ -475,24 +477,31 @@ export interface TechniqueTest {
   reason: string,
 }
 
+/** Whether OpenAEV's id for a technique is one a message can carry, an ATT&CK technique id. */
+export const isAttackTechniqueId = (externalId: string): boolean => OBSERVATION_TECHNIQUE_ID.test(externalId);
+
 /**
  * The message of a technique test, scoped by its scenario, the unit a defence test is voted in. Its
- * code tells two tests of one technique apart by their expectation and security platform types.
+ * code tells two tests of one technique apart by their expectation and security platform types, the
+ * platform type cut as the message carries it so the code and the family agree.
  */
-export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage => ({
-  version: OBSERVATION_MESSAGE_VERSION,
-  id: test.id,
-  observedAt: test.observedAt,
-  asset: { assetId: test.assetId },
-  kind: 'expectation',
-  subject: { code: `${test.technique.externalId}:${test.expectationType}:${test.securityPlatformType}`, name: test.technique.name },
-  tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily: test.securityPlatformType },
-  result: test.isExposed ? 'fail' : 'pass',
-  status: 'open',
-  scope: test.scenarioId,
-  provenance: { scenario: test.scenarioName, run: test.simulationId, inject: test.injectId, injectorContract: test.injectorContractId },
-  evidence: test.reason,
-});
+export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage => {
+  const defenceFamily = fitDefenceFamily(test.securityPlatformType);
+  return {
+    version: OBSERVATION_MESSAGE_VERSION,
+    id: test.id,
+    observedAt: test.observedAt,
+    asset: { assetId: test.assetId },
+    kind: 'expectation',
+    subject: { code: `${test.technique.externalId}:${test.expectationType}:${defenceFamily}`, name: test.technique.name },
+    tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily },
+    result: test.isExposed ? 'fail' : 'pass',
+    status: 'open',
+    scope: test.scenarioId,
+    provenance: { scenario: test.scenarioName, run: test.simulationId, inject: test.injectId, injectorContract: test.injectorContractId },
+    evidence: test.reason,
+  };
+};
 
 /** The message of a CVE OpenAEV found on an asset, keyed and scoped by the id OpenAEV gives the asset. */
 export const openaevCveMessage = (finding: {
@@ -522,8 +531,8 @@ export const openaevCveMessage = (finding: {
  * Builds the messages of attack observations, one per security platform type an observation
  * reports. Skips an observation whose simulation is not `FINISHED` (a running replay leaves the
  * previous evidence standing), whose asset is not in `assetIdMap`, whose technique OpenCRQ does not
- * hold (`techniqueNames`, reported through `onSkippedTechnique`) or whose expectation type is neither
- * detection nor prevention.
+ * hold (`techniqueNames`) or is no ATT&CK id, both reported through `onSkippedTechnique`, or whose
+ * expectation type is neither detection nor prevention.
  *
  * Platform types are trimmed, deduplicated and blanks dropped; none left yields one `'unknown'`
  * message. A type fails unless it is in `platform_types_succeeded`; the `'unknown'` one, which has no
@@ -556,7 +565,7 @@ export const buildAttackMessages = (params: {
       continue;
     }
     const techniqueName = techniqueNames.get(observation.attack_pattern_external_id);
-    if (techniqueName === undefined) {
+    if (techniqueName === undefined || !isAttackTechniqueId(observation.attack_pattern_external_id)) {
       onSkippedTechnique?.(observation.attack_pattern_external_id);
       continue;
     }

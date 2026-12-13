@@ -51,14 +51,14 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
   // A finding's mapping opens a rule, or asks for a new one on its definition, through the address.
   const linkedRule = filters.rule === undefined ? undefined : rules?.find((rule) => rule.id === filters.rule);
-  const prefill = filters.newKind !== undefined && filters.newNamespace !== undefined
-    ? { kind: filters.newKind, namespace: filters.newNamespace, codePattern: filters.newCode ?? '' }
+  const prefill = filters.newKind !== undefined
+    ? { kind: filters.newKind, codePattern: filters.newCode ?? '' }
     : undefined;
   const drawerEditor: Editor = editor ?? (linkedRule !== undefined && canEdit ? { rule: linkedRule } : null) ?? (prefill !== undefined && canEdit ? { rule: null } : null);
   const closeDrawer = () => {
     setEditor(null);
     if (filters.rule !== undefined || prefill !== undefined) {
-      setFilters({ rule: undefined, newKind: undefined, newNamespace: undefined, newCode: undefined });
+      setFilters({ rule: undefined, newKind: undefined, newCode: undefined });
     }
   };
   const allTargets = options?.targets ?? [];

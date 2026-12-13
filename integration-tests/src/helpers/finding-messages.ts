@@ -1,5 +1,5 @@
 import type { MisconfigurationKind, ObservationMessage } from '@app/module';
-import { isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES } from '@app/module';
+import { fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import type { TestServices } from '../setup/test-context';
 
 /** What every fixture message names: its id at the source, the OpenCRQ asset it is on and when the source saw it. */
@@ -47,11 +47,12 @@ export const techniqueMessage = (fixture: Observed & {
   family: string,
   scenario?: string,
   passed?: boolean,
+  name?: string,
 }): ObservationMessage => ({
   ...observed({ ...fixture, scope: fixture.scenario ?? fixture.scope }),
   kind: 'expectation',
-  subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${fixture.family}` },
-  tests: { techniques: [fixture.technique], function: fixture.tested, defenceFamily: fixture.family },
+  subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${fitDefenceFamily(fixture.family)}`, name: fixture.name },
+  tests: { techniques: [fixture.technique], function: fixture.tested, defenceFamily: fitDefenceFamily(fixture.family) },
   result: fixture.passed ? 'pass' : 'fail',
   status: 'open',
 });
@@ -63,8 +64,8 @@ export const tlsPqcMessage = (fixture: Observed & { kind: MisconfigurationKind, 
   ...(fixture.port === null ? {} : { location: { port: fixture.port } }),
   status: 'open',
   ...(isTlsPqcCheckKind(fixture.kind)
-    ? { kind: 'expectation' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const }
-    : { kind: 'misconfiguration' as const, subject: { code: fixture.kind } }),
+    ? { kind: 'expectation' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const }
+    : { kind: 'misconfiguration' as const, subject: { code: fixture.kind, name: fixture.kind === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_NAME : null } }),
 });
 
 /** A weakness a source names in its own words, open unless it says it is fixed. */

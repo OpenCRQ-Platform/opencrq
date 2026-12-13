@@ -48,7 +48,6 @@ describe('the default misconfiguration rules', () => {
       misconfigurationCheck: 'tls-pqc' as const,
       misconfigurationKind: kind,
       definitionKind: 'expectation' as const,
-      namespace: 'tls-pqc',
       codePattern: kind === 'ca_on_p256' ? 'ca_off_p256' : 'key_above_transition_floor',
     })));
   };
