@@ -44,6 +44,8 @@ interface WireAnswer {
   id: string | null,
   outcome: ObservationAnswer['outcome'],
   reason?: string,
+  /** Why the hints of a message whose asset is unknown named none: they named several. */
+  detail?: string,
   /** The ids of an accepted message's `effects` written nowhere. */
   ignoredEffects?: IgnoredEffects,
 }
@@ -52,6 +54,7 @@ const toWire = ({ id, answer }: OutsideAnswer): WireAnswer => ({
   id,
   outcome: answer.outcome,
   ...('reason' in answer ? { reason: answer.reason } : {}),
+  ...(answer.outcome === 'asset_unknown' && answer.detail !== undefined ? { detail: answer.detail } : {}),
   ...(answer.outcome === 'accepted' && answer.ignoredEffects !== undefined ? { ignoredEffects: answer.ignoredEffects } : {}),
 });
 

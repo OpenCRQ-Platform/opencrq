@@ -31,7 +31,8 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
-import type { ObservationAnswer, ObservationMessage, ValidObservationClosing, ValidObservationMessage } from './observation-message';
+import type { ObservationAnswer, ObservationMessage, SentAsset, ValidObservationClosing, ValidObservationMessage } from './observation-message';
+import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
 import type { ObservationEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
@@ -45,12 +46,13 @@ import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, OUTSIDE_SOURCE_ASSET_ID_MAX_BYTES, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
+import { assetHintIdentities, matchAssetHints, normalizeAssetHints } from './asset-hints';
 import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
@@ -153,7 +155,7 @@ const assertValidEvidenceFinding = (row: {
   if (row.misconfigurationCheck === 'tls-pqc' && !isTlsPqcCheckKind(row.misconfigurationKind ?? '') && row.misconfigurationKind !== UNRECOGNISED_LINE_KIND) {
     throw newError('assetEvidence: a tls-pqc finding is one of its checks or a line it does not recognise');
   }
-  if ((row.misconfigurationCheck === 'openaev-weakness' || row.misconfigurationCheck === 'xtm-one-weakness') && !row.misconfigurationDetail?.trim()) {
+  if ((row.misconfigurationCheck === 'openaev-weakness' || row.misconfigurationCheck === 'xtm-one-weakness' || row.misconfigurationCheck === 'outside-weakness') && !row.misconfigurationDetail?.trim()) {
     throw newError('assetEvidence: a weakness finding names its weakness in its detail');
   }
 };
@@ -1342,20 +1344,78 @@ const resolveConnectorObservations = async (
   return resolved;
 };
 
+type ObservedAsset = ValidObservationMessage['asset'];
+
+type OutsideAssetOf = (asset: ObservedAsset) => AssetHintMatch;
+
+const fitsPairing = (sourceAssetId: string): boolean => new TextEncoder().encode(sourceAssetId).length <= OUTSIDE_SOURCE_ASSET_ID_MAX_BYTES;
+
 /**
- * An outside source's messages on the findings they observe: an asset named by OpenCRQ's id, since
- * the source holds no asset of its own to name it by, a CVE held for the finding, a technique by its
- * published id. A message whose asset the tenant does not hold, or whose subject it cannot file, is
- * left out.
+ * The assets an outside source names, in one bounded set of reads whatever their number: OpenCRQ's
+ * id, else the asset the source paired its own id with, else the one asset its hints name through
+ * the identity matcher's candidate read, which pairs the id. An outside source never creates an
+ * asset, and an id whose hints name several assets is paired with none.
+ */
+const resolveOutsideAssets = async (
+  { repo, eventOrigin }: Pick<ObservationWriteContext, 'repo' | 'eventOrigin'>,
+  registrationId: string,
+  assets: ReadonlyArray<ObservedAsset>,
+): Promise<OutsideAssetOf> => {
+  const tenantId = requireTenantId(eventOrigin);
+  const heldIds = new Set(await repo.findHeldAssetIds([...new Set(assets.flatMap((asset) => ('assetId' in asset ? [asset.assetId] : [])))]));
+  const sourceAssetIds = [...new Set(assets.flatMap((asset) => ('sourceAssetId' in asset ? [asset.sourceAssetId] : [])))];
+  const paired = new Map((await repo.findOutsideSourcePairings(registrationId, sourceAssetIds)).map((row) => [row.sourceAssetId, row.supportingAssetId]));
+  const hintsById = new Map<string, NormalizedAssetHints>();
+  for (const asset of assets) {
+    const hints = 'sourceAssetId' in asset && !paired.has(asset.sourceAssetId) && !hintsById.has(asset.sourceAssetId) ? normalizeAssetHints(asset.hints) : null;
+    if (hints !== null && 'sourceAssetId' in asset) {
+      hintsById.set(asset.sourceAssetId, hints);
+    }
+  }
+  const matched = new Map<string, AssetHintMatch>();
+  if (hintsById.size > 0) {
+    const candidates = (await repo.findCandidateAssetObservationsForIdentities(tenantId, assetHintIdentities([...hintsById.values()])))
+      .filter((c) => identityFamilyOf(c.reportedCategoryId) === identityFamilyOf(c.assetCategoryId))
+      .map((c) => ({ assetId: c.supportingAssetId, observation: toAssetObservation(c) }));
+    for (const [sourceAssetId, hints] of hintsById) {
+      matched.set(sourceAssetId, matchAssetHints(hints, candidates));
+    }
+  }
+  const pairs = [...matched].flatMap(([sourceAssetId, match]) => (match !== null && 'assetId' in match && fitsPairing(sourceAssetId) ? [{ sourceAssetId, supportingAssetId: match.assetId }] : []));
+  if (pairs.length > 0) {
+    await repo.insertOutsideSourcePairings(pairs.map((pair) => ({ id: uuidv7(), tenantId, registrationId, ...pair })));
+    // Another call may have paired one of these ids meanwhile: its pairing stands.
+    for (const row of await repo.findOutsideSourcePairings(registrationId, pairs.map((pair) => pair.sourceAssetId))) {
+      paired.set(row.sourceAssetId, row.supportingAssetId);
+    }
+  }
+  return (asset) => {
+    if ('assetId' in asset) {
+      return heldIds.has(asset.assetId) ? { assetId: asset.assetId } : null;
+    }
+    const pairedAssetId = paired.get(asset.sourceAssetId);
+    return pairedAssetId === undefined ? matched.get(asset.sourceAssetId) ?? null : { assetId: pairedAssetId };
+  };
+};
+
+/**
+ * An outside source's messages on the findings they observe: an asset resolved by
+ * `resolveOutsideAssets`, a CVE held for the finding, a technique by its published id. A message whose
+ * asset the tenant does not hold, or whose subject it cannot file, is left out.
  */
 const resolveOutsideObservations = async (
-  { repo, deps }: ObservationWriteContext,
-  sender: { source: OutsideSourceType },
+  ctx: ObservationWriteContext,
+  sender: { source: OutsideSourceType, registrationId: string },
   messages: ReadonlyArray<ValidObservationMessage>,
-): Promise<Map<string, ResolvedObservation>> => {
-  const heldIds = new Set(await repo.findHeldAssetIds([...new Set(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : [])))]));
+): Promise<{ resolved: Map<string, ResolvedObservation>, assetOf: OutsideAssetOf }> => {
+  const { repo, deps } = ctx;
+  const assetOf = await resolveOutsideAssets(ctx, sender.registrationId, messages.map((message) => message.asset));
+  const assetIdOf = (message: ValidObservationMessage): string | undefined => {
+    const match = assetOf(message.asset);
+    return match !== null && 'assetId' in match ? match.assetId : undefined;
+  };
   const cveIds = new Map<string, string>();
-  for (const code of new Set(messages.flatMap((m) => (m.kind === 'vulnerability' && 'assetId' in m.asset && heldIds.has(m.asset.assetId) ? [m.subject.code?.trim() ?? ''] : [])))) {
+  for (const code of new Set(messages.flatMap((m) => (m.kind === 'vulnerability' && assetIdOf(m) !== undefined ? [m.subject.code?.trim() ?? ''] : [])))) {
     const cveId = await deps.cve.holdCve(code.toUpperCase());
     if (cveId !== null) {
       cveIds.set(code, cveId);
@@ -1367,20 +1427,28 @@ const resolveOutsideObservations = async (
   };
   const resolved = new Map<string, ResolvedObservation>();
   for (const message of messages) {
-    const supportingAssetId = 'assetId' in message.asset && heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined;
+    const supportingAssetId = assetIdOf(message);
     const finding = supportingAssetId === undefined ? null : findingColumnsOf(sender.source, message, references);
     if (supportingAssetId !== undefined && finding !== null) {
       resolved.set(message.id, { supportingAssetId, ...finding });
     }
   }
-  return resolved;
+  return { resolved, assetOf };
 };
 
 /** One answer to an item an outside source posted: a closing has no id, nor has an item that is no object. */
 export interface OutsideAnswer {
   id: string | null,
   answer: ObservationAnswer,
+  /** What an item whose asset is unknown named its asset by, kept for the source's page and never answered. */
+  sent?: SentAsset,
 }
+
+const sentAssetOf = (asset: ObservedAsset): SentAsset => ({ sourceAssetId: 'sourceAssetId' in asset ? asset.sourceAssetId : null, hints: asset.hints ?? null });
+
+const unknownAsset = (match: AssetHintMatch): ObservationAnswer => (match !== null && 'several' in match
+  ? { outcome: 'asset_unknown', detail: 'several_assets_match' }
+  : { outcome: 'asset_unknown' });
 
 const idOfItem = (item: unknown): string | null => {
   const id: unknown = typeof item === 'object' && item !== null ? (item as { id?: unknown }).id : undefined;
@@ -2316,8 +2384,9 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       return null;
     }
-    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift] = await Promise.all([
+    const [sources, outsideSources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift] = await Promise.all([
       repo.findSourcesByAssetIds([id]),
+      repo.findOutsideSourcePairingsByAssetId(id),
       repo.findManualValuesByAssetIds([id]),
       repo.findTagsByAssetIds([id]),
       repo.findManualTagLinksByAssetIds([id]),
@@ -2336,6 +2405,8 @@ export const supportingAssetsService = defineService(
     return {
       ...asset,
       sources: sources.map(toSourceSummary),
+      /** The external connectors paired with the asset, which report nothing of it but its findings. */
+      outsideSources,
       properties: resolveAssetProperties(sources, family),
       // The manual block alone, never merged with a connector's: this is what lets a reader mark
       // a field "set by user" without recomputing provenance field by field — it already won the
@@ -3335,7 +3406,7 @@ export const supportingAssetsService = defineService(
    * since each takes its findings in one step. Returns one answer per item, in order; a closing has
    * no id.
    */
-  applyOutsideMessages: async ({ atomic, repo, eventOrigin }, source: { sourceType: OutsideSourceType, closesItself: boolean }, items: ReadonlyArray<unknown>) => {
+  applyOutsideMessages: async ({ atomic, eventOrigin }, source: { id: string, sourceType: OutsideSourceType, closesItself: boolean }, items: ReadonlyArray<unknown>) => {
     const tenantId = requireTenantId(eventOrigin);
     const sender = { kind: 'outside' as const, source: source.sourceType };
     const answers: Array<OutsideAnswer> = items.map((item) => ({ id: idOfItem(item), answer: { outcome: 'refused', reason: 'invalid_message' } }));
@@ -3355,9 +3426,6 @@ export const supportingAssetsService = defineService(
       const parsed = parseObservationMessage(item);
       if ('refusal' in parsed) {
         answers[index] = { id: idOfItem(item), answer: { outcome: 'refused', reason: parsed.refusal } };
-      } else if (parsed.message.kind === 'misconfiguration' && parsed.message.subSource !== TESTED_MISCONFIGURATION_CHECK) {
-        // A weakness is filed under its source's own check, and an outside source has none.
-        answers[index] = { id: parsed.message.id, answer: { outcome: 'refused', reason: 'kind_not_accepted' } };
       } else {
         (isClosingStatus(parsed.message.status) ? closingStatuses : reReports).push({ index, message: parsed.message });
       }
@@ -3366,28 +3434,39 @@ export const supportingAssetsService = defineService(
       if (group.length === 0) {
         continue;
       }
+      let assetOf: OutsideAssetOf = () => null;
       const { applied } = await atomic((ctx) => applyObservationBatch(
         ctx,
         sender,
         group.map(({ message }) => message),
-        (standing) => resolveOutsideObservations(ctx, sender, standing.map(({ message }) => message)),
+        async (standing) => {
+          const resolution = await resolveOutsideObservations(ctx, { source: source.sourceType, registrationId: source.id }, standing.map(({ message }) => message));
+          assetOf = resolution.assetOf;
+          return resolution.resolved;
+        },
       ));
       applied.forEach(({ id, answer }, position) => {
-        answers[group[position].index] = { id, answer };
+        const { asset } = group[position].message;
+        answers[group[position].index] = answer.outcome === 'asset_unknown'
+          ? { id, answer: unknownAsset(assetOf(asset)), sent: sentAssetOf(asset) }
+          : { id, answer };
       });
     }
-    const heldIds = new Set(await repo.findHeldAssetIds([...new Set(closings.flatMap(({ closing }) => ('assetId' in closing.asset ? [closing.asset.assetId] : [])))]));
+    if (closings.length === 0) {
+      return answers;
+    }
+    const assetOf = await atomic((ctx) => resolveOutsideAssets(ctx, source.id, closings.map(({ closing }) => closing.asset)));
     for (const { index, closing } of closings) {
-      const assetId = 'assetId' in closing.asset && heldIds.has(closing.asset.assetId) ? closing.asset.assetId : null;
-      if (assetId === null) {
-        answers[index] = { id: null, answer: { outcome: 'asset_unknown' } };
+      const match = assetOf(closing.asset);
+      if (match === null || !('assetId' in match)) {
+        answers[index] = { id: null, answer: unknownAsset(match), sent: sentAssetOf(closing.asset) };
         continue;
       }
       await atomic(({ repo: atomicRepo }) => closeUnreportedInScopes(
         atomicRepo,
         tenantId,
         { outsideSource: source.sourceType },
-        { scopesByAssetId: new Map([[assetId, new Set([closing.scope])]]), assetIds: [assetId], asOf: closing.asOf },
+        { scopesByAssetId: new Map([[match.assetId, new Set([closing.scope])]]), assetIds: [match.assetId], asOf: closing.asOf },
         null,
         undefined,
       ));

@@ -57,7 +57,7 @@ export const isMdeExecutor = (executorType: string | null): boolean =>
   || (executorType ?? '').toLowerCase().includes('defender');
 
 /** Tier 0's key: the Defender machine id, however each side names it. */
-const tier0Key = (observation: AssetObservation): string | null => {
+export const tier0Key = (observation: AssetObservation): string | null => {
   const props = machineProperties(observation);
   if (observation.source === 'microsoft_graph') {
     return observation.sourceAssetId;

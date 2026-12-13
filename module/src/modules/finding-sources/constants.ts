@@ -10,6 +10,9 @@ export type UnappliedObservationOutcome = (typeof UNAPPLIED_OBSERVATION_OUTCOME_
 
 export const FINDING_SOURCE_ACTIVITY_RETENTION_DAYS = 7;
 
+/** The longest asset id and hints a message not applied keeps of what it sent. */
+export const UNAPPLIED_SENT_MAX_LENGTH = 512;
+
 /** The messages not applied a call keeps, in its order: its counts still number them all. */
 export const UNAPPLIED_MESSAGES_KEPT_PER_CALL = 20;
 

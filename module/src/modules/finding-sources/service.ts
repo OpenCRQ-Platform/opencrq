@@ -1,6 +1,6 @@
 import { StructuredError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
-import type { ObservationAnswer } from '../supporting-assets/observation-message';
+import type { ObservationAnswer, SentAsset } from '../supporting-assets/observation-message';
 import type { FindingSourcePushIdentity } from '../supporting-assets/constants';
 import type { FindingSourceCallRefusal, PushedSourceState, UnappliedObservationOutcome } from './constants';
 import { isUniqueViolationOf } from '../../db/pg-errors';
@@ -11,6 +11,7 @@ import { serviceAccountsService } from '../service-accounts/service';
 import { FINDING_SOURCE_TYPE_PATTERN, RESERVED_FINDING_SOURCE_TYPES } from '../supporting-assets/constants';
 import { derivePushedSourceState, FINDING_SOURCE_ACTIVITY_RETENTION_DAYS, UNAPPLIED_MESSAGES_KEPT_PER_CALL } from './constants';
 import { findingSourcesRepository } from './repository';
+import { sentHintsText, sentSourceAssetIdText } from './sent-asset';
 
 const SOURCE_TYPE_UNIQUE = 'finding_source_registrations_source_uq';
 
@@ -47,6 +48,7 @@ const retentionStart = (now: Date): Date => new Date(now.getTime() - FINDING_SOU
 export interface RecordedAnswer {
   id: string | null,
   answer: ObservationAnswer,
+  sent?: SentAsset,
 }
 
 export type RecordedCall = { answers: ReadonlyArray<RecordedAnswer> } | { refusal: FindingSourceCallRefusal };
@@ -79,6 +81,8 @@ export interface UnappliedRow {
   messageId: string | null,
   outcome: UnappliedObservationOutcome | 'call_refused',
   reason: string | null,
+  sourceAssetId: string | null,
+  hints: string | null,
 }
 
 const byNewest = (a: UnappliedRow, b: UnappliedRow): number => b.receivedAt.getTime() - a.receivedAt.getTime() || b.id.localeCompare(a.id);
@@ -90,16 +94,25 @@ const callRows = (tenantId: string, registrationId: string, call: RecordedCall) 
     return { row: { ...base, callRefusal: call.refusal }, unapplied: [] };
   }
   const tally = { accepted: 0, ignored: 0, assetUnknown: 0, refused: 0 };
-  const unapplied: Array<{ id: string, tenantId: string, registrationId: string, receivedAt: Date, messageId: string | null, outcome: UnappliedObservationOutcome, reason: string | null }> = [];
-  for (const { id: messageId, answer } of call.answers) {
-    const unappliedRow = { id: uuidv7(), tenantId, registrationId, receivedAt, messageId: messageId?.slice(0, MESSAGE_ID_MAX_LENGTH) ?? null };
+  const unapplied: Array<{
+    id: string, tenantId: string, registrationId: string, receivedAt: Date, messageId: string | null, outcome: UnappliedObservationOutcome, reason: string | null,
+    sourceAssetId: string | null, hints: string | null,
+  }> = [];
+  for (const { id: messageId, answer, sent } of call.answers) {
+    const unappliedRow = { id: uuidv7(), tenantId, registrationId, receivedAt, messageId: messageId?.slice(0, MESSAGE_ID_MAX_LENGTH) ?? null, sourceAssetId: null, hints: null };
     if (answer.outcome === 'accepted') {
       tally.accepted++;
     } else if (answer.outcome === 'ignored') {
       tally.ignored++;
     } else if (answer.outcome === 'asset_unknown') {
       tally.assetUnknown++;
-      unapplied.push({ ...unappliedRow, outcome: 'asset_unknown', reason: null });
+      unapplied.push({
+        ...unappliedRow,
+        outcome: 'asset_unknown',
+        reason: answer.detail ?? null,
+        sourceAssetId: sentSourceAssetIdText(sent?.sourceAssetId ?? null),
+        hints: sentHintsText(sent?.hints ?? null),
+      });
     } else {
       tally.refused++;
       unapplied.push({ ...unappliedRow, outcome: 'refused', reason: answer.reason });
@@ -295,7 +308,7 @@ export const findingSourcesService = defineService('findingSources', findingSour
       ]);
       const rows = [
         ...messages,
-        ...calls.map((call): UnappliedRow => ({ id: call.id, receivedAt: call.receivedAt, messageId: null, outcome: 'call_refused', reason: call.callRefusal })),
+        ...calls.map((call): UnappliedRow => ({ id: call.id, receivedAt: call.receivedAt, messageId: null, outcome: 'call_refused', reason: call.callRefusal, sourceAssetId: null, hints: null })),
       ].sort(byNewest).slice(0, UNAPPLIED_ROWS_MAX);
       return { rows, cut };
     },

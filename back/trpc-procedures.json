@@ -3630,6 +3630,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           }
@@ -5869,7 +5870,8 @@
             "enum": [
               "tls-pqc",
               "openaev-weakness",
-              "xtm-one-weakness"
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -5885,6 +5887,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           },
@@ -5932,7 +5935,8 @@
             "enum": [
               "tls-pqc",
               "openaev-weakness",
-              "xtm-one-weakness"
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -5948,6 +5952,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           },
@@ -6709,7 +6714,8 @@
             "enum": [
               "tls-pqc",
               "openaev-weakness",
-              "xtm-one-weakness"
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -6725,6 +6731,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           },
@@ -6827,7 +6834,8 @@
             "enum": [
               "tls-pqc",
               "openaev-weakness",
-              "xtm-one-weakness"
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -6843,6 +6851,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           },
@@ -8298,7 +8307,8 @@
                 "enum": [
                   "tls-pqc",
                   "openaev-weakness",
-                  "xtm-one-weakness"
+                  "xtm-one-weakness",
+                  "outside-weakness"
                 ]
               },
               "kind": {
@@ -8314,6 +8324,7 @@
                   "not_checked",
                   "openaev_weakness",
                   "xtm_one_weakness",
+                  "outside_weakness",
                   "unrecognised_line"
                 ]
               },
@@ -8382,7 +8393,8 @@
             "enum": [
               "tls-pqc",
               "openaev-weakness",
-              "xtm-one-weakness"
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -8398,6 +8410,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           }
@@ -8419,7 +8432,8 @@
             "enum": [
               "tls-pqc",
               "openaev-weakness",
-              "xtm-one-weakness"
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -8435,6 +8449,7 @@
               "not_checked",
               "openaev_weakness",
               "xtm_one_weakness",
+              "outside_weakness",
               "unrecognised_line"
             ]
           }

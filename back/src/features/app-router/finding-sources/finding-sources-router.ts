@@ -81,6 +81,8 @@ export const findingSourcesRouter = (securityProcedure: TenantSecurityProcedure)
         messageId: z.string().nullable(),
         outcome: z.enum([...UNAPPLIED_OBSERVATION_OUTCOME_VALUES, 'call_refused']),
         reason: z.string().nullable(),
+        sourceAssetId: z.string().nullable(),
+        hints: z.string().nullable(),
       })),
       cut: z.boolean(),
     }))

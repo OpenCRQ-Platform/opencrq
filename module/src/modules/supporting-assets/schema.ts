@@ -919,6 +919,39 @@ export const findingSourceRegistrations = pgTable('finding_source_registrations'
 
 defineSecurityPolicies(findingSourceRegistrations, tenantIsolationPolicy);
 
+/** The longest asset id of an outside source a pairing keys on, in bytes: what a btree index entry holds. */
+export const OUTSIDE_SOURCE_ASSET_ID_MAX_BYTES = 2048;
+
+/**
+ * The asset an outside source's own id for it was matched to, once, by the hints of a message: its
+ * later messages are resolved by the id alone, whatever their hints. Kept apart from
+ * `supporting_asset_sources`, since an outside source reports nothing of the asset itself.
+ */
+export const findingSourceAssetPairings = pgTable('finding_source_asset_pairings', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  registrationId: uuid('registration_id').notNull(),
+  sourceAssetId: text('source_asset_id').notNull(),
+  supportingAssetId: uuid('supporting_asset_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique('finding_source_asset_pairings_source_asset_uq').on(table.tenantId, table.registrationId, table.sourceAssetId),
+  index('finding_source_asset_pairings_asset_idx').on(table.supportingAssetId, table.tenantId),
+  check('finding_source_asset_pairings_source_asset_id_ck', sql`octet_length(${table.sourceAssetId}) <= ${sql.raw(String(OUTSIDE_SOURCE_ASSET_ID_MAX_BYTES))}`),
+  foreignKey({
+    name: 'finding_source_asset_pairings_registration_tenant_fk',
+    columns: [table.registrationId, table.tenantId],
+    foreignColumns: [findingSourceRegistrations.id, findingSourceRegistrations.tenantId],
+  }).onDelete('cascade'),
+  foreignKey({
+    name: 'finding_source_asset_pairings_asset_tenant_fk',
+    columns: [table.supportingAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
+  }).onDelete('cascade'),
+]);
+
+defineSecurityPolicies(findingSourceAssetPairings, tenantIsolationPolicy);
+
 /**
  * When a connector last walked one asset's findings whole, which is what turns its silence about a
  * finding into evidence that the finding is gone. A run does not always walk the whole estate —

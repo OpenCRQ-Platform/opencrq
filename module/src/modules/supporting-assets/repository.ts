@@ -40,6 +40,7 @@ import {
   assetGroupMembers,
   assetGroups,
   findingDefinitions,
+  findingSourceAssetPairings,
   findingSourceRegistrations,
   supportingAssetAiTargetProperties,
   supportingAssetCriticalityLifts,
@@ -2728,6 +2729,35 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssets)
       .where(inUuids(views.supportingAssets.id, ids));
     return rows.map((row) => row.id);
+  },
+  /** The assets an outside source paired these ids of its own with, among those the tenant holds. */
+  findOutsideSourcePairings: async ({ db, views }, registrationId: string, sourceAssetIds: Array<string>) => {
+    if (sourceAssetIds.length === 0) {
+      return [];
+    }
+    const pairings = views.findingSourceAssetPairings;
+    return db.select({ sourceAssetId: pairings.sourceAssetId, supportingAssetId: pairings.supportingAssetId })
+      .from(pairings)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, pairings.supportingAssetId))
+      .where(and(eq(pairings.registrationId, registrationId), inArray(pairings.sourceAssetId, sourceAssetIds)));
+  },
+  /** An id already paired keeps its asset: the first pairing stands. */
+  insertOutsideSourcePairings: async ({ db }, rows: Array<typeof findingSourceAssetPairings.$inferInsert>) => {
+    if (rows.length > 0) {
+      await db.insert(findingSourceAssetPairings).values(rows).onConflictDoNothing({
+        target: [findingSourceAssetPairings.tenantId, findingSourceAssetPairings.registrationId, findingSourceAssetPairings.sourceAssetId],
+      });
+    }
+  },
+  /** The outside sources paired with an asset the caller reads, with the id each knows it by. */
+  findOutsideSourcePairingsByAssetId: ({ db, views }, assetId: string) => {
+    const pairings = views.findingSourceAssetPairings;
+    return db.select({ sourceType: views.findingSourceRegistrations.source, sourceAssetId: pairings.sourceAssetId, pairedAt: pairings.createdAt })
+      .from(pairings)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, pairings.supportingAssetId))
+      .innerJoin(views.findingSourceRegistrations, eq(views.findingSourceRegistrations.id, pairings.registrationId))
+      .where(eq(pairings.supportingAssetId, assetId))
+      .orderBy(asc(views.findingSourceRegistrations.source), asc(pairings.sourceAssetId));
   },
   /** The CVE findings already on file among these (asset, CVE) pairs, as `<asset id>:<cve row id>`. */
   findCveFindingKeys: async ({ db, views }, pairs: Array<{ supportingAssetId: string, cveId: string }>) => {
