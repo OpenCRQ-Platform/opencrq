@@ -383,7 +383,7 @@ BEGIN
 
     v_by_definition := true;
     v_origin := 'source';
-    v_causes := array_fill(coalesce(v_setting, 'rule_replaces_sources'), ARRAY[cardinality(v_ids)]);
+    v_causes := array_fill('rule_replaces_sources'::text, ARRAY[cardinality(v_ids)]);
     v_added_cause := v_follow_cause;
   END LOOP;
 
