@@ -3,7 +3,7 @@ import { isFullWalkDue } from '@app/module';
 import type { createOpenaevClient } from './openaev-api-client';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
-import type { AttackObservation, CveEvidenceRow, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
+import type { AttackObservation, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import {
@@ -54,7 +54,8 @@ export interface ObservationPhaseServices {
     upsertScanMeasurements: (input: { connectorId: string, measurements: Array<ScanMeasurementInput> }) => Promise<void>,
   },
   supportingAssets: {
-    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow | CveEvidenceRow | WeaknessEvidenceRow>) => Promise<unknown>,
+    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow>) => Promise<unknown>,
+    applyObservations: (connectorId: string, rows: Array<WeaknessEvidenceRow>) => Promise<unknown>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -305,7 +306,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     // A weakness is a misconfiguration, never a CVE: it needs no CVE row, and is never scored.
     const weaknessRows = buildWeaknessEvidenceRows({ observations: usable, assetIdMap, connectorId });
     if (weaknessRows.length > 0) {
-      await svc.supportingAssets.bulkUpsertEvidence(weaknessRows);
+      await svc.supportingAssets.applyObservations(connectorId, weaknessRows);
     }
     counts.written += weaknessRows.length;
     // An observation on a known asset naming a CVE or a weakness wrote something: it is not a skip.
@@ -320,7 +321,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       const cveIdMap = await tx.cve.getCveIdMap(cveIds);
       const rows = buildVulnerabilityEvidenceRows({ observations: usable, cveIdMap, assetIdMap, connectorId });
       if (rows.length > 0) {
-        await tx.supportingAssets.bulkUpsertEvidence(rows);
+        await tx.supportingAssets.applyObservations(connectorId, rows);
       }
       return rows;
     });

@@ -287,7 +287,7 @@ const executeQuery = async (token: string, query: string, signal: AbortSignal) =
 /**
  * Every write is an upsert keyed on the source ids, so a chunk redone after a crash lands on the same rows.
  *
- * The retirement pass commits apart, after the findings: it locks every finding of the chunk's
+ * The statement commits apart, after the findings: it locks every finding of the chunk's
  * devices, which the transaction holding the upserted ones would take out of the order other
  * connectors' syncs lock them in.
  */
@@ -301,8 +301,7 @@ const materializeChunk = async (
   const stored = await dbEngine.db.transaction(async (tx) => {
     const txServices = createServices([...allServiceDefinitions], tx)
       .withOrigin(origin);
-    // Taken before this page's findings are ingested, so that everything it does report compares
-    // as fresher than the mark it leaves behind.
+    // The time the read started: the statement closes what was not received since.
     const enumeratedAt = new Date();
 
     const findingRows = groupFindingSoftware(deviceRows.flatMap((d) => findingRowsByDeviceId.get(d.DeviceId) ?? []));
@@ -373,8 +372,8 @@ const materializeChunk = async (
     const lastSeenByDeviceId = new Map(deviceRows.map((row) => [row.DeviceId, new Date(row.LastSeen)]));
     const mergedToByDeviceId = new Map(deviceRows.map((row) => [row.DeviceId, row.MergedToDeviceId ?? null]));
 
-    // Upsert one asset_evidence per DeviceId×CveId pair (bulkUpsertEvidence dedupes rows
-    // that target the same DB row, e.g. two merged devices reporting the same CVE).
+    // One observation per DeviceId×CveId pair: two merged devices reporting the same CVE send
+    // one id, and the later of the two stands.
     const evidenceRows = findingRows
       .filter((row) => cveIdMap.has(row.CveId) && assetIdMap.has(row.DeviceId))
       .map((row) => ({
@@ -394,12 +393,12 @@ const materializeChunk = async (
         reason: 'Reported by Microsoft Defender',
         evaluatedAt: lastSeenByDeviceId.get(row.DeviceId)!,
       }));
-    await txServices.supportingAssets.bulkUpsertEvidence(evidenceRows);
+    await txServices.supportingAssets.applyObservations(connectorId, evidenceRows);
 
     // The page carries each device's vulnerabilities whole, so a CVE Defender fixed is the one missing.
     // A device carrying a row validation rejected is left out: its missing CVEs are a drop, not a fix.
     // So is a device merged into another: it resolves onto the survivor's asset, whose CVEs it lists
-    // only in part, and the survivor's own row reconciles that asset wherever it is processed.
+    // only in part, and the survivor's own row sends that asset's statement wherever it is processed.
     // Read off the chunk's rows, not the map's keys: the map also holds the survivor's id for a
     // merged row. Two rows can resolve onto one asset, hence the set.
     const reconciledAssetIds = [...new Set(deviceRows.flatMap((row) => {
@@ -413,14 +412,10 @@ const materializeChunk = async (
   return dbEngine.db.transaction(async (tx) => {
     const txServices = createServices([...allServiceDefinitions], tx)
       .withOrigin(origin);
-    await txServices.supportingAssets.markAssetsEnumerated({
+    const dismissed = await txServices.supportingAssets.applyStatement({
       connectorId,
-      supportingAssetIds: stored.reconciledAssetIds,
-      scope: '',
-      enumeratedAt: stored.enumeratedAt,
-    });
-    const dismissed = await txServices.supportingAssets.recomputeEvidenceStateForAssets({
-      supportingAssetIds: stored.reconciledAssetIds,
+      pairs: stored.reconciledAssetIds.map((supportingAssetId) => ({ supportingAssetId, scope: '' })),
+      asOf: stored.enumeratedAt,
       reason: 'No longer reported by Microsoft Defender',
     });
     return { dismissed };
@@ -431,8 +426,7 @@ const materializeChunk = async (
  * One transaction per chunk of identities, on the same upsert-keyed reasoning as the device pass:
  * a chunk redone after a crash lands on the same rows.
  *
- * `markAssetsEnumerated` is deliberately absent: it drives the evidence reconciliation, and an
- * identity carries no evidence. Nothing retires an identity the directory stops returning, exactly as
+ * No statement is sent: it closes evidence, and an identity carries none. Nothing retires an identity the directory stops returning, exactly as
  * nothing retires a device; its `lastSeenAt` stops moving instead. Only two kinds of observation are
  * deleted: the SID-keyed one a directory record replaced (`retireSupersededSources`) and that of a
  * disabled account carrying no identifying data (`retireConnectorSources`).
@@ -583,7 +577,7 @@ export const graphSyncHandler: JobHandler<GraphSyncPayload, GraphSyncState> = as
     const firstRejection = parsedDeviceRows.find((r) => !r.success)?.error.issues[0]
       ?? parsedFindingRows.find((r) => !r.success)?.error.issues[0];
     // A device is incomplete when its own row, or at least one of its finding rows, failed
-    // validation: its missing CVEs are a drop, not a fix, so it is excluded from reconciliation below.
+    // validation: its missing CVEs are a drop, not a fix, so it is sent no statement below.
     const incompleteDeviceIds = new Set([
       ...parsedDeviceRows.flatMap((parsed, index) => (parsed.success ? [] : [String(rawDeviceRows[index]?.DeviceId)])),
       ...parsedFindingRows.flatMap((parsed, index) => (parsed.success ? [] : [String(rawFindingRows[index]?.DeviceId)])),

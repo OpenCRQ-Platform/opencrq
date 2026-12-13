@@ -1,5 +1,5 @@
 import type { JobContext } from '@app/module';
-import type { CveEvidenceRow, ExpectationEvidenceRow, OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
+import type { ExpectationEvidenceRow, OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
 import type { CveFindingsTransaction } from '../cve-findings-transaction';
@@ -18,7 +18,7 @@ const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 /** Bounds the `GET /injects/{id}` calls in flight: OpenAEV serves one inject per call. */
 const FETCH_CONCURRENCY = 8;
 /**
- * Assets per CVE write. One chunk is one `bulkUpsertEvidence` transaction, and a tenant's whole
+ * Assets per CVE write. One chunk is one transaction, and a tenant's whole
  * sync window would otherwise be one: a dense estate reports tens of thousands of (CVE, asset)
  * pairs, minutes of work holding the same transaction open.
  */
@@ -35,11 +35,9 @@ export interface LegacySyncServices {
   },
   supportingAssets: {
     getInventoryAssetIdMap: (connectorId: string) => Promise<Map<string, string>>,
-    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow | CveEvidenceRow>) => Promise<unknown>,
-    markAssetsEnumerated: (params: { connectorId: string, supportingAssetIds: Array<string>, scope: string, enumeratedAt: Date }) => Promise<unknown>,
-    recomputeEvidenceStateForAssets: (params: { supportingAssetIds: Array<string>, reason: string }) => Promise<unknown>,
+    bulkUpsertEvidence: (evidences: Array<ExpectationEvidenceRow>) => Promise<unknown>,
     findCveScopePairsSince: (connectorId: string, since: Date) => Promise<Array<{ supportingAssetId: string, scope: string }>>,
-    markScopesEnumerated: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, enumeratedAt: Date }) => Promise<unknown>,
+    applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -237,7 +235,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
         const cveIdMap = await tx.cve.getCveIdMap(uniqueCveIds);
         const rows = buildCveEvidenceRows({ rawCveRows: chunk, cveIdMap, cveAssetIdMap, connectorId });
         if (rows.length > 0) {
-          await tx.supportingAssets.bulkUpsertEvidence(rows);
+          await tx.supportingAssets.applyObservations(connectorId, rows);
         }
         return rows;
       });
@@ -367,8 +365,8 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
         }
       }
 
-      // Taken before the exercise's expectation evidence is written, so that evidence compares as
-      // fresher than the mark this call leaves behind.
+      // Taken before the exercise's expectation evidence is written: the statement closes what
+      // was not received since.
       const enumeratedAt = new Date();
       const assetIdMap = await processExpectationsPhase(
         exerciseId,
@@ -385,18 +383,14 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
 
       // Replaying a scenario re-runs the same injects on the same targets, so what this run did not
       // report on an asset the expectations phase visited is a technique the scenario no longer
-      // produces. A CVE is machine-scoped, not scenario-scoped: it is enumerated once for the
-      // whole run below, since two exercises touching the same asset would otherwise let whichever
-      // runs last make the other's CVEs look stale.
+      // produces. A CVE is machine-scoped, not scenario-scoped: it is stated once for the whole
+      // run below, since two exercises touching the same asset would otherwise let whichever runs
+      // last make the other's CVEs look stale.
       if (assetIdMap.size > 0) {
-        await svc.supportingAssets.markAssetsEnumerated({
+        await svc.supportingAssets.applyStatement({
           connectorId,
-          supportingAssetIds: [...assetIdMap.values()],
-          scope: scenarioId,
-          enumeratedAt,
-        });
-        await svc.supportingAssets.recomputeEvidenceStateForAssets({
-          supportingAssetIds: [...assetIdMap.values()],
+          pairs: [...new Set(assetIdMap.values())].map((supportingAssetId) => ({ supportingAssetId, scope: scenarioId })),
+          asOf: enumeratedAt,
           reason: 'No longer reported by OpenAEV',
         });
       }
@@ -427,11 +421,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
   if (!ctx.signal.aborted) {
     const cveTouchedPairs = await svc.supportingAssets.findCveScopePairsSince(connectorId, syncStartedAt);
     if (cveTouchedPairs.length > 0) {
-      await svc.supportingAssets.markScopesEnumerated({ connectorId, pairs: cveTouchedPairs, enumeratedAt: syncStartedAt });
-      await svc.supportingAssets.recomputeEvidenceStateForAssets({
-        supportingAssetIds: [...new Set(cveTouchedPairs.map((pair) => pair.supportingAssetId))],
-        reason: 'No longer reported by OpenAEV',
-      });
+      await svc.supportingAssets.applyStatement({ connectorId, pairs: cveTouchedPairs, asOf: syncStartedAt, reason: 'No longer reported by OpenAEV' });
     }
   }
 

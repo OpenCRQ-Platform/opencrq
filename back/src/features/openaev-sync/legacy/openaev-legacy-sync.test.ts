@@ -33,10 +33,8 @@ const mocks = {
   markSynced: vi.fn(),
   getInventoryAssetIdMap: vi.fn(),
   bulkUpsertEvidence: vi.fn(),
-  markAssetsEnumerated: vi.fn(),
-  recomputeEvidenceStateForAssets: vi.fn(),
+  applyStatement: vi.fn(),
   findCveScopePairsSince: vi.fn(),
-  markScopesEnumerated: vi.fn(),
   upsertCves: vi.fn(),
   getCveIdMap: vi.fn(),
   getTechniqueIdsByExternalIds: vi.fn(),
@@ -78,16 +76,14 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
     supportingAssets: {
       getInventoryAssetIdMap: mocks.getInventoryAssetIdMap,
       bulkUpsertEvidence: mocks.bulkUpsertEvidence,
-      markAssetsEnumerated: mocks.markAssetsEnumerated,
-      recomputeEvidenceStateForAssets: mocks.recomputeEvidenceStateForAssets,
       findCveScopePairsSince: mocks.findCveScopePairsSince,
-      markScopesEnumerated: mocks.markScopesEnumerated,
+      applyStatement: mocks.applyStatement,
     },
     mitreAttack: { getTechniqueIdsByExternalIds: mocks.getTechniqueIdsByExternalIds },
   },
   inCveFindingsTransaction: (work) => work({
     cve: { upsertCves: mocks.upsertCves, getCveIdMap: mocks.getCveIdMap },
-    supportingAssets: { bulkUpsertEvidence: mocks.bulkUpsertEvidence },
+    supportingAssets: { applyObservations: (_connectorId: string, rows: Array<unknown>) => mocks.bulkUpsertEvidence(rows) },
   }),
   connectorId: CONNECTOR_ID,
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the calls the legacy run makes are provided
@@ -157,8 +153,7 @@ describe('runLegacySync', () => {
     mocks.markSynced.mockResolvedValue(undefined);
     mocks.getInventoryAssetIdMap.mockResolvedValue(new Map([['asset-openaev-1', 'sa-uuid-1']]));
     mocks.bulkUpsertEvidence.mockResolvedValue(undefined);
-    mocks.markAssetsEnumerated.mockResolvedValue(undefined);
-    mocks.recomputeEvidenceStateForAssets.mockResolvedValue(0);
+    mocks.applyStatement.mockResolvedValue(0);
     mocks.findCveScopePairsSince.mockResolvedValue([]);
     mocks.upsertCves.mockResolvedValue(undefined);
     mocks.getCveIdMap.mockResolvedValue(new Map([['CVE-2024-1234', 'cve-uuid-1']]));
@@ -462,7 +457,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
-      expect(mocks.markAssetsEnumerated).not.toHaveBeenCalled();
+      expect(mocks.applyStatement).not.toHaveBeenCalled();
     });
 
     it('writes evidence for a valid expectation on a known technique, keyed on its asset, technique, type, platform and scenario', async () => {
@@ -532,25 +527,21 @@ describe('runLegacySync', () => {
       expect(evidenceWritten()).toHaveLength(2);
     });
 
-    it('marks the assets it visited as enumerated under the scenario, then recomputes their evidence', async () => {
+    it('sends the statement of the assets it visited under the scenario', async () => {
       mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation()]);
       mocks.getInject.mockResolvedValueOnce(injectWith('T1110.001'));
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.markAssetsEnumerated).toHaveBeenCalledWith({
+      expect(mocks.applyStatement).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,
-        supportingAssetIds: ['sa-uuid-1'],
-        scope: 'scenario-1',
-        enumeratedAt: expect.any(Date),
-      });
-      expect(mocks.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({
-        supportingAssetIds: ['sa-uuid-1'],
+        pairs: [{ supportingAssetId: 'sa-uuid-1', scope: 'scenario-1' }],
+        asOf: expect.any(Date),
         reason: 'No longer reported by OpenAEV',
       });
     });
 
-    it('takes the enumeration instant before the exercise\'s evidence is written, so that evidence compares fresher than the mark', async () => {
+    it('dates the statement before the exercise\'s evidence is written, so that evidence is never closed by it', async () => {
       mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation()]);
       mocks.getInject.mockResolvedValueOnce(injectWith('T1110.001'));
       let evidenceWrittenAt = 0;
@@ -562,8 +553,8 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- vi mock.calls is unknown[][]; cast needed to read the typed argument
-      const [{ enumeratedAt }] = mocks.markAssetsEnumerated.mock.calls[0] as [{ enumeratedAt: Date }];
-      expect(enumeratedAt.getTime()).toBeLessThanOrEqual(evidenceWrittenAt);
+      const [{ asOf }] = mocks.applyStatement.mock.calls[0] as [{ asOf: Date }];
+      expect(asOf.getTime()).toBeLessThanOrEqual(evidenceWrittenAt);
     });
   });
 
@@ -712,7 +703,7 @@ describe('runLegacySync', () => {
       expect(snapshotsSaved().some((snapshot) => snapshot.cveFindingsComplete === true)).toBe(false);
     });
 
-    it('enumerates the CVE coverage once for the whole run, under the scope of each OpenAEV asset that reported one, from what was written since the run started', async () => {
+    it('states the CVE coverage once for the whole run, under the scope of each OpenAEV asset that reported one, from what was written since the run started', async () => {
       const pairs = [{ supportingAssetId: 'sa-uuid-1', scope: 'asset-a' }, { supportingAssetId: 'sa-uuid-1', scope: 'asset-b' }];
       mocks.findCveScopePairsSince.mockResolvedValueOnce(pairs);
       mocks.searchExercises.mockResolvedValueOnce(page([{ exercise_id: 'ex-1' }, { exercise_id: 'ex-2' }]));
@@ -723,14 +714,10 @@ describe('runLegacySync', () => {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- vi mock.calls is unknown[][]; cast needed to read the typed argument
       const [connectorId, since] = mocks.findCveScopePairsSince.mock.calls[0] as [string, Date];
       expect(connectorId).toBe(CONNECTOR_ID);
-      expect(mocks.markScopesEnumerated).toHaveBeenCalledExactlyOnceWith({ connectorId: CONNECTOR_ID, pairs, enumeratedAt: since });
-      expect(mocks.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({
-        supportingAssetIds: ['sa-uuid-1'],
-        reason: 'No longer reported by OpenAEV',
-      });
+      expect(mocks.applyStatement).toHaveBeenCalledWith({ connectorId: CONNECTOR_ID, pairs, asOf: since, reason: 'No longer reported by OpenAEV' });
     });
 
-    it('enumerates from the instant the checkpoint records when the run is a resumed one', async () => {
+    it('states from the instant the checkpoint records when the run is a resumed one', async () => {
       const startedAt = new Date(Date.now() - 3_600_000);
       mocks.findCveScopePairsSince.mockResolvedValueOnce([{ supportingAssetId: 'sa-uuid-1', scope: 'asset-a' }]);
 
@@ -740,13 +727,15 @@ describe('runLegacySync', () => {
       expect(mocks.markSynced).toHaveBeenCalledWith('openaev', startedAt);
     });
 
-    it('marks no CVE enumeration when no asset reported a CVE', async () => {
+    it('sends no CVE statement when no asset reported a CVE', async () => {
       mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation()]);
       mocks.getInject.mockResolvedValueOnce(injectWith('T1110.001'));
 
       await runLegacySync(makeDeps());
 
-      expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- vi mock.calls is unknown[][]; cast needed to read the typed argument
+      const statements = mocks.applyStatement.mock.calls as Array<[{ pairs: Array<{ scope: string }> }]>;
+      expect(statements.map(([{ pairs }]) => pairs.map((pair) => pair.scope))).toEqual([['scenario-1']]);
     });
   });
 

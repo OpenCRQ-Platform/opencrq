@@ -42,8 +42,7 @@ const mocks = {
   getTlsPqcCursor: vi.fn(),
   saveTlsPqcCursor: vi.fn(),
   bulkUpsertEvidence: vi.fn(),
-  markScopesEnumerated: vi.fn(),
-  recomputeEvidenceStateForAssets: vi.fn(),
+  applyStatement: vi.fn(),
   findMisconfigurationObservedAtByScope: vi.fn(),
 };
 
@@ -67,8 +66,7 @@ const svc: TlsPqcPhaseServices = {
   },
   supportingAssets: {
     bulkUpsertEvidence: mocks.bulkUpsertEvidence,
-    markScopesEnumerated: mocks.markScopesEnumerated,
-    recomputeEvidenceStateForAssets: mocks.recomputeEvidenceStateForAssets,
+    applyStatement: mocks.applyStatement,
     findMisconfigurationObservedAtByScope: mocks.findMisconfigurationObservedAtByScope,
   },
 };
@@ -130,21 +128,18 @@ describe('syncTlsPqcChecks', () => {
     await sync();
 
     expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
-    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.applyStatement).not.toHaveBeenCalled();
   });
 
-  it('marks each asset its latest check targeted as walked before writing, then closes what that check no longer reports', async () => {
+  it('writes the checks, then sends the statement of each asset its latest check targeted, dated before the writes', async () => {
     const order: Array<string> = [];
-    mocks.markScopesEnumerated.mockImplementation(() => {
-      order.push('enumerate');
-      return Promise.resolve();
-    });
+    const startedAt = new Date();
     mocks.bulkUpsertEvidence.mockImplementation(() => {
       order.push('write');
       return Promise.resolve();
     });
-    mocks.recomputeEvidenceStateForAssets.mockImplementation(() => {
-      order.push('recompute');
+    mocks.applyStatement.mockImplementation(() => {
+      order.push('statement');
       return Promise.resolve();
     });
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a', 'asset-b'])], {
@@ -153,12 +148,13 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(order).toEqual(['enumerate', 'write', 'recompute']);
-    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
+    expect(order).toEqual(['write', 'statement']);
+    expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       connectorId: 'connector-1',
       pairs: expect.arrayContaining([{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-b', scope: 'tls-pqc:asset-b' }]),
+      reason: expect.any(String),
     }));
-    expect(mocks.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({ supportingAssetIds: ['sa-a', 'sa-b'], reason: expect.any(String) });
+    expect(mocks.applyStatement.mock.calls[0][0].asOf.getTime()).toBeGreaterThanOrEqual(startedAt.getTime());
   });
 
   it('closes what the latest run of an asset no longer reports, an older run of the window being one more occurrence', async () => {
@@ -172,7 +168,7 @@ describe('syncTlsPqcChecks', () => {
     await sync();
 
     expect(writtenRows()).toEqual([expect.objectContaining({ sourceInjectId: 'inject-old', misconfigurationKind: 'no_tls13' })]);
-    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
   });
@@ -183,7 +179,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({ pairs: [{ supportingAssetId: 'sa-b', scope: 'tls-pqc:asset-b' }] }));
+    expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({ pairs: [{ supportingAssetId: 'sa-b', scope: 'tls-pqc:asset-b' }] }));
   });
 
   it('does not read a check as the latest of an asset that already holds a newer one', async () => {
@@ -194,7 +190,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.applyStatement).not.toHaveBeenCalled();
     expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
   });
 
@@ -217,7 +213,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.applyStatement).not.toHaveBeenCalled();
     expect(mocks.saveTlsPqcCursor).toHaveBeenCalledOnce();
   });
 
@@ -292,7 +288,7 @@ describe('the checks of syncTlsPqcChecks', () => {
       'inject-1 sa-a weak_certificate:443 passed',
     ]);
     expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ sourceSimulationId: 'simulation-1', sourceInjectId: 'inject-1' })]));
-    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
   });
@@ -321,7 +317,7 @@ describe('the checks of syncTlsPqcChecks', () => {
     await sync();
 
     expect(states().some((state) => state.includes(':8443'))).toBe(false);
-    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
   });
@@ -335,7 +331,7 @@ describe('the checks of syncTlsPqcChecks', () => {
     await sync();
 
     expect(states()).toEqual(['inject-1 sa-a no_tls13:443 failed']);
-    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: expect.arrayContaining([
         { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' },
         { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:8443' },

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NonRetryableError } from '@app/module';
-import type { AttackObservation, SnapshotPage, VulnerabilityObservation } from './openaev-types';
+import type { AttackObservation, CveEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
 import type { CveFindingServices } from './cve-findings-transaction';
 import type { ObservationPhaseDeps, ObservationPhaseServices, ObservationStreamState } from './openaev-observation-phase';
 import { syncObservationStreams } from './openaev-observation-phase';
@@ -93,6 +93,7 @@ const makeSvc = (states: Array<ObservationStreamState>) => {
     },
     supportingAssets: {
       bulkUpsertEvidence: vi.fn<ObservationPhaseServices['supportingAssets']['bulkUpsertEvidence']>().mockResolvedValue(undefined),
+      applyObservations: vi.fn<(connectorId: string, rows: Array<CveEvidenceRow | WeaknessEvidenceRow>) => Promise<unknown>>().mockResolvedValue([]),
     },
     cve: {
       upsertCves: vi.fn<CveFindingServices['cve']['upsertCves']>().mockResolvedValue(undefined),
@@ -626,7 +627,7 @@ describe('syncObservationStreams', () => {
       await syncObservationStreams(deps);
 
       expect(client.searchSimulationInjects).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.bulkUpsertEvidence.mock.calls.flatMap(([rows]) => rows).some((row) => 'sourceInjectorContractId' in row)).toBe(false);
+      expect(svc.supportingAssets.applyObservations.mock.calls.flatMap(([, rows]) => rows).some((row) => 'sourceInjectorContractId' in row)).toBe(false);
     });
   });
 
@@ -782,7 +783,8 @@ describe('syncObservationStreams', () => {
 
       expect(svc.cve.upsertCves).toHaveBeenCalledWith([{ cveId: 'CVE-2024-1234' }]);
       expect(svc.cve.getCveIdMap).toHaveBeenCalledWith(['CVE-2024-1234']);
-      const [evidence] = svc.supportingAssets.bulkUpsertEvidence.mock.calls[0];
+      const [connectorId, evidence] = svc.supportingAssets.applyObservations.mock.calls[0];
+      expect(connectorId).toBe(CONNECTOR_ID);
       expect(evidence.length).toBeGreaterThanOrEqual(1);
       for (const row of evidence) {
         expect(row).toEqual(expect.objectContaining({
@@ -807,7 +809,7 @@ describe('syncObservationStreams', () => {
       await syncObservationStreams(deps);
 
       expect(svc.cve.upsertCves).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(svc.supportingAssets.applyObservations).not.toHaveBeenCalled();
       expect(cursorsSaved(svc, KEY_VULNERABILITY)).toEqual(['v1']);
     });
 

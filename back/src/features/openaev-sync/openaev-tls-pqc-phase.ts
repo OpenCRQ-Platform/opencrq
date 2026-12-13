@@ -35,8 +35,7 @@ export interface TlsPqcPhaseServices {
   },
   supportingAssets: {
     bulkUpsertEvidence: (evidences: Array<MisconfigurationEvidenceRow>) => Promise<unknown>,
-    markScopesEnumerated: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, enumeratedAt: Date }) => Promise<unknown>,
-    recomputeEvidenceStateForAssets: (params: { supportingAssetIds: Array<string>, reason: string }) => Promise<unknown>,
+    applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
     findMisconfigurationObservedAtByScope: (connectorId: string, scopes: ReadonlyArray<string>) => Promise<Map<string, Date>>,
   },
 }
@@ -282,28 +281,21 @@ export const syncTlsPqcChecks = async (params: {
     }
     return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId });
   }));
-  // Taken before the findings are written, so that what the latest run reported compares as
-  // fresher, and on the wall clock the evidence service stamps sources with.
+  // Taken before the findings are written, on the wall clock the evidence service stamps sources
+  // with: the statement closes what this run did not report since.
   const enumeratedAt = new Date();
-  await svc.supportingAssets.markScopesEnumerated({
-    connectorId,
-    pairs: current.flatMap(({ openaevAssetId, supportingAssetId, run }) => enumeratedScopesOf(
-      run,
-      openaevAssetId,
-      [
-        ...(heldByAssetScope.get(tlsPqcScope(openaevAssetId)) ?? []).map(([scope]) => scope),
-        ...rows.filter((row) => row.scope.startsWith(`${tlsPqcScope(openaevAssetId)}:`)).map((row) => row.scope),
-      ],
-    ).map((scope) => ({ supportingAssetId, scope }))),
-    enumeratedAt,
-  });
+  const pairs = current.flatMap(({ openaevAssetId, supportingAssetId, run }) => enumeratedScopesOf(
+    run,
+    openaevAssetId,
+    [
+      ...(heldByAssetScope.get(tlsPqcScope(openaevAssetId)) ?? []).map(([scope]) => scope),
+      ...rows.filter((row) => row.scope.startsWith(`${tlsPqcScope(openaevAssetId)}:`)).map((row) => row.scope),
+    ],
+  ).map((scope) => ({ supportingAssetId, scope })));
   if (rows.length > 0) {
     await svc.supportingAssets.bulkUpsertEvidence(rows);
   }
-  await svc.supportingAssets.recomputeEvidenceStateForAssets({
-    supportingAssetIds: [...new Set(current.map(({ supportingAssetId }) => supportingAssetId))],
-    reason: RETIREMENT_REASON,
-  });
+  await svc.supportingAssets.applyStatement({ connectorId, pairs, asOf: enumeratedAt, reason: RETIREMENT_REASON });
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
   }
