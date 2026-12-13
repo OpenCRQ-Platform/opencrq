@@ -83,6 +83,10 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: [] } }] });
     expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
 
+    const older = await post(plainToken, { messages: [{ ...cveMessage({ id: 'm-1', assetId, observedAt: new Date(0), cve: CVE_ID }), effects: { controls: [] } }] });
+    expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
+    expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
+
     await post(plainToken, { messages: [{ ...cve('m-1'), effects: { controls: [] } }] });
     expect(await mapping()).toEqual([]);
   });

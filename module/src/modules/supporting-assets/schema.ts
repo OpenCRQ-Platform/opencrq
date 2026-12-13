@@ -868,6 +868,8 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
     .on(table.assetEvidenceSourceId, table.capabilityId, table.techniqueExternalId, table.function)
     .nullsNotDistinct(),
   index('asset_evidence_source_effects_capability_idx').on(table.capabilityId),
+  // What lets an update of observations skip the mapping when its tenant holds no effects at all.
+  index('asset_evidence_source_effects_tenant_idx').on(table.tenantId),
   check('asset_evidence_source_effects_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
   check('asset_evidence_source_effects_technique_ck', sql`(${table.techniqueExternalId} IS NULL) = (${table.function} IS NULL)`),
   check('asset_evidence_source_effects_reach_ck', sql`CASE WHEN ${table.measures} THEN ${table.techniqueExternalId} IS NULL AND coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),

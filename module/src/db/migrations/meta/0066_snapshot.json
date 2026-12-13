@@ -1,5 +1,5 @@
 {
-  "id": "079fa511-2dcd-476a-8041-c1e30b6e692c",
+  "id": "25818347-ed3a-4a12-9f1d-0c17aee91281",
   "prevId": "5fa1e531-e94c-473d-8336-dd4b8061872a",
   "version": "7",
   "dialect": "postgresql",
@@ -7205,6 +7205,21 @@
           "columns": [
             {
               "expression": "capability_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_source_effects_tenant_idx": {
+          "name": "asset_evidence_source_effects_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

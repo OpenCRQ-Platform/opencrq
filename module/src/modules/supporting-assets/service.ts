@@ -532,9 +532,8 @@ const upsertEvidenceBatch = async (
       effects,
     }];
   });
-  for (let i = 0; i < effectReports.length; i += BATCH_CHUNK_SIZE) {
-    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, effectReports.slice(i, i + BATCH_CHUNK_SIZE));
-  }
+  // In one call: each statement it writes recomputes the mapping of every definition it touches.
+  await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, effectReports);
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
   }
@@ -1530,6 +1529,10 @@ const applyObservationBatch = async (
       continue;
     }
     const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
+    if (older) {
+      // A message older than the one the observation holds still dates the source's last report, never what it touches.
+      effectsById.delete(message.id);
+    }
     const ignoredEffects = effectsById.get(message.id)?.ignored;
     answer(index, message, target.supportingAssetId, older
       ? { outcome: 'ignored', reason: 'older' }

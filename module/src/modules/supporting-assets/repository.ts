@@ -122,6 +122,8 @@ const lockTagRows = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, tag
 const REPROJECT_CHUNK_SIZE = 500;
 /** Six columns a row: well under the 65,535 bind parameters a statement takes. */
 const SOFTWARE_INSERT_CHUNK = 5000;
+/** Eight columns a row, under the 65,535 parameters of one statement. */
+const EFFECT_INSERT_CHUNK = 5000;
 const FINDING_DEFINITION_CHUNK_SIZE = 1000;
 
 /**
@@ -2100,8 +2102,8 @@ export const supportingAssetsRepository = defineRepository({
           .where(inUuids(assetEvidenceSourceEffects.id, group.map((row) => row.id)));
       }
     }
-    if (missing.length > 0) {
-      await db.insert(assetEvidenceSourceEffects).values(missing.map((row) => ({ ...row, id: uuidv7() })));
+    for (let i = 0; i < missing.length; i += EFFECT_INSERT_CHUNK) {
+      await db.insert(assetEvidenceSourceEffects).values(missing.slice(i, i + EFFECT_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
     }
   },
   /** The catalogue's controls and layers by their external id, as a message names them. */

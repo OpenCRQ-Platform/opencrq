@@ -1,6 +1,7 @@
 import type { EventOrigin, MappingRuleCondition, MisconfigurationCheck, MisconfigurationKind, ObservationMessage } from '@app/module';
 import {
   assetEvidence,
+  assetEvidenceSourceEffects,
   conditionOfLegacyPair,
   controlCapabilities,
   defaultMisconfigurationRuleId,
@@ -310,6 +311,9 @@ describe('Definition mapping', () => {
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 1, osh), weakness('obs-b', second, 1, osh)]);
       const definitionId = await definitionOf('smb signing not required');
 
+      const [older] = await apply([weakness('obs-a', first, 0, effects([]))]);
+      expect(older.answer).toEqual({ outcome: 'ignored', reason: 'older' });
+      expect(await db.select().from(assetEvidenceSourceEffects)).toHaveLength(2);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 2)]);
       expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 3, effects([{ id: 'NDR' }]))]);

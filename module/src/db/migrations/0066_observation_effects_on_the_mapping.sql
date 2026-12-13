@@ -23,6 +23,7 @@ ALTER TABLE "asset_evidence_source_effects" ADD CONSTRAINT "asset_evidence_sourc
 ALTER TABLE "asset_evidence_source_effects" ADD CONSTRAINT "asset_evidence_source_effects_capability_id_control_capabilities_id_fk" FOREIGN KEY ("capability_id") REFERENCES "public"."control_capabilities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "asset_evidence_source_effects" ADD CONSTRAINT "asset_evidence_source_effects_source_fk" FOREIGN KEY ("asset_evidence_source_id","tenant_id") REFERENCES "public"."asset_evidence_sources"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "asset_evidence_source_effects_capability_idx" ON "asset_evidence_source_effects" USING btree ("capability_id");--> statement-breakpoint
+CREATE INDEX "asset_evidence_source_effects_tenant_idx" ON "asset_evidence_source_effects" USING btree ("tenant_id");--> statement-breakpoint
 ALTER TABLE "finding_definition_mappings" ADD CONSTRAINT "finding_definition_mappings_value_uq" UNIQUE NULLS NOT DISTINCT("definition_id","capability_id","technique_external_id","function","origin","rule_id","source");--> statement-breakpoint
 ALTER TABLE "finding_definition_mapping_changes" ADD CONSTRAINT "finding_definition_mapping_changes_source_ck" CHECK (("finding_definition_mapping_changes"."origin" = 'source') = ("finding_definition_mapping_changes"."source" IS NOT NULL));--> statement-breakpoint
 ALTER TABLE "finding_definition_mapping_changes" ADD CONSTRAINT "finding_definition_mapping_changes_cause_ck" CHECK ("finding_definition_mapping_changes"."cause" IN ('carried_over', 'definition_filed', 'rule_created', 'rule_edited', 'rule_enabled', 'rule_disabled', 'rule_deleted', 'removed_by_user', 'restored_by_user', 'source_asserted', 'source_closed', 'source_changed'));--> statement-breakpoint
@@ -115,6 +116,13 @@ BEGIN
     v_by_definition := true;
     v_origin := 'source';
     IF TG_OP = 'UPDATE' THEN
+      -- Every sync updates its observations: a tenant holding no effects pays no join.
+      IF NOT EXISTS (
+        SELECT 1 FROM public.asset_evidence_source_effects fx
+        WHERE fx.tenant_id IN (SELECT DISTINCT n.tenant_id FROM new_rows n)
+      ) THEN
+        RETURN NULL;
+      END IF;
       SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
       FROM new_rows n
       JOIN old_rows o ON o.id = n.id
@@ -168,6 +176,15 @@ BEGIN
 
   -- `$5` is the cause of an added value where it differs from the cause of a fallen one, `$2`.
   FOR v_cause, v_scope IN SELECT u.cause, array_agg(u.id) FROM unnest(v_ids, v_causes) AS u(id, cause) GROUP BY u.cause LOOP
+    -- The held values are locked, and the new ones inserted, in one order, so a sync and a rule edit
+    -- on the same definitions wait on each other instead of deadlocking.
+    EXECUTE format($sql$
+      SELECT 1 FROM public.finding_definition_mappings m
+      WHERE %1$s = ANY($1) AND m.origin = $2
+      ORDER BY m.definition_id, m.capability_id, m.technique_external_id NULLS FIRST, m.function NULLS FIRST, m.rule_id NULLS FIRST, m.source NULLS FIRST
+      FOR UPDATE
+    $sql$, CASE WHEN v_by_definition THEN 'm.definition_id' ELSE 'm.rule_id' END)
+    USING v_scope, v_origin;
     EXECUTE format($sql$
       WITH desired AS (
         SELECT r.tenant_id, d.id AS definition_id, r.id AS rule_id, NULL::text AS source, r.capability_id, t.technique_external_id, t.function,
@@ -234,6 +251,7 @@ BEGIN
           WHERE (h.definition_id, coalesce(h.rule_id::text, h.source), h.capability_id, h.technique_key, h.function_key)
             = (x.definition_id, coalesce(x.rule_id::text, x.source), x.capability_id, x.technique_key, x.function_key)
         )
+        ORDER BY x.definition_id, x.capability_id, x.technique_key, x.function_key, x.rule_id NULLS FIRST, x.source NULLS FIRST
         ON CONFLICT DO NOTHING
         RETURNING m.tenant_id, m.definition_id, m.capability_id, m.technique_external_id, m.rule_id, m.source
       )
