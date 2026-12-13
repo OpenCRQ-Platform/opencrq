@@ -50,7 +50,7 @@ describe('the registry of sources of findings', () => {
     it.each(SOURCE_NAMES)('%s is declared in a file that imports no finding table and no database handle', (name) => {
       const { files } = definitionOf(name);
       expect(files).toHaveLength(1);
-      const forbidden = importsOf(textOf(files[0]!))
+      const forbidden = importsOf(textOf(files[0]))
         .filter(({ name: imported, from }) => FORBIDDEN_NAMES.has(imported) || FORBIDDEN_MODULES.some((pattern) => pattern.test(from)));
       expect(forbidden).toEqual([]);
     });

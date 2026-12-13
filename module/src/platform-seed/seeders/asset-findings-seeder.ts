@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
+import type { ObservationMessage } from '../../modules/supporting-assets/observation-message';
 import { cve } from '../../modules/cve/schema';
 import { mitreTechniques } from '../../modules/mitre-attack/schema';
-import type { ObservationMessage } from '../../modules/supporting-assets/observation-message';
 import { assetEvidence, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { ACME_EXPECTATION_FINDING_SPECS } from '../data/acme-expectation-findings';
 import { ACME_FINDING_SPECS } from '../data/acme-findings';
