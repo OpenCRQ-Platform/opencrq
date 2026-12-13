@@ -1,16 +1,15 @@
 import { Chip, HeroStat } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { Link, linkOptions, Outlet, useParams } from '@tanstack/react-router';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { EntityHero, isOpenableCount, KpiTile, RouteTabs } from '../../../components/shared';
+import { EntityHero, KpiTile, RouteTabs } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
-import { formatNumber } from '../../../utils/format-number';
 import { stateDurationLabel } from '../../finding-score';
 import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
@@ -19,6 +18,7 @@ import { configurationCheckTypeLabel, misconfigurationFlawKind, misconfiguration
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 import { ObservationsTile } from './observations-tile';
+import { OtherAssetsStat } from './other-assets-stat';
 
 const FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$evidenceId';
 
@@ -37,9 +37,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: unique } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(finding == null
-    ? skipToken
-    : { check, kind, detail: finding.misconfigurationDetail, organizationId: organizationId ?? null }));
+  const { data: otherAssets } = useQuery(trpc.findingScore.getOtherAssetsOfFinding.queryOptions({ evidenceId, organizationId: organizationId ?? null }));
   const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
 
   if (!finding) {
@@ -49,9 +47,6 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const state = finding.currentState ?? 'applicable';
   const name = misconfigurationLabel(kind, finding.misconfigurationPort, finding.misconfigurationDetail);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
-  // The unique finding counts this asset while its finding is applicable.
-  const otherImpactedAssetCount = unique === undefined ? null : Math.max(0, unique.affectedAssetCount - (state === 'applicable' ? 1 : 0));
-  const otherAssetsLabel = otherImpactedAssetCount === null ? '' : plural(otherImpactedAssetCount, { one: 'other impacted asset', other: 'other impacted assets' });
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'overview' }) },
@@ -106,17 +101,18 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
             params={{ tenantId, supportingAssetId: finding.supportingAssetId }}
           />
         </HeroStat>
-        {otherImpactedAssetCount !== null && (isOpenableCount(otherImpactedAssetCount)
-          ? (
-            <HeroStat asChild icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel}>
+        {otherAssets != null && (
+          <OtherAssetsStat
+            counts={otherAssets}
+            link={(
               <Link
                 to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
                 params={(prev) => ({ ...prev, tenantId, check, kind })}
                 search={{ detail: finding.misconfigurationDetail ?? undefined }}
               />
-            </HeroStat>
-          )
-          : <HeroStat icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel} />)}
+            )}
+          />
+        )}
         <ObservationsTile observationSources={finding.observationSources} />
       </EntityHero>
       <RouteTabs tabs={tabs} />

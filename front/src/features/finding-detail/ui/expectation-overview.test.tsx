@@ -107,7 +107,6 @@ const READING = {
     },
   ],
   controls: [CONTROL],
-  otherAffectedAssetCount: 3,
 };
 
 const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(

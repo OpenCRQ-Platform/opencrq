@@ -583,7 +583,7 @@ export interface WeakestPathResistance {
 
 export interface FindingScoreBreakdown extends ScoredFinding {
   columns: FindingScoreColumns,
-  /** Assets other than this one carrying the same CVE. */
+  /** Assets of the tenant other than this one holding the same CVE, applicable or an accepted risk. */
   otherImpactedAssetCount: number,
   /** The run behind each side's weakest technique, null on a side no technique stands on. */
   resistance: {
@@ -2559,12 +2559,7 @@ export const findingScoreService = defineService(
     const { read, stored, pendingVector } = assembled;
     const [columns, otherImpactedAssetCount] = await Promise.all([
       assembleColumns(ctx, read, context.resistance.estateOptions.familyShareByCapability ?? new Map()),
-      read.cveId === null
-        ? Promise.resolve(0)
-        : ctx.repo.countOtherImpactedAssets({
-          cveId: read.cveId,
-          supportingAssetId: read.supportingAssetId,
-        }),
+      ctx.repo.countOtherAssetsOfDefinition({ evidenceId, mappedToOrganizationId: null }).then((counts) => counts?.impacted ?? 0),
     ]);
     if (stored === null) {
       const {
@@ -2584,5 +2579,19 @@ export const findingScoreService = defineService(
       },
       cvss: explainCvssContributions(stored.cvssVector, stored.cvssV2UserInteractionRequired),
     };
+  },
+
+  /**
+   * What a finding's header counts beside its asset, for every kind: the other assets of the estate
+   * holding its definition, applicable or an accepted risk, and for an expectation those it passes
+   * on. Null for a finding the caller cannot read.
+   */
+  getOtherAssetsOfFinding: async (
+    { repo, eventOrigin },
+    params: { evidenceId: string, mappedToOrganizationId: string | null },
+  ): Promise<{ impactedAssetCount: number, passedAssetCount: number | null } | null> => {
+    requireTenantId(eventOrigin);
+    const counts = await repo.countOtherAssetsOfDefinition(params);
+    return counts === undefined ? null : { impactedAssetCount: counts.impacted, passedAssetCount: counts.passed };
   },
 });

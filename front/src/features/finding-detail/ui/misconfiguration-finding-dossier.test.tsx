@@ -75,18 +75,7 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
       'supportingAssets.getEvidenceDetail': FINDING,
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
-      'findingScore.getUniqueMisconfigurationFinding': {
-        check: 'tls-pqc',
-        kind: 'no_hybrid_key_exchange',
-        affectedAssetCount: 6,
-        passedAssetCount: 3,
-        thirdPartyAssetCount: 2,
-        ports: [443],
-        sources: ['openaev'],
-        firstSeenAt: null,
-        lastSeenAt: null,
-        latestEvidenceId: EVIDENCE_ID,
-      },
+      'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 5, passedAssetCount: 3 },
       ...answers,
     },
   });
@@ -129,12 +118,26 @@ describe('MisconfigurationFindingDossier', () => {
     expect(screen.queryByText('Counts against')).toBeNull();
   });
 
-  it('should count the other assets carrying the same check and open its unique finding', async () => {
+  it('should count the other assets the check fails and passes on, and open its unique finding', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('other impacted assets')).toBeTruthy();
+    expect(await screen.findByText('other failing assets · 3 pass')).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
-    expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other failing assets · 3 pass')).toBe(`/${TENANT_ID}/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange/overview`);
+  });
+
+  it('should open the unique finding of a check failing on no other asset while others pass it', async () => {
+    renderDossier({ 'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 0, passedAssetCount: 16 } });
+
+    expect(await screen.findByText('other failing assets · 16 pass')).toBeTruthy();
+    expect(hrefOf('other failing assets · 16 pass')).toBe(`/${TENANT_ID}/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange/overview`);
+  });
+
+  it('should count the other impacted assets of a definition no test passes, with no link when there is none', async () => {
+    renderDossier({ 'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 0, passedAssetCount: null } });
+
+    expect(await screen.findByText('other impacted assets')).toBeTruthy();
+    expect(screen.getByText('other impacted assets').closest('a')).toBeNull();
   });
 
   it('should offer the state actions and no rerun in OpenAEV', async () => {

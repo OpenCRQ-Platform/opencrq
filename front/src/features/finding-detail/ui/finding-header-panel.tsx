@@ -1,5 +1,5 @@
 import { HeroStat, Text } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, ObservationSource, SeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
@@ -7,7 +7,6 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
 import {
   EntityHero,
-  isOpenableCount,
   KpiTile,
   TooltipHint,
   TooltipHintProvider,
@@ -16,9 +15,9 @@ import { AssetName } from '../../../components/shared/asset-name';
 import { NoNvdRecordInfo, PendingVectorInfo, ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
-import { formatNumber } from '../../../utils/format-number';
 import { EvidenceStateChip } from './finding-chips';
 import { ObservationsTile } from './observations-tile';
+import { OtherAssetsStat } from './other-assets-stat';
 
 interface FindingHeaderPanelProps {
   tenantId: string,
@@ -76,7 +75,6 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
 }) => {
   const categoryLabel = getAssetCategoryLabel(assetCategoryId);
   const bandWord = band === null ? '' : severityBandLabel(band);
-  const otherAssetsLabel = plural(otherImpactedAssetCount, { one: 'other impacted asset', other: 'other impacted assets' });
 
   return (
     <EntityHero
@@ -135,16 +133,10 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
           params={{ tenantId, supportingAssetId }}
         />
       </HeroStat>
-      {isOpenableCount(otherImpactedAssetCount)
-        ? (
-          <HeroStat asChild icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel}>
-            <Link
-              to="/$tenantId/{-$organizationId}/findings/cve/$cveId"
-              params={{ tenantId, cveId }}
-            />
-          </HeroStat>
-        )
-        : <HeroStat icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel} />}
+      <OtherAssetsStat
+        counts={{ impactedAssetCount: otherImpactedAssetCount, passedAssetCount: null }}
+        link={<Link to="/$tenantId/{-$organizationId}/findings/cve/$cveId" params={{ tenantId, cveId }} />}
+      />
       <ObservationsTile observationSources={observationSources} />
     </EntityHero>
   );

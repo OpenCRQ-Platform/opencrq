@@ -1,18 +1,17 @@
 import { Button, Chip, HeroStat, Icon, Text } from '@filigran/design-system';
 import type { IconName } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ExpectationType } from '@app/module/client';
 import { Link, linkOptions, Outlet } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ExpectationFindingReading, TestExpectation } from '../expectation-reading-utils';
-import { EntityHero, isOpenableCount, KpiTile, RouteTabs, TooltipHint, TooltipHintProvider } from '../../../components/shared';
+import { EntityHero, KpiTile, RouteTabs, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getExpectationTypeLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
-import { formatNumber } from '../../../utils/format-number';
 import { stateDurationLabel } from '../../finding-score';
 import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
@@ -23,6 +22,7 @@ import { rerunLinkOf } from '../misconfiguration-reading-utils';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 import { ObservationsTile } from './observations-tile';
+import { OtherAssetsStat } from './other-assets-stat';
 
 const FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$evidenceId';
 
@@ -78,25 +78,6 @@ const CountsAgainstStat: FunctionComponent<{ tenantId: string, reading: Expectat
   );
 };
 
-const OtherAssetsStat: FunctionComponent<{ count: number, techniqueExternalId: string | null, expectationType: ExpectationType }> = ({
-  count,
-  techniqueExternalId,
-  expectationType,
-}) => {
-  const label = plural(count, { one: 'other impacted asset', other: 'other impacted assets' });
-  if (!isOpenableCount(count) || techniqueExternalId === null) {
-    return <HeroStat icon="layers" value={formatNumber(count)} label={label} />;
-  }
-  return (
-    <HeroStat asChild icon="layers" value={formatNumber(count)} label={label}>
-      <Link
-        to="/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType"
-        params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId: techniqueExternalId, expectationType })}
-      />
-    </HeroStat>
-  );
-};
-
 interface ExpectationFindingDossierProps {
   evidenceId: string,
   tenantId: string,
@@ -112,6 +93,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
   const { data: reading } = useQuery(trpc.controlValidation.getExpectationFindingReading.queryOptions({ evidenceId, organizationId }));
+  const { data: otherAssets } = useQuery(trpc.findingScore.getOtherAssetsOfFinding.queryOptions({ evidenceId, organizationId }));
 
   if (!finding || finding.expectationType === null) {
     return null;
@@ -212,11 +194,15 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
           />
         </HeroStat>
         <CountsAgainstStat tenantId={tenantId} reading={reading} />
-        {reading != null && (
+        {otherAssets != null && (
           <OtherAssetsStat
-            count={reading.otherAffectedAssetCount}
-            techniqueExternalId={techniqueExternalId}
-            expectationType={expectationType}
+            counts={otherAssets}
+            link={techniqueExternalId === null ? null : (
+              <Link
+                to="/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType"
+                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId: techniqueExternalId, expectationType })}
+              />
+            )}
           />
         )}
         <ObservationsTile observationSources={finding.observationSources} />
