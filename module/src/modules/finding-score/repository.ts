@@ -2465,15 +2465,25 @@ export const findingScoreRepository = defineRepository({
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
         .where(and(memberWhere, isNotNull(views.assetEvidence.misconfigurationPort)))
         .orderBy(asc(views.assetEvidence.misconfigurationPort)),
-      db
-        .selectDistinct({ source: views.integrationSettings.source })
-        .from(views.assetEvidence)
-        .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-        .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
-        .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-        .where(memberWhere)
-        .orderBy(asc(views.integrationSettings.source)),
+      // An external connector is no connector of the tenant: its observations name it by their own source.
+      params.check === 'outside-weakness'
+        ? db
+          .selectDistinct({ source: views.assetEvidenceSources.source })
+          .from(views.assetEvidence)
+          .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+          .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+          .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
+          .where(memberWhere)
+          .orderBy(asc(views.assetEvidenceSources.source))
+        : db
+          .selectDistinct({ source: views.integrationSettings.source })
+          .from(views.assetEvidence)
+          .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+          .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+          .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
+          .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+          .where(memberWhere)
+          .orderBy(asc(views.integrationSettings.source)),
       db.select({ value: count() }).from(perAsset).where(eq(perAsset.passed, true)),
     ]);
     return {

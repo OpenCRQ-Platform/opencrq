@@ -264,6 +264,8 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
       { check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF' },
     ]);
     expect((await findingsOn(assetId)).map((row) => row.sourceFindingId)).toEqual(['acme:m-1', 'acme:m-2', 'beta:m-1']);
+    const unique = await admin().findingScore.getUniqueMisconfigurationFinding({ check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF', mappedToOrganizationId: null });
+    expect(unique?.sources).toEqual(['acme', 'beta']);
   });
 
   it('closes a misconfiguration by its status and by a closing statement naming the asset by the connector\'s id', async () => {

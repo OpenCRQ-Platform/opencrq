@@ -1,18 +1,19 @@
 import { HeroStat } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
-import type { FindingDefinitionKind, MisconfigurationKind } from '@app/module/client';
+import type { FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { EntityHero, isOpenableCount, KpiTile } from '../../../components/shared';
 import { formatNumber } from '../../../utils/format-number';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { uniqueFindingTypeOverline } from '../../finding-detail/finding-type-vocabulary';
-import { configurationCheckName } from '../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName, isPostedWeakness } from '../../finding-detail/misconfiguration-vocabulary';
 
 const UNIQUE_MISCONFIGURATION_ROUTE = '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind';
 
 interface UniqueMisconfigurationFindingHeaderProps {
   type: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
+  check: MisconfigurationCheck,
   kind: MisconfigurationKind,
   detail: string | null,
   affectedAssetCount: number,
@@ -23,6 +24,7 @@ interface UniqueMisconfigurationFindingHeaderProps {
 
 /** A check carries no score: the control it counts against carries the risk. */
 export const UniqueMisconfigurationFindingHeader: FunctionComponent<UniqueMisconfigurationFindingHeaderProps> = ({
+  check,
   kind,
   detail,
   affectedAssetCount,
@@ -47,7 +49,7 @@ export const UniqueMisconfigurationFindingHeader: FunctionComponent<UniqueMiscon
           </HeroStat>
         )
         : <HeroStat icon="layers" value={formatNumber(affectedAssetCount)} label={applicableLabel} />}
-      {isOpenableCount(passedAssetCount)
+      {isPostedWeakness(check) ? null : isOpenableCount(passedAssetCount)
         ? (
           <HeroStat asChild icon="check" value={formatNumber(passedAssetCount)} label={passedLabel}>
             <Link from={UNIQUE_MISCONFIGURATION_ROUTE} to="assets" search={{ ...search, state: 'all' }} />
