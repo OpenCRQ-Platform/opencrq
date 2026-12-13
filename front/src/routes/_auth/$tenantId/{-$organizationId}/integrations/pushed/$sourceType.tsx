@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { scopePath } from '../../../../../../utils';
 import { pushedSourceName, PushedSourcePage } from '../../../../../../features/integrations';
-import { trpcClient } from '../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../lib';
 import { EntityUnavailable } from '../../../../../../components/layout';
 
 const RouteComponent = () => {
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/integr
   component: RouteComponent,
   notFoundComponent: PushedSourceNotFound,
   loader: async ({ params }) => {
-    const source = await trpcClient.findingSources.getPushedSource.query({ sourceType: params.sourceType });
+    const source = await readByAddress(trpcClient.findingSources.getPushedSource.query({ sourceType: params.sourceType }));
     if (source === null) {
       throw notFound();
     }
