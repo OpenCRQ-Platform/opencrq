@@ -1,5 +1,6 @@
 import type { ESLint } from 'eslint';
 import { noDistinctOnSubquery } from './no-distinct-on-subquery';
+import { noFindingTableWrite } from './no-finding-table-write';
 import { noFullRowListOutput } from './no-full-row-list-output';
 import { noImplicitIndexNullsOrder } from './no-implicit-index-nulls-order';
 import { noOptionalQueryOutput } from './no-optional-query-output';
@@ -11,6 +12,7 @@ import { noUnguardedReachabilityWrite } from './no-unguarded-reachability-write'
 import { noUnguardedRewrite } from './no-unguarded-rewrite';
 import { noUnusedRepoMethod, noUnusedRouterEndpoint, noUnusedServiceMethod } from './no-unused-endpoint';
 
+export { findingTables } from './finding-tables';
 export { historyTables } from './history-tables';
 
 type PluginRule = ESLint.Plugin['rules'] extends Record<string, infer R> ? R : never;
@@ -38,5 +40,7 @@ export const appPlugin: ESLint.Plugin = {
     'no-unguarded-reachability-write': noUnguardedReachabilityWrite,
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- custom RuleContext<> generics are not assignable to ESLint's broader Plugin types
     'no-unguarded-rewrite': noUnguardedRewrite as PluginRule,
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- custom RuleContext<> generics are not assignable to ESLint's broader Plugin types
+    'no-finding-table-write': noFindingTableWrite as PluginRule,
   },
 };

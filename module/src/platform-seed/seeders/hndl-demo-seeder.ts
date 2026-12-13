@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import type { SeedContext } from '../platform-seed-registry';
 import type { HndlAssetSpec, HndlPrimaryAsset } from '../data/hndl-demo';
 import { AttackOutcome_HarvestNowDecryptLater } from '../../modules/attack-outcomes/data';
-import { observationResult, observationStatus } from '../../modules/supporting-assets/observation-status';
 import { supportToPrimaryLinks } from '../../modules/asset-dependencies/schema';
 import { BusinessValueCategory_PersonalData, BusinessValueCategory_ProprietaryInformation } from '../../modules/business-value-categories/data';
 import { primaryAssetBusinessValueCategories } from '../../modules/business-value-categories/schema';
@@ -15,17 +14,9 @@ import { openctiStreamObjects } from '../../modules/opencti-connector/schema';
 import { organizations } from '../../modules/organizations/schema';
 import { primaryAssets } from '../../modules/primary-assets/schema';
 import { riskScenarios } from '../../modules/risk-scenarios/schema';
-import {
-  assetEvidence,
-  assetEvidenceHistory,
-  assetEvidenceSources,
-  assetEvidenceVerdicts,
-  supportingAssetMachineProperties,
-  supportingAssets,
-  supportingAssetSources,
-} from '../../modules/supporting-assets/schema';
+import { supportingAssetMachineProperties, supportingAssets, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { deriveSeedId } from '../../seed-ids';
-import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_KINDS } from '../../modules/supporting-assets/constants';
+import { TLS_PQC_CHECK_KINDS } from '../../modules/supporting-assets/constants';
 import {
   buildHndlMirrorObjects,
   HNDL_ACCESS_ASSUMED_TEF,
@@ -45,12 +36,8 @@ import {
   hndlDemoAssessmentId,
   hndlDemoAssetId,
   hndlDemoAssetSourceId,
-  hndlDemoFindingHistoryId,
-  hndlDemoFindingId,
-  hndlDemoFindingSourceId,
   hndlDemoMirrorObjectId,
   hndlDemoPrimaryLinkId,
-  hndlDemoVerdictId,
   IntegrationSetting_AcmeOpenaev,
   Organization_AcmeCorp,
   Organization_AcmeDigital,
@@ -69,6 +56,7 @@ import {
   User_Bob,
 } from '../data/ids';
 import { registerPlatformSeed } from '../platform-seed-registry';
+import { seededTlsPqcCheckMessages } from '../findings-sources';
 import { deriveAcmeQuestionnaireEstimates } from './scenario-loss-estimates-seeder';
 
 const acmeAdminOrigin = { type: 'client', userId: User_Admin, tenantId: Tenant_Acme } as const;
@@ -80,7 +68,7 @@ const capabilityIdOf = (externalId: string): string => {
   }
   return capability.id;
 };
-const acmeJobOrigin = (jobKind: 'opencti-mirror-rebuild') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
+const acmeJobOrigin = (jobKind: 'opencti-mirror-rebuild' | 'openaev-findings-sync') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
 
 const MIRROR_REBUILD_BATCHES = 10;
 
@@ -91,29 +79,46 @@ const PRIMARY_ASSET_IDS: Record<HndlPrimaryAsset, string> = {
 
 const daysAgo = (now: Date, days: number): Date => new Date(now.getTime() - days * 86_400_000);
 
-const tlsPqcScope = (openaevAssetId: string, port: number | null): string =>
-  (port === null ? `tls-pqc:${openaevAssetId}` : `tls-pqc:${openaevAssetId}:${port}`);
+const TLS_PQC_STATEMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc check';
 
 /**
- * Every check each port of an asset had, oldest run first: on every port a run tested, each of the
+ * The checks one run of the post-quantum test made on an asset: on every port it tested, each of the
  * test's checks, failed by the line of the defect it reported there and passed otherwise, the
- * transition floor left alone on a port whose certificate it reported weak, as the sync writes them.
+ * transition floor left alone on a port whose certificate it reported weak, as the sync reads them.
  */
-const checksOf = (spec: HndlAssetSpec) => {
-  const ports = [...new Set(spec.checks.flatMap((check) => check.ports))].sort((a, b) => a - b);
-  return ports.flatMap((port) => TLS_PQC_CHECK_KINDS.flatMap((kind) => {
-    const runs = spec.checks.flatMap((check) => {
-      if (!check.ports.includes(port)) {
-        return [];
-      }
-      const defectOf = (defectKind: string) => check.defects.find((defect) => defect.kind === defectKind && defect.port === port);
-      if (kind === 'key_below_transition_floor' && defectOf('weak_certificate') !== undefined) {
-        return [];
-      }
-      return [{ wave: check.wave, line: defectOf(kind)?.line ?? null }];
+const checksOfRun = (check: HndlAssetSpec['checks'][number]) => check.ports.toSorted((a, b) => a - b).flatMap((port) => {
+  const defectOf = (kind: string) => check.defects.find((defect) => defect.kind === kind && defect.port === port);
+  return TLS_PQC_CHECK_KINDS.flatMap((kind) => (kind === 'key_below_transition_floor' && defectOf('weak_certificate') !== undefined
+    ? []
+    : [{ kind, port, line: defectOf(kind)?.line ?? null }]));
+});
+
+/**
+ * Each wave of the post-quantum test replayed through the supporting assets service as its sync sends
+ * it, dated when it ran: the checks it made, then the statement retiring a check a port it tested
+ * again no longer has.
+ */
+const seedChecks = async ({ services, now }: Pick<SeedContext, 'services' | 'now'>) => {
+  const openaev = services.withOrigin(acmeJobOrigin('openaev-findings-sync')).supportingAssets;
+  for (const [waveIndex, wave] of HNDL_CHECK_WAVES.entries()) {
+    const at = daysAgo(now, wave.daysAgo);
+    const runs = HNDL_ASSET_SPECS.flatMap((spec, assetIndex) => spec.checks
+      .filter((check) => check.wave === waveIndex && check.ports.length > 0)
+      .map((check) => ({ assetIndex, check })));
+    const messages = seededTlsPqcCheckMessages({
+      run: { simulationId: wave.simulationId, injectId: wave.injectId, finishedAt: at },
+      checks: runs.flatMap(({ assetIndex, check }) => checksOfRun(check)
+        .map((tested) => ({ ...tested, openaevAssetId: hndlOpenaevAssetId(assetIndex), assetId: hndlDemoAssetId(assetIndex) }))),
     });
-    return runs.length === 0 ? [] : [{ kind, port, runs }];
-  }));
+    await openaev.applyObservations(IntegrationSetting_AcmeOpenaev, messages, { at });
+    await openaev.applyStatement({
+      connectorId: IntegrationSetting_AcmeOpenaev,
+      pairs: runs.flatMap(({ assetIndex, check }) => check.ports
+        .map((port) => ({ supportingAssetId: hndlDemoAssetId(assetIndex), scope: `tls-pqc:${hndlOpenaevAssetId(assetIndex)}:${port}` }))),
+      asOf: at,
+      reason: TLS_PQC_STATEMENT_REASON,
+    }, { at });
+  }
 };
 
 const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
@@ -227,94 +232,6 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
     needsDescriptionFetch: false,
     isEndpoint: true,
   })));
-
-  const evidenceRows: Array<typeof assetEvidence.$inferInsert> = [];
-  const sourceRows: Array<typeof assetEvidenceSources.$inferInsert> = [];
-  const historyRows: Array<typeof assetEvidenceHistory.$inferInsert> = [];
-  const verdictRows: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
-  HNDL_ASSET_SPECS.forEach((spec, assetIndex) => {
-    const openaevAssetId = hndlOpenaevAssetId(assetIndex);
-    // The latest run that tested the asset walked it whole: a check it left out is retired.
-    const latest = spec.checks.findLast((check) => check.ports.length > 0);
-    for (const { kind, port, runs } of checksOf(spec)) {
-      const findingIndex = evidenceRows.length;
-      const id = hndlDemoFindingId(findingIndex);
-      const [first] = runs;
-      const last = runs.at(-1);
-      if (first === undefined || last === undefined) {
-        continue;
-      }
-      const sourceFindingId = `${openaevAssetId}:tls-pqc:${kind}:${port}`;
-      const lastWave = HNDL_CHECK_WAVES[last.wave];
-      evidenceRows.push({
-        id,
-        supportingAssetId: hndlDemoAssetId(assetIndex),
-        tenantId: Tenant_Acme,
-        misconfigurationCheck: 'tls-pqc',
-        misconfigurationKind: kind,
-        misconfigurationPort: port,
-        evaluatedAt: waveAt(last.wave),
-        sourceSimulationId: lastWave.simulationId,
-        sourceInjectId: lastWave.injectId,
-        createdAt: waveAt(first.wave),
-        updatedAt: waveAt(last.wave),
-      });
-      const reporting = latest === undefined || !latest.ports.includes(port) || waveAt(last.wave).getTime() >= waveAt(latest.wave).getTime();
-      sourceRows.push({
-        id: hndlDemoFindingSourceId(findingIndex),
-        tenantId: Tenant_Acme,
-        assetEvidenceId: id,
-        connectorId: IntegrationSetting_AcmeOpenaev,
-        sourceFindingId,
-        scope: tlsPqcScope(openaevAssetId, port),
-        source: 'openaev',
-        subSource: TESTED_MISCONFIGURATION_CHECK,
-        status: observationStatus({ expectation: true, origin: 'connector', withdrawn: false, exposed: last.line !== null, reporting }),
-        result: observationResult(true, last.line !== null),
-        // A check the latest run of its asset left out is closed by that run's statement.
-        observedAt: reporting || latest === undefined ? waveAt(last.wave) : waveAt(latest.wave),
-        isExposed: last.line !== null,
-        reason: last.line,
-        externalReference: last.line === null ? null : `${lastWave.injectId}:${kind}:${port}`,
-        firstSeenAt: waveAt(first.wave),
-        lastSeenAt: waveAt(last.wave),
-        lastReportedAt: waveAt(last.wave),
-        evaluatedAt: waveAt(last.wave),
-      });
-      runs.forEach((run, runIndex) => {
-        const wave = HNDL_CHECK_WAVES[run.wave];
-        verdictRows.push({
-          id: hndlDemoVerdictId(verdictRows.length),
-          tenantId: Tenant_Acme,
-          assetEvidenceId: id,
-          connectorId: IntegrationSetting_AcmeOpenaev,
-          sourceFindingId,
-          isExposed: run.line !== null,
-          observedAt: waveAt(run.wave),
-          recordedAt: waveAt(run.wave),
-          sourceSimulationId: wave.simulationId,
-          sourceInjectId: wave.injectId,
-        });
-        const previous = runIndex === 0 ? undefined : runs[runIndex - 1];
-        if (previous === undefined || (previous.line === null) !== (run.line === null)) {
-          historyRows.push({
-            id: hndlDemoFindingHistoryId(findingIndex, runIndex),
-            tenantId: Tenant_Acme,
-            assetEvidenceId: id,
-            stateChangedAt: waveAt(run.wave),
-            observedAt: waveAt(run.wave),
-            state: run.line === null ? 'dismissed' : 'applicable',
-            reason: run.line,
-            origin: run.line === null ? 'not_exposed' : 'exposed',
-          });
-        }
-      });
-    }
-  });
-  await db.insert(assetEvidence).values(evidenceRows);
-  await db.insert(assetEvidenceSources).values(sourceRows);
-  await db.insert(assetEvidenceHistory).values(historyRows);
-  await db.insert(assetEvidenceVerdicts).values(verdictRows);
 
   const assessed = HNDL_DIT_ASSESSMENTS.map((assessment) => ({ assessment, capabilityId: capabilityIdOf(assessment.externalId) }));
   await db.insert(controlCapabilityAssessments).values(assessed.map(({ assessment, capabilityId }, index) => ({
@@ -466,6 +383,7 @@ registerPlatformSeed('hndl-demo', async ({ db, services, now, hndlDemo }) => {
     return;
   }
   await seedEstate({ db, now });
+  await seedChecks({ services, now });
   await seedThreatIntelligence({ db, services, now });
   await seedScenarios({ db, services, now });
 });

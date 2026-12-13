@@ -559,8 +559,10 @@ const seedFindings = async (
   let written = 0;
 
   const flush = async () => {
+    // eslint-disable-next-line app/no-finding-table-write -- hundreds of thousands of findings for performance measures, which filing message by message through the service cannot seed in the time a measure allows
     await insertInBatches(evidence, (rows) => db.insert(assetEvidence).values(rows));
     evidence = [];
+    // eslint-disable-next-line app/no-finding-table-write -- hundreds of thousands of findings for performance measures, which filing message by message through the service cannot seed in the time a measure allows
     await insertInBatches(evidenceSources, (rows) => db.insert(assetEvidenceSources).values(rows));
     evidenceSources = [];
     await insertInBatches(history, (rows) => db.insert(assetEvidenceHistory).values(rows));
