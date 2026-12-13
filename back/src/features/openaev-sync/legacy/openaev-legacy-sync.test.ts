@@ -486,7 +486,18 @@ describe('runLegacySync', () => {
         sourceFindingId: 'scenario-scenario-1',
         scope: 'scenario-1',
         reason: 'Not detected by SIEM in simulation ex-1 (inject: Brute force)',
+        sourceInjectorContractId: null,
       })]);
+    });
+
+    it('carries the injector contract the inject read names, with no call of its own', async () => {
+      mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation()]);
+      mocks.getInject.mockResolvedValueOnce({ ...injectWith('T1110.001'), inject_injector_contract: { injector_contract_id: 'contract-a' } });
+
+      await runLegacySync(makeDeps());
+
+      expect(mocks.getInject).toHaveBeenCalledOnce();
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ sourceInjectId: 'inject-1', sourceInjectorContractId: 'contract-a' })]);
     });
 
     it('takes the best score of a platform type, and gives each family its own verdict', async () => {

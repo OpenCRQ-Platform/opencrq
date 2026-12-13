@@ -2406,6 +2406,9 @@ export const supportingAssetsRepository = defineRepository({
       isExposed: sql`CASE WHEN ${isNewer} THEN excluded.is_exposed ELSE asset_evidence_sources.is_exposed END`,
       reason: sql`CASE WHEN ${isNewer} THEN excluded.reason ELSE asset_evidence_sources.reason END`,
       externalReference: sql`CASE WHEN ${isNewer} THEN excluded.external_reference ELSE asset_evidence_sources.external_reference END`,
+      // A read that found no contract says nothing about the one held.
+      sourceInjectorContractId: sql`CASE WHEN ${isNewer} AND excluded.source_injector_contract_id IS NOT NULL
+        THEN excluded.source_injector_contract_id ELSE asset_evidence_sources.source_injector_contract_id END`,
       reportedSeverity: sql`CASE WHEN ${isNewer} THEN excluded.reported_severity ELSE asset_evidence_sources.reported_severity END`,
       firstSeenAt: sql`LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at)`,
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,

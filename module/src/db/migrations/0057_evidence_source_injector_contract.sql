@@ -1,0 +1,1 @@
+ALTER TABLE "asset_evidence_sources" ADD COLUMN "source_injector_contract_id" text;

@@ -1,5 +1,5 @@
 {
-  "id": "0f6df156-3aae-4a1a-a08c-1831f687befb",
+  "id": "c8fa5681-f0a3-4e63-8ebb-979446b32270",
   "prevId": "82d1dccc-aa15-4341-918d-4cfeff3009fe",
   "version": "7",
   "dialect": "postgresql",
@@ -6491,12 +6491,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "definition_id": {
-          "name": "definition_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "security_platform_type": {
           "name": "security_platform_type",
           "type": "text",
@@ -6833,21 +6827,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "asset_evidence_definition_idx": {
-          "name": "asset_evidence_definition_idx",
-          "columns": [
-            {
-              "expression": "definition_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -6918,21 +6897,6 @@
             "tenant_id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "asset_evidence_definition_tenant_fk": {
-          "name": "asset_evidence_definition_tenant_fk",
-          "tableFrom": "asset_evidence",
-          "tableTo": "finding_definitions",
-          "columnsFrom": [
-            "definition_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -7316,6 +7280,12 @@
         },
         "external_reference": {
           "name": "external_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_injector_contract_id": {
+          "name": "source_injector_contract_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -8008,181 +7978,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.finding_definitions": {
-      "name": "finding_definitions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "namespace": {
-          "name": "namespace",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "identifier": {
-          "name": "identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tests_techniques": {
-          "name": "tests_techniques",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tests_function": {
-          "name": "tests_function",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tests_family": {
-          "name": "tests_family",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cve_id": {
-          "name": "cve_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false,
-          "generated": {
-            "as": "CASE WHEN kind = 'vulnerability' THEN id END",
-            "type": "stored"
-          }
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "finding_definitions_cve_idx": {
-          "name": "finding_definitions_cve_idx",
-          "columns": [
-            {
-              "expression": "cve_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"finding_definitions\".\"cve_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "finding_definitions_tenant_id_tenants_id_fk": {
-          "name": "finding_definitions_tenant_id_tenants_id_fk",
-          "tableFrom": "finding_definitions",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "finding_definitions_cve_tenant_fk": {
-          "name": "finding_definitions_cve_tenant_fk",
-          "tableFrom": "finding_definitions",
-          "tableTo": "cve",
-          "columnsFrom": [
-            "cve_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "finding_definitions_identity_uq": {
-          "name": "finding_definitions_identity_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "kind",
-            "namespace",
-            "identifier"
-          ]
-        },
-        "finding_definitions_id_tenant_id_uq": {
-          "name": "finding_definitions_id_tenant_id_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "tenant_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "finding_definitions_kind_ck": {
-          "name": "finding_definitions_kind_ck",
-          "value": "\"finding_definitions\".\"kind\" IN ('vulnerability', 'misconfiguration', 'expectation')"
-        },
-        "finding_definitions_tests_function_ck": {
-          "name": "finding_definitions_tests_function_ck",
-          "value": "\"finding_definitions\".\"tests_function\" IN ('prevent', 'detect')"
-        },
-        "finding_definitions_tests_ck": {
-          "name": "finding_definitions_tests_ck",
-          "value": "\"finding_definitions\".\"kind\" = 'expectation' OR (\"finding_definitions\".\"tests_techniques\" IS NULL AND \"finding_definitions\".\"tests_function\" IS NULL AND \"finding_definitions\".\"tests_family\" IS NULL)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.supporting_asset_ai_target_properties": {
