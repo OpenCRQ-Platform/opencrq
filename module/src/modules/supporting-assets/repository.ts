@@ -1999,7 +1999,6 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where('assetIds' in scope ? inArray(views.assetEvidence.supportingAssetId, ids) : inArray(views.assetEvidenceSources.assetEvidenceId, ids));
   },
-  /** The observations a connector holds open or fixed on these assets, not reported since `asOf`. */
   findUnreportedObservations: ({ db, views }, connectorId: string, assetIds: ReadonlyArray<string>, asOf: Date) => {
     if (assetIds.length === 0) {
       return Promise.resolve([]);
@@ -2044,7 +2043,6 @@ export const supportingAssetsRepository = defineRepository({
       .returning();
     return closed.length;
   },
-  /** A connector's registration: what it may send, and whether it closes its observations itself. */
   findConnectorRegistration: async ({ db, views }, connectorId: string) => {
     const [registration] = await db
       .select({

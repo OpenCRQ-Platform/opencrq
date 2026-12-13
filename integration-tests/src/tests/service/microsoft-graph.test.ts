@@ -365,11 +365,7 @@ describe('Microsoft Graph sync + materialization', () => {
       expect(await historyOf(after.evidenceId)).toHaveLength(2);
     });
 
-    /**
-     * Mirrors what a real OpenAEV CVE sync writes: an asset-wide provenance row (scope '')
-     * plus the enumeration mark that dates its own silence, taken before the
-     * report the way `openaevSyncHandler` does.
-     */
+    /** An asset-wide observation (scope '') of another connector on the same CVE. */
     const reportViaOpenaev = async (otherConnectorId: string, supportingAssetId: string, cveId: string) => {
       await services.withOrigin(adminOrigin).supportingAssets.applyObservations(otherConnectorId, [{
         id: uuidv7(),

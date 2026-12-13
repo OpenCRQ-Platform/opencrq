@@ -574,7 +574,6 @@ const seedFindings = async (
   for (let assetIndex = 0; assetIndex < assetCount; assetIndex++) {
     const drawn = new Set<number>();
     const assetLastSeen = assetLastSeenAt(now, prng);
-    // The scanner's last walk of the asset: what it left out then is no longer reported.
     for (let position = 0; position < counts[assetIndex]; position++) {
       // The same pair twice is one finding, and the unique index says so: a collision walks to the
       // next CVE rather than dropping the finding the plan counted on.

@@ -426,8 +426,9 @@ const materializeChunk = async (
  * One transaction per chunk of identities, on the same upsert-keyed reasoning as the device pass:
  * a chunk redone after a crash lands on the same rows.
  *
- * No statement is sent: it closes evidence, and an identity carries none. Nothing retires an identity the directory stops returning, exactly as
- * nothing retires a device; its `lastSeenAt` stops moving instead. Only two kinds of observation are
+ * No statement is sent: it closes evidence, and an identity carries none. Nothing retires an
+ * identity the directory stops returning, exactly as nothing retires a device; its `lastSeenAt`
+ * stops moving instead. Only two kinds of observation are
  * deleted: the SID-keyed one a directory record replaced (`retireSupersededSources`) and that of a
  * disabled account carrying no identifying data (`retireConnectorSources`).
  */

@@ -135,8 +135,8 @@ describe('standingOfObservation', () => {
     ['a withdrawn defect no longer reports, keeping its last verdict', 'withdrawn', null, true, false, true],
     ['an unreported defect no longer reports, keeping its last verdict', 'not_reported', null, true, false, true],
     ['a retired expectation no longer reports, keeping its last verdict', 'retired', 'pass', false, false, false],
-  ])('reads %s', (_, status, result, isExposed, reporting, exposed) => {
-    expect(standingOfObservation({ ...observation, status, result, isExposed })).toEqual({ id: 'o', verdictAt: day(4), reporting, exposed, reason: 'r' });
+  ])('reads %s', (_, status, result, isExposed, reporting, standsExposed) => {
+    expect(standingOfObservation({ ...observation, status, result, isExposed })).toEqual({ id: 'o', verdictAt: day(4), reporting, exposed: standsExposed, reason: 'r' });
   });
 });
 
