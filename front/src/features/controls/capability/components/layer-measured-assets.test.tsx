@@ -26,7 +26,7 @@ vi.mock('../../../../components/ui/data-page-layout', () => ({
     emptyState?: ReactNode,
     initialPageSize?: number,
   }) => {
-    pageProps.current = props as typeof pageProps.current;
+    pageProps.current = props;
     return (
       <div>
         {props.leftHeaderContent}
