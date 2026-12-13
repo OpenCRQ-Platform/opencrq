@@ -59,7 +59,6 @@ interface CapabilityTechniquesMatrixProps {
   isReachable: boolean,
   /** The control's layers' links only harvest now, decrypt later reads, listed in its Prevention, never unlinked. */
   layerLinks: Array<LayerLink>,
-  /** Whether the control has layers, which alone gives its Prevention a Layer column. */
   hasLayers: boolean,
 }
 

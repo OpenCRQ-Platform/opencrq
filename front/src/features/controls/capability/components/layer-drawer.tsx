@@ -44,8 +44,7 @@ type LevelRow = { id: string, name: string, meaning: string, isCurrent: boolean 
 type CrosswalkRow = { id: string, framework: string, code: string };
 
 const levelColumns = (): Array<ColumnDefWithOptionsHeader<LevelRow, unknown>> => [
-  // A level's name and meaning wrap rather than being cut: two names differ only past their first words,
-  // the reader needs the whole sentence, and the scale has a handful of rows.
+  // Names and meanings wrap rather than being cut: two names differ only past their first words.
   { id: 'name', header: t`Level`, size: 220, cell: ({ row }): ReactElement => <span className="block whitespace-normal">{row.original.name}</span> },
   {
     id: 'meaning',
@@ -72,7 +71,6 @@ const crosswalkColumns = (): Array<ColumnDefWithOptionsHeader<CrosswalkRow, unkn
   },
 ];
 
-/** What findings measured of the layer: its figures, how they count, and the assets behind them. */
 const MeasuredByFindings: FunctionComponent<{ control: CapabilityDetail, layer: CapabilityDetail, tests: ControlLayer['tests'] }> = ({ control, layer, tests }) => {
   if (tests === null || tests === undefined) {
     return (

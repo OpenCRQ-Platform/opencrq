@@ -22,7 +22,6 @@ type TechniqueRow = CapabilityDetail['rendersUnusable'][number] & { id: string }
 
 const MATRIX_COLOR = FUNCTION_COLOR.prevent;
 
-/** The techniques a layer keeps unreadable, as a table or on the ATT&CK matrix. */
 export const LayerTechniques: FunctionComponent<{ layer: CapabilityDetail }> = ({ layer }) => {
   const trpc = useTRPC();
   const [view, setView] = useState<'table' | 'matrix'>('table');

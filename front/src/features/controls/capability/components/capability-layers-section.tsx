@@ -33,7 +33,6 @@ const LevelCell: FunctionComponent<{ layer: ControlLayer }> = ({ layer }) => {
   return <CutText value={strengthLabel(detail.assessment.strengthRung, namedRungsOf(detail))} />;
 };
 
-/** A measurement figure of the layer: a dash while it loads, "Not measured" where no check measures it. */
 const MeasureCell: FunctionComponent<{ layer: ControlLayer, children: (tests: LayerTests) => ReactNode }> = ({ layer, children }) => {
   if (layer.tests === undefined) {
     return <EmptyValue />;

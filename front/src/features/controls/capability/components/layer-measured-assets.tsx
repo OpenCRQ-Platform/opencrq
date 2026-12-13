@@ -35,7 +35,7 @@ const filterLabel = (filter: ResultFilter): string => {
   }
 };
 
-/** The assets a layer's findings measure it on, the failed first, each with its result and its failing checks. */
+/** Kept in the server's order, the failed assets first. */
 export const LayerMeasuredAssets: FunctionComponent<{ layerId: string, layerExternalId: string }> = ({ layerId, layerExternalId }) => {
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });

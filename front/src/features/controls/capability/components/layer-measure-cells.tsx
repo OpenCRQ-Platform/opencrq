@@ -6,17 +6,12 @@ import { formatNumber } from '../../../../utils/format-number';
 
 export type LayerTests = NonNullable<ControlLayer['tests']>;
 
-/** "8/16": a count of the assets in scope. */
 export const ofInScopeText = (count: number, inScope: number): string => {
   const shown = formatNumber(count);
   const total = formatNumber(inScope);
   return t`${shown}/${total}`;
 };
 
-/**
- * A count of the layer's assets that passed or failed, opening the control's findings narrowed to the
- * layer and that result; plain where there is nothing to open.
- */
 export const LayerResultCount: FunctionComponent<{
   controlId: string,
   layerId: string,

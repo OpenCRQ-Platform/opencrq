@@ -33,10 +33,6 @@ export const OpenAevResult: FunctionComponent<{ reading: TechniqueTestReading | 
 export const isTestedNotDeclared = (reading: TechniqueTestReading, isUnlinked: boolean): boolean =>
   !reading.covered && reading.tested !== null && isUnlinked;
 
-/**
- * The engine efficacy alone; "Not covered" where the control does not cover the technique, a warning
- * where it is not linked to it and was tested there all the same.
- */
 export const EngineEfficacyValue: FunctionComponent<{
   reading: TechniqueTestReading,
   isUnlinked: boolean,
@@ -74,11 +70,9 @@ export const EngineEfficacyFigure: FunctionComponent<{
   );
 };
 
-/** The declared efficacy of a covered technique, a dash where the control does not cover it. */
 export const DeclaredEfficacy: FunctionComponent<{ reading: TechniqueTestReading | undefined }> = ({ reading }) =>
   (reading?.covered === true ? <span>{formatEnginePercent(reading.declared)}</span> : <EmptyValue />);
 
-/** "1 of 2": the tests that held, "Not tested" where none ran. */
 export const TestsHeldCount: FunctionComponent<{ reading: TechniqueTestReading | undefined }> = ({ reading }) => {
   if (reading === undefined) {
     return <EmptyValue />;
