@@ -20,6 +20,7 @@ interface RuleRow {
   name: string,
   enabled: boolean,
   isDefault: boolean,
+  type: string,
   misconfigurationKind: string | null,
 }
 

@@ -1,14 +1,14 @@
 import { newError } from '@app/utils';
 import type { DrizzleDB, Transaction } from '../../db';
 import type { SeedFunction } from '../../seed-registry';
+import type { MappingChangeCause } from './constants';
 import { deriveSeedId } from '../../seed-ids';
 import { registerSeed } from '../../seed-registry';
 import { controlCapabilitiesData } from '../controls/capability/data/capabilities.generated';
 import { seedControlCapabilities } from '../controls/capability/data/control-capabilities-seed';
 import { tenants } from '../tenants/schema';
-import type { MappingChangeCause } from './constants';
 import { DEFAULT_FAMILY_RULES, DEFAULT_MEASUREMENT_RULE_CATALOG_ID, DEFAULT_MEASURES_RULE, DEFAULT_MISCONFIGURATION_RULES } from './constants';
-import { applyMappingRules } from './apply-mapping-rules';
+import { setMappingCause } from './mapping-cause';
 import { conditionOfLegacyPair } from './mapping-rules';
 import { measurementRules, measurementRuleTechniques } from './schema';
 
@@ -88,18 +88,7 @@ export const buildDefaultMeasurementRuleTechniqueRows = (tenantId: string): Arra
     function: technique.function,
   })));
 
-/**
- * Inserts the default rules the tenants lack, with their techniques, and maps the definitions they
- * target. A rule already there keeps the techniques its tenant left on it, none included.
- */
-export const insertDefaultMeasurementRules = async (
-  db: DrizzleDB | Transaction,
-  tenantIds: ReadonlyArray<string>,
-  cause: MappingChangeCause = 'rule_created',
-): Promise<void> => {
-  if (tenantIds.length === 0) {
-    return;
-  }
+const insertMissingDefaults = async (db: DrizzleDB | Transaction, tenantIds: ReadonlyArray<string>): Promise<void> => {
   const inserted = new Set((await db.insert(measurementRules)
     .values(tenantIds.flatMap((tenantId) => buildDefaultMeasurementRuleRows(tenantId)))
     .onConflictDoNothing()
@@ -108,10 +97,28 @@ export const insertDefaultMeasurementRules = async (
   if (techniques.length > 0) {
     await db.insert(measurementRuleTechniques).values(techniques).onConflictDoNothing();
   }
-  for (const tenantId of new Set(tenantIds.flatMap((tenantId) => buildDefaultMeasurementRuleRows(tenantId))
-    .filter((row) => inserted.has(row.id)).map((row) => row.tenantId))) {
-    await applyMappingRules(db, { tenantId, cause });
+};
+
+/**
+ * Inserts the default rules the tenants lack, with their techniques, which maps the definitions they
+ * target. A rule already there keeps the techniques its tenant left on it, none included.
+ */
+export const insertDefaultMeasurementRules = async (
+  db: DrizzleDB | Transaction,
+  tenantIds: ReadonlyArray<string>,
+  cause?: MappingChangeCause,
+): Promise<void> => {
+  if (tenantIds.length === 0) {
+    return;
   }
+  if (cause === undefined) {
+    await insertMissingDefaults(db, tenantIds);
+    return;
+  }
+  await db.transaction(async (tx) => {
+    await setMappingCause(tx, cause);
+    await insertMissingDefaults(tx, tenantIds);
+  });
 };
 
 /**

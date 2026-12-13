@@ -47,7 +47,7 @@ export const ControlFindingsTab: FunctionComponent<{ capability: ControlRef & { 
             to="/$tenantId/{-$organizationId}/settings/engine/measurement-rules"
             search={{ countsAgainst: capability.id }}
           >
-            <Trans>Measurement rules</Trans>
+            <Trans>Mapping rules</Trans>
           </Link>
         </Button>
       )}

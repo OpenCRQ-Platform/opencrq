@@ -1,0 +1,54 @@
+import { t } from '@lingui/core/macro';
+import type { ExpectationFunction, FindingDefinitionKind, MappingChange, MappingChangeCause, MappingEffect } from '@app/module/client';
+
+export const definitionKindLabel = (kind: FindingDefinitionKind): string => {
+  switch (kind) {
+    case 'vulnerability': return t`Vulnerability`;
+    case 'misconfiguration': return t`Misconfiguration`;
+    case 'expectation': return t`Expectation`;
+    default: return kind satisfies never;
+  }
+};
+
+export const testsFunctionLabel = (fn: ExpectationFunction): string => {
+  switch (fn) {
+    case 'prevent': return t`Prevent`;
+    case 'detect': return t`Detect`;
+    default: return fn satisfies never;
+  }
+};
+
+/** A layer reads as a layer, so the effect names which of the two it acts on. */
+export const mappingEffectLabel = (effect: MappingEffect, isLayer: boolean): string => {
+  switch (effect) {
+    case 'fails': return isLayer ? t`Fails the layer` : t`Fails the control`;
+    case 'measures': return isLayer ? t`Measures the layer` : t`Measures the control`;
+    case 'votes': return t`Votes on its tested efficacy`;
+    default: return effect satisfies never;
+  }
+};
+
+export const mappingChangeLabel = (change: MappingChange): string => {
+  switch (change) {
+    case 'added': return t`Added`;
+    case 'removed': return t`Removed`;
+    case 'restored': return t`Restored`;
+    case 'fell': return t`Fell`;
+    default: return change satisfies never;
+  }
+};
+
+export const mappingCauseLabel = (cause: MappingChangeCause): string => {
+  switch (cause) {
+    case 'carried_over': return t`Carried over from the former rules`;
+    case 'definition_filed': return t`First finding filed`;
+    case 'rule_created': return t`Rule created`;
+    case 'rule_edited': return t`Rule edited`;
+    case 'rule_enabled': return t`Rule enabled`;
+    case 'rule_disabled': return t`Rule disabled`;
+    case 'rule_deleted': return t`Rule deleted`;
+    case 'removed_by_user': return t`Removed by a user`;
+    case 'restored_by_user': return t`Restored by a user`;
+    default: return cause satisfies never;
+  }
+};

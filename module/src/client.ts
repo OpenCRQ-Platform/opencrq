@@ -28,11 +28,14 @@ export {
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
 export {
+  FINDING_DEFINITION_NAMESPACE_VALUES,
+  MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TYPES,
 } from './modules/control-points/constants';
-export type { MeasurementRuleType } from './modules/control-points/constants';
+export type { MappingChange, MappingChangeCause, MeasurementRuleType } from './modules/control-points/constants';
+export type { MappingEffect } from './modules/control-points/definition-mapping';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';
 export type { DataSensitivityLifetime, RiskScenarioTemplate } from './modules/risk-scenarios/data-sensitivity-lifetime';
@@ -219,7 +222,9 @@ export {
   ENDPOINT_ARCH_VALUES,
   EVIDENCE_HISTORY_ORIGINS,
   EVIDENCE_STATES,
+  EXPECTATION_FUNCTION_VALUES,
   EXPECTATION_TYPE_VALUES,
+  FINDING_DEFINITION_KIND_VALUES,
   FINDING_LIST_STATES,
   FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
@@ -257,7 +262,9 @@ export type {
   DismissalReasonCode,
   DismissalType,
   EndpointArch,
+  ExpectationFunction,
   ExpectationType,
+  FindingDefinitionKind,
   FindingListState,
   FindingType,
   MisconfigurationCheck,

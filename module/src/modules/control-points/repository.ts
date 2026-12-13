@@ -8,7 +8,7 @@ import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
-import { applyMappingRules } from './apply-mapping-rules';
+import { setMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
@@ -104,12 +104,6 @@ export const controlPointsRepository = defineRepository({
   ): Promise<boolean> =>
     (await db.update(measurementRules).set({ ...value, updatedAt: dbNow() }).where(eq(measurementRules.id, id)).returning()).length > 0,
 
-  /** The ids among `ids` of the rules a person may delete: in reach and not built in. */
-  findDeletableRules: async ({ db, views }, ids: ReadonlyArray<string>): Promise<Array<string>> => (ids.length === 0
-    ? []
-    : (await db.select({ id: views.measurementRules.id }).from(views.measurementRules)
-      .where(and(inUuids(views.measurementRules.id, ids), eq(views.measurementRules.isDefault, false)))).map((row) => row.id)),
-
   deleteMeasurementRules: async ({ db }, ids: ReadonlyArray<string>): Promise<void> => {
     if (ids.length === 0) {
       return;
@@ -117,9 +111,10 @@ export const controlPointsRepository = defineRepository({
     await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
   },
 
-  applyMappingRules: async ({ rawDb }, target: { tenantId: string, ruleId?: string, cause: MappingChangeCause }): Promise<void> => {
-    // eslint-disable-next-line no-restricted-syntax -- a database function writes the mapping, every row it reads or writes scoped to the caller's tenant it is given
-    await applyMappingRules(rawDb(), target);
+  /** The cause the rule writes of the rest of the transaction log on the mappings they change. */
+  setMappingCause: async ({ rawDb }, cause: MappingChangeCause): Promise<void> => {
+    // eslint-disable-next-line no-restricted-syntax -- a setting of the caller's own transaction, no table data
+    await setMappingCause(rawDb(), cause);
   },
 
   /** Per rule, the applicable findings filed under a definition its condition targets, enabled or not. */
@@ -432,36 +427,6 @@ export const controlPointsRepository = defineRepository({
         eq(rules.misconfigurationKind, kind),
       ))
       .orderBy(asc(named.techniqueExternalId), asc(named.function));
-  },
-
-  /** Per source and kind, the misconfiguration findings still applicable. */
-  countApplicableMisconfigurations: async ({ db, views }) => {
-    const evidence = views.assetEvidence;
-    const rows = await db
-      .select({ check: evidence.misconfigurationCheck, kind: evidence.misconfigurationKind, findings: count() })
-      .from(evidence)
-      .where(and(isNotNull(evidence.misconfigurationKind), eq(evidence.currentState, 'applicable')))
-      .groupBy(evidence.misconfigurationCheck, evidence.misconfigurationKind);
-    return rows.flatMap(({ check, kind, findings }) => (check === null || kind === null ? [] : [{ check, kind, findings }]));
-  },
-
-  /** The applicable findings of one kind, by asset name, at most `limit`. */
-  findApplicableMisconfigurations: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationKind, limit: number) => {
-    const evidence = views.assetEvidence;
-    const assets = views.supportingAssets;
-    return db
-      .select({
-        id: evidence.id,
-        supportingAssetId: evidence.supportingAssetId,
-        assetName: assets.name,
-        assetDerivedName: assets.derivedName,
-        port: evidence.misconfigurationPort,
-      })
-      .from(evidence)
-      .innerJoin(assets, eq(assets.id, evidence.supportingAssetId))
-      .where(and(eq(evidence.misconfigurationCheck, check), eq(evidence.misconfigurationKind, kind), eq(evidence.currentState, 'applicable')))
-      .orderBy(asc(sql`coalesce(${assets.name}, ${assets.derivedName})`), asc(evidence.misconfigurationPort), asc(evidence.id))
-      .limit(limit);
   },
 
   /** The catalogue's controls and layers, in its order. */

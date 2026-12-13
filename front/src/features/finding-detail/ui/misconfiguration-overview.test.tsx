@@ -191,7 +191,7 @@ describe('MisconfigurationControlsCard', () => {
       path: 'crqIndicators.getAssetControlVerdict',
       input: { supportingAssetId: FINDING.supportingAssetId, capabilityExternalId: 'DIT-PQC' },
     }));
-    expect(screen.getByText('See the measurement rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
+    expect(screen.getByText('See the mapping rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
   });
 
   it('should open the control\'s drawer on the finding\'s asset from a layer\'s row', async () => {
@@ -262,6 +262,6 @@ describe('MisconfigurationControlsCard', () => {
 
     expect(await screen.findByText(/^Nothing: no measurement rule counts this check/)).toBeTruthy();
     expect(screen.queryAllByTestId('row')).toHaveLength(0);
-    expect(screen.getByText('See the measurement rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
+    expect(screen.getByText('See the mapping rules').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
   });
 });

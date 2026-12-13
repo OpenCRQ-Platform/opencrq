@@ -7951,7 +7951,7 @@
       }
     },
     {
-      "path": "measurementRules.createMisconfigurationRule",
+      "path": "measurementRules.createMappingRule",
       "type": "mutation",
       "input": {
         "type": "object",
@@ -7969,27 +7969,81 @@
           "enabled": {
             "type": "boolean"
           },
-          "check": {
-            "type": "string",
-            "enum": [
-              "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness"
+          "condition": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "vulnerability",
+                  "misconfiguration",
+                  "expectation"
+                ]
+              },
+              "namespace": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "codePattern": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "testsFamily": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "testsFunction": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "prevent",
+                      "detect"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "namespace",
+              "codePattern",
+              "testsFamily",
+              "testsFunction"
             ]
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "handshake_failed",
-              "no_hybrid_key_exchange",
-              "legacy_protocol",
-              "no_tls13",
-              "ca_on_p256",
-              "key_below_transition_floor",
-              "weak_certificate",
-              "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness"
+          "measures": {
+            "type": "boolean"
+          },
+          "reach": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "techniques": {
@@ -8023,8 +8077,9 @@
           "name",
           "capabilityId",
           "enabled",
-          "check",
-          "kind"
+          "condition",
+          "measures",
+          "reach"
         ]
       }
     },
@@ -8072,6 +8127,91 @@
         },
         "required": [
           "capabilityId"
+        ]
+      }
+    },
+    {
+      "path": "measurementRules.getFindingMapping",
+      "type": "query",
+      "input": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "misconfiguration"
+              },
+              "check": {
+                "type": "string",
+                "enum": [
+                  "tls-pqc",
+                  "openaev-weakness",
+                  "xtm-one-weakness"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "handshake_failed",
+                  "no_hybrid_key_exchange",
+                  "legacy_protocol",
+                  "no_tls13",
+                  "ca_on_p256",
+                  "key_below_transition_floor",
+                  "weak_certificate",
+                  "not_checked",
+                  "openaev_weakness",
+                  "xtm_one_weakness",
+                  "unrecognised_line"
+                ]
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "check",
+              "kind",
+              "detail"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "technique"
+              },
+              "externalId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "expectationType": {
+                "type": "string",
+                "enum": [
+                  "detection",
+                  "prevention"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "externalId",
+              "expectationType"
+            ]
+          }
         ]
       }
     },
@@ -8160,33 +8300,71 @@
       "input": null
     },
     {
-      "path": "measurementRules.previewMisconfigurationRule",
+      "path": "measurementRules.previewMappingRule",
       "type": "query",
       "input": {
         "type": "object",
         "properties": {
-          "check": {
-            "type": "string",
-            "enum": [
-              "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness"
-            ]
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "handshake_failed",
-              "no_hybrid_key_exchange",
-              "legacy_protocol",
-              "no_tls13",
-              "ca_on_p256",
-              "key_below_transition_floor",
-              "weak_certificate",
-              "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "unrecognised_line"
+          "condition": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "vulnerability",
+                  "misconfiguration",
+                  "expectation"
+                ]
+              },
+              "namespace": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "codePattern": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "testsFamily": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "testsFunction": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "prevent",
+                      "detect"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "namespace",
+              "codePattern",
+              "testsFamily",
+              "testsFunction"
             ]
           },
           "limit": {
@@ -8197,8 +8375,79 @@
           }
         },
         "required": [
-          "check",
-          "kind"
+          "condition"
+        ]
+      }
+    },
+    {
+      "path": "measurementRules.removeMappingValue",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "techniqueExternalId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "definitionId",
+          "capabilityId",
+          "techniqueExternalId"
+        ]
+      }
+    },
+    {
+      "path": "measurementRules.restoreMappingValue",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "techniqueExternalId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "definitionId",
+          "capabilityId",
+          "techniqueExternalId"
         ]
       }
     },
@@ -8224,7 +8473,7 @@
       }
     },
     {
-      "path": "measurementRules.updateMisconfigurationRule",
+      "path": "measurementRules.updateMappingRule",
       "type": "mutation",
       "input": {
         "type": "object",
@@ -8242,27 +8491,81 @@
           "enabled": {
             "type": "boolean"
           },
-          "check": {
-            "type": "string",
-            "enum": [
-              "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness"
+          "condition": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "vulnerability",
+                  "misconfiguration",
+                  "expectation"
+                ]
+              },
+              "namespace": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "codePattern": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "testsFamily": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "testsFunction": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "prevent",
+                      "detect"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "namespace",
+              "codePattern",
+              "testsFamily",
+              "testsFunction"
             ]
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "handshake_failed",
-              "no_hybrid_key_exchange",
-              "legacy_protocol",
-              "no_tls13",
-              "ca_on_p256",
-              "key_below_transition_floor",
-              "weak_certificate",
-              "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness"
+          "measures": {
+            "type": "boolean"
+          },
+          "reach": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "techniques": {
@@ -8301,8 +8604,9 @@
           "name",
           "capabilityId",
           "enabled",
-          "check",
-          "kind",
+          "condition",
+          "measures",
+          "reach",
           "id"
         ]
       }

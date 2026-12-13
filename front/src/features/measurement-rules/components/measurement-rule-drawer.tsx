@@ -1,8 +1,10 @@
 import {
   CATALOGUE_EDGE_FUNCTIONS,
+  EXPECTATION_FUNCTION_VALUES,
+  FINDING_DEFINITION_KIND_VALUES,
+  FINDING_DEFINITION_NAMESPACE_VALUES,
+  MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
-  MISCONFIGURATION_CHECK_VALUES,
-  MISCONFIGURATION_DEFECT_KIND_VALUES,
 } from '@app/module/client';
 import { Input, Switch, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,11 +13,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import type { MeasurementRule } from '../measurement-rules-utils';
-import { DrawerForm, DrawerFormActions, FormDrawer, SingleSelectField, useFormDrawerContext } from '../../../components/shared';
+import type { MeasurementRule, MeasurementRulePrefill } from '../measurement-rules-utils';
+import { DrawerForm, DrawerFormActions, FormDrawer, NumberFormInput, SingleSelectField, useFormDrawerContext } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
-import { misconfigurationCheckLabel, misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
-import { draftOf, targetLabel } from '../measurement-rules-utils';
+import { definitionKindLabel, testsFunctionLabel } from '../../definition-mapping/definition-mapping-vocabulary';
+import { conditionOfDraft, draftOf, targetLabel } from '../measurement-rules-utils';
 import { MeasurementRulePreview } from './measurement-rule-preview';
 import { MeasurementRuleTechniques } from './measurement-rule-techniques';
 
@@ -23,11 +25,16 @@ const buildFormSchema = () => z.object({
   name: z.string().trim().min(1).max(MEASUREMENT_RULE_NAME_MAX_LENGTH),
   capabilityId: z.uuid().nullable(),
   enabled: z.boolean(),
-  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
+  kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+  namespace: z.string().trim().min(1),
+  codePattern: z.string().max(MAPPING_RULE_CODE_PATTERN_MAX_LENGTH),
+  testsFamily: z.string().nullable(),
+  testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+  measures: z.boolean(),
+  reachPercent: z.number().min(0).max(100).nullable(),
   techniques: z.array(z.object({ techniqueExternalId: z.string(), function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })),
-}).refine((values) => values.capabilityId !== null, { path: ['capabilityId'], error: t`Choose the control or layer the rule measures` })
-  .refine((values) => values.kind !== null, { path: ['kind'], error: t`Choose a kind of misconfiguration` });
+}).refine((values) => values.capabilityId !== null, { path: ['capabilityId'], error: t`Choose the control or layer the rule maps` })
+  .refine((values) => !values.measures || values.reachPercent !== null, { path: ['reachPercent'], error: t`Give the share of the asset a pass speaks for` });
 
 type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 
@@ -35,37 +42,49 @@ type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 const oneOf = <T extends string>(values: ReadonlyArray<T>, next: string | null): T | null =>
   values.find((value) => value === next) ?? null;
 
-const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule }) => {
+const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: MeasurementRulePrefill }> = ({ rule, prefill }) => {
   const trpc = useTRPC();
   const { closeDrawer } = useFormDrawerContext();
   const { data: options } = useQuery(trpc.measurementRules.getMeasurementRuleOptions.queryOptions());
   const locked = rule?.isDefault ?? false;
 
-  const form = useForm<FormValues>({ resolver: zodResolver(buildFormSchema()), defaultValues: draftOf(rule) });
+  const form = useForm<FormValues>({ resolver: zodResolver(buildFormSchema()), defaultValues: draftOf(rule, prefill) });
   const draft = useWatch({ control: form.control });
 
   const meta = rule === null
     ? { successMessage: msg`Rule created. It applies now and at every sync.` }
     : { successMessage: msg`Rule saved. It applies now and at every sync.` };
-  const createMisconfigurationRule = useMutation(trpc.measurementRules.createMisconfigurationRule.mutationOptions({ meta, onSuccess: closeDrawer }));
-  const updateMisconfigurationRule = useMutation(trpc.measurementRules.updateMisconfigurationRule.mutationOptions({ meta, onSuccess: closeDrawer }));
-  const isPending = createMisconfigurationRule.isPending || updateMisconfigurationRule.isPending;
+  const createMappingRule = useMutation(trpc.measurementRules.createMappingRule.mutationOptions({ meta, onSuccess: closeDrawer }));
+  const updateMappingRule = useMutation(trpc.measurementRules.updateMappingRule.mutationOptions({ meta, onSuccess: closeDrawer }));
+  const isPending = createMappingRule.isPending || updateMappingRule.isPending;
 
   const onSubmit = (values: FormValues) => {
-    if (values.capabilityId === null || values.kind === null) {
+    if (values.capabilityId === null) {
       return;
     }
-    const input = { name: values.name, capabilityId: values.capabilityId, enabled: values.enabled, check: values.check, kind: values.kind, techniques: values.techniques };
+    const measures = values.kind === 'expectation' && values.measures;
+    const input = {
+      name: values.name,
+      capabilityId: values.capabilityId,
+      enabled: values.enabled,
+      condition: conditionOfDraft(values),
+      measures,
+      reach: measures && values.reachPercent !== null ? values.reachPercent / 100 : null,
+      techniques: values.techniques,
+    };
     if (rule === null) {
-      createMisconfigurationRule.mutate(input);
+      createMappingRule.mutate(input);
     } else {
-      updateMisconfigurationRule.mutate({ id: rule.id, ...input });
+      updateMappingRule.mutate({ id: rule.id, ...input });
     }
   };
 
   const targetOptions = (options?.targets ?? []).map((target) => ({ value: target.id, label: targetLabel(target) }));
-  const checkOptions = MISCONFIGURATION_CHECK_VALUES.map((value) => ({ value, label: misconfigurationCheckLabel(value) }));
-  const misconfigurationOptions = MISCONFIGURATION_DEFECT_KIND_VALUES.map((value) => ({ value, label: misconfigurationKindLabel(value) }));
+  const kindOptions = FINDING_DEFINITION_KIND_VALUES.map((value) => ({ value, label: definitionKindLabel(value) }));
+  const namespaceOptions = FINDING_DEFINITION_NAMESPACE_VALUES.map((value) => ({ value, label: value }));
+  const familyOptions = (options?.families ?? []).map((family) => ({ value: family.platformTypeKey, label: family.name }));
+  const functionOptions = EXPECTATION_FUNCTION_VALUES.map((value) => ({ value, label: testsFunctionLabel(value) }));
+  const isExpectation = draft.kind === 'expectation';
 
   return (
     <DrawerForm
@@ -113,19 +132,19 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
         <div className="flex flex-col gap-1">
           <Text as="h3" variant="title-xs" id="measurement-rule-conditions">{t`Conditions`}</Text>
           <Text variant="content-compact" className="text-default-secondary">
-            {t`A finding counts when its source reported this kind.`}
+            {t`The rule maps every finding definition that meets all of them, whatever source reported its findings.`}
           </Text>
         </div>
         <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
           <Controller
             control={form.control}
-            name="check"
+            name="kind"
             render={({ field }) => (
               <SingleSelectField
-                options={checkOptions}
+                options={kindOptions}
                 value={field.value}
-                onChange={(next) => field.onChange(oneOf(MISCONFIGURATION_CHECK_VALUES, next) ?? 'tls-pqc')}
-                label={t`Source`}
+                onChange={(next) => field.onChange(oneOf(FINDING_DEFINITION_KIND_VALUES, next) ?? 'expectation')}
+                label={t`Kind`}
                 required
                 disabled={locked}
                 clearable={false}
@@ -134,22 +153,97 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
           />
           <Controller
             control={form.control}
-            name="kind"
-            render={({ field, fieldState }) => (
+            name="namespace"
+            render={({ field }) => (
               <SingleSelectField
-                options={misconfigurationOptions}
+                options={namespaceOptions}
                 value={field.value}
-                onChange={(next) => field.onChange(oneOf(MISCONFIGURATION_DEFECT_KIND_VALUES, next))}
-                onBlur={field.onBlur}
-                label={t`Kind`}
+                onChange={(next) => field.onChange(oneOf(FINDING_DEFINITION_NAMESPACE_VALUES, next) ?? 'tls-pqc')}
+                label={t`Namespace`}
                 required
                 disabled={locked}
-                placeholder={t`Select a kind`}
-                error={fieldState.error?.message}
+                clearable={false}
               />
             )}
           />
         </div>
+        <Controller
+          control={form.control}
+          name="codePattern"
+          render={({ field, fieldState }) => (
+            <Input
+              {...field}
+              label={t`Code or name`}
+              helperText={t`Exact, or with * for any run of characters and ? for one. Empty, every definition of the namespace.`}
+              disabled={locked}
+              maxLength={MAPPING_RULE_CODE_PATTERN_MAX_LENGTH}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+        {isExpectation && (
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
+            <Controller
+              control={form.control}
+              name="testsFamily"
+              render={({ field }) => (
+                <SingleSelectField
+                  options={familyOptions}
+                  value={field.value}
+                  onChange={(next) => field.onChange(next)}
+                  label={t`Defence family tested`}
+                  disabled={locked}
+                  placeholder={t`Any family`}
+                />
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="testsFunction"
+              render={({ field }) => (
+                <SingleSelectField
+                  options={functionOptions}
+                  value={field.value}
+                  onChange={(next) => field.onChange(oneOf(EXPECTATION_FUNCTION_VALUES, next))}
+                  label={t`Function tested`}
+                  disabled={locked}
+                  placeholder={t`Any function`}
+                />
+              )}
+            />
+          </div>
+        )}
+        {isExpectation && (
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-end gap-4">
+            <Controller
+              control={form.control}
+              name="measures"
+              render={({ field }) => (
+                <Switch checked={field.value} onCheckedChange={field.onChange} disabled={locked} label={t`Measures the control or layer`} />
+              )}
+            />
+            {draft.measures === true && (
+              <Controller
+                control={form.control}
+                name="reachPercent"
+                render={({ field, fieldState }) => (
+                  <NumberFormInput
+                    value={field.value ?? undefined}
+                    onChange={(next) => field.onChange(next ?? null)}
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                    min={0}
+                    max={100}
+                    step={1}
+                    label={t`Reach of a pass (%)`}
+                    disabled={locked}
+                    error={fieldState.error?.message}
+                  />
+                )}
+              />
+            )}
+          </div>
+        )}
       </section>
 
       <Controller
@@ -166,7 +260,13 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
       />
 
       <MeasurementRulePreview
-        draft={{ check: draft.check ?? 'tls-pqc', kind: draft.kind ?? null }}
+        condition={conditionOfDraft({
+          kind: draft.kind ?? 'expectation',
+          namespace: draft.namespace ?? '',
+          codePattern: draft.codePattern ?? '',
+          testsFamily: draft.testsFamily ?? null,
+          testsFunction: draft.testsFunction ?? null,
+        })}
       />
 
       <Controller
@@ -183,11 +283,12 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null }> = ({ rule })
 interface MeasurementRuleDrawerProps {
   open: boolean,
   rule: MeasurementRule | null,
+  prefill?: MeasurementRulePrefill,
   onClose: () => void,
 }
 
-export const MeasurementRuleDrawer: FunctionComponent<MeasurementRuleDrawerProps> = ({ open, rule, onClose }) => (
-  <FormDrawer open={open} onClose={onClose} size="lg" title={rule === null ? t`Create a measurement rule` : t`Edit the measurement rule`}>
-    {open && <RuleForm key={rule?.id ?? 'new'} rule={rule} />}
+export const MeasurementRuleDrawer: FunctionComponent<MeasurementRuleDrawerProps> = ({ open, rule, prefill, onClose }) => (
+  <FormDrawer open={open} onClose={onClose} size="lg" title={rule === null ? t`Create a mapping rule` : t`Edit the mapping rule`}>
+    {open && <RuleForm key={rule?.id ?? 'new'} rule={rule} prefill={prefill} />}
   </FormDrawer>
 );

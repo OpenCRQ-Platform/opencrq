@@ -36,7 +36,7 @@ describe('Definition mapping', () => {
   const scoped = () => services.withOrigin(adminOrigin).controlPoints;
 
   const capabilityIdOf = async (externalId: string): Promise<string> =>
-    (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0]!.id;
+    (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id;
 
   const asset = async (): Promise<string> => {
     const id = uuidv7();
@@ -79,7 +79,7 @@ describe('Definition mapping', () => {
 
   const definitionOf = async (namespace: string, identifier: string): Promise<string> =>
     (await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
-      .where(and(eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.namespace, namespace), eq(findingDefinitions.identifier, identifier))))[0]!.id;
+      .where(and(eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.namespace, namespace), eq(findingDefinitions.identifier, identifier))))[0].id;
 
   const controlsOf = async (definitionId: string) => (await db
     .selectDistinct({ externalId: controlCapabilities.externalId })
@@ -115,9 +115,9 @@ describe('Definition mapping', () => {
       externalId: 'DIT-PQC', layerOf: 'DIT', effect: 'measures', reach: 0.8, removed: false,
       origins: expect.arrayContaining([expect.objectContaining({ ruleName: 'tls-pqc: no TLS 1.3' }), expect.objectContaining({ ruleName: 'tls-pqc: measures the post-quantum key exchange' })]),
     })]);
-    expect(mapping.controls[0]!.origins).toHaveLength(2);
+    expect(mapping.controls[0].origins).toHaveLength(2);
     expect(mapping.techniques.map((technique) => technique.techniqueExternalId).sort()).toEqual(['T1040', 'T1557']);
-    expect(mapping.techniques[0]!.tactics.length).toBeGreaterThan(0);
+    expect(mapping.techniques[0].tactics.length).toBeGreaterThan(0);
     expect(mapping.changes.map((change) => change.cause)).toEqual(['definition_filed', 'definition_filed', 'definition_filed', 'definition_filed']);
   });
 
@@ -210,7 +210,7 @@ describe('Definition mapping', () => {
     await db.insert(measurementRuleTechniques).values([{ tenantId, ruleId: id, techniqueExternalId: 'T1557', function: 'renders_unusable' }]);
 
     await db.execute(sql.raw(conditionBackfill()));
-    expect((await db.select({ enabled: measurementRules.enabled }).from(measurementRules).where(eq(measurementRules.id, id)))[0]!.enabled).toBe(false);
+    expect((await db.select({ enabled: measurementRules.enabled }).from(measurementRules).where(eq(measurementRules.id, id)))[0].enabled).toBe(false);
     await scoped().setMeasurementRuleEnabled(id, true);
 
     const [rule] = await db.select().from(measurementRules).where(eq(measurementRules.id, id));

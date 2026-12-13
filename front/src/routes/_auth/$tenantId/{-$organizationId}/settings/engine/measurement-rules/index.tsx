@@ -5,6 +5,6 @@ import { measurementRulesListSearchSchema } from '../../../../../../../features/
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/engine/measurement-rules/')({
   validateSearch: measurementRulesListSearchSchema,
-  loader: () => ({ crumb: t`Measurement Rules` }),
+  loader: () => ({ crumb: t`Mapping rules` }),
   component: MeasurementRulesDataTable,
 });

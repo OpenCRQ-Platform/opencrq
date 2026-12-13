@@ -3,7 +3,7 @@ import type { InferRepository } from '../../registry';
 import type { MappingValueRef, MeasurementRuleRow } from './repository';
 import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { ControlCountedKinds, MisconfigurationTarget } from './misconfiguration-rules';
-import type { MappingChangeCause, MeasurementRuleTechnique } from './constants';
+import type { MeasurementRuleTechnique } from './constants';
 import type { MappingRuleCondition } from './mapping-rules';
 import type { FindingMapping } from './definition-mapping';
 import { isUniqueViolationOf } from '../../db/pg-errors';
@@ -171,12 +171,11 @@ export const controlPointsService = defineService('controlPoints', controlPoints
 
   /** Any rule, a default one included. */
   setMeasurementRuleEnabled: async ({ atomic, eventOrigin }, id: string, enabled: boolean): Promise<void> => {
-    const tenantId = requireTenantId(eventOrigin);
+    requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
       if (!(await repo.updateMeasurementRule(id, { enabled }))) {
         throw new MeasurementRuleNotFoundError(id);
       }
-      await repo.applyMappingRules({ tenantId, ruleId: id, cause: enabled ? 'rule_enabled' : 'rule_disabled' });
     });
   },
 
@@ -225,11 +224,11 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     const id = uuidv7();
     return atomic(async ({ repo }) => {
       await checkMappingRuleInput(repo, input);
+      await repo.setMappingCause('rule_created');
       const techniques = input.techniques ?? [];
       await checkRuleTechniques(repo, input.capabilityId, techniques);
       await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ...ruleColumnsOf(input) }));
       await repo.setRuleTechniques(tenantId, id, techniques);
-      await repo.applyMappingRules({ tenantId, ruleId: id, cause: 'rule_created' });
       return { id };
     });
   },
@@ -257,21 +256,14 @@ export const controlPointsService = defineService('controlPoints', controlPoints
           await repo.setRuleTechniques(tenantId, id, techniques);
         }
       }
-      const cause: MappingChangeCause = rule.enabled === input.enabled ? 'rule_edited' : (input.enabled ? 'rule_enabled' : 'rule_disabled');
-      await repo.applyMappingRules({ tenantId, ruleId: id, cause });
     });
   },
 
-  /** The default rules are never removed. Each value a deleted rule asserted falls, logged, before it goes. */
+  /** The default rules are never removed. */
   deleteMeasurementRules: async ({ atomic, eventOrigin }, ids: ReadonlyArray<string>): Promise<void> => {
-    const tenantId = requireTenantId(eventOrigin);
+    requireTenantId(eventOrigin);
     await atomic(async ({ repo }) => {
-      const deletable = await repo.findDeletableRules(ids);
-      for (const ruleId of deletable) {
-        await repo.updateMeasurementRule(ruleId, { enabled: false });
-        await repo.applyMappingRules({ tenantId, ruleId, cause: 'rule_deleted' });
-      }
-      await repo.deleteMeasurementRules(deletable);
+      await repo.deleteMeasurementRules(ids);
     });
   },
 
