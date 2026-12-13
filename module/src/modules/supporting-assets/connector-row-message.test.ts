@@ -122,4 +122,24 @@ describe('connectorRowMessage', () => {
     accepted(message);
     expect(connectorRowMessage(technique(true), powerShell)).not.toHaveProperty('provenance');
   });
+
+  it('cuts to the message bounds what a row holds past them, so no connector row is refused for its lengths', () => {
+    const long = (length: number) => 'x'.repeat(length);
+    const message = connectorRowMessage({
+      ...technique(true),
+      scope: long(3000),
+      securityPlatformType: long(100),
+      sourceScenarioName: long(3000),
+      externalReference: long(3000),
+      reportedSeverity: long(100),
+      reportedCweIds: ['CWE-79', 'not a CWE', 'CWE-1234567890123456'],
+      installedVersion: long(300),
+      fixedVersion: long(300),
+      software: Array.from({ length: 300 }, () => ({ vendor: long(600), name: long(600), version: long(600) })),
+    }, { cveCode: null, technique: { externalId: 'T1059.001', name: long(600) } });
+
+    accepted(message);
+    expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] } });
+    accepted(connectorRowMessage({ ...base, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: long(600) }, none));
+  });
 });

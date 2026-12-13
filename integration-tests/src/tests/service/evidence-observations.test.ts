@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, findingSourceRegistrations, integrationSettings, mitreTechniques, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, mitreTechniques, TECHNIQUE_T1003 } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -281,14 +281,25 @@ describe('evidence observations', () => {
       .toEqual([{ port: 8443, url: 'https://portal.example/login' }]);
   });
 
-  it('refuses as an invalid message a connector row whose message does not fit the schema, writing nothing', async () => {
+  it('files a connector row whose values run past the message bounds as it stands', async () => {
     const [answer] = await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
       id: uuidv7(), supportingAssetId: assetId, cveId: cveRowId, mitreTechniqueId: null, expectationType: null, isExposed: true,
-      connectorId: defender.id, sourceFindingId: `${DEVICE}:${CVE_ID}`, evaluatedAt: new Date(), reportedCweIds: ['not a CWE'],
+      connectorId: defender.id, sourceFindingId: `${DEVICE}:${CVE_ID}`, evaluatedAt: new Date(), reportedSeverity: 'S'.repeat(80),
     }]);
 
-    expect(answer.answer).toEqual({ outcome: 'refused', reason: 'invalid_message' });
-    expect(await observationsOf()).toEqual([]);
+    expect(answer.answer).toEqual({ outcome: 'accepted' });
+    expect(await db.select({ severity: assetEvidenceSources.reportedSeverity }).from(assetEvidenceSources)).toEqual([{ severity: 'S'.repeat(80) }]);
+  });
+
+  it('files a connector\'s misconfiguration under the namespace its finding gives, whatever the connector', async () => {
+    await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
+      id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null, isExposed: true,
+      misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'SMB signing not required',
+      connectorId: defender.id, sourceFindingId: `${DEVICE}:weakness`, scope: DEVICE, evaluatedAt: new Date(),
+    }]);
+
+    expect(await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier }).from(findingDefinitions).where(eq(findingDefinitions.tenantId, tenantId)))
+      .toEqual([{ namespace: 'openaev', identifier: 'smb signing not required' }]);
   });
 
   describe('a finding added by hand', () => {

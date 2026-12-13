@@ -20,12 +20,20 @@ export const OBSERVATION_SEVERITY_LEVELS = ['critical', 'high', 'medium', 'low',
 
 const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
-const TEXT_MAX_LENGTH = 2048;
+export const OBSERVATION_TEXT_MAX_LENGTH = 2048;
+export const OBSERVATION_SHORT_TEXT_MAX_LENGTH = 64;
+export const OBSERVATION_VERSION_MAX_LENGTH = 256;
+export const OBSERVATION_SOFTWARE_MAX = 256;
+export const OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH = 512;
+export const OBSERVATION_CWE_ID = /^CWE-\d{1,12}$/;
+export const OBSERVATION_TECHNIQUE_ID = /^T\d{4}(\.\d{3})?$/;
+
 const LIST_MAX_LENGTH = 64;
 
-const text = (max = TEXT_MAX_LENGTH) => z.string().max(max).nullable().optional();
-const techniqueId = z.string().regex(/^T\d{4}(\.\d{3})?$/);
-const cweId = z.string().regex(/^CWE-\d+$/).max(16);
+const text = (max = OBSERVATION_TEXT_MAX_LENGTH) => z.string().max(max).nullable().optional();
+const techniqueId = z.string().regex(OBSERVATION_TECHNIQUE_ID);
+const cweId = z.string().regex(OBSERVATION_CWE_ID);
+const softwareText = z.string().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
 
 const assetHints = z.strictObject({ hostname: text(), fqdn: text(), cloudId: text() });
 
@@ -35,11 +43,11 @@ const assetHints = z.strictObject({ hostname: text(), fqdn: text(), cloudId: tex
  */
 export const observationMessageSchema = z.strictObject({
   version: z.string().max(16),
-  id: z.string().min(1).max(TEXT_MAX_LENGTH),
+  id: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH),
   observedAt: z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]).nullable().optional(),
   status: z.enum(OBSERVATION_STATUS_VALUES).default('open'),
   asset: z.union([
-    z.strictObject({ sourceAssetId: z.string().min(1).max(TEXT_MAX_LENGTH), hints: assetHints.optional() }),
+    z.strictObject({ sourceAssetId: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH), hints: assetHints.optional() }),
     z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
   ]),
   kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
@@ -54,7 +62,7 @@ export const observationMessageSchema = z.strictObject({
   tests: z.strictObject({
     techniques: z.array(techniqueId).max(LIST_MAX_LENGTH).optional(),
     function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
-    defenceFamily: text(64),
+    defenceFamily: text(OBSERVATION_SHORT_TEXT_MAX_LENGTH),
   }).optional(),
   effects: z.strictObject({
     controls: z.array(z.strictObject({
@@ -64,7 +72,7 @@ export const observationMessageSchema = z.strictObject({
     })).max(LIST_MAX_LENGTH).optional(),
     techniques: z.array(z.strictObject({ id: techniqueId })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
-  scope: z.string().max(TEXT_MAX_LENGTH).optional(),
+  scope: z.string().max(OBSERVATION_TEXT_MAX_LENGTH).optional(),
   location: z.strictObject({
     port: z.number().nullable().optional(),
     protocol: z.string().nullable().optional(),
@@ -81,13 +89,13 @@ export const observationMessageSchema = z.strictObject({
   }).optional(),
   severity: z.strictObject({
     level: z.enum(OBSERVATION_SEVERITY_LEVELS).nullable().optional(),
-    reported: text(64),
+    reported: text(OBSERVATION_SHORT_TEXT_MAX_LENGTH),
     cvss: z.number().min(0).max(10).nullable().optional(),
   }).optional(),
-  software: z.array(z.strictObject({ vendor: z.string().nullable().default(null), name: z.string(), version: z.string() })).optional(),
+  software: z.array(z.strictObject({ vendor: softwareText.nullable().default(null), name: softwareText, version: softwareText })).max(OBSERVATION_SOFTWARE_MAX).optional(),
   versions: z.strictObject({
-    installed: text(256),
-    fixed: text(256),
+    installed: text(OBSERVATION_VERSION_MAX_LENGTH),
+    fixed: text(OBSERVATION_VERSION_MAX_LENGTH),
     fixAvailable: z.boolean().nullable().optional(),
     read: z.boolean().optional(),
   }).optional(),
