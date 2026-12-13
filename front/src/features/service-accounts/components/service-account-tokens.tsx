@@ -199,7 +199,8 @@ const TokenRow: FunctionComponent<{
   onRotate: (tokenId: string) => void,
   onRevoke: (tokenId: string) => void,
   isRotating: boolean,
-}> = ({ token, onRotate, onRevoke, isRotating }) => {
+  readOnly: boolean,
+}> = ({ token, onRotate, onRevoke, isRotating, readOnly }) => {
   const status = getTokenStatus(token.revokedAt, token.expiresAt);
   const isActive = status === 'active';
 
@@ -220,30 +221,33 @@ const TokenRow: FunctionComponent<{
       </Text>
       <Text as={TableCell} variant="content-compact">{formatTokenDate(token.createdAt)}</Text>
       <TableCell onClick={(e) => e.stopPropagation()}>
-        <IconActions disabled={!isActive} icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
-          {isActive && (
-            <IconActionsItem
-              onClick={() => onRotate(token.id)}
-              disabled={isRotating}
-            >
-              <Trans>Rotate</Trans>
-            </IconActionsItem>
-          )}
-          {isActive && (
-            <IconActionsItem
-              className="text-feedback-error-primary"
-              onClick={() => onRevoke(token.id)}
-            >
-              <Trans>Revoke</Trans>
-            </IconActionsItem>
-          )}
-        </IconActions>
+        {!readOnly && (
+          <IconActions disabled={!isActive} icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
+            {isActive && (
+              <IconActionsItem
+                onClick={() => onRotate(token.id)}
+                disabled={isRotating}
+              >
+                <Trans>Rotate</Trans>
+              </IconActionsItem>
+            )}
+            {isActive && (
+              <IconActionsItem
+                className="text-feedback-error-primary"
+                onClick={() => onRevoke(token.id)}
+              >
+                <Trans>Revoke</Trans>
+              </IconActionsItem>
+            )}
+          </IconActions>
+        )}
       </TableCell>
     </TableRow>
   );
 };
 
-export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string }> = ({ serviceAccountId }) => {
+/** `readOnly` for the account of an external connector, whose token only its registration issues. */
+export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string, readOnly: boolean }> = ({ serviceAccountId, readOnly }) => {
   const trpc = useTRPC();
   const [revealToken, setRevealToken] = useState<string | null>(null);
   const [generateDrawerOpen, setGenerateDrawerOpen] = useState(false);
@@ -317,7 +321,7 @@ export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string 
 
       <SectionCard
         title={t`API Tokens`}
-        headerAction={
+        headerAction={readOnly ? undefined : (
           <FormDrawer
             title={t`Generate API token`}
             open={generateDrawerOpen}
@@ -334,7 +338,7 @@ export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string 
               isPending={generateToken.isPending}
             />
           </FormDrawer>
-        }
+        )}
       >
         {isLoading && (
           <Text variant="content-compact" className="text-default-secondary">{t`Loading tokens…`}</Text>
@@ -364,6 +368,7 @@ export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string 
                   onRotate={(id) => rotateToken.mutate({ tokenId: id })}
                   onRevoke={(id) => requestRevoke(id)}
                   isRotating={rotateToken.isPending}
+                  readOnly={readOnly}
                 />
               ))}
             </TableBody>

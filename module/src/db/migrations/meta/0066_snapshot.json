@@ -1,6 +1,6 @@
 {
-  "id": "d7f9f42a-4d00-4760-8b24-3fa62fb53ec4",
-  "prevId": "27548acc-b556-4eed-b265-fb3a1308bcd0",
+  "id": "079fa511-2dcd-476a-8041-c1e30b6e692c",
+  "prevId": "5fa1e531-e94c-473d-8336-dd4b8061872a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8530,6 +8530,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "service_account_id": {
+          "name": "service_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8545,7 +8551,30 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "finding_source_registrations_source_uq": {
+          "name": "finding_source_registrations_source_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"finding_source_registrations\".\"connector_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "finding_source_registrations_tenant_id_tenants_id_fk": {
           "name": "finding_source_registrations_tenant_id_tenants_id_fk",
@@ -8574,6 +8603,21 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "finding_source_registrations_service_account_tenant_fk": {
+          "name": "finding_source_registrations_service_account_tenant_fk",
+          "tableFrom": "finding_source_registrations",
+          "tableTo": "service_accounts",
+          "columnsFrom": [
+            "service_account_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8593,13 +8637,21 @@
             "tenant_id",
             "push_identity"
           ]
+        },
+        "finding_source_registrations_service_account_uq": {
+          "name": "finding_source_registrations_service_account_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "service_account_id"
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
         "finding_source_registrations_sender_ck": {
           "name": "finding_source_registrations_sender_ck",
-          "value": "(\"finding_source_registrations\".\"connector_id\" IS NULL) <> (\"finding_source_registrations\".\"push_identity\" IS NULL)"
+          "value": "(\"finding_source_registrations\".\"connector_id\" IS NULL) <> (\"finding_source_registrations\".\"push_identity\" IS NULL AND \"finding_source_registrations\".\"service_account_id\" IS NULL)"
         },
         "finding_source_registrations_push_identity_ck": {
           "name": "finding_source_registrations_push_identity_ck",
@@ -15871,7 +15923,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "service_accounts_id_tenant_id_uq": {
+          "name": "service_accounts_id_tenant_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "tenant_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -15940,6 +16001,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'all'"
         }
       },
       "indexes": {},
@@ -15982,7 +16050,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "service_account_tokens_scope_ck": {
+          "name": "service_account_tokens_scope_ck",
+          "value": "\"service_account_tokens\".\"scope\" IN ('all', 'observations')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.platform_metadata": {

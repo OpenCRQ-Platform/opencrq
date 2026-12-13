@@ -48,6 +48,7 @@ import { cveRouter } from './cve';
 import { cweRouter } from './cwe';
 import { fileStorageRouter } from './file-storage';
 import { serviceAccountsRouter } from './service-accounts';
+import { findingSourcesRouter } from './finding-sources';
 import { integrationsRouter } from './integrations/integrations-router';
 import { readerScopeAuthorization, xtmRouter } from './xtm/xtm-router';
 import { connectorsRouter } from './connectors/connectors-router';
@@ -142,7 +143,7 @@ export const createPlatformSecurityProcedure = (services: ReturnType<typeof inst
 export type PlatformSecurityProcedure = ReturnType<typeof createPlatformSecurityProcedure>;
 
 /**
- * `groups`, `roles`, `members`, `serviceAccounts`, `crqIndicatorSettings`, `threatRelevanceSettings`,
+ * `groups`, `roles`, `members`, `serviceAccounts`, `findingSources`, `crqIndicatorSettings`, `threatRelevanceSettings`,
  * the mutations of `cwe` and the dependency rule procedures of `assetDependencies`, whose manual
  * link procedures stay on the tenant procedure. Their policies never tell the caller it was
  * refused: an uncapable update or delete affects no row, an insert fails as an opaque server error, and
@@ -236,6 +237,7 @@ export const appRouter = (
     cwe: cweRouter(authProcedure, tenantSecurityProcedure),
     fileStorage: fileStorageRouter(authProcedure),
     serviceAccounts: serviceAccountsRouter(tenantSecurityProcedure),
+    findingSources: findingSourcesRouter(tenantSecurityProcedure),
     integrations: integrationsRouter(authProcedure),
     connectors: connectorsRouter(authProcedure, telemetry),
     opencti: openctiRouter(authProcedure, db),

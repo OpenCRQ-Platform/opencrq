@@ -6325,6 +6325,9 @@ msgstr "Expressed as a share of the revenue under SLA or breach-liability clause
 msgid "Extended detection and response across several sources"
 msgstr "Extended detection and response across several sources"
 
+msgid "External connector"
+msgstr "External connector"
+
 msgid "External ID"
 msgstr "External ID"
 

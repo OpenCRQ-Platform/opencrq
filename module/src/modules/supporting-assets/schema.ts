@@ -10,6 +10,7 @@ import { mitreTechniques } from '../mitre-attack/schema';
 import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
 import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
+import { serviceAccounts } from '../service-accounts/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
@@ -875,9 +876,10 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
 defineSecurityPolicies(assetEvidenceSourceEffects, tenantIsolationPolicy);
 
 /**
- * Who may send observations, and whether it sends its closings itself: a
- * connector of this instance, written with it by `integration_settings_register_finding_source`, or
- * a push identity, written at its first push.
+ * Who may send observations, and whether it sends its closings itself: a connector of this
+ * instance, written with it by `integration_settings_register_finding_source`, a push identity,
+ * written at its first push, or an outside source a person registers, whose service account alone
+ * authenticates it.
  */
 export const findingSourceRegistrations = pgTable('finding_source_registrations', {
   id: uuid('id').primaryKey(),
@@ -887,17 +889,27 @@ export const findingSourceRegistrations = pgTable('finding_source_registrations'
   source: text('source').notNull().$type<ObservationSource>(),
   /** The source sends its closings, and never a statement. */
   closesItself: boolean('closes_itself').notNull(),
+  /** The account an outside source calls with, or the one XTM One first pushed with. */
+  serviceAccountId: uuid('service_account_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique('finding_source_registrations_connector_uq').on(table.tenantId, table.connectorId),
   unique('finding_source_registrations_push_identity_uq').on(table.tenantId, table.pushIdentity),
-  check('finding_source_registrations_sender_ck', sql`(${table.connectorId} IS NULL) <> (${table.pushIdentity} IS NULL)`),
+  unique('finding_source_registrations_service_account_uq').on(table.tenantId, table.serviceAccountId),
+  // Two connections of one type are one source, but a source no connector sends is registered once.
+  uniqueIndex('finding_source_registrations_source_uq').on(table.tenantId, table.source).where(sql`${table.connectorId} IS NULL`),
+  check('finding_source_registrations_sender_ck', sql`(${table.connectorId} IS NULL) <> (${table.pushIdentity} IS NULL AND ${table.serviceAccountId} IS NULL)`),
   check('finding_source_registrations_push_identity_ck', sql`${table.pushIdentity} IN (${literals(FINDING_SOURCE_PUSH_IDENTITY_VALUES)})`),
   foreignKey({
     name: 'finding_source_registrations_connector_tenant_fk',
     columns: [table.connectorId, table.tenantId],
     foreignColumns: [integrationSettings.id, integrationSettings.tenantId],
+  }).onDelete('cascade'),
+  foreignKey({
+    name: 'finding_source_registrations_service_account_tenant_fk',
+    columns: [table.serviceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
   }).onDelete('cascade'),
 ]);
 

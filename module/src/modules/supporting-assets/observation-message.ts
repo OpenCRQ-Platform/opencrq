@@ -38,6 +38,13 @@ const softwareText = z.string().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
 
 const assetHints = z.strictObject({ hostname: text(), fqdn: text(), cloudId: text() });
 
+const observedAsset = z.union([
+  z.strictObject({ sourceAssetId: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH), hints: assetHints.optional() }),
+  z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
+]);
+
+const scope = z.string().max(OBSERVATION_TEXT_MAX_LENGTH);
+
 /**
  * A field the schema does not know is refused at every level, so a field that exists for one source
  * cannot slip in.
@@ -47,10 +54,7 @@ export const observationMessageSchema = z.strictObject({
   id: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH),
   observedAt: z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]).nullable().optional(),
   status: z.enum(OBSERVATION_STATUS_VALUES).default('open'),
-  asset: z.union([
-    z.strictObject({ sourceAssetId: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH), hints: assetHints.optional() }),
-    z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
-  ]),
+  asset: observedAsset,
   kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
   subSource: z.string().max(64).regex(/^[a-z0-9._-]+$/).nullable().optional(),
   subject: z.strictObject({
@@ -73,7 +77,7 @@ export const observationMessageSchema = z.strictObject({
     })).max(LIST_MAX_LENGTH).optional(),
     techniques: z.array(z.strictObject({ id: techniqueId })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
-  scope: z.string().max(OBSERVATION_TEXT_MAX_LENGTH).optional(),
+  scope: scope.optional(),
   location: z.strictObject({
     port: z.number().nullable().optional(),
     protocol: z.string().nullable().optional(),
@@ -115,6 +119,21 @@ export type ValidObservationMessage = z.output<typeof observationMessageSchema>;
 
 export type ObservationLocation = NonNullable<ValidObservationMessage['location']>;
 
+/**
+ * The closing a source that does not send its own sends instead: this is everything it sees in this
+ * scope of this asset, so what it holds open there and has not sent since `asOf` is closed.
+ */
+export const observationClosingSchema = z.strictObject({
+  asset: observedAsset,
+  scope: scope.default(''),
+  asOf: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+});
+
+export type ValidObservationClosing = z.output<typeof observationClosingSchema>;
+
+/** Whether a sent item is meant as a closing, which `asOf` alone marks. */
+export const isObservationClosing = (input: unknown): boolean => typeof input === 'object' && input !== null && Object.hasOwn(input, 'asOf');
+
 export const OBSERVATION_STATUSES_BY_KIND: Readonly<Record<FindingDefinitionKind, ReadonlyArray<ObservationStatus>>> = {
   vulnerability: ['open', 'fixed', 'withdrawn', 'not_reported'],
   misconfiguration: ['open', 'fixed', 'withdrawn', 'not_reported'],
@@ -133,7 +152,9 @@ export type ObservationRefusal =
   | 'subject_not_cve'
   | 'location_invalid'
   | 'moved_asset'
-  | 'moved_subject';
+  | 'moved_subject'
+  | 'closing_not_allowed'
+  | 'kind_not_accepted';
 
 export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_closed';
 

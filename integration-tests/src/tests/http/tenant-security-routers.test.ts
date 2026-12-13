@@ -10,7 +10,7 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 import { getTestServer } from '../../setup/test-server';
 import { signInAs } from '../../helpers/sign-in';
 
-const SECURITY_ROUTERS = ['groups', 'roles', 'members', 'serviceAccounts', 'crqIndicatorSettings', 'threatRelevanceSettings'] as const;
+const SECURITY_ROUTERS = ['groups', 'roles', 'members', 'serviceAccounts', 'findingSources', 'crqIndicatorSettings', 'threatRelevanceSettings'] as const;
 
 const services = createTestServices(db);
 

@@ -17,8 +17,8 @@ import {
   FINDING_DEFINITION_KIND_VALUES,
   FINDING_LIST_STATES,
   FINDING_SORT_KEYS,
+  FINDING_SOURCE_TYPE_PATTERN,
   FINDINGS_SEARCH_MAX_LENGTH,
-  INTEGRATION_SOURCES,
   MAPPING_CONFIDENCE_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
@@ -506,8 +506,11 @@ const ListStateCountsSchema = z.object({
 /** Narrows to the findings in any of these list states, on top of `state`; null lets every one through. */
 const ListStatesFilterSchema = z.array(z.enum(FINDING_LIST_STATES)).max(FINDING_LIST_STATES.length).nullable().default(null);
 
-/** 'user' names a finding with no reporting connector, not a connector: a real sentinel, not a hole in the vocabulary. */
-const FindingSourceFilterSchema = z.enum([...INTEGRATION_SOURCES, 'user']).nullable().default(null);
+/**
+ * An integration source, an outside source's type, or 'user', which names a finding with no
+ * reporting connector: a real sentinel, not a hole in the vocabulary.
+ */
+const FindingSourceFilterSchema = z.string().regex(FINDING_SOURCE_TYPE_PATTERN).nullable().default(null);
 
 const VulnerabilityFilterSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cve'), cveId: z.string().regex(CVE_ID_PATTERN) }),
@@ -996,7 +999,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     }),
 
   /** Every source that reports a finding in the estate the page reads, with its own count — never a hardcoded connector list. */
-  // bounded-by: INTEGRATION_SOURCES, one row per connector plus one for findings no connector wrote
+  // bounded-by: INTEGRATION_SOURCES and the tenant's outside sources, one row each plus one for findings no connector wrote
   getFindingCountsBySource: procedure
     .input(estateInput.extend({ applicableOnly: z.boolean().default(false) }))
     .output(z.array(z.object({ source: z.string(), findingCount: z.number().int() })))
