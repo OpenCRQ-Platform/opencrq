@@ -6,7 +6,6 @@ import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { AttackObservation, CveEvidenceRow, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
-import { OpenaevNotFoundError } from './openaev-api-client';
 import {
   buildAttackEvidenceRows,
   buildScanMeasurements,
@@ -198,10 +197,15 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
           }
         }
       } catch (err) {
-        // A simulation deleted since the document was written names no contract.
-        if (!(err instanceof OpenaevNotFoundError)) {
+        if (signal.aborted) {
           throw err;
         }
+        // The contract only enriches the evidence: a failed read leaves it empty until a later run.
+        logTrace('OpenAEV simulation injects unreadable, its evidence is written without injector contracts', {
+          openaevTenantId,
+          simulationId,
+          errorName: err instanceof Error ? err.name : typeof err,
+        });
       }
       if (!signal.aborted) {
         contractsBySimulation.set(simulationId, contracts);

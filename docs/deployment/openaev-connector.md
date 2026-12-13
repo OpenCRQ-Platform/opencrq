@@ -63,8 +63,10 @@ Everything the connector reads about verdicts and CVEs comes from OpenAEV's bulk
   the findings search.
 - The token also needs read access to the inventory routes: `/api/me/tenants`, `/assets/search`,
   `/endpoints/find`, `/ai_targets/search`, `/tags`, `/users/find`, `/assets/{id}`, and
-  `/dashboards/adhoc/series` for the posture, and `/exercises/{id}/injects/search` for the injector
-  contract behind each verdict. It calls no scenario or expectation route.
+  `/dashboards/adhoc/series` for the posture. It calls no scenario or expectation route.
+- **`/exercises/{id}/injects/search`** gives the injector contract behind each verdict. Without
+  access to it, or when it fails, the connector still syncs every verdict and leaves the contract
+  empty, then tries again at the next run.
 
 A sync against an OpenAEV whose account lacks the snapshot capability **fails and says so**,
 without retrying:
