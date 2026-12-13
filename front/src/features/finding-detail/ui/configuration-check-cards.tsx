@@ -9,7 +9,7 @@ import { TooltipHintProvider } from '../../../components/shared';
 import { formatDate, formatDateTime } from '../../../utils';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { checkRunReadings } from '../misconfiguration-reading-utils';
-import { configurationCheckName, configurationCheckTypeLabel } from '../misconfiguration-vocabulary';
+import { checkFindingType, configurationCheckLabel, configurationCheckName } from '../misconfiguration-vocabulary';
 import { DossierCard } from './dossier-card';
 import { DossierField } from './dossier-field';
 import { HistoryAvatar } from './history-avatar';
@@ -38,14 +38,14 @@ interface ConfigurationCheckCardProps {
 export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardProps> = ({ check, kind, detail, linkToUnique, children, footer }) => {
   const name = detail ?? configurationCheckName(kind);
   return (
-    <DossierCard label={configurationCheckTypeLabel()} className="h-full">
+    <DossierCard label={configurationCheckLabel()} className="h-full">
       <DossierCardGrid>
-        <DossierField label={configurationCheckTypeLabel()} className="col-span-2">
+        <DossierField label={configurationCheckLabel()} className="col-span-2">
           {linkToUnique
             ? (
               <Link
-                to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
-                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', check, kind })}
+                to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
+                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', findingType: checkFindingType(check, kind), check, kind })}
                 search={{ detail: detail ?? undefined }}
                 className={dossierLinkClassName}
               >

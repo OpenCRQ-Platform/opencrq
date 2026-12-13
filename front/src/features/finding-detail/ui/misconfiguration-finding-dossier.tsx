@@ -15,7 +15,8 @@ import { stateDurationLabel } from '../../finding-score';
 import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
-import { configurationCheckTypeLabel, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel } from '../misconfiguration-vocabulary';
+import { findingTypeOverline } from '../finding-type-vocabulary';
+import { checkFindingType, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel } from '../misconfiguration-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 import { ObservationsTile } from './observations-tile';
@@ -66,7 +67,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
     <div className="flex flex-col gap-6">
       <EntityHero
         kindIcon="sliders-horizontal"
-        overline={configurationCheckTypeLabel()}
+        overline={findingTypeOverline(checkFindingType(check, kind))}
         title={assetNameDisplay({ name: finding.assetName, derivedName: finding.assetDerivedName }).kind === 'unnamed' ? name : (
           // One message rather than two names around a translated preposition: the pair reads in
           // its own order in a language that does not put the check first.
@@ -110,8 +111,8 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
           ? (
             <HeroStat asChild icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel}>
               <Link
-                to="/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview"
-                params={(prev) => ({ ...prev, tenantId, check, kind })}
+                to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
+                params={(prev) => ({ ...prev, tenantId, findingType: checkFindingType(check, kind), check, kind })}
                 search={{ detail: finding.misconfigurationDetail ?? undefined }}
               />
             </HeroStat>

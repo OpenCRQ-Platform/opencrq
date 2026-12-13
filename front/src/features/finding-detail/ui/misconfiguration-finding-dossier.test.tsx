@@ -95,10 +95,10 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
 const hrefOf = (text: string): string | null | undefined => screen.getByText(text).closest('a')?.getAttribute('href');
 
 describe('MisconfigurationFindingDossier', () => {
-  it('should open on a configuration check named by its untranslated identifier and its port, on its asset', async () => {
+  it('should open on a tls-pqc check, an expectation, named by its untranslated identifier and its port, on its asset', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Configuration check')).toBeTruthy();
+    expect(await screen.findByText('Expectation finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange (port 443) on Legacy Partner Portal');
     expect(screen.queryByText(/finding score/i)).toBeNull();
     expect(screen.queryByText('No effect on the engine')).toBeNull();
@@ -116,13 +116,14 @@ describe('MisconfigurationFindingDossier', () => {
     }, 'unrecognised_line');
 
     expect(await screen.findByText('No effect on the engine')).toBeTruthy();
+    expect(screen.getByText('Misconfiguration finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Unrecognised line on Legacy Partner Portal');
   });
 
   it('should read the state, the asset and the sources, with neither a fix gain nor what it counts against', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Applicable')).toBeTruthy();
+    expect(await screen.findByText('Failed')).toBeTruthy();
     expect(hrefOf('Web application asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
     expect(screen.getByText('1 observation')).toBeTruthy();
     expect(screen.queryByText(/fix gain/i)).toBeNull();
@@ -134,7 +135,7 @@ describe('MisconfigurationFindingDossier', () => {
 
     expect(await screen.findByText('other impacted assets')).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
-    expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
   });
 
   it('should offer the state actions and no rerun in OpenAEV', async () => {

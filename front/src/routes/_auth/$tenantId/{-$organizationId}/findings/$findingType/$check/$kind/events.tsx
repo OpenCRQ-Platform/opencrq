@@ -17,7 +17,7 @@ const UniqueMisconfigurationFindingEventsTab = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/events')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/events')({
   loader: () => ({ crumb: t`Events` }),
   component: UniqueMisconfigurationFindingEventsTab,
 });

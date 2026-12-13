@@ -17,6 +17,7 @@ import { NoNvdRecordInfo, PendingVectorInfo, ScoreGaugeMark, severityBandLabel }
 import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
+import { findingTypeOverline } from '../finding-type-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { ObservationsTile } from './observations-tile';
 
@@ -81,7 +82,7 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
   return (
     <EntityHero
       kindIcon="bug"
-      overline={t`CVE finding`}
+      overline={findingTypeOverline('vulnerability')}
       title={assetNameDisplay(assetName).kind === 'unnamed' ? (
         <span className="font-content-code">{cveId}</span>
       ) : (

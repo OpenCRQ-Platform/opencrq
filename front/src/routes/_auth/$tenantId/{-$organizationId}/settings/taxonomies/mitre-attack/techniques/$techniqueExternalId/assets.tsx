@@ -15,7 +15,7 @@ import { TechniqueAssetsActivityChart } from '../../../../../../../../../feature
 import { usePersistedPageSize, usePersistedSorting } from '../../../../../../../../../hooks';
 import { useTRPC } from '../../../../../../../../../lib';
 import { assetNameText, formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getExpectationTypeLabel } from '../../../../../../../../../utils';
-import { dismissedStateLabel } from '../../../../../../../../../features/finding-detail';
+import { applicableStateLabel, dismissedStateLabel } from '../../../../../../../../../features/finding-detail';
 import { Route as TechniqueRoute } from './route';
 
 const TABLE_ID = 'technique.assets';
@@ -131,7 +131,7 @@ const TechniqueAssets = () => {
         if (row.original.currentState === 'dismissed') {
           return <Chip label={dismissedStateLabel({ kind: 'technique', origin: row.original.stateOrigin, dismissalType: row.original.dismissalType })} />;
         }
-        return <Chip label={t`Applicable`} />;
+        return <Chip label={applicableStateLabel('technique')} />;
       },
     },
     {
@@ -152,7 +152,7 @@ const TechniqueAssets = () => {
   return (
     <div className="flex flex-col gap-6">
       <SectionCard title={t`Impacted assets activity`}>
-        <Text variant="content-compact" className="text-default-secondary">{t`Applicable assets over the last year`}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{t`Failed assets over the last year`}</Text>
         <TechniqueAssetsActivityChart mitreTechniqueId={technique.id} />
       </SectionCard>
       <SectionCard title={t`Affected assets`}>

@@ -9,7 +9,7 @@ import { describeHistoryRow, HistoryEntryIcon, HistoryTestedOn } from '../../sup
 import { SectionCard } from '../../../components/shared';
 import { DisplayDrawer } from '../../../components/shared/display-drawer';
 import { formatDateTime } from '../../../utils';
-import { dismissedStateLabel } from '../dismissal-vocabulary';
+import { applicableStateLabel, dismissedStateLabel } from '../dismissal-vocabulary';
 
 interface FindingStateHistoryProps {
   /** Chronological, as stored. */
@@ -82,7 +82,7 @@ export const FindingStateHistory: FunctionComponent<FindingStateHistoryProps> = 
               <Text variant="content-compact"><Trans>State</Trans></Text>
               {selectedEntry.state === 'dismissed'
                 ? <Chip label={dismissedStateLabel({ kind, ...selectedEntry })} />
-                : <Chip label={t`Applicable`} />}
+                : <Chip label={applicableStateLabel(kind)} />}
             </div>
             {selectedEntry.reason && (
               <div className="space-y-1">

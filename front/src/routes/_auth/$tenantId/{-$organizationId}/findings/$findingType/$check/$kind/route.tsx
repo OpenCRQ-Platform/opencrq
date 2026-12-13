@@ -1,16 +1,17 @@
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { MISCONFIGURATION_CHECK_VALUES, MISCONFIGURATION_DETAIL_MAX_LENGTH, MISCONFIGURATION_KIND_VALUES } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound, Outlet, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { EntityUnavailable } from '../../../../../../../../components/layout';
 import { RouteTabs } from '../../../../../../../../components/shared';
-import { configurationCheckName } from '../../../../../../../../features/finding-detail/misconfiguration-vocabulary';
+import { checkFindingType, configurationCheckName } from '../../../../../../../../features/finding-detail/misconfiguration-vocabulary';
 import { UniqueMisconfigurationFindingHeader } from '../../../../../../../../features/unique-misconfiguration-finding';
+import { canonicalCheckTypeHref } from '../../../../../../../../features/unique-misconfiguration-finding/unique-check-address';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../../../../lib';
 
-const UNIQUE_MISCONFIGURATION_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind';
+const UNIQUE_MISCONFIGURATION_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind';
 
 const isCheck = (value: string): value is MisconfigurationCheck => (MISCONFIGURATION_CHECK_VALUES as ReadonlyArray<string>).includes(value);
 
@@ -42,6 +43,7 @@ const UniqueMisconfigurationFindingLayout = () => {
   return (
     <div className="flex flex-col gap-6">
       <UniqueMisconfigurationFindingHeader
+        type={checkFindingType(finding.check, finding.kind)}
         kind={finding.kind}
         detail={finding.detail}
         affectedAssetCount={finding.affectedAssetCount}
@@ -64,11 +66,17 @@ const UniqueMisconfigurationFindingNotFound = () => (
   />
 );
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind')({
   validateSearch: uniqueMisconfigurationSearchSchema,
+  beforeLoad: ({ params, location }) => {
+    const href = isCheck(params.check) && isKind(params.kind) ? canonicalCheckTypeHref(location, params.findingType, params.check, params.kind) : null;
+    if (href !== null) {
+      throw redirect({ href, replace: true });
+    }
+  },
   loaderDeps: ({ search }) => ({ detail: search.detail ?? null }),
   loader: async ({ params, deps }) => {
-    if (!isCheck(params.check) || !isKind(params.kind) || (deps.detail !== null && !isDetail(deps.detail))) {
+    if (!isCheck(params.check) || !isKind(params.kind) || params.findingType !== checkFindingType(params.check, params.kind) || (deps.detail !== null && !isDetail(deps.detail))) {
       throw notFound();
     }
     const finding = await readByAddress(trpcClient.findingScore.getUniqueMisconfigurationFinding.query({

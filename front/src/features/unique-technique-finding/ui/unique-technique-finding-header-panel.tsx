@@ -10,6 +10,7 @@ import { formatNumber } from '../../../utils/format-number';
 import { countedControlOf } from '../../finding-detail/expectation-reading-utils';
 import { EstateReadingInfo } from '../../finding-detail/ui/estate-reading-hint';
 import { estateReadingLabel, missingExpectationLabel } from '../../finding-detail/expectation-vocabulary';
+import { uniqueFindingTypeOverline } from '../../finding-detail/finding-type-vocabulary';
 import { currentEstateExpectationOf } from '../unique-technique-reading-utils';
 
 const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType';
@@ -65,7 +66,7 @@ export const UniqueTechniqueFindingHeaderPanel: FunctionComponent<UniqueTechniqu
   return (
     <EntityHero
       kindIcon="radar"
-      overline={t`Unique technique finding`}
+      overline={uniqueFindingTypeOverline('expectation')}
       title={(
         <span>
           <span className="font-content-code">{externalId}</span>
