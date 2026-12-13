@@ -34,7 +34,7 @@ const MISCONFIGURATION_INPUT = z.object({
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
 });
 
-/** Exact ignores case and runs of spaces; a regular expression ignores case. */
+/** Exact ignores case and runs of spaces, a regular expression ignores case. */
 const TEXT_CONDITION_SCHEMA = z.object({
   match: z.enum(MAPPING_RULE_TEXT_MATCHES),
   value: z.string().trim().max(MAPPING_RULE_TEXT_MAX_LENGTH),
