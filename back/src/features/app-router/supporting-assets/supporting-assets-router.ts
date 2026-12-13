@@ -18,14 +18,19 @@ import {
   ENDPOINT_ARCH_VALUES,
   EVIDENCE_ACTIVITY_DAYS,
   EVIDENCE_HISTORY_ORIGINS,
+  EVIDENCE_SOURCE_ORIGIN_VALUES,
   EVIDENCE_STATES,
   EvidenceAlreadyExistsError,
   EXPECTATION_TYPE_VALUES,
+  FINDING_DEFINITION_KIND_VALUES,
   INTEGRATION_SOURCES,
   InvalidAssetClassificationError,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
+  OBSERVATION_RESULT_VALUES,
+  OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
   RiskScopeNotFoundError,
+  staleTest,
   SupportingAssetNotFoundError,
   TagMergeRefusedError,
   TagNameTakenError,
@@ -673,6 +678,63 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     .input(z.object({ evidenceId: z.uuid() }))
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).supportingAssets.getEvidenceDetail(input.evidenceId)),
+
+  // bounded-by: one finding's observations
+  listEvidenceObservations: procedure
+    .input(z.object({ evidenceId: z.uuid() }))
+    .output(z.object({
+      findingKind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+      observations: z.array(z.object({
+        id: z.uuid(),
+        origin: z.enum(EVIDENCE_SOURCE_ORIGIN_VALUES),
+        source: z.enum([...INTEGRATION_SOURCES, 'xtm_one', 'manual', 'unknown']),
+        subSource: z.string().nullable(),
+        scope: z.string().nullable(),
+        status: z.enum(OBSERVATION_STATUS_VALUES),
+        result: z.enum(OBSERVATION_RESULT_VALUES).nullable(),
+        locationUrl: z.string().nullable(),
+        locationPort: z.number().int().nullable(),
+        locationProtocol: z.string().nullable(),
+        locationPath: z.string().nullable(),
+        observedAt: z.date(),
+        /** When the source last tested it, null for a test never run; an expectation's alone. */
+        evaluatedAt: z.date().nullable(),
+        /** Set on an expectation's open observation last tested before the validity of a test result. */
+        staleTest: z.object({
+          since: z.date(),
+          days: z.number().int(),
+          afterDays: z.number().int(),
+          counts: z.boolean(),
+        }).nullable(),
+        sourceFindingId: z.string().nullable(),
+        externalReference: z.string().nullable(),
+        openaevTenantId: z.string().nullable(),
+      })),
+      sourceScenarioId: z.string().nullable(),
+      sourceSimulationId: z.string().nullable(),
+      sourceInjectId: z.string().nullable(),
+    }).nullable())
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const [read, validity] = await Promise.all([
+        svc.supportingAssets.listEvidenceObservations(input.evidenceId),
+        svc.crqIndicatorSettings.getCrqIndicatorSettings(),
+      ]);
+      if (read === null) {
+        return null;
+      }
+      const now = new Date();
+      return {
+        ...read,
+        observations: read.observations.map(({ firstSeenAt, ...observation }) => ({
+          ...observation,
+          // A manual observation is no test, and a retired one no longer counts.
+          staleTest: observation.origin === 'manual' || observation.status !== 'open'
+            ? null
+            : staleTest({ type: read.findingKind, listState: 'applicable', lastEvaluatedAt: observation.evaluatedAt, firstSeenAt }, validity, now),
+        })),
+      };
+    }),
 
   // bounded-by: the input's limit, 200 runs at most
   listEvidenceRuns: procedure
