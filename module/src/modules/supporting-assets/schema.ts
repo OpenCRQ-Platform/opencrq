@@ -752,7 +752,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull().defaultNow(),
   /** The person who added the finding by hand, on its `manual` observation only. */
   createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
-  /** The scanner, EDR or code scanner XTM One read the finding from (`tenable`, `dependabot`); null for a connector. */
+  /** The message's sub-source: the tool behind its source (`tenable` behind XTM One, `tls-pqc` behind OpenAEV), null when it names none. */
   pushedSource: text('pushed_source'),
   /** Whether the source reads installed versions, so its look at the asset counts as patch coverage. */
   readsVersion: boolean('reads_version').notNull().default(false),

@@ -2,6 +2,7 @@ import type { EventOrigin } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { heldCveFeeds } from '../../helpers/held-cve-feeds';
@@ -78,19 +79,10 @@ describe('connectors pipeline reads', () => {
         properties: { family: 'machine', hostname: 'hand-made.local' },
       });
 
-      const firstCve = await services.withOrigin(adminOrigin).cve.getCveByCveId('CVE-2024-0001');
       const secondCve = await services.withOrigin(adminOrigin).cve.getCveByCveId('CVE-2024-0002');
-      await services.withOrigin(adminOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(),
-        evaluatedAt: new Date(),
-        supportingAssetId: connectorAssetId,
-        cveId: firstCve!.id,
-        mitreTechniqueId: null,
-        expectationType: null,
-        isExposed: true,
-        connectorId: graph.connectorId,
-        sourceFindingId: 'dev-1:CVE-2024-0001',
-      }]);
+      await fileObservations(services.withOrigin(graph.connectorOrigin), graph.connectorId, [cveMessage({
+        id: 'dev-1:CVE-2024-0001', assetId: connectorAssetId, observedAt: new Date(), cve: 'CVE-2024-0001',
+      })]);
       await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
         id: uuidv7(), supportingAssetId: connectorAssetId, cve: { rowId: secondCve!.id }, userId: adminUserId,
       });

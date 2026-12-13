@@ -1,10 +1,11 @@
-import { buildExpectationEvidenceRows } from '@app/back/src/features/openaev-sync/legacy/openaev-legacy-mapping';
+import { buildExpectationMessages } from '@app/back/src/features/openaev-sync/legacy/openaev-legacy-mapping';
 import type { EventOrigin } from '@app/module';
-import { assetEvidenceSources, mitreTechniques, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidenceSources } from '@app/module';
 import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -12,6 +13,7 @@ const services = createTestServices(db);
 
 const OPENAEV_ASSET = 'oaev-asset-7';
 const SCENARIO = 'scenario-hndl-3';
+const TECHNIQUE = 'T1003';
 const CHECK_ID = `${OPENAEV_ASSET}:tls-pqc:no_tls13:443`;
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n, 10));
@@ -21,40 +23,29 @@ describe('a test a connector sends as an expectation', () => {
   let adminOrigin: EventOrigin;
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
-  let techniqueExternalId: string;
 
-  const checkRow = (isExposed: boolean, evaluatedAt: Date, kind: 'no_tls13' | 'weak_certificate' = 'no_tls13') => ({
-    id: uuidv7(),
-    supportingAssetId: assetId,
-    cveId: null,
-    mitreTechniqueId: null,
-    expectationType: null,
-    misconfigurationCheck: 'tls-pqc' as const,
-    misconfigurationKind: kind,
-    misconfigurationPort: 443,
-    isExposed,
-    connectorId: openaev.id,
-    sourceFindingId: CHECK_ID,
+  const checkMessage = (isExposed: boolean, observedAt: Date, kind: 'no_tls13' | 'weak_certificate' = 'no_tls13') => tlsPqcMessage({
+    id: CHECK_ID,
+    assetId,
+    observedAt,
     scope: `tls-pqc:${OPENAEV_ASSET}:443`,
-    evaluatedAt,
+    kind,
+    port: 443,
+    failed: isExposed,
   });
-  const techniqueId = () => `${OPENAEV_ASSET}:${techniqueExternalId}:prevention:EDR:${SCENARIO}`;
-  const techniqueRow = (isExposed: boolean, evaluatedAt: Date, securityPlatformType = 'EDR') => ({
-    id: uuidv7(),
-    supportingAssetId: assetId,
-    cveId: null,
-    mitreTechniqueId: TECHNIQUE_T1003,
-    expectationType: 'prevention' as const,
-    securityPlatformType,
-    sourceScenarioId: SCENARIO,
-    isExposed,
-    connectorId: openaev.id,
-    sourceFindingId: techniqueId(),
-    scope: SCENARIO,
-    evaluatedAt,
+  const techniqueId = () => `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${SCENARIO}`;
+  const techniqueTestMessage = (isExposed: boolean, observedAt: Date, family = 'EDR') => techniqueMessage({
+    id: techniqueId(),
+    assetId,
+    observedAt,
+    technique: TECHNIQUE,
+    tested: 'prevent',
+    family,
+    scenario: SCENARIO,
+    passed: !isExposed,
   });
-  const send = (rows: Parameters<ReturnType<typeof services.withOrigin>['supportingAssets']['applyObservations']>[1]) =>
-    services.withOrigin(openaev.origin).supportingAssets.applyObservations(openaev.id, rows);
+  const send = (messages: Parameters<ReturnType<typeof services.withOrigin>['supportingAssets']['applyObservations']>[1]) =>
+    services.withOrigin(openaev.origin).supportingAssets.applyObservations(openaev.id, messages);
   const observations = async () => (await db
     .select({ assetEvidenceId: assetEvidenceSources.assetEvidenceId, sourceFindingId: assetEvidenceSources.sourceFindingId, status: assetEvidenceSources.status, result: assetEvidenceSources.result })
     .from(assetEvidenceSources)
@@ -82,18 +73,17 @@ describe('a test a connector sends as an expectation', () => {
       properties: { family: 'machine', hostname: 'web-01.corp.example' },
     }]);
     assetId = assetIds.get(OPENAEV_ASSET)!;
-    [{ externalId: techniqueExternalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
   });
 
   it('stores the result of every new run with one history row each, a fail over a pass of one run, and nothing for a replay or an older run', async () => {
-    expect((await send([checkRow(true, day(1)), techniqueRow(false, day(1))])).map(({ answer }) => answer.outcome)).toEqual(['accepted', 'accepted']);
-    await send([checkRow(false, day(2)), techniqueRow(false, day(2))]);
-    await send([checkRow(false, day(2)), techniqueRow(false, day(2))]);
-    expect((await send([checkRow(true, day(1)), techniqueRow(true, day(1))])).map(({ answer }) => answer)).toEqual([
+    expect((await send([checkMessage(true, day(1)), techniqueTestMessage(false, day(1))])).map(({ answer }) => answer.outcome)).toEqual(['accepted', 'accepted']);
+    await send([checkMessage(false, day(2)), techniqueTestMessage(false, day(2))]);
+    await send([checkMessage(false, day(2)), techniqueTestMessage(false, day(2))]);
+    expect((await send([checkMessage(true, day(1)), techniqueTestMessage(true, day(1))])).map(({ answer }) => answer)).toEqual([
       { outcome: 'ignored', reason: 'older' },
       { outcome: 'ignored', reason: 'older' },
     ]);
-    await send([checkRow(true, day(3)), checkRow(false, day(3))]);
+    await send([checkMessage(true, day(3)), checkMessage(false, day(3))]);
 
     expect((await observations()).map(({ sourceFindingId, status, result }) => ({ sourceFindingId, status, result }))).toEqual([
       { sourceFindingId: techniqueId(), status: 'open', result: 'pass' },
@@ -107,8 +97,8 @@ describe('a test a connector sends as an expectation', () => {
     expect(await runsOf(techniqueId())).toEqual([{ isExposed: false, observedAt: day(2) }, { isExposed: false, observedAt: day(1) }]);
   });
 
-  it('files a legacy OpenAEV expectation as an expectation answering its run', async () => {
-    const rows = buildExpectationEvidenceRows({
+  it('files a legacy OpenAEV expectation as a technique test answering its run', async () => {
+    const messages = buildExpectationMessages({
       relevant: [{
         inject_expectation_id: 'expectation-1',
         inject_expectation_type: 'PREVENTION',
@@ -119,27 +109,26 @@ describe('a test a connector sends as an expectation', () => {
         inject_expectation_results: [{ sourcePlatform: 'EDR', score: 0 }],
       }],
       assetIdMap: new Map([[OPENAEV_ASSET, assetId]]),
-      exerciseInjectPatterns: new Map([['inject-1', [techniqueExternalId]]]),
+      exerciseInjectPatterns: new Map([['inject-1', [TECHNIQUE]]]),
       injectTitleMap: new Map(),
-      techniqueIdMap: new Map([[techniqueExternalId, TECHNIQUE_T1003]]),
+      techniqueNames: new Map([[TECHNIQUE, 'OS Credential Dumping']]),
       scenarioId: SCENARIO,
       scenarioName: null,
       exerciseId: 'exercise-1',
       exerciseUpdatedAt: day(1).toISOString(),
       exerciseName: null,
-      connectorId: openaev.id,
     });
 
-    expect((await send(rows)).map(({ answer }) => answer.outcome)).toEqual(['accepted']);
+    expect((await send(messages)).map(({ answer }) => answer.outcome)).toEqual(['accepted']);
     expect((await observations()).map(({ sourceFindingId, status, result }) => ({ sourceFindingId, status, result })))
       .toEqual([{ sourceFindingId: techniqueId(), status: 'open', result: 'fail' }]);
     expect(await runsOf(techniqueId())).toEqual([{ isExposed: true, observedAt: day(1) }]);
   });
 
   it('refuses an expectation id that comes back on another subject', async () => {
-    await send([checkRow(true, day(1)), techniqueRow(true, day(1))]);
+    await send([checkMessage(true, day(1)), techniqueTestMessage(true, day(1))]);
 
-    expect((await send([checkRow(true, day(2), 'weak_certificate'), techniqueRow(true, day(2), 'SIEM')])).map(({ answer }) => answer)).toEqual([
+    expect((await send([checkMessage(true, day(2), 'weak_certificate'), techniqueTestMessage(true, day(2), 'SIEM')])).map(({ answer }) => answer)).toEqual([
       { outcome: 'refused', reason: 'moved_subject' },
       { outcome: 'refused', reason: 'moved_subject' },
     ]);

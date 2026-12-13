@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { assetEvidence, assetEvidenceSources, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
+import { asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -64,21 +65,17 @@ describe('XTM One evidence push', () => {
     .where(eq(assetEvidenceSources.assetEvidenceId, assetEvidenceId))
     .orderBy(asc(assetEvidenceSources.origin), asc(assetEvidenceSources.pushedSource));
 
-  const connectorReport = (connector: 'defender' | 'openaev', supportingAssetId: string, cveRowId: string) => ({
-    id: uuidv7(),
-    evaluatedAt: new Date(),
-    supportingAssetId,
-    cveId: cveRowId,
-    mitreTechniqueId: null,
-    expectationType: null,
-    isExposed: true,
-    connectorId: connector === 'defender' ? defenderId : openaevId,
-    sourceFindingId: `${supportingAssetId}:${CVE_ID}`,
-    scope: connector === 'defender' ? '' : 'openaev-asset-1',
-  });
-
-  const cveRowId = async () => (await db.select({ id: cve.id }).from(cve)
-    .where(and(eq(cve.tenantId, tenantId), eq(cve.cveId, CVE_ID))))[0].id;
+  const connectorReport = (connector: 'defender' | 'openaev', supportingAssetId: string) => fileObservations(
+    services.withOrigin(connector === 'defender' ? defenderOrigin : openaevOrigin),
+    connector === 'defender' ? defenderId : openaevId,
+    [cveMessage({
+      id: `${supportingAssetId}:${CVE_ID}`,
+      assetId: supportingAssetId,
+      observedAt: new Date(),
+      cve: CVE_ID,
+      ...(connector === 'defender' ? {} : { scope: 'openaev-asset-1' }),
+    })],
+  );
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -112,10 +109,9 @@ describe('XTM One evidence push', () => {
   it('gives one finding with three sources when XTM One, Defender and OpenAEV report the same CVE', async () => {
     const assetId = await pushedHost('xtm-host-1');
     await push([finding('f-1')]);
-    const cveId = await cveRowId();
 
-    await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([connectorReport('defender', assetId, cveId)]);
-    await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertEvidence([connectorReport('openaev', assetId, cveId)]);
+    await connectorReport('defender', assetId);
+    await connectorReport('openaev', assetId);
 
     const findings = await findingsOf(assetId);
     expect(findings).toHaveLength(1);
@@ -127,7 +123,7 @@ describe('XTM One evidence push', () => {
   it('joins a finding a connector already holds, answering matched', async () => {
     const assetId = await pushedHost('xtm-host-1');
     await services.withOrigin(adminOrigin).cve.upsertCves([{ cveId: CVE_ID }]);
-    await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([connectorReport('defender', assetId, await cveRowId())]);
+    await connectorReport('defender', assetId);
 
     const [item] = await push([finding('f-1')]);
 
@@ -138,7 +134,7 @@ describe('XTM One evidence push', () => {
   it('closes the finding only when its last source goes', async () => {
     const assetId = await pushedHost('xtm-host-1');
     await push([finding('f-1')]);
-    await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([connectorReport('defender', assetId, await cveRowId())]);
+    await connectorReport('defender', assetId);
 
     const withdrawn = await withdraw([{ source: 'tenable', externalId: 'f-1' }]);
 
@@ -327,7 +323,7 @@ describe('XTM One evidence push', () => {
         finding('t-1', { installedVersion: '2.14.1', fixedVersion: '2.17.1', fixAvailable: true }),
         finding('d-1', { source: 'defender_tvm', installedVersion: '2.14.0', fixAvailable: false }),
       ]);
-      await services.withOrigin(defenderOrigin).supportingAssets.bulkUpsertEvidence([connectorReport('defender', assetId, await cveRowId())]);
+      await connectorReport('defender', assetId);
 
       await push([finding('t-1', { installedVersion: '2.17.1', fixedVersion: '2.17.1', fixAvailable: true })]);
 

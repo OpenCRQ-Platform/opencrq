@@ -146,7 +146,7 @@ export interface ScanMeasurementRow {
  * document of a `FINISHED` simulation on a known asset. `SUCCESS` means the scanner found nothing
  * (`clean`); any other verdict, `PARTIAL` included, means it found something (`findings`). A
  * pending verdict, a simulation not finished, an unknown asset or an unreadable date writes
- * nothing. A measurement is never a technique finding: `buildAttackEvidenceRows` keeps skipping
+ * nothing. A measurement is never a technique finding: `buildAttackMessages` keeps skipping
  * these documents.
  */
 export const buildScanMeasurements = (params: {
