@@ -13,6 +13,14 @@ const services = createTestServices(db);
 
 const MIGRATION = join(import.meta.dirname, '../../../../module/src/db/migrations/0059_observation_with_a_status.sql');
 
+/** The statements of `0060` that store a check's port as its observation's location. */
+const locationBackfill = () => {
+  const text = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0060_one_message_per_source.sql'), 'utf8');
+  const start = text.indexOf('ALTER TABLE "asset_evidence_sources" DISABLE TRIGGER');
+  const end = text.indexOf('ALTER TABLE "asset_evidence_sources" ENABLE TRIGGER');
+  return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
+};
+
 /** The statements of `0059` that fill the source rows, from its first temporary table to its last drop. */
 const backfillStatements = (): Array<string> => {
   const text = readFileSync(MIGRATION, 'utf8');
@@ -239,6 +247,29 @@ describe('evidence observations', () => {
     ]);
     expect((await db.select({ source: findingSourceRegistrations.source }).from(findingSourceRegistrations)
       .where(eq(findingSourceRegistrations.tenantId, tenantId))).map(({ source }) => source)).toEqual(['microsoft_graph']);
+  });
+
+  it('registers each connector writing findings with the connector, with its namespaces, closing nothing itself', async () => {
+    expect(await db.select({ source: findingSourceRegistrations.source, connectorId: findingSourceRegistrations.connectorId, namespaces: findingSourceRegistrations.namespaces, defaultNamespace: findingSourceRegistrations.defaultNamespace, closesItself: findingSourceRegistrations.closesItself })
+      .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId)).orderBy(asc(findingSourceRegistrations.source))).toEqual([
+      { source: 'microsoft_graph', connectorId: defender.id, namespaces: ['cve'], defaultNamespace: 'cve', closesItself: false },
+      { source: 'openaev', connectorId: openaev.id, namespaces: ['cve', 'openaev', 'tls-pqc'], defaultNamespace: 'cve', closesItself: false },
+    ]);
+  });
+
+  it('stores the port of a check written before the location as its observation\'s location, moving no updated_at', async () => {
+    await tlsPqcReport(new Date());
+    await db.execute(sql`ALTER TABLE asset_evidence_sources DISABLE TRIGGER asset_evidence_sources_notify_data_changed`);
+    await db.update(assetEvidenceSources).set({ locationPort: null });
+    await db.execute(sql`ALTER TABLE asset_evidence_sources ENABLE TRIGGER asset_evidence_sources_notify_data_changed`);
+    const [{ updatedAt }] = await db.select({ updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources);
+
+    for (const statement of locationBackfill()) {
+      await db.execute(sql.raw(statement));
+    }
+
+    expect(await db.select({ port: assetEvidenceSources.locationPort, updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources))
+      .toEqual([{ port: 443, updatedAt }]);
   });
 
   it('keeps the location an observation holds when a later message names none', async () => {

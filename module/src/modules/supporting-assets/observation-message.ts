@@ -62,7 +62,7 @@ export type ObservationRefusal =
   | 'moved_asset'
   | 'moved_subject';
 
-export type ObservationIgnoredReason = 'older' | 'never_opened';
+export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_closed';
 
 export type ObservationAnswer =
   | { outcome: 'accepted' }

@@ -1436,6 +1436,12 @@ const applyObservationBatch = async (
         closedIds.add(id);
       }
     }
+    for (const { entry, bound } of closings) {
+      if (!closedIds.has(bound.id)) {
+        // The observation already says it, or an open of the same instant outweighs it.
+        answer(entry.index, entry.message, bound.supportingAssetId, { outcome: 'ignored', reason: bound.status === entry.status ? 'already_closed' : 'older' });
+      }
+    }
     const closed = closings.filter(({ bound }) => closedIds.has(bound.id));
     for (const [reason, group] of Map.groupBy(closed, ({ entry }) => entry.message.reason ?? null)) {
       const written = await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(group.map(({ bound }) => bound.assetEvidenceId))] }, reason);

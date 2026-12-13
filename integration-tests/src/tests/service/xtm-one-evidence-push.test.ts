@@ -149,7 +149,7 @@ describe('XTM One evidence push', () => {
     await push([finding('f-2', { asset: { sourceAssetId: 'xtm-host-2' } })]);
     expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toMatchObject({ withdrawn: 1, closed: 1 });
     expect((await findingsOf(alone))[0].state).toBe('dismissed');
-    expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toMatchObject({ withdrawn: 0, closed: 0 });
+    expect(await withdraw([{ source: 'tenable', externalId: 'f-2' }])).toMatchObject({ withdrawn: 0, closed: 0, items: [{ outcome: 'ignored', reason: 'already_closed' }] });
   });
 
   it('answers asset_unknown for an asset the tenant does not hold, and writes nothing', async () => {

@@ -2452,7 +2452,6 @@ export const supportingAssetsRepository = defineRepository({
     if (rows.length === 0) {
       return;
     }
-    // The rule of `supersedesObservation`.
     const weight = (row: string) => sql.raw(`CASE WHEN ${row}.status <> 'open' THEN 0 WHEN ${row}.result = 'pass' THEN 1 ELSE 2 END`);
     const isNewer = sql`(excluded.observed_at > asset_evidence_sources.observed_at
       OR (excluded.observed_at = asset_evidence_sources.observed_at AND ${weight('excluded')} >= ${weight('asset_evidence_sources')}))`;
