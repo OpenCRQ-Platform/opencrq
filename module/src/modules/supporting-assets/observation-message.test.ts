@@ -133,11 +133,12 @@ describe('tallyUnapplied', () => {
     const tally = tallyUnapplied(new Map(), [
       { answer: { outcome: 'accepted' } },
       { answer: { outcome: 'accepted', note: 'tests_differ' } },
+      { answer: { outcome: 'accepted', ignoredEffects: { controls: ['NOPE'], techniques: [] } } },
       { answer: { outcome: 'refused', reason: 'subject_missing' } },
       { answer: { outcome: 'refused', reason: 'subject_missing' } },
     ]);
     tallyUnapplied(tally, [{ answer: { outcome: 'asset_unknown' } }, { answer: { outcome: 'ignored', reason: 'older' } }]);
 
-    expect(Object.fromEntries(tally)).toEqual({ 'accepted:tests_differ': 1, 'refused:subject_missing': 2, 'asset_unknown': 1, 'ignored:older': 1 });
+    expect(Object.fromEntries(tally)).toEqual({ 'accepted:tests_differ': 1, 'accepted:effects_ignored': 1, 'refused:subject_missing': 2, 'asset_unknown': 1, 'ignored:older': 1 });
   });
 });

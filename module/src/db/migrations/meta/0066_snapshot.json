@@ -1,5 +1,5 @@
 {
-  "id": "0d79349c-a68c-4d59-b3ab-e8c40f5e988b",
+  "id": "25818347-ed3a-4a12-9f1d-0c17aee91281",
   "prevId": "5fa1e531-e94c-473d-8336-dd4b8061872a",
   "version": "7",
   "dialect": "postgresql",
@@ -7145,6 +7145,165 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.asset_evidence_source_effects": {
+      "name": "asset_evidence_source_effects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_evidence_source_id": {
+          "name": "asset_evidence_source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capability_id": {
+          "name": "capability_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "technique_external_id": {
+          "name": "technique_external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "function": {
+          "name": "function",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "measures": {
+          "name": "measures",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "reach": {
+          "name": "reach",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "asset_evidence_source_effects_capability_idx": {
+          "name": "asset_evidence_source_effects_capability_idx",
+          "columns": [
+            {
+              "expression": "capability_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_source_effects_tenant_idx": {
+          "name": "asset_evidence_source_effects_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "asset_evidence_source_effects_tenant_id_tenants_id_fk": {
+          "name": "asset_evidence_source_effects_tenant_id_tenants_id_fk",
+          "tableFrom": "asset_evidence_source_effects",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "asset_evidence_source_effects_capability_id_control_capabilities_id_fk": {
+          "name": "asset_evidence_source_effects_capability_id_control_capabilities_id_fk",
+          "tableFrom": "asset_evidence_source_effects",
+          "tableTo": "control_capabilities",
+          "columnsFrom": [
+            "capability_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "asset_evidence_source_effects_source_fk": {
+          "name": "asset_evidence_source_effects_source_fk",
+          "tableFrom": "asset_evidence_source_effects",
+          "tableTo": "asset_evidence_sources",
+          "columnsFrom": [
+            "asset_evidence_source_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "asset_evidence_source_effects_value_uq": {
+          "name": "asset_evidence_source_effects_value_uq",
+          "nullsNotDistinct": true,
+          "columns": [
+            "asset_evidence_source_id",
+            "capability_id",
+            "technique_external_id",
+            "function"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "asset_evidence_source_effects_function_ck": {
+          "name": "asset_evidence_source_effects_function_ck",
+          "value": "\"asset_evidence_source_effects\".\"function\" IN ('prevent', 'detect', 'renders_unusable')"
+        },
+        "asset_evidence_source_effects_technique_ck": {
+          "name": "asset_evidence_source_effects_technique_ck",
+          "value": "(\"asset_evidence_source_effects\".\"technique_external_id\" IS NULL) = (\"asset_evidence_source_effects\".\"function\" IS NULL)"
+        },
+        "asset_evidence_source_effects_reach_ck": {
+          "name": "asset_evidence_source_effects_reach_ck",
+          "value": "CASE WHEN \"asset_evidence_source_effects\".\"measures\" THEN \"asset_evidence_source_effects\".\"technique_external_id\" IS NULL AND coalesce(\"asset_evidence_source_effects\".\"reach\" BETWEEN 0 AND 1, false) ELSE \"asset_evidence_source_effects\".\"reach\" IS NULL END"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.asset_evidence_source_software": {
       "name": "asset_evidence_source_software",
       "schema": "",
@@ -8500,14 +8659,6 @@
           "columns": [
             "tenant_id",
             "service_account_id"
-          ]
-        },
-        "finding_source_registrations_id_tenant_id_uq": {
-          "name": "finding_source_registrations_id_tenant_id_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "tenant_id"
           ]
         }
       },
@@ -10350,258 +10501,6 @@
         "tags_merged_pair_ck": {
           "name": "tags_merged_pair_ck",
           "value": "(\"tags\".\"merged_into_tag_id\" IS NULL) = (\"tags\".\"merged_at\" IS NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.finding_source_calls": {
-      "name": "finding_source_calls",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registration_id": {
-          "name": "registration_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "accepted": {
-          "name": "accepted",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "ignored": {
-          "name": "ignored",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "asset_unknown": {
-          "name": "asset_unknown",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "refused": {
-          "name": "refused",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "call_refusal": {
-          "name": "call_refusal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "finding_source_calls_registration_received_idx": {
-          "name": "finding_source_calls_registration_received_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "registration_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "received_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "finding_source_calls_tenant_id_tenants_id_fk": {
-          "name": "finding_source_calls_tenant_id_tenants_id_fk",
-          "tableFrom": "finding_source_calls",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "finding_source_calls_registration_tenant_fk": {
-          "name": "finding_source_calls_registration_tenant_fk",
-          "tableFrom": "finding_source_calls",
-          "tableTo": "finding_source_registrations",
-          "columnsFrom": [
-            "registration_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "finding_source_calls_call_refusal_ck": {
-          "name": "finding_source_calls_call_refusal_ck",
-          "value": "\"finding_source_calls\".\"call_refusal\" IN ('rate_limited', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.finding_source_unapplied_messages": {
-      "name": "finding_source_unapplied_messages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registration_id": {
-          "name": "registration_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "finding_source_unapplied_messages_registration_received_idx": {
-          "name": "finding_source_unapplied_messages_registration_received_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "registration_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "received_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "finding_source_unapplied_messages_tenant_id_tenants_id_fk": {
-          "name": "finding_source_unapplied_messages_tenant_id_tenants_id_fk",
-          "tableFrom": "finding_source_unapplied_messages",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "finding_source_unapplied_messages_registration_tenant_fk": {
-          "name": "finding_source_unapplied_messages_registration_tenant_fk",
-          "tableFrom": "finding_source_unapplied_messages",
-          "tableTo": "finding_source_registrations",
-          "columnsFrom": [
-            "registration_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "finding_source_unapplied_messages_outcome_ck": {
-          "name": "finding_source_unapplied_messages_outcome_ck",
-          "value": "\"finding_source_unapplied_messages\".\"outcome\" IN ('refused', 'asset_unknown')"
         }
       },
       "isRLSEnabled": false
@@ -19635,6 +19534,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -19781,11 +19686,15 @@
         },
         "finding_definition_mapping_changes_cause_ck": {
           "name": "finding_definition_mapping_changes_cause_ck",
-          "value": "\"finding_definition_mapping_changes\".\"cause\" IN ('carried_over', 'definition_filed', 'rule_created', 'rule_edited', 'rule_enabled', 'rule_disabled', 'rule_deleted', 'removed_by_user', 'restored_by_user')"
+          "value": "\"finding_definition_mapping_changes\".\"cause\" IN ('carried_over', 'definition_filed', 'rule_created', 'rule_edited', 'rule_enabled', 'rule_disabled', 'rule_deleted', 'removed_by_user', 'restored_by_user', 'source_asserted', 'source_closed', 'source_changed')"
         },
         "finding_definition_mapping_changes_origin_ck": {
           "name": "finding_definition_mapping_changes_origin_ck",
-          "value": "\"finding_definition_mapping_changes\".\"origin\" IN ('rule')"
+          "value": "\"finding_definition_mapping_changes\".\"origin\" IN ('rule', 'source')"
+        },
+        "finding_definition_mapping_changes_source_ck": {
+          "name": "finding_definition_mapping_changes_source_ck",
+          "value": "(\"finding_definition_mapping_changes\".\"origin\" = 'source') = (\"finding_definition_mapping_changes\".\"source\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -20029,6 +19938,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_asserted_at": {
           "name": "last_asserted_at",
           "type": "timestamp with time zone",
@@ -20160,7 +20075,8 @@
             "technique_external_id",
             "function",
             "origin",
-            "rule_id"
+            "rule_id",
+            "source"
           ]
         }
       },
@@ -20168,7 +20084,7 @@
       "checkConstraints": {
         "finding_definition_mappings_origin_ck": {
           "name": "finding_definition_mappings_origin_ck",
-          "value": "\"finding_definition_mappings\".\"origin\" IN ('rule')"
+          "value": "\"finding_definition_mappings\".\"origin\" IN ('rule', 'source')"
         },
         "finding_definition_mappings_function_ck": {
           "name": "finding_definition_mappings_function_ck",
@@ -20177,6 +20093,10 @@
         "finding_definition_mappings_rule_ck": {
           "name": "finding_definition_mappings_rule_ck",
           "value": "(\"finding_definition_mappings\".\"origin\" = 'rule') = (\"finding_definition_mappings\".\"rule_id\" IS NOT NULL)"
+        },
+        "finding_definition_mappings_source_ck": {
+          "name": "finding_definition_mappings_source_ck",
+          "value": "(\"finding_definition_mappings\".\"origin\" = 'source') = (\"finding_definition_mappings\".\"source\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false

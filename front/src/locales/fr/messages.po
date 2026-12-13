@@ -749,8 +749,8 @@ msgstr "{count} ({sharePercent} %)"
 msgid "{count} items"
 msgstr "{count} éléments"
 
-msgid "{count} rules"
-msgstr "{count} règles"
+msgid "{count} origins"
+msgstr "{count} origines"
 
 msgid "{count} techniques"
 msgstr "{count} techniques"
@@ -3240,6 +3240,9 @@ msgstr "Demander au tiers de corriger ses points d'accès en échec"
 
 msgid "Ask your administrator for access."
 msgstr "Demandez un accès à votre administrateur."
+
+msgid "Asserted by a source"
+msgstr "Affirmé par une source"
 
 msgid "Assess"
 msgstr "Évaluer"
@@ -9533,6 +9536,9 @@ msgstr "Aucun journal disponible"
 msgid "No longer reported by any connector."
 msgstr "N'est plus signalé par aucun connecteur."
 
+msgid "No longer sent by the source"
+msgstr "Plus envoyé par la source"
+
 msgid "No loss driver estimate"
 msgstr "Aucune estimation d'inducteur de pertes"
 
@@ -9551,8 +9557,8 @@ msgstr "Aucune estimation de perte n'a été enregistrée sur les scénarios nom
 msgid "No mapped asset"
 msgstr "Aucun actif mappé"
 
-msgid "No mapping rule maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
-msgstr "Aucune règle d'association n'associe ce finding : il n'abaisse aucun contrôle et n'ouvre aucune technique, il ne change donc aucun chiffre de risque."
+msgid "No mapping rule or source maps this finding: it lowers no control and opens no technique, so it moves no risk figure."
+msgstr "Aucune règle d'association ni aucune source n'associe ce finding : il n'abaisse aucun contrôle et n'ouvre aucune technique, il ne change donc aucun chiffre de risque."
 
 msgid "No mapping rules yet"
 msgstr "Aucune règle d'association pour l'instant"
@@ -13724,6 +13730,9 @@ msgstr "Code source"
 
 msgid "Source finding"
 msgstr "Finding source"
+
+msgid "Source observation closed"
+msgstr "Observation de la source close"
 
 msgid "Source type"
 msgstr "Type de source"

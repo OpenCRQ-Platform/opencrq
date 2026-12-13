@@ -465,8 +465,15 @@
     {
       "idx": 66,
       "version": "7",
-      "when": 1797181330136,
-      "tag": "0066_finding_source_activity",
+      "when": 1797182124509,
+      "tag": "0066_observation_effects_on_the_mapping",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797186610607,
+      "tag": "0067_finding_source_activity",
       "breakpoints": true
     }
   ],

@@ -225,6 +225,7 @@ export const controlPointsRepository = defineRepository({
         origin: mappings.origin,
         ruleId: mappings.ruleId,
         ruleName: views.measurementRules.name,
+        source: mappings.source,
         lastAssertedAt: mappings.lastAssertedAt,
       })
       .from(mappings)
@@ -233,7 +234,7 @@ export const controlPointsRepository = defineRepository({
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, mappings.techniqueExternalId))
       .leftJoin(views.measurementRules, eq(views.measurementRules.id, mappings.ruleId))
       .where(inArray(mappings.definitionId, [...definitionIds]))
-      .orderBy(asc(capability.position), asc(capability.externalId), asc(mappings.techniqueExternalId), asc(views.measurementRules.name));
+      .orderBy(asc(capability.position), asc(capability.externalId), asc(mappings.techniqueExternalId), asc(mappings.origin), asc(views.measurementRules.name), asc(mappings.source));
   },
 
   findMappingRemovals: async ({ db, views }, definitionIds: ReadonlyArray<string>): Promise<Array<MappingValueRef>> => (definitionIds.length === 0
@@ -261,8 +262,10 @@ export const controlPointsRepository = defineRepository({
         capabilityExternalId: views.controlCapabilities.externalId,
         techniqueExternalId: changes.techniqueExternalId,
         cause: changes.cause,
+        origin: changes.origin,
         ruleId: changes.ruleId,
         ruleName: changes.ruleName,
+        source: changes.source,
         userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
       })
       .from(changes)

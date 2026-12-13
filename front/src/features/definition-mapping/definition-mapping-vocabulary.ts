@@ -49,6 +49,9 @@ export const mappingCauseLabel = (cause: MappingChangeCause): string => {
     case 'rule_deleted': return t`Rule deleted`;
     case 'removed_by_user': return t`Removed by a user`;
     case 'restored_by_user': return t`Restored by a user`;
+    case 'source_asserted': return t`Asserted by a source`;
+    case 'source_closed': return t`Source observation closed`;
+    case 'source_changed': return t`No longer sent by the source`;
     default: return cause satisfies never;
   }
 };

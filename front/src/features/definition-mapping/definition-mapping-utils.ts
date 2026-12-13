@@ -18,3 +18,7 @@ export const techniquesThrough = (
   && technique.capabilityId === control.capabilityId && !technique.removed).length;
 
 export const reachPercent = (reach: number): number => Math.round(reach * 100);
+
+/** The rule a value's menu opens: the first rule among its origins, none when only sources assert it. */
+export const ruleOf = (origins: ReadonlyArray<{ kind: 'rule' | 'source', ruleId: string | null }>): string | null =>
+  origins.find((origin) => origin.kind === 'rule')?.ruleId ?? null;
