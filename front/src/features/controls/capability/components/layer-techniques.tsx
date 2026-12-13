@@ -115,7 +115,7 @@ export const LayerTechniques: FunctionComponent<{ layer: CapabilityDetail }> = (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 text-default-secondary">
-                <span aria-hidden="true" className={cn('size-3 rounded-[var(--radius-sm)] border', HIGHLIGHT_CLASSES[MATRIX_COLOR].bg, HIGHLIGHT_CLASSES[MATRIX_COLOR].border)} />
+                <span aria-hidden="true" className={cn('size-2 rounded-full', HIGHLIGHT_CLASSES[MATRIX_COLOR].indicator)} />
                 <Text as="span" variant="content-compact">{t`Keeps stolen data unreadable`}</Text>
               </span>
               <Switch checked={onlyLayerTactics} onCheckedChange={setOnlyLayerTactics} label={t`Only the layer's tactics`} />

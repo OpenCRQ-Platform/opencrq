@@ -44,19 +44,20 @@ type LevelRow = { id: string, name: string, meaning: string, isCurrent: boolean 
 type CrosswalkRow = { id: string, framework: string, code: string };
 
 const levelColumns = (): Array<ColumnDefWithOptionsHeader<LevelRow, unknown>> => [
-  { id: 'name', header: t`Level`, size: 240, cell: ({ row }): ReactElement => <CutText value={row.original.name} /> },
+  // A level's name and meaning wrap rather than being cut: two names differ only past their first words,
+  // the reader needs the whole sentence, and the scale has a handful of rows.
+  { id: 'name', header: t`Level`, size: 220, cell: ({ row }): ReactElement => <span className="block whitespace-normal">{row.original.name}</span> },
   {
     id: 'meaning',
     header: t`What it means`,
-    size: 460,
-    // The reader needs the whole sentence, and the scale has a handful of rows: it wraps rather than being cut.
+    size: 420,
     cell: ({ row }): ReactElement => <span className="block whitespace-normal">{row.original.meaning}</span>,
   },
   {
     id: 'current',
     header: () => <span className="sr-only">{t`Current level`}</span>,
     optionsHeader: () => t`Current level`,
-    size: 100,
+    size: 90,
     cell: ({ row }): ReactElement | null => (row.original.isCurrent ? <Chip severity="low" label={t`Current`} /> : null),
   },
 ];
