@@ -16,7 +16,6 @@ import { organizations } from '../../modules/organizations/schema';
 import { primaryAssets } from '../../modules/primary-assets/schema';
 import { riskScenarios } from '../../modules/risk-scenarios/schema';
 import {
-  assetEnumerations,
   assetEvidence,
   assetEvidenceHistory,
   assetEvidenceSources,
@@ -260,6 +259,7 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
         createdAt: waveAt(first.wave),
         updatedAt: waveAt(last.wave),
       });
+      const reporting = latest === undefined || !latest.ports.includes(port) || waveAt(last.wave).getTime() >= waveAt(latest.wave).getTime();
       sourceRows.push({
         id: hndlDemoFindingSourceId(findingIndex),
         tenantId: Tenant_Acme,
@@ -268,15 +268,10 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
         sourceFindingId,
         scope: tlsPqcScope(openaevAssetId, port),
         source: 'openaev',
-        status: observationStatus({
-          expectation: true,
-          origin: 'connector',
-          withdrawn: false,
-          exposed: last.line !== null,
-          reporting: latest === undefined || !latest.ports.includes(port) || waveAt(last.wave).getTime() >= waveAt(latest.wave).getTime(),
-        }),
+        status: observationStatus({ expectation: true, origin: 'connector', withdrawn: false, exposed: last.line !== null, reporting }),
         result: observationResult(true, last.line !== null),
-        observedAt: waveAt(last.wave),
+        // A check the latest run of its asset left out is closed by that run's statement.
+        observedAt: reporting || latest === undefined ? waveAt(last.wave) : waveAt(latest.wave),
         isExposed: last.line !== null,
         reason: last.line,
         externalReference: last.line === null ? null : `${lastWave.injectId}:${kind}:${port}`,
@@ -319,17 +314,6 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
   await db.insert(assetEvidenceSources).values(sourceRows);
   await db.insert(assetEvidenceHistory).values(historyRows);
   await db.insert(assetEvidenceVerdicts).values(verdictRows);
-  // The latest run that tested an asset walked it whole, under its own scope and each port's.
-  await db.insert(assetEnumerations).values(HNDL_ASSET_SPECS.flatMap((spec, index) => {
-    const latest = spec.checks.findLast((check) => check.ports.length > 0);
-    return latest === undefined ? [] : [null, ...latest.ports].map((port) => ({
-      tenantId: Tenant_Acme,
-      connectorId: IntegrationSetting_AcmeOpenaev,
-      supportingAssetId: hndlDemoAssetId(index),
-      scope: tlsPqcScope(hndlOpenaevAssetId(index), port),
-      lastReportedAt: waveAt(latest.wave),
-    }));
-  }));
 
   const assessed = HNDL_DIT_ASSESSMENTS.map((assessment) => ({ assessment, capabilityId: capabilityIdOf(assessment.externalId) }));
   await db.insert(controlCapabilityAssessments).values(assessed.map(({ assessment, capabilityId }, index) => ({

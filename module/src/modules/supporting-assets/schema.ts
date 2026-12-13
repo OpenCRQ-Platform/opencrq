@@ -741,7 +741,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
    */
   origin: text('origin').notNull().default('connector').$type<EvidenceSourceOrigin>(),
   source: text('source').notNull().$type<ObservationSource>(),
-  /** Written by every writer and by `rederiveFindings`, which alone turns a source's silence into a closing. */
+  /** Written by the source's own messages, and closed from its silence only by its statement. */
   status: text('status').notNull().default('open').$type<ObservationStatus>(),
   /** On an expectation's observation only. */
   result: text('result').$type<ObservationResult>(),
@@ -756,7 +756,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /** When XTM One withdrew its report: the source then no longer stands behind any verdict. */
   withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   /**
-   * Which repeated probe made this assertion, matching `assetEnumerations.scope`: the scenario for
+   * Which repeated probe made this assertion, the scope a statement names: the scenario for
    * OpenAEV, empty for a connector whose sync walks an asset whole. An XTM One push takes its
    * `pushedSource`, which groups a scanner's observations.
    */

@@ -34,10 +34,8 @@ export interface RetirementServices {
     findCurrentObservations: (input: { connectorId: string, pairs: Array<ObservationPair> }) => Promise<Array<CurrentObservation>>,
   },
   supportingAssets: {
-    markAssetsEnumerated: (input: { connectorId: string, supportingAssetIds: Array<string>, scope: string, enumeratedAt: Date }) => Promise<void>,
     refreshEvidenceSources: (input: { connectorId: string, keys: Array<EvidenceSourceKey>, reportedAt: Date }) => Promise<number>,
-    markScopesEnumerated: (input: { connectorId: string, pairs: Array<ScopePair>, enumeratedAt: Date }) => Promise<void>,
-    recomputeEvidenceStateForAssets: (input: { supportingAssetIds: Array<string>, reason: string }) => Promise<number>,
+    applyStatement: (input: { connectorId: string, pairs: Array<ScopePair>, asOf: Date, reason: string }) => Promise<number>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -59,18 +57,17 @@ export interface RetireAttackEvidenceDeps {
 /**
  * Retires the attack evidence a read no longer stands behind, over a set of (asset, scenario) pairs.
  *
- * The pairs to enumerate are the resolvable `mirrorPairs` plus `extraScopePairs`, each under its
- * scenario as scope, one `markAssetsEnumerated` call per scope. They are enumerated at an instant
- * of the retirement's own, taken once. Each is judged on the documents of every OpenAEV asset that
- * maps to its OpenCRQ asset, since several OpenAEV assets can be folded onto one. Every document
- * still current for those pairs (`findCurrentObservations`) has the sources of the platform types
- * its evidence was written with kept alive (`refreshEvidenceSources` at that same instant); a
- * document that wrote no evidence has none to keep. What stays older is a superseded or deleted
- * document, or a platform type a rewritten document no longer carries, and
- * `recomputeEvidenceStateForAssets` then dismisses it with the reason `No longer reported by
- * OpenAEV`. Nothing depends on when evidence was written, so the pairs may be judged in any run.
+ * The pairs to state are the resolvable `mirrorPairs` plus `extraScopePairs`, each under its
+ * scenario as scope, at an instant of the retirement's own, taken once. Each is judged on the
+ * documents of every OpenAEV asset that maps to its OpenCRQ asset, since several OpenAEV assets can
+ * be folded onto one. Every document still current for those pairs (`findCurrentObservations`) has
+ * the sources of the platform types its evidence was written with kept alive
+ * (`refreshEvidenceSources` at that same instant); a document that wrote no evidence has none to
+ * keep. What stays older is a superseded or deleted document, or a platform type a rewritten
+ * document no longer carries, and the statement then retires it with the reason `No longer reported
+ * by OpenAEV`. Nothing depends on when evidence was written, so the pairs may be judged in any run.
  *
- * Calls no service when there is no pair to enumerate. Returns the number of findings dismissed.
+ * Calls no service when there is no pair to state. Returns the number of findings dismissed.
  */
 export const retireAttackEvidence = async (deps: RetireAttackEvidenceDeps): Promise<number> => {
   const { svc, connectorId, assetIdMap, now } = deps;
@@ -90,10 +87,6 @@ export const retireAttackEvidence = async (deps: RetireAttackEvidenceDeps): Prom
   }
 
   const retiredAt = now();
-  for (const [scope, pairs] of Map.groupBy(enumerated.values(), (pair) => pair.scope)) {
-    const supportingAssetIds = pairs.map((pair) => pair.supportingAssetId);
-    await svc.supportingAssets.markAssetsEnumerated({ connectorId, supportingAssetIds, scope, enumeratedAt: retiredAt });
-  }
 
   const sourceAssetIdsBySupportingAssetId = sourceAssetIdsBySupportingAsset(assetIdMap);
   const judgedPairs = new Map<string, ObservationPair>();
@@ -134,36 +127,29 @@ export const retireAttackEvidence = async (deps: RetireAttackEvidenceDeps): Prom
     }
   }
 
-  return svc.supportingAssets.recomputeEvidenceStateForAssets({
-    supportingAssetIds: [...new Set([...enumerated.values()].map((pair) => pair.supportingAssetId))],
-    reason: RETIREMENT_REASON,
-  });
+  return svc.supportingAssets.applyStatement({ connectorId, pairs: [...enumerated.values()], asOf: retiredAt, reason: RETIREMENT_REASON });
 };
 
 export interface RetireCveEvidenceDeps {
   svc: RetirementServices,
   connectorId: string,
-  /** The (asset, scope) pairs to enumerate: scope is the id OpenAEV gives the asset the CVE sources were reported for. */
+  /** The (asset, scope) pairs to state: scope is the id OpenAEV gives the asset the CVE sources were reported for. */
   pairs: ReadonlyArray<ScopePair>,
   /** The instant the read began: what its sources were not reported since is what gets retired. */
   enumeratedAt: Date,
 }
 
 /**
- * Retires the CVE evidence an OpenAEV asset no longer reports: each pair is enumerated at
- * `enumeratedAt` under its own scope, so the CVEs OpenAEV stopped reporting for that asset alone are
- * dismissed by the recompute with the reason `No longer reported by OpenAEV`, and what another
- * OpenAEV asset folded onto the same OpenCRQ asset still reports stands. Calls no service when
- * there is no pair. Returns the number of findings dismissed.
+ * Retires the CVE and weakness evidence an OpenAEV asset no longer reports: one statement per pair
+ * at `enumeratedAt` under its own scope, so what OpenAEV stopped reporting for that asset alone is
+ * retired with the reason `No longer reported by OpenAEV`, and what another OpenAEV asset folded
+ * onto the same OpenCRQ asset still reports stands. Calls no service when there is no pair. Returns
+ * the number of findings dismissed.
  */
 export const retireCveEvidence = async (deps: RetireCveEvidenceDeps): Promise<number> => {
   const { svc, connectorId, pairs, enumeratedAt } = deps;
   if (pairs.length === 0) {
     return 0;
   }
-  await svc.supportingAssets.markScopesEnumerated({ connectorId, pairs: [...pairs], enumeratedAt });
-  return svc.supportingAssets.recomputeEvidenceStateForAssets({
-    supportingAssetIds: [...new Set(pairs.map((pair) => pair.supportingAssetId))],
-    reason: RETIREMENT_REASON,
-  });
+  return svc.supportingAssets.applyStatement({ connectorId, pairs: [...pairs], asOf: enumeratedAt, reason: RETIREMENT_REASON });
 };

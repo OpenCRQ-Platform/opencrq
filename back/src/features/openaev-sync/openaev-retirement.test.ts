@@ -21,10 +21,8 @@ const makeSvc = (current: Array<CurrentObservation> = []) => ({
     findCurrentObservations: vi.fn<RetirementServices['openaevConnector']['findCurrentObservations']>().mockResolvedValue(current),
   },
   supportingAssets: {
-    markAssetsEnumerated: vi.fn<RetirementServices['supportingAssets']['markAssetsEnumerated']>().mockResolvedValue(undefined),
     refreshEvidenceSources: vi.fn<RetirementServices['supportingAssets']['refreshEvidenceSources']>().mockResolvedValue(0),
-    markScopesEnumerated: vi.fn<RetirementServices['supportingAssets']['markScopesEnumerated']>().mockResolvedValue(undefined),
-    recomputeEvidenceStateForAssets: vi.fn<RetirementServices['supportingAssets']['recomputeEvidenceStateForAssets']>().mockResolvedValue(0),
+    applyStatement: vi.fn<RetirementServices['supportingAssets']['applyStatement']>().mockResolvedValue(0),
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: vi.fn<RetirementServices['mitreAttack']['getTechniqueIdsByExternalIds']>()
@@ -53,8 +51,12 @@ const makeAttackDeps = (
   };
 };
 
-const enumerationsOf = (svc: ReturnType<typeof makeSvc>) =>
-  svc.supportingAssets.markAssetsEnumerated.mock.calls.map(([input]) => ({ ...input, supportingAssetIds: [...input.supportingAssetIds].sort() }));
+const statedPairsOf = (svc: ReturnType<typeof makeSvc>) => {
+  expect(svc.supportingAssets.applyStatement).toHaveBeenCalledOnce();
+  const [{ pairs, ...statement }] = svc.supportingAssets.applyStatement.mock.calls[0];
+  expect(statement).toEqual({ connectorId: CONNECTOR_ID, asOf: NOW, reason: REASON });
+  return pairs.map((pair) => `${pair.supportingAssetId}:${pair.scope}`).sort();
+};
 
 const judgedPairsOf = (svc: ReturnType<typeof makeSvc>) =>
   svc.openaevConnector.findCurrentObservations.mock.calls[0][0].pairs
@@ -63,16 +65,14 @@ const judgedPairsOf = (svc: ReturnType<typeof makeSvc>) =>
 
 const noServiceCall = (svc: ReturnType<typeof makeSvc>) => {
   expect(svc.openaevConnector.findCurrentObservations).not.toHaveBeenCalled();
-  expect(svc.supportingAssets.markAssetsEnumerated).not.toHaveBeenCalled();
   expect(svc.supportingAssets.refreshEvidenceSources).not.toHaveBeenCalled();
-  expect(svc.supportingAssets.markScopesEnumerated).not.toHaveBeenCalled();
-  expect(svc.supportingAssets.recomputeEvidenceStateForAssets).not.toHaveBeenCalled();
+  expect(svc.supportingAssets.applyStatement).not.toHaveBeenCalled();
   expect(svc.mitreAttack.getTechniqueIdsByExternalIds).not.toHaveBeenCalled();
 };
 
 describe('retireAttackEvidence', () => {
-  describe('enumeration', () => {
-    it('enumerates the pairs at its own instant, taken once, one call per scope', async () => {
+  describe('statement', () => {
+    it('states the pairs at its own instant, taken once, in one statement', async () => {
       const { svc, now, deps } = makeAttackDeps([makeCurrent()], {
         mirrorPairs: [
           { sourceAssetId: 'asset-1', scenarioId: 'scenario-1' },
@@ -83,11 +83,7 @@ describe('retireAttackEvidence', () => {
 
       await retireAttackEvidence(deps);
 
-      expect(enumerationsOf(svc)).toEqual(expect.arrayContaining([
-        { connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-1', 'sa-2'], scope: 'scenario-1', enumeratedAt: NOW },
-        { connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-1'], scope: 'scenario-2', enumeratedAt: NOW },
-      ]));
-      expect(svc.supportingAssets.markAssetsEnumerated).toHaveBeenCalledTimes(2);
+      expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1', 'sa-1:scenario-2', 'sa-2:scenario-1']);
       expect(now).toHaveBeenCalledTimes(1);
     });
 
@@ -101,11 +97,11 @@ describe('retireAttackEvidence', () => {
 
       await retireAttackEvidence(deps);
 
-      expect(enumerationsOf(svc)).toEqual([{ connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-1'], scope: 'scenario-1', enumeratedAt: NOW }]);
+      expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1']);
       expect(judgedPairsOf(svc)).toEqual(['asset-1:scenario-1']);
     });
 
-    it('enumerates and judges the extra scope pairs, which are already OpenCRQ ids, through the OpenAEV assets that map to them', async () => {
+    it('states and judges the extra scope pairs, which are already OpenCRQ ids, through the OpenAEV assets that map to them', async () => {
       const { svc, deps } = makeAttackDeps([], {
         assetIdMap: new Map([['asset-9', 'sa-9']]),
         mirrorPairs: [],
@@ -114,12 +110,11 @@ describe('retireAttackEvidence', () => {
 
       await retireAttackEvidence(deps);
 
-      expect(enumerationsOf(svc)).toEqual([{ connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-9'], scope: 'scenario-9', enumeratedAt: NOW }]);
+      expect(statedPairsOf(svc)).toEqual(['sa-9:scenario-9']);
       expect(judgedPairsOf(svc)).toEqual(['asset-9:scenario-9']);
-      expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({ supportingAssetIds: ['sa-9'], reason: REASON });
     });
 
-    it('judges nothing, and still enumerates, an extra scope pair no OpenAEV asset maps to', async () => {
+    it('judges nothing, and still states, an extra scope pair no OpenAEV asset maps to', async () => {
       const { svc, deps } = makeAttackDeps([], {
         mirrorPairs: [],
         extraScopePairs: [{ supportingAssetId: 'sa-9', scope: 'scenario-9' }],
@@ -127,12 +122,11 @@ describe('retireAttackEvidence', () => {
 
       await retireAttackEvidence(deps);
 
-      expect(enumerationsOf(svc)).toEqual([{ connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-9'], scope: 'scenario-9', enumeratedAt: NOW }]);
+      expect(statedPairsOf(svc)).toEqual(['sa-9:scenario-9']);
       expect(svc.openaevConnector.findCurrentObservations).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({ supportingAssetIds: ['sa-9'], reason: REASON });
     });
 
-    it('enumerates a pair given by both the mirror and the extra pairs only once', async () => {
+    it('states a pair given by both the mirror and the extra pairs only once', async () => {
       const { svc, deps } = makeAttackDeps([], {
         extraScopePairs: [
           { supportingAssetId: 'sa-1', scope: 'scenario-1' },
@@ -142,40 +136,34 @@ describe('retireAttackEvidence', () => {
 
       await retireAttackEvidence(deps);
 
-      expect(enumerationsOf(svc)).toEqual([
-        { connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-1', 'sa-3'], scope: 'scenario-1', enumeratedAt: NOW },
-      ]);
+      expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1', 'sa-3:scenario-1']);
     });
 
-    it('enumerates a pair listed twice once', async () => {
+    it('states a pair listed twice once', async () => {
       const pair = { sourceAssetId: 'asset-1', scenarioId: 'scenario-1' };
       const { svc, deps } = makeAttackDeps([], { mirrorPairs: [pair, pair] });
 
       await retireAttackEvidence(deps);
 
-      expect(enumerationsOf(svc)).toEqual([{ connectorId: CONNECTOR_ID, supportingAssetIds: ['sa-1'], scope: 'scenario-1', enumeratedAt: NOW }]);
+      expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1']);
     });
 
-    it('enumerates before it refreshes, and refreshes before it recomputes', async () => {
+    it('refreshes before it states, so a document still current is never closed', async () => {
       const order: Array<string> = [];
       const { svc, deps } = makeAttackDeps();
-      svc.supportingAssets.markAssetsEnumerated.mockImplementation(() => {
-        order.push('enumerate');
-        return Promise.resolve();
-      });
       svc.supportingAssets.refreshEvidenceSources.mockImplementation(() => {
         order.push('refresh');
         return Promise.resolve(0);
       });
-      svc.supportingAssets.recomputeEvidenceStateForAssets.mockImplementation(() => {
-        order.push('recompute');
+      svc.supportingAssets.applyStatement.mockImplementation(() => {
+        order.push('statement');
         return Promise.resolve(0);
       });
       svc.openaevConnector.findCurrentObservations.mockResolvedValue([makeCurrent()]);
 
       await retireAttackEvidence(deps);
 
-      expect(order).toEqual(['enumerate', 'refresh', 'recompute']);
+      expect(order).toEqual(['refresh', 'statement']);
     });
   });
 
@@ -257,7 +245,7 @@ describe('retireAttackEvidence', () => {
 
       expect(svc.supportingAssets.refreshEvidenceSources).not.toHaveBeenCalled();
       expect(svc.mitreAttack.getTechniqueIdsByExternalIds).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledOnce();
+      expect(svc.supportingAssets.applyStatement).toHaveBeenCalledOnce();
     });
 
     it('does not refresh what findCurrentObservations does not return, such as a superseded document', async () => {
@@ -266,7 +254,7 @@ describe('retireAttackEvidence', () => {
       await retireAttackEvidence(deps);
 
       expect(svc.supportingAssets.refreshEvidenceSources).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledWith({ supportingAssetIds: ['sa-1'], reason: REASON });
+      expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1']);
     });
 
     it('resolves the expectation type, and gives each document the scenario as its scope', async () => {
@@ -314,7 +302,7 @@ describe('retireAttackEvidence', () => {
       await retireAttackEvidence(deps);
 
       expect(svc.supportingAssets.refreshEvidenceSources).not.toHaveBeenCalled();
-      expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledOnce();
+      expect(svc.supportingAssets.applyStatement).toHaveBeenCalledOnce();
     });
 
     it('resolves every technique in one call', async () => {
@@ -331,8 +319,8 @@ describe('retireAttackEvidence', () => {
     });
   });
 
-  describe('recompute', () => {
-    it('recomputes every enumerated asset once, with the reason', async () => {
+  describe('the statement', () => {
+    it('names every pair once, with the reason', async () => {
       const { svc, deps } = makeAttackDeps([], {
         mirrorPairs: [
           { sourceAssetId: 'asset-1', scenarioId: 'scenario-1' },
@@ -344,10 +332,7 @@ describe('retireAttackEvidence', () => {
 
       await retireAttackEvidence(deps);
 
-      expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledOnce();
-      const [{ supportingAssetIds, reason }] = svc.supportingAssets.recomputeEvidenceStateForAssets.mock.calls[0];
-      expect([...supportingAssetIds].sort()).toEqual(['sa-1', 'sa-2', 'sa-9']);
-      expect(reason).toBe(REASON);
+      expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1', 'sa-1:scenario-2', 'sa-2:scenario-1', 'sa-9:scenario-9']);
     });
   });
 
@@ -380,35 +365,13 @@ describe('retireCveEvidence', () => {
     { supportingAssetId: 'sa-2', scope: 'asset-c' },
   ];
 
-  it('enumerates the pairs at the instant given, each under its own scope, then recomputes each asset once', async () => {
+  it('states the pairs at the instant given, each under its own scope', async () => {
     const svc = makeSvc();
 
     await retireCveEvidence({ svc, connectorId: CONNECTOR_ID, pairs, enumeratedAt: SINCE });
 
-    expect(svc.supportingAssets.markScopesEnumerated).toHaveBeenCalledOnce();
-    expect(svc.supportingAssets.markScopesEnumerated).toHaveBeenCalledWith({ connectorId: CONNECTOR_ID, pairs, enumeratedAt: SINCE });
-    expect(svc.supportingAssets.markAssetsEnumerated).not.toHaveBeenCalled();
-    expect(svc.supportingAssets.recomputeEvidenceStateForAssets).toHaveBeenCalledOnce();
-    const [{ supportingAssetIds, reason }] = svc.supportingAssets.recomputeEvidenceStateForAssets.mock.calls[0];
-    expect([...supportingAssetIds].sort()).toEqual(['sa-1', 'sa-2']);
-    expect(reason).toBe(REASON);
-  });
-
-  it('enumerates before it recomputes', async () => {
-    const svc = makeSvc();
-    const order: Array<string> = [];
-    svc.supportingAssets.markScopesEnumerated.mockImplementation(() => {
-      order.push('enumerate');
-      return Promise.resolve();
-    });
-    svc.supportingAssets.recomputeEvidenceStateForAssets.mockImplementation(() => {
-      order.push('recompute');
-      return Promise.resolve(0);
-    });
-
-    await retireCveEvidence({ svc, connectorId: CONNECTOR_ID, pairs, enumeratedAt: SINCE });
-
-    expect(order).toEqual(['enumerate', 'recompute']);
+    expect(svc.supportingAssets.applyStatement).toHaveBeenCalledOnce();
+    expect(svc.supportingAssets.applyStatement).toHaveBeenCalledWith({ connectorId: CONNECTOR_ID, pairs, asOf: SINCE, reason: REASON });
   });
 
   it('calls no service for an empty list of pairs', async () => {

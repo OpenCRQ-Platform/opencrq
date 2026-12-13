@@ -1,5 +1,4 @@
 import {
-  assetEnumerations,
   assetEvidence,
   assetEvidenceHistory,
   assetEvidenceSources,
@@ -25,6 +24,7 @@ import {
 import { and, eq, inArray, isNotNull, isNull, sql, TransactionRollbackError } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { rederiveFindingStates } from '../../helpers/finding-state-rederivation';
+import { sendStatementsClosingNothing } from '../../helpers/statements-closing-nothing';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -323,15 +323,14 @@ describe('Platform Seed - large estate profile', () => {
       .where(and(GENERATED_ASSET_NAME, eq(assetEvidence.currentState, 'dismissed')));
     expect(dismissed.closedNoLaterThanOpened).toBe(0);
 
-    // A retirement is learned at a walk of its asset, so none postdates the asset's last one.
+    // A retirement is learned at the walk whose statement closed the observation, never after it.
     const [retirements] = await db
       .select({
         count: sql<number>`count(*)::int`,
-        afterTheLastWalk: sql<number>`count(*) filter (where ${assetEvidenceHistory.stateChangedAt} > ${assetEnumerations.lastReportedAt})::int`,
+        afterTheLastWalk: sql<number>`count(*) filter (where ${assetEvidenceHistory.stateChangedAt} > ${assetEvidenceSources.observedAt})::int`,
       })
       .from(assetEvidenceHistory)
-      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceHistory.assetEvidenceId))
-      .innerJoin(assetEnumerations, eq(assetEnumerations.supportingAssetId, assetEvidence.supportingAssetId))
+      .innerJoin(assetEvidenceSources, and(eq(assetEvidenceSources.assetEvidenceId, assetEvidenceHistory.assetEvidenceId), eq(assetEvidenceSources.status, 'not_reported')))
       .where(eq(assetEvidenceHistory.origin, 'no_longer_reported'));
     expect(retirements.count).toBeGreaterThan(0);
     expect(retirements.afterTheLastWalk).toBe(0);
@@ -349,18 +348,10 @@ describe('Platform Seed - large estate profile', () => {
   });
 
   it('should seed every finding in the state its sources derive, so a retirement pass adds nothing to it', async () => {
-    // Run per tenant, as a connector run is: the pass files what it writes under the run's tenant.
-    const assetsByTenant = Map.groupBy(
-      await db.selectDistinct({ tenantId: assetEvidence.tenantId, assetId: assetEvidence.supportingAssetId }).from(assetEvidence),
-      (row) => row.tenantId,
-    );
     const historyRows = async () => (await db.select({ count: sql<number>`count(*)::int` }).from(assetEvidenceHistory))[0].count;
     const before = await historyRows();
 
-    for (const [tenantId, rows] of assetsByTenant) {
-      await createTestServices(db).withOrigin({ type: 'job', tenantId, jobKind: 'microsoft-graph-sync', interactive: false }).supportingAssets
-        .recomputeEvidenceStateForAssets({ supportingAssetIds: rows.map((row) => row.assetId), reason: 'No longer reported' });
-    }
+    await sendStatementsClosingNothing(db, createTestServices(db));
 
     expect(await historyRows()).toBe(before);
   });

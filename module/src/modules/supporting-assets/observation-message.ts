@@ -126,3 +126,17 @@ export const validateObservationMessage = (message: ObservationMessage, allowed:
   }
   return null;
 };
+
+/**
+ * Adds to `tally` the messages that were not accepted, by outcome and reason (`refused:subject_missing`),
+ * so a sender can report them once per run without naming what they carried.
+ */
+export const tallyUnapplied = (tally: Map<string, number>, answers: ReadonlyArray<{ answer: ObservationAnswer }>): Map<string, number> => {
+  for (const { answer } of answers) {
+    if (answer.outcome !== 'accepted') {
+      const key = 'reason' in answer ? `${answer.outcome}:${answer.reason}` : answer.outcome;
+      tally.set(key, (tally.get(key) ?? 0) + 1);
+    }
+  }
+  return tally;
+};

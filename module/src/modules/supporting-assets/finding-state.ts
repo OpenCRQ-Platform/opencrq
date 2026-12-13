@@ -1,10 +1,10 @@
-import type { EvidenceHistoryOrigin, EvidenceState, SYNC_ORIGINS } from './constants';
+import type { EvidenceHistoryOrigin, EvidenceState, ObservationResult, ObservationStatus, SYNC_ORIGINS } from './constants';
 
-/** Where one source of a finding stands, as `evidence-source-freshness.ts` reads it. */
+/** Where one source of a finding stands, as `standingOfObservation` reads it. */
 export interface SourceStanding {
   /** The source row's id, which settles two verdicts of one date. */
   id: string,
-  /** When the source last said where it stands: its test, or the later run over its asset that left it out. */
+  /** When the source last said where it stands: its test, or the statement that closed it. */
   verdictAt: Date,
   /** What its latest verdict said, whether or not the source still stands behind it. */
   exposed: boolean,
@@ -23,6 +23,43 @@ export interface DerivedFindingState {
   observedAt: Date,
   reason: string | null,
 }
+
+/**
+ * Where an observation stands, from its stored status alone: reporting while `open` or `fixed`, dated
+ * by `observed_at`. `exposed` is its last verdict even once closed, since an exposure lasted until
+ * the source stopped standing behind it.
+ */
+export const standingOfObservation = (observation: {
+  id: string,
+  status: ObservationStatus,
+  result: ObservationResult | null,
+  isExposed: boolean,
+  observedAt: Date,
+  reason: string | null,
+}): SourceStanding => {
+  const reporting = observation.status === 'open' || observation.status === 'fixed';
+  return {
+    id: observation.id,
+    verdictAt: observation.observedAt,
+    exposed: reporting ? observation.status === 'open' && observation.result !== 'pass' : observation.isExposed,
+    reporting,
+    reason: observation.reason,
+  };
+};
+
+/**
+ * The closing the platform writes on a finding left with no observation at all. A person's decision
+ * stands, and so does a finding a person handed back, which only a source may speak for again.
+ */
+export const closingOfUnobservedFinding = (
+  latest: FindingStateRow | null,
+  handedBackAt: Date | null,
+  now: Date,
+  reason: string | null,
+): DerivedFindingState | null =>
+  handedBackAt !== null || latest?.origin === 'user' || latest?.origin === 'no_longer_reported'
+    ? null
+    : { state: 'dismissed', origin: 'no_longer_reported', observedAt: now, reason };
 
 // By verdict date, then by id, so the source whose wording a row carries never depends on the
 // order the sources were read in.

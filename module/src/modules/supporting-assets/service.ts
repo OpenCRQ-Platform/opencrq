@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, ObservationStatus } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, PushedEvidenceOutcome, ReportedSoftware } from './types';
@@ -48,9 +48,8 @@ import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
-import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-freshness';
 import { compareFindingKeys } from './finding-lock-order';
-import { deriveFindingState } from './finding-state';
+import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, messageNamespace, OBSERVATION_MESSAGE_VERSION, validateObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
@@ -72,6 +71,15 @@ export class EvidenceAlreadyExistsError extends StructuredError {
 
   constructor() {
     super('This evidence already exists', { data: {} });
+  }
+}
+
+/** A statement a source may not send: it closes its observations itself, or is not registered. */
+export class StatementRefusedError extends StructuredError {
+  override readonly name: string = 'StatementRefusedError';
+
+  constructor(reason: 'closes_itself' | 'unregistered') {
+    super('This source may not send a statement', { data: { reason } });
   }
 }
 
@@ -342,10 +350,10 @@ const claimFindingLocks = async (repo: SupportingAssetsRepo): Promise<void> => {
 };
 
 /**
- * Appends, dated now, the history row each finding's sources call for (`deriveFindingState`), over
- * the given findings, or over the findings of the given assets the caller holds locked, and stores
- * on each source the status that reading gives it. A finding no source reports is left alone.
- * Returns the rows written, each with the state its finding held before.
+ * Appends, dated now, the history row each finding's observations call for (`deriveFindingState`,
+ * read from their stored status), over the given findings, or over the findings of the given assets
+ * the caller holds locked. A finding left with no observation at all is retired. Returns the rows
+ * written, each with the state its finding held before.
  */
 const rederiveFindings = async (
   repo: SupportingAssetsRepo,
@@ -355,7 +363,7 @@ const rederiveFindings = async (
 ) => {
   const ids = 'assetIds' in scope ? scope.assetIds : scope.evidenceIds;
   const sourcesByEvidenceId = new Map<string, Array<SourceStanding>>();
-  const statusChanges: Array<{ id: string, status: ObservationStatus }> = [];
+  const observed = new Set<string>();
   for (let i = 0; i < ids.length; i += BATCH_CHUNK_SIZE) {
     const chunk = ids.slice(i, i + BATCH_CHUNK_SIZE);
     for (const source of await repo.findEvidenceSourceVerdicts('assetIds' in scope ? { assetIds: chunk } : { evidenceIds: chunk })) {
@@ -363,33 +371,19 @@ const rederiveFindings = async (
       if ('lockedIds' in scope && !scope.lockedIds.has(source.assetEvidenceId)) {
         continue;
       }
-      const reporting = isSourceStillReporting(source);
-      const status = observationStatus({
-        expectation: findingIsExpectation(source),
-        origin: source.origin,
-        withdrawn: source.withdrawnAt !== null,
-        exposed: source.isExposed,
-        reporting,
-      });
-      if (status !== source.status) {
-        statusChanges.push({ id: source.id, status });
+      observed.add(source.assetEvidenceId);
+      // A person's observation never speaks for the state: their decision does.
+      if (source.origin === 'manual') {
+        continue;
       }
       const sources = sourcesByEvidenceId.get(source.assetEvidenceId) ?? [];
-      sources.push({
-        id: source.id,
-        verdictAt: sourceVerdictAt(source),
-        exposed: source.isExposed,
-        reporting,
-        reason: source.reason,
-      });
+      sources.push(standingOfObservation(source));
       sourcesByEvidenceId.set(source.assetEvidenceId, sources);
     }
   }
-  for (let i = 0; i < statusChanges.length; i += BATCH_CHUNK_SIZE) {
-    await repo.setEvidenceSourceStatuses(statusChanges.slice(i, i + BATCH_CHUNK_SIZE));
-  }
+  const unobserved = ('lockedIds' in scope ? [...scope.lockedIds] : scope.evidenceIds).filter((id) => !observed.has(id));
 
-  const evidenceIds = [...sourcesByEvidenceId.keys()];
+  const evidenceIds = [...sourcesByEvidenceId.keys(), ...unobserved];
   const latestByEvidenceId = new Map<string, FindingStateRow>();
   const handedBackAtByEvidenceId = new Map<string, Date>();
   for (let i = 0; i < evidenceIds.length; i += BATCH_CHUNK_SIZE) {
@@ -403,14 +397,12 @@ const rederiveFindings = async (
   }
 
   const now = new Date();
-  const written = [...sourcesByEvidenceId].flatMap(([assetEvidenceId, sources]) => {
+  const written = evidenceIds.flatMap((assetEvidenceId) => {
     const latest = latestByEvidenceId.get(assetEvidenceId) ?? null;
-    const derived = deriveFindingState({
-      sources,
-      latest,
-      handedBackAt: handedBackAtByEvidenceId.get(assetEvidenceId) ?? null,
-      retirementReason,
-    });
+    const sources = sourcesByEvidenceId.get(assetEvidenceId);
+    const derived = sources === undefined
+      ? (observed.has(assetEvidenceId) ? null : closingOfUnobservedFinding(latest, handedBackAtByEvidenceId.get(assetEvidenceId) ?? null, now, retirementReason))
+      : deriveFindingState({ sources, latest, handedBackAt: handedBackAtByEvidenceId.get(assetEvidenceId) ?? null, retirementReason });
     return derived === null ? [] : [{
       row: {
         id: uuidv7(),
@@ -501,7 +493,6 @@ const upsertEvidenceBatch = async (
       sourceFindingId: e.sourceFindingId,
       origin,
       source: origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown',
-      // Written as reported: `rederiveFindings` below closes it if its source has walked past it since.
       status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
@@ -1229,6 +1220,7 @@ const xtmOneFindingId = (source: string, externalId: string) => `${XTM_ONE_SOURC
 
 /** Who sends a batch of observation messages, which the messages themselves never say. */
 export type ObservationSender =
+  | { kind: 'connector', connectorId: string, source: ObservationSource }
   | { kind: 'push', identity: FindingSourcePushIdentity }
   | { kind: 'manual', userId: string };
 
@@ -1242,6 +1234,8 @@ interface ResolvedObservation {
   misconfigurationDetail?: string | null,
   /** The finding a person just added, which their observation joins. */
   assetEvidenceId?: string,
+  /** The row a connector built, filed as it is. */
+  row?: BulkEvidenceRow,
 }
 
 export interface AppliedObservation {
@@ -1267,7 +1261,12 @@ const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservatio
     && (held.misconfigurationDetail ?? null) === (resolved.misconfigurationDetail ?? null)
   : held.assetEvidenceId === resolved.assetEvidenceId);
 
-const observationSourceOf = (sender: ObservationSender): ObservationSource => (sender.kind === 'push' ? sender.identity : 'manual');
+const observationSourceOf = (sender: ObservationSender): ObservationSource => {
+  if (sender.kind === 'connector') {
+    return sender.source;
+  }
+  return sender.kind === 'push' ? sender.identity : 'manual';
+};
 
 /**
  * Holds a vulnerability's CVE row until the finding commits: the daily purge deletes a CVE nothing
@@ -1359,6 +1358,7 @@ const applyObservationBatch = async (
     (held) => held.sourceFindingId ?? '',
   );
   const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation }> = [];
+  const movedAway: Array<HeldObservation> = [];
   const closings: Array<{ entry: (typeof standing)[number], bound: HeldObservation }> = [];
   for (const entry of standing) {
     const { message, index } = entry;
@@ -1371,8 +1371,13 @@ const applyObservationBatch = async (
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target));
     if (bound === undefined && held.length > 0) {
       const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
-      answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: sameAsset ? 'moved_subject' : 'moved_asset' });
-      continue;
+      // A connector's id on another asset is its device or asset matched anew: the observation follows it.
+      if (sender.kind === 'connector' && !sameAsset) {
+        movedAway.push(...held);
+      } else {
+        answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: sameAsset ? 'moved_subject' : 'moved_asset' });
+        continue;
+      }
     }
     if (bound === undefined && isClosingStatus(message.status)) {
       answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
@@ -1408,6 +1413,16 @@ const applyObservationBatch = async (
       locationPath: entry.message.location?.path ?? null,
       locationUrl: entry.message.location?.url ?? null,
     }])));
+  } else if (sender.kind === 'connector') {
+    if (reReports.length > 0) {
+      await upsertEvidenceBatch(ctx, reReports.flatMap(({ target }) => (target.row === undefined ? [] : [target.row])));
+    }
+    for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
+      await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
+    }
+    if (movedAway.length > 0) {
+      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null);
+    }
   } else if (reReports.length > 0) {
     await upsertEvidenceBatch(ctx, reReports.map(({ entry: { message, observedAt }, target }) => ({
       id: uuidv7(),
@@ -2370,7 +2385,7 @@ export const supportingAssetsService = defineService(
         throw error;
       }
       const userId = values.userId!;
-      const cveCode = cveId === null ? null : (await atomicRepo.findCveCodes([cveId]))[0] ?? null;
+      const cveCode = cveId === null ? null : (await atomicRepo.findCveCodes([cveId])).get(cveId) ?? null;
       const message: ObservationMessage = {
         version: OBSERVATION_MESSAGE_VERSION,
         id: uuidv7(),
@@ -3035,60 +3050,6 @@ export const supportingAssetsService = defineService(
   },
 
   /**
-   * Records that a run walked these assets whole under this scope, which is what later lets the
-   * absence of a finding be read as the connector saying it is gone. `enumeratedAt` must be taken
-   * before the run's findings are ingested, so that everything it did report compares as fresher.
-   */
-  markAssetsEnumerated: async ({ repo, eventOrigin }, params: {
-    connectorId: string,
-    supportingAssetIds: Array<string>,
-    scope: string,
-    enumeratedAt: Date,
-  }) => {
-    if (!('tenantId' in eventOrigin)) {
-      throw newError('Tenant context required');
-    }
-    const { tenantId } = eventOrigin;
-    const rows = [...new Set(params.supportingAssetIds)].map((supportingAssetId) => ({
-      tenantId,
-      connectorId: params.connectorId,
-      supportingAssetId,
-      scope: params.scope,
-      lastReportedAt: params.enumeratedAt,
-    }));
-    // A run-wide enumeration marks every asset the connector walked, so the row count is the
-    // tenant's estate, not a page of it.
-    for (let i = 0; i < rows.length; i += BATCH_CHUNK_SIZE) {
-      await repo.upsertAssetEnumerationBatch(rows.slice(i, i + BATCH_CHUNK_SIZE));
-    }
-  },
-  /**
-   * The variant of `markAssetsEnumerated` for a set of (asset, scope) pairs, each walked whole
-   * under its own scope: a full re-read marks as many pairs as it holds assets, so the pairs go in
-   * batches rather than one call per scope. A pair listed twice is marked once.
-   */
-  markScopesEnumerated: async ({ repo, eventOrigin }, params: {
-    connectorId: string,
-    pairs: Array<{ supportingAssetId: string, scope: string }>,
-    enumeratedAt: Date,
-  }) => {
-    if (!('tenantId' in eventOrigin)) {
-      throw newError('Tenant context required');
-    }
-    const { tenantId } = eventOrigin;
-    const rows = [...new Map(params.pairs.map((pair) => [`${pair.supportingAssetId}\u0000${pair.scope}`, {
-      tenantId,
-      connectorId: params.connectorId,
-      supportingAssetId: pair.supportingAssetId,
-      scope: pair.scope,
-      lastReportedAt: params.enumeratedAt,
-    }])).values()];
-    for (let i = 0; i < rows.length; i += BATCH_CHUNK_SIZE) {
-      await repo.upsertAssetEnumerationBatch(rows.slice(i, i + BATCH_CHUNK_SIZE));
-    }
-  },
-
-  /**
    * The (asset, scope) pairs a connector reported CVE evidence under since the given instant, read
    * back from what was already persisted rather than tracked by the caller, so a run that ingests
    * CVEs page by page needs no growing set in memory. A CVE source is scoped by the id its
@@ -3121,9 +3082,9 @@ export const supportingAssetsService = defineService(
    * this connector under that scope whose finding is the key's (asset, technique, expectation
    * type) and whose security platform type is one of the key's `securityPlatformTypes`, so a type
    * the finding no longer carries is left to lapse; a source under another scope or another
-   * connector is left alone. Only `lastReportedAt` moves, and never backwards: neither the
-   * finding, its history, `evaluatedAt` nor the source's verdict is touched. Returns the number of
-   * sources refreshed.
+   * connector is left alone. `lastReportedAt` moves, never backwards, and a source a statement
+   * retired opens again; neither the finding, its history, `evaluatedAt` nor the source's verdict is
+   * touched. Returns the number of sources refreshed.
    */
   refreshEvidenceSources: async ({ repo }, params: {
     connectorId: string,
@@ -3140,6 +3101,7 @@ export const supportingAssetsService = defineService(
     for (let i = 0; i < params.keys.length; i += BATCH_CHUNK_SIZE) {
       const sourceIds = await repo.findEvidenceSourceIdsMatchingKeys(params.connectorId, params.keys.slice(i, i + BATCH_CHUNK_SIZE));
       refreshed += await repo.setEvidenceSourcesReportedAt(sourceIds, params.reportedAt);
+      await repo.reopenRetiredObservations(sourceIds);
     }
     return refreshed;
   },
@@ -3153,32 +3115,89 @@ export const supportingAssetsService = defineService(
     repo.findDistinctEvidenceSourceScopePairs(connectorId),
 
   /**
-   * Re-derives, on the given assets, the state of every finding a connector reports
-   * (`deriveFindingState`), after a run walked them whole: what no source reports any more is
-   * retired under `reason`. A hand-attached finding, having no source, is left alone. Returns the
-   * number of findings that changed to dismissed.
+   * A connector's statement that it read these (asset, scope) pairs whole at `asOf`: every
+   * observation it holds open or fixed there and has not reported since is closed, `not_reported`
+   * on a vulnerability or a misconfiguration, `retired` on an expectation, and the findings of those
+   * assets are derived again, what no source reports any more retired under `reason`. It compares
+   * the time each observation was last received, never the source's own date for it, so what the
+   * read itself listed is never closed. Refused for a source that sends its closings itself. Returns
+   * the number of findings that changed to dismissed.
    *
-   * One transaction per batch of assets, holding the batch's findings until it commits, so a
-   * person's dismissal or another connector's sync writing one of them waits for that batch, not
-   * for the whole pass. Inside a caller's transaction the batches share it, and `claimFindingLocks`
-   * refuses every batch after the first: such a caller passes one batch of assets at most.
+   * One transaction per batch of assets, holding the batch's findings until it commits. Inside a
+   * caller's transaction the batches share it, and `claimFindingLocks` refuses every batch after the
+   * first: such a caller passes one batch of assets at most.
    */
-  recomputeEvidenceStateForAssets: async ({ atomic, eventOrigin }, params: {
-    supportingAssetIds: Array<string>,
+  applyStatement: async ({ atomic, repo, eventOrigin }, statement: {
+    connectorId: string,
+    pairs: Array<{ supportingAssetId: string, scope: string }>,
+    asOf: Date,
     reason: string,
-  }) => {
+  }): Promise<number> => {
     const tenantId = requireTenantId(eventOrigin);
+    const registration = await repo.findConnectorRegistration(statement.connectorId);
+    if (registration?.closesItself !== false) {
+      throw new StatementRefusedError(registration === undefined ? 'unregistered' : 'closes_itself');
+    }
+    const scopesByAssetId = new Map<string, Set<string>>();
+    for (const { supportingAssetId, scope } of statement.pairs) {
+      scopesByAssetId.set(supportingAssetId, (scopesByAssetId.get(supportingAssetId) ?? new Set()).add(scope));
+    }
+    const allAssetIds = [...scopesByAssetId.keys()];
     let dismissed = 0;
-    for (let i = 0; i < params.supportingAssetIds.length; i += BATCH_CHUNK_SIZE) {
-      const assetIds = params.supportingAssetIds.slice(i, i + BATCH_CHUNK_SIZE);
-      dismissed += await atomic(async ({ repo }) => {
-        await claimFindingLocks(repo);
-        const lockedIds = new Set((await repo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
-        const written = await rederiveFindings(repo, tenantId, { assetIds, lockedIds }, params.reason);
+    for (let i = 0; i < allAssetIds.length; i += BATCH_CHUNK_SIZE) {
+      const assetIds = allAssetIds.slice(i, i + BATCH_CHUNK_SIZE);
+      dismissed += await atomic(async ({ repo: atomicRepo }) => {
+        await claimFindingLocks(atomicRepo);
+        const lockedIds = new Set((await atomicRepo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
+        const unreported = (await atomicRepo.findUnreportedObservations(statement.connectorId, assetIds, statement.asOf))
+          .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
+        for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
+          for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
+            await atomicRepo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', statement.asOf);
+          }
+        }
+        const written = await rederiveFindings(atomicRepo, tenantId, { assetIds, lockedIds }, statement.reason);
         return written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
       });
     }
     return dismissed;
+  },
+
+  /**
+   * A connector's CVE and weakness rows, applied as its observation messages (`applyObservationBatch`)
+   * under its registration: the later of two messages for an id stands, and an id sent on another
+   * asset moves there, closing the observation it left. Returns one answer per row.
+   */
+  applyObservations: async ({ atomic }, connectorId: string, rows: Array<BulkEvidenceRow>) => {
+    if (rows.length === 0) {
+      return [];
+    }
+    return atomic(async (ctx) => {
+      const registration = await ctx.repo.findConnectorRegistration(connectorId);
+      if (registration === undefined) {
+        throw newError('A connector sends observations under its registration, and this one has none', { connectorId });
+      }
+      const codes = await ctx.repo.findCveCodes([...new Set(rows.flatMap((row) => (row.cveId === null ? [] : [row.cveId])))]);
+      const messages = rows.map((row): ObservationMessage => ({
+        version: OBSERVATION_MESSAGE_VERSION,
+        id: row.sourceFindingId,
+        observedAt: row.evaluatedAt,
+        asset: { assetId: row.supportingAssetId },
+        ...(row.cveId === null
+          ? { kind: 'misconfiguration' as const, subject: { namespace: registration.source === 'openaev' ? 'openaev' : registration.defaultNamespace, name: row.misconfigurationDetail ?? null } }
+          : { kind: 'vulnerability' as const, subject: { namespace: 'cve', code: codes.get(row.cveId) ?? null } }),
+        status: row.isExposed ? 'open' : 'fixed',
+        scope: row.scope ?? '',
+      }));
+      const { applied } = await applyObservationBatch(
+        ctx,
+        { kind: 'connector', connectorId, source: registration.source },
+        registration,
+        messages,
+        () => Promise.resolve(new Map(rows.map((row) => [row.sourceFindingId, { ...row, row }]))),
+      );
+      return applied;
+    });
   },
 
   /**

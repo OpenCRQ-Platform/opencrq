@@ -29,7 +29,6 @@ import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-stat
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
 import {
   ASSET_EVIDENCE_KEY,
-  assetEnumerations,
   assetEvidence,
   assetEvidenceHistory,
   assetEvidenceSources,
@@ -1199,7 +1198,6 @@ export const supportingAssetsRepository = defineRepository({
       ['supporting_asset_tags', 'supporting_asset_id', ['tag_id', 'connector_id', 'pushed_by_xtm_one']],
       ['asset_group_members', 'supporting_asset_id', ['asset_group_id', 'source', 'connector_id']],
       ['supporting_asset_manual_values', 'supporting_asset_id', ['attribute']],
-      ['asset_enumerations', 'supporting_asset_id', ['connector_id', 'scope']],
       ['support_to_primary_links', 'supporting_asset_id', ['primary_asset_id']],
       ['dependency_rule_suppressions', 'supporting_asset_id', ['primary_asset_id']],
       ['support_to_support_links', 'provider_asset_id', ['dependent_asset_id']],
@@ -1994,38 +1992,72 @@ export const supportingAssetsRepository = defineRepository({
       .select({
         id: views.assetEvidenceSources.id,
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
-        connectorId: views.assetEvidenceSources.connectorId,
         origin: views.assetEvidenceSources.origin,
-        withdrawnAt: views.assetEvidenceSources.withdrawnAt,
-        isExposed: views.assetEvidenceSources.isExposed,
-        reason: views.assetEvidenceSources.reason,
-        sourceReportedAt: views.assetEvidenceSources.lastReportedAt,
-        evaluatedAt: views.assetEvidenceSources.evaluatedAt,
         status: views.assetEvidenceSources.status,
-        enumerationReportedAt: views.assetEnumerations.lastReportedAt,
+        result: views.assetEvidenceSources.result,
+        isExposed: views.assetEvidenceSources.isExposed,
+        observedAt: views.assetEvidenceSources.observedAt,
+        reason: views.assetEvidenceSources.reason,
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .where('assetIds' in scope ? inArray(views.assetEvidence.supportingAssetId, ids) : inArray(views.assetEvidenceSources.assetEvidenceId, ids));
+  },
+  findUnreportedObservations: ({ db, views }, connectorId: string, assetIds: ReadonlyArray<string>, asOf: Date) => {
+    if (assetIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return db
+      .select({
+        id: views.assetEvidenceSources.id,
+        supportingAssetId: views.assetEvidence.supportingAssetId,
+        scope: views.assetEvidenceSources.scope,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
-      .leftJoin(views.assetEnumerations, and(
-        eq(views.assetEnumerations.connectorId, views.assetEvidenceSources.connectorId),
-        eq(views.assetEnumerations.supportingAssetId, views.assetEvidence.supportingAssetId),
-        eq(views.assetEnumerations.scope, views.assetEvidenceSources.scope),
-      ))
       .where(and(
-        'assetIds' in scope ? inArray(views.assetEvidence.supportingAssetId, ids) : inArray(views.assetEvidenceSources.assetEvidenceId, ids),
-        reportedObservation(views),
+        eq(views.assetEvidenceSources.connectorId, connectorId),
+        inUuids(views.assetEvidence.supportingAssetId, [...assetIds]),
+        inArray(views.assetEvidenceSources.status, ['open', 'fixed']),
+        sql`${views.assetEvidenceSources.lastReportedAt} < ${asOf.toISOString()}::timestamptz`,
       ));
   },
-  setEvidenceSourceStatuses: async ({ db }, changes: ReadonlyArray<{ id: string, status: ObservationStatus }>) => {
-    for (const [status, rows] of Map.groupBy(changes, (change) => change.status)) {
-      await db.update(assetEvidenceSources)
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
-        .set({ status, updatedAt: sql`now()` as unknown as Date })
-        .where(and(inUuids(assetEvidenceSources.id, rows.map((row) => row.id)), ne(assetEvidenceSources.status, status)));
+  /** Closes these observations at `asOf` with `status`, those still open or fixed and not reported since. */
+  closeUnreportedObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, asOf: Date) => {
+    if (ids.length === 0) {
+      return 0;
     }
+    const at = sql`${asOf.toISOString()}::timestamptz`;
+    const closed = await db.update(assetEvidenceSources)
+      .set({
+        status,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+        observedAt: sql`GREATEST(${assetEvidenceSources.observedAt}, ${at})` as unknown as Date,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+        updatedAt: sql`now()` as unknown as Date,
+      })
+      .where(and(
+        inUuids(assetEvidenceSources.id, [...ids]),
+        inArray(assetEvidenceSources.status, ['open', 'fixed']),
+        sql`${assetEvidenceSources.lastReportedAt} < ${at}`,
+      ))
+      .returning();
+    return closed.length;
+  },
+  findConnectorRegistration: async ({ db, views }, connectorId: string) => {
+    const [registration] = await db
+      .select({
+        source: views.findingSourceRegistrations.source,
+        namespaces: views.findingSourceRegistrations.namespaces,
+        defaultNamespace: views.findingSourceRegistrations.defaultNamespace,
+        closesItself: views.findingSourceRegistrations.closesItself,
+      })
+      .from(views.findingSourceRegistrations)
+      .where(eq(views.findingSourceRegistrations.connectorId, connectorId));
+    return registration;
   },
   findConnectorSources: async ({ db, views }, connectorIds: ReadonlyArray<string>): Promise<Map<string, ObservationSource>> => {
     if (connectorIds.length === 0) {
@@ -2036,12 +2068,12 @@ export const supportingAssetsRepository = defineRepository({
       .where(inUuids(views.integrationSettings.id, [...connectorIds]));
     return new Map(rows.map((row) => [row.id, row.source]));
   },
-  findCveCodes: async ({ db, views }, ids: ReadonlyArray<string>) => {
+  findCveCodes: async ({ db, views }, ids: ReadonlyArray<string>): Promise<Map<string, string>> => {
     if (ids.length === 0) {
-      return [];
+      return new Map();
     }
-    const rows = await db.select({ cveId: views.cve.cveId }).from(views.cve).where(inUuids(views.cve.id, [...ids]));
-    return rows.map((row) => row.cveId);
+    const rows = await db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).where(inUuids(views.cve.id, [...ids]));
+    return new Map(rows.map((row) => [row.id, row.cveId]));
   },
   /** The verdict each source of these findings holds, which a new observation is compared against before it replaces it. */
   findEvidenceSourceStandings: ({ db, views }, evidenceIds: Array<string>) => {
@@ -2123,6 +2155,16 @@ export const supportingAssetsRepository = defineRepository({
         sql`(${views.assetEvidence.supportingAssetId}, ${views.assetEvidenceSources.scope}, ${views.assetEvidence.mitreTechniqueId}, ${views.assetEvidence.expectationType}, ${views.assetEvidence.securityPlatformType}) in (${keyTuples})`,
       ));
     return rows.map((row) => row.id);
+  },
+  /** Reopens those of these observations a statement retired: their source stands behind them again. */
+  reopenRetiredObservations: async ({ db }, ids: ReadonlyArray<string>) => {
+    if (ids.length === 0) {
+      return;
+    }
+    await db.update(assetEvidenceSources)
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+      .set({ status: 'open', updatedAt: sql`now()` as unknown as Date })
+      .where(and(inUuids(assetEvidenceSources.id, [...ids]), eq(assetEvidenceSources.status, 'retired')));
   },
   /** Only the sync clock moves, and never backwards: a stale caller must not make a source look older than it is. */
   setEvidenceSourcesReportedAt: async ({ db }, ids: Array<string>, reportedAt: Date) => {
@@ -2457,7 +2499,9 @@ export const supportingAssetsRepository = defineRepository({
       return;
     }
     const weight = (row: string) => sql.raw(`CASE WHEN ${row}.status <> 'open' THEN 0 WHEN ${row}.result = 'pass' THEN 1 ELSE 2 END`);
-    const isNewer = sql`(excluded.observed_at > asset_evidence_sources.observed_at
+    const reopensSilence = sql`(asset_evidence_sources.origin = 'connector' AND asset_evidence_sources.status IN ('not_reported', 'retired')
+      AND excluded.status IN ('open', 'fixed'))`;
+    const isNewer = sql`(${reopensSilence} OR excluded.observed_at > asset_evidence_sources.observed_at
       OR (excluded.observed_at = asset_evidence_sources.observed_at AND ${weight('excluded')} >= ${weight('asset_evidence_sources')}))`;
     const newerOr = (column: string) => sql`CASE WHEN ${isNewer} THEN ${sql.raw(`excluded.${column}`)} ELSE ${sql.raw(`asset_evidence_sources.${column}`)} END`;
     // A message naming no location leaves the one held.
@@ -2480,7 +2524,7 @@ export const supportingAssetsRepository = defineRepository({
       fixAvailable: newerOr('fix_available'),
       result: newerOr('result'),
       status: newerOr('status'),
-      observedAt: sql`GREATEST(asset_evidence_sources.observed_at, excluded.observed_at)`,
+      observedAt: sql`CASE WHEN ${reopensSilence} THEN excluded.observed_at ELSE GREATEST(asset_evidence_sources.observed_at, excluded.observed_at) END`,
       firstSeenAt: sql`LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at)`,
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
       // Moved by an older message too: the source just listed the observation.
@@ -2515,7 +2559,9 @@ export const supportingAssetsRepository = defineRepository({
         cveCode: views.cve.cveId,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
+        misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        origin: views.assetEvidenceSources.origin,
         status: views.assetEvidenceSources.status,
         result: views.assetEvidenceSources.result,
         observedAt: views.assetEvidenceSources.observedAt,
@@ -2605,18 +2651,6 @@ export const supportingAssetsRepository = defineRepository({
         inArray(views.assetEvidence.misconfigurationDetail, [...new Set(pairs.map((p) => p.weakness))]),
       ));
     return rows.map((row) => `${row.supportingAssetId}:${row.weakness}`).filter((key) => wanted.has(key));
-  },
-  /** The mark a run leaves on an asset it walked whole, which is what dates the sources' silence. */
-  upsertAssetEnumerationBatch: async ({ db }, rows: Array<typeof assetEnumerations.$inferInsert>) => {
-    if (rows.length === 0) {
-      return;
-    }
-    await db.insert(assetEnumerations).values(rows).onConflictDoUpdate({
-      target: [assetEnumerations.connectorId, assetEnumerations.supportingAssetId, assetEnumerations.scope],
-      // Runs are replayed oldest-first within a sync, but a resumed job may revisit an older one:
-      // the mark only ever moves forward.
-      set: { lastReportedAt: sql`GREATEST(asset_enumerations.last_reported_at, excluded.last_reported_at)` },
-    });
   },
   updateEvidenceSourceRefsBatch: async (
     { db },

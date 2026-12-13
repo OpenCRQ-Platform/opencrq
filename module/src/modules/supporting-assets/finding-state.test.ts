@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DerivedFindingState, FindingStateRow, SourceStanding } from './finding-state';
-import { deriveFindingState } from './finding-state';
+import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 
@@ -121,5 +121,34 @@ describe('deriveFindingState', () => {
     it('hears no verdict from before the handover, even after a later one took the finding over', () => {
       expect(derive(row('dismissed', 'not_exposed'), [exposed(9), notExposed(11)], handedBackAt)).toBeNull();
     });
+  });
+});
+
+describe('standingOfObservation', () => {
+  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r' };
+
+  it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | null, boolean, boolean, boolean]>([
+    ['an open defect reports exposed', 'open', null, true, true, true],
+    ['a fixed defect reports not exposed', 'fixed', null, false, true, false],
+    ['a failing expectation reports exposed', 'open', 'fail', true, true, true],
+    ['a passing expectation reports not exposed', 'open', 'pass', false, true, false],
+    ['a withdrawn defect no longer reports, keeping its last verdict', 'withdrawn', null, true, false, true],
+    ['an unreported defect no longer reports, keeping its last verdict', 'not_reported', null, true, false, true],
+    ['a retired expectation no longer reports, keeping its last verdict', 'retired', 'pass', false, false, false],
+  ])('reads %s', (_, status, result, isExposed, reporting, standsExposed) => {
+    expect(standingOfObservation({ ...observation, status, result, isExposed })).toEqual({ id: 'o', verdictAt: day(4), reporting, exposed: standsExposed, reason: 'r' });
+  });
+});
+
+describe('closingOfUnobservedFinding', () => {
+  it('retires a finding left with no observation, dated now', () => {
+    expect(closingOfUnobservedFinding(row('applicable', 'exposed'), null, day(9), RETIRED)).toEqual(toNoLongerReported(9));
+    expect(closingOfUnobservedFinding(null, null, day(9), RETIRED)).toEqual(toNoLongerReported(9));
+  });
+
+  it('leaves a person\'s decision, a finding a person handed back and a finding already retired as they are', () => {
+    expect(closingOfUnobservedFinding(row('applicable', 'user'), null, day(9), RETIRED)).toBeNull();
+    expect(closingOfUnobservedFinding(row('applicable', 'reset'), day(8), day(9), RETIRED)).toBeNull();
+    expect(closingOfUnobservedFinding(row('dismissed', 'no_longer_reported'), null, day(9), RETIRED)).toBeNull();
   });
 });

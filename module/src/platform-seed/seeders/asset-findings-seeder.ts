@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { cve } from '../../modules/cve/schema';
 import { mitreTechniques } from '../../modules/mitre-attack/schema';
-import { assetEnumerations, assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '../../modules/supporting-assets/schema';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { ACME_EXPECTATION_FINDING_SPECS } from '../data/acme-expectation-findings';
 import { ACME_FINDING_SPECS } from '../data/acme-findings';
 import {
@@ -36,7 +36,6 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
   const verdictRows: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
   // The scanner's last walk of each asset it reports on: what it left out then reads as no longer reported.
   const lastWalkAt = daysAgo(now, LAST_SYNC_DAYS_AGO);
-  const walkedAssetIds = new Set<string>();
   // The observation ids the connectors build, from the ids the assets, CVEs and techniques carry at their source.
   const sourceAssetIdOf = new Map((await db.select({
     connectorId: supportingAssetSources.connectorId,
@@ -155,7 +154,6 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
         observedAt: createdAt,
         recordedAt: createdAt,
       });
-      walkedAssetIds.add(spec.assetId);
       evidenceSourceRows.push({
         id: assetFindingSourceId(index),
         tenantId: Tenant_Acme,
@@ -169,7 +167,8 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
         lastSeenAt: lastReportedAt,
         lastReportedAt,
         evaluatedAt: lastReportedAt,
-        observedAt: lastReportedAt,
+        // What the statement of the last walk, which left it out, dates it with.
+        observedAt: lastReportedAt.getTime() < lastWalkAt.getTime() ? lastWalkAt : lastReportedAt,
       });
     }
   });
@@ -277,13 +276,6 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
   await db.insert(assetEvidenceSources).values(evidenceSourceRows);
   await db.insert(assetEvidenceHistory).values(historyRows);
   await db.insert(assetEvidenceVerdicts).values(verdictRows);
-  await db.insert(assetEnumerations).values([...walkedAssetIds].map((supportingAssetId) => ({
-    tenantId: Tenant_Acme,
-    connectorId: IntegrationSetting_AcmeMicrosoftGraph,
-    supportingAssetId,
-    scope: '',
-    lastReportedAt: lastWalkAt,
-  })));
 
   // The rows above go straight to the database, so the finding write path never resolved them.
   await services.withOrigin({ type: 'system' }).techniqueMapping.resolveTechniquesForCves(

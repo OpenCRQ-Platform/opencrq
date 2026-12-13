@@ -254,6 +254,19 @@ describe('XTM One evidence push', () => {
     expect(withdrawn.observedAt.getTime()).toBeGreaterThanOrEqual(receivedFrom.getTime());
   });
 
+  it('keeps a closing XTM One holds against an older open, which only a connector\'s statement closing gives way to', async () => {
+    const assetId = await pushedHost('xtm-host-1');
+    await push([finding('f-1', { observedAt: new Date('2026-12-02T00:00:00Z') })]);
+    await db.update(assetEvidenceSources).set({ status: 'not_reported' }).where(eq(assetEvidenceSources.sourceFindingId, 'xtm_one:tenable:f-1'));
+
+    const [older] = await push([finding('f-1', { observedAt: new Date('2026-12-01T00:00:00Z') })]);
+
+    expect(older).toMatchObject({ outcome: 'ignored', reason: 'older' });
+    expect(await db.select({ status: assetEvidenceSources.status, observedAt: assetEvidenceSources.observedAt }).from(assetEvidenceSources))
+      .toEqual([{ status: 'not_reported', observedAt: new Date('2026-12-02T00:00:00Z') }]);
+    expect(await findingsOf(assetId)).toHaveLength(1);
+  });
+
   it('refuses a push that moves an observation to another asset, and applies the rest of its batch', async () => {
     await pushedHost('xtm-host-1');
     const otherId = await pushedHost('xtm-host-2');

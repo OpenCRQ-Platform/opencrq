@@ -58,8 +58,7 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
   /** Defender's run walked the asset without reporting the finding, and retires what it no longer reports. */
   const defenderRetirement = async (tx: OverlappingTransaction, supportingAssetId: string, enumeratedAt: Date) => {
     const svc = createTestServices(tx).withOrigin(defenderOrigin).supportingAssets;
-    await svc.markAssetsEnumerated({ connectorId: defenderId, supportingAssetIds: [supportingAssetId], scope: '', enumeratedAt });
-    return svc.recomputeEvidenceStateForAssets({ supportingAssetIds: [supportingAssetId], reason: RETIREMENT_REASON });
+    return svc.applyStatement({ connectorId: defenderId, pairs: [{ supportingAssetId, scope: '' }], asOf: enumeratedAt, reason: RETIREMENT_REASON });
   };
 
   const historyOf = (evidenceId: string) => db
@@ -252,9 +251,9 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
       await pause();
     });
 
-    const retireAll = (svc: ReturnType<typeof services.withOrigin>['supportingAssets']) => svc
-      .markAssetsEnumerated({ connectorId: defenderId, supportingAssetIds: assetIds, scope: '', enumeratedAt: new Date() })
-      .then(() => svc.recomputeEvidenceStateForAssets({ supportingAssetIds: assetIds, reason: RETIREMENT_REASON }));
+    const retireAll = (svc: ReturnType<typeof services.withOrigin>['supportingAssets']) => svc.applyStatement({
+      connectorId: defenderId, pairs: assetIds.map((supportingAssetId) => ({ supportingAssetId, scope: '' })), asOf: new Date(), reason: RETIREMENT_REASON,
+    });
 
     it('should retire every finding, one batch after another', async () => {
       expect(await retireAll(services.withOrigin(defenderOrigin).supportingAssets)).toBe(2);

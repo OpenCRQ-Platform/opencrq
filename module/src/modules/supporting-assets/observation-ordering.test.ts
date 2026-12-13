@@ -22,6 +22,16 @@ describe('supersedesObservation', () => {
     expect(supersedesObservation({ observedAt: t0, status: 'retired' }, { observedAt: t0, status: 'open', result: 'pass' })).toBe(false);
   });
 
+  it('lets a report reopen what a statement closed on a connector\'s observation, whatever its date, and never a withdrawal', () => {
+    expect(supersedesObservation({ observedAt: t0, status: 'open' }, { observedAt: t1, status: 'not_reported', origin: 'connector' })).toBe(true);
+    expect(supersedesObservation({ observedAt: t0, status: 'open', result: 'pass' }, { observedAt: t1, status: 'retired', origin: 'connector' })).toBe(true);
+    expect(supersedesObservation({ observedAt: t0, status: 'open' }, { observedAt: t1, status: 'withdrawn', origin: 'connector' })).toBe(false);
+  });
+
+  it('keeps a closing a source sent itself against an older report', () => {
+    expect(supersedesObservation({ observedAt: t0, status: 'open' }, { observedAt: t1, status: 'not_reported', origin: 'xtm_one' })).toBe(false);
+  });
+
   it('lets the later of two equal observations stand', () => {
     expect(supersedesObservation({ observedAt: t0, status: 'open' }, { observedAt: t0, status: 'open' })).toBe(true);
   });

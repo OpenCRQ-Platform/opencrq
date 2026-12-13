@@ -1,3 +1,4 @@
+import type * as AppModule from '@app/module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobContext } from '@app/module';
 import type { GraphSyncPayload, GraphSyncState } from './graph-types';
@@ -11,9 +12,9 @@ const mockIsTokenExpired = vi.fn().mockReturnValue(false);
 const mockUpsertDefenderReports = vi.fn().mockResolvedValue(undefined);
 const mockGetCveIdMap = vi.fn().mockResolvedValue(new Map());
 const mockBulkUpsertAssets = vi.fn().mockResolvedValue(new Map());
-const mockBulkUpsertEvidence = vi.fn().mockResolvedValue({ applicable: 0, dismissed: 0 });
-const mockMarkEnumerated = vi.fn().mockResolvedValue(undefined);
-const mockRecomputeState = vi.fn().mockResolvedValue(0);
+const mockApplyObservations = vi.fn().mockResolvedValue([]);
+const mockApplyStatement = vi.fn().mockResolvedValue(0);
+const pairsOf = (...supportingAssetIds: Array<string>) => supportingAssetIds.map((supportingAssetId) => ({ supportingAssetId, scope: '' }));
 const mockGetRelationEndpoints = vi.fn().mockResolvedValue({ devices: [], identities: [] });
 const mockListRelations = vi.fn().mockResolvedValue([]);
 const mockReconcileRelations = vi.fn().mockResolvedValue({ written: 0, removed: 0 });
@@ -27,9 +28,8 @@ const mockWithOrigin = vi.fn().mockReturnValue({
   cve: { upsertDefenderReports: mockUpsertDefenderReports, getCveIdMap: mockGetCveIdMap },
   supportingAssets: {
     bulkUpsertAssets: mockBulkUpsertAssets,
-    bulkUpsertEvidence: mockBulkUpsertEvidence,
-    markAssetsEnumerated: mockMarkEnumerated,
-    recomputeEvidenceStateForAssets: mockRecomputeState,
+    applyObservations: mockApplyObservations,
+    applyStatement: mockApplyStatement,
     getConnectorRelationEndpoints: mockGetRelationEndpoints,
     listConnectorRelations: mockListRelations,
     reconcileConnectorRelations: mockReconcileRelations,
@@ -45,7 +45,8 @@ vi.mock('../../utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logTrace: mockLogTrace, logFromError: vi.fn(), logTraceFromError: mockLogTraceFromError }),
 }));
 
-vi.mock('@app/module', () => ({
+vi.mock('@app/module', async (importOriginal) => ({
+  tallyUnapplied: (await importOriginal<typeof AppModule>()).tallyUnapplied,
   allServiceDefinitions: [],
   ASSET_CRITICALITY_SEVERITY: { unknown: 0, low: 1, medium: 2, high: 3, very_high: 4 },
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),
@@ -752,19 +753,18 @@ describe('graphSyncHandler — findings Defender no longer reports', () => {
     } as never);
     mockBulkUpsertAssets.mockResolvedValue(new Map([['aa11', 'asset-a'], ['bb22', 'asset-b']]));
     mockGetCveIdMap.mockResolvedValue(new Map([['CVE-2026-0001', 'cve-1']]));
-    mockRecomputeState.mockResolvedValue(3);
+    mockApplyStatement.mockResolvedValue(3);
     await storeThroughTransaction();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    mockMarkEnumerated.mockClear();
-    mockRecomputeState.mockClear();
+    mockApplyStatement.mockClear();
     transaction.mockClear();
   });
 
-  it('marks, on the devices it stored, the enumeration the recompute reads, in a transaction after the storing one', async () => {
+  it('sends the statement of the devices it stored, in a transaction after the storing one', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockImplementation(() => Promise.resolve(emptyHuntingResponse()))
       .mockResolvedValueOnce(hunting([{ Count: 2 }]))
@@ -775,22 +775,16 @@ describe('graphSyncHandler — findings Defender no longer reports', () => {
 
     await graphSyncHandler(ctx);
 
-    expect(mockMarkEnumerated).toHaveBeenCalledTimes(1);
-    expect(mockMarkEnumerated).toHaveBeenCalledWith({
+    expect(mockApplyStatement).toHaveBeenCalledTimes(1);
+    expect(mockApplyStatement).toHaveBeenCalledWith({
       connectorId: 'connector-id-abc',
-      supportingAssetIds: ['asset-a', 'asset-b'],
-      scope: '',
-      enumeratedAt: expect.any(Date),
-    });
-    expect(mockRecomputeState).toHaveBeenCalledTimes(1);
-    expect(mockRecomputeState).toHaveBeenCalledWith({
-      supportingAssetIds: ['asset-a', 'asset-b'],
+      pairs: pairsOf('asset-a', 'asset-b'),
+      asOf: expect.any(Date),
       reason: 'No longer reported by Microsoft Defender',
     });
     expect(transaction).toHaveBeenCalledTimes(2);
-    expect(transaction.mock.invocationCallOrder[1]).toBeGreaterThan(mockBulkUpsertEvidence.mock.invocationCallOrder.at(-1)!);
-    expect(mockMarkEnumerated.mock.invocationCallOrder[0]).toBeGreaterThan(transaction.mock.invocationCallOrder[1]);
-    expect(mockRecomputeState.mock.invocationCallOrder[0]).toBeGreaterThan(mockMarkEnumerated.mock.invocationCallOrder[0]);
+    expect(transaction.mock.invocationCallOrder[1]).toBeGreaterThan(mockApplyObservations.mock.invocationCallOrder.at(-1)!);
+    expect(mockApplyStatement.mock.invocationCallOrder[0]).toBeGreaterThan(transaction.mock.invocationCallOrder[1]);
   });
 
   it('leaves out a device carrying a finding row validation rejected, whose absent CVEs are a drop, not a fix', async () => {
@@ -807,9 +801,7 @@ describe('graphSyncHandler — findings Defender no longer reports', () => {
 
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
-    expect(mockMarkEnumerated).toHaveBeenCalledWith(expect.objectContaining({
-      supportingAssetIds: ['asset-a'],
-    }));
+    expect(mockApplyStatement).toHaveBeenCalledWith(expect.objectContaining({ pairs: pairsOf('asset-a') }));
   });
 
   it('reports the dismissed count in the run steps and carries it across a retry', async () => {
@@ -854,8 +846,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    mockMarkEnumerated.mockClear();
-    mockRecomputeState.mockClear();
+    mockApplyStatement.mockClear();
     transaction.mockClear();
   });
 
@@ -877,7 +868,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; partial config
-    const evidenceRows = mockBulkUpsertEvidence.mock.calls[0][0] as Array<{ sourceFindingId: string }>;
+    const evidenceRows = mockApplyObservations.mock.calls[0][1] as Array<{ sourceFindingId: string }>;
     expect(evidenceRows).toHaveLength(2);
     expect(evidenceRows.map((row) => row.sourceFindingId)).toEqual(['bb22:CVE-2026-0001', 'bb22:CVE-2026-0001']);
   });
@@ -900,7 +891,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; partial config
-    const evidenceRows = mockBulkUpsertEvidence.mock.calls[0][0] as Array<{ externalReference: string | null }>;
+    const evidenceRows = mockApplyObservations.mock.calls[0][1] as Array<{ externalReference: string | null }>;
     expect(evidenceRows.map((row) => row.externalReference)).toEqual(['aa11', 'bb22']);
   });
 
@@ -919,8 +910,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
 
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
-    expect(mockMarkEnumerated).toHaveBeenCalledWith(expect.objectContaining({ supportingAssetIds: ['asset-c'] }));
-    expect(mockRecomputeState).toHaveBeenCalledWith(expect.objectContaining({ supportingAssetIds: ['asset-c'] }));
+    expect(mockApplyStatement).toHaveBeenCalledWith(expect.objectContaining({ pairs: pairsOf('asset-c') }));
   });
 
   it('reconciles the asset once through the survivor\'s own row when both sides of the merge are stored together', async () => {
@@ -937,7 +927,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
 
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
-    expect(mockMarkEnumerated).toHaveBeenCalledWith(expect.objectContaining({ supportingAssetIds: ['asset-a'] }));
+    expect(mockApplyStatement).toHaveBeenCalledWith(expect.objectContaining({ pairs: pairsOf('asset-a') }));
   });
 
   it('still reconciles a device whose merge target is itself', async () => {
@@ -951,7 +941,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
 
     await graphSyncHandler(makeCtx({ tenantId: 'tenant-abc' }));
 
-    expect(mockMarkEnumerated).toHaveBeenCalledWith(expect.objectContaining({ supportingAssetIds: ['asset-a'] }));
+    expect(mockApplyStatement).toHaveBeenCalledWith(expect.objectContaining({ pairs: pairsOf('asset-a') }));
   });
 });
 
@@ -1008,7 +998,7 @@ describe('graphSyncHandler: the software a finding names', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    mockBulkUpsertEvidence.mockClear();
+    mockApplyObservations.mockClear();
   });
 
   it('files one finding per device and CVE, carrying every version Defender names for it', async () => {
@@ -1034,7 +1024,7 @@ describe('graphSyncHandler: the software a finding names', () => {
 
     expect(String(fetchMock.mock.calls[3][1].body)).toContain('SoftwareVendor, SoftwareName, SoftwareVersion');
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; the handler's own rows
-    const evidenceRows = mockBulkUpsertEvidence.mock.calls[0][0] as Array<{ software: unknown }>;
+    const evidenceRows = mockApplyObservations.mock.calls[0][1] as Array<{ software: unknown }>;
     expect(evidenceRows.map((row) => row.software)).toEqual([[
       { vendor: 'openssl', name: 'openssl', version: '3.0.15.0' },
       { vendor: 'openssl', name: 'openssl', version: '4.0.2.0' },
