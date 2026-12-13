@@ -10,7 +10,7 @@ import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -774,6 +774,13 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /** The OpenAEV injector contract of the inject behind a technique expectation, null when the inject names none or is gone. */
   sourceInjectorContractId: text('source_injector_contract_id'),
   reportedSeverity: text('reported_severity'),
+  /** Shown with the source, read by no computation, as are the next three. */
+  reportedCweIds: text('reported_cwe_ids').array(),
+  /** The version the source saw on the asset, as it wrote it: no product name comes with it to file it as software. */
+  installedVersion: text('installed_version'),
+  fixedVersion: text('fixed_version'),
+  /** Null when the source does not say. */
+  fixAvailable: boolean('fix_available'),
   firstSeenAt: timestamp('first_seen_at', { withTimezone: true }),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
   /** The sync clock, unlike `lastSeenAt` which carries the connector's own observation time. */
@@ -795,6 +802,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   check('asset_evidence_sources_pushed_ck', sql`${table.origin} = 'connector' OR ${table.connectorId} IS NULL`),
   check('asset_evidence_sources_status_ck', sql`${table.status} IN (${literals(OBSERVATION_STATUS_VALUES)})`),
   check('asset_evidence_sources_result_ck', sql`${table.result} IN (${literals(OBSERVATION_RESULT_VALUES)})`),
+  check('asset_evidence_sources_reported_cwe_ids_ck', sql`cardinality(${table.reportedCweIds}) <= ${sql.raw(String(REPORTED_CWE_IDS_MAX))}`),
   index('asset_evidence_sources_created_by_idx').on(table.createdBy).where(sql`${table.createdBy} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),

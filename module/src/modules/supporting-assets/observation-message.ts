@@ -36,6 +36,11 @@ export interface ObservationMessage {
   reason?: string | null,
   externalReference?: string | null,
   reportedSeverity?: string | null,
+  /** This and the next three replace the values held unless the source holds a newer observation, and clear when absent. */
+  reportedCweIds?: ReadonlyArray<string> | null,
+  installedVersion?: string | null,
+  fixedVersion?: string | null,
+  fixAvailable?: boolean | null,
   pushedSource?: string | null,
   readsVersion?: boolean,
   sourceInjectorContractId?: string | null,
