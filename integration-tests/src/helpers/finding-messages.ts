@@ -1,5 +1,5 @@
 import type { MisconfigurationKind, ObservationMessage } from '@app/module';
-import { isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import type { TestServices } from '../setup/test-context';
 
 /** What every fixture message names: its id at the source, the OpenCRQ asset it is on and when the source saw it. */
@@ -51,8 +51,8 @@ export const techniqueMessage = (fixture: Observed & {
 }): ObservationMessage => ({
   ...observed({ ...fixture, scope: fixture.scenario ?? fixture.scope }),
   kind: 'expectation',
-  subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${fixture.family}`, name: fixture.name },
-  tests: { techniques: [fixture.technique], function: fixture.tested, defenceFamily: fixture.family },
+  subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${fitDefenceFamily(fixture.family)}`, name: fixture.name },
+  tests: { techniques: [fixture.technique], function: fixture.tested, defenceFamily: fitDefenceFamily(fixture.family) },
   result: fixture.passed ? 'pass' : 'fail',
   status: 'open',
 });

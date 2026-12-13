@@ -52,6 +52,10 @@ describe('fitObservationMessage', () => {
     expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, defenceFamily: `${long(300)}-edr` } }).tests?.defenceFamily).toBe(edr);
   });
 
+  it('cuts a defence family between two characters, never inside one', () => {
+    expect(fitDefenceFamily(`${'y'.repeat(246)}🛡🛡${long(20)}`).startsWith(`${'y'.repeat(246)}~`)).toBe(true);
+  });
+
   it('reads a technique id in lower case or padded as the id it spells', () => {
     expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, techniques: [' t1059.001 '] } }).tests?.techniques).toEqual(['T1059.001']);
   });

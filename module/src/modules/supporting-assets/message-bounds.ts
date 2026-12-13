@@ -24,12 +24,23 @@ const fnv1a = (value: string): string => {
 };
 
 /**
- * A defence family cut to its bound, ending in a hash of the whole value when it is cut: the family
- * keys the finding, and two long families cut alike would otherwise file one finding.
+ * A defence family cut to its bound, never inside a character, ending in a hash of the whole value
+ * when it is cut: the family keys the finding, and two long families cut alike would otherwise file
+ * one finding. `fit_defence_family` in the database cuts the same way, and the two must agree.
  */
-export const fitDefenceFamily = (family: string): string => (family.length > OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH
-  ? `${family.slice(0, OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH - 9)}~${fnv1a(family)}`
-  : family);
+export const fitDefenceFamily = (family: string): string => {
+  if (family.length <= OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH) {
+    return family;
+  }
+  let kept = '';
+  for (const character of family) {
+    if (kept.length + character.length > OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH - 9) {
+      break;
+    }
+    kept += character;
+  }
+  return `${kept}~${fnv1a(family)}`;
+};
 
 /**
  * A connector's message cut to the bounds of the schema, so a value a source reads past a bound is

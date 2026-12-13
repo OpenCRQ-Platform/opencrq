@@ -13,6 +13,48 @@ AS $function$
     nullif(btrim(translate(regexp_replace(name, '[\t\n\v\f\r ]+', ' ', 'g'), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), ' '), '')
   )
 $function$;--> statement-breakpoint
+-- fitDefenceFamily (message-bounds.ts): the same cut on the same UTF-16 length, and the same hash of
+-- the UTF-16 code units, so a technique test's code is the one its message carries.
+CREATE FUNCTION public.fit_defence_family(family text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE PARALLEL SAFE
+AS $function$
+DECLARE
+  units integer := 0;
+  hash bigint := 2166136261;
+  point integer;
+  kept text := '';
+  ch text;
+BEGIN
+  IF family IS NULL THEN
+    RETURN NULL;
+  END IF;
+  FOR i IN 1 .. char_length(family) LOOP
+    point := ascii(substr(family, i, 1));
+    IF point > 65535 THEN
+      units := units + 2;
+      hash := ((hash # (55296 + ((point - 65536) >> 10))::bigint) * 16777619) & 4294967295;
+      hash := ((hash # (56320 + ((point - 65536) & 1023))::bigint) * 16777619) & 4294967295;
+    ELSE
+      units := units + 1;
+      hash := ((hash # point::bigint) * 16777619) & 4294967295;
+    END IF;
+  END LOOP;
+  IF units <= 256 THEN
+    RETURN family;
+  END IF;
+  units := 0;
+  FOR i IN 1 .. char_length(family) LOOP
+    ch := substr(family, i, 1);
+    point := CASE WHEN ascii(ch) > 65535 THEN 2 ELSE 1 END;
+    EXIT WHEN units + point > 247;
+    units := units + point;
+    kept := kept || ch;
+  END LOOP;
+  RETURN kept || '~' || lpad(to_hex(hash), 8, '0');
+END
+$function$;--> statement-breakpoint
 DROP FUNCTION public.finding_definition_of(uuid, uuid, text, text, text, text, text, text, text, text);--> statement-breakpoint
 CREATE FUNCTION public.finding_definition_of(
   finding_id uuid,
@@ -50,10 +92,10 @@ BEGIN
     END IF;
     kind := 'expectation';
     -- No security platform leaves the last segment empty, apart from the `unknown` OpenAEV sends.
-    code := technique_external_id || ':' || expectation_type || ':' || coalesce(security_platform_type, '');
+    code := technique_external_id || ':' || expectation_type || ':' || coalesce(public.fit_defence_family(security_platform_type), '');
     name := technique_name;
     tests_techniques := ARRAY[technique_external_id];
-    tests_family := security_platform_type;
+    tests_family := public.fit_defence_family(security_platform_type);
   ELSIF misconfiguration_check = 'tls-pqc' THEN
     kind := CASE misconfiguration_kind WHEN 'unrecognised_line' THEN 'misconfiguration' ELSE 'expectation' END;
     -- A check's code says what passes, where its kind names the defect. The names are TLS_PQC_CHECK_NAMES.
@@ -305,14 +347,21 @@ CROSS JOIN LATERAL (SELECT public.finding_definition_identifier(d."code", d."nam
 UPDATE "asset_evidence" e SET "definition_id" = r."survivor_id"
 FROM "finding_definition_rekey" r
 WHERE e."definition_id" = r."id" AND r."id" <> r."survivor_id";--> statement-breakpoint
+-- One removal per value across a merged group, the survivor's own first: two merged definitions may
+-- hold the same one, and the unique index on the value is checked row by row.
+DELETE FROM "finding_definition_mapping_removals" m
+USING (
+  SELECT o."id", row_number() OVER (
+    PARTITION BY r."survivor_id", o."capability_id", o."technique_external_id"
+    ORDER BY o."definition_id" = r."survivor_id" DESC, o."created_at", o."id"
+  ) AS "rank"
+  FROM "finding_definition_mapping_removals" o
+  JOIN "finding_definition_rekey" r ON r."id" = o."definition_id"
+) d
+WHERE m."id" = d."id" AND d."rank" > 1;--> statement-breakpoint
 UPDATE "finding_definition_mapping_removals" m SET "definition_id" = r."survivor_id"
 FROM "finding_definition_rekey" r
-WHERE m."definition_id" = r."id" AND r."id" <> r."survivor_id"
-  AND NOT EXISTS (
-    SELECT 1 FROM "finding_definition_mapping_removals" o
-    WHERE o."definition_id" = r."survivor_id" AND o."capability_id" = m."capability_id"
-      AND o."technique_external_id" IS NOT DISTINCT FROM m."technique_external_id"
-  );--> statement-breakpoint
+WHERE m."definition_id" = r."id" AND r."id" <> r."survivor_id";--> statement-breakpoint
 UPDATE "finding_definition_mapping_changes" c SET "definition_id" = r."survivor_id"
 FROM "finding_definition_rekey" r
 WHERE c."definition_id" = r."id" AND r."id" <> r."survivor_id";--> statement-breakpoint
