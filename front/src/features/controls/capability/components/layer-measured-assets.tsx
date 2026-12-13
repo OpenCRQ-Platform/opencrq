@@ -23,7 +23,7 @@ const RESULT_FILTERS: ReadonlyArray<ResultFilter> = ['all', 'failed', 'passed', 
 
 const isResultFilter = (key: string): key is ResultFilter => RESULT_FILTERS.some((filter) => filter === key);
 
-/** An expired result counts as untested, as the measurement does. */
+/** An expired result counts as not tested, as the measurement does. */
 const filterOf = (verdict: ControlAssetVerdict): Exclude<ResultFilter, 'all'> => (verdict === 'expired' ? 'untested' : verdict);
 
 const filterLabel = (filter: ResultFilter): string => {
@@ -35,7 +35,10 @@ const filterLabel = (filter: ResultFilter): string => {
   }
 };
 
-/** Kept in the server's order, the failed assets first. */
+/**
+ * The assets inside the measure's scope, those a finding measures the layer on, so the table agrees with
+ * the figures above it; kept in the server's order, the failed assets first.
+ */
 export const LayerMeasuredAssets: FunctionComponent<{ layerId: string, layerExternalId: string }> = ({ layerId, layerExternalId }) => {
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
@@ -50,7 +53,7 @@ export const LayerMeasuredAssets: FunctionComponent<{ layerId: string, layerExte
     );
   }
 
-  const assets = data?.assets ?? [];
+  const assets = (data?.assets ?? []).filter((asset) => asset.result !== 'untested');
   type Row = (typeof assets)[number] & { id: string };
   const rows: Array<Row> = assets
     .filter((asset) => filter === 'all' || filterOf(asset.result) === filter)

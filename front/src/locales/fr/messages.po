@@ -704,12 +704,6 @@ msgstr "{count, plural, one {autre actif impacté} other {autres actifs impacté
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Afficher son contrôle} other {Afficher ses # contrôles}}"
 
-msgid "{count, plural, one {The finding of the asset that failed {layerExternalId}} other {The findings of the # assets that failed {layerExternalId}}}"
-msgstr "{count, plural, one {Le finding de l'actif en échec sur {layerExternalId}} other {Les findings des # actifs en échec sur {layerExternalId}}}"
-
-msgid "{count, plural, one {The finding of the asset that passed {layerExternalId}} other {The findings of the # assets that passed {layerExternalId}}}"
-msgstr "{count, plural, one {Le finding de l'actif qui a réussi {layerExternalId}} other {Les findings des # actifs qui ont réussi {layerExternalId}}}"
-
 msgid "{count, plural, one {View the # result} other {View the # results}}"
 msgstr "{count, plural, one {Voir le # résultat} other {Voir les # résultats}}"
 
@@ -10284,11 +10278,17 @@ msgstr "Ouvrir le contrôle"
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
 
+msgid "Open the failing findings of {layerExternalId}"
+msgstr "Ouvrir les findings en échec de {layerExternalId}"
+
 msgid "Open the layer's findings"
 msgstr "Ouvrir les findings de la couche"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Ouvrir le scénario OpenAEV de {threatName}"
+
+msgid "Open the passed findings of {layerExternalId}"
+msgstr "Ouvrir les findings réussis de {layerExternalId}"
 
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"

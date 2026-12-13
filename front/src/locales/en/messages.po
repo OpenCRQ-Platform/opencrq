@@ -704,12 +704,6 @@ msgstr "{count, plural, one {other impacted asset} other {other impacted assets}
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Show its control} other {Show its # controls}}"
 
-msgid "{count, plural, one {The finding of the asset that failed {layerExternalId}} other {The findings of the # assets that failed {layerExternalId}}}"
-msgstr "{count, plural, one {The finding of the asset that failed {layerExternalId}} other {The findings of the # assets that failed {layerExternalId}}}"
-
-msgid "{count, plural, one {The finding of the asset that passed {layerExternalId}} other {The findings of the # assets that passed {layerExternalId}}}"
-msgstr "{count, plural, one {The finding of the asset that passed {layerExternalId}} other {The findings of the # assets that passed {layerExternalId}}}"
-
 msgid "{count, plural, one {View the # result} other {View the # results}}"
 msgstr "{count, plural, one {View the # result} other {View the # results}}"
 
@@ -10284,11 +10278,17 @@ msgstr "Open the control"
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
 
+msgid "Open the failing findings of {layerExternalId}"
+msgstr "Open the failing findings of {layerExternalId}"
+
 msgid "Open the layer's findings"
 msgstr "Open the layer's findings"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
+
+msgid "Open the passed findings of {layerExternalId}"
+msgstr "Open the passed findings of {layerExternalId}"
 
 msgid "Open the risk scope"
 msgstr "Open the risk scope"

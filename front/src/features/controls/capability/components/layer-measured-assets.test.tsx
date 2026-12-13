@@ -86,24 +86,25 @@ describe('LayerMeasuredAssets', () => {
     expect(pageProps.current?.search?.texts(ASSETS[0])).toEqual(['portal', null]);
   });
 
-  it('should count an expired result as not tested, and filter on it', async () => {
+  it('should leave out the assets no finding measures the layer on, count an expired result as not tested, and filter on it', async () => {
     renderAssets();
 
     await screen.findAllByTestId('row');
     const filters = screen.getByRole('group', { name: 'Filter by result' });
-    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All4', 'Failed1', 'Passed1', 'Not tested2']);
+    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All3', 'Failed1', 'Passed1', 'Not tested1']);
+    expect(screen.queryByText('vault')).toBeNull();
     fireEvent.click(within(filters).getByRole('button', { name: /Not tested/ }));
-    expect(screen.getAllByTestId('row').map((row) => row.querySelector('[data-column="asset"]')?.textContent)).toEqual(['archive', 'vault']);
+    expect(screen.getAllByTestId('row').map((row) => row.querySelector('[data-column="asset"]')?.textContent)).toEqual(['archive']);
   });
 
   it('should open the failing findings of an asset on the layer from its defects, and none where it has none', async () => {
     renderAssets();
 
-    const [failing, expired, untested] = await screen.findAllByTestId('row');
+    const [failing, expired, passed] = await screen.findAllByTestId('row');
     const defects = within(failing).getByRole('link', { name: 'The failing findings of portal on DIT-PQC' });
     expect(defects.textContent).toBe('2');
     expect(JSON.parse(defects.getAttribute('data-search') ?? '{}')).toEqual({ control: 'DIT-PQC', state: 'applicable' });
     expect(expired.querySelector('[data-column="defects"]')?.textContent).toBe('-');
-    expect(untested.querySelector('[data-column="defects"] a')).toBeNull();
+    expect(passed.querySelector('[data-column="defects"] a')).toBeNull();
   });
 });
