@@ -106,13 +106,18 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
       callers.set(req, { account, source });
       return undefined;
     },
-    // The body is parsed after `onRequest`, so a caller whose body the parser refused is known.
+    // Also takes what `onRequest` threw, before any caller is known. The body is parsed after
+    // `onRequest`, so a caller whose body the parser refused is known.
     errorHandler: async (error: { code?: string, statusCode?: number }, req, reply) => {
+      const statusCode = error.statusCode ?? 500;
+      if (statusCode < 400 || statusCode >= 500) {
+        deps.logError(error, 'Answering a call of an outside source failed');
+        return reply.code(500).send({ error: 'Internal server error' });
+      }
       const caller = callers.get(req);
       if (caller !== undefined) {
         await record(caller.account, caller.source, { refusal: parserRefusal(error.code) });
       }
-      const statusCode = error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
       return reply.code(statusCode).send({ error: statusCode === 413 ? 'Payload too large' : 'Invalid request' });
     },
   }, async (req, reply) => {

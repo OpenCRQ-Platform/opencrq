@@ -83,6 +83,24 @@ describe('POST /api/observations', () => {
     expect(deps.logError).toHaveBeenCalled();
   });
 
+  it('answers 500, logs and records nothing when authenticating or finding the source fails', async () => {
+    for (const overrides of [{ authenticate: vi.fn().mockRejectedValue(new Error('db down')) }, { findSource: vi.fn().mockRejectedValue(new Error('db down')) }]) {
+      const { server, deps } = buildServer(overrides);
+      const res = await post(server, { messages: [{ id: 'a' }] });
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toEqual({ error: 'Internal server error' });
+      expect(deps.logError).toHaveBeenCalled();
+      expect(deps.record).not.toHaveBeenCalled();
+    }
+  });
+
+  it('records nothing for a caller refused at the door', async () => {
+    const unknown = buildServer({ authenticate: vi.fn().mockResolvedValue(null) });
+    await post(unknown.server, '{"messages": [');
+    await post(unknown.server, { messages: [] }, null);
+    expect(unknown.deps.record).not.toHaveBeenCalled();
+  });
+
   it('records each call with its answers, and a call refused whole with its reason', async () => {
     const { server, deps } = buildServer();
     await post(server, { messages: [{ id: 'big', evidence: 'x'.repeat(OBSERVATION_LIMIT_BYTES) }, { id: 'small' }] });
