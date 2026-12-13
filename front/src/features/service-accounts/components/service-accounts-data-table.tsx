@@ -117,6 +117,9 @@ export const ServiceAccountsDataTable: FunctionComponent = () => {
 
   const { data, isLoading } = useQuery(trpc.serviceAccounts.listServiceAccounts.queryOptions());
   const updateServiceAccount = useMutation(trpc.serviceAccounts.updateServiceAccount.mutationOptions());
+  const { data: outsideSources } = useQuery(trpc.findingSources.listOutsideSources.queryOptions(undefined, { enabled: hasManageSecurity }));
+  // An external connector's account is listed read only: its connector disables it with itself.
+  const externalAccountIds = new Set((outsideSources ?? []).flatMap((source) => (source.serviceAccountId === null ? [] : [source.serviceAccountId])));
 
   const columns: Array<ColumnDefWithOptionsHeader<ServiceAccount, unknown>> = [
     {
@@ -172,7 +175,7 @@ export const ServiceAccountsDataTable: FunctionComponent = () => {
             >
               {t`View details`}
             </IconActionsItem>
-            {hasManageSecurity && (
+            {hasManageSecurity && !externalAccountIds.has(row.original.id) && (
               <IconActionsItem
                 onClick={() => updateServiceAccount.mutate({
                   id: row.original.id,

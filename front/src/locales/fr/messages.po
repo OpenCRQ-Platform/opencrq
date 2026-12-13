@@ -6322,6 +6322,9 @@ msgstr "Exprimé en part du chiffre d'affaires soumis à des clauses de SLA ou d
 msgid "Extended detection and response across several sources"
 msgstr "Détection et réponse étendues sur plusieurs sources"
 
+msgid "External connector"
+msgstr "Connecteur externe"
+
 msgid "External ID"
 msgstr "ID externe"
 
