@@ -30,6 +30,15 @@ from its own clock during the seed, as a CRQ run comes after its inputs. Every d
 must hold on any day of the year: a share of the calendar year squeezes to a few days in early
 January.
 
+**Findings go through the supporting assets service, like any source.** A seeder builds observation
+messages with a source of findings of `module/src/platform-seed/findings-sources.ts`, registered in
+`back/src/features/findings-sources.ts`, and replays its sources' history in the order it happened:
+`applyObservations`, `applyStatement`, `createEvidence` and `dismissEvidence` take a last
+`{ at }`, which dates the write as received then and lets the seed's steps share its one
+transaction. Writing `asset_evidence`, `asset_evidence_sources` or `finding_definitions` directly
+fails `app/no-finding-table-write`. The large estate seeder alone inserts its findings: it seeds
+hundreds of thousands of them for performance measures.
+
 **When modifying an existing schema** (adding/removing/renaming columns), update the corresponding seeder and data files to match the new schema. The seed must stay in sync with the current schema at all times.
 
 **When removing a feature**, remove its seeder, clean up `data/ids.ts`, and remove the import from `seeders/index.ts`. Delete the corresponding constants/entries entirely — do **not** leave a comment block explaining what was removed or why; git history already records that.
