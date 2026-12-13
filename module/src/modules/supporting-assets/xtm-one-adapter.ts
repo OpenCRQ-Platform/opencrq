@@ -68,7 +68,7 @@ export interface PushedEvidenceAnswer {
   reason?: string,
 }
 
-/** The push's answer per finding, in the order pushed; `acceptedAs` tells what an accepted one did. */
+/** The push's answer per finding, in the order pushed, `acceptedAs` telling what an accepted one did. */
 export const xtmOnePushAnswers = (
   findings: ReadonlyArray<PushedEvidenceInput>,
   applied: ReadonlyArray<{ id: string, supportingAssetId: string | null, answer: ObservationAnswer }>,

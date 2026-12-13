@@ -22,7 +22,6 @@ const expectation: ObservationMessage = {
   result: 'fail',
 };
 
-/** Every field the contract names, as the issue's example sends them. */
 const everyField = {
   version: '1.0',
   id: 'oaev-asset-7:tls-pqc:hybrid_key_exchange:8443',

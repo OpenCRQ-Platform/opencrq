@@ -30,8 +30,8 @@ const cweId = z.string().regex(/^CWE-\d+$/).max(16);
 const assetHints = z.strictObject({ hostname: text(), fqdn: text(), cloudId: text() });
 
 /**
- * The observation message, every field of every level named: a field the schema does not know is
- * refused, so a field that exists for one source cannot slip in.
+ * A field the schema does not know is refused at every level, so a field that exists for one source
+ * cannot slip in.
  */
 export const observationMessageSchema = z.strictObject({
   version: z.string().max(16),
@@ -102,7 +102,6 @@ export const observationMessageSchema = z.strictObject({
  */
 export type ObservationMessage = z.input<typeof observationMessageSchema>;
 
-/** A message the schema accepted, its defaults applied. */
 export type ValidObservationMessage = z.output<typeof observationMessageSchema>;
 
 export type ObservationLocation = NonNullable<ValidObservationMessage['location']>;
@@ -176,7 +175,6 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
   return null;
 };
 
-/** The message the schema and the rules accept, or why it is refused. */
 export const parseObservationMessage = (input: unknown): { message: ValidObservationMessage } | { refusal: ObservationRefusal } => {
   const parsed = observationMessageSchema.safeParse(input);
   if (!parsed.success) {

@@ -1274,7 +1274,6 @@ interface ObservationBatchOptions {
   registration?: RegisteredNamespaces,
 }
 
-/** The row a pushed message files, its source's own values read from the message's blocks. */
 const rowOfPushedMessage = (
   identity: FindingSourcePushIdentity,
   { message, observedAt }: { message: ValidObservationMessage, observedAt: Date },
