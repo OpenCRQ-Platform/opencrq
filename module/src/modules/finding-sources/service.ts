@@ -14,12 +14,17 @@ import { findingSourcesRepository } from './repository';
 
 const SOURCE_TYPE_UNIQUE = 'finding_source_registrations_source_uq';
 
+export type FindingSourceTypeRefusal = 'reserved' | 'malformed' | 'taken';
+
 /** A source type no outside source may take: one of the platform's own, malformed, or already registered in the tenant. */
 export class FindingSourceTypeRefusedError extends StructuredError {
   override readonly name: string = 'FindingSourceTypeRefusedError';
 
-  constructor(reason: 'reserved' | 'malformed' | 'taken') {
+  override readonly reason: FindingSourceTypeRefusal;
+
+  constructor(reason: FindingSourceTypeRefusal) {
     super('This source type cannot be registered', { data: { reason } });
+    this.reason = reason;
   }
 }
 
