@@ -32,7 +32,7 @@ describe('The stored current state of a finding', () => {
 
   const insertCve = async (tenantId: string = adminTenantId): Promise<string> => {
     const id = uuidv7();
-    await db.insert(cve).values([{ id, tenantId, cveId: `CVE-2026-${id.slice(-6)}` }]);
+    await db.insert(cve).values([{ id, tenantId, cveId: `CVE-2026-${Number.parseInt(id.slice(-8), 16)}` }]);
     return id;
   };
 

@@ -224,8 +224,12 @@ export interface PushedEvidenceInput {
   externalReference?: string | null,
 }
 
-/** What a push did with one finding: refreshed its own source, joined a finding the tenant held, or created one. */
-export type PushedEvidenceOutcome = 'updated' | 'matched' | 'created' | 'asset_unknown';
+/**
+ * What a push did with one finding: refreshed its own source, joined a finding the tenant held, or
+ * created one; or, with a reason, ignored it (older than the one held, or a closing of one never
+ * pushed open) or refused it.
+ */
+export type PushedEvidenceOutcome = 'updated' | 'matched' | 'created' | 'asset_unknown' | 'ignored' | 'refused';
 
 /**
  * One asset of an XTM One push (`upsertPushedAssets`, opencrq #669): XTM One's own asset id as

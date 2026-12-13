@@ -285,7 +285,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         source: z.string(),
         externalId: z.string(),
         supportingAssetId: z.uuid().nullable(),
-        outcome: z.enum(['matched', 'created', 'updated', 'asset_unknown']),
+        outcome: z.enum(['matched', 'created', 'updated', 'asset_unknown', 'ignored', 'refused']),
+        reason: z.string().optional(),
       })),
     }))
     .mutation(async ({ input, ctx: { services, origin } }) => ({
@@ -298,7 +299,16 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
       origin: z.literal('xtm_one'),
       findings: z.array(PUSHED_FINDING_KEY_SCHEMA).max(PUSHED_ASSETS_MAX),
     }))
-    .output(z.object({ withdrawn: z.number().int(), closed: z.number().int() }))
+    .output(z.object({
+      withdrawn: z.number().int(),
+      closed: z.number().int(),
+      items: z.array(z.object({
+        source: z.string(),
+        externalId: z.string(),
+        outcome: z.enum(['accepted', 'ignored', 'refused', 'asset_unknown']),
+        reason: z.string().optional(),
+      })),
+    }))
     .mutation(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).supportingAssets.withdrawPushedEvidence(input.findings)),
   /**

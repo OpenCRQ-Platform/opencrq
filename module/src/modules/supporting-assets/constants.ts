@@ -161,6 +161,20 @@ export type ObservationResult = (typeof OBSERVATION_RESULT_VALUES)[number];
  */
 export type ObservationSource = IntegrationSource | 'xtm_one' | 'manual' | 'unknown';
 
+/** A sender that is no connector of this instance: it registers at its first message. */
+export const FINDING_SOURCE_PUSH_IDENTITY_VALUES = ['xtm_one'] as const;
+export type FindingSourcePushIdentity = (typeof FINDING_SOURCE_PUSH_IDENTITY_VALUES)[number];
+
+/** The namespaces the platform's own sources file under, which no relayed scanner may take. */
+export const RESERVED_FINDING_NAMESPACES = ['cve', 'openaev', 'tls-pqc'] as const;
+
+export const XTM_ONE_DEFAULT_NAMESPACE = 'xtm-one';
+
+/** The scanners XTM One relays, as it names them in a pushed finding's `source`. */
+export const XTM_ONE_RELAYED_PROVIDERS = [
+  'tenable', 'qualys', 'rapid7', 'crowdstrike', 'sentinelone', 'defender', 'github', 'snyk', 'gitlab', 'wiz', 'prisma_cloud',
+] as const;
+
 /**
  * A typed link a connector observes between two assets, read from its first end to its second.
  * `primary_user_of` runs from an identity to the device it is the primary user of. It is not a
