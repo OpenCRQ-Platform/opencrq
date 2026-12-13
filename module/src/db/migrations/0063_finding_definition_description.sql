@@ -1,0 +1,2 @@
+ALTER TABLE "finding_definitions" ADD COLUMN "description" text;--> statement-breakpoint
+ALTER TABLE "finding_definitions" ADD CONSTRAINT "finding_definitions_description_ck" CHECK (char_length("finding_definitions"."description") <= 4096);

@@ -440,6 +440,13 @@
       "when": 1797152063058,
       "tag": "0062_definition_mapping_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797158129006,
+      "tag": "0063_finding_definition_description",
+      "breakpoints": true
     }
   ],
   "version": "7",
