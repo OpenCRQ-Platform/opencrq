@@ -713,13 +713,13 @@ const readUniqueFindingInputs = async ({ db, views }: Pick<RepositoryContext, 'd
     expectationType: techniques.expectationType,
     ...uniqueFindingFigures(views),
   };
-  const ofDefinitions = (where: SQL) => and(
+  const membersOf = (where: SQL) => and(
     uniqueFindingMemberWhere({ db, views }, null),
     byClosedOrganization ? eq(views.organizations.estateMode, 'closed') : undefined,
     inArray(views.assetEvidence.definitionId, definitionsWhere({ db, views }, where)),
   );
-  const definitionsGroup = { where: ofDefinitions(not(testsATechnique(views))), by: views.assetEvidence.definitionId };
-  const techniquesGroup = { where: ofDefinitions(testsATechnique(views)), by: [techniques.mitreTechniqueRef, techniques.expectationType] as const };
+  const definitionsGroup = { where: membersOf(not(testsATechnique(views))), by: views.assetEvidence.definitionId };
+  const techniquesGroup = { where: membersOf(testsATechnique(views)), by: [techniques.mitreTechniqueRef, techniques.expectationType] as const };
   const organizationMember = [
     [views.organizationAssets, eq(views.organizationAssets.supportingAssetId, views.assetEvidence.supportingAssetId)],
     [views.organizations, eq(views.organizations.id, views.organizationAssets.organizationId)],
@@ -2485,13 +2485,13 @@ export const findingScoreRepository = defineRepository({
       .where(and(inUuids(views.assetEvidence.definitionId, definitionIds), uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId)))
       .groupBy(views.assetEvidence.definitionId);
     const sourcesByDefinition = new Map(definitionSources.map((row) => [row.definitionId, row.sources]));
-    const techniqueDefinitionIds = Map.groupBy(techniques, techniqueGroupKey);
+    const definitionsByTechnique = Map.groupBy(techniques, techniqueGroupKey);
     const sourcesOf = (row: (typeof rows)[number]): Array<string> => {
       const definitionId = definitionOf(row);
       if (definitionId !== null) {
         return sourcesByDefinition.get(definitionId) ?? [];
       }
-      const definitions = techniqueDefinitionIds.get(techniqueGroupKey(row)) ?? [];
+      const definitions = definitionsByTechnique.get(techniqueGroupKey(row)) ?? [];
       return [...new Set(definitions.flatMap((definition) => sourcesByDefinition.get(definition.id) ?? []))].sort();
     };
     return rows.map((row) => {
