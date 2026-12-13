@@ -247,7 +247,7 @@ const TokenRow: FunctionComponent<{
 };
 
 /** `readOnly` for the account of an external connector, whose token only its registration issues. */
-export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string, readOnly?: boolean }> = ({ serviceAccountId, readOnly = false }) => {
+export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string, readOnly: boolean }> = ({ serviceAccountId, readOnly }) => {
   const trpc = useTRPC();
   const [revealToken, setRevealToken] = useState<string | null>(null);
   const [generateDrawerOpen, setGenerateDrawerOpen] = useState(false);
