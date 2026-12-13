@@ -15,12 +15,16 @@ interface FindingSourceEntry {
   /** Set only when the reporting connector has a page of its own for this finding. */
   sourceFindingUrl?: string | null,
   reportedSeverity: string | null,
+  reportedCweIds: Array<string> | null,
+  installedVersion: string | null,
+  fixedVersion: string | null,
+  fixAvailable: boolean | null,
   firstSeenAt: Date | string | null,
   lastSeenAt: Date | string | null,
 }
 
 interface FindingSourcesCardProps {
-  /** One line per reporting source, its own first seen, last seen and reported severity (CAP-4/CAP-5). */
+  /** One line per reporting source, its own first seen, last seen, reported severity, CWE and versions (CAP-4/CAP-5). */
   sources: Array<FindingSourceEntry>,
 }
 
@@ -53,6 +57,10 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
           <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>First seen</Trans></Text>
           <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Last seen</Trans></Text>
           <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Severity reported</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>CWE</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Installed version</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Fixed version</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Fix available</Trans></Text>
           <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Source finding</Trans></Text>
         </tr>
       </thead>
@@ -77,6 +85,26 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
                 {entry.reportedSeverity === null
                   ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
                   : <Chip severity={severityChipTone(entry.reportedSeverity)} label={entry.reportedSeverity} />}
+              </td>
+              <td className="py-3">
+                {entry.reportedCweIds === null || entry.reportedCweIds.length === 0
+                  ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
+                  : <span className="font-content-code text-content-code">{entry.reportedCweIds.join(', ')}</span>}
+              </td>
+              <td className="py-3">
+                {entry.installedVersion === null
+                  ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
+                  : <span className="font-content-code text-content-code">{entry.installedVersion}</span>}
+              </td>
+              <td className="py-3">
+                {entry.fixedVersion === null
+                  ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
+                  : <span className="font-content-code text-content-code">{entry.fixedVersion}</span>}
+              </td>
+              <td className="py-3">
+                {entry.fixAvailable === null
+                  ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
+                  : (entry.fixAvailable ? <Trans>Yes</Trans> : <Trans>No</Trans>)}
               </td>
               <td className="py-3">
                 {entry.sourceFindingId === null
