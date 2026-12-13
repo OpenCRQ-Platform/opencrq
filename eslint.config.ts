@@ -156,9 +156,6 @@ export default (async () => {
         '**/*.test.ts',
         // The findings writer.
         'module/src/modules/supporting-assets/repository.ts',
-        // Seeds hundreds of thousands of findings for performance measures, which the writer's one
-        // lock step and per-message filing cannot do in the time a measure allows.
-        'module/src/platform-seed/seeders/large-estate-seeder.ts',
       ],
       plugins: { app: appPlugin },
       rules: {

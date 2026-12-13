@@ -58,6 +58,7 @@ import { latestObservation, observationEffect } from './observation-ordering';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { fitObservationMessage } from './message-bounds';
 import { manualEntryMessages } from './manual-entry';
+import { isPlatformSeedRunning } from './seed-replay';
 import { findingColumnsOf } from './observation-finding';
 import { XTM_ONE_REGISTRATION } from './finding-source-registration';
 import { definitionTestsDiffer, findingDefinitionOfMessage } from './finding-definition';
@@ -278,6 +279,14 @@ type SupportingAssetsRepo = InferRepository<typeof supportingAssetsRepository>;
 interface SeedReplay {
   readonly at: Date,
 }
+
+/** Refuses a dated write outside the platform seed (`runAsPlatformSeed`), the only writer it is safe for. */
+const seedReplayOf = (replay: SeedReplay | undefined): SeedReplay | undefined => {
+  if (replay !== undefined && !isPlatformSeedRunning()) {
+    throw newError('Only the platform seed dates a finding write in the past');
+  }
+  return replay;
+};
 
 /**
  * Refuses a step locking findings in a transaction that already locked or wrote one: each
@@ -514,7 +523,7 @@ const upsertEvidenceBatch = async (
 
   // A finding whose state this batch moved points at the observation of the batch that agrees
   // with its new state, the latest one, rather than at the one it last pointed to.
-  const changedEvidenceIds = new Map((await rederiveFindings(repo, eventOrigin.tenantId, { evidenceIds }, null, now))
+  const changedEvidenceIds = new Map((await rederiveFindings(repo, eventOrigin.tenantId, { evidenceIds }, null, replay?.at ?? new Date()))
     .map(({ row }) => [row.assetEvidenceId, row.state]));
   const agreeingByEvidenceId = new Map<string, BulkEvidenceRow>();
   for (const evidence of evidences) {
@@ -1447,7 +1456,7 @@ const applyObservationBatch = async (
       await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
     }
     if (movedAway.length > 0) {
-      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, receivedAt);
+      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, options.replay?.at ?? new Date());
     }
   }
 
@@ -1469,7 +1478,7 @@ const applyObservationBatch = async (
     }
     const closed = closings.filter(({ bound }) => closedIds.has(bound.id));
     for (const [reason, group] of Map.groupBy(closed, ({ entry }) => options.reasonOf?.(entry.message) ?? null)) {
-      const written = await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(group.map(({ bound }) => bound.assetEvidenceId))] }, reason, receivedAt);
+      const written = await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(group.map(({ bound }) => bound.assetEvidenceId))] }, reason, options.replay?.at ?? new Date());
       dismissed += written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
     }
   }
@@ -2334,7 +2343,8 @@ export const supportingAssetsService = defineService(
     userId?: string | null,
     initialState?: EvidenceState,
     changedByUserId?: string | null,
-  }, replay?: SeedReplay) => {
+  }, dated?: SeedReplay) => {
+    const replay = seedReplayOf(dated);
     if (!('tenantId' in eventOrigin)) {
       throw newError('Tenant context required');
     }
@@ -2425,7 +2435,8 @@ export const supportingAssetsService = defineService(
     reasonCode: DismissalReasonCode,
     reason: string,
     changedByUserId?: string | null,
-  }, replay?: SeedReplay) => {
+  }, dated?: SeedReplay) => {
+    const replay = seedReplayOf(dated);
     if (!DISMISSAL_REASON_CODES_BY_TYPE[params.dismissalType].includes(params.reasonCode)) {
       throw newError('Reason code does not belong to that dismissal type', {
         dismissalType: params.dismissalType,
@@ -3108,7 +3119,8 @@ export const supportingAssetsService = defineService(
     pairs: Array<{ supportingAssetId: string, scope: string }>,
     asOf: Date,
     reason: string,
-  }, replay?: SeedReplay): Promise<number> => {
+  }, dated?: SeedReplay): Promise<number> => {
+    const replay = seedReplayOf(dated);
     const tenantId = requireTenantId(eventOrigin);
     const registration = await repo.findConnectorRegistration(statement.connectorId);
     if (registration?.closesItself !== false) {
@@ -3144,7 +3156,8 @@ export const supportingAssetsService = defineService(
    * applied under its registration: the later of two messages for an id stands, and an id sent on
    * another asset moves there, closing the observation it left. Returns one answer per message.
    */
-  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, replay?: SeedReplay) => {
+  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, dated?: SeedReplay) => {
+    const replay = seedReplayOf(dated);
     if (messages.length === 0) {
       return [];
     }

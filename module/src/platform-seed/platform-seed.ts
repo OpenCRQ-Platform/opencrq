@@ -5,6 +5,7 @@ import type { SeedDefaultThreatsLoad } from './engine-inputs';
 import type { EngineReading, LargeEstateOptions, PlatformSeedPhase, PlatformSeedState, XtmOneSeedAccounts, XtmOneSeedDirectory } from './platform-seed-registry';
 import { allServiceDefinitions } from '../modules';
 import { createServices } from '../registry';
+import { runAsPlatformSeed } from '../modules/supporting-assets/seed-replay';
 import { budgetReviews } from '../modules/budget-reviews/schema';
 import { users } from '../modules/users/schema';
 import { BudgetReview_AcmeCorpRunningPeriod } from './data/ids';
@@ -38,19 +39,21 @@ const seedPhase = async (
     adminUserId: '',
   };
   const services = createServices([...allServiceDefinitions], tx);
-  for (const seed of getPlatformSeeds(phase)) {
-    console.log(`[platform-seed]   Seeding ${seed.name}...`);
-    await seed.fn({
-      db: tx,
-      services,
-      state,
-      largeEstate: options.largeEstate ?? null,
-      hndlDemo: options.hndlDemo ?? false,
-      xtmOneAccounts: options.xtmOneAccounts ?? null,
-      now,
-      engineReadings,
-    });
-  }
+  await runAsPlatformSeed(async () => {
+    for (const seed of getPlatformSeeds(phase)) {
+      console.log(`[platform-seed]   Seeding ${seed.name}...`);
+      await seed.fn({
+        db: tx,
+        services,
+        state,
+        largeEstate: options.largeEstate ?? null,
+        hndlDemo: options.hndlDemo ?? false,
+        xtmOneAccounts: options.xtmOneAccounts ?? null,
+        now,
+        engineReadings,
+      });
+    }
+  });
 };
 
 /**

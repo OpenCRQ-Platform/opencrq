@@ -21,6 +21,35 @@ type SourceName = keyof typeof FINDINGS_SOURCES;
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the keys of the registry, which Object.keys types as strings
 const SOURCE_NAMES = Object.keys(FINDINGS_SOURCES) as Array<SourceName>;
 
+/**
+ * Every method of the supporting assets service that writes a finding, an observation, a finding
+ * definition or a finding's state. A file naming one is a caller of a registered source or is
+ * declared in `OTHER_WRITERS`.
+ */
+const FINDING_WRITES = [
+  'applyObservations',
+  'applyStatement',
+  'createEvidence',
+  'dismissEvidence',
+  'markEvidenceApplicable',
+  'resetEvidenceState',
+  'deleteEvidence',
+  'upsertPushedEvidence',
+  'withdrawPushedEvidence',
+  'refreshEvidenceSources',
+  'dedupeTenantAssets',
+];
+
+/** The files that write findings without a registered source, each with its reason: a new one is declared here. */
+const OTHER_WRITERS: Readonly<Record<string, string>> = {
+  'back/src/features/app-router/supporting-assets/supporting-assets-router.ts':
+    'a person\'s finding and decisions, and the XTM One push and withdrawal, whose adapter the service runs itself',
+  'back/src/features/openaev-sync/cve-findings-transaction.ts':
+    'types the services a CVE step of the OpenAEV sync is handed, the step sending the OpenAEV vulnerabilities source\'s messages',
+  'back/src/features/openaev-sync/openaev-retirement.ts':
+    'statements closing what OpenAEV no longer reports: a statement names scopes, never a finding',
+};
+
 /** What a source of findings must not import: a finding table, a database handle, a way around the policies. */
 const FORBIDDEN_NAMES = new Set(['assetEvidence', 'assetEvidenceSources', 'findingDefinitions', 'rawDb', 'DrizzleDB', 'Transaction', 'dbEngine', 'createServices']);
 const FORBIDDEN_MODULES = [/^drizzle-orm/, /^pg$/, /\/db$/, /db-engine/, /supporting-assets\/(schema|repository|service)$/];
@@ -29,7 +58,12 @@ const sourceFiles = (dir: string): Array<string> => readdirSync(join(ROOT, dir),
   .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
   .map((file) => relative(ROOT, join(ROOT, dir, file)).replaceAll('\\', '/'));
 const FILES = [...sourceFiles('back/src'), ...sourceFiles('module/src')];
-const textOf = (file: string) => readFileSync(join(ROOT, file), 'utf8');
+const texts = new Map<string, string>();
+const textOf = (file: string): string => {
+  const text = texts.get(file) ?? readFileSync(join(ROOT, file), 'utf8');
+  texts.set(file, text);
+  return text;
+};
 
 /** Every name a file imports, with the module it comes from. */
 const importsOf = (text: string) => [...text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'([^']+)'/g)]
@@ -37,6 +71,11 @@ const importsOf = (text: string) => [...text.matchAll(/import\s+(?:type\s+)?\{([
     .map((name) => name.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0]?.trim() ?? '')
     .filter((name) => name !== '')
     .map((name) => ({ name, from })));
+
+/** A file's text without its comments, where a method's name says nothing about who calls it. */
+const codeOf = (file: string) => textOf(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+const WRITE_NAMES = new RegExp(`\\b(${FINDING_WRITES.join('|')})\\b`);
+const namesWrite = (file: string) => WRITE_NAMES.test(codeOf(file));
 
 /** A registered source's name in its own file, the file that declares it. */
 const definitionOf = (name: SourceName) => {
@@ -55,12 +94,16 @@ describe('the registry of sources of findings', () => {
       expect(forbidden).toEqual([]);
     });
 
-    it('holds every source whose messages a connector or a seeder applies', () => {
+    it('holds every source whose messages a connector or a seeder sends to a method writing findings', () => {
+      const service = textOf(WRITER);
+      expect(FINDING_WRITES.filter((method) => !new RegExp(`^  ${method}: async`, 'm').test(service))).toEqual([]);
       const registered = new Set(SOURCE_NAMES.map((name) => FINDINGS_SOURCES[name].name));
-      const unregistered = FILES
-        .filter((file) => file !== WRITER && /\.applyObservations\(/.test(textOf(file)))
+      const writers = FILES.filter((file) => file !== WRITER && namesWrite(file));
+      const undeclared = writers
+        .filter((file) => !(file in OTHER_WRITERS))
         .filter((file) => !importsOf(textOf(file)).some(({ name }) => registered.has(name)));
-      expect(unregistered).toEqual([]);
+      expect(undeclared).toEqual([]);
+      expect(Object.keys(OTHER_WRITERS).filter((file) => !writers.includes(file))).toEqual([]);
     });
   });
 
@@ -145,6 +188,18 @@ describe('the registry of sources of findings', () => {
       const answers = await services.withOrigin(connectors[connector].origin).supportingAssets.applyObservations(connectors[connector].id, messages);
       expect(answers.map(({ answer }) => answer.outcome)).toEqual(messages.map(() => 'accepted'));
     };
+
+    it('refuses a write dated in the past outside the platform seed', async () => {
+      const dated = { at: new Date('2026-01-01T00:00:00Z') };
+      const openaev = services.withOrigin(connectors.openaev.origin).supportingAssets;
+      const admin = services.withOrigin(adminOrigin).supportingAssets;
+      const refusal = 'Only the platform seed dates a finding write in the past';
+      await expect(openaev.applyObservations(connectors.openaev.id, [], dated)).rejects.toThrow(refusal);
+      await expect(openaev.applyStatement({ connectorId: connectors.openaev.id, pairs: [], asOf: dated.at, reason: 'Walked' }, dated)).rejects.toThrow(refusal);
+      await expect(admin.createEvidence({ id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: 'CVE-2024-38063' }, userId: adminUserId }, dated)).rejects.toThrow(refusal);
+      await expect(admin.dismissEvidence({ evidenceId: uuidv7(), dismissalType: 'false_positive', reasonCode: 'not_applicable', reason: 'Decommissioned.' }, dated)).rejects.toThrow(refusal);
+      expect(await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.tenantId, tenantId))).toEqual([]);
+    });
 
     it.each(SOURCE_NAMES)('%s files through the service the observations its messages describe', async (name) => {
       const read = findingsSourceReads({ assetId, techniqueRowId })[name];
