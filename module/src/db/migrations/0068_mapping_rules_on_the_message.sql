@@ -66,6 +66,10 @@ DECLARE
   v_replacing uuid[];
   v_replaced uuid[];
   v_follow_cause text;
+  v_rule_ids uuid[];
+  v_rule_cause text;
+  v_then_replaced uuid[];
+  v_then_sources uuid[];
   -- Whether a rule `r` targets a definition `d`: a source or sub-source through any of its observations.
   v_matches constant text := $match$
     (r.kind IS NULL OR d.kind = r.kind)
@@ -153,39 +157,66 @@ BEGIN
       RETURN NULL;
     END IF;
     v_by_definition := true;
-    SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
+    SELECT array_agg(DISTINCT d.id) INTO v_ids
     FROM new_rows n
     JOIN public.asset_evidence e ON e.id = n.asset_evidence_id AND e.tenant_id = n.tenant_id
+    JOIN public.finding_definitions d ON d.id = e.definition_id AND d.tenant_id = e.tenant_id
     WHERE EXISTS (
       SELECT 1 FROM public.measurement_rules r
       WHERE r.tenant_id = n.tenant_id AND r.enabled AND num_nonnulls(r.source, r.sub_source) > 0
         AND (r.source IS NULL OR r.source = n.source)
         AND (r.sub_source IS NULL OR r.sub_source = n.sub_source)
-        AND NOT EXISTS (SELECT 1 FROM public.finding_definition_mappings m WHERE m.definition_id = e.definition_id AND m.rule_id = r.id)
+        AND (r.kind IS NULL OR d.kind = r.kind)
+        AND public.mapping_rule_text_matches(d.identifier, r.code_match, r.code_value)
+        AND public.mapping_rule_text_matches(d.name, r.name_match, r.name_value)
+        AND (r.tests_family IS NULL OR d.tests_family = r.tests_family)
+        AND (r.tests_function IS NULL OR d.tests_function = r.tests_function)
+        AND NOT EXISTS (SELECT 1 FROM public.finding_definition_mappings m WHERE m.definition_id = d.id AND m.rule_id = r.id)
     );
   ELSIF TG_TABLE_NAME = 'asset_evidence_sources' THEN
     v_by_definition := true;
     v_origin := 'source';
     IF TG_OP = 'UPDATE' THEN
+      v_rule_cause := 'source_changed';
+      -- An observation moved to another source, sub-source or finding changes what a rule on a source
+      -- targets on both definitions.
+      IF EXISTS (
+        SELECT 1 FROM public.measurement_rules r
+        WHERE r.tenant_id IN (SELECT DISTINCT n.tenant_id FROM new_rows n) AND r.enabled AND num_nonnulls(r.source, r.sub_source) > 0
+      ) THEN
+        SELECT array_agg(DISTINCT e.definition_id) INTO v_rule_ids
+        FROM new_rows n
+        JOIN old_rows o ON o.id = n.id
+        CROSS JOIN LATERAL (VALUES (n.asset_evidence_id, n.source, n.sub_source), (o.asset_evidence_id, o.source, o.sub_source)) a (evidence_id, source, sub_source)
+        JOIN public.asset_evidence e ON e.id = a.evidence_id AND e.tenant_id = n.tenant_id
+        WHERE (n.source, n.sub_source, n.asset_evidence_id) IS DISTINCT FROM (o.source, o.sub_source, o.asset_evidence_id)
+          AND EXISTS (
+            SELECT 1 FROM public.measurement_rules r
+            WHERE r.tenant_id = n.tenant_id AND r.enabled AND num_nonnulls(r.source, r.sub_source) > 0
+              AND (r.source IS NULL OR r.source = a.source)
+              AND (r.sub_source IS NULL OR r.sub_source = a.sub_source)
+          );
+      END IF;
       -- Every sync updates its observations: a tenant holding no effects pays no join.
-      IF NOT EXISTS (
+      IF EXISTS (
         SELECT 1 FROM public.asset_evidence_source_effects fx
         WHERE fx.tenant_id IN (SELECT DISTINCT n.tenant_id FROM new_rows n)
       ) THEN
-        RETURN NULL;
+        -- The opened, closed or moved observations first: a re-report rarely changes one.
+        WITH flipped AS MATERIALIZED (
+          SELECT n.id, n.tenant_id, n.asset_evidence_id, o.asset_evidence_id AS old_evidence_id
+          FROM new_rows n
+          JOIN old_rows o ON o.id = n.id
+          WHERE (n.status = 'open') <> (o.status = 'open')
+            OR (n.source, n.sub_source, n.asset_evidence_id) IS DISTINCT FROM (o.source, o.sub_source, o.asset_evidence_id)
+        )
+        SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
+        FROM flipped f
+        JOIN public.asset_evidence e ON e.id IN (f.asset_evidence_id, f.old_evidence_id) AND e.tenant_id = f.tenant_id
+        WHERE EXISTS (SELECT 1 FROM public.asset_evidence_source_effects fx WHERE fx.asset_evidence_source_id = f.id);
       END IF;
-      -- The opened or closed observations first: a re-report rarely changes one.
-      WITH flipped AS MATERIALIZED (
-        SELECT n.id, n.tenant_id, n.asset_evidence_id
-        FROM new_rows n
-        JOIN old_rows o ON o.id = n.id
-        WHERE (n.status = 'open') <> (o.status = 'open')
-      )
-      SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
-      FROM flipped f
-      JOIN public.asset_evidence e ON e.id = f.asset_evidence_id AND e.tenant_id = f.tenant_id
-      WHERE EXISTS (SELECT 1 FROM public.asset_evidence_source_effects fx WHERE fx.asset_evidence_source_id = f.id);
     ELSE
+      v_rule_cause := 'source_closed';
       SELECT array_agg(DISTINCT e.definition_id) INTO v_ids
       FROM old_rows o
       JOIN public.asset_evidence e ON e.id = o.asset_evidence_id AND e.tenant_id = o.tenant_id
@@ -193,16 +224,38 @@ BEGIN
         SELECT 1 FROM public.finding_definition_mappings m
         WHERE m.tenant_id = e.tenant_id AND m.definition_id = e.definition_id AND m.origin = 'source'
       );
+      -- A rule on a source loses a definition whose last observation of that source goes.
+      SELECT array_agg(DISTINCT e.definition_id) INTO v_rule_ids
+      FROM old_rows o
+      JOIN public.asset_evidence e ON e.id = o.asset_evidence_id AND e.tenant_id = o.tenant_id
+      WHERE EXISTS (
+        SELECT 1 FROM public.finding_definition_mappings m
+        JOIN public.measurement_rules r ON r.id = m.rule_id AND r.tenant_id = m.tenant_id
+        WHERE m.tenant_id = e.tenant_id AND m.definition_id = e.definition_id AND m.origin = 'rule'
+          AND num_nonnulls(r.source, r.sub_source) > 0
+          AND (r.source IS NULL OR r.source = o.source)
+          AND (r.sub_source IS NULL OR r.sub_source = o.sub_source)
+      );
     END IF;
     v_causes := array_fill(coalesce(v_setting, 'source_closed'), ARRAY[coalesce(cardinality(v_ids), 0)]);
   ELSIF TG_TABLE_NAME = 'asset_evidence' AND TG_OP = 'DELETE' THEN
     v_by_definition := true;
     v_origin := 'source';
+    v_rule_cause := 'source_closed';
     SELECT array_agg(DISTINCT o.definition_id) INTO v_ids
     FROM old_rows o
     WHERE EXISTS (
       SELECT 1 FROM public.finding_definition_mappings m
       WHERE m.tenant_id = o.tenant_id AND m.definition_id = o.definition_id AND m.origin = 'source'
+    );
+    -- Its observations are gone already: a rule on a source holding the definition is recomputed.
+    SELECT array_agg(DISTINCT o.definition_id) INTO v_rule_ids
+    FROM old_rows o
+    WHERE EXISTS (
+      SELECT 1 FROM public.finding_definition_mappings m
+      JOIN public.measurement_rules r ON r.id = m.rule_id AND r.tenant_id = m.tenant_id
+      WHERE m.tenant_id = o.tenant_id AND m.definition_id = o.definition_id AND m.origin = 'rule'
+        AND num_nonnulls(r.source, r.sub_source) > 0
     );
     v_causes := array_fill(coalesce(v_setting, 'source_closed'), ARRAY[coalesce(cardinality(v_ids), 0)]);
   ELSE
@@ -218,6 +271,25 @@ BEGIN
       )
       AND NOT EXISTS (SELECT 1 FROM public.finding_definition_mappings m WHERE m.definition_id = d.id)
       AND NOT EXISTS (SELECT 1 FROM public.finding_definition_mapping_changes c WHERE c.tenant_id = d.tenant_id AND c.definition_id = d.id);
+  END IF;
+
+  -- The rules on a source first, then the sources' values a `replace` rule among them may have started
+  -- or stopped replacing, then the other sources' values the statement touched. A deleted observation's
+  -- values fall because it closed, a `replace` rule only ever giving values back on a delete.
+  IF v_rule_ids IS NOT NULL THEN
+    SELECT array_agg(x.id) INTO v_then_replaced
+    FROM unnest(v_rule_ids) AS x (id)
+    WHERE (TG_OP = 'UPDATE' OR x.id <> ALL(coalesce(v_ids, '{}')))
+      AND EXISTS (
+        SELECT 1 FROM public.asset_evidence e
+        JOIN public.asset_evidence_sources s ON s.asset_evidence_id = e.id AND s.tenant_id = e.tenant_id
+        JOIN public.asset_evidence_source_effects fx ON fx.asset_evidence_source_id = s.id AND fx.tenant_id = s.tenant_id
+        WHERE e.definition_id = x.id
+      );
+    SELECT array_agg(x.id) INTO v_then_sources FROM unnest(v_ids) AS x (id) WHERE x.id <> ALL(coalesce(v_then_replaced, '{}'));
+    v_ids := v_rule_ids;
+    v_causes := array_fill(coalesce(v_setting, v_rule_cause), ARRAY[cardinality(v_ids)]);
+    v_origin := 'rule';
   END IF;
 
   IF v_ids IS NULL THEN
@@ -351,6 +423,22 @@ BEGIN
       USING v_scope, v_cause, v_deleted, v_origin, coalesce(v_added_cause, v_cause);
     END LOOP;
 
+    IF v_then_replaced IS NOT NULL THEN
+      v_ids := v_then_replaced;
+      v_then_replaced := NULL;
+      v_origin := 'source';
+      v_causes := array_fill('rule_replaces_sources'::text, ARRAY[cardinality(v_ids)]);
+      v_added_cause := coalesce(v_setting, v_rule_cause);
+      CONTINUE;
+    END IF;
+    IF v_then_sources IS NOT NULL THEN
+      v_ids := v_then_sources;
+      v_then_sources := NULL;
+      v_origin := 'source';
+      v_causes := array_fill(coalesce(v_setting, 'source_closed'), ARRAY[cardinality(v_ids)]);
+      v_added_cause := coalesce(v_setting, 'source_asserted');
+      CONTINUE;
+    END IF;
     EXIT WHEN v_origin = 'source';
 
     -- The sources' values on the definitions a `replace` rule targeted or targets now follow it.
@@ -397,37 +485,58 @@ CREATE TRIGGER asset_evidence_sources_apply_mapping_rules
 ALTER TABLE "finding_definition_mapping_changes" ADD CONSTRAINT "finding_definition_mapping_changes_cause_ck" CHECK ("finding_definition_mapping_changes"."cause" IN ('carried_over', 'definition_filed', 'rule_created', 'rule_edited', 'rule_enabled', 'rule_disabled', 'rule_deleted', 'removed_by_user', 'restored_by_user', 'source_asserted', 'source_closed', 'source_changed', 'rule_replaces_sources'));--> statement-breakpoint
 SELECT set_config('app.mapping_cause', 'carried_over', true);--> statement-breakpoint
 -- A converted expression past the bound cannot be kept.
-DELETE FROM "measurement_rules" WHERE char_length("code_value") > 200;--> statement-breakpoint
--- A family's default rules become one rule per family, under the id of its first control's.
-UPDATE "measurement_rules" r SET "rule_group_id" = g."id", "name" = f."family" || ' family'
+DO $$
+DECLARE
+  v_dropped text;
+  v_count integer;
+BEGIN
+  SELECT count(*), string_agg(format('%s (%s)', "name", "tenant_id"), ', ' ORDER BY "tenant_id", "name")
+  INTO v_count, v_dropped
+  FROM "measurement_rules" WHERE char_length("code_value") > 200;
+  IF v_count > 0 THEN
+    RAISE NOTICE 'Deleting % measurement rules whose converted code expression exceeds 200 characters: %', v_count, v_dropped;
+  END IF;
+  DELETE FROM "measurement_rules" WHERE char_length("code_value") > 200;
+END
+$$;--> statement-breakpoint
+-- A family's default rules become one rule per family, under the id of its first control's. A tenant
+-- rule already named after the family keeps its name.
+UPDATE "measurement_rules" r SET "rule_group_id" = g."id", "name" = f."family" || ' family' || CASE
+  WHEN EXISTS (
+    SELECT 1 FROM "measurement_rules" c
+    WHERE c."tenant_id" = r."tenant_id" AND NOT c."is_default" AND c."name" = f."family" || ' family'
+  ) THEN ' (built-in)' ELSE '' END
 FROM (VALUES ('EDR', 'EDR'), ('XDR', 'EDR'), ('SIEM', 'SIEM'), ('NDR', 'NDR'), ('ISPM', 'IDP'), ('LLM_FIREWALL', 'AIGW'), ('AI_GATEWAY', 'AIGW')) AS f ("family", "first_control")
 JOIN "measurement_rules" g ON g."is_default" AND g."name" = f."family" || ' family: ' || f."first_control"
 WHERE r."is_default" AND r."tenant_id" = g."tenant_id" AND r."tests_family" = f."family" AND r."type" = 'mapping'
   AND r."name" LIKE f."family" || ' family: %';--> statement-breakpoint
 -- One rule on the `tls-pqc` tool's expectations measures the post-quantum key exchange in place of one
--- per check, keeping the id of the hybrid key exchange check's: enabled while any of them was, with
--- every technique any of them named.
-INSERT INTO "measurement_rule_techniques" ("tenant_id", "rule_id", "technique_external_id", "function")
-SELECT k."tenant_id", k."id", t."technique_external_id", t."function"
-FROM "measurement_rules" k
-JOIN "measurement_rules" o ON o."tenant_id" = k."tenant_id" AND o."is_default" AND o."id" <> k."id"
-  AND o."name" LIKE 'tls-pqc: % measures the post-quantum key exchange'
-JOIN "measurement_rule_techniques" t ON t."rule_id" = o."id"
-WHERE k."is_default" AND k."name" = 'tls-pqc: Hybrid key exchange measures the post-quantum key exchange'
-ON CONFLICT DO NOTHING;--> statement-breakpoint
+-- per check, keeping the id of the hybrid key exchange check's. Only for a tenant that left the six as
+-- seeded: a tenant that disabled one or named a technique on one keeps them as converted.
+CREATE TEMPORARY TABLE "tls_pqc_collapsed" AS
+SELECT o."tenant_id"
+FROM "measurement_rules" o
+WHERE o."is_default" AND o."name" LIKE 'tls-pqc: % measures the post-quantum key exchange'
+GROUP BY o."tenant_id"
+HAVING count(*) = 6 AND bool_and(o."enabled")
+  AND bool_or(o."name" = 'tls-pqc: Hybrid key exchange measures the post-quantum key exchange')
+  AND bool_and(NOT EXISTS (SELECT 1 FROM "measurement_rule_techniques" t WHERE t."rule_id" = o."id"));--> statement-breakpoint
 UPDATE "measurement_rules" k SET
-  "name" = 'tls-pqc: every check measures the post-quantum key exchange',
+  "name" = 'tls-pqc: every check measures the post-quantum key exchange' || CASE
+    WHEN EXISTS (
+      SELECT 1 FROM "measurement_rules" c
+      WHERE c."tenant_id" = k."tenant_id" AND NOT c."is_default" AND c."name" = 'tls-pqc: every check measures the post-quantum key exchange'
+    ) THEN ' (built-in)' ELSE '' END,
   "sub_source" = 'tls-pqc',
   "code_match" = NULL,
-  "code_value" = NULL,
-  "enabled" = (
-    SELECT bool_or(o."enabled") FROM "measurement_rules" o
-    WHERE o."tenant_id" = k."tenant_id" AND o."is_default" AND o."name" LIKE 'tls-pqc: % measures the post-quantum key exchange'
-  )
-WHERE k."is_default" AND k."name" = 'tls-pqc: Hybrid key exchange measures the post-quantum key exchange';--> statement-breakpoint
+  "code_value" = NULL
+WHERE k."is_default" AND k."name" = 'tls-pqc: Hybrid key exchange measures the post-quantum key exchange'
+  AND k."tenant_id" IN (SELECT "tenant_id" FROM "tls_pqc_collapsed");--> statement-breakpoint
 DELETE FROM "measurement_rules"
 WHERE "is_default" AND "name" LIKE 'tls-pqc: % measures the post-quantum key exchange'
-  AND "name" <> 'tls-pqc: every check measures the post-quantum key exchange';--> statement-breakpoint
+  AND "name" NOT LIKE 'tls-pqc: every check %'
+  AND "tenant_id" IN (SELECT "tenant_id" FROM "tls_pqc_collapsed");--> statement-breakpoint
+DROP TABLE "tls_pqc_collapsed";--> statement-breakpoint
 SELECT set_config('app.mapping_cause', '', true);--> statement-breakpoint
 ALTER TABLE "measurement_rules" ADD CONSTRAINT "measurement_rules_tenant_name_uq" UNIQUE("tenant_id","name","capability_id");--> statement-breakpoint
 ALTER TABLE "measurement_rules" ADD CONSTRAINT "measurement_rules_source_ck" CHECK (char_length("measurement_rules"."source") BETWEEN 1 AND 200);--> statement-breakpoint
