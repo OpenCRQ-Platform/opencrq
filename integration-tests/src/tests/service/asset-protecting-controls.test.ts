@@ -464,6 +464,26 @@ describe('Asset protecting controls', () => {
       expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'openaev_weakness', failing: 1, passed: null })]);
     });
 
+    it('should tally each finding by its definition on a mixed asset: an expectation testing a defence, one testing none, a misconfiguration', async () => {
+      await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
+        name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
+      }));
+      await insertMeasuredResult('applicable', { technique: 'T1110' });
+      await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
+      await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
+        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
+        misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing', isExposed: true,
+        securityPlatformType: null, evaluatedAt: daysAgo(1), sourceScenarioId: null, sourceScenarioName: null, sourceSimulationId: null,
+        sourceInjectId: 'inject-1', connectorId, sourceFindingId: 'oaev-portal:openaev-weakness:directory-listing',
+        externalReference: null, scope: 'oaev-portal', reason: 'Directory listing',
+      }]);
+
+      expect(await control('IDP')).toMatchObject({ testedHere: { prevention: { held: 0, total: 1 }, detection: null }, compliance: null, defectCount: 0 });
+      const dit = await control('DIT');
+      expect(dit).toMatchObject({ testedHere: null, compliance: { held: 0, total: 1 }, defectCount: 1 });
+      expect(dit?.results.map((line) => [line.type, line.misconfigurationKind])).toEqual([['check', 'legacy_protocol'], ['defect', 'openaev_weakness']]);
+    });
+
     it('should fail a control on an attack let through and lead the findings list to every result behind it', async () => {
       const held = await insertMeasuredResult('dismissed', { technique: 'T1110' });
       const through = await insertMeasuredResult('applicable', { technique: 'T1078' });

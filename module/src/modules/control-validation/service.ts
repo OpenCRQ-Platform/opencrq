@@ -1,5 +1,5 @@
 import type { MeasuredValidityPolicy } from '../finding-score/engine';
-import type { ExpectationType } from '../supporting-assets/constants';
+import type { ExpectationFunction, ExpectationType, FindingDefinitionKind } from '../supporting-assets/constants';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
@@ -47,7 +47,7 @@ import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses/service';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
-import { EXPECTATION_TYPE_VALUES, isTlsPqcCheckKind } from '../supporting-assets/constants';
+import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { decidingChecks } from '../control-points/check-runs';
 import { targetsOfKind } from '../control-points/misconfiguration-rules';
 import { deriveAssetProtection } from './asset-protection';
@@ -494,11 +494,14 @@ const replayProvenPosture = async (
   return replayed;
 };
 
+const isCheckDefinition = (definition: { kind: FindingDefinitionKind, testsFunction: ExpectationFunction | null }): boolean =>
+  definition.kind === 'expectation' && definition.testsFunction === null;
+
 /**
  * The asset's checks under each control or layer a rule counts them against, as the control's
  * Findings tab lists them, each kept only while it decides the asset: the findings `decidingChecks`
- * reads the asset's result from, none once they expired. A kind that is no check of its test is a
- * defect, read apart.
+ * reads the asset's result from, none once they expired. A check is an expectation that tests no
+ * defence; a misconfiguration is a defect, read apart.
  */
 const readAssetChecks = async (
   repo: Repo,
@@ -507,15 +510,17 @@ const readAssetChecks = async (
   since: Date | undefined,
 ): Promise<Array<AssetCheckResult>> => {
   const targets = [...new Map(rules.map((rule) => [rule.capabilityId, rule])).values()];
-  const perTarget = await Promise.all(targets.map(async (rule) => {
-    const findings = (await repo.findAssetCountedFindings(supportingAssetId, rule.capabilityExternalId))
-      .filter((finding) => isTlsPqcCheckKind(finding.kind));
+  const counted = await Promise.all(targets.map(async (rule) => ({ rule, findings: await repo.findAssetCountedFindings(supportingAssetId, rule.capabilityExternalId) })));
+  const definitions = await repo.findDefinitionReadings([...new Set(counted.flatMap(({ findings }) => findings.map((finding) => finding.evidenceId)))]);
+  const checkIds = new Set(definitions.filter(isCheckDefinition).map((definition) => definition.evidenceId));
+  const perTarget = counted.map(({ rule, findings: all }) => {
+    const findings = all.filter((finding) => checkIds.has(finding.evidenceId));
     const deciding = decidingChecks(findings, since ?? null);
     const fresh = since === undefined || deciding.some((check) => check.observedAt.getTime() >= since.getTime());
     return fresh
       ? deciding.map((check) => ({ capabilityId: rule.capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }))
       : [];
-  }));
+  });
   return perTarget.flat();
 };
 

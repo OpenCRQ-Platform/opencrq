@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
@@ -15,7 +15,7 @@ import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
-import { EXPECTATION_TYPE_VALUES, TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
+import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
@@ -741,20 +741,35 @@ export const controlValidationRepository = defineRepository({
       .map((row) => row.id);
   },
 
-  /** {@link findValidationEvidence} for one asset. */
+  /** {@link findValidationEvidence} for one asset, kept to the expectations whose definition tests a defence. */
   findAssetValidationEvidence: async ({ db, views }, estate: ResolvedEstate, supportingAssetId: string) => {
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({ evidenceId: views.assetEvidence.id, ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
       .from(views.assetEvidence)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
       .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
       .where(and(
         eq(views.assetEvidence.supportingAssetId, supportingAssetId),
         latestRun.spoken,
-        isNotNull(views.assetEvidence.mitreTechniqueId),
+        eq(views.findingDefinitions.kind, 'expectation'),
+        isNotNull(views.findingDefinitions.testsFunction),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
+  },
+
+  /** What each finding's definition files it as: its kind, and the defence an expectation tests, if any. */
+  findDefinitionReadings: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
+    if (evidenceIds.length === 0) {
+      return [];
+    }
+    // bounded-by: the findings given
+    return db
+      .select({ evidenceId: views.assetEvidence.id, kind: views.findingDefinitions.kind, testsFunction: views.findingDefinitions.testsFunction })
+      .from(views.assetEvidence)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
+      .where(inUuids(views.assetEvidence.id, evidenceIds));
   },
 
   findMisconfigurationRuleTargets: async ({ db, views }) => findMisconfigurationRuleTargets({ db, views }),
@@ -764,8 +779,9 @@ export const controlValidationRepository = defineRepository({
     findCountedFindings({ db, views }, capabilityExternalId, (assetId) => eq(assetId, supportingAssetId)),
 
   /**
-   * The asset's applicable misconfigurations whose kind is no check of its test, so that no run ever
-   * reports it passed: a defect that counts while it stays applicable.
+   * The asset's applicable findings its definition files as misconfigurations, which no run ever
+   * reports passed: a defect that counts while it stays applicable. An expectation is never one,
+   * whatever its result.
    */
   findAssetMisconfigurationDefects: async ({ db, views }, supportingAssetId: string) => {
     // bounded-by: one asset's misconfigurations
@@ -777,11 +793,12 @@ export const controlValidationRepository = defineRepository({
         changedAt: views.assetEvidence.currentStateChangedAt,
       })
       .from(views.assetEvidence)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
       .where(and(
         eq(views.assetEvidence.supportingAssetId, supportingAssetId),
         eq(views.assetEvidence.currentState, 'applicable'),
+        eq(views.findingDefinitions.kind, 'misconfiguration'),
         isNotNull(views.assetEvidence.misconfigurationKind),
-        notInArray(views.assetEvidence.misconfigurationKind, [...TLS_PQC_CHECK_KINDS]),
       ));
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
