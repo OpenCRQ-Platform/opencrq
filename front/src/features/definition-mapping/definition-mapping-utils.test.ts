@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reachPercent, statusCounts, techniquesThrough, withStatus } from './definition-mapping-utils';
+import { reachPercent, ruleOf, statusCounts, techniquesThrough, withStatus } from './definition-mapping-utils';
 
 describe('the status of a mapping\'s values', () => {
   const values = [{ removed: false }, { removed: true }, { removed: false }];
@@ -29,5 +29,12 @@ describe('techniquesThrough', () => {
 describe('reachPercent', () => {
   it('reads a share as a whole percent', () => {
     expect(reachPercent(0.8)).toBe(80);
+  });
+});
+
+describe('ruleOf', () => {
+  it('opens the first rule among the origins, and none for a value only a source asserts', () => {
+    expect(ruleOf([{ kind: 'source', ruleId: null }, { kind: 'rule', ruleId: 'r1' }])).toBe('r1');
+    expect(ruleOf([{ kind: 'source', ruleId: null }])).toBeNull();
   });
 });
