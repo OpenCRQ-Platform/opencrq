@@ -15,7 +15,7 @@ export * from './ui/finding-description-card';
 export * from './ui/finding-header-panel';
 export * from './ui/finding-history-card';
 export * from './ui/finding-instance-card';
-export * from './ui/finding-sources-card';
+export * from './ui/finding-observations-table';
 export * from './ui/finding-state-actions';
 export * from './ui/threats-citing-card';
 export * from './ui/other-references-card';

@@ -12,13 +12,13 @@ import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { stateDurationLabel } from '../../finding-score';
-import { SourceStack } from '../../integrations/components/source-stack';
 import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
 import { configurationCheckTypeLabel, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel } from '../misconfiguration-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
+import { ObservationsTile } from './observations-tile';
 
 const FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$evidenceId';
 
@@ -48,7 +48,6 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const latest = finding.history.at(-1);
   const state = finding.currentState ?? 'applicable';
   const name = misconfigurationLabel(kind, finding.misconfigurationPort, finding.misconfigurationDetail);
-  const sources = finding.sources.flatMap((source) => (source.source ? [source.source] : []));
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
   // The unique finding counts this asset while its finding is applicable.
   const otherImpactedAssetCount = unique === undefined ? null : Math.max(0, unique.affectedAssetCount - (state === 'applicable' ? 1 : 0));
@@ -56,6 +55,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'overview' }) },
+    { key: 'observations', label: t`Observations`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'observations' }) },
     { key: 'controls', label: t`Controls`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'controls' }) },
     { key: 'attack', label: t`Attack`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'attack' }) },
     { key: 'activity', label: t`Activity`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'activity' }) },
@@ -117,11 +117,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
             </HeroStat>
           )
           : <HeroStat icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel} />)}
-        <KpiTile
-          isLast
-          mark={<SourceStack sources={sources} />}
-          caption={plural(sources.length, { one: '# source', other: '# sources' })}
-        />
+        <ObservationsTile observationSources={finding.observationSources} />
       </EntityHero>
       <RouteTabs tabs={tabs} />
       <Outlet />

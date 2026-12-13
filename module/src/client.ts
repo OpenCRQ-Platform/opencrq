@@ -269,6 +269,9 @@ export type {
   MisconfigurationCheck,
   MisconfigurationDefectKind,
   MisconfigurationKind,
+  ObservationResult,
+  ObservationSource,
+  ObservationStatus,
   TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';
 // Type-only: the discriminated per-family properties block a supporting asset's source can carry.

@@ -16,6 +16,7 @@ const misconfiguration = (evidenceId: string, fn: TechniqueMisconfiguration['fun
   evidenceId,
   check: 'tls-pqc',
   kind: 'no_hybrid_key_exchange',
+  findingKind: 'misconfiguration',
   port: 443,
   function: fn,
   sources: ['openaev'],

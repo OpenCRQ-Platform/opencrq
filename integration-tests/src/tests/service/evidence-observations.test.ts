@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, integrationSettings } from '@app/module';
+import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, users } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -237,6 +237,49 @@ describe('evidence observations', () => {
 
     expect(await db.select({ namespace: findingDefinitions.namespace, identifier: findingDefinitions.identifier }).from(findingDefinitions).where(eq(findingDefinitions.tenantId, tenantId)))
       .toEqual([{ namespace: 'openaev', identifier: 'smb signing not required' }]);
+  });
+
+  describe('the observations a finding page lists', () => {
+    const cveFindingId = async () => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.cveId, cveRowId))))[0].id;
+
+    it('lists every source of a finding, the person who added it and an XTM One push included, each named by itself', async () => {
+      const evidenceId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+        id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveRowId }, userId: adminUserId, changedByUserId: adminUserId,
+      });
+      await defenderReport(new Date('2026-11-02T10:00:00Z'));
+      await push('open', new Date('2026-11-03T10:00:00Z'));
+      await push('fixed', new Date('2026-11-04T10:00:00Z'));
+      expect(await cveFindingId()).toBe(evidenceId);
+      const [{ name: adminName }] = await db.select({ name: users.name }).from(users).where(eq(users.id, adminUserId));
+
+      const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(evidenceId);
+      expect(read?.findingKind).toBe('vulnerability');
+      expect(read?.observations.map(({ source, origin, subSource, scope, status, result }) => ({ source, origin, subSource, scope, status, result }))
+        .toSorted((a, b) => a.source.localeCompare(b.source))).toEqual([
+        { source: 'manual', origin: 'manual', subSource: null, scope: adminName, status: 'open', result: null },
+        { source: 'microsoft_graph', origin: 'connector', subSource: null, scope: 'web-01', status: 'open', result: null },
+        { source: 'xtm_one', origin: 'xtm_one', subSource: 'tenable', scope: 'tenable', status: 'fixed', result: null },
+      ]);
+      const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId);
+      expect(detail?.observationSources.toSorted()).toEqual(['manual', 'microsoft_graph', 'xtm_one']);
+    });
+
+    it('reads a check as an expectation behind tls-pqc, on the asset as OpenAEV names it and at its port', async () => {
+      await tlsPqcReport(new Date('2026-11-02T10:00:00Z'));
+      const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
+
+      const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(id);
+      expect(read).toMatchObject({
+        findingKind: 'expectation',
+        observations: [{ source: 'openaev', subSource: 'tls-pqc', scope: 'web-01', locationPort: 443, result: 'fail', status: 'open' }],
+      });
+    });
+
+    it('reads nothing of a finding that does not exist', async () => {
+      expect(await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(uuidv7())).toBeNull();
+    });
   });
 
   describe('a finding added by hand', () => {

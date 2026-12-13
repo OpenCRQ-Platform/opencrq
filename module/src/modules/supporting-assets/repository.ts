@@ -23,6 +23,7 @@ import { estateFilter, estateOfMappedScope } from '../organizations/estate-filte
 import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
 import { findingAsset } from './finding-asset';
+import { findingDefinitionKind } from './finding-kind';
 import { reportedObservation } from './reported-observation';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
@@ -1835,6 +1836,7 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        definitionKind: findingDefinitionKind(views),
         securityPlatformType: views.assetEvidence.securityPlatformType,
         evaluatedAt: views.assetEvidence.evaluatedAt,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
@@ -1890,7 +1892,65 @@ export const supportingAssetsRepository = defineRepository({
       // two identical requests.
       .orderBy(asc(views.assetEvidenceSources.firstSeenAt), asc(views.assetEvidenceSources.id));
   },
-  findEvidenceSoftwareByEvidenceIds: ({ db, views }, evidenceIds: Array<string>) => {
+  /**
+   * Every observation of the finding, the one its author holds included, with the source it
+   * names itself. The header's count reads `findEvidenceObservationSources`, which must keep this
+   * join and filter so the two never disagree.
+   */
+  findEvidenceObservations: ({ db, views }, evidenceId: string) => {
+    const observation = views.assetEvidenceSources;
+    const assetSource = views.supportingAssetSources;
+    // bounded-by: one finding's observations
+    return db
+      .select({
+        id: observation.id,
+        origin: observation.origin,
+        source: observation.source,
+        connectorId: observation.connectorId,
+        status: observation.status,
+        result: observation.result,
+        scope: observation.scope,
+        pushedSource: observation.pushedSource,
+        createdByName: views.users.name,
+        // The asset as the source names it: a `tls-pqc` scope names the OpenAEV asset before its
+        // port, an OpenAEV weakness's the asset alone, and a connector walking the asset whole none.
+        scopeAssetName: sql<string | null>`(
+          select ${assetSource.reportedName} from ${assetSource}
+          where ${assetSource.connectorId} = ${observation.connectorId}
+            and ${assetSource.supportingAssetId} = ${views.assetEvidence.supportingAssetId}
+            and (${observation.scope} = '' or ${assetSource.sourceAssetId} = case
+              when ${observation.scope} like 'tls-pqc:%' then split_part(${observation.scope}, ':', 2)
+              else ${observation.scope}
+            end)
+          order by ${assetSource.sourceAssetId}
+          limit 1
+        )`,
+        locationPort: observation.locationPort,
+        locationProtocol: observation.locationProtocol,
+        locationPath: observation.locationPath,
+        locationUrl: observation.locationUrl,
+        observedAt: observation.observedAt,
+        evaluatedAt: observation.evaluatedAt,
+        firstSeenAt: observation.firstSeenAt,
+        sourceFindingId: observation.sourceFindingId,
+        externalReference: observation.externalReference,
+        openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, observation.connectorId),
+      })
+      .from(observation)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
+      .leftJoin(views.users, eq(views.users.id, observation.createdBy))
+      .where(eq(observation.assetEvidenceId, evidenceId))
+      .orderBy(asc(observation.id));
+  },
+  /** One source per observation, as `findEvidenceObservations` lists them. */
+  findEvidenceObservationSources: ({ db, views }, evidenceId: string) =>
+    db
+      .select({ source: views.assetEvidenceSources.source })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .where(eq(views.assetEvidenceSources.assetEvidenceId, evidenceId))
+      .orderBy(asc(views.assetEvidenceSources.id)),
+  findEvidenceSoftwareByEvidenceIds:({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
       return Promise.resolve([]);
     }

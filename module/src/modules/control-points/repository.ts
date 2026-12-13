@@ -8,6 +8,7 @@ import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
+import { findingDefinitionKind } from '../supporting-assets/finding-kind';
 import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
@@ -371,6 +372,7 @@ export const controlPointsRepository = defineRepository({
         check: sql<MisconfigurationCheck>`${evidence.misconfigurationCheck}`,
         kind: sql<MisconfigurationKind>`${evidence.misconfigurationKind}`,
         port: evidence.misconfigurationPort,
+        findingKind: sql<Exclude<FindingDefinitionKind, 'vulnerability'>>`${findingDefinitionKind(views)}`,
         sources: sql<Array<string>>`(
           select coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])
           from ${views.assetEvidenceSources}

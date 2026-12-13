@@ -1,7 +1,7 @@
 import { HeroStat, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, SeverityBand } from '@app/module/client';
+import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, ObservationSource, SeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
@@ -12,13 +12,13 @@ import {
   TooltipHint,
   TooltipHintProvider,
 } from '../../../components/shared';
-import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { NoNvdRecordInfo, PendingVectorInfo, ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { EvidenceStateChip } from './finding-chips';
+import { ObservationsTile } from './observations-tile';
 
 interface FindingHeaderPanelProps {
   tenantId: string,
@@ -43,8 +43,8 @@ interface FindingHeaderPanelProps {
   /** How long the finding has been in its current state, already worded by the score vocabulary. */
   stateDuration: string | null,
   otherImpactedAssetCount: number,
-  /** Every connector reporting the finding (CAP-4); empty when a person attached it by hand. */
-  sources: Array<string>,
+  /** One source per observation of the finding, the one its author holds included. */
+  observationSources: ReadonlyArray<ObservationSource>,
   actions: ReactNode,
 }
 
@@ -71,7 +71,7 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
   dismissalType,
   stateDuration,
   otherImpactedAssetCount,
-  sources,
+  observationSources,
   actions,
 }) => {
   const categoryLabel = getAssetCategoryLabel(assetCategoryId);
@@ -145,11 +145,7 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
           </HeroStat>
         )
         : <HeroStat icon="layers" value={formatNumber(otherImpactedAssetCount)} label={otherAssetsLabel} />}
-      <KpiTile
-        isLast
-        mark={<SourceStack sources={sources} />}
-        caption={plural(sources.length, { one: '# source', other: '# sources' })}
-      />
+      <ObservationsTile observationSources={observationSources} />
     </EntityHero>
   );
 };

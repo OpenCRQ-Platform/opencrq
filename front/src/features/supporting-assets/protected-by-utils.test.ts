@@ -5,6 +5,7 @@ import {
   fleetTotal,
   matchesProtectedByFilter,
   resultCounts,
+  resultLineFindingType,
   sourceCounts,
   splitProtectingControls,
   strengthCellsFilled,
@@ -145,5 +146,13 @@ describe('testedTechniqueIds', () => {
         { mitreTechniqueId: 'b', externalId: 'T1190', name: null, onAsset: true, here: NEVER, fleet },
       ],
     }))).toEqual(['T1003']);
+  });
+});
+
+describe('resultLineFindingType', () => {
+  it('types a defect as a misconfiguration, a check and the simulated attacks as expectations', () => {
+    expect(resultLineFindingType('defect')).toBe('misconfiguration');
+    expect(resultLineFindingType('check')).toBe('expectation');
+    expect(resultLineFindingType('simulated-attacks')).toBe('expectation');
   });
 });

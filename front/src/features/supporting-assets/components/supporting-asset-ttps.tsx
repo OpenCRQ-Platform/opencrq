@@ -21,13 +21,13 @@ import { MonoChip } from '../../finding-detail/ui/mono-chip';
 import { feedbackFigureColor, feedbackFillColor, ScoreGaugeMark, severityBandFigureColor, severityBandFillColor } from '../../finding-score';
 import { supportingAssetTtpsListSearchSchema } from '../supporting-asset-ttps-list-search';
 import { TechniqueFunctionFilter } from './technique-function-filter';
-import { misconfigurationsValue } from './technique-misconfiguration-labels';
+import { expectationsValue, misconfigurationsValue } from './technique-misconfiguration-labels';
 import { TechniqueReadingDrawer } from './technique-reading-drawer';
 import { gaugeLabel } from './technique-score-labels';
 import { holdingFindingOf, ratePercent } from './technique-scores-utils';
 import { tallyHereLabel, tallyText, testTypeLabel } from './technique-test-labels';
 import { heldSeverityBand, heldShare } from './technique-tests-utils';
-import { countedMisconfigurations, openingFindingCount, parseTechniqueFunctions, techniqueFunctionsParam } from './technique-function-utils';
+import { countedMisconfigurations, ofFindingKind, openingFindingCount, parseTechniqueFunctions, techniqueFunctionsParam } from './technique-function-utils';
 import { pertinenceLabel, VERDICT_CHIP_SEVERITY, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TechniqueVerdictLegend, TechniqueVerdictTiles } from './technique-verdict-tiles';
 import { countVerdicts, countWithHidden, verdictRank } from './technique-verdict-utils';
@@ -90,6 +90,24 @@ const misconfigurationReading = (misconfigurations: ReadonlyArray<TechniqueMisco
     color: feedbackFigureColor('error'),
     figure: String(count),
     label: plural(count, { one: 'Misconfiguration: # opens it here', other: 'Misconfiguration: # open it here' }),
+  };
+};
+
+/** As the misconfiguration reading, for the expectations whose check failed: the figure is how many fail here. */
+const expectationReading = (expectations: ReadonlyArray<TechniqueMisconfiguration>, kept: ReadonlyArray<CatalogueEdgeFunction>): CellReading => {
+  const icon = <Icon name="list-checks" size={READING_ICON_SIZE} />;
+  const count = openingFindingCount(expectations);
+  if (count === 0) {
+    return { icon, color: NO_DATA_COLOR, figure: '', label: t`Expectation: none fails here` };
+  }
+  if (countedMisconfigurations(expectations, kept).length === 0) {
+    return { icon, color: NO_DATA_COLOR, figure: String(count), label: t`Expectation: not counted by the filter` };
+  }
+  return {
+    icon,
+    color: feedbackFigureColor('error'),
+    figure: String(count),
+    label: plural(count, { one: 'Expectation: # fails here', other: 'Expectation: # fail here' }),
   };
 };
 
@@ -168,15 +186,35 @@ const vulnerabilityColumn = (findingsById: ReadonlyMap<string, TechniqueScoreFin
 const misconfigurationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: 'misconfiguration',
   accessorFn: (row) => {
-    const count = openingFindingCount(row.misconfigurations);
+    const count = openingFindingCount(ofFindingKind(row.misconfigurations, 'misconfiguration'));
     return count === 0 ? undefined : count;
   },
   sortUndefined: 'last',
   header: t`Misconfiguration`,
   size: 240,
-  cell: ({ row }) => (row.original.misconfigurations.length === 0
-    ? <span className="text-default-secondary"><Trans>No misconfiguration</Trans></span>
-    : <CutText value={misconfigurationsValue(row.original.misconfigurations)} />),
+  cell: ({ row }) => {
+    const misconfigurations = ofFindingKind(row.original.misconfigurations, 'misconfiguration');
+    return misconfigurations.length === 0
+      ? <span className="text-default-secondary"><Trans>No misconfiguration</Trans></span>
+      : <CutText value={misconfigurationsValue(misconfigurations)} />;
+  },
+});
+
+const expectationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
+  id: 'expectation',
+  accessorFn: (row) => {
+    const count = openingFindingCount(ofFindingKind(row.misconfigurations, 'expectation'));
+    return count === 0 ? undefined : count;
+  },
+  sortUndefined: 'last',
+  header: t`Expectation`,
+  size: 220,
+  cell: ({ row }) => {
+    const expectations = ofFindingKind(row.original.misconfigurations, 'expectation');
+    return expectations.length === 0
+      ? <span className="text-default-secondary"><Trans>No failed expectation</Trans></span>
+      : <CutText value={expectationsValue(expectations)} />;
+  },
 });
 
 const testColumn = (type: ExpectationType, counted: boolean): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
@@ -212,6 +250,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
     pertinenceColumn(categoryLabel),
     vulnerabilityColumn(findingsById),
     misconfigurationColumn(),
+    expectationColumn(),
     testColumn('prevention', preventionCounted),
     testColumn('detection', detectionCounted),
   ];
@@ -227,7 +266,8 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       ...(isOutOfCategory ? { outlined: true, marker: verdictLabel(technique.verdict) } : {}),
       readings: [
         vulnerabilityReading(technique.scores),
-        misconfigurationReading(technique.misconfigurations, kept),
+        misconfigurationReading(ofFindingKind(technique.misconfigurations, 'misconfiguration'), kept),
+        expectationReading(ofFindingKind(technique.misconfigurations, 'expectation'), kept),
         testReading('prevention', technique.tests.prevention, preventionCounted),
         testReading('detection', technique.tests.detection, detectionCounted),
       ],
@@ -293,14 +333,14 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
                 <MetricInfo
                   className="mt-0.5"
                   title={t`Technique verdict`}
-                  what={<Trans>Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
+                  what={<Trans>Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
                   how={(
                     <>
-                      <Trans>The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these.</Trans>
+                      <Trans>The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these.</Trans>
                       {' '}
                       <Trans>Each open vulnerability finding scores the techniques it opens and this asset's category carries: its vector access, times its threat, times the impact its CVSS vector gives, as the finding score reads them. The technique takes its worst finding.</Trans>
                       {' '}
-                      <Trans>A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always.</Trans>
+                      <Trans>A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always.</Trans>
                       {' '}
                       <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
                     </>

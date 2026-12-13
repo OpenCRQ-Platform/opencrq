@@ -43,6 +43,7 @@ const FINDING = {
   assetCategoryId: 'host',
   currentState: 'applicable',
   history: [{ id: 'h1', state: 'applicable', stateChangedAt: new Date('2026-11-24T10:00:00Z'), origin: 'exposed', reason: null, testedAt: null, dismissalType: null }],
+  observationSources: ['openaev'],
   sources: [{
     source: 'openaev',
     connectorId: 'connector-1',
@@ -113,7 +114,7 @@ describe('ExpectationFindingDossier', () => {
     expect(hrefOf('Host asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
     expect(hrefOf('Counts against')).toBe(`/${TENANT_ID}/controls/${CONTROL_ID}`);
     expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
-    expect(screen.getByText('1 source')).toBeTruthy();
+    expect(screen.getByText('1 observation')).toBeTruthy();
   });
 
   it('should say a result read into no covering control counts against nothing, with no link', async () => {
@@ -138,10 +139,10 @@ describe('ExpectationFindingDossier', () => {
     expect(screen.getByRole('button', { name: /set aside/i })).toBeTruthy();
   });
 
-  it('should have the three tabs of a finding a test observed', async () => {
+  it('should have the four tabs of a finding a test observed', async () => {
     renderDossier({});
 
     expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Activity', 'Events']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Observations', 'Activity', 'Events']);
   });
 });

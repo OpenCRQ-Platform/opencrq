@@ -105,6 +105,7 @@ const opened = (mitreTechniqueId: string, techniqueExternalId: string, fn: strin
   evidenceId,
   check: 'tls-pqc',
   kind: 'legacy_protocol',
+  findingKind: 'misconfiguration',
   port: 443,
   sources: ['openaev'],
 });
@@ -207,8 +208,29 @@ describe('SupportingAssetTtps', () => {
     expect(screen.queryByRole('button', { name: /^Exposed/ })).toBeNull();
   });
 
-  it('should draw the verdict, ID, technique, pertinence, vulnerability, misconfiguration, prevention and detection columns, in that order', async () => {
-    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'name', 'pertinence', 'vulnerability', 'misconfiguration', 'prevention', 'detection']);
+  it('should draw the verdict, ID, technique, pertinence, vulnerability, misconfiguration, expectation, prevention and detection columns, in that order', async () => {
+    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'name', 'pertinence', 'vulnerability', 'misconfiguration', 'expectation', 'prevention', 'detection']);
+  });
+
+  describe('a failed expectation', () => {
+    const failedCheck = (mitreTechniqueId: string, techniqueExternalId: string) => ({
+      ...opened(mitreTechniqueId, techniqueExternalId, 'prevent', 'tls13'),
+      kind: 'no_tls13',
+      findingKind: 'expectation',
+    });
+
+    it('should read Expectation on its own cell and column, and leave the misconfiguration reading alone', async () => {
+      const props = await renderTab(NO_SCORES, NO_TESTS, [failedCheck('t1078', 'T1078')]);
+      const readings = props?.highlightedTechniques.find((technique) => technique.id === 't1078')?.readings;
+
+      expect(verdicts(props)).toMatchObject({ t1078: 'open_untested' });
+      expect(readings?.[1]).toMatchObject({ label: 'Misconfiguration: none opens it here', figure: '' });
+      expect(readings?.[2]).toMatchObject({ label: 'Expectation: 1 fails here', figure: '1', color: 'var(--color-feedback-error-tertiary)' });
+      renderCell(props!, 'expectation', 't1078');
+      renderCell(props!, 'misconfiguration', 't1078');
+      expect(screen.getByText('TLS 1.3 supported')).toBeTruthy();
+      expect(screen.getByText('No misconfiguration')).toBeTruthy();
+    });
   });
 
   describe('a misconfiguration', () => {
@@ -260,7 +282,7 @@ describe('SupportingAssetTtps', () => {
       fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Detect' }));
 
       expect(verdicts(pageProps.current)).toMatchObject({ t1133: 'not_held' });
-      expect(pageProps.current?.highlightedTechniques.find((technique) => technique.id === 't1133')?.readings?.[3]).toMatchObject({
+      expect(pageProps.current?.highlightedTechniques.find((technique) => technique.id === 't1133')?.readings?.[4]).toMatchObject({
         figure: '1/1',
         label: 'Detection: not counted by the filter',
       });
@@ -368,10 +390,12 @@ describe('SupportingAssetTtps', () => {
       expect(readingLabels(highlight)).toEqual([
         'Vulnerability: 98 out of 100, Critical band',
         'Misconfiguration: none opens it here',
+        'Expectation: none fails here',
         'Prevention: never tested here',
         'Detection: never tested here',
       ]);
       expect(highlight?.readings?.slice(1).map((reading) => [reading.color, reading.figure])).toEqual([
+        ['var(--text-default-disabled)', ''],
         ['var(--text-default-disabled)', ''],
         ['var(--text-default-disabled)', ''],
         ['var(--text-default-disabled)', ''],
@@ -391,10 +415,11 @@ describe('SupportingAssetTtps', () => {
       expect(readingLabels(highlight)).toEqual([
         'Vulnerability: no finding',
         'Misconfiguration: none opens it here',
+        'Expectation: none fails here',
         'Prevention: prevented 23/100 on this asset',
         'Detection: never tested here',
       ]);
-      expect(highlight?.readings?.[2]?.figure).toBe('23/100');
+      expect(highlight?.readings?.[3]?.figure).toBe('23/100');
     });
 
     it('should keep the verdict hue on a tested cell', async () => {
@@ -416,7 +441,7 @@ describe('SupportingAssetTtps', () => {
 
       expect(highlight?.categoryLabel).toBe('Not assessed');
       expect(highlight?.accent).toBe('var(--color-feedback-info-primary)');
-      expect(highlight?.readings?.map((reading) => reading.figure)).toEqual(['', '', '', '']);
+      expect(highlight?.readings?.map((reading) => reading.figure)).toEqual(['', '', '', '', '']);
       expect(highlight?.renderLink).toBeDefined();
     });
   });

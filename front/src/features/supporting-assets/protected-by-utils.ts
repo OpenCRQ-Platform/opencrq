@@ -1,5 +1,5 @@
 import { COVERAGE_BUCKETS, STRENGTH_RUNGS } from '@app/module/client';
-import type { ControlResult, CoverageBucket, StrengthRung } from '@app/module/client';
+import type { AssetResultLineType, ControlResult, CoverageBucket, FindingDefinitionKind, StrengthRung } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { computeSoloEffectiveness } from '../controls/capability/utils/capability-effectiveness';
@@ -69,6 +69,10 @@ export const fleetTotal = (control: ProtectingControl): { verdicts: Verdicts, te
 };
 
 export type ResultLine = ProtectingControl['results'][number];
+
+/** The type a result line's findings take on the findings lists: a defect is a misconfiguration, a check or an attack an expectation. */
+export const resultLineFindingType = (type: AssetResultLineType): Extract<FindingDefinitionKind, 'expectation' | 'misconfiguration'> =>
+  (type === 'defect' ? 'misconfiguration' : 'expectation');
 
 export interface ProtectedByFilter {
   result?: ControlResult,

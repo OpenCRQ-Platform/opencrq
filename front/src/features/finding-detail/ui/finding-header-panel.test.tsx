@@ -34,7 +34,7 @@ const PENDING: HeaderProps = {
   dismissalType: null,
   stateDuration: null,
   otherImpactedAssetCount: 0,
-  sources: [],
+  observationSources: [],
   actions: null,
 };
 

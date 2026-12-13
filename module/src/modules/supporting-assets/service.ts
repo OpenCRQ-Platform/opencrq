@@ -52,6 +52,7 @@ import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, n
 import { buildAssetIdentityIndex } from './asset-identity';
 import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
+import { observationScope, observationSubSource } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
@@ -2509,10 +2510,11 @@ export const supportingAssetsService = defineService(
     if (!evidence) {
       return null;
     }
-    const [history, sources, software] = await Promise.all([
+    const [history, sources, software, observationSources] = await Promise.all([
       repo.findEvidenceHistoryByEvidenceId(evidenceId),
       repo.findEvidenceSourcesByEvidenceIds([evidenceId]),
       repo.findEvidenceSoftwareByEvidenceIds([evidenceId]),
+      repo.findEvidenceObservationSources(evidenceId),
     ]);
     const currentState = history.at(-1)?.state ?? null;
     return {
@@ -2520,7 +2522,47 @@ export const supportingAssetsService = defineService(
       currentState,
       history,
       sources,
+      observationSources:observationSources.map(({ source }) => source),
       software: software.map(({ vendor, name, version }) => ({ vendor, name, version })),
+    };
+  },
+
+  /**
+   * What each source says about the finding, one entry per observation. A location the observation
+   * does not carry falls back to the finding's port, where a check names it.
+   */
+  listEvidenceObservations: async ({ repo }, evidenceId: string) => {
+    const [evidence, observations] = await Promise.all([
+      repo.findEvidenceById(evidenceId),
+      repo.findEvidenceObservations(evidenceId),
+    ]);
+    if (!evidence) {
+      return null;
+    }
+    return {
+      findingKind: evidence.definitionKind,
+      observations: observations.map((observation) => ({
+        id: observation.id,
+        origin: observation.origin,
+        source: observation.source,
+        subSource: observationSubSource(observation, evidence),
+        scope: observationScope(observation, evidence),
+        status: observation.status,
+        result: observation.result,
+        locationUrl: observation.locationUrl,
+        locationPort: observation.locationPort ?? evidence.misconfigurationPort,
+        locationProtocol: observation.locationProtocol,
+        locationPath: observation.locationPath,
+        observedAt: observation.observedAt,
+        evaluatedAt: observation.evaluatedAt,
+        firstSeenAt: observation.firstSeenAt ?? observation.observedAt,
+        sourceFindingId: observation.sourceFindingId,
+        externalReference: observation.externalReference,
+        openaevTenantId: observation.openaevTenantId,
+      })),
+      sourceScenarioId: evidence.sourceScenarioId,
+      sourceSimulationId: evidence.sourceSimulationId,
+      sourceInjectId: evidence.sourceInjectId,
     };
   },
 

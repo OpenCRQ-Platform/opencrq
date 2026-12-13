@@ -6,10 +6,10 @@ import type { AssetCategory, ControlResult } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Chip, Text } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ProtectedByFilter, ProtectingControl, ProtectingControlRow } from '../protected-by-utils';
-import { ControlIdPill, CutText, TooltipHintProvider } from '../../../components/shared';
+import { ControlIdPill, CutText, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -20,6 +20,15 @@ import { matchesProtectedByFilter, resultCounts, sourceCounts, splitProtectingCo
 import { supportingAssetProtectedByListSearchSchema } from '../supporting-asset-protected-by-list-search';
 import { controlResultLabel, CountCell, DateCell, EffectivenessCell, ResultCell, SourcesCell, TallyCell } from './protecting-control-cells';
 import { ProtectingControlDrawer } from './protecting-control-drawer';
+
+const HintedHeader: FunctionComponent<{ label: string, hint: string }> = ({ label, hint }) => (
+  <TooltipHint hint={hint}>
+    <span className="inline-flex items-center gap-1">
+      {label}
+      <Icon name="info" size={16} className="text-default-secondary" />
+    </span>
+  </TooltipHint>
+);
 
 const protectingControlColumns = (): Array<ColumnDefWithOptionsHeader<ProtectingControlRow, unknown>> => [
   {
@@ -50,25 +59,29 @@ const protectingControlColumns = (): Array<ColumnDefWithOptionsHeader<Protecting
   },
   {
     id: 'prevented',
-    header: t`Prevented`,
+    header: () => <HintedHeader label={t`Prevented`} hint={t`Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it.`} />,
+    optionsHeader: () => t`Prevented`,
     size: 100,
     cell: ({ row }) => <TallyCell tally={row.original.testedHere?.prevention ?? null} />,
   },
   {
     id: 'detected',
-    header: t`Detected`,
+    header: () => <HintedHeader label={t`Detected`} hint={t`Expectations that test a defence by detection, held of total: the attacks a simulation ran against it.`} />,
+    optionsHeader: () => t`Detected`,
     size: 100,
     cell: ({ row }) => <TallyCell tally={row.original.testedHere?.detection ?? null} />,
   },
   {
     id: 'compliant',
-    header: t`Compliant`,
+    header: () => <HintedHeader label={t`Compliant`} hint={t`Expectations that test no defence, held of total: the post-quantum TLS checks, for one.`} />,
+    optionsHeader: () => t`Compliant`,
     size: 100,
     cell: ({ row }) => <TallyCell tally={row.original.compliance} />,
   },
   {
     id: 'defects',
-    header: t`Defects`,
+    header: () => <HintedHeader label={t`Defects`} hint={t`Applicable misconfigurations a rule counts against the control: no run ever reports one passed.`} />,
+    optionsHeader: () => t`Defects`,
     size: 90,
     cell: ({ row }) => <CountCell count={row.original.defectCount === 0 ? null : row.original.defectCount} warns />,
   },

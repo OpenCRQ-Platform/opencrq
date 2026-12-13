@@ -12,7 +12,8 @@ import { ProofMeter } from '../../controls/capability/ui/proof-meter';
 import { MonoChip } from '../../finding-detail/ui/mono-chip';
 import { configurationCheckName } from '../../finding-detail/misconfiguration-vocabulary';
 import { cn, formatDate, formatFindingListStates } from '../../../utils';
-import { fleetTotal, isTestedScope, tallyLetThrough, testedTechniqueIds } from '../protected-by-utils';
+import { findingTypeLabel } from '../../findings-home/ui/finding-type-filter';
+import { fleetTotal, isTestedScope, resultLineFindingType, tallyLetThrough, testedTechniqueIds } from '../protected-by-utils';
 import {
   controlResultLabel,
   CountCell,
@@ -120,7 +121,8 @@ type ResultRow = ResultLine & { id: string };
 
 const resultColumns = (): Array<ColumnDefWithOptionsHeader<ResultRow, unknown>> => [
   { id: 'source', header: t`Source`, size: 80, cell: ({ row }): ReactElement => <SourcesCell sources={row.original.sources} /> },
-  { id: 'check', header: t`Check`, size: 260, cell: ({ row }): ReactElement => <CutText value={resultLineName(row.original)} /> },
+  { id: 'check', header: t`Check`, size: 200, cell: ({ row }): ReactElement => <CutText value={resultLineName(row.original)} /> },
+  { id: 'type', header: t`Type`, size: 130, cell: ({ row }): ReactElement => <CutText value={findingTypeLabel(resultLineFindingType(row.original.type))} /> },
   {
     id: 'result',
     header: t`Result`,

@@ -254,6 +254,8 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
       check: z.enum(MISCONFIGURATION_CHECK_VALUES),
       kind: z.enum(MISCONFIGURATION_KIND_VALUES),
       port: z.number().int().nullable(),
+      /** A failed `tls-pqc` check is an expectation, a defect a misconfiguration. */
+      findingKind: z.enum(['misconfiguration', 'expectation']),
       /** The reporting connectors' own slugs. */
       sources: z.array(z.string()),
     })))
