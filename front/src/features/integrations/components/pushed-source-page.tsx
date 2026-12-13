@@ -2,6 +2,7 @@ import { Button, Chip, Icon, IconButton, Link as FdsLink, Tabs, TabsList, TabsTr
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils/service-account-token';
+import { UNAPPLIED_MESSAGES_KEPT_PER_CALL } from '@app/module/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -26,7 +27,7 @@ import { ExternalConnectorDrawer } from './external-connector-drawer';
 import { pushedSourceDescription, PushedSourceMark, pushedSourceName } from './pushed-source-identity';
 
 type PushedSource = NonNullable<inferRouterOutputs<TRPCRouter>['findingSources']['getPushedSource']>;
-type UnappliedRow = inferRouterOutputs<TRPCRouter>['findingSources']['listUnappliedMessages'][number];
+type UnappliedRow = inferRouterOutputs<TRPCRouter>['findingSources']['listUnappliedMessages']['rows'][number];
 
 const OBSERVATION_MESSAGE_REFERENCE_URL = 'https://github.com/OpenCRQ-Platform/opencrq/blob/main/docs/deployment/observations-endpoint.md';
 
@@ -98,6 +99,7 @@ const NotAppliedCard: FunctionComponent<{ source: PushedSource }> = ({ source })
   const all = formatNumber(total);
   const refused = formatNumber(source.refusedInRetention);
   const assetUnknown = formatNumber(source.assetUnknownInRetention);
+  const kept = UNAPPLIED_MESSAGES_KEPT_PER_CALL;
   return (
     <SectionCard
       title={t`Not applied`}
@@ -117,8 +119,13 @@ const NotAppliedCard: FunctionComponent<{ source: PushedSource }> = ({ source })
         : (
           <div className="flex flex-col gap-3">
             <Text variant="content-compact" className="text-default-secondary"><Trans>The last 7 days, newest first.</Trans></Text>
+            {data?.cut === true && (
+              <Text variant="content-compact" className="text-default-secondary">
+                <Trans>Only the first {kept} messages not applied of each call are kept here. The figures of Receiving count them all.</Trans>
+              </Text>
+            )}
             <DataPageLayout
-              data={data ?? []}
+              data={data?.rows ?? []}
               columns={unappliedColumns()}
               storageKey="pushed-source-not-applied"
               isLoading={isLoading}
@@ -221,6 +228,8 @@ const ExternalConnectorActions: FunctionComponent<{ source: PushedSource }> = ({
 
   const rotate = useMutation(trpc.findingSources.rotateOutsideSourceToken.mutationOptions({
     meta: { skipSuccessToast: true },
+    // With `reset()` on close, the token leaves the cache once its dialog does.
+    gcTime: 0,
     onSuccess: ({ plainToken }) => setRevealed(plainToken),
   }));
   const revoke = useMutation(trpc.findingSources.revokeOutsideSourceToken.mutationOptions({
@@ -291,7 +300,10 @@ const ExternalConnectorActions: FunctionComponent<{ source: PushedSource }> = ({
           token={revealed}
           title={<Trans>Token of {name}</Trans>}
           description={<Trans>Copy it now: it will not be shown again. It can only post observations to OpenCRQ.</Trans>}
-          onClose={() => setRevealed(null)}
+          onClose={() => {
+            setRevealed(null);
+            rotate.reset();
+          }}
         />
       )}
     </>

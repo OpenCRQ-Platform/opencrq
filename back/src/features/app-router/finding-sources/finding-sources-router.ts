@@ -74,16 +74,20 @@ export const findingSourcesRouter = (securityProcedure: TenantSecurityProcedure)
   // bounded-by: the newest 100 messages not applied over the 7 days kept
   listUnappliedMessages: securityProcedure
     .input(z.object({ registrationId: z.uuid(), outcome: z.enum(UNAPPLIED_OBSERVATION_OUTCOME_VALUES).nullable() }))
-    .output(z.array(z.object({
-      id: z.string(),
-      receivedAt: z.string(),
-      messageId: z.string().nullable(),
-      outcome: z.enum([...UNAPPLIED_OBSERVATION_OUTCOME_VALUES, 'call_refused']),
-      reason: z.string().nullable(),
-    })))
-    .query(async ({ input, ctx: { services, origin } }) => (await services.withOrigin(origin).findingSources
-      .listUnappliedMessages(input.registrationId, input.outcome, new Date()))
-      .map((row) => ({ ...row, receivedAt: row.receivedAt.toISOString() }))),
+    .output(z.object({
+      rows: z.array(z.object({
+        id: z.string(),
+        receivedAt: z.string(),
+        messageId: z.string().nullable(),
+        outcome: z.enum([...UNAPPLIED_OBSERVATION_OUTCOME_VALUES, 'call_refused']),
+        reason: z.string().nullable(),
+      })),
+      cut: z.boolean(),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const { rows, cut } = await services.withOrigin(origin).findingSources.listUnappliedMessages(input.registrationId, input.outcome, new Date());
+      return { rows: rows.map((row) => ({ ...row, receivedAt: row.receivedAt.toISOString() })), cut };
+    }),
   /** Answers the account's token, which is never shown again. */
   registerOutsideSource: securityProcedure
     .input(z.object({ sourceType: z.string().regex(FINDING_SOURCE_TYPE_PATTERN), closesItself: z.boolean(), description: DescriptionSchema.optional() }))

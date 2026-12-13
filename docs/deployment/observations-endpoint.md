@@ -111,8 +111,9 @@ since `asOf`, and no others. A source that sends its own closings gets it refuse
 A call is safe to retry: sending the same messages again changes nothing a first call did not.
 
 The connector's page on **Integrations** shows, over the last 7 days, the messages accepted, those
-whose asset is unknown, those refused, and each message not applied with its reason. A call refused
-as a whole (rate, size, count or format) shows as one row.
+whose asset is unknown, those refused, and the messages not applied with their reason: the first 20
+of each call, while the figures count them all. A call refused as a whole (rate, size, count or
+format) shows as one row.
 
 ## Example
 

@@ -10,6 +10,9 @@ export type UnappliedObservationOutcome = (typeof UNAPPLIED_OBSERVATION_OUTCOME_
 
 export const FINDING_SOURCE_ACTIVITY_RETENTION_DAYS = 7;
 
+/** The messages not applied a call keeps, in its order: its counts still number them all. */
+export const UNAPPLIED_MESSAGES_KEPT_PER_CALL = 20;
+
 export const PUSHED_SOURCE_STATES = ['never_received', 'healthy', 'failing', 'silent'] as const satisfies ReadonlyArray<ConnectorState>;
 export type PushedSourceState = (typeof PUSHED_SOURCE_STATES)[number];
 

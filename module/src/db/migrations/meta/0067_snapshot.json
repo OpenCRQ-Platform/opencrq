@@ -1,5 +1,5 @@
 {
-  "id": "ad4f79dd-e37c-4f93-ae57-5ea74978fc55",
+  "id": "56fc0d21-a0d4-4b12-b6b4-814461c9ae4c",
   "prevId": "25818347-ed3a-4a12-9f1d-0c17aee91281",
   "version": "7",
   "dialect": "postgresql",
@@ -10604,6 +10604,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "finding_source_calls_received_idx": {
+          "name": "finding_source_calls_received_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -10716,6 +10737,27 @@
               "isExpression": false,
               "asc": false,
               "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "finding_source_unapplied_messages_received_idx": {
+          "name": "finding_source_unapplied_messages_received_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": false,

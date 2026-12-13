@@ -30,6 +30,7 @@ export const findingSourceCalls = pgTable('finding_source_calls', {
     foreignColumns: [findingSourceRegistrations.id, findingSourceRegistrations.tenantId],
   }).onDelete('cascade'),
   index('finding_source_calls_registration_received_idx').on(table.tenantId, table.registrationId, table.receivedAt.desc().nullsFirst()),
+  index('finding_source_calls_received_idx').on(table.tenantId, table.receivedAt),
   check('finding_source_calls_call_refusal_ck', sql`${table.callRefusal} IN (${literals(FINDING_SOURCE_CALL_REFUSAL_VALUES)})`),
 ]);
 
@@ -53,6 +54,7 @@ export const findingSourceUnappliedMessages = pgTable('finding_source_unapplied_
     foreignColumns: [findingSourceRegistrations.id, findingSourceRegistrations.tenantId],
   }).onDelete('cascade'),
   index('finding_source_unapplied_messages_registration_received_idx').on(table.tenantId, table.registrationId, table.receivedAt.desc().nullsFirst()),
+  index('finding_source_unapplied_messages_received_idx').on(table.tenantId, table.receivedAt),
   check('finding_source_unapplied_messages_outcome_ck', sql`${table.outcome} IN (${literals(UNAPPLIED_OBSERVATION_OUTCOME_VALUES)})`),
 ]);
 

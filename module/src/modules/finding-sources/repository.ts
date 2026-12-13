@@ -48,6 +48,22 @@ export const findingSourcesRepository = defineRepository({
       .where(and(eq(views.findingSourceRegistrations.serviceAccountId, serviceAccountId), isOutsideSource(views.findingSourceRegistrations)));
     return row;
   },
+  /**
+   * Locks an outside source's row for the caller's transaction, so two token changes of one source
+   * run one after the other: without it both revoke before either issues, and both new tokens live.
+   */
+  lockOutsideSource: async ({ db, views }, id: string) => {
+    const [row] = await db
+      .select({
+        id: views.findingSourceRegistrations.id,
+        sourceType: views.findingSourceRegistrations.source,
+        serviceAccountId: views.findingSourceRegistrations.serviceAccountId,
+      })
+      .from(views.findingSourceRegistrations)
+      .where(and(eq(views.findingSourceRegistrations.id, id), isOutsideSource(views.findingSourceRegistrations)))
+      .for('update');
+    return row;
+  },
   deleteOutsideSource: ({ db }, id: string) =>
     db.delete(findingSourceRegistrations).where(and(eq(findingSourceRegistrations.id, id), isOutsideSource(findingSourceRegistrations))),
   updateOutsideSourceClosings: ({ db }, id: string, closesItself: boolean) => db.update(findingSourceRegistrations)
@@ -85,9 +101,35 @@ export const findingSourcesRepository = defineRepository({
   insertCall: ({ db }, row: typeof findingSourceCalls.$inferInsert) => db.insert(findingSourceCalls).values([row]),
   insertUnappliedMessages: ({ db }, rows: Array<typeof findingSourceUnappliedMessages.$inferInsert>) =>
     db.insert(findingSourceUnappliedMessages).values(rows),
-  purgeActivityBefore: async ({ db }, before: Date) => {
-    await db.delete(findingSourceUnappliedMessages).where(lt(findingSourceUnappliedMessages.receivedAt, before));
-    await db.delete(findingSourceCalls).where(lt(findingSourceCalls.receivedAt, before));
+  purgeUnappliedMessagesBefore: async ({ db, views }, before: Date, limit: number): Promise<number> => {
+    const ids = (await db.select({ id: views.findingSourceUnappliedMessages.id })
+      .from(views.findingSourceUnappliedMessages)
+      .where(lt(views.findingSourceUnappliedMessages.receivedAt, before))
+      .limit(limit)).map((row) => row.id);
+    if (ids.length > 0) {
+      await db.delete(findingSourceUnappliedMessages).where(inArray(findingSourceUnappliedMessages.id, ids));
+    }
+    return ids.length;
+  },
+  purgeCallsBefore: async ({ db, views }, before: Date, limit: number): Promise<number> => {
+    const ids = (await db.select({ id: views.findingSourceCalls.id })
+      .from(views.findingSourceCalls)
+      .where(lt(views.findingSourceCalls.receivedAt, before))
+      .limit(limit)).map((row) => row.id);
+    if (ids.length > 0) {
+      await db.delete(findingSourceCalls).where(inArray(findingSourceCalls.id, ids));
+    }
+    return ids.length;
+  },
+  /** Whether a call over the window had more messages not applied than it keeps. */
+  hasCutCall: async ({ db, views }, registrationId: string, since: Date, kept: number): Promise<boolean> => {
+    const calls = views.findingSourceCalls;
+    const [row] = await db
+      .select({ id: calls.id })
+      .from(calls)
+      .where(and(eq(calls.registrationId, registrationId), gte(calls.receivedAt, since), sql`${calls.assetUnknown} + ${calls.refused} > ${kept}`))
+      .limit(1);
+    return row !== undefined;
   },
 
   // bounded-by: one row per pushed source, grouped

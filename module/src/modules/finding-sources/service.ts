@@ -9,7 +9,7 @@ import { requireTenantId } from '../../security';
 import { serviceAccountTokensService } from '../service-account-tokens/service';
 import { serviceAccountsService } from '../service-accounts/service';
 import { FINDING_SOURCE_TYPE_PATTERN, RESERVED_FINDING_SOURCE_TYPES } from '../supporting-assets/constants';
-import { derivePushedSourceState, FINDING_SOURCE_ACTIVITY_RETENTION_DAYS } from './constants';
+import { derivePushedSourceState, FINDING_SOURCE_ACTIVITY_RETENTION_DAYS, UNAPPLIED_MESSAGES_KEPT_PER_CALL } from './constants';
 import { findingSourcesRepository } from './repository';
 
 const SOURCE_TYPE_UNIQUE = 'finding_source_registrations_source_uq';
@@ -39,6 +39,7 @@ export class FindingSourceNotFoundError extends StructuredError {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UNAPPLIED_ROWS_MAX = 100;
 const MESSAGE_ID_MAX_LENGTH = 512;
+const PURGE_BATCH = 1_000;
 
 const retentionStart = (now: Date): Date => new Date(now.getTime() - FINDING_SOURCE_ACTIVITY_RETENTION_DAYS * DAY_MS);
 
@@ -104,7 +105,7 @@ const callRows = (tenantId: string, registrationId: string, call: RecordedCall) 
       unapplied.push({ ...unappliedRow, outcome: 'refused', reason: answer.reason });
     }
   }
-  return { row: { ...base, ...tally }, unapplied };
+  return { row: { ...base, ...tally }, unapplied: unapplied.slice(0, UNAPPLIED_MESSAGES_KEPT_PER_CALL) };
 };
 
 export const findingSourcesService = defineService('findingSources', findingSourcesRepository)
@@ -183,7 +184,7 @@ export const findingSourcesService = defineService('findingSources', findingSour
      * endpoint takes, and returns it once. Also what gives a revoked source a token again.
      */
     rotateOutsideSourceToken: async ({ atomic }, id: string) => atomic(async ({ repo, deps }) => {
-      const source = await repo.findOutsideSourceById(id);
+      const source = await repo.lockOutsideSource(id);
       if (source?.serviceAccountId == null) {
         throw new FindingSourceNotFoundError();
       }
@@ -194,7 +195,7 @@ export const findingSourcesService = defineService('findingSources', findingSour
 
     /** Every call of the source is refused until a token is rotated; the source and its observations stay. */
     revokeOutsideSourceToken: async ({ atomic }, id: string) => atomic(async ({ repo, deps }) => {
-      const source = await repo.findOutsideSourceById(id);
+      const source = await repo.lockOutsideSource(id);
       if (source?.serviceAccountId == null) {
         throw new FindingSourceNotFoundError();
       }
@@ -202,8 +203,8 @@ export const findingSourcesService = defineService('findingSources', findingSour
     }),
 
     /**
-     * Records one call of a pushed source: its counts, and a row for each message not applied.
-     * Never a row per accepted message, so a call costs at most one row plus its refusals.
+     * Records one call of a pushed source: its counts, and the first `UNAPPLIED_MESSAGES_KEPT_PER_CALL`
+     * of its messages not applied. Never a row per accepted message.
      */
     recordCall: async ({ atomic, eventOrigin }, registrationId: string, call: RecordedCall) => {
       const { row, unapplied } = callRows(requireTenantId(eventOrigin), registrationId, call);
@@ -231,7 +232,19 @@ export const findingSourcesService = defineService('findingSources', findingSour
       });
     },
 
-    purgeExpiredActivity: async ({ repo }, now: Date) => repo.purgeActivityBefore(retentionStart(now)),
+    /** Deletes the activity past the retention a batch per statement, until none is left or the job is stopped. */
+    purgeExpiredActivity: async ({ repo }, now: Date, signal?: AbortSignal) => {
+      const before = retentionStart(now);
+      let purged = 0;
+      for (const table of ['unappliedMessages', 'calls'] as const) {
+        let deleted = PURGE_BATCH;
+        while (deleted === PURGE_BATCH && signal?.aborted !== true) {
+          deleted = table === 'calls' ? await repo.purgeCallsBefore(before, PURGE_BATCH) : await repo.purgeUnappliedMessagesBefore(before, PURGE_BATCH);
+          purged += deleted;
+        }
+      }
+      return purged;
+    },
 
     countPushedSources: ({ repo }) => repo.countPushedSources(),
 
@@ -269,16 +282,21 @@ export const findingSourcesService = defineService('findingSources', findingSour
       });
     },
 
-    /** The messages of a source not applied over the retention, newest first, a call refused whole as one row. */
-    listUnappliedMessages: async ({ repo }, registrationId: string, outcome: UnappliedObservationOutcome | null, now: Date): Promise<Array<UnappliedRow>> => {
+    /**
+     * The messages of a source not applied over the retention, newest first, a call refused whole as
+     * one row; `cut` when a call had more of them than it keeps.
+     */
+    listUnappliedMessages: async ({ repo }, registrationId: string, outcome: UnappliedObservationOutcome | null, now: Date): Promise<{ rows: Array<UnappliedRow>, cut: boolean }> => {
       const since = retentionStart(now);
-      const [messages, calls] = await Promise.all([
+      const [messages, calls, cut] = await Promise.all([
         repo.findUnappliedMessages(registrationId, since, outcome, UNAPPLIED_ROWS_MAX),
         outcome === 'asset_unknown' ? [] : repo.findRefusedCalls(registrationId, since, UNAPPLIED_ROWS_MAX),
+        repo.hasCutCall(registrationId, since, UNAPPLIED_MESSAGES_KEPT_PER_CALL),
       ]);
-      return [
+      const rows = [
         ...messages,
         ...calls.map((call): UnappliedRow => ({ id: call.id, receivedAt: call.receivedAt, messageId: null, outcome: 'call_refused', reason: call.callRefusal })),
       ].sort(byNewest).slice(0, UNAPPLIED_ROWS_MAX);
+      return { rows, cut };
     },
   });

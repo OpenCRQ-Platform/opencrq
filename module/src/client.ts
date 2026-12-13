@@ -96,7 +96,7 @@ export type {
   RunUnit,
 } from './modules/connectors/inventory';
 export { CONNECTOR_STATES, STREAM_CONNECTIONS } from './modules/connectors/status';
-export { FINDING_SOURCE_CALL_REFUSAL_VALUES, PUSHED_SOURCE_STATES } from './modules/finding-sources/constants';
+export { FINDING_SOURCE_CALL_REFUSAL_VALUES, PUSHED_SOURCE_STATES, UNAPPLIED_MESSAGES_KEPT_PER_CALL } from './modules/finding-sources/constants';
 export type { FindingSourceCallRefusal, PushedSourceState, UnappliedObservationOutcome } from './modules/finding-sources/constants';
 export type { ConnectorState, StreamConnection } from './modules/connectors/status';
 export { JOB_HEALTHS } from './modules/jobs/health';

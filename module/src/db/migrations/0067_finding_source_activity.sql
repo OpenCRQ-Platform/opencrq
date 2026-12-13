@@ -28,7 +28,9 @@ ALTER TABLE "finding_source_calls" ADD CONSTRAINT "finding_source_calls_registra
 ALTER TABLE "finding_source_unapplied_messages" ADD CONSTRAINT "finding_source_unapplied_messages_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "finding_source_unapplied_messages" ADD CONSTRAINT "finding_source_unapplied_messages_registration_tenant_fk" FOREIGN KEY ("registration_id","tenant_id") REFERENCES "public"."finding_source_registrations"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "finding_source_calls_registration_received_idx" ON "finding_source_calls" USING btree ("tenant_id","registration_id","received_at" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "finding_source_calls_received_idx" ON "finding_source_calls" USING btree ("tenant_id","received_at");--> statement-breakpoint
 CREATE INDEX "finding_source_unapplied_messages_registration_received_idx" ON "finding_source_unapplied_messages" USING btree ("tenant_id","registration_id","received_at" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "finding_source_unapplied_messages_received_idx" ON "finding_source_unapplied_messages" USING btree ("tenant_id","received_at");--> statement-breakpoint
 CREATE TRIGGER finding_source_calls_notify_data_changed
   AFTER INSERT OR UPDATE OR DELETE ON finding_source_calls
   FOR EACH ROW EXECUTE FUNCTION notify_data_changed_tenant();--> statement-breakpoint

@@ -10497,6 +10497,9 @@ msgstr "Only an expectation passes"
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 
+msgid "Only the first {kept} messages not applied of each call are kept here. The figures of Receiving count them all."
+msgstr "Only the first {kept} messages not applied of each call are kept here. The figures of Receiving count them all."
+
 msgid "Only the layer's tactics"
 msgstr "Only the layer's tactics"
 

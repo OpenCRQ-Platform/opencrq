@@ -37,7 +37,11 @@ export const jobsRetentionHandler: JobHandler = async (ctx) => {
   const crqRuns = await services.crqIndicators.purgeExpiredRuns(new Date(now));
   logTrace('CRQ runs purged', { tenantId: ctx.tenantId, ...crqRuns });
 
-  await services.findingSources.purgeExpiredActivity(new Date(now));
+  if (ctx.signal.aborted) {
+    return;
+  }
+  const activityPurged = await services.findingSources.purgeExpiredActivity(new Date(now), ctx.signal);
+  logTrace('Pushed source activity purged', { tenantId: ctx.tenantId, activityPurged });
 
   const cvesPurged = await services.cve.purgeOutOfScope(ctx.signal);
   logTrace('CVEs out of scope purged', { tenantId: ctx.tenantId, cvesPurged });

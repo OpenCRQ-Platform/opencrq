@@ -10497,6 +10497,9 @@ msgstr "Seule une attente peut être réussie"
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Seuls les actifs synchronisés depuis OpenAEV peuvent être des endpoints : son contrôle TLS post-quantique les teste."
 
+msgid "Only the first {kept} messages not applied of each call are kept here. The figures of Receiving count them all."
+msgstr "Seuls les {kept} premiers messages non appliqués de chaque appel sont conservés ici. Les chiffres de Réception les comptent tous."
+
 msgid "Only the layer's tactics"
 msgstr "Seulement les tactiques de la couche"
 
