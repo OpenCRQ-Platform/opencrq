@@ -312,15 +312,8 @@ export const capabilityAssessmentId = (specIndex: number): string => seededRowId
 export const capabilityAssessmentEventId = (specIndex: number, eventIndex: number): string =>
   seededRowId('000a', specIndex * 10 + eventIndex);
 export const assetFindingId = (specIndex: number): string => seededRowId('000b', specIndex);
-export const assetFindingHistoryId = (specIndex: number, historyIndex: number): string =>
-  seededRowId('000c', specIndex * 10 + historyIndex);
 export const crqHistoryRunId = (scenarioIndex: number, dayIndex: number): string =>
   seededRowId('000d', scenarioIndex * 1000 + dayIndex);
-export const assetExpectationFindingId = (specIndex: number): string => seededRowId('000e', specIndex);
-export const assetExpectationFindingHistoryId = (specIndex: number, historyIndex: number): string =>
-  seededRowId('000f', specIndex * 10 + historyIndex);
-export const assetFindingSourceId = (specIndex: number): string => seededRowId('0014', specIndex);
-export const assetExpectationFindingSourceId = (specIndex: number): string => seededRowId('0015', specIndex);
 export const supportingAssetSourceId = (specIndex: number): string => seededRowId('0016', specIndex);
 export const supportingAssetSeedTagId = (assetIndex: number): string => seededRowId('0017', assetIndex);
 export const assetGroupMemberId = (memberIndex: number): string => seededRowId('0045', memberIndex);
@@ -417,11 +410,6 @@ export const ThirdParty_LedgerlineAnalytics = '019edb28-0050-7000-8000-000000000
 export const hndlDemoAssetId = (specIndex: number): string => seededRowId('0051', specIndex);
 export const hndlDemoAssetSourceId = (specIndex: number): string => seededRowId('0052', specIndex);
 export const hndlDemoPrimaryLinkId = (linkIndex: number): string => seededRowId('0053', linkIndex);
-export const hndlDemoVerdictId = (verdictIndex: number): string => seededRowId('0054', verdictIndex);
-export const hndlDemoFindingId = (findingIndex: number): string => seededRowId('0055', findingIndex);
-export const hndlDemoFindingHistoryId = (findingIndex: number, historyIndex: number): string =>
-  seededRowId('0056', findingIndex * 10 + historyIndex);
-export const hndlDemoFindingSourceId = (findingIndex: number): string => seededRowId('0057', findingIndex);
 export const hndlDemoLossEstimateId = (estimateIndex: number): string => seededRowId('0058', estimateIndex);
 export const hndlDemoMirrorObjectId = (objectIndex: number): string => seededRowId('0059', objectIndex);
 export const hndlDemoAssessmentId = (index: number): string => seededRowId('005a', index);

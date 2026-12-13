@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, OutsideSourceType } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput } from './types';
@@ -31,19 +31,20 @@ import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
-import type { ObservationAnswer, ObservationMessage, ValidObservationMessage } from './observation-message';
+import type { ObservationAnswer, ObservationMessage, ValidObservationClosing, ValidObservationMessage } from './observation-message';
 import type { FindingColumns } from './observation-finding';
+import type { ObservationEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
-import { originUserId, requireTenantId } from '../../security';
+import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -53,11 +54,13 @@ import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
-import { isClosingStatus, parseObservationMessage } from './observation-message';
+import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { loggedVerdicts, supersedes } from './verdict-history';
+import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
 import { manualEntryMessages } from './manual-entry';
+import { isPlatformSeedRunning } from './seed-replay';
 import { findingColumnsOf } from './observation-finding';
 import { XTM_ONE_REGISTRATION } from './finding-source-registration';
 import { definitionTestsDiffer, findingDefinitionOfMessage } from './finding-definition';
@@ -172,12 +175,16 @@ type BulkEvidenceRow = FindingColumns & {
   isExposed: boolean,
   /** When the source observed it. Required, or the verdict log and the source would date it differently. */
   evaluatedAt: Date,
-  /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`). */
+  /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`), and on an outside source. */
   connectorId: string | null,
   sourceFindingId: string,
   origin: EvidenceSourceOrigin,
+  /** The outside source the row comes from, which no connector names. */
+  source?: OutsideSourceType,
   reason: string | null,
   message: ValidObservationMessage,
+  /** What the message's `effects` writes on its observation; absent when it sends none, which leaves the held ones. */
+  effects?: ReadonlyArray<ObservationEffectRow>,
 };
 
 type UpsertedEvidenceRow = {
@@ -270,20 +277,38 @@ const buildVerdictChanges = (params: {
 type SupportingAssetsRepo = InferRepository<typeof supportingAssetsRepository>;
 
 /**
+ * A write the platform seed dates in the past: it reads as received at `at`, the finding's creation,
+ * its history, its verdicts and its observations' last report included. Nobody else writes a
+ * platform being seeded, so the seed's steps may share its one transaction, which a live writer's
+ * may not (`claimFindingLocks`).
+ */
+interface SeedReplay {
+  readonly at: Date,
+}
+
+/** Refuses a dated write outside the platform seed (`runAsPlatformSeed`), the only writer it is safe for. */
+const seedReplayOf = (replay: SeedReplay | undefined): SeedReplay | undefined => {
+  if (replay !== undefined && !isPlatformSeedRunning()) {
+    throw newError('Only the platform seed dates a finding write in the past');
+  }
+  return replay;
+};
+
+/**
  * Refuses a step locking findings in a transaction that already locked or wrote one: each
  * step takes its set in the one order (`compareFindingKeys`), but a set taken while the transaction
  * holds another finding is out of that order, so the transaction can deadlock with another writer.
  * `atomic` joins an outer transaction, so this would otherwise go unnoticed until it deadlocks under
  * concurrency.
  */
-const claimFindingLocks = async (repo: SupportingAssetsRepo): Promise<void> => {
-  if (await repo.holdsFindingLocks()) {
+const claimFindingLocks = async (repo: SupportingAssetsRepo, replay: SeedReplay | undefined): Promise<void> => {
+  if (replay === undefined && await repo.holdsFindingLocks()) {
     throw newError('A transaction locks findings in one step, and this one already holds some');
   }
 };
 
 /**
- * Appends, dated now, the history row each finding's observations call for (`deriveFindingState`,
+ * Appends, dated `now`, the history row each finding's observations call for (`deriveFindingState`,
  * read from their stored status), over the given findings, or over the findings of the given assets
  * the caller holds locked. A finding left with no observation at all is retired. Returns the rows
  * written, each with the state its finding held before.
@@ -293,6 +318,7 @@ const rederiveFindings = async (
   tenantId: string,
   scope: { assetIds: Array<string>, lockedIds: ReadonlySet<string> } | { evidenceIds: Array<string> },
   retirementReason: string | null,
+  now: Date,
 ) => {
   const ids = 'assetIds' in scope ? scope.assetIds : scope.evidenceIds;
   const sourcesByEvidenceId = new Map<string, Array<SourceStanding>>();
@@ -329,7 +355,6 @@ const rederiveFindings = async (
     }
   }
 
-  const now = new Date();
   const written = evidenceIds.flatMap((assetEvidenceId) => {
     const latest = latestByEvidenceId.get(assetEvidenceId) ?? null;
     const sources = sourcesByEvidenceId.get(assetEvidenceId);
@@ -369,6 +394,7 @@ type EvidenceWriteContext = Omit<
 const upsertEvidenceBatch = async (
   { repo, deps, eventOrigin }: EvidenceWriteContext,
   evidences: Array<BulkEvidenceRow>,
+  replay: SeedReplay | undefined,
 ): Promise<Set<string>> => {
   if (!('tenantId' in eventOrigin)) {
     throw newError('Tenant context required');
@@ -376,7 +402,7 @@ const upsertEvidenceBatch = async (
   for (const row of evidences) {
     assertValidEvidenceFinding(row);
   }
-  await claimFindingLocks(repo);
+  await claimFindingLocks(repo, replay);
   const filings = evidences.flatMap((e) => {
     const definition = findingDefinitionOfMessage(e.message, e);
     return definition === null ? [] : [{ findingId: e.id, definition }];
@@ -414,6 +440,7 @@ const upsertEvidenceBatch = async (
       sourceInjectId: e.message.provenance?.inject ?? null,
       userId: null,
       definitionId: definitions.get(e.id)?.id,
+      createdAt: replay?.at,
     })));
     upsertResults.push(...results);
   }
@@ -428,7 +455,7 @@ const upsertEvidenceBatch = async (
       standings.set(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId), row);
     }
   }
-  const now = new Date();
+  const now = replay?.at ?? new Date();
   const verdictRows = buildVerdictChanges({ evidences, upsertedByKey, standings, tenantId: eventOrigin.tenantId, now });
 
   const connectorSources = await repo.findConnectorSources([...new Set(evidences.flatMap((e) => (e.connectorId === null ? [] : [e.connectorId])))]);
@@ -441,14 +468,14 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsExpectation(e);
-    return [{ software: message.software, row: {
+    return [{ software: message.software, effects: e.effects, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
       origin,
-      source: origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown',
+      source: e.source ?? (origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown'),
       status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
@@ -496,13 +523,24 @@ const upsertEvidenceBatch = async (
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE));
   }
+  const effectReports = sourceReports.flatMap(({ row, effects }) => {
+    const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+    return effects === undefined || (standing && !supersedes(row, standing)) ? [] : [{
+      assetEvidenceId: row.assetEvidenceId,
+      connectorId: row.connectorId,
+      sourceFindingId: row.sourceFindingId,
+      effects,
+    }];
+  });
+  // In one call: each statement it writes recomputes the mapping of every definition it touches.
+  await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, effectReports);
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
   }
 
   // A finding whose state this batch moved points at the observation of the batch that agrees
   // with its new state, the latest one, rather than at the one it last pointed to.
-  const changedEvidenceIds = new Map((await rederiveFindings(repo, eventOrigin.tenantId, { evidenceIds }, null))
+  const changedEvidenceIds = new Map((await rederiveFindings(repo, eventOrigin.tenantId, { evidenceIds }, null, replay?.at ?? new Date()))
     .map(({ row }) => [row.assetEvidenceId, row.state]));
   const agreeingByEvidenceId = new Map<string, BulkEvidenceRow>();
   for (const evidence of evidences) {
@@ -1174,7 +1212,14 @@ const xtmOneObservationId = (xtmOneAssetId: string) => `${XTM_ONE_SOURCE}:${xtmO
 export type ObservationSender =
   | { kind: 'connector', connectorId: string, source: ObservationSource }
   | { kind: 'push', identity: FindingSourcePushIdentity }
+  | { kind: 'outside', source: OutsideSourceType }
   | { kind: 'manual', userId: string };
+
+/**
+ * The key an observation is stored under. An outside source's ids are prefixed with its type, which
+ * holds no `:`, so they never meet the ids another connector-less source stores on the same finding.
+ */
+const storedObservationId = (sender: ObservationSender, id: string): string => (sender.kind === 'outside' ? `${sender.source}:${id}` : id);
 
 interface ResolvedObservation extends Partial<FindingColumns> {
   supportingAssetId: string,
@@ -1212,7 +1257,7 @@ const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservatio
   : held.assetEvidenceId === resolved.assetEvidenceId);
 
 const observationSourceOf = (sender: ObservationSender): ObservationSource => {
-  if (sender.kind === 'connector') {
+  if (sender.kind === 'connector' || sender.kind === 'outside') {
     return sender.source;
   }
   return sender.kind === 'push' ? sender.identity : 'manual';
@@ -1288,9 +1333,82 @@ const resolveConnectorObservations = async (
   return resolved;
 };
 
+/**
+ * An outside source's messages on the findings they observe: an asset named by OpenCRQ's id, since
+ * the source holds no asset of its own to name it by, a CVE held for the finding, a technique by its
+ * published id. A message whose asset the tenant does not hold, or whose subject it cannot file, is
+ * left out.
+ */
+const resolveOutsideObservations = async (
+  { repo, deps }: ObservationWriteContext,
+  sender: { source: OutsideSourceType },
+  messages: ReadonlyArray<ValidObservationMessage>,
+): Promise<Map<string, ResolvedObservation>> => {
+  const heldIds = new Set(await repo.findHeldAssetIds([...new Set(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : [])))]));
+  const cveIds = new Map<string, string>();
+  for (const code of new Set(messages.flatMap((m) => (m.kind === 'vulnerability' && 'assetId' in m.asset && heldIds.has(m.asset.assetId) ? [m.subject.code?.trim() ?? ''] : [])))) {
+    const cveId = await deps.cve.holdCve(code.toUpperCase());
+    if (cveId !== null) {
+      cveIds.set(code, cveId);
+    }
+  }
+  const references = {
+    cveIds,
+    techniqueIds: await repo.findTechniqueIdsByExternalIds([...new Set(messages.flatMap((m) => m.tests?.techniques?.slice(0, 1) ?? []))]),
+  };
+  const resolved = new Map<string, ResolvedObservation>();
+  for (const message of messages) {
+    const supportingAssetId = 'assetId' in message.asset && heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined;
+    const finding = supportingAssetId === undefined ? null : findingColumnsOf(sender.source, message, references);
+    if (supportingAssetId !== undefined && finding !== null) {
+      resolved.set(message.id, { supportingAssetId, ...finding });
+    }
+  }
+  return resolved;
+};
+
+/** One answer to an item an outside source posted: a closing has no id, nor has an item that is no object. */
+export interface OutsideAnswer {
+  id: string | null,
+  answer: ObservationAnswer,
+}
+
+const idOfItem = (item: unknown): string | null => {
+  const id: unknown = typeof item === 'object' && item !== null ? (item as { id?: unknown }).id : undefined;
+  return typeof id === 'string' ? id : null;
+};
+
+/**
+ * Closes what one reporter holds open or fixed in these scopes of these assets and has not reported
+ * since `asOf`, `not_reported` on a vulnerability or a misconfiguration, `retired` on an expectation,
+ * then derives the assets' findings again. Takes the assets' findings, so it runs in a transaction
+ * holding none. Returns the number of findings that changed to dismissed.
+ */
+const closeUnreportedInScopes = async (
+  repo: SupportingAssetsRepo,
+  tenantId: string,
+  reporter: { connectorId: string } | { outsideSource: string },
+  { scopesByAssetId, assetIds, asOf }: { scopesByAssetId: ReadonlyMap<string, ReadonlySet<string>>, assetIds: Array<string>, asOf: Date },
+  reason: string | null,
+  replay: SeedReplay | undefined,
+): Promise<number> => {
+  await claimFindingLocks(repo, replay);
+  const lockedIds = new Set((await repo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
+  const unreported = (await repo.findUnreportedObservations(reporter, assetIds, asOf))
+    .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
+  for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
+    for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
+      await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf);
+    }
+  }
+  const written = await rederiveFindings(repo, tenantId, { assetIds, lockedIds }, reason, replay?.at ?? new Date());
+  return written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
+};
+
 interface ObservationBatchOptions {
   /** Why each message was sent, kept on its observation and on the history row a closing writes; its evidence when absent. */
   reasonOf?: (message: ValidObservationMessage) => string | null,
+  replay?: SeedReplay,
 }
 
 const rowOfMessage = (
@@ -1313,11 +1431,30 @@ const rowOfMessage = (
   isExposed: message.status === 'open' && message.result !== 'pass',
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
-  sourceFindingId: message.id,
-  origin: sender.kind === 'connector' ? 'connector' : sender.identity,
+  sourceFindingId: storedObservationId(sender, message.id),
+  // An outside source is a connector that runs elsewhere: its observations close by its statement as a connector's do.
+  origin: sender.kind === 'push' ? sender.identity : 'connector',
+  ...(sender.kind === 'outside' ? { source: sender.source } : {}),
   reason: options.reasonOf === undefined ? message.evidence ?? null : options.reasonOf(message),
   message,
 });
+
+/**
+ * The rows each message's `effects` writes and the ids it names that the catalogue does not hold, by
+ * message id; a message without `effects` is absent.
+ */
+const resolveObservationEffects = async ({ repo }: ObservationWriteContext, messages: ReadonlyArray<ValidObservationMessage>) => {
+  const withEffects = messages.filter((message) => message.effects !== undefined);
+  if (withEffects.length === 0) {
+    return new Map<string, ReturnType<typeof observationEffectsOf>>();
+  }
+  const ids = withEffects.map(effectIdsOf);
+  const catalogue = {
+    capabilityIdByExternalId: await repo.findCapabilityIdsByExternalIds([...new Set(ids.flatMap((id) => id.controls))]),
+    knownTechniques: new Set((await repo.findTechniqueIdsByExternalIds([...new Set(ids.flatMap((id) => id.techniques))])).keys()),
+  };
+  return new Map(withEffects.map((message) => [message.id, observationEffectsOf(message, catalogue)]));
+};
 
 /**
  * Applies one sender's messages and answers each. A message the schema or its rules refuse writes
@@ -1335,7 +1472,7 @@ const applyObservationBatch = async (
 ): Promise<{ applied: Array<AppliedObservation>, closed: number, dismissed: number }> => {
   const { repo, eventOrigin } = ctx;
   const tenantId = requireTenantId(eventOrigin);
-  const receivedAt = new Date();
+  const receivedAt = options.replay?.at ?? new Date();
   const answers = new Map<number, AppliedObservation>();
   const answer = (index: number, message: { id: string }, supportingAssetId: string | null, value: ObservationAnswer) =>
     answers.set(index, { id: message.id, supportingAssetId, answer: value });
@@ -1360,8 +1497,9 @@ const applyObservationBatch = async (
   });
 
   const resolved = await resolve(standing.map(({ index, message }) => ({ index, message })));
+  const effectsById = await resolveObservationEffects(ctx, standing.map(({ message }) => message));
   const heldById = Map.groupBy(
-    await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => message.id)),
+    await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => storedObservationId(sender, message.id))),
     (held) => held.sourceFindingId ?? '',
   );
   const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation }> = [];
@@ -1374,7 +1512,7 @@ const applyObservationBatch = async (
       answer(index, message, null, { outcome: 'asset_unknown' });
       continue;
     }
-    const held = heldById.get(message.id) ?? [];
+    const held = heldById.get(storedObservationId(sender, message.id)) ?? [];
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target));
     if (bound === undefined && held.length > 0) {
       const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
@@ -1391,7 +1529,14 @@ const applyObservationBatch = async (
       continue;
     }
     const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
-    answer(index, message, target.supportingAssetId, older ? { outcome: 'ignored', reason: 'older' } : { outcome: 'accepted' });
+    if (older) {
+      // A message older than the one the observation holds still dates the source's last report, never what it touches.
+      effectsById.delete(message.id);
+    }
+    const ignoredEffects = effectsById.get(message.id)?.ignored;
+    answer(index, message, target.supportingAssetId, older
+      ? { outcome: 'ignored', reason: 'older' }
+      : { outcome: 'accepted', ...(ignoredEffects !== undefined && hasIgnoredEffects(ignoredEffects) ? { ignoredEffects } : {}) });
     if (message.status === 'open' || message.status === 'fixed') {
       reReports.push({ entry, target });
     } else if (bound !== undefined && older) {
@@ -1402,10 +1547,11 @@ const applyObservationBatch = async (
   }
 
   if (sender.kind === 'manual') {
-    await repo.upsertAssetEvidenceSourceBatch(reReports.flatMap(({ entry, target }) => (target.assetEvidenceId === undefined ? [] : [{
+    const manualReports = reReports.flatMap(({ entry, target }) => (target.assetEvidenceId === undefined ? [] : [{ entry, assetEvidenceId: target.assetEvidenceId }]));
+    await repo.upsertAssetEvidenceSourceBatch(manualReports.map(({ entry, assetEvidenceId }) => ({
       id: uuidv7(),
       tenantId,
-      assetEvidenceId: target.assetEvidenceId,
+      assetEvidenceId,
       connectorId: null,
       sourceFindingId: entry.message.id,
       origin: 'manual' as const,
@@ -1419,14 +1565,22 @@ const applyObservationBatch = async (
       locationProtocol: entry.message.location?.protocol ?? null,
       locationPath: entry.message.location?.path ?? null,
       locationUrl: entry.message.location?.url ?? null,
-    }])));
+    })));
+    await repo.writeEvidenceSourceEffects(tenantId, manualReports.flatMap(({ entry, assetEvidenceId }) => {
+      const effects = effectsById.get(entry.message.id)?.rows;
+      return effects === undefined ? [] : [{ assetEvidenceId, connectorId: null, sourceFindingId: entry.message.id, effects }];
+    }));
   } else {
     if (reReports.length > 0) {
-      const rows = reReports.map(({ entry, target }) => ({ index: entry.index, row: rowOfMessage(sender, entry, target, options) }));
-      const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row));
+      const rows = reReports.map(({ entry, target }) => ({
+        index: entry.index,
+        row: { ...rowOfMessage(sender, entry, target, options), effects: effectsById.get(entry.message.id)?.rows },
+      }));
+      const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);
       for (const { index, row } of rows) {
-        if (testsDiffer.has(row.id) && answers.get(index)?.answer.outcome === 'accepted') {
-          answer(index, row.message, row.supportingAssetId, { outcome: 'accepted', note: 'tests_differ' });
+        const given = answers.get(index)?.answer;
+        if (testsDiffer.has(row.id) && given?.outcome === 'accepted') {
+          answer(index, row.message, row.supportingAssetId, { ...given, note: 'tests_differ' });
         }
       }
     }
@@ -1434,14 +1588,14 @@ const applyObservationBatch = async (
       await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
     }
     if (movedAway.length > 0) {
-      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null);
+      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, options.replay?.at ?? new Date());
     }
   }
 
   let dismissed = 0;
   const closedIds = new Set<string>();
   if (closings.length > 0) {
-    await claimFindingLocks(repo);
+    await claimFindingLocks(repo, options.replay);
     for (const group of Map.groupBy(closings, ({ entry }) => `${entry.status}\u0000${entry.observedAt.toISOString()}`).values()) {
       const { entry } = group[0];
       for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt)) {
@@ -1456,7 +1610,7 @@ const applyObservationBatch = async (
     }
     const closed = closings.filter(({ bound }) => closedIds.has(bound.id));
     for (const [reason, group] of Map.groupBy(closed, ({ entry }) => options.reasonOf?.(entry.message) ?? null)) {
-      const written = await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(group.map(({ bound }) => bound.assetEvidenceId))] }, reason);
+      const written = await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(group.map(({ bound }) => bound.assetEvidenceId))] }, reason, options.replay?.at ?? new Date());
       dismissed += written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
     }
   }
@@ -1891,7 +2045,7 @@ export const supportingAssetsService = defineService(
         await atomic(async ({ repo, deps }) => {
           const ids = [group.survivorId, ...group.duplicateIds];
           await repo.lockSupportingAssetsForDeletion(ids);
-          await claimFindingLocks(repo);
+          await claimFindingLocks(repo, undefined);
           await repo.lockFindingsOnAssets(ids);
           await deps.organizations.markEstateChangedByAssets(group.duplicateIds);
           await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, group.duplicateIds);
@@ -2321,7 +2475,8 @@ export const supportingAssetsService = defineService(
     userId?: string | null,
     initialState?: EvidenceState,
     changedByUserId?: string | null,
-  }) => {
+  }, dated?: SeedReplay) => {
+    const replay = seedReplayOf(dated);
     if (!('tenantId' in eventOrigin)) {
       throw newError('Tenant context required');
     }
@@ -2340,7 +2495,7 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       throw new SupportingAssetNotFoundError();
     }
-    const now = new Date();
+    const now = replay?.at ?? new Date();
     await atomic(async (ctx) => {
       const { repo: atomicRepo, deps } = ctx;
       // The row is held until the finding commits: the daily purge deletes a CVE nothing carries.
@@ -2362,6 +2517,7 @@ export const supportingAssetsService = defineService(
           mitreTechniqueId,
           expectationType,
           userId: values.userId ?? null,
+          createdAt: replay?.at,
         });
       } catch (error) {
         if (isUniqueViolationOf(error, ASSET_EVIDENCE_UNIQUE)) {
@@ -2378,7 +2534,7 @@ export const supportingAssetsService = defineService(
         mitreTechniqueId,
         expectationType,
         assetEvidenceId: values.id,
-      }]])));
+      }]])), { replay });
       if (observation?.answer.outcome !== 'accepted') {
         throw newError('The observation of a finding added by hand was not accepted', { answer: observation?.answer });
       }
@@ -2411,7 +2567,8 @@ export const supportingAssetsService = defineService(
     reasonCode: DismissalReasonCode,
     reason: string,
     changedByUserId?: string | null,
-  }) => {
+  }, dated?: SeedReplay) => {
+    const replay = seedReplayOf(dated);
     if (!DISMISSAL_REASON_CODES_BY_TYPE[params.dismissalType].includes(params.reasonCode)) {
       throw newError('Reason code does not belong to that dismissal type', {
         dismissalType: params.dismissalType,
@@ -2426,7 +2583,7 @@ export const supportingAssetsService = defineService(
       id: uuidv7(),
       tenantId: requireTenantId(eventOrigin),
       assetEvidenceId: params.evidenceId,
-      stateChangedAt: new Date(),
+      stateChangedAt: replay?.at ?? new Date(),
       state: 'dismissed',
       reason,
       dismissalType: params.dismissalType,
@@ -2767,6 +2924,10 @@ export const supportingAssetsService = defineService(
     return atomic(async (ctx) => {
       const { repo: atomicRepo } = ctx;
       await atomicRepo.registerPushIdentity({ id: uuidv7(), tenantId, pushIdentity: 'xtm_one', ...XTM_ONE_REGISTRATION });
+      const pushingAccountId = originServiceAccountId(eventOrigin);
+      if (pushingAccountId !== undefined) {
+        await atomicRepo.bindPushRegistrationAccount('xtm_one', pushingAccountId);
+      }
       const messages = xtmOnePushMessages(findings);
       const known = new Set((await atomicRepo.findObservationsBySourceIds(XTM_ONE_SOURCE, messages.map((m) => m.id))).map((row) => row.sourceFindingId));
       let heldBefore = new Set<string>();
@@ -3094,7 +3255,8 @@ export const supportingAssetsService = defineService(
     pairs: Array<{ supportingAssetId: string, scope: string }>,
     asOf: Date,
     reason: string,
-  }): Promise<number> => {
+  }, dated?: SeedReplay): Promise<number> => {
+    const replay = seedReplayOf(dated);
     const tenantId = requireTenantId(eventOrigin);
     const registration = await repo.findConnectorRegistration(statement.connectorId);
     if (registration?.closesItself !== false) {
@@ -3108,19 +3270,14 @@ export const supportingAssetsService = defineService(
     let dismissed = 0;
     for (let i = 0; i < allAssetIds.length; i += BATCH_CHUNK_SIZE) {
       const assetIds = allAssetIds.slice(i, i + BATCH_CHUNK_SIZE);
-      dismissed += await atomic(async ({ repo: atomicRepo }) => {
-        await claimFindingLocks(atomicRepo);
-        const lockedIds = new Set((await atomicRepo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
-        const unreported = (await atomicRepo.findUnreportedObservations(statement.connectorId, assetIds, statement.asOf))
-          .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
-        for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
-          for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
-            await atomicRepo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', statement.asOf);
-          }
-        }
-        const written = await rederiveFindings(atomicRepo, tenantId, { assetIds, lockedIds }, statement.reason);
-        return written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
-      });
+      dismissed += await atomic(({ repo: atomicRepo }) => closeUnreportedInScopes(
+        atomicRepo,
+        tenantId,
+        { connectorId: statement.connectorId },
+        { scopesByAssetId, assetIds, asOf: statement.asOf },
+        statement.reason,
+        replay,
+      ));
     }
     return dismissed;
   },
@@ -3130,7 +3287,8 @@ export const supportingAssetsService = defineService(
    * applied under its registration: the later of two messages for an id stands, and an id sent on
    * another asset moves there, closing the observation it left. Returns one answer per message.
    */
-  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>) => {
+  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, dated?: SeedReplay) => {
+    const replay = seedReplayOf(dated);
     if (messages.length === 0) {
       return [];
     }
@@ -3145,9 +3303,78 @@ export const supportingAssetsService = defineService(
         connector,
         messages.map(fitObservationMessage),
         (standing) => resolveConnectorObservations(ctx, connector, standing.map(({ message }) => message)),
+        { replay },
       );
       return applied;
     });
+  },
+
+  /**
+   * What an outside source posted, as it posted it: observation messages, refused when the schema
+   * does not take them and never cut, and closings, taken only from a source that does not send its
+   * own. Re-reports, closing statuses and each closing are applied in a transaction of their own,
+   * since each takes its findings in one step. Returns one answer per item, in order; a closing has
+   * no id.
+   */
+  applyOutsideMessages: async ({ atomic, repo, eventOrigin }, source: { sourceType: OutsideSourceType, closesItself: boolean }, items: ReadonlyArray<unknown>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    const sender = { kind: 'outside' as const, source: source.sourceType };
+    const answers: Array<OutsideAnswer> = items.map((item) => ({ id: idOfItem(item), answer: { outcome: 'refused', reason: 'invalid_message' } }));
+    const reReports: Array<{ index: number, message: ValidObservationMessage }> = [];
+    const closingStatuses: Array<{ index: number, message: ValidObservationMessage }> = [];
+    const closings: Array<{ index: number, closing: ValidObservationClosing }> = [];
+    items.forEach((item, index) => {
+      if (isObservationClosing(item)) {
+        const parsed = observationClosingSchema.safeParse(item);
+        if (parsed.success && source.closesItself) {
+          answers[index] = { id: null, answer: { outcome: 'refused', reason: 'closing_not_allowed' } };
+        } else if (parsed.success) {
+          closings.push({ index, closing: parsed.data });
+        }
+        return;
+      }
+      const parsed = parseObservationMessage(item);
+      if ('refusal' in parsed) {
+        answers[index] = { id: idOfItem(item), answer: { outcome: 'refused', reason: parsed.refusal } };
+      } else if (parsed.message.kind === 'misconfiguration' && parsed.message.subSource !== TESTED_MISCONFIGURATION_CHECK) {
+        // A weakness is filed under its source's own check, and an outside source has none.
+        answers[index] = { id: parsed.message.id, answer: { outcome: 'refused', reason: 'kind_not_accepted' } };
+      } else {
+        (isClosingStatus(parsed.message.status) ? closingStatuses : reReports).push({ index, message: parsed.message });
+      }
+    });
+    for (const group of [reReports, closingStatuses]) {
+      if (group.length === 0) {
+        continue;
+      }
+      const { applied } = await atomic((ctx) => applyObservationBatch(
+        ctx,
+        sender,
+        group.map(({ message }) => message),
+        (standing) => resolveOutsideObservations(ctx, sender, standing.map(({ message }) => message)),
+      ));
+      applied.forEach(({ id, answer }, position) => {
+        answers[group[position].index] = { id, answer };
+      });
+    }
+    const heldIds = new Set(await repo.findHeldAssetIds([...new Set(closings.flatMap(({ closing }) => ('assetId' in closing.asset ? [closing.asset.assetId] : [])))]));
+    for (const { index, closing } of closings) {
+      const assetId = 'assetId' in closing.asset && heldIds.has(closing.asset.assetId) ? closing.asset.assetId : null;
+      if (assetId === null) {
+        answers[index] = { id: null, answer: { outcome: 'asset_unknown' } };
+        continue;
+      }
+      await atomic(({ repo: atomicRepo }) => closeUnreportedInScopes(
+        atomicRepo,
+        tenantId,
+        { outsideSource: source.sourceType },
+        { scopesByAssetId: new Map([[assetId, new Set([closing.scope])]]), assetIds: [assetId], asOf: closing.asOf },
+        null,
+        undefined,
+      ));
+      answers[index] = { id: null, answer: { outcome: 'accepted' } };
+    }
+    return answers;
   },
 
   /**

@@ -114,7 +114,7 @@ export const markingDefinitionsRepository = defineRepository({
       .orderBy(...findingLockOrder(assetEvidence))
       .for('no key update')).map(({ id }) => id);
     if (findingIds.length > 0) {
-      // eslint-disable-next-line no-restricted-syntax -- the rows the caller cannot read must be declassified too, or they stay hidden from everyone
+      // eslint-disable-next-line no-restricted-syntax, app/no-finding-table-write -- the rows the caller cannot read must be declassified too, or they stay hidden from everyone, and removing a marking is no observation a message could carry
       await rawDb().update(assetEvidence).set({ markingRefs: without(assetEvidence.markingRefs) })
         .where(inUuids(assetEvidence.id, findingIds));
     }

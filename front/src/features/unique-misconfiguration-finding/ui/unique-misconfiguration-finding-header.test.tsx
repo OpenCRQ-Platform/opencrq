@@ -16,15 +16,20 @@ afterEach(() => {
   cleanup();
 });
 
-const BASE = '/tenant-1/findings/misconfiguration/tls-pqc/no_hybrid_key_exchange';
+const BASE = '/tenant-1/findings/expectation/tls-pqc/no_hybrid_key_exchange';
 
-const renderHeader = (counts: { affected: number, passed: number, thirdParty: number }, detail: string | null = null) => {
+const renderHeader = (
+  counts: { affected: number, passed: number, thirdParty: number },
+  detail: string | null = null,
+  type: 'misconfiguration' | 'expectation' = 'expectation',
+) => {
   const rootRoute = createRootRoute({ component: Outlet });
   const findingRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind',
+    path: '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind',
     component: (): ReactNode => (
       <UniqueMisconfigurationFindingHeader
+        type={type}
         kind="no_hybrid_key_exchange"
         detail={detail}
         affectedAssetCount={counts.affected}
@@ -48,16 +53,23 @@ describe('UniqueMisconfigurationFindingHeader', () => {
   it('should name the check by its untranslated identifier, with no score, no fix gain and no rerun', async () => {
     renderHeader({ affected: 4, passed: 9, thirdParty: 1 });
 
-    expect(await screen.findByText('Unique configuration check')).toBeTruthy();
+    expect(await screen.findByText('Unique expectation finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange');
     expect(screen.queryByText(/score|fix gain|rerun/i)).toBeNull();
   });
 
-  it('should open the applicable assets, the passed ones and those a third party operates', async () => {
+  it('should name a misconfiguration\'s unique finding by its type, and count its applicable assets', async () => {
+    renderHeader({ affected: 4, passed: 0, thirdParty: 0 }, 'TLS 1.0 enabled', 'misconfiguration');
+
+    expect(await screen.findByText('Unique misconfiguration finding')).toBeTruthy();
+    expect(screen.getByText('Applicable assets')).toBeTruthy();
+  });
+
+  it('should open the failed assets, the passed ones and those a third party operates', async () => {
     renderHeader({ affected: 4, passed: 9, thirdParty: 1 });
 
-    expect(await screen.findByText('Applicable assets')).toBeTruthy();
-    expect(hrefOf('Applicable assets')).toBe(`${BASE}/assets`);
+    expect(await screen.findByText('Failed assets')).toBeTruthy();
+    expect(hrefOf('Failed assets')).toBe(`${BASE}/assets`);
     expect(hrefOf('Passed assets')).toBe(`${BASE}/assets?state=all`);
     expect(hrefOf('Operated by a third party')).toBe(`${BASE}/assets?operatedBy=third-party`);
     expect(screen.getByText('1 source')).toBeTruthy();
@@ -67,7 +79,7 @@ describe('UniqueMisconfigurationFindingHeader', () => {
     renderHeader({ affected: 2, passed: 0, thirdParty: 1 }, 'TLS 1.0 enabled');
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('TLS 1.0 enabled');
-    expect(hrefOf('Applicable assets')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled`);
+    expect(hrefOf('Failed assets')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled`);
     expect(hrefOf('Operated by a third party')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled&operatedBy=third-party`);
   });
 

@@ -99,7 +99,7 @@ describe('ExpectationFindingDossier', () => {
   it('should open on the hero of a technique finding: the technique on its asset and what the test expected and got', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Technique finding')).toBeTruthy();
+    expect(await screen.findByText('Expectation finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('T1059.001 PowerShell on ACME-SRV-0412');
     expect(screen.getAllByText('Prevention expected: the execution was not prevented').length).toBeGreaterThan(0);
     expect(screen.queryByText(/finding score/i)).toBeNull();
@@ -110,10 +110,10 @@ describe('ExpectationFindingDossier', () => {
 
     expect(await screen.findByText('Not prevented')).toBeTruthy();
     expect(screen.getByText(/^Prevention, /)).toBeTruthy();
-    expect(screen.getByText('Applicable')).toBeTruthy();
+    expect(screen.getByText('Failed')).toBeTruthy();
     expect(hrefOf('Host asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
     expect(hrefOf('Counts against')).toBe(`/${TENANT_ID}/controls/${CONTROL_ID}`);
-    expect(hrefOf('other failing assets · 12 pass')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
+    expect(hrefOf('other assets Failed · 12 Passed')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
     expect(screen.getByText('1 observation')).toBeTruthy();
   });
 
@@ -128,7 +128,7 @@ describe('ExpectationFindingDossier', () => {
 
     expect(await screen.findByText('Nothing')).toBeTruthy();
     expect(screen.getByText('Nothing').closest('a')).toBeNull();
-    expect(screen.getByText('other failing assets · 0 pass').closest('a')).toBeNull();
+    expect(screen.getByText('other assets Failed · 0 Passed').closest('a')).toBeNull();
   });
 
   it('should offer to rerun the test in OpenAEV beside the state actions', async () => {

@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro';
+import type { FindingDefinitionKind } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { MonthlyTests } from '../unique-misconfiguration-finding-utils';
 import { ChartTooltip } from '../../../components/shared/chart-tooltip';
@@ -7,17 +8,23 @@ import { TimeSeriesChart } from '../../../components/shared/time-series-chart';
 import { useTheme } from '../../../providers';
 import { formatDateWith, formatNumber } from '../../../utils';
 import { monthStartTimestamp } from '../../dashboard/remediation-pace-utils';
+import { applicableStateLabel } from '../../finding-detail/dismissal-vocabulary';
 
 const CHART_HEIGHT = 220;
 
 /** How many assets the check's runs tested each month, those it failed apart from those it passed. */
-export const MonthlyTestsChart: FunctionComponent<{ months: ReadonlyArray<MonthlyTests> }> = ({ months }) => {
+export const MonthlyTestsChart: FunctionComponent<{
+  months: ReadonlyArray<MonthlyTests>,
+  type: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
+}> = ({ months, type }) => {
   const { effectiveTheme } = useTheme();
-  const failedName = t`Applicable`;
+  const failedName = applicableStateLabel(type);
   const passedName = t`Passed`;
   return (
     <TimeSeriesChart
-      ariaLabel={t`Assets the check tested per month over the last 12 months, applicable and passed`}
+      ariaLabel={type === 'expectation'
+        ? t`Assets the check tested per month over the last 12 months, failed and passed`
+        : t`Assets the check tested per month over the last 12 months, applicable and passed`}
       height={CHART_HEIGHT}
       yFormatter={(value) => formatNumber(Math.round(value))}
       xTickFormat={{ month: 'short', year: '2-digit' }}

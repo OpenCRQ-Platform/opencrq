@@ -132,7 +132,7 @@ describe('MisconfigurationOverview', () => {
 
     expect(await screen.findByText('Defect seen')).toBeTruthy();
     const name = screen.getByText('Hybrid key exchange').closest('a');
-    expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview');
+    expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview');
     expect(screen.getByText('Tested on')).toBeTruthy();
     expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
       .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings');

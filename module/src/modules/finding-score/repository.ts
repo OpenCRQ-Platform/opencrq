@@ -21,7 +21,7 @@ import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from '../supporting-assets/asset-readable';
 import { EXPECTATION_TYPE_TO_FUNCTION } from '../control-validation/constants';
-import { DEFAULT_EVIDENCE_STATE, isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
+import { DEFAULT_EVIDENCE_STATE, isTlsPqcCheckKind, RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingAsset } from '../supporting-assets/finding-asset';
@@ -119,10 +119,15 @@ const findingReportedByNobody = ({ db, views }: Pick<RepositoryContext, 'db' | '
       .where(and(eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id), reportedObservation(views))),
   );
 
+/** The observations of a source no connector carries: an outside source's, never one of the platform's own. */
+const isOutsideObservation = (views: RepositoryContext['views']) => and(
+  isNull(views.assetEvidenceSources.connectorId),
+  notInArray(views.assetEvidenceSources.source, [...RESERVED_FINDING_SOURCE_TYPES]),
+);
+
 /**
- * The findings one integration source reports: the list's source filter and its count share it.
- * `user` is checked before `isIntegrationSource`, which otherwise silently drops any value it does
- * not recognise — `user` names no connector and would vanish there.
+ * The findings one source reports, an integration source or an outside one: the list's source filter
+ * and its count share it. `user` is checked first, since it names no source at all.
  */
 const findingsReportedBySource = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
@@ -131,8 +136,13 @@ const findingsReportedBySource = (
   if (source === NO_SOURCE) {
     return findingReportedByNobody({ db, views });
   }
-  if (source === null || !isIntegrationSource(source)) {
+  if (source === null || (!isIntegrationSource(source) && RESERVED_FINDING_SOURCE_TYPES.includes(source))) {
     return undefined;
+  }
+  if (!isIntegrationSource(source)) {
+    return inArray(views.assetEvidence.id, db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
+      .from(views.assetEvidenceSources)
+      .where(and(isOutsideObservation(views), eq(views.assetEvidenceSources.source, source))));
   }
   const sourceFilterSq = db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
     .from(views.assetEvidenceSources)
@@ -465,12 +475,8 @@ export interface UniqueFindingListOptions {
 const definitionsWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, where: SQL | undefined) =>
   db.select({ id: views.findingDefinitions.id }).from(views.findingDefinitions).where(where);
 
-/** A unique finding's members in one estate: its applicable findings, a vulnerability's once the recompute wrote its row. */
 const uniqueFindingMemberWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, mappedToOrganizationId: string | null) => and(
-  or(
-    isNotNull(views.findingScores.assetEvidenceId),
-    inArray(views.assetEvidence.definitionId, definitionsWhere({ db, views }, ne(views.findingDefinitions.kind, 'vulnerability'))),
-  ),
+  isOnFindingsList(views),
   findingsInState(views, 'applicable'),
   findingsOnEstate({ db, views }, mappedToOrganizationId),
 );
@@ -750,18 +756,23 @@ const uniqueFindingsReportedBySource = ({ db, views }: Pick<RepositoryContext, '
   }
   const stored = views.uniqueFindingScores;
   // Distinct, or a large estate's list outgrows the hash a subplan under `or` needs and is rescanned per row.
-  const reported = () => db
+  // Kinds read apart, told by `cve_id`: a join to the definitions is planned for one row and loops over every finding.
+  const reported = (vulnerabilities: boolean) => db
     .selectDistinct({ id: views.assetEvidence.definitionId })
     .from(views.assetEvidence)
     .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-    .where(and(uniqueFindingMemberWhere({ db, views }, scope.mappedToOrganizationId), reporting));
-  const techniques = techniqueDefinitions({ db, views }, inArray(views.findingDefinitions.id, reported())).as('reported_technique');
+    .where(and(
+      vulnerabilities ? isNotNull(views.assetEvidence.cveId) : isNull(views.assetEvidence.cveId),
+      uniqueFindingMemberWhere({ db, views }, scope.mappedToOrganizationId),
+      reporting,
+    ));
+  const techniques = techniqueDefinitions({ db, views }, inArray(views.findingDefinitions.id, reported(false))).as('reported_technique');
   return or(
-    inArray(stored.cveId, reported()),
+    inArray(stored.cveId, reported(true)),
     sql`(${stored.mitreTechniqueId}, ${stored.expectationType}) in (${db.select({ ref: techniques.mitreTechniqueRef, type: techniques.expectationType }).from(techniques)})`,
     and(
       isNotNull(stored.misconfigurationKind),
-      inArray(misconfigurationDefinitionId(views, { check: stored.misconfigurationCheck, kind: stored.misconfigurationKind, detail: stored.misconfigurationDetail }), reported()),
+      inArray(misconfigurationDefinitionId(views, { check: stored.misconfigurationCheck, kind: stored.misconfigurationKind, detail: stored.misconfigurationDetail }), reported(false)),
     ),
   );
 };
@@ -2197,6 +2208,16 @@ export const findingScoreRepository = defineRepository({
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .where(and(isOnFindingsList(views), onEstate))
       .groupBy(views.integrationSettings.source);
+    const byOutsideSource = await db
+      .select({
+        source: views.assetEvidenceSources.source,
+        findingCount: countDistinct(views.assetEvidenceSources.assetEvidenceId),
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .where(and(isOnFindingsList(views), onEstate, isOutsideObservation(views)))
+      .groupBy(views.assetEvidenceSources.source);
 
     const userRows = await db
       .select({ value: count() })
@@ -2211,6 +2232,7 @@ export const findingScoreRepository = defineRepository({
 
     return [
       ...bySource,
+      ...byOutsideSource,
       ...(userCount > 0 ? [{ source: NO_SOURCE, findingCount: userCount }] : []),
     ];
   },

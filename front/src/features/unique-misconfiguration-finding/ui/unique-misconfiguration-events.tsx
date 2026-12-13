@@ -33,7 +33,7 @@ export const UniqueMisconfigurationEvents: FunctionComponent<UniqueMisconfigurat
     <FindingMemberEvents<UniqueMisconfigurationEvent>
       pages={pages}
       onShowOlder={() => setPageCount((count) => count + 1)}
-      kind={misconfigurationFlawKind(check)}
+      kind={misconfigurationFlawKind(check, kind)}
       connectorName={connectorName}
       memberDetail={(event) => (event.port === null ? null : <span className="font-mono">{`:${event.port}`}</span>)}
     />

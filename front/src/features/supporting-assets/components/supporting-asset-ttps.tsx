@@ -150,11 +150,11 @@ const nameColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => (
   cell: ({ row }) => <CutText value={row.original.name} />,
 });
 
-const PERTINENCE_RANK = { category: 0, vulnerability: 1, misconfiguration: 2 } as const;
+const PERTINENCE_RANK = { category: 0, vulnerability: 1, misconfiguration: 2, failed_expectation: 3 } as const;
 
 const pertinenceColumn = (categoryLabel: string): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: 'pertinence',
-  accessorFn: (row) => (row.pertinence === null ? 3 : PERTINENCE_RANK[row.pertinence]),
+  accessorFn: (row) => (row.pertinence === null ? 4 : PERTINENCE_RANK[row.pertinence]),
   header: t`Pertinence`,
   size: 240,
   cell: ({ row }) => (row.original.pertinence === null

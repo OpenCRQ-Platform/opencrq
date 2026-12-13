@@ -1,12 +1,16 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
+import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
 import { mitreTechniques } from '../mitre-attack/schema';
+import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
+import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
+import { serviceAccounts } from '../service-accounts/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
@@ -841,9 +845,43 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
 
 /**
- * Who may send observations, and whether it sends its closings itself: a
- * connector of this instance, written with it by `integration_settings_register_finding_source`, or
- * a push identity, written at its first push.
+ * What an observation's last message says a bad outcome touches, one row per control or layer and
+ * per technique opened through one. Read by `apply_mapping_rules` while the observation is open.
+ */
+export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  techniqueExternalId: text('technique_external_id'),
+  function: text('function').$type<CatalogueEdgeFunction>(),
+  /** On the control or layer row of an expectation only: a pass speaks for `reach` of its asset. */
+  measures: boolean('measures').notNull().default(false),
+  reach: doublePrecision('reach'),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_effects_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('asset_evidence_source_effects_value_uq')
+    .on(table.assetEvidenceSourceId, table.capabilityId, table.techniqueExternalId, table.function)
+    .nullsNotDistinct(),
+  index('asset_evidence_source_effects_capability_idx').on(table.capabilityId),
+  // What lets an update of observations skip the mapping when its tenant holds no effects at all.
+  index('asset_evidence_source_effects_tenant_idx').on(table.tenantId),
+  check('asset_evidence_source_effects_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
+  check('asset_evidence_source_effects_technique_ck', sql`(${table.techniqueExternalId} IS NULL) = (${table.function} IS NULL)`),
+  check('asset_evidence_source_effects_reach_ck', sql`CASE WHEN ${table.measures} THEN ${table.techniqueExternalId} IS NULL AND coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceEffects, tenantIsolationPolicy);
+
+/**
+ * Who may send observations, and whether it sends its closings itself: a connector of this
+ * instance, written with it by `integration_settings_register_finding_source`, a push identity,
+ * written at its first push, or an outside source a person registers, whose service account alone
+ * authenticates it.
  */
 export const findingSourceRegistrations = pgTable('finding_source_registrations', {
   id: uuid('id').primaryKey(),
@@ -853,17 +891,27 @@ export const findingSourceRegistrations = pgTable('finding_source_registrations'
   source: text('source').notNull().$type<ObservationSource>(),
   /** The source sends its closings, and never a statement. */
   closesItself: boolean('closes_itself').notNull(),
+  /** The account an outside source calls with, or the one XTM One first pushed with. */
+  serviceAccountId: uuid('service_account_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique('finding_source_registrations_connector_uq').on(table.tenantId, table.connectorId),
   unique('finding_source_registrations_push_identity_uq').on(table.tenantId, table.pushIdentity),
-  check('finding_source_registrations_sender_ck', sql`(${table.connectorId} IS NULL) <> (${table.pushIdentity} IS NULL)`),
+  unique('finding_source_registrations_service_account_uq').on(table.tenantId, table.serviceAccountId),
+  // Two connections of one type are one source, but a source no connector sends is registered once.
+  uniqueIndex('finding_source_registrations_source_uq').on(table.tenantId, table.source).where(sql`${table.connectorId} IS NULL`),
+  check('finding_source_registrations_sender_ck', sql`(${table.connectorId} IS NULL) <> (${table.pushIdentity} IS NULL AND ${table.serviceAccountId} IS NULL)`),
   check('finding_source_registrations_push_identity_ck', sql`${table.pushIdentity} IN (${literals(FINDING_SOURCE_PUSH_IDENTITY_VALUES)})`),
   foreignKey({
     name: 'finding_source_registrations_connector_tenant_fk',
     columns: [table.connectorId, table.tenantId],
     foreignColumns: [integrationSettings.id, integrationSettings.tenantId],
+  }).onDelete('cascade'),
+  foreignKey({
+    name: 'finding_source_registrations_service_account_tenant_fk',
+    columns: [table.serviceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
   }).onDelete('cascade'),
 ]);
 

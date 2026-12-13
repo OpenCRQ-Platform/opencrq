@@ -211,13 +211,13 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           stateOrigin={latest?.origin ?? null}
           dismissalType={latest?.dismissalType ?? null}
           dismissalReasonCode={latest?.dismissalReasonCode ?? null}
-          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: misconfigurationFlawKind(check), latest })}
-          kind={misconfigurationFlawKind(check)}
+          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: misconfigurationFlawKind(check, kind), latest })}
+          kind={misconfigurationFlawKind(check, kind)}
         />
       </div>
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         <CheckActivityCard className="h-full" runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} shown={5} />
-        <FindingActivityCard className="h-full" history={finding.history} kind={misconfigurationFlawKind(check)} />
+        <FindingActivityCard className="h-full" history={finding.history} kind={misconfigurationFlawKind(check, kind)} />
       </div>
     </div>
   );

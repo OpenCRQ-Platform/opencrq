@@ -17,6 +17,7 @@ import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/conn
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
 import { countedControlOf, currentExpectationOf } from '../expectation-reading-utils';
+import { findingTypeOverline } from '../finding-type-vocabulary';
 import { expectationOutcomeLabel, expectationResultLabel } from '../expectation-vocabulary';
 import { rerunLinkOf } from '../misconfiguration-reading-utils';
 import { EvidenceStateChip } from './finding-chips';
@@ -136,7 +137,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
     <div className="flex flex-col gap-6">
       <EntityHero
         kindIcon="radar"
-        overline={t`Technique finding`}
+        overline={findingTypeOverline('expectation')}
         title={assetNameDisplay({ name: finding.assetName, derivedName: finding.assetDerivedName }).kind === 'unnamed' ? technique : (
           // One message rather than two names around a translated preposition: the pair reads in
           // its own order in a language that does not put the technique first.

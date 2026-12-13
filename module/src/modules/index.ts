@@ -48,6 +48,7 @@ import { cweService } from './cwe';
 import { techniqueMappingService } from './technique-mapping';
 import { serviceAccountsService } from './service-accounts';
 import { serviceAccountTokensService } from './service-account-tokens';
+import { findingSourcesService } from './finding-sources';
 import { fileStorageService } from './file-storage';
 import { threatActivityService, threatAnalysesService } from './threat-analyses';
 import { openctiConnectorService } from './opencti-connector';
@@ -114,6 +115,7 @@ export * from './cwe';
 export * from './technique-mapping';
 export * from './service-accounts';
 export * from './service-account-tokens';
+export * from './finding-sources';
 export * from './file-storage';
 export * from './threat-analyses';
 export * from './opencti-connector';
@@ -179,6 +181,7 @@ export const allServiceDefinitions = [
   techniqueMappingService,
   serviceAccountsService,
   serviceAccountTokensService,
+  findingSourcesService,
   fileStorageService,
   threatAnalysesService,
   threatActivityService,

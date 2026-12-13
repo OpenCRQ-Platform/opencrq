@@ -1,3 +1,4 @@
+import type { ObservationSource } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Button, Chip, Icon } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
@@ -15,12 +16,17 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
 import { edgeFunctionLabel } from '../../controls/capability/ui/function-badge';
+import { observationSourceSlug } from '../../finding-detail/observations-utils';
 import { MonoChip } from '../../finding-detail/ui/mono-chip';
-import { MAPPING_STATUS_FILTERS, reachPercent, statusCounts, techniquesThrough, withStatus } from '../definition-mapping-utils';
+import { getConnectorNameBySource } from '../../integrations';
+import { SourceStack } from '../../integrations/components/source-stack';
+import { productName } from '../../xtm/xtm-counterparts';
+import { MAPPING_STATUS_FILTERS, reachPercent, ruleOf, statusCounts, techniquesThrough, withStatus } from '../definition-mapping-utils';
 import { mappingCauseLabel, mappingChangeLabel, mappingEffectLabel, testsFunctionLabel } from '../definition-mapping-vocabulary';
 
 type FindingMapping = inferRouterOutputs<TRPCRouter>['measurementRules']['getFindingMapping'];
@@ -34,6 +40,36 @@ type ValueRef = { definitionId: string, capabilityId: string, techniqueExternalI
 
 const RULES_FROM = '/$tenantId/{-$organizationId}';
 
+const sourceName = (source: ObservationSource): string => {
+  if (source === 'manual') {
+    return t`Added by hand`;
+  }
+  if (source === 'unknown') {
+    return t`Deleted connector`;
+  }
+  return source === 'xtm_one' ? productName('xtmone') : getConnectorNameBySource(source) ?? source;
+};
+
+const originName = (origin: Origin): string => (origin.kind === 'rule' ? origin.ruleName ?? '' : sourceName(origin.source ?? 'unknown'));
+
+const originsText = (origins: ReadonlyArray<Origin>): string => origins.map(originName).join(', ');
+
+const SourceOrigin: FunctionComponent<{ source: ObservationSource }> = ({ source }) => {
+  const slug = observationSourceSlug(source);
+  let mark: ReactElement = <Icon name="circle-alert" size={16} className="text-default-secondary" />;
+  if (source === 'manual') {
+    mark = <GapIcon name="user-round" size={16} className="text-default-secondary" />;
+  } else if (slug !== null) {
+    mark = <SourceStack sources={[slug]} />;
+  }
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {mark}
+      <CutText value={sourceName(source)} />
+    </span>
+  );
+};
+
 const OriginCell: FunctionComponent<{ origins: ReadonlyArray<Origin> }> = ({ origins }) => {
   const [first] = origins;
   if (first === undefined) {
@@ -42,10 +78,13 @@ const OriginCell: FunctionComponent<{ origins: ReadonlyArray<Origin> }> = ({ ori
   if (origins.length > 1) {
     const count = origins.length;
     return (
-      <TooltipHint hint={origins.map((origin) => origin.ruleName ?? '').join(', ')}>
-        <span>{t`${count} rules`}</span>
+      <TooltipHint hint={originsText(origins)}>
+        <span>{t`${count} origins`}</span>
       </TooltipHint>
     );
+  }
+  if (first.kind === 'source') {
+    return <SourceOrigin source={first.source ?? 'unknown'} />;
   }
   const name = first.ruleName ?? '';
   return first.ruleId === null
@@ -55,6 +94,14 @@ const OriginCell: FunctionComponent<{ origins: ReadonlyArray<Origin> }> = ({ ori
         {name}
       </Link>
     );
+};
+
+/** The origin a change of the log names: the rule or the source behind it, none for a person's own change. */
+const changeOrigins = (change: ChangeRow): Array<Origin> => {
+  if (change.origin === 'source') {
+    return [{ kind: 'source', ruleId: null, ruleName: null, source: change.source }];
+  }
+  return change.ruleName === null ? [] : [{ kind: 'rule', ruleId: change.ruleId, ruleName: change.ruleName, source: null }];
 };
 
 const statusLabel = (removed: boolean): string => (removed ? t`Removed` : t`Applied`);
@@ -210,7 +257,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     } satisfies ColumnDefWithOptionsHeader<ControlRow, unknown>]),
     {
       id: 'origin',
-      accessorFn: (row) => row.origins.map((origin) => origin.ruleName).join(', '),
+      accessorFn: (row) => originsText(row.origins),
       header: t`Origin`,
       size: 200,
       cell: ({ row }): ReactElement => <OriginCell origins={row.original.origins} />,
@@ -233,7 +280,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       cell: ({ row }): ReactElement => (
         <RowMenu
           canEdit={canEdit}
-          ruleId={row.original.origins[0]?.ruleId ?? null}
+          ruleId={ruleOf(row.original.origins)}
           removed={row.original.removed}
           canRestore
           onRemove={() => requestRemoval({ ...row.original, techniqueExternalId: null }, row.original.externalId)}
@@ -282,7 +329,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     },
     {
       id: 'origin',
-      accessorFn: (row) => row.origins.map((origin) => origin.ruleName).join(', '),
+      accessorFn: (row) => originsText(row.origins),
       header: t`Origin`,
       size: 200,
       cell: ({ row }): ReactElement => <OriginCell origins={row.original.origins} />,
@@ -305,7 +352,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       cell: ({ row }): ReactElement => (
         <RowMenu
           canEdit={canEdit}
-          ruleId={row.original.origins[0]?.ruleId ?? null}
+          ruleId={ruleOf(row.original.origins)}
           removed={row.original.removed}
           canRestore={!row.original.removedWithControl}
           onRemove={() => requestRemoval(row.original, row.original.techniqueExternalId)}
@@ -353,10 +400,10 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     },
     {
       id: 'origin',
-      accessorFn: (row) => row.ruleName ?? '',
+      accessorFn: (row) => originsText(changeOrigins(row)),
       header: t`Origin`,
       size: 200,
-      cell: ({ row }): ReactElement => <OriginCell origins={row.original.ruleName === null ? [] : [{ ruleId: row.original.ruleId, ruleName: row.original.ruleName }]} />,
+      cell: ({ row }): ReactElement => <OriginCell origins={changeOrigins(row.original)} />,
     },
     {
       id: 'by',
@@ -415,7 +462,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
           ? (
             <ListEmptyCard
               title={<Trans>Not mapped</Trans>}
-              body={t`No mapping rule maps this finding: it lowers no control and opens no technique, so it moves no risk figure.`}
+              body={t`No mapping rule or source maps this finding: it lowers no control and opens no technique, so it moves no risk figure.`}
               actions={canEdit && firstDefinition !== undefined
                 ? (
                   <Button

@@ -163,7 +163,8 @@ export const resolveRequestAuth = (db: DrizzleDB) => async (req: FastifyRequest,
     }
 
     const result = await authenticateServiceAccountToken(db, rawToken);
-    if (result) {
+    // A token scoped to the observations endpoint authenticates nothing else, that endpoint reading the bearer itself.
+    if (result?.scope === 'all') {
       req.authServiceAccount = { id: result.serviceAccountId, tenantId: result.tenantId };
     }
   }

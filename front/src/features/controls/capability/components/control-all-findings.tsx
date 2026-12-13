@@ -62,7 +62,7 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
       id: 'currentState',
       header: t`State`,
       size: 150,
-      cell: ({ row }): ReactElement => <FindingListStateChip state={row.original.listState} dismissalType={row.original.dismissalType} />,
+      cell: ({ row }): ReactElement => <FindingListStateChip state={row.original.listState} type={row.original.type} dismissalType={row.original.dismissalType} />,
     },
     {
       id: 'assetName',

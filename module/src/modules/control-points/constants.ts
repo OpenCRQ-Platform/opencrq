@@ -23,8 +23,8 @@ export const MEASUREMENT_RULE_TECHNIQUE_LIMIT = 1000;
 /** The catalogue id every tenant's default rule derives its own from, with the tenant's id. */
 export const DEFAULT_MEASUREMENT_RULE_CATALOG_ID = '41b8ca13-93d2-40ef-8bbd-b73e4939144c';
 
-/** Who asserts a value of a mapping: a rule today, a source's signal later. */
-export const MAPPING_ORIGIN_VALUES = ['rule'] as const;
+/** Who asserts a value of a mapping: a rule, or a source through the `effects` of its open observations. */
+export const MAPPING_ORIGIN_VALUES = ['rule', 'source'] as const;
 export type MappingOrigin = (typeof MAPPING_ORIGIN_VALUES)[number];
 
 export const MAPPING_CHANGE_VALUES = ['added', 'removed', 'restored', 'fell'] as const;
@@ -41,6 +41,9 @@ export const MAPPING_CHANGE_CAUSE_VALUES = [
   'rule_deleted',
   'removed_by_user',
   'restored_by_user',
+  'source_asserted',
+  'source_closed',
+  'source_changed',
 ] as const;
 export type MappingChangeCause = (typeof MAPPING_CHANGE_CAUSE_VALUES)[number];
 

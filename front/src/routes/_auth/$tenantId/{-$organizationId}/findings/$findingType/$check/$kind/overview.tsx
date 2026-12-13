@@ -16,7 +16,7 @@ const UniqueMisconfigurationFindingOverviewTab = () => {
   return <UniqueMisconfigurationOverview tenantId={tenantId} organizationId={organizationId ?? null} finding={finding} />;
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/overview')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview')({
   loader: () => ({ crumb: t`Overview` }),
   component: UniqueMisconfigurationFindingOverviewTab,
 });

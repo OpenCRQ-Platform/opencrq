@@ -79,8 +79,10 @@ export const useAssetTechniqueReadings = (
     const tests = testsById.get(id) ?? NO_TESTS;
     const misconfigurations = misconfigurationsById.get(id) ?? [];
     const counted = countedTests(tests, kept);
-    const misconfigured = countedMisconfigurations(misconfigurations, kept).length > 0;
-    const pertinence = techniquePertinence(categoryId, categoryIds, id, { vulnerable: scores !== null, misconfigured });
+    const openers = countedMisconfigurations(misconfigurations, kept);
+    const misconfigured = openers.length > 0;
+    const failedExpectationOnly = openers.every((opener) => opener.findingKind === 'expectation');
+    const pertinence = techniquePertinence(categoryId, categoryIds, id, { vulnerable: scores !== null, misconfigured, failedExpectationOnly });
     const inCategory = pertinence !== null;
     return [{
       id,

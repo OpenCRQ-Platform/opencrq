@@ -78,3 +78,11 @@ describe('FindingHeaderPanel score tile', () => {
     expect(screen.queryByText('No usable NVD record')).toBeNull();
   });
 });
+
+describe('FindingHeaderPanel overline', () => {
+  it('should name the finding by its type', async () => {
+    renderHeader(PENDING);
+
+    expect(await screen.findByText('Vulnerability finding')).toBeTruthy();
+  });
+});

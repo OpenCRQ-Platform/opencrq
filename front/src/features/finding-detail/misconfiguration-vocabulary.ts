@@ -1,11 +1,7 @@
 import { t } from '@lingui/core/macro';
-import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_NAMES } from '@app/module/client';
+import type { FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import { isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND } from '@app/module/client';
 import type { FlawKind } from './dismissal-vocabulary';
-
-/** Only a check that tests can pass: one that reports defects alone reads as a CVE does. */
-export const misconfigurationFlawKind = (check: MisconfigurationCheck): FlawKind =>
-  (check === TESTED_MISCONFIGURATION_CHECK ? 'technique' : 'cve');
 
 export const misconfigurationKindLabel = (kind: MisconfigurationKind): string => {
   switch (kind) {
@@ -28,8 +24,15 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
 export const configurationCheckName = (kind: MisconfigurationKind): string =>
   (isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_NAMES[kind] : misconfigurationKindLabel(kind));
 
-/** The type of every finding a configuration check writes, passed or failed. */
-export const configurationCheckTypeLabel = (): string => t`Configuration check`;
+export const configurationCheckLabel = (): string => t`Configuration check`;
+
+/** As the backend files it: a `tls-pqc` check's own result is an expectation, a line its connector does not recognise a misconfiguration. */
+export const checkFindingType = (check: MisconfigurationCheck, kind: MisconfigurationKind): Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'> =>
+  (check === TESTED_MISCONFIGURATION_CHECK && kind !== UNRECOGNISED_LINE_KIND ? 'expectation' : 'misconfiguration');
+
+/** Only a check that tests can pass: one that reports defects alone, an unrecognised line among them, reads as a CVE does. */
+export const misconfigurationFlawKind = (check: MisconfigurationCheck, kind: MisconfigurationKind): FlawKind =>
+  (checkFindingType(check, kind) === 'expectation' ? 'technique' : 'cve');
 
 /**
  * A finding's name with its port, which tells two findings of one check on one asset apart. A defect

@@ -241,6 +241,18 @@ describe('SupportingAssetTtps', () => {
       expect(props?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'misconfiguration' });
     });
 
+    it('should name a failed expectation as the door of a technique only it opens, and a misconfiguration where both do', async () => {
+      const failedExpectation = (mitreTechniqueId: string, externalId: string, evidenceId: string) => ({ ...opened(mitreTechniqueId, externalId, 'prevent', evidenceId), kind: 'no_tls13', findingKind: 'expectation' });
+      const props = await renderTab(NO_SCORES, TESTS, [failedExpectation('t1595', 'T1595', 'check')]);
+
+      expect(verdicts(props)).toMatchObject({ t1595: 'exposed' });
+      expect(props?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'failed_expectation' });
+      cleanup();
+
+      const both = await renderTab(NO_SCORES, TESTS, [failedExpectation('t1595', 'T1595', 'check'), opened('t1595', 'T1595', 'prevent')]);
+      expect(both?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'misconfiguration' });
+    });
+
     it('should stop counting a misconfiguration whose function the filter leaves out, its reading greyed on the cell', async () => {
       const props = await renderTab(NO_SCORES, NO_TESTS, [opened('t1078', 'T1078', 'renders_unusable')]);
       expect(verdicts(props)).toMatchObject({ t1078: 'open_untested' });

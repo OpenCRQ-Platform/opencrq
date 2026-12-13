@@ -1,0 +1,210 @@
+import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, controlCapabilities, findingDefinitionMappings, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
+import { asc, count, eq } from 'drizzle-orm';
+import { fastify } from 'fastify';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
+import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage } from '../../helpers/finding-messages';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { getTestServer } from '../../setup/test-server';
+
+const services = createTestServices(db);
+
+const CVE_ID = 'CVE-2026-79901';
+
+describe('Observations posted by an outside source (HTTP)', () => {
+  let adminOrigin: EventOrigin;
+  let tenantId: string;
+  let assetId: string;
+  let server: ReturnType<typeof fastify>;
+
+  const register = (sourceType: string, closesItself = true) =>
+    services.withOrigin(adminOrigin).findingSources.registerOutsideSource({ sourceType, closesItself });
+
+  const post = (token: string, body: unknown) => server.inject({
+    method: 'POST',
+    url: OBSERVATIONS_PATH,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    payload: JSON.stringify(body),
+  });
+
+  const cve = (id: string, overrides: { assetId?: string, scope?: string, cve?: string } = {}) => cveMessage({
+    id, assetId: overrides.assetId ?? assetId, observedAt: new Date(), cve: overrides.cve ?? CVE_ID, ...(overrides.scope === undefined ? {} : { scope: overrides.scope }),
+  });
+
+  const observationsOfAsset = () => db
+    .select({ source: assetEvidenceSources.source, sourceFindingId: assetEvidenceSources.sourceFindingId, status: assetEvidenceSources.status, origin: assetEvidenceSources.origin })
+    .from(assetEvidenceSources)
+    .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+    .where(eq(assetEvidence.supportingAssetId, assetId))
+    .orderBy(asc(assetEvidenceSources.source), asc(assetEvidenceSources.sourceFindingId));
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    ({ origin: adminOrigin, tenantId } = await createTenantWithAdmin(services));
+    assetId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: assetId, name: 'pay-gw-01', exposure: 'unknown', categoryId: 'host' });
+    server = fastify();
+    registerObservationsRoutes(server, createObservationsRouteDeps(db, () => undefined));
+  });
+
+  it('applies each valid message under the registered source and answers each in order, refusing a message that names its source', async () => {
+    const { plainToken } = await register('acme');
+
+    const res = await post(plainToken, { messages: [cve('m-1'), { ...cve('m-2'), source: 'xtm_one' }, cve('m-3', { assetId: uuidv7() })] });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ answers: [
+      { id: 'm-1', outcome: 'accepted' },
+      { id: 'm-2', outcome: 'refused', reason: 'invalid_message' },
+      { id: 'm-3', outcome: 'asset_unknown' },
+    ] });
+    expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
+  });
+
+  it('writes the effects of an accepted message on its definition\'s mapping with the source as origin, naming the ids it does not know', async () => {
+    const { plainToken } = await register('acme');
+    const mapping = async () => (await db
+      .select({ origin: findingDefinitionMappings.origin, source: findingDefinitionMappings.source, control: controlCapabilities.externalId, technique: findingDefinitionMappings.techniqueExternalId })
+      .from(findingDefinitionMappings)
+      .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappings.capabilityId))
+      .where(eq(findingDefinitionMappings.tenantId, tenantId)))
+      .map((row) => `${row.origin}:${row.source}:${row.control}:${row.technique ?? ''}`).sort();
+
+    const res = await post(plainToken, { messages: [{
+      ...cve('m-1'),
+      effects: { controls: [{ id: 'PATCH', techniques: [{ id: 'T1190', function: 'prevent' }] }, { id: 'NOT-A-CONTROL' }] },
+    }] });
+
+    expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: [] } }] });
+    expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
+
+    const older = await post(plainToken, { messages: [{ ...cveMessage({ id: 'm-1', assetId, observedAt: new Date(0), cve: CVE_ID }), effects: { controls: [] } }] });
+    expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
+    expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
+
+    await post(plainToken, { messages: [{ ...cve('m-1'), effects: { controls: [] } }] });
+    expect(await mapping()).toEqual([]);
+  });
+
+  it('changes nothing when a call is sent again', async () => {
+    const { plainToken } = await register('acme');
+    const body = { messages: [cve('m-1')] };
+    await post(plainToken, body);
+    const historyCount = async () => (await db.select({ value: count() }).from(assetEvidenceHistory))[0].value;
+    const before = { observations: await observationsOfAsset(), history: await historyCount() };
+
+    const retried = await post(plainToken, body);
+
+    expect(retried.statusCode).toBe(200);
+    expect({ observations: await observationsOfAsset(), history: await historyCount() }).toEqual(before);
+  });
+
+  it('files one finding with two observations when the endpoint and the XTM One push report the same CVE', async () => {
+    const { plainToken } = await register('acme');
+    const pushed: PushedEvidenceInput = { source: 'tenable', externalId: 'f-1', asset: { supportingAssetId: assetId }, cveId: CVE_ID, status: 'open', observedAt: new Date() };
+
+    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([pushed]);
+    await post(plainToken, { messages: [cve('m-1')] });
+
+    const findings = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    expect(findings).toHaveLength(1);
+    expect((await observationsOfAsset()).map(({ source }) => source)).toEqual(['acme', 'xtm_one']);
+  });
+
+  it('closes, from a closing, the observations of that source in that scope of that asset older than its date, and no others', async () => {
+    const { plainToken } = await register('scanner', false);
+    const other = await register('acme');
+    await post(plainToken, { messages: [cve('m-1', { scope: 'web' }), cve('m-2', { scope: 'db', cve: 'CVE-2026-79902' })] });
+    await post(other.plainToken, { messages: [cve('m-1', { scope: 'web' })] });
+
+    const res = await post(plainToken, { messages: [{ asset: { assetId }, scope: 'web', asOf: new Date(Date.now() + 1000).toISOString() }] });
+
+    expect(res.json()).toEqual({ answers: [{ id: null, outcome: 'accepted' }] });
+    expect(await observationsOfAsset()).toEqual([
+      { source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' },
+      { source: 'scanner', sourceFindingId: 'scanner:m-1', status: 'not_reported', origin: 'connector' },
+      { source: 'scanner', sourceFindingId: 'scanner:m-2', status: 'open', origin: 'connector' },
+    ]);
+    const refused = await post(other.plainToken, { messages: [{ asset: { assetId }, asOf: new Date().toISOString() }] });
+    expect(refused.json()).toEqual({ answers: [{ id: null, outcome: 'refused', reason: 'closing_not_allowed' }] });
+  });
+
+  it('refuses a token whose account carries no outside source, and a revoked one once the source is deleted, saying nothing of either', async () => {
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'robot' });
+    const { plainToken: unregistered } = await services.withOrigin(adminOrigin).serviceAccountTokens.generateToken({ serviceAccountId, name: 'robot', expiresAt: null });
+    const { id, plainToken } = await register('acme');
+    await post(plainToken, { messages: [cve('m-1')] });
+
+    const forbidden = await post(unregistered, { messages: [] });
+    await services.withOrigin(adminOrigin).findingSources.deleteOutsideSource(id);
+    const revoked = await post(plainToken, { messages: [] });
+
+    expect([forbidden.statusCode, forbidden.json()]).toEqual([403, { error: 'Forbidden' }]);
+    expect([revoked.statusCode, revoked.json()]).toEqual([401, { error: 'Unauthorized' }]);
+    expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
+  });
+
+  it('gives a source\'s token no access to any other route, while a full token of the same tenant keeps it', async () => {
+    const { plainToken } = await register('acme');
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'robot' });
+    const { plainToken: fullToken } = await services.withOrigin(adminOrigin).serviceAccountTokens.generateToken({ serviceAccountId, name: 'robot', expiresAt: null });
+    const trpcServer = await getTestServer();
+    const call = (token: string, method: 'GET' | 'POST', path: string, body?: unknown) => trpcServer.inject({
+      method,
+      url: `/trpc/${path}`,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
+    });
+
+    const read = await call(plainToken, 'GET', 'organizations.getOrganizations');
+    const write = await call(plainToken, 'POST', 'organizations.deleteOrganizations', [uuidv7()]);
+    const posted = await post(plainToken, { messages: [cve('m-1')] });
+
+    expect([read.statusCode, write.statusCode]).toEqual([401, 401]);
+    expect(posted.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    expect((await call(fullToken, 'GET', 'organizations.getOrganizations')).statusCode).toBe(200);
+  });
+
+  it('refuses a full token for the account of an outside source, which only its registration gives a token', async () => {
+    const { serviceAccountId } = await register('acme');
+
+    const generated = services.withOrigin(adminOrigin).serviceAccountTokens.generateToken({ serviceAccountId, name: 'shadow', expiresAt: null });
+
+    await expect(generated).rejects.toBeInstanceOf(OutsideSourceTokenRefusedError);
+    const tokens = await services.withOrigin(adminOrigin).serviceAccountTokens.listTokens(serviceAccountId);
+    expect(tokens).toHaveLength(1);
+  });
+
+  it('refuses a call of more than 200 messages, and answers 429 with a Retry-After past 60 calls a minute', async () => {
+    const { plainToken } = await register('acme');
+    const message: ObservationMessage = { version: OBSERVATION_MESSAGE_VERSION, id: 'x', asset: { assetId }, kind: 'vulnerability', subject: { code: CVE_ID } };
+
+    expect((await post(plainToken, { messages: Array.from({ length: 201 }, () => message) })).statusCode).toBe(400);
+    for (let call = 1; call < 60; call++) {
+      expect((await post(plainToken, { messages: [] })).statusCode).toBe(200);
+    }
+    const throttled = await post(plainToken, { messages: [] });
+
+    expect(throttled.statusCode).toBe(429);
+    expect(Number(throttled.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('refuses to register a built-in or a taken source type', async () => {
+    await expect(register('xtm_one')).rejects.toMatchObject({ data: { reason: 'reserved' } });
+    await expect(register('openaev')).rejects.toMatchObject({ data: { reason: 'reserved' } });
+    await expect(register('opencti')).rejects.toMatchObject({ data: { reason: 'reserved' } });
+    await register('acme');
+    await expect(register('acme')).rejects.toMatchObject({ data: { reason: 'taken' } });
+
+    const rows = await db.select({ source: findingSourceRegistrations.source, closesItself: findingSourceRegistrations.closesItself })
+      .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId));
+    expect(rows).toEqual([{ source: 'acme', closesItself: true }]);
+  });
+});

@@ -7,6 +7,7 @@ import {
   FindingDefinitionNotFoundError,
   MAPPING_CHANGE_CAUSE_VALUES,
   MAPPING_CHANGE_VALUES,
+  MAPPING_ORIGIN_VALUES,
   MAPPING_RULE_CODE_PATTERN_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
@@ -136,7 +137,15 @@ const FINDING_MAPPING_ADDRESS = z.discriminatedUnion('type', [
 
 const MAPPING_VALUE_INPUT = z.object({ definitionId: z.uuid(), capabilityId: z.uuid(), techniqueExternalId: z.string().trim().min(1).max(32).nullable() });
 
-const ORIGIN_SCHEMA = z.object({ ruleId: z.uuid().nullable(), ruleName: z.string().nullable() });
+/** A connector's integration source, `xtm_one`, `manual`, `unknown`, or the type an outside source was registered under. */
+const MAPPING_SOURCE_SCHEMA = z.string().nullable();
+
+const ORIGIN_SCHEMA = z.object({
+  kind: z.enum(MAPPING_ORIGIN_VALUES),
+  ruleId: z.uuid().nullable(),
+  ruleName: z.string().nullable(),
+  source: MAPPING_SOURCE_SCHEMA,
+});
 
 const MAPPED_VALUE_SCHEMA = z.object({
   definitionId: z.uuid(),
@@ -181,8 +190,10 @@ const FINDING_MAPPING_SCHEMA = z.object({
     capabilityExternalId: z.string(),
     techniqueExternalId: z.string().nullable(),
     cause: z.enum(MAPPING_CHANGE_CAUSE_VALUES),
+    origin: z.enum(MAPPING_ORIGIN_VALUES).nullable(),
     ruleId: z.uuid().nullable(),
     ruleName: z.string().nullable(),
+    source: MAPPING_SOURCE_SCHEMA,
     userName: z.string().nullable(),
   })),
 });

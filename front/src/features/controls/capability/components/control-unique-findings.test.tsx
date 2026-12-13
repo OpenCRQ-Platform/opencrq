@@ -85,7 +85,8 @@ describe('ControlUniqueFindings', () => {
     const row = await screen.findByTestId('row');
     const affected = within(row.querySelector('[data-column="affectedAssetCount"]') ?? row).getByRole('link');
     const passed = within(row.querySelector('[data-column="passedAssetCount"]') ?? row).getByRole('link');
-    expect(affected.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/assets');
+    expect(affected.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets');
+    expect(JSON.parse(affected.dataset.params ?? '')).toMatchObject({ findingType: 'expectation', check: 'tls-pqc' });
     expect(JSON.parse(affected.dataset.search ?? '')).toEqual({ state: 'applicable', protectedBy: 'DIT-PQC' });
     expect(passed.textContent).toBe('3');
     expect(JSON.parse(passed.dataset.search ?? '')).toEqual({ state: 'passed', protectedBy: 'DIT-PQC' });
