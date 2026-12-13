@@ -2032,7 +2032,6 @@ export const supportingAssetsRepository = defineRepository({
       .where(inUuids(views.integrationSettings.id, [...connectorIds]));
     return new Map(rows.map((row) => [row.id, row.source]));
   },
-  /** The published ids of these CVE rows the tenant holds. */
   findCveCodes: async ({ db, views }, ids: ReadonlyArray<string>) => {
     if (ids.length === 0) {
       return [];

@@ -12,7 +12,7 @@ export const XTM_ONE_REGISTRATION = {
   closesItself: true,
 } as const;
 
-/** A person adds a CVE, or in tests a technique expectation, and registers nowhere. */
+/** A person adds a CVE or a technique expectation, and registers nowhere. */
 export const MANUAL_NAMESPACES: ObservationNamespaces = { namespaces: ['cve', 'openaev'], defaultNamespace: 'cve' };
 
 /**

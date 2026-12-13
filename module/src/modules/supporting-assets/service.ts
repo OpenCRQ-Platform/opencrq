@@ -1310,12 +1310,10 @@ const resolvePushedObservations = async (
 };
 
 /**
- * Applies one sender's messages and answers each one. Validation, the registration's namespaces, the
- * binding of an id to its asset and finding, and the order of two messages for one id
- * (`supersedesObservation`) are settled here and nowhere in a sender. A message re-reporting an
- * observation (`open`, or `fixed` with its date) is filed through `upsertEvidenceBatch`, older ones
- * included since they still date the source's last report; a closing only moves the observation it
- * closes. A batch holds one of the two: each takes its findings in one step (`claimFindingLocks`).
+ * Applies one sender's messages and answers each. A re-report (`open`, or `fixed` with its date) is
+ * filed through `upsertEvidenceBatch`, an older one too since it still dates the source's last report;
+ * a closing moves only the observation it closes. A batch holds re-reports or closings, never both:
+ * each takes its findings in one step (`claimFindingLocks`).
  */
 const applyObservationBatch = async (
   ctx: ObservationWriteContext,

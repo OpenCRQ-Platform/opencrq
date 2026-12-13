@@ -6,7 +6,7 @@ export const OBSERVATION_MESSAGE_VERSION = '1.0';
 export const OBSERVATION_LOCATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_PROTOCOL_MAX_LENGTH = 32;
 
-const CVE_CODE = /^CVE-\d{4}-\d{4,}$/;
+const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
 export interface ObservationLocation {
   port?: number | null,
@@ -49,7 +49,6 @@ export const OBSERVATION_STATUSES_BY_KIND: Readonly<Record<FindingDefinitionKind
   expectation: ['open', 'retired'],
 };
 
-/** Every status but `open`: a message carrying one closes an observation that was opened before. */
 export const isClosingStatus = (status: ObservationStatus): boolean => status !== 'open';
 
 export type ObservationRefusal =
