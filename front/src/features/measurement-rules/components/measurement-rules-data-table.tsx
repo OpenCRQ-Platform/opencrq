@@ -17,7 +17,7 @@ import { OneLineChips } from '../../asset-dependencies/components/one-line-chips
 import { definitionKindLabel, testsFunctionLabel } from '../../definition-mapping/definition-mapping-vocabulary';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { measurementRulesListSearchSchema } from '../measurement-rules-list-search';
-import { conditionSummaries, controlOfTarget, countsAgainstOptions, targetLabel } from '../measurement-rules-utils';
+import { conditionSummaries, controlOfTarget, countsAgainstOptions, findRule, targetLabel } from '../measurement-rules-utils';
 import { MeasurementRuleDrawer } from './measurement-rule-drawer';
 import { MEASUREMENT_RULE_COLUMN_SIZES } from './measurement-rules-table-columns';
 
@@ -50,9 +50,9 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
 
   const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
   // A finding's mapping opens a rule, or asks for a new one on its definition, through the address.
-  const linkedRule = filters.rule === undefined ? undefined : rules?.find((rule) => rule.id === filters.rule);
+  const linkedRule = filters.rule === undefined || rules === undefined ? undefined : findRule(rules, filters.rule);
   const prefill = filters.newKind !== undefined
-    ? { kind: filters.newKind, codePattern: filters.newCode ?? '' }
+    ? { kind: filters.newKind, code: filters.newCode ?? '' }
     : undefined;
   const drawerEditor: Editor = editor ?? (linkedRule !== undefined && canEdit ? { rule: linkedRule } : null) ?? (prefill !== undefined && canEdit ? { rule: null } : null);
   const closeDrawer = () => {
@@ -63,13 +63,14 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   };
   const allTargets = options?.targets ?? [];
   const targets = new Map(allTargets.map((target) => [target.id, targetLabel(target)]));
-  const targetOf = (rule: MeasurementRule) => targets.get(rule.capabilityId) ?? rule.capabilityExternalId;
+  const targetOf = (rule: MeasurementRule) => rule.controls.map((control) => targets.get(control.capabilityId) ?? control.capabilityExternalId).join(', ');
   const countsAgainst = filters.countsAgainst;
   // A control no rule counts against yet is still a choice: the list then says nothing counts against it.
-  const controlOptions = countsAgainstOptions([...(rules ?? []), ...(countsAgainst === undefined ? [] : [{ capabilityId: countsAgainst }])], allTargets);
+  const ruleControls = (rules ?? []).flatMap((rule) => rule.controls);
+  const controlOptions = countsAgainstOptions([...ruleControls, ...(countsAgainst === undefined ? [] : [{ capabilityId: countsAgainst }])], allTargets);
   const shownRules = countsAgainst === undefined
     ? rules ?? []
-    : (rules ?? []).filter((rule) => controlOfTarget(rule.capabilityId, allTargets) === countsAgainst);
+    : (rules ?? []).filter((rule) => rule.controls.some((control) => controlOfTarget(control.capabilityId, allTargets) === countsAgainst));
 
   const handleDeleteConfirm = () => {
     const id = confirmationDialog.confirm();
@@ -88,18 +89,18 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
     },
     {
       id: 'conditions',
-      accessorFn: (row) => conditionSummaries(row, CONDITION_LABELS).join(', '),
+      accessorFn: (row) => conditionSummaries(row.condition, CONDITION_LABELS).join(', '),
       enableSorting: false,
       header: t`Conditions`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.conditions,
       cell: ({ row }): ReactElement => (
-        <OneLineChips items={conditionSummaries(row.original, CONDITION_LABELS).map((summary) => ({ key: summary, label: summary }))} />
+        <OneLineChips items={conditionSummaries(row.original.condition, CONDITION_LABELS).map((summary) => ({ key: summary, label: summary }))} />
       ),
     },
     {
       id: 'target',
       accessorFn: targetOf,
-      header: t`Control or layer`,
+      header: t`Controls and layers`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.target,
       cell: ({ row }): ReactElement => <CutText value={targetOf(row.original)} />,
     },
@@ -163,7 +164,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   ];
 
   const pendingName = rules?.find((rule) => rule.id === confirmationDialog.pendingId)?.name ?? '';
-  const intro = t`A rule maps the finding definitions its conditions target to a control or layer, whatever source reported their findings.`;
+  const intro = t`A rule maps the finding definitions its conditions target to its controls and layers, adding to what their sources say or replacing it.`;
 
   return (
     <DetailPageLayout title={t`Mapping rules`}>

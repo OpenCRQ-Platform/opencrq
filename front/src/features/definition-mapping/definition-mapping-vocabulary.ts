@@ -52,6 +52,7 @@ export const mappingCauseLabel = (cause: MappingChangeCause): string => {
     case 'source_asserted': return t`Asserted by a source`;
     case 'source_closed': return t`Source observation closed`;
     case 'source_changed': return t`No longer sent by the source`;
+    case 'rule_replaces_sources': return t`Replaced by a rule`;
     default: return cause satisfies never;
   }
 };
