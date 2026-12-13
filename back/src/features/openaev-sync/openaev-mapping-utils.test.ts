@@ -14,13 +14,16 @@ import {
   descriptionOf,
   endpointToMachineProperties,
   enrichmentRouteOf,
+  injectorContractsOf,
   mapExpectationType,
   mapOpenaevCriticality,
   mergeAiTargetDetail,
   mergeMachineDetail,
   resolveOpenaevCategory,
+  simulationsOfInjects,
   WEAKNESS_DETAIL_MAX_LENGTH,
   weaknessOfObservation,
+  withInjectorContracts,
 } from './openaev-mapping-utils';
 
 describe('resolveOpenaevCategory', () => {
@@ -169,6 +172,71 @@ describe('buildScanMeasurements (opencrq #332)', () => {
       techniqueIdMap: new Map([['T1595.002', 'tech-uuid']]),
       connectorId: 'connector-1',
     })).toEqual([]);
+  });
+});
+
+describe('injector contracts of attack evidence', () => {
+  const detection = (overrides: Partial<AttackObservation> = {}): AttackObservation => ({
+    id: 'obs-1',
+    updated_at: '2026-11-20T10:00:00.000Z',
+    asset_id: 'asset-1',
+    scenario_id: 'scenario-1',
+    scenario_name: 'Credential Harvesting',
+    last_simulation_id: 'sim-1',
+    last_simulation_name: 'Run 1',
+    last_simulation_start_date: '2026-11-20T09:00:00.000Z',
+    last_simulation_status: 'FINISHED',
+    last_inject_id: 'inject-1',
+    attack_pattern_external_id: 'T1110.001',
+    expectation_type: 'DETECTION',
+    expectation_status: 'FAILED',
+    platform_types_reporting: ['SIEM'],
+    platform_types_succeeded: [],
+    last_verified_at: '2026-11-20T10:00:00.000Z',
+    ...overrides,
+  });
+  const rowsOf = (observations: Array<AttackObservation>) => buildAttackEvidenceRows({
+    observations,
+    assetIdMap: new Map([['asset-1', 'sa-1']]),
+    techniqueIdMap: new Map([['T1110.001', 'tech-uuid-1']]),
+    connectorId: 'connector-1',
+  });
+
+  it('builds a row with no contract until one is read', () => {
+    expect(rowsOf([detection()]).map((row) => row.sourceInjectorContractId)).toEqual([null]);
+  });
+
+  it('keeps the contract of each inject that names one', () => {
+    expect(injectorContractsOf([
+      { inject_id: 'inject-1', inject_injector_contract: { injector_contract_id: 'contract-a' } },
+      { inject_id: 'inject-2', inject_injector_contract: null },
+      { inject_id: 'inject-3', inject_injector_contract: { injector_contract_id: null } },
+      { inject_id: 'inject-4' },
+    ])).toEqual(new Map([['inject-1', 'contract-a']]));
+  });
+
+  it('names the simulations of the rows that name an inject, once each', () => {
+    const rows = rowsOf([
+      detection(),
+      detection({ id: 'obs-2', scenario_id: 'scenario-2', last_inject_id: 'inject-2' }),
+      detection({ id: 'obs-3', scenario_id: 'scenario-3', last_simulation_id: 'sim-3', last_inject_id: null }),
+      detection({ id: 'obs-4', scenario_id: 'scenario-4', last_simulation_id: null }),
+    ]);
+
+    expect(simulationsOfInjects(rows)).toEqual(['sim-1']);
+  });
+
+  it('sets the contract the row\'s simulation names for its inject, and none when it names none or is unknown', () => {
+    const rows = rowsOf([
+      detection(),
+      detection({ id: 'obs-2', scenario_id: 'scenario-2', last_inject_id: 'inject-gone' }),
+      detection({ id: 'obs-3', scenario_id: 'scenario-3', last_simulation_id: 'sim-unread' }),
+      detection({ id: 'obs-4', scenario_id: 'scenario-4', last_inject_id: null }),
+    ]);
+
+    const contracts = withInjectorContracts(rows, new Map([['sim-1', new Map([['inject-1', 'contract-a']])]]));
+
+    expect(contracts.map((row) => row.sourceInjectorContractId)).toEqual(['contract-a', null, null, null]);
   });
 });
 
@@ -513,6 +581,7 @@ describe('buildAttackEvidenceRows', () => {
       sourceScenarioName: 'Credential Harvesting',
       sourceSimulationId: 'sim-1',
       sourceInjectId: 'inject-1',
+      sourceInjectorContractId: null,
       connectorId: 'connector-1',
       sourceFindingId: 'scenario-scenario-1',
       scope: 'scenario-1',

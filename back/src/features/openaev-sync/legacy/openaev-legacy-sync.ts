@@ -145,10 +145,15 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     logTrace('Injects', { exerciseId, total: injectIds.length });
     const exerciseInjectPatterns = new Map<string, Array<string>>();
     const injectTitleMap = new Map<string, string | null>();
+    const injectorContractIdMap = new Map<string, string>();
     await mapWithConcurrency(injectIds, FETCH_CONCURRENCY, async (injectId) => {
       const inject = await getInjectData(openaevTenantId, injectId);
       exerciseInjectPatterns.set(injectId, inject.inject_attack_patterns.map((ap) => ap.attack_pattern_external_id));
       injectTitleMap.set(injectId, inject.inject_title ?? null);
+      const contractId = inject.inject_injector_contract?.injector_contract_id;
+      if (contractId) {
+        injectorContractIdMap.set(injectId, contractId);
+      }
     }, ctx.signal);
     if (ctx.signal.aborted) {
       return new Map();
@@ -170,6 +175,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       assetIdMap,
       exerciseInjectPatterns,
       injectTitleMap,
+      injectorContractIdMap,
       techniqueIdMap,
       scenarioId,
       scenarioName,

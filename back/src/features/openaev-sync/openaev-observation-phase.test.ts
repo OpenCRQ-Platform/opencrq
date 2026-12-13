@@ -4,6 +4,7 @@ import type { AttackObservation, SnapshotPage, VulnerabilityObservation } from '
 import type { CveFindingServices } from './cve-findings-transaction';
 import type { ObservationPhaseDeps, ObservationPhaseServices, ObservationStreamState } from './openaev-observation-phase';
 import { syncObservationStreams } from './openaev-observation-phase';
+import { OpenaevNotFoundError } from './openaev-api-client';
 
 vi.mock('../../utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({
@@ -112,6 +113,7 @@ const makeClient = () => ({
   searchVulnerabilityObservations: vi.fn<Client['searchVulnerabilityObservations']>().mockImplementation(
     (_tenantId, { cursor }) => Promise.resolve(makePage<VulnerabilityObservation>([], { next: cursor })),
   ),
+  searchSimulationInjects: vi.fn<Client['searchSimulationInjects']>().mockResolvedValue({ content: [], last: true }),
 });
 
 const makeHarness = (
@@ -503,6 +505,102 @@ describe('syncObservationStreams', () => {
       expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
       expect(cursorsSaved(svc, KEY_ATTACK)).toEqual(['a1']);
+    });
+  });
+
+  describe('injector contracts', () => {
+    const inject = (injectId: string, contractId: string | null) => ({
+      inject_id: injectId,
+      inject_injector_contract: contractId === null ? null : { injector_contract_id: contractId },
+    });
+
+    const writtenContracts = (svc: ReturnType<typeof makeSvc>) => svc.supportingAssets.bulkUpsertEvidence.mock.calls
+      .flatMap(([rows]) => rows)
+      .map((row) => ('sourceInjectorContractId' in row ? `${row.sourceInjectId}:${row.sourceInjectorContractId}` : null));
+
+    it('reads the injects of each simulation once for the whole phase, page by page, and stores the contract of each row\'s inject', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations
+        .mockResolvedValueOnce(makePage([
+          makeAttack({ id: 'obs-1', last_inject_id: 'inject-1' }),
+          makeAttack({ id: 'obs-2', scenario_id: 'scenario-2', last_simulation_id: 'sim-2', last_inject_id: 'inject-2' }),
+        ], { next: 'a1', hasMore: true }))
+        .mockResolvedValueOnce(makePage([
+          makeAttack({ id: 'obs-3', scenario_id: 'scenario-3', last_inject_id: 'inject-3' }),
+          makeAttack({ id: 'obs-4', scenario_id: 'scenario-4', last_inject_id: 'inject-gone' }),
+        ], { next: 'a2' }));
+      client.searchSimulationInjects.mockImplementation((_tenantId, simulationId, page) => Promise.resolve(
+        simulationId === 'sim-1'
+          ? (page === 0 ? { content: [inject('inject-1', 'contract-a')], last: false } : { content: [inject('inject-3', null)], last: true })
+          : { content: [inject('inject-2', 'contract-b')], last: true },
+      ));
+
+      await syncObservationStreams(deps);
+
+      expect(client.searchSimulationInjects.mock.calls.map(([tenantId, simulationId, page]) => `${tenantId}/${simulationId}/${page}`).sort())
+        .toEqual([`${OA_TENANT}/sim-1/0`, `${OA_TENANT}/sim-1/1`, `${OA_TENANT}/sim-2/0`]);
+      expect(writtenContracts(svc)).toEqual(['inject-1:contract-a', 'inject-2:contract-b', 'inject-3:null', 'inject-gone:null']);
+    });
+
+    it('reads nothing for a document that writes no evidence: superseded, not finished, of an unknown asset or technique', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([
+        makeAttack({ id: 'obs-old', last_simulation_id: 'sim-old' }),
+        makeAttack({ id: 'obs-running', last_simulation_status: 'RUNNING', last_simulation_id: 'sim-running' }),
+        makeAttack({ id: 'obs-ghost', asset_id: 'asset-ghost', last_simulation_id: 'sim-ghost' }),
+        makeAttack({ id: 'obs-unknown', attack_pattern_external_id: 'T9999', last_simulation_id: 'sim-unknown' }),
+      ], { next: 'a1' }));
+      svc.openaevConnector.findCurrentObservations.mockResolvedValue([{ observationId: 'obs-running' }, { observationId: 'obs-ghost' }, { observationId: 'obs-unknown' }]);
+
+      await syncObservationStreams(deps);
+
+      expect(client.searchSimulationInjects).not.toHaveBeenCalled();
+      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+    });
+
+    it('reads nothing for a document whose simulation or inject OpenAEV pruned, and writes it without a contract', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([
+        makeAttack({ id: 'obs-1', last_inject_id: null }),
+        makeAttack({ id: 'obs-2', scenario_id: 'scenario-2', last_simulation_id: null, last_inject_id: 'inject-2' }),
+      ], { next: 'a1' }));
+
+      await syncObservationStreams(deps);
+
+      expect(client.searchSimulationInjects).not.toHaveBeenCalled();
+      expect(writtenContracts(svc)).toEqual(['null:null', 'inject-2:null']);
+    });
+
+    it('writes the evidence without a contract when the simulation is gone', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([makeAttack()], { next: 'a1' }));
+      client.searchSimulationInjects.mockRejectedValue(new OpenaevNotFoundError('gone'));
+
+      await syncObservationStreams(deps);
+
+      expect(writtenContracts(svc)).toEqual(['inject-1:null']);
+      expect(cursorsSaved(svc, KEY_ATTACK)).toEqual(['a1']);
+    });
+
+    it('propagates any other failure of the inject search and writes nothing for the page', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([makeAttack()], { next: 'a1' }));
+      client.searchSimulationInjects.mockRejectedValue(new NonRetryableError('boom'));
+
+      await expect(syncObservationStreams(deps)).rejects.toThrow('boom');
+
+      expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
+      expect(cursorsSaved(svc, KEY_ATTACK)).toEqual([]);
+    });
+
+    it('reads no contract for the vulnerability stream', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchVulnerabilityObservations.mockResolvedValueOnce(makePage([makeVulnerability()], { next: 'v1' }));
+
+      await syncObservationStreams(deps);
+
+      expect(client.searchSimulationInjects).not.toHaveBeenCalled();
+      expect(svc.supportingAssets.bulkUpsertEvidence.mock.calls.flatMap(([rows]) => rows).some((row) => 'sourceInjectorContractId' in row)).toBe(false);
     });
   });
 

@@ -272,6 +272,17 @@ describe('buildExpectationEvidenceRows', () => {
     connectorId: 'connector-1',
   };
 
+  it('carries the injector contract of each expectation\'s inject, and none for an inject that names none', () => {
+    const rows = buildExpectationEvidenceRows({
+      ...baseParams,
+      exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']], ['inject-2', ['T1110.001']]]),
+      injectorContractIdMap: new Map([['inject-1', 'contract-a']]),
+      relevant: [expectation(), expectation({ inject_expectation_id: 'exp-2', inject_expectation_inject: 'inject-2' })],
+    });
+
+    expect(rows.map((row) => `${row.sourceInjectId}:${row.sourceInjectorContractId}`)).toEqual(['inject-1:contract-a', 'inject-2:null']);
+  });
+
   it('skips expectations whose asset has no resolved supportingAssetId', () => {
     const rows = buildExpectationEvidenceRows({ ...baseParams, relevant: [expectation({ inject_expectation_asset: 'unknown-asset' })] });
     expect(rows).toHaveLength(0);

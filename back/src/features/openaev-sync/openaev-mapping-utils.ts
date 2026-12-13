@@ -35,6 +35,7 @@ import type {
   VulnerabilityObservation,
   WeaknessEvidenceRow,
 } from './openaev-types';
+import type { OpenaevInjectResult } from './openaev-tls-pqc';
 
 const isAssetCategory = (value: string): value is AssetCategory =>
   (ASSET_CATEGORY_VALUES as ReadonlyArray<string>).includes(value);
@@ -517,6 +518,7 @@ export const buildAttackEvidenceRows = (params: {
         sourceScenarioName: observation.scenario_name,
         sourceSimulationId: observation.last_simulation_id,
         sourceInjectId: observation.last_inject_id,
+        sourceInjectorContractId: null,
         connectorId,
         sourceFindingId: `scenario-${observation.scenario_id}`,
         scope: observation.scenario_id,
@@ -527,6 +529,37 @@ export const buildAttackEvidenceRows = (params: {
 
   return rows;
 };
+
+/** The injector contract of each inject of a simulation inject search, by inject id; an inject naming none is left out. */
+export const injectorContractsOf = (injects: ReadonlyArray<OpenaevInjectResult>): Map<string, string> => {
+  const contracts = new Map<string, string>();
+  for (const inject of injects) {
+    const contractId = inject.inject_injector_contract?.injector_contract_id;
+    if (contractId) {
+      contracts.set(inject.inject_id, contractId);
+    }
+  }
+  return contracts;
+};
+
+/**
+ * The simulations whose inject search would name the contracts of these rows: those of the rows
+ * naming both a simulation and an inject, since OpenAEV prunes either without re-emitting the document.
+ */
+export const simulationsOfInjects = (rows: ReadonlyArray<ExpectationEvidenceRow>): Array<string> => [...new Set(
+  rows.flatMap((row) => (row.sourceSimulationId !== null && row.sourceInjectId !== null ? [row.sourceSimulationId] : [])),
+)];
+
+/** Sets on each row the contract its simulation's injects name for its inject, null when they name none. */
+export const withInjectorContracts = (
+  rows: ReadonlyArray<ExpectationEvidenceRow>,
+  contractsBySimulation: ReadonlyMap<string, ReadonlyMap<string, string>>,
+): Array<ExpectationEvidenceRow> => rows.map((row) => ({
+  ...row,
+  sourceInjectorContractId: row.sourceSimulationId === null || row.sourceInjectId === null
+    ? null
+    : contractsBySimulation.get(row.sourceSimulationId)?.get(row.sourceInjectId) ?? null,
+}));
 
 /**
  * The CVE identifier a vulnerability observation names: `finding_type` equal to `cve` in any case and

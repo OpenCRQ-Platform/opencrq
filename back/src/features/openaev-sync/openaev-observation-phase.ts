@@ -2,11 +2,27 @@ import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps,
 import { isFullWalkDue } from '@app/module';
 import type { createOpenaevClient } from './openaev-api-client';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
+import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { AttackObservation, CveEvidenceRow, ExpectationEvidenceRow, SnapshotPage, VulnerabilityObservation, WeaknessEvidenceRow } from './openaev-types';
+import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
-import { buildAttackEvidenceRows, buildScanMeasurements, buildVulnerabilityEvidenceRows, buildWeaknessEvidenceRows, cveIdentifierOfObservation, weaknessOfObservation } from './openaev-mapping-utils';
+import { OpenaevNotFoundError } from './openaev-api-client';
+import {
+  buildAttackEvidenceRows,
+  buildScanMeasurements,
+  buildVulnerabilityEvidenceRows,
+  buildWeaknessEvidenceRows,
+  cveIdentifierOfObservation,
+  injectorContractsOf,
+  simulationsOfInjects,
+  weaknessOfObservation,
+  withInjectorContracts,
+} from './openaev-mapping-utils';
 
 const { logTrace } = createLogger({ feature: 'openaev-sync' });
+
+const MAX_INJECT_PAGES = 1_000;
+const FETCH_CONCURRENCY = 8;
 
 export type ObservationStreamState = FullWalkTimestamps & {
   openaevTenantId: string,
@@ -55,7 +71,8 @@ export interface ObservationPhaseProgress {
 }
 
 export interface ObservationPhaseDeps {
-  client: Pick<ReturnType<typeof createOpenaevClient>, 'searchAttackObservations' | 'searchVulnerabilityObservations'>,
+  client: Pick<ReturnType<typeof createOpenaevClient>, 'searchAttackObservations' | 'searchVulnerabilityObservations'>
+    & Pick<OpenaevTlsPqcClient, 'searchSimulationInjects'>,
   svc: ObservationPhaseServices,
   inCveFindingsTransaction: CveFindingsTransaction,
   connectorId: string,
@@ -137,6 +154,8 @@ const toMirror = (observation: AttackObservation): AttackObservationMirror => {
  * a superseded document, such as an old one a full walk delivers again, writes nothing —
  * `evidence_written_at` and the platform types of the documents that produced evidence, then the
  * stream cursor. A crash between two of them redelivers the page, which every write tolerates.
+ * Before the evidence is written, the inject search of each simulation it names is read once per
+ * phase, for the injector contract of the inject behind each row.
  * An asset missing from the map triggers `ensureInventory` once per call and the page is resolved
  * again against the map it returns; an asset still missing afterwards is skipped, never holding the
  * cursor back. An abort stops the phase without reporting a walk as completed.
@@ -160,6 +179,34 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       }
     }
     return assets.map;
+  };
+
+  // Kept for the whole phase: a full walk names the same simulations page after page.
+  const contractsBySimulation = new Map<string, ReadonlyMap<string, string>>();
+  const readInjectorContracts = async (simulationIds: ReadonlyArray<string>): Promise<void> => {
+    const unread = simulationIds.filter((simulationId) => !contractsBySimulation.has(simulationId));
+    await mapWithConcurrency(unread, FETCH_CONCURRENCY, async (simulationId) => {
+      const contracts = new Map<string, string>();
+      try {
+        for (let page = 0; page < MAX_INJECT_PAGES && !signal.aborted; page++) {
+          const result = await client.searchSimulationInjects(openaevTenantId, simulationId, page);
+          for (const [injectId, contractId] of injectorContractsOf(result.content)) {
+            contracts.set(injectId, contractId);
+          }
+          if (result.last || result.content.length === 0) {
+            break;
+          }
+        }
+      } catch (err) {
+        // A simulation deleted since the document was written names no contract.
+        if (!(err instanceof OpenaevNotFoundError)) {
+          throw err;
+        }
+      }
+      if (!signal.aborted) {
+        contractsBySimulation.set(simulationId, contracts);
+      }
+    }, signal);
   };
 
   const writeAttackPage = async (observations: Array<AttackObservation>): Promise<boolean> => {
@@ -189,7 +236,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const externalIds = [...new Set(observations.map((observation) => observation.attack_pattern_external_id))];
     const techniqueIdMap = await svc.mitreAttack.getTechniqueIdsByExternalIds(externalIds);
     const skippedTechniques = new Set<string>();
-    const evidenceRows: Array<ExpectationEvidenceRow> = [];
+    const uncontractedRows: Array<ExpectationEvidenceRow> = [];
     const written: Array<EvidenceWrittenEntry> = [];
     // One call per observation, so the observations that yield evidence are known without the
     // rows having to carry their origin.
@@ -205,10 +252,15 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
         onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
       });
       if (rows.length > 0) {
-        evidenceRows.push(...rows);
+        uncontractedRows.push(...rows);
         written.push({ observationId: observation.id, platformTypes: rows.map((row) => row.securityPlatformType) });
       }
     }
+    await readInjectorContracts(simulationsOfInjects(uncontractedRows));
+    if (signal.aborted) {
+      return false;
+    }
+    const evidenceRows = withInjectorContracts(uncontractedRows, contractsBySimulation);
     if (evidenceRows.length > 0) {
       await svc.supportingAssets.bulkUpsertEvidence(evidenceRows);
       await svc.openaevConnector.markEvidenceWritten({ connectorId, entries: written, writtenAt: now() });
