@@ -22,7 +22,6 @@ export interface ConnectorRow {
 const TLS_PQC_NAMESPACE = 'tls-pqc';
 const OPENAEV_NAMESPACE = 'openaev';
 
-/** The code a `tls-pqc` row's definition is filed under: what its check passes on, or the unrecognised line. */
 const tlsPqcCode = (kind: MisconfigurationKind | null | undefined): string | null => {
   if (kind === UNRECOGNISED_LINE_KIND) {
     return UNRECOGNISED_LINE_KIND;
@@ -42,10 +41,9 @@ const subjectOf = (row: ConnectorRow, registration: { source: ObservationSource 
 };
 
 /**
- * The message a connector's row stands for under its registration: a CVE is a vulnerability, `open`
- * or `fixed`; a test, a technique or a `tls-pqc` check, is an `open` expectation answering `pass` or
- * `fail`; anything else, the unrecognised `tls-pqc` line included, is a misconfiguration. `cveCode` is
- * the published id of the row's CVE.
+ * The message a connector's row stands for under its registration. A test (a technique or a `tls-pqc`
+ * check) is always `open` and answers `pass` or `fail`, and the unrecognised `tls-pqc` line stays a
+ * misconfiguration. `cveCode` is the published id of the row's CVE.
  */
 export const connectorRowMessage = (
   row: ConnectorRow,

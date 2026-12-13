@@ -140,7 +140,6 @@ const makeHarness = (
   return { svc, client, ensureInventory, deps };
 };
 
-/** The technique expectations each call of `applyObservations` sent, one array per call that sent any. */
 const expectationWrites = (svc: ReturnType<typeof makeSvc>): Array<Array<ExpectationEvidenceRow>> => svc.supportingAssets.applyObservations.mock.calls
   .map(([, rows]) => rows.filter((row): row is ExpectationEvidenceRow => row.mitreTechniqueId !== null))
   .filter((rows) => rows.length > 0);

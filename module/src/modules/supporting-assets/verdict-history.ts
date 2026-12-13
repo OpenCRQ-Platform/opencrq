@@ -36,8 +36,8 @@ export interface ObservedVerdict {
 
 /**
  * The observations of one source that its verdict log records, against the verdict it holds: its
- * first verdict, each that differs from the one before it, and on a test or a check every later run,
- * which is its occurrence. A replay of the run held, and an observation older than it, record nothing.
+ * first verdict, each that differs from the one before it, and on a test or any finding of a check
+ * every later run, which is its occurrence. A replay of the run held, and an observation older than it, record nothing.
  */
 export const loggedVerdicts = <T extends ObservedVerdict>(rows: ReadonlyArray<T>, held: { isExposed: boolean, evaluatedAt: Date | null } | undefined): Array<T> => {
   const observedAt = (row: T) => row.evaluatedAt.getTime();
