@@ -423,7 +423,7 @@ const upsertEvidenceBatch = async (
     assertValidEvidenceFinding(row);
   }
   await claimFindingLocks(repo);
-  await repo.fileFindingDefinitions(eventOrigin.tenantId, evidences);
+  const definitionIds = await repo.fileFindingDefinitions(eventOrigin.tenantId, evidences);
   // Collapse duplicates targeting the same DB row before the upsert: Postgres rejects a
   // batch INSERT ... ON CONFLICT that targets the same row twice. Keep the most recent
   // evaluatedAt among duplicates. The upsert locks its rows in batch order, so the batch is sorted
@@ -437,6 +437,7 @@ const upsertEvidenceBatch = async (
       ...e,
       tenantId: eventOrigin.tenantId,
       userId: null,
+      definitionId: definitionIds.get(e.id),
     })));
     upsertResults.push(...results);
   }

@@ -2282,6 +2282,7 @@ export const supportingAssetsRepository = defineRepository({
    * trigger filing each finding's definition as its row is written takes them in the batch's order,
    * and two syncs taking the same new definitions in different orders deadlock. Mapped by
    * `finding_definition_of`, as the trigger maps them; the first finding of a definition files it.
+   * Returns each finding's definition, which spares the trigger mapping the row again.
    */
   fileFindingDefinitions: async ({ db, views }, tenantId: string, findings: ReadonlyArray<{
     id: string,
@@ -2292,7 +2293,7 @@ export const supportingAssetsRepository = defineRepository({
     misconfigurationCheck?: MisconfigurationCheck | null,
     misconfigurationKind?: MisconfigurationKind | null,
     misconfigurationDetail?: string | null,
-  }>) => {
+  }>): Promise<Map<string, string>> => {
     const cveIds = [...new Set(findings.flatMap((finding) => (finding.cveId === null ? [] : [finding.cveId])))];
     const techniqueIds = [...new Set(findings.flatMap((finding) => (finding.mitreTechniqueId === null ? [] : [finding.mitreTechniqueId])))];
     const publishedIds = new Map((cveIds.length === 0 ? [] : await db
@@ -2305,6 +2306,9 @@ export const supportingAssetsRepository = defineRepository({
       .where(inUuids(views.mitreTechniques.id, techniqueIds))).map((row) => [row.id, row]));
 
     const filed = new Map<string, typeof findingDefinitions.$inferInsert & { kind: FindingDefinitionKind }>();
+    const keyByFindingId = new Map<string, string>();
+    const definitionKey = (definition: { kind: string, namespace: string, identifier: string }) =>
+      JSON.stringify([definition.kind, definition.namespace, definition.identifier]);
     for (let i = 0; i < findings.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
       const payload = JSON.stringify(findings.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE).map((finding) => {
         const technique = finding.mitreTechniqueId === null ? undefined : techniques.get(finding.mitreTechniqueId);
@@ -2323,6 +2327,7 @@ export const supportingAssetsRepository = defineRepository({
       }));
       const mapped = await db
         .select({
+          findingId: sql<string>`f.finding_id`,
           id: sql<string>`d.id`,
           kind: sql<FindingDefinitionKind>`d.kind`,
           namespace: sql<string>`d.namespace`,
@@ -2340,17 +2345,34 @@ export const supportingAssetsRepository = defineRepository({
           f.finding_id, f.cve_row_id, f.cve_published_id, f.technique_external_id, f.technique_name, f.expectation_type,
           f.security_platform_type, f.misconfiguration_check, f.misconfiguration_kind, f.misconfiguration_detail
         ) as d`);
-      for (const definition of mapped) {
-        const key = JSON.stringify([definition.kind, definition.namespace, definition.identifier]);
+      for (const { findingId, ...definition } of mapped) {
+        const key = definitionKey(definition);
+        keyByFindingId.set(findingId, key);
         if (!filed.has(key)) {
           filed.set(key, { ...definition, tenantId });
         }
       }
     }
     const ordered = [...filed.values()].toSorted(compareFindingDefinitionKeys);
+    const idByKey = new Map<string, string>();
     for (let i = 0; i < ordered.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
-      await db.insert(findingDefinitions).values(ordered.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE)).onConflictDoNothing();
+      const chunk = ordered.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE);
+      await db.insert(findingDefinitions).values(chunk).onConflictDoNothing();
+      const stored = await db
+        .select({ id: views.findingDefinitions.id, kind: views.findingDefinitions.kind, namespace: views.findingDefinitions.namespace, identifier: views.findingDefinitions.identifier })
+        .from(views.findingDefinitions)
+        .where(and(
+          eq(views.findingDefinitions.tenantId, tenantId),
+          inArray(views.findingDefinitions.identifier, [...new Set(chunk.map((definition) => definition.identifier))]),
+        ));
+      for (const definition of stored) {
+        idByKey.set(definitionKey(definition), definition.id);
+      }
     }
+    return new Map([...keyByFindingId].flatMap(([findingId, key]) => {
+      const id = idByKey.get(key);
+      return id === undefined ? [] : [[findingId, id]];
+    }));
   },
   upsertAssetEvidenceBatch: async ({ db }, rows: Array<typeof assetEvidence.$inferInsert>) => {
     if (rows.length === 0) {

@@ -114,6 +114,10 @@ DECLARE
   technique_name text;
   d record;
 BEGIN
+  -- Filed already by the sync batch, which maps its rows with the same function.
+  IF NEW.definition_id IS NOT NULL THEN
+    RETURN NEW;
+  END IF;
   IF NEW.cve_id IS NOT NULL THEN
     SELECT c.cve_id INTO cve_published_id FROM public.cve c WHERE c.id = NEW.cve_id AND c.tenant_id = NEW.tenant_id;
   END IF;

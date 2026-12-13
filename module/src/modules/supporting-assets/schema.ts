@@ -613,7 +613,7 @@ export const assetEvidence = pgTable('asset_evidence', {
    * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
    */
   misconfigurationDetail: text('misconfiguration_detail'),
-  /** Set by the `asset_evidence_file_definition` trigger from the columns above, whatever a writer passes. */
+  /** Filed by the sync batch that writes the finding, else by the `asset_evidence_file_definition` trigger from the columns above. */
   definitionId: uuid('definition_id').notNull().$defaultFn(() => sql`default`),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
