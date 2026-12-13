@@ -22,6 +22,9 @@ publishes it.
 - [**OpenCTI Connector**](opencti-connector.md)  
   Live Stream filter, token access requirements and tenant connection steps for the OpenCTI connector.
 
+- [**Observations endpoint**](observations-endpoint.md)  
+  How an external connector posts observation messages: the message, the answers, the bounds and the token.
+
 - [**OpenAEV Connector**](openaev-connector.md)  
   What the OpenAEV connector syncs, what the OpenAEV side must provide, how often each phase runs and when what it reported goes stale.
 

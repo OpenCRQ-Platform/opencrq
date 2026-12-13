@@ -16,6 +16,7 @@ export const DOMAIN_ORDER: ReadonlyArray<ConnectorDomain> = [
   'simulation',
   'compliance',
   'threat_intelligence',
+  'findings',
 ];
 
 /**
@@ -24,7 +25,9 @@ export const DOMAIN_ORDER: ReadonlyArray<ConnectorDomain> = [
  */
 const STATE_ATTENTION_ORDER: ReadonlyArray<ConnectorState> = [
   'failing',
+  'silent',
   'never_synced',
+  'never_received',
   'syncing',
   'not_configured',
   'healthy',
@@ -63,6 +66,31 @@ export interface ConnectorListEntry extends FacetableConnector {
   lastRun: ConnectorRunRead | null,
   schedule: { cadence: ScheduleCadence, nextRunAt: string | null } | null,
 }
+
+/** A source that posts to OpenCRQ: XTM One, or an external connector a person added. */
+export interface PushedSourceListEntry extends FacetableConnector {
+  kind: 'pushed',
+  sourceType: string,
+  isXtmOne: boolean,
+  objects: number,
+  lastMessageAt: string | null,
+  refusedInRetention: number,
+}
+
+/** The catalogue's card that adds an external connector, which stays however many are added. */
+export interface PushCatalogueListEntry extends FacetableConnector {
+  kind: 'push_catalogue',
+}
+
+export type IntegrationListEntry = (ConnectorListEntry & { kind: 'connector' }) | PushedSourceListEntry | PushCatalogueListEntry;
+
+export const integrationEntryKey = (entry: IntegrationListEntry): string => {
+  switch (entry.kind) {
+    case 'connector': return entry.source;
+    case 'pushed': return `pushed:${entry.sourceType}`;
+    case 'push_catalogue': return 'push_catalogue';
+  }
+};
 
 export interface ConnectorFilters {
   search: string,

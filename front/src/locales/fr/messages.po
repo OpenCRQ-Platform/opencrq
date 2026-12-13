@@ -2045,6 +2045,12 @@ msgstr "D"
 msgid "A · Revenue and margin"
 msgstr "A · Chiffre d'affaires et marge"
 
+msgid "A body over 1 MiB"
+msgstr "Un corps de plus de 1 Mio"
+
+msgid "A body that is not JSON"
+msgstr "Un corps qui n'est pas du JSON"
+
 msgid "A budget review sets a fiscal year's security spend against the annual loss it avoided, line by line: build lines for the posture changes it paid for, run lines for the controls it kept running."
 msgstr "Un bilan budgétaire met en regard la dépense de sécurité d'un exercice et la perte annuelle qu'elle a évitée, ligne par ligne : des lignes de travaux pour les progrès de posture qu'il a financés, des lignes de fonctionnement pour les contrôles qu'il a maintenus."
 
@@ -2062,6 +2068,12 @@ msgstr "Un accès initial choisi"
 
 msgid "A claim from a producer is read only when the source confidence it carries reaches this level. Claims below it are stored, not read: nothing is discarded, and lowering the gate brings them back without re-importing anything. The attack outcome probabilities OpenCRQ's internal model gives each threat do not depend on this gate. A new level applies the next time a list is read."
 msgstr "Une allégation d'un producteur n'est lue que lorsque la confiance de la source qu'elle porte atteint ce niveau. Les allégations en dessous sont stockées, non lues : rien n'est perdu, et abaisser le seuil les fait réapparaître sans avoir à tout réimporter. Les probabilités d'issue d'attaque que le modèle interne d'OpenCRQ attribue à chaque menace ne dépendent pas de ce seuil. Un nouveau niveau s'applique à la prochaine lecture d'une liste."
+
+msgid "A closing statement closes what a scope no longer holds."
+msgstr "Une déclaration de clôture ferme ce qu'un périmètre ne contient plus."
+
+msgid "A closing statement from a source that sends its own closings"
+msgstr "Une déclaration de clôture venant d'une source qui envoie ses propres clôtures"
 
 msgid "A control that detects a technique takes up to a quarter off what that technique lets through: seeing an attack does not stop it from landing, it lowers what the landing costs."
 msgstr "Un contrôle qui détecte une technique retire jusqu'à un quart de ce que cette technique laisse passer : voir une attaque ne l'empêche pas d'aboutir, cela réduit ce qu'elle coûte."
@@ -2126,6 +2138,9 @@ msgstr "Une capture réussie n'est jamais détectée : aucun taux de base d'inci
 msgid "A high worst finding, or a breadth lifting a medium one into this band."
 msgstr "Un pire finding élevé, ou une largeur qui y porte un pire finding moyen."
 
+msgid "A kind of finding this source cannot send"
+msgstr "Un type de finding que cette source ne peut pas envoyer"
+
 msgid "A line takes every function its controls map to in the CSF 2.0 crosswalk, and counts its whole spend in each."
 msgstr "Une ligne prend toutes les fonctions auxquelles ses contrôles correspondent dans la table de correspondance CSF 2.0, et compte toute sa dépense dans chacune."
 
@@ -2134,6 +2149,9 @@ msgstr "Une ligne qui touche plusieurs fonctions compte dans chacune : les monta
 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "Un lien entre deux actifs supports ne porte pas de rôle : {assetName} reprend tout ce qu'hérite {dependent}."
+
+msgid "A location that is not valid"
+msgstr "Un emplacement qui n'est pas valide"
 
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "Une borne basse, en connaissance de cause : le taux de découverte est ajusté sur des brèches finalement découvertes, et les brèches jamais découvertes sont absentes de ces données par construction. La vraie part inaperçue est au moins ce chiffre."
@@ -2195,6 +2213,9 @@ msgstr "Fournisseur couvre aussi bien les fournisseurs de biens que les prestata
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "Un délai de restauration jamais testé n'est pas une preuve. Une réponse vierge est traitée comme testée."
 
+msgid "A result on a kind that takes none"
+msgstr "Un résultat sur un type qui n'en prend pas"
+
 msgid "A risk scope is the perimeter a risk is measured against: its sector, its country, its size and its primary assets are what turn a scenario into a number. Create one and the risk surfaces open up."
 msgstr "Un périmètre de risque est l'unité sur laquelle un risque est mesuré : son secteur, son pays, sa taille et ses actifs principaux sont ce qui transforme un scénario en chiffre. Créez-en un et les surfaces de risque s'ouvrent."
 
@@ -2249,6 +2270,9 @@ msgstr "Un seul actif la porte, le score est donc celui de son finding."
 msgid "A single control is declared at {ceiling} at most: strength {topStrength} ({topStrengthShare}) on {fullCoverage} coverage ({fullCoverageShare}). It cannot be declared at {whole}."
 msgstr "Un contrôle seul est déclaré à {ceiling} au plus : robustesse {topStrength} ({topStrengthShare}) sur une couverture {fullCoverage} ({fullCoverageShare}). Il ne peut pas être déclaré à {whole}."
 
+msgid "A status its kind does not take"
+msgstr "Un statut que son type ne prend pas"
+
 msgid "A supporting asset is what a scenario is measured over: its exposure and its criticality are what turn an attack into an amount. Add one by hand, or connect an integration and let it bring the estate in."
 msgstr "Un actif support est ce sur quoi un scénario est mesuré : son exposition et sa criticité sont ce qui transforme une attaque en montant. Ajoutez-en un à la main, ou connectez une intégration qui remontera votre parc."
 
@@ -2294,11 +2318,20 @@ msgstr "Une menace sans activité datée pèse dans son score comme si elle avai
 msgid "A tolerance applies to each scenario on its own, never to the sum of the scope's scenarios."
 msgstr "Une tolérance s'applique à chaque scénario pris isolément, jamais à la somme des scénarios du périmètre."
 
+msgid "A tool of your own posts its findings to OpenCRQ as observation messages, with a token that can do nothing else."
+msgstr "Un outil à vous envoie ses findings à OpenCRQ sous forme de messages d'observation, avec un jeton qui ne peut rien faire d'autre."
+
 msgid "A treatment plan is the set of controls you would fund, each aimed at a posture. The simulation re-prices the scope's scenarios against that posture, so the loss it removes is read against what the plan costs."
 msgstr "Un plan de traitement est l'ensemble des contrôles que vous envisagez de financer, chacun visé à une posture. La simulation rejoue les scénarios du périmètre contre cette posture : la perte évitée se lit alors en face de ce que le plan coûte."
 
 msgid "A value outside the built-in STIX vocabulary. It is carried and shown exactly as the producer stated it."
 msgstr "Une valeur en dehors du vocabulaire STIX intégré. Elle est conservée et affichée exactement telle que déclarée par le producteur."
+
+msgid "A version of the message OpenCRQ does not read"
+msgstr "Une version du message que OpenCRQ ne lit pas"
+
+msgid "A vulnerability whose code is not a CVE id"
+msgstr "Une vulnérabilité dont le code n'est pas un identifiant CVE"
 
 msgid "A what-if only: the lifetime of the primary assets does not change."
 msgstr "Une simulation seulement : la durée de vie des actifs primaires ne change pas."
@@ -2350,6 +2383,9 @@ msgstr "À propos des résultats OpenAEV"
 msgid "About the score"
 msgstr "À propos du score"
 
+msgid "About the source type"
+msgstr "À propos du type de source"
+
 msgid "About this connector"
 msgstr "À propos de ce connecteur"
 
@@ -2364,6 +2400,9 @@ msgstr "A absorbé une demande"
 
 msgid "Absorbed ask"
 msgstr "Demande absorbée"
+
+msgid "Accepted (7 days)"
+msgstr "Acceptés (7 jours)"
 
 msgid "access assumed"
 msgstr "accès supposé"
@@ -2519,17 +2558,26 @@ msgstr "Ajouter un tag…"
 msgid "Add a technique"
 msgstr "Ajouter une technique"
 
+msgid "Add an external connector"
+msgstr "Ajouter un connecteur externe"
+
 msgid "Add at least one budget line before closing."
 msgstr "Ajoutez au moins une ligne budgétaire avant de clôturer."
 
 msgid "Add at least one condition: a rule without one would link every supporting asset."
 msgstr "Ajoutez au moins une condition : une règle sans condition lierait tous les actifs supports."
 
+msgid "Add connector"
+msgstr "Ajouter le connecteur"
+
 msgid "Add members"
 msgstr "Ajouter des membres"
 
 msgid "Add more members"
 msgstr "Ajouter d'autres membres"
+
+msgid "Add one for each tool that posts its findings."
+msgstr "Ajoutez-en un par outil qui envoie ses findings."
 
 msgid "Add technique"
 msgstr "Ajouter une technique"
@@ -2684,6 +2732,9 @@ msgstr "Tous"
 msgctxt "observation filter"
 msgid "All"
 msgstr "Toutes"
+
+msgid "All {all}"
+msgstr "Tous {all}"
 
 msgid "All assessment statuses"
 msgstr "Tous les statuts d'évaluation"
@@ -2855,6 +2906,9 @@ msgstr "Une erreur est survenue lors de la lecture des relations d'accès. Veuil
 
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
+
+msgid "An expectation without its result"
+msgstr "Une attente sans son résultat"
 
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire, qui a donné {band}"
@@ -3265,6 +3319,15 @@ msgstr "Type d'actif"
 
 msgid "Asset unavailable"
 msgstr "Actif indisponible"
+
+msgid "Asset unknown"
+msgstr "Actif inconnu"
+
+msgid "Asset unknown (7 days)"
+msgstr "Actif inconnu (7 jours)"
+
+msgid "Asset unknown {assetUnknown}"
+msgstr "Actif inconnu {assetUnknown}"
 
 msgid "Assets"
 msgstr "Actifs"
@@ -3884,6 +3947,9 @@ msgstr "Calcul en cours…"
 msgid "Calibration"
 msgstr "Calibration"
 
+msgid "Call refused"
+msgstr "Appel refusé"
+
 msgid "Campaign"
 msgstr "Campagne"
 
@@ -4219,6 +4285,9 @@ msgstr "Fermé signifie ignoré, pas corrigé : un finding qu'un connecteur ne r
 msgid "Closed on"
 msgstr "Clôturé le"
 
+msgid "Closings"
+msgstr "Clôtures"
+
 msgid "Cloud"
 msgstr "Cloud"
 
@@ -4451,6 +4520,12 @@ msgstr "État confirmé par le connecteur (plus signalé)."
 msgid "Connector confirmed the state (not exposed)."
 msgstr "État confirmé par le connecteur (non exposé)."
 
+msgid "Connector deleted."
+msgstr "Connecteur supprimé."
+
+msgid "Connector saved."
+msgstr "Connecteur enregistré."
+
 msgid "Connector state reset."
 msgstr "État du connecteur réinitialisé."
 
@@ -4586,6 +4661,12 @@ msgstr "Copier"
 msgid "Copy & close"
 msgstr "Copier et fermer"
 
+msgid "Copy it now: it will not be shown again. It can only post observations to OpenCRQ."
+msgstr "Copiez-le maintenant : il ne sera plus affiché. Il ne peut qu'envoyer des observations à OpenCRQ."
+
+msgid "Copy it now: it will not be shown again. Store it securely."
+msgstr "Copiez-le maintenant : il ne sera plus affiché. Conservez-le en lieu sûr."
+
 msgid "Copy MCP endpoint URL"
 msgstr "Copier l'URL du point d'accès MCP"
 
@@ -4594,6 +4675,12 @@ msgstr "Copier l'état"
 
 msgid "Copy the access link"
 msgstr "Copier le lien d'accès"
+
+msgid "Copy the endpoint"
+msgstr "Copier l'adresse"
+
+msgid "Copy the example"
+msgstr "Copier l'exemple"
 
 msgid "Copy the instance identifier"
 msgstr "Copier l'identifiant d'instance"
@@ -4618,9 +4705,6 @@ msgstr "Copier cette erreur"
 
 msgid "Copy this run"
 msgstr "Copier cette exécution"
-
-msgid "Copy this token now — it will not be shown again. Store it securely."
-msgstr "Copiez ce jeton maintenant — il ne sera plus affiché. Conservez-le en lieu sûr."
 
 msgid "Copy token"
 msgstr "Copier le jeton"
@@ -4853,6 +4937,12 @@ msgstr "Créer des tenants"
 
 msgid "Created"
 msgstr "Créé"
+
+msgid "Created {created}, last used {lastUsed}"
+msgstr "Créé le {created}, dernière utilisation {lastUsed}"
+
+msgid "Created {created}, never used"
+msgstr "Créé le {created}, jamais utilisé"
 
 msgid "Created with the integration, in the Connectors group."
 msgstr "Créé avec l'intégration, dans le groupe Connecteurs."
@@ -5260,6 +5350,9 @@ msgstr "Définition"
 msgid "Delete"
 msgstr "Supprimer"
 
+msgid "Delete {name}?"
+msgstr "Supprimer {name} ?"
+
 msgid "Delete budget line"
 msgstr "Supprimer la ligne budgétaire"
 
@@ -5652,6 +5745,9 @@ msgstr "Chaque contrôle vaut une efficacité : une base de catalogue, multipli�
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Chaque jour d'activité compte {baseWeight}, divisé par deux tous les {halfLife} jours d'ancienneté. Les jours se combinent de sorte que le total tende vers 1 sans jamais l'atteindre."
 
+msgid "Each fixed or withdrawn observation is sent as such."
+msgstr "Chaque observation corrigée ou retirée est envoyée comme telle."
+
 msgid "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 msgstr "Chaque gain est la perte annuelle moyenne que corriger la CVE sur tous les actifs qui la portent supprime, évaluée exactement sur les mondes de la simulation, avec sa dispersion en dessous. Il compte l'accès initial et les étapes suivantes où un acteur qui cite la CVE l'exploite."
 
@@ -5726,6 +5822,9 @@ msgstr "Modifier {reviewName}"
 
 msgid "Edit {scopeName}"
 msgstr "Modifier {scopeName}"
+
+msgid "Edit {sourceType}"
+msgstr "Modifier {sourceType}"
 
 msgid "Edit {supportingAssetName}"
 msgstr "Modifier {supportingAssetName}"
@@ -6067,6 +6166,9 @@ msgstr "Toutes les 6 heures"
 msgid "Every asset sits at the worst level and counts for about one."
 msgstr "Tous les actifs sont au niveau du pire et comptent chacun pour environ un."
 
+msgid "Every call is refused until you rotate a new token. The connector and its observations stay."
+msgstr "Chaque appel est refusé jusqu'à ce que vous renouveliez le jeton. Le connecteur et ses observations restent."
+
 msgid "Every column splits the same total, the mean annual loss exposure of each scenario's latest simulation. The six largest primary assets and scenarios are shown, the rest folded into one node."
 msgstr "Chaque colonne répartit le même total, la perte annuelle attendue moyenne de la dernière simulation de chaque scénario. Les six actifs primaires et les six scénarios les plus lourds sont affichés, les autres regroupés en un seul nœud."
 
@@ -6324,6 +6426,9 @@ msgstr "Détection et réponse étendues sur plusieurs sources"
 
 msgid "External connector"
 msgstr "Connecteur externe"
+
+msgid "External connector (push)"
+msgstr "Connecteur externe (push)"
 
 msgid "External ID"
 msgstr "ID externe"
@@ -6640,6 +6745,9 @@ msgstr "Findings retirés"
 
 msgid "Findings skipped"
 msgstr "Findings ignorés"
+
+msgid "Findings the scanners connected to XTM One push to OpenCRQ."
+msgstr "Les findings que les scanners connectés à XTM One envoient à OpenCRQ."
 
 msgid "Findings written"
 msgstr "Findings écrits"
@@ -7666,6 +7774,12 @@ msgstr "Ses findings ne sont pas encore scorés. Le score apparaît après le pr
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Ses findings ont été vus pour la dernière fois avant la validité de {validityDays} jours d'un résultat de test fixée dans les paramètres."
 
+msgid "Its id was first sent for another finding"
+msgstr "Son identifiant a d'abord été envoyé pour un autre finding"
+
+msgid "Its id was first sent on another asset"
+msgstr "Son identifiant a d'abord été envoyé sur un autre actif"
+
 msgid "Its latest test has expired"
 msgstr "Son dernier test a expiré"
 
@@ -7674,6 +7788,9 @@ msgstr "Ses scénarios seront recalculés."
 
 msgid "Its strength target, {strength}, is kept."
 msgstr "Sa cible de robustesse, {strength}, est conservée."
+
+msgid "Its token stops working at once. The {observations} observations it sent stay on their findings, still shown as {name}."
+msgstr "Son jeton cesse de fonctionner aussitôt. Les {observations} observations qu'il a envoyées restent sur leurs findings, toujours affichées comme {name}."
 
 msgid "Job kind"
 msgstr "Type de tâche"
@@ -7815,6 +7932,9 @@ msgstr "Dernière ingestion"
 
 msgid "Last inventory"
 msgstr "Dernier inventaire"
+
+msgid "Last message"
+msgstr "Dernier message"
 
 msgid "Last named"
 msgstr "Dernière mention"
@@ -8596,6 +8716,9 @@ msgstr "Tags fusionnés"
 msgid "Message"
 msgstr "Message"
 
+msgid "Message ID"
+msgstr "ID du message"
+
 msgid "Messaging queue"
 msgstr "File de messagerie"
 
@@ -8723,6 +8846,9 @@ msgstr "Plus d'actions"
 #. js-lingui-explicit-id
 msgid "More than {low}"
 msgstr "Plus de {low}"
+
+msgid "More than 200 messages"
+msgstr "Plus de 200 messages"
 
 msgid "Most a detection takes off"
 msgstr "Part maximale retirée par une détection"
@@ -8855,6 +8981,9 @@ msgstr "Retour négatif"
 msgid "negligible"
 msgstr "négligeable"
 
+msgid "Neither a code nor a name"
+msgstr "Ni code ni nom"
+
 msgid "Neither part is low. The weaker one says what keeps the score from critical."
 msgstr "Aucune des deux parties n'est basse. La plus faible dit ce qui retient le score sous critique."
 
@@ -8885,8 +9014,14 @@ msgstr "Mise en réseau"
 msgid "Never"
 msgstr "Jamais"
 
+msgid "Never expires"
+msgstr "N'expire jamais"
+
 msgid "Never ran"
 msgstr "N'a jamais tourné"
+
+msgid "Never received"
+msgstr "Jamais reçu"
 
 msgid "Never reflected by a simulation. Run one to price this scenario."
 msgstr "Jamais pris en compte par une simulation. Lancez-en une pour chiffrer ce scénario."
@@ -9034,6 +9169,9 @@ msgstr "Aucun actif dans ce périmètre."
 
 msgid "No asset is mapped yet."
 msgstr "Aucun actif n'est encore mappé."
+
+msgid "No asset matches it"
+msgstr "Aucun actif ne lui correspond"
 
 msgid "No asset matches."
 msgstr "Aucun actif ne correspond."
@@ -9433,6 +9571,12 @@ msgstr "Aucune fonction métier correspondante"
 
 msgid "No measurement rule names a technique this misconfiguration opens."
 msgstr "Aucune règle de mesure ne nomme de technique que cette mauvaise configuration ouvre."
+
+msgid "No message for 7 days. Check that the source still posts."
+msgstr "Aucun message depuis 7 jours. Vérifiez que la source envoie toujours."
+
+msgid "No message has arrived yet. Post one with the token."
+msgstr "Aucun message n'est encore arrivé. Envoyez-en un avec le jeton."
 
 msgid "No misconfiguration"
 msgstr "Aucune mauvaise configuration"
@@ -9843,11 +9987,17 @@ msgstr "Aucune."
 msgid "Nonexistent"
 msgstr "Inexistant"
 
+msgid "Not a batch of messages"
+msgstr "Pas un lot de messages"
+
 msgid "Not a domain name: {names}"
 msgstr "Nom de domaine invalide : {names}"
 
 msgid "Not a typed figure: computed from the declared controls. Derived below."
 msgstr "Pas un chiffre saisi : calculé à partir des contrôles déclarés. Détaillé ci-dessous."
+
+msgid "Not a valid observation message"
+msgstr "Pas un message d'observation valide"
 
 msgid "Not a vector here"
 msgstr "Pas un vecteur ici"
@@ -9857,6 +10007,9 @@ msgstr "Non renseignés"
 
 msgid "Not applicable"
 msgstr "Non applicable"
+
+msgid "Not applied"
+msgstr "Non appliqués"
 
 msgid "Not assessed"
 msgstr "Non évalué"
@@ -10127,6 +10280,9 @@ msgstr "Aucun résultat pour cette recherche"
 msgid "Nothing read yet"
 msgstr "Rien lu pour l'instant"
 
+msgid "Nothing refused yet."
+msgstr "Rien de refusé pour l'instant."
+
 msgid "Nothing stands on these"
 msgstr "Rien ne se dresse contre celles-ci"
 
@@ -10165,6 +10321,9 @@ msgstr "Objectif"
 
 msgid "Objects"
 msgstr "Objets"
+
+msgid "Observation message reference"
+msgstr "Référence du message d'observation"
 
 msgid "Observations"
 msgstr "Observations"
@@ -10762,6 +10921,9 @@ msgstr "Hors tolérance aujourd'hui"
 
 msgid "Outside tolerance without the period's build work"
 msgstr "Hors tolérance sans les travaux de l'exercice"
+
+msgid "Over 60 calls a minute"
+msgstr "Plus de 60 appels par minute"
 
 msgid "Overall"
 msgstr "Ensemble"
@@ -11470,6 +11632,9 @@ msgstr "publiée le {publishedOn}"
 msgid "published on {publishedOn} by {publishedBy}"
 msgstr "publiée le {publishedOn} par {publishedBy}"
 
+msgid "Push"
+msgstr "Push"
+
 msgid "Quantify risk"
 msgstr "Quantifier le risque"
 
@@ -11702,11 +11867,17 @@ msgstr "Réapparitions"
 msgid "Reason"
 msgstr "Raison"
 
+msgid "Received"
+msgstr "Reçu"
+
 msgid "Received as"
 msgstr "Reçues pour"
 
 msgid "Received data"
 msgstr "Données reçues"
+
+msgid "Receiving"
+msgstr "Réception"
 
 msgid "Recentre the graph"
 msgstr "Recentrer le graphe"
@@ -11786,6 +11957,15 @@ msgstr "Temps de présence de référence"
 
 msgid "References"
 msgstr "Références"
+
+msgid "Refused"
+msgstr "Refusé"
+
+msgid "Refused (7 days)"
+msgstr "Refusés (7 jours)"
+
+msgid "Refused {refused}"
+msgstr "Refusés {refused}"
 
 msgid "Region"
 msgstr "Région"
@@ -11997,6 +12177,9 @@ msgstr "Exigences"
 msgid "Rerun in OpenAEV"
 msgstr "Relancer dans OpenAEV"
 
+msgid "Reserved: OpenCRQ ships a connector by this name."
+msgstr "Réservé : OpenCRQ fournit un connecteur de ce nom."
+
 msgid "Reset"
 msgstr "Réinitialiser"
 
@@ -12178,11 +12361,17 @@ msgstr "Vérifiez vos sélections, ajustez le nom si nécessaire et créez le sc
 msgid "Revoke"
 msgstr "Révoquer"
 
+msgid "Revoke the token of {name}?"
+msgstr "Révoquer le jeton de {name} ?"
+
 msgid "Revoke token"
 msgstr "Révoquer le jeton"
 
 msgid "Revoked"
 msgstr "Révoqué"
+
+msgid "Revoked: every call is refused until a token is rotated."
+msgstr "Révoqué : chaque appel est refusé jusqu'au renouvellement d'un jeton."
 
 msgid "Risk (Sankey)"
 msgstr "Risque (Sankey)"
@@ -12315,6 +12504,12 @@ msgstr "racine"
 
 msgid "Rotate"
 msgstr "Renouveler"
+
+msgid "Rotate the token of {name}?"
+msgstr "Renouveler le jeton de {name} ?"
+
+msgid "Rotate token"
+msgstr "Renouveler le jeton"
 
 msgid "rounded"
 msgstr "arrondi"
@@ -13091,6 +13286,12 @@ msgstr "Sélectionne par {keys}, et ne nomme aucun type."
 msgid "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 msgstr "Envoyez-lui plutôt ce lien d'invitation : il lui permet de créer son compte XTM One, puis ouvre OpenCRQ."
 
+msgid "Sends its own closings"
+msgstr "Envoie ses propres clôtures"
+
+msgid "Sends what it sees in a scope"
+msgstr "Envoie ce qu'il voit dans un périmètre"
+
 msgid "Sensitive forever"
 msgstr "Sensible pour toujours"
 
@@ -13369,6 +13570,9 @@ msgstr "Signature"
 msgid "Signed in as {shownName}"
 msgstr "Connecté en tant que {shownName}"
 
+msgid "Silent"
+msgstr "Silencieux"
+
 msgid "Simulate"
 msgstr "Simuler"
 
@@ -13520,6 +13724,9 @@ msgstr "Code source"
 
 msgid "Source finding"
 msgstr "Finding source"
+
+msgid "Source type"
+msgstr "Type de source"
 
 msgid "Source: {sourceLabel}, {respondents} experts surveyed, published in {publishedOn}."
 msgstr "Source : {sourceLabel}, {respondents} experts interrogés, publié en {publishedOn}."
@@ -13975,6 +14182,9 @@ msgstr "Tags fusionnés avec succès."
 msgid "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
 msgstr "Les tags rapportés par un connecteur n'apparaissent pas ici — ils suivent leur propre synchronisation et ne sont pas modifiables à la main."
 
+msgid "Taken: another connector of this tenant already uses it."
+msgstr "Déjà pris : un autre connecteur de ce tenant l'utilise."
+
 msgid "Target"
 msgstr "Cible"
 
@@ -14384,6 +14594,9 @@ msgstr "Les allégations derrière la pertinence de cette menace n'ont pas pu ê
 msgid "The configuration turns the usage telemetry off: nothing is counted or sent."
 msgstr "La configuration désactive la télémétrie d'usage : rien n'est compté ni envoyé."
 
+msgid "The connector could not be added. Try again."
+msgstr "Le connecteur n'a pas pu être ajouté. Réessayez."
+
 msgid "The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there."
 msgstr "La constante enregistrée par le calcul. Ce qu'elle vaut sur un tirage donné dépend du mélange d'actifs sur lesquels l'obstacle peut être atteint, puisque le poids y est normalisé."
 
@@ -14425,6 +14638,9 @@ msgstr "La couverture compte un actif réussi aux {reach} % que son test atteint
 
 msgid "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 msgstr "Criticité à laquelle équivaut un actif qui n'en déclare aucune : dans le score du finding, et dans la simulation, pour pondérer les actifs que l'attaquant traverse."
+
+msgid "The current token stops working now. The connector is refused until it uses the new one, shown once."
+msgstr "Le jeton actuel cesse de fonctionner maintenant. Le connecteur est refusé jusqu'à ce qu'il utilise le nouveau, affiché une seule fois."
 
 msgid "The CVE values were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "La valeur des CVE a été calculée alors que ce scénario n'avait pas de perte annuelle attendue : aucune correction n'a pu être chiffrée. Renseignez la fréquence des événements de menace (TEF) et la magnitude de la perte (LM) du scénario, puis recalculez-la."
@@ -14597,6 +14813,9 @@ msgstr "L'intégration s'exécute avec un compte que le tenant possède déjà."
 msgid "The kind of asset this is."
 msgstr "Le type de cet actif."
 
+msgid "The last 7 days, newest first."
+msgstr "Les 7 derniers jours, les plus récents en premier."
+
 msgid "The last export attempt could not reach the collector. The next one is made an export interval later."
 msgstr "La dernière tentative d'export n'a pas joint le collecteur. La suivante a lieu un intervalle d'export plus tard."
 
@@ -14707,6 +14926,9 @@ msgstr "L'exposition la plus sévère rapportée : Exposé à Internet > Interne
 
 msgid "The name reported by the source most recently seen. Reported — {reported}"
 msgstr "Le nom rapporté par la source vue le plus récemment. Rapporté — {reported}"
+
+msgid "The name this source has on findings, rules and filters. 2 to 32 lower case letters, digits, dashes or underscores, starting with a letter. It cannot be changed once added."
+msgstr "Le nom de cette source sur les findings, les règles et les filtres. De 2 à 32 lettres minuscules, chiffres, tirets ou tirets bas, commençant par une lettre. Il ne peut plus être modifié une fois ajouté."
 
 msgid "The next connector sync will be free to update this finding's state again."
 msgstr "La prochaine synchronisation du connecteur sera libre de mettre de nouveau à jour l'état de ce finding."
@@ -15832,11 +16054,23 @@ msgstr "Le modèle d'aujourd'hui est chiffré sans les contrôles des lignes de 
 msgid "Toggle the options"
 msgstr "Afficher ou masquer les options"
 
+msgid "Token"
+msgstr "Jeton"
+
 msgid "Token name"
 msgstr "Nom du jeton"
 
+msgid "Token of {name}"
+msgstr "Jeton de {name}"
+
+msgid "Token of {sourceType}"
+msgstr "Jeton de {sourceType}"
+
 msgid "Token revoked successfully."
 msgstr "Jeton révoqué avec succès."
+
+msgid "Token revoked."
+msgstr "Jeton révoqué."
 
 msgid "Token, key or workload identity used by software"
 msgstr "Jeton, clé ou identité de charge de travail utilisés par un logiciel"
@@ -16192,6 +16426,9 @@ msgstr "USD / jour"
 
 msgid "Use “{input}”"
 msgstr "Utiliser « {input} »"
+
+msgid "Use 2 to 32 lower case letters, digits, dashes or underscores, starting with a letter."
+msgstr "Utilisez de 2 à 32 lettres minuscules, chiffres, tirets ou tirets bas, en commençant par une lettre."
 
 msgid "Use an existing service account"
 msgstr "Utiliser un compte de service existant"
@@ -16756,6 +16993,12 @@ msgstr "Qui corrige"
 msgid "Who leaves after an incident, and what your contracts oblige you to pay."
 msgstr "Qui part après un incident, et ce que vos contrats vous obligent à payer."
 
+msgid "Who runs it and what it scans"
+msgstr "Qui l'exploite et ce qu'il analyse"
+
+msgid "Whole call"
+msgstr "Appel entier"
+
 msgid "Whole estate"
 msgstr "Tout le parc"
 
@@ -16956,6 +17199,9 @@ msgstr "XTM One annonce l'Enterprise Edition sans transmettre la licence Filigra
 
 msgid "XTM One shows you no CTEM case on this third party's endpoints."
 msgstr "XTM One ne vous montre aucun cas CTEM sur les endpoints de ce tiers."
+
+msgid "XTM One, with its own endpoint, payload and token"
+msgstr "XTM One, avec sa propre adresse, son propre format et son propre jeton"
 
 msgid "Year"
 msgstr "Année"

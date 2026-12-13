@@ -3,7 +3,7 @@ import { SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils/service-account-token';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -18,11 +18,14 @@ import { useTRPC } from '../../../lib';
 import { arrayOfAll, formatDate } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 
-const TokenRevealDialog: FunctionComponent<{
+/** Shows a token once. `title` and `description` replace the service accounts page's own copy. */
+export const TokenRevealDialog: FunctionComponent<{
   open: boolean,
   token: string,
   onClose: () => void,
-}> = ({ open, token, onClose }) => {
+  title?: ReactNode,
+  description?: ReactNode,
+}> = ({ open, token, onClose, title, description }) => {
   const { copied, copy } = useCopyToClipboard();
 
   return (
@@ -36,11 +39,9 @@ const TokenRevealDialog: FunctionComponent<{
     >
       {/* The token is shown once, so a stray click outside must not be what dismisses it. */}
       <DialogContent onPointerDownOutside={(event) => event.preventDefault()}>
-        <DialogTitle><Trans>Your new API token</Trans></DialogTitle>
+        <DialogTitle>{title ?? <Trans>Your new API token</Trans>}</DialogTitle>
         <DialogDescription>
-          <Trans>
-            Copy this token now — it will not be shown again. Store it securely.
-          </Trans>
+          {description ?? <Trans>Copy it now: it will not be shown again. Store it securely.</Trans>}
         </DialogDescription>
 
         <div className="flex items-center gap-2 rounded-md border border-elevation-subtle bg-elevation-highlight px-3 py-2">

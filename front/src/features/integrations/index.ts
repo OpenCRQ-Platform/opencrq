@@ -16,3 +16,5 @@ export { OpenctiBackfillIndicator } from './components/opencti-backfill-indicato
 export { connectorSourceFromSlug } from './connector-route-utils';
 export { ConfigureIntegrationFields, useConfigureIntegration } from './components/configure-integration-form';
 export { OpenctiConfigureFields, OpenctiEnabledSwitch, useOpenctiConfigure } from './components/opencti-configure-form';
+export { PushedSourcePage } from './components/pushed-source-page';
+export { pushedSourceName } from './components/pushed-source-identity';
