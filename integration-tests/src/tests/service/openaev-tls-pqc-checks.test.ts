@@ -1,5 +1,5 @@
 import type { EventOrigin, MisconfigurationKind } from '@app/module';
-import { assetEvidence, assetEvidenceVerdicts, supportingAssetSources } from '@app/module';
+import { assetEvidence, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectStatus } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
@@ -189,6 +189,12 @@ describe('OpenAEV tls-pqc checks', () => {
 
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange:8443 applicable']);
     expect(await layerVerdict(portalId)).toBe('failed');
+    const locations = await db.selectDistinct({ port: assetEvidence.misconfigurationPort, location: assetEvidenceSources.locationPort })
+      .from(assetEvidenceSources)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+      .where(eq(assetEvidence.supportingAssetId, portalId))
+      .orderBy(asc(assetEvidence.misconfigurationPort));
+    expect(locations).toEqual([{ port: 443, location: 443 }, { port: 8443, location: 8443 }]);
   });
 
   it('fails the layer on an asset without TLS 1.3 as on one without the hybrid key exchange, and passes it on one with both', async () => {

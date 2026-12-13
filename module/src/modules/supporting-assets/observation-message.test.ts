@@ -67,7 +67,7 @@ describe('validateObservationMessage', () => {
 describe('isClosingStatus', () => {
   it('reads every status but open as a closing', () => {
     expect(isClosingStatus('open')).toBe(false);
-    expect(['fixed', 'withdrawn', 'not_reported', 'retired'].every((status) => isClosingStatus(status as 'fixed'))).toBe(true);
+    expect((['fixed', 'withdrawn', 'not_reported', 'retired'] as const).every((status) => isClosingStatus(status))).toBe(true);
   });
 });
 

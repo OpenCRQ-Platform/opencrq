@@ -1435,7 +1435,7 @@ const applyObservationBatch = async (
   if (closings.length > 0) {
     await claimFindingLocks(repo);
     for (const group of Map.groupBy(closings, ({ entry }) => `${entry.status}\u0000${entry.observedAt.toISOString()}`).values()) {
-      const [{ entry }] = group as [(typeof group)[number]];
+      const { entry } = group[0]!;
       for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt)) {
         closedIds.add(id);
       }
@@ -2753,7 +2753,7 @@ export const supportingAssetsService = defineService(
         return resolvedById;
       });
       return applied.map((item, index): { source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome, reason?: string } => {
-        const f = findings[index]!;
+        const f = findings[index];
         const base = { source: f.source, externalId: f.externalId, supportingAssetId: item.supportingAssetId };
         if (item.answer.outcome === 'asset_unknown') {
           return { ...base, supportingAssetId: null, outcome: 'asset_unknown' };
@@ -2814,7 +2814,7 @@ export const supportingAssetsService = defineService(
         withdrawn: result.closed,
         closed: result.dismissed,
         items: findings.map((f, index) => {
-          const answer: ObservationAnswer = answerById.get(ids[index]!) ?? { outcome: 'ignored', reason: 'never_opened' };
+          const answer: ObservationAnswer = answerById.get(ids[index]) ?? { outcome: 'ignored', reason: 'never_opened' };
           return { source: f.source, externalId: f.externalId, ...answer };
         }),
       };

@@ -1,3 +1,4 @@
+import { newError } from '@app/utils';
 import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
@@ -2561,7 +2562,7 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.findingSourceRegistrations)
       .where(and(eq(views.findingSourceRegistrations.tenantId, row.tenantId), eq(views.findingSourceRegistrations.pushIdentity, row.pushIdentity)));
     if (registration === undefined) {
-      throw new Error('The push registration could not be read back');
+      throw newError('The push registration could not be read back');
     }
     return registration;
   },
