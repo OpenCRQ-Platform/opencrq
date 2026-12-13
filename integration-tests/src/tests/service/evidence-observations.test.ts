@@ -311,7 +311,7 @@ describe('evidence observations', () => {
       scope: SCENARIO,
       evaluatedAt,
     });
-    const send = (rows: Parameters<typeof services.supportingAssets.applyObservations>[1]) => services.withOrigin(openaev.origin).supportingAssets.applyObservations(openaev.id, rows);
+    const send = (rows: Parameters<ReturnType<typeof services.withOrigin>['supportingAssets']['applyObservations']>[1]) => services.withOrigin(openaev.origin).supportingAssets.applyObservations(openaev.id, rows);
     const runsOf = async (sourceFindingId: string) => {
       const [{ assetEvidenceId }] = (await observationsOf()).filter((row) => row.sourceFindingId === sourceFindingId);
       return (await services.withOrigin(adminOrigin).supportingAssets.listEvidenceRuns({ evidenceId: assetEvidenceId, limit: 10 }))

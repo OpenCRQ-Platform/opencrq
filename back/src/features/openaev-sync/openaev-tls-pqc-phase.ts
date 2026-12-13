@@ -282,7 +282,7 @@ export const syncTlsPqcChecks = async (params: {
     }
     return buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId });
   });
-  // Oldest first, one message per check and run: each run is an occurrence of its checks.
+  // One call per run, oldest first: two runs of a check in one call are two messages for one id, and only the later would stand.
   const rowsByRun = runs.toSorted((a, b) => a.finishedAt.getTime() - b.finishedAt.getTime()).map(rowsOfRun).filter((rows) => rows.length > 0);
   const rows = rowsByRun.flat();
   // Taken before the findings are written, on the wall clock the evidence service stamps sources

@@ -252,7 +252,6 @@ const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFi
 
 type SourceStandingRow = { isExposed: boolean, evaluatedAt: Date | null };
 
-/** The verdicts of a batch its sources' verdict logs record (`loggedVerdicts`), each against the verdict its source holds. */
 const buildVerdictChanges = (params: {
   evidences: Array<BulkEvidenceRow>,
   upsertedByKey: ReadonlyMap<string, UpsertedEvidenceRow>,
