@@ -138,14 +138,14 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(Number(throttled.headers['retry-after'])).toBeGreaterThan(0);
   });
 
-  it('refuses to register a built-in or a taken source type, and registers no namespace', async () => {
+  it('refuses to register a built-in or a taken source type', async () => {
     await expect(register('xtm_one')).rejects.toMatchObject({ data: { reason: 'reserved' } });
     await expect(register('openaev')).rejects.toMatchObject({ data: { reason: 'reserved' } });
     await register('acme');
     await expect(register('acme')).rejects.toMatchObject({ data: { reason: 'taken' } });
 
-    const rows = await db.select({ source: findingSourceRegistrations.source, namespaces: findingSourceRegistrations.namespaces })
+    const rows = await db.select({ source: findingSourceRegistrations.source, closesItself: findingSourceRegistrations.closesItself })
       .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId));
-    expect(rows).toEqual([{ source: 'acme', namespaces: [] }]);
+    expect(rows).toEqual([{ source: 'acme', closesItself: true }]);
   });
 });

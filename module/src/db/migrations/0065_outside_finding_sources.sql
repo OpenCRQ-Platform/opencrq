@@ -1,0 +1,7 @@
+ALTER TABLE "service_accounts" ADD CONSTRAINT "service_accounts_id_tenant_id_uq" UNIQUE("id","tenant_id");--> statement-breakpoint
+ALTER TABLE "finding_source_registrations" DROP CONSTRAINT "finding_source_registrations_sender_ck";--> statement-breakpoint
+ALTER TABLE "finding_source_registrations" ADD COLUMN "service_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "finding_source_registrations" ADD CONSTRAINT "finding_source_registrations_service_account_tenant_fk" FOREIGN KEY ("service_account_id","tenant_id") REFERENCES "public"."service_accounts"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "finding_source_registrations_source_uq" ON "finding_source_registrations" USING btree ("tenant_id","source") WHERE "finding_source_registrations"."connector_id" IS NULL;--> statement-breakpoint
+ALTER TABLE "finding_source_registrations" ADD CONSTRAINT "finding_source_registrations_service_account_uq" UNIQUE("tenant_id","service_account_id");--> statement-breakpoint
+ALTER TABLE "finding_source_registrations" ADD CONSTRAINT "finding_source_registrations_sender_ck" CHECK (("finding_source_registrations"."connector_id" IS NULL) <> ("finding_source_registrations"."push_identity" IS NULL AND "finding_source_registrations"."service_account_id" IS NULL));
