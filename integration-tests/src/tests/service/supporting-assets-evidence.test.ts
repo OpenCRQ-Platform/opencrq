@@ -436,7 +436,11 @@ describe('Supporting Assets Service', () => {
     describe('bulkUpsertEvidence over one source', () => {
       let connectorId: string;
 
-      const observation = (isExposed: boolean, evaluatedAt: string, extra: { sourceSimulationId?: string, sourceInjectId?: string, reason?: string } = {}) => ({
+      const observation = (
+        isExposed: boolean,
+        evaluatedAt: string,
+        extra: { sourceSimulationId?: string, sourceInjectId?: string, reason?: string, sourceInjectorContractId?: string | null } = {},
+      ) => ({
         id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: TECHNIQUE_T1003,
         expectationType: 'detection' as const, isExposed, securityPlatformType: 'SIEM',
         evaluatedAt: new Date(evaluatedAt), connectorId, sourceScenarioId: 'scenario-1', sourceFindingId: 'scenario-scenario-1',
@@ -644,6 +648,49 @@ describe('Supporting Assets Service', () => {
           .select({ isExposed: assetEvidenceSources.isExposed, lastSeenAt: assetEvidenceSources.lastSeenAt, reason: assetEvidenceSources.reason })
           .from(assetEvidenceSources);
         expect(sources).toEqual([{ isExposed: false, lastSeenAt: new Date('2026-01-10T00:00:00Z'), reason: 'Prevented on the 10th' }]);
+      });
+
+      describe('the injector contract of the source', () => {
+        const contractOf = async () => (await db
+          .select({ contract: assetEvidenceSources.sourceInjectorContractId })
+          .from(assetEvidenceSources)).map(({ contract }) => contract);
+
+        it('stores the contract read, and the same one when the same inject is read again', async () => {
+          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+
+          expect(await contractOf()).toEqual(['contract-a']);
+        });
+
+        it('replaces the contract when a newer observation names another one', async () => {
+          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+          await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: 'contract-b' }));
+
+          expect(await contractOf()).toEqual(['contract-b']);
+        });
+
+        it('keeps the contract held when a later read finds none', async () => {
+          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+          await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: null }));
+
+          expect(await contractOf()).toEqual(['contract-a']);
+        });
+
+        it('keeps the contract of the newer observation when an older one is replayed', async () => {
+          await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: 'contract-b' }));
+          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+
+          expect(await contractOf()).toEqual(['contract-b']);
+        });
+
+        it('fills the contract of a source written before any was read, at the redelivery of the same observation', async () => {
+          await sync(observation(true, '2026-01-10T00:00:00Z'));
+          expect(await contractOf()).toEqual([null]);
+
+          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
+
+          expect(await contractOf()).toEqual(['contract-a']);
+        });
       });
     });
 

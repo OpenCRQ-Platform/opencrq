@@ -294,6 +294,7 @@ export interface ExpectationEvidenceRow {
   sourceScenarioName: string | null,
   sourceSimulationId: string | null,
   sourceInjectId: string | null,
+  sourceInjectorContractId: string | null,
   connectorId: string,
   sourceFindingId: string,
   scope: string,

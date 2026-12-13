@@ -487,7 +487,11 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       }
       const received = { attack: 0, vulnerability: 0 };
       const result = await syncObservationStreams({
-        client,
+        client: {
+          searchAttackObservations: client.searchAttackObservations,
+          searchVulnerabilityObservations: client.searchVulnerabilityObservations,
+          searchSimulationInjects: tlsPqcClient.searchSimulationInjects,
+        },
         svc,
         inCveFindingsTransaction,
         connectorId,

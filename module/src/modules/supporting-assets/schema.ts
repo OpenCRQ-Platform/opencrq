@@ -711,6 +711,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   reason: text('reason'),
   /** The connector's own id for this finding, kept out of the key precisely because it is volatile: only a deep link back reads it. */
   externalReference: text('external_reference'),
+  /** The OpenAEV injector contract of the inject behind a technique expectation, null when the inject names none or is gone. */
+  sourceInjectorContractId: text('source_injector_contract_id'),
   reportedSeverity: text('reported_severity'),
   firstSeenAt: timestamp('first_seen_at', { withTimezone: true }),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),

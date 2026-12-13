@@ -54,6 +54,9 @@ export const injectSchema = z.looseObject({
   inject_id: z.string(),
   inject_title: z.string().nullable().optional(),
   inject_attack_patterns: z.array(attackPatternSchema).default([]),
+  inject_injector_contract: z.looseObject({
+    injector_contract_id: z.string().nullable().optional(),
+  }).nullable().optional(),
 });
 export type InjectResponse = z.infer<typeof injectSchema>;
 

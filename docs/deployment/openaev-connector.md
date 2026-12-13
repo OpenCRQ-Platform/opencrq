@@ -30,7 +30,8 @@ variables.
 - **Attack observations** — for each asset, scenario and MITRE technique, the latest verified
   prevention or detection verdict, one per security platform type that reported on it (EDR, SIEM…).
   Only simulations that are `FINISHED` count. The link to the simulation and to the inject behind
-  the verdict is kept.
+  the verdict is kept, with the injector contract of that inject: what was tested, the same in every
+  scenario that runs the test.
 - **CVE observations** — the CVEs OpenAEV found on each asset.
 - **The description, URL and linked person of generic assets** (web applications, identities, SaaS
   applications, and any machine-family category stored as a generic asset). OpenAEV serves them for
@@ -62,8 +63,10 @@ Everything the connector reads about verdicts and CVEs comes from OpenAEV's bulk
   the findings search.
 - The token also needs read access to the inventory routes: `/api/me/tenants`, `/assets/search`,
   `/endpoints/find`, `/ai_targets/search`, `/tags`, `/users/find`, `/assets/{id}`, and
-  `/dashboards/adhoc/series` for the posture. It calls no exercise, scenario, expectation or
-  inject route.
+  `/dashboards/adhoc/series` for the posture. It calls no scenario or expectation route.
+- **`/exercises/{id}/injects/search`** gives the injector contract behind each verdict. Without
+  access to it, or when it fails, the connector still syncs every verdict and leaves the contract
+  empty, then tries again at the next run.
 
 A sync against an OpenAEV whose account lacks the snapshot capability **fails and says so**,
 without retrying:
@@ -85,7 +88,7 @@ same phases, and each decides on its own whether it is due:
 | Phase | When it runs | OpenAEV calls |
 |---|---|---|
 | **Inventory** | On the first run, then when the last completed inventory is older than 24 hours, or at the next run after an administrator chose **Run inventory now**. Also once in a run where an observation names an asset the inventory does not know. | Tags, asset search, endpoint batches, AI target search, linked-person lookup |
-| **Attack observations** | Every run, from the cursor saved by the previous one: only what changed since. | Snapshot attack stream |
+| **Attack observations** | Every run, from the cursor saved by the previous one: only what changed since. | Snapshot attack stream, then the inject search of each simulation the new verdicts name, once per run |
 | **CVE observations** | Every run, from its own cursor. | Snapshot vulnerability stream |
 | **Full reconciliation** | Per stream and per OpenAEV tenant, on the first run and then when the last completed one is older than 7 days. It restarts the stream from the beginning. | The same two streams, without a cursor |
 | **Retirement** | After the observation phase of each OpenAEV tenant. | None |
@@ -322,7 +325,8 @@ reconciliation:
   AI targets.
 - **The weekly full reconciliation** re-reads every observation OpenAEV holds, per stream and per
   OpenAEV tenant: its cost follows the number of documents (assets × techniques for the attack
-  stream), not the number of simulations ever run.
+  stream), not the number of simulations ever run. The injector contracts add one call per page of
+  100 injects of each simulation the verdicts name, about one per scenario.
 - **The first run** does all of it: the inventory and both full reconciliations, and may need
   several runs to complete on a large estate (a run is stopped after 30 minutes and resumes where
   it stopped).
