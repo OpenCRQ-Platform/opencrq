@@ -294,7 +294,6 @@ export interface ExpectationEvidenceRow {
   sourceScenarioName: string | null,
   sourceSimulationId: string | null,
   sourceInjectId: string | null,
-  /** The injector contract of the inject behind the expectation; null when it names none, or none was read. */
   sourceInjectorContractId: string | null,
   connectorId: string,
   sourceFindingId: string,

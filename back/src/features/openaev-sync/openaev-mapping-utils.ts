@@ -530,7 +530,6 @@ export const buildAttackEvidenceRows = (params: {
   return rows;
 };
 
-/** The injector contract of each inject of a simulation inject search, by inject id; an inject naming none is left out. */
 export const injectorContractsOf = (injects: ReadonlyArray<OpenaevInjectResult>): Map<string, string> => {
   const contracts = new Map<string, string>();
   for (const inject of injects) {
@@ -542,15 +541,10 @@ export const injectorContractsOf = (injects: ReadonlyArray<OpenaevInjectResult>)
   return contracts;
 };
 
-/**
- * The simulations whose inject search would name the contracts of these rows: those of the rows
- * naming both a simulation and an inject, since OpenAEV prunes either without re-emitting the document.
- */
 export const simulationsOfInjects = (rows: ReadonlyArray<ExpectationEvidenceRow>): Array<string> => [...new Set(
   rows.flatMap((row) => (row.sourceSimulationId !== null && row.sourceInjectId !== null ? [row.sourceSimulationId] : [])),
 )];
 
-/** Sets on each row the contract its simulation's injects name for its inject, null when they name none. */
 export const withInjectorContracts = (
   rows: ReadonlyArray<ExpectationEvidenceRow>,
   contractsBySimulation: ReadonlyMap<string, ReadonlyMap<string, string>>,

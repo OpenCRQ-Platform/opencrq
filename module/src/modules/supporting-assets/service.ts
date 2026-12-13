@@ -185,7 +185,6 @@ type BulkEvidenceRow = {
   /** Which repeated probe made this assertion, matched against the connector's enumeration marks. */
   scope?: string,
   externalReference?: string | null,
-  /** Null or absent leaves the contract the source holds in place. */
   sourceInjectorContractId?: string | null,
   reportedSeverity?: string | null,
   reason?: string | null,

@@ -163,7 +163,6 @@ export const buildExpectationEvidenceRows = (params: {
   assetIdMap: Map<string, string>,
   exerciseInjectPatterns: Map<string, Array<string>>,
   injectTitleMap: Map<string, string | null>,
-  /** By inject id; an inject absent from it names no contract. */
   injectorContractIdMap?: ReadonlyMap<string, string>,
   techniqueIdMap: Map<string, string>,
   scenarioId: string,
