@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { cve } from '../../modules/cve/schema';
 import { mitreTechniques } from '../../modules/mitre-attack/schema';
+import type { ObservationMessage } from '../../modules/supporting-assets/observation-message';
 import { assetEvidence, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { ACME_EXPECTATION_FINDING_SPECS } from '../data/acme-expectation-findings';
 import { ACME_FINDING_SPECS } from '../data/acme-findings';
@@ -74,9 +75,23 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
   };
 
   const steps: Array<Step> = [];
+  // What each source sends at one instant goes in one call, as one sync run sends it.
+  const sent = new Map<string, { at: Date, connectorId: string, messages: Map<string, ObservationMessage>, walked: Set<string> }>();
+  const send = (connectorId: string, at: Date, messages: ReadonlyArray<ObservationMessage>, walked: ReadonlyArray<string> = []) => {
+    const key = `${connectorId}:${at.getTime()}`;
+    const run = sent.get(key) ?? { at, connectorId, messages: new Map<string, ObservationMessage>(), walked: new Set<string>() };
+    sent.set(key, run);
+    for (const message of messages) {
+      run.messages.set(message.id, message);
+    }
+    for (const assetId of walked) {
+      run.walked.add(assetId);
+    }
+  };
 
-  // Defender walks a device whenever one of its CVEs appears, goes or comes back, and once more on
-  // the last sync: each walk lists every CVE still open there, and its statement closes the rest.
+  // Defender reports a CVE the day it appears and the day it comes back. It walks a device whole the
+  // day one of its CVEs goes, and every device on the last sync: a walk lists every CVE still open
+  // there, and its statement closes the rest.
   const reported = ACME_FINDING_SPECS.filter((spec) => spec.source === 'connector').map((spec) => {
     const createdAt = daysAgo(now, spec.createdDaysAgo);
     const goneAt = spec.dismissal !== undefined && spec.dismissal.decision === undefined
@@ -85,38 +100,34 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
     const backAt = goneAt !== undefined && spec.reopenedDaysAfterDismissal !== undefined && spec.dismissal !== undefined
       ? daysAgo(now, spec.createdDaysAgo - spec.dismissal.daysAfterCreation - spec.reopenedDaysAfterDismissal)
       : undefined;
-    return { spec, createdAt, goneAt, backAt };
+    const deviceId = sourceAssetIdOf.get(`${IntegrationSetting_AcmeMicrosoftGraph}:${spec.assetId}`) ?? spec.assetId;
+    return { assetId: spec.assetId, deviceId, cve: required(publishedCveOf.get(spec.cveRowId), `CVE row ${spec.cveRowId}`), createdAt, goneAt, backAt };
   });
   const listedAt = (finding: (typeof reported)[number], at: Date) => finding.createdAt <= at
     && (finding.goneAt === undefined || at < finding.goneAt || (finding.backAt !== undefined && finding.backAt <= at));
-  for (const [assetId, findings] of Map.groupBy(reported, ({ spec }) => spec.assetId)) {
-    const deviceId = sourceAssetIdOf.get(`${IntegrationSetting_AcmeMicrosoftGraph}:${assetId}`) ?? assetId;
-    const walks = new Set([lastWalkAt, ...findings.flatMap(({ createdAt, goneAt, backAt }) => [createdAt, goneAt, backAt])]
-      .flatMap((at) => (at === undefined ? [] : [at.getTime()])));
-    for (const time of walks) {
-      const at = new Date(time);
-      const messages = seededDefenderMessages({
-        observedAt: at,
-        findings: findings.filter((finding) => listedAt(finding, at))
-          .map(({ spec }) => ({ assetId, deviceId, cve: required(publishedCveOf.get(spec.cveRowId), `CVE row ${spec.cveRowId}`) })),
-      });
-      steps.push({ at, order: 0, run: async () => {
-        await defender.applyObservations(IntegrationSetting_AcmeMicrosoftGraph, messages, { at });
-        await defender.applyStatement({
-          connectorId: IntegrationSetting_AcmeMicrosoftGraph,
-          pairs: [{ supportingAssetId: assetId, scope: '' }],
-          asOf: at,
-          reason: DEFENDER_STATEMENT_REASON,
-        }, { at });
-      } });
+  const walk = (at: Date, assetIds: ReadonlyArray<string>) => send(
+    IntegrationSetting_AcmeMicrosoftGraph,
+    at,
+    seededDefenderMessages({ observedAt: at, findings: reported.filter((finding) => assetIds.includes(finding.assetId) && listedAt(finding, at)) }),
+    assetIds,
+  );
+  for (const finding of reported) {
+    for (const at of [finding.createdAt, finding.backAt]) {
+      if (at !== undefined) {
+        send(IntegrationSetting_AcmeMicrosoftGraph, at, seededDefenderMessages({ observedAt: at, findings: [finding] }));
+      }
+    }
+    if (finding.goneAt !== undefined) {
+      walk(finding.goneAt, [finding.assetId]);
     }
   }
+  walk(lastWalkAt, [...new Set(reported.map((finding) => finding.assetId))]);
 
   ACME_FINDING_SPECS.forEach((spec, index) => {
     const createdAt = daysAgo(now, spec.createdDaysAgo);
     const decision = spec.dismissal?.decision;
     if (spec.source === 'user') {
-      steps.push({ at: createdAt, order: 1, run: () => person.createEvidence({
+      steps.push({ at: createdAt, order: 2, run: () => person.createEvidence({
         id: assetFindingId(index),
         supportingAssetId: spec.assetId,
         cve: { rowId: spec.cveRowId },
@@ -129,7 +140,7 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
     }
     if (spec.dismissal !== undefined && decision !== undefined) {
       const at = daysAgo(now, spec.createdDaysAgo - spec.dismissal.daysAfterCreation);
-      steps.push({ at, order: 2, run: async () => person.dismissEvidence({
+      steps.push({ at, order: 3, run: async () => person.dismissEvidence({
         evidenceId: spec.source === 'user' ? assetFindingId(index) : await findingOf(spec.assetId, spec.cveRowId),
         dismissalType: decision.type,
         reasonCode: decision.reasonCode,
@@ -154,16 +165,25 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
       simulationId: spec.sourceSimulationId,
       injectId: spec.sourceInjectId,
     }]);
-    const send = (at: Date, observedAt: Date, failed: boolean) => {
-      const messages = verdict(observedAt, failed);
-      steps.push({ at, order: 0, run: () => openaev.applyObservations(IntegrationSetting_AcmeOpenaev, messages, { at }) });
-    };
-    send(createdAt, createdAt, true);
+    send(IntegrationSetting_AcmeOpenaev, createdAt, verdict(createdAt, true));
     if (spec.dismissalDaysAfterCreation === undefined) {
-      send(lastWalkAt, createdAt, true);
+      send(IntegrationSetting_AcmeOpenaev, lastWalkAt, verdict(createdAt, true));
     } else {
       const passedAt = daysAgo(now, spec.createdDaysAgo - spec.dismissalDaysAfterCreation);
-      send(passedAt, passedAt, false);
+      send(IntegrationSetting_AcmeOpenaev, passedAt, verdict(passedAt, false));
+    }
+  }
+
+  for (const { at, connectorId, messages, walked } of sent.values()) {
+    const sender = connectorId === IntegrationSetting_AcmeOpenaev ? openaev : defender;
+    steps.push({ at, order: 0, run: () => sender.applyObservations(connectorId, [...messages.values()], { at }) });
+    if (walked.size > 0) {
+      steps.push({ at, order: 1, run: () => sender.applyStatement({
+        connectorId,
+        pairs: [...walked].map((supportingAssetId) => ({ supportingAssetId, scope: '' })),
+        asOf: at,
+        reason: DEFENDER_STATEMENT_REASON,
+      }, { at }) });
     }
   }
 
