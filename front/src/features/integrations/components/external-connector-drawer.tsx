@@ -58,9 +58,12 @@ const ExternalConnectorForm: FunctionComponent<{
 
   const register = useMutation(trpc.findingSources.registerOutsideSource.mutationOptions({
     meta: { skipSuccessToast: true, skipErrorToast: true },
+    // The token is handed over at once: neither the observer nor the cache keeps it.
+    gcTime: 0,
     onSuccess: ({ plainToken }, { sourceType }) => {
       closeDrawer();
       onAdded({ sourceType, plainToken });
+      register.reset();
     },
     onError: (error) => {
       const reason = error.data?.reason;
