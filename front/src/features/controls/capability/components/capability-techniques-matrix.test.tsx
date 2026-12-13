@@ -16,7 +16,7 @@ const invalidateRoute = vi.fn();
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<typeof TanstackRouter>(),
-  Link: () => null,
+  Link: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   useNavigate: () => (...args: Array<unknown>) => navigate(...args),
   useRouter: () => ({ invalidate: invalidateRoute }),
   useParams: () => ({}),
@@ -101,7 +101,7 @@ const edge = (techniqueId: string, fn: CapabilityEdge['function']): CapabilityEd
 });
 
 /** Renders the matrix once the stored test readings have loaded. */
-const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = [], layerLinks: Array<LayerLink> = []) => {
+const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = [], layerLinks: Array<LayerLink> = [], hasLayers = layerLinks.length > 0) => {
   const { calls, queryClient } = renderWithTrpc(
     <CapabilityTechniquesMatrix
       capabilityId="c1"
@@ -110,6 +110,7 @@ const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<Contro
       capabilityFunction="prevent"
       isReachable
       layerLinks={layerLinks}
+      hasLayers={hasLayers}
     />,
     { answers: { 'controlValidation.getControlTechniqueTestReadings': readings } },
   );
@@ -138,7 +139,7 @@ describe('CapabilityTechniquesMatrix', () => {
     await renderMatrix([edge('t1', 'prevent')]);
 
     expect(pageProps.current?.segments).toBeUndefined();
-    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'state', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
+    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'techniqueName', 'state', 'declared', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
   });
 
   it('should offer them wherever a stored result exists, the connector gone or never set', async () => {
@@ -149,10 +150,10 @@ describe('CapabilityTechniquesMatrix', () => {
     expect(pageProps.current?.segments?.map((segment) => segment.key)).toEqual(['all', 'confirmed', 'lowered', 'untested', 'uncovered']);
   });
 
-  it('should read the result and the engine efficacy in place of the function, which the tab already says', async () => {
+  it('should read the tests, the hosts, the declaration and the engine efficacy each in a column of its own', async () => {
     const { calls } = await renderMatrix([edge('t1', 'prevent')], [LOWERED]);
 
-    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'state', 'openaevResult', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
+    expect(pageProps.current?.columns.map((column) => column.id)).toEqual(['techniqueExternalId', 'techniqueName', 'state', 'testsHeld', 'hostsTested', 'declared', 'engineEfficacy', 'engineEfficacyExplanation', 'actions']);
     expect(calls).toContainEqual(expect.objectContaining({
       path: 'controlValidation.getControlTechniqueTestReadings',
       input: { capabilityId: 'c1', function: 'prevent', organizationId: null },
@@ -179,7 +180,7 @@ describe('CapabilityTechniquesMatrix', () => {
     expect(pageProps.current?.highlightedTechniques.map((cell) => cell.id)).toEqual(['t1']);
   });
 
-  it('should put the efficacy, the declared and the OpenAEV bars on a tested cell, and nothing on an untested one', async () => {
+  it('should put the efficacy, the declared and the test bars on a tested cell, and nothing on an untested one', async () => {
     await renderMatrix([edge('t1', 'prevent'), edge('t3', 'prevent')], [LOWERED, UNTESTED]);
 
     const [lowered, untested] = pageProps.current?.highlightedTechniques ?? [];
@@ -189,12 +190,12 @@ describe('CapabilityTechniquesMatrix', () => {
       tooltipExtra: [
         { label: 'Engine efficacy', value: '30%' },
         { label: 'Declared', value: '50%' },
-        { label: 'OpenAEV', value: '1/10 tests succeeded (10%) · 10/20 hosts tested (50%)' },
+        { label: 'Tests', value: '1/10 tests succeeded (10%) · 10/20 hosts tested (50%)' },
       ],
       tooltipHint: 'Click for the calculation',
       keepsHue: true,
     });
-    expect(lowered.bars?.map((bar) => bar.label)).toEqual(['Declared 50%', 'OpenAEV 10%']);
+    expect(lowered.bars?.map((bar) => bar.label)).toEqual(['Declared 50%', 'Tests 10%']);
     expect(lowered.markerColor).toBeDefined();
     expect(untested).toEqual({ id: 't3', color: 'blue', categoryLabel: 'Covered', tooltipExtra: undefined });
     expect(pageProps.current?.matrixHeader).toBeDefined();
@@ -288,7 +289,7 @@ describe('CapabilityTechniquesMatrix', () => {
     expect(screen.queryByRole('button', { name: 'Reset the prevention links to catalogue recommendations' })).toBeNull();
   });
 
-  it('should list the post-quantum links of a layer in prevention with a badge, and offer no unlink on them', async () => {
+  describe('the layers', () => {
     const layerLink = (techniqueId: string): LayerLink => ({
       layerId: 'tls-pqc',
       layerExternalId: 'DIT-PQC',
@@ -296,22 +297,38 @@ describe('CapabilityTechniquesMatrix', () => {
       techniqueExternalId: techniqueId.toUpperCase(),
       techniqueName: techniqueId,
     });
-    await renderMatrix([edge('t1040', 'prevent')], [], [layerLink('t1040'), layerLink('t1020')]);
-    const rows = (pageProps.current?.data ?? [])
-      .filter((row): row is CapabilityEdge & { id: string, kind: 'edge' | 'tested' } => 'techniqueExternalId' in row);
-    const cellOf = (columnId: string, row: CapabilityEdge & { id: string, kind: 'edge' | 'tested' }) => render(
+    type Row = CapabilityEdge & { id: string, kind: 'edge' | 'tested' };
+    const cellOf = (columnId: string, row: Row) => render(
       <I18nProvider i18n={i18n}>{pageProps.current?.columns.find((column) => column.id === columnId)?.cell?.({ row: { original: row }, table: tableShowing() })}</I18nProvider>,
     );
 
-    expect(rows.map((row) => `${row.kind}:${row.techniqueExternalId}`)).toEqual(['edge:T1040', 'layer:T1020']);
-    for (const row of rows) {
-      cellOf('techniqueExternalId', row);
-    }
-    expect(screen.getAllByText('Post-quantum · DIT-PQC')).toHaveLength(2);
-    cleanup();
-    cellOf('actions', rows[0]);
-    cellOf('actions', rows[1]);
-    expect(screen.getAllByRole('button', { name: 'Unlink' })).toHaveLength(1);
+    it('should list a layer\'s links in prevention, its layer in a column of its own, the origin written out and no unlink on them', async () => {
+      await renderMatrix([edge('t1040', 'prevent'), edge('t1187', 'prevent')], [], [layerLink('t1040'), layerLink('t1020')]);
+      const rows = (pageProps.current?.data ?? []).filter((row): row is Row => 'techniqueExternalId' in row);
+
+      expect(rows.map((row) => `${row.kind}:${row.techniqueExternalId}`)).toEqual(['edge:T1040', 'edge:T1187', 'layer:T1020']);
+      expect(pageProps.current?.columns.map((column) => column.id)).toContain('layer');
+      for (const row of rows) {
+        cellOf('layer', row);
+      }
+      expect(screen.getAllByText('DIT-PQC')).toHaveLength(2);
+      expect(screen.getAllByText('-')).toHaveLength(1);
+      cleanup();
+      for (const row of rows) {
+        cellOf('state', row);
+      }
+      expect(screen.getAllByText('Catalogue')).toHaveLength(3);
+      cleanup();
+      cellOf('actions', rows[0]);
+      cellOf('actions', rows[2]);
+      expect(screen.getAllByRole('button', { name: 'Unlink' })).toHaveLength(1);
+    });
+
+    it('should show no layer column on a control without layers', async () => {
+      await renderMatrix([edge('t1040', 'prevent')], [], [], false);
+
+      expect(pageProps.current?.columns.map((column) => column.id)).not.toContain('layer');
+    });
   });
 
   describe('sub-techniques', () => {
@@ -322,11 +339,11 @@ describe('CapabilityTechniquesMatrix', () => {
       parentEfficacy: T1055.efficacy,
     };
     const T1055_001 = { ...reading('t1055.001', null), parentEfficacy: T1055.efficacy };
-    const resultCell = (techniqueId: string) => {
-      const column = pageProps.current?.columns.find((candidate) => candidate.id === 'openaevResult');
-      render(<I18nProvider i18n={i18n}><div data-testid={techniqueId}>{column?.cell?.({ row: { original: { ...edge(techniqueId, 'prevent'), id: techniqueId, kind: 'edge' } } })}</div></I18nProvider>);
-      return screen.getByTestId(techniqueId).textContent;
-    };
+    const resultCell = (techniqueId: string) => ['testsHeld', 'hostsTested'].map((columnId) => {
+      const column = pageProps.current?.columns.find((candidate) => candidate.id === columnId);
+      render(<I18nProvider i18n={i18n}><div data-testid={`${columnId}-${techniqueId}`}>{column?.cell?.({ row: { original: { ...edge(techniqueId, 'prevent'), id: techniqueId, kind: 'edge' } } })}</div></I18nProvider>);
+      return screen.getByTestId(`${columnId}-${techniqueId}`).textContent;
+    });
 
     it('should list each one as a row of its own, counted and filtered on its own reading', async () => {
       await renderMatrix(
@@ -343,8 +360,8 @@ describe('CapabilityTechniquesMatrix', () => {
     it('should read a sub-technique on its own tests, never its parent\'s', async () => {
       await renderMatrix([edge('t1055', 'prevent'), edge('t1055.012', 'prevent')], [T1055, T1055_012]);
 
-      expect(resultCell('t1055')).toBe('1/10 tests succeeded (10%)10/20 hosts tested (50%)');
-      expect(resultCell('t1055.012')).toBe('2/2 tests succeeded (100%)2/20 hosts tested (10%)');
+      expect(resultCell('t1055')).toEqual(['1 of 10', '10 of 20']);
+      expect(resultCell('t1055.012')).toEqual(['2 of 2', '2 of 20']);
     });
 
     it('should colour a sub-technique\'s cell on its own verdict', async () => {
@@ -367,7 +384,7 @@ describe('CapabilityTechniquesMatrix', () => {
     it('should read a sub-technique with no test of its own as not tested, whatever its parent\'s', async () => {
       await renderMatrix([edge('t1055', 'prevent'), edge('t1055.001', 'prevent')], [T1055, T1055_001]);
 
-      expect(resultCell('t1055.001')).toBe('Not tested');
+      expect(resultCell('t1055.001')).toEqual(['Not tested', '-']);
       expect(pageProps.current?.highlightedTechniques.find((cell) => cell.id === 't1055.001')).toEqual({ id: 't1055.001', color: 'blue', categoryLabel: 'Covered', tooltipExtra: undefined });
     });
   });
@@ -406,7 +423,9 @@ describe('CapabilityTechniquesMatrix', () => {
         ['all', 3], ['confirmed', 1], ['lowered', 1], ['untested', 0], ['uncovered', 1],
       ]);
       const row = { ...edge('t1566', 'prevent'), id: 't1566', kind: 'tested' as const };
-      expect(cellOf('openaevResult', row).textContent).toBe('0/1 test succeeded (0%)1/20 hosts tested (5%)');
+      expect(cellOf('testsHeld', row).textContent).toBe('0 of 1');
+      expect(cellOf('hostsTested', row).textContent).toBe('1 of 20');
+      expect(cellOf('state', row).textContent).toBe('Tested');
       const efficacy = cellOf('engineEfficacy', row).textContent;
       expect(efficacy).toBe('Not declared');
       expect(efficacy).not.toContain('Declared ');
@@ -432,10 +451,10 @@ describe('CapabilityTechniquesMatrix', () => {
       expect(cell).toMatchObject({
         categoryLabel: 'Tested, not declared',
         accent: 'var(--color-feedback-warning-primary)',
-        tooltipExtra: [{ label: 'OpenAEV', value: '0/1 test succeeded (0%) · 1/20 hosts tested (5%)' }],
+        tooltipExtra: [{ label: 'Tests', value: '0/1 test succeeded (0%) · 1/20 hosts tested (5%)' }],
       });
       expect(cell?.marker).toBeUndefined();
-      expect(cell?.bars?.map((bar) => bar.label)).toEqual(['OpenAEV 0%']);
+      expect(cell?.bars?.map((bar) => bar.label)).toEqual(['Tests 0%']);
     });
 
     it('should offer to link a technique OpenAEV tested the control on without its being linked, beside its evidence', async () => {

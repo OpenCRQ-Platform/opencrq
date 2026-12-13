@@ -7,7 +7,7 @@ import type { CoveredTechniqueTestReading, TechniqueTestReading } from '../types
 import { EmptyValue } from '../../../../components/ui/empty-value';
 import { feedbackFigureColor } from '../../../finding-score';
 import { efficacyVerdict, formatEnginePercent } from '../utils/engine-efficacy-utils';
-import { hostResultText, testResultText } from '../ui/test-result-text';
+import { heldOfTestsText, hostResultText, hostsOfScopeText, testResultText } from '../ui/test-result-text';
 
 /** The figure in the warning tone where the tests pulled the declaration down. */
 export const efficacyFigureColor = (reading: Pick<CoveredTechniqueTestReading, 'tested' | 'declared' | 'efficacy'>): string | undefined =>
@@ -34,10 +34,10 @@ export const isTestedNotDeclared = (reading: TechniqueTestReading, isUnlinked: b
   !reading.covered && reading.tested !== null && isUnlinked;
 
 /**
- * The engine efficacy, the declaration under it; "Not covered" where the control does not cover the
- * technique, a warning where it is not linked to it and OpenAEV tested it there all the same.
+ * The engine efficacy alone; "Not covered" where the control does not cover the technique, a warning
+ * where it is not linked to it and was tested there all the same.
  */
-export const EngineEfficacyFigure: FunctionComponent<{
+export const EngineEfficacyValue: FunctionComponent<{
   reading: TechniqueTestReading,
   isUnlinked: boolean,
 }> = ({ reading, isUnlinked }) => {
@@ -53,15 +53,43 @@ export const EngineEfficacyFigure: FunctionComponent<{
   if (!reading.covered) {
     return <span className="text-default-secondary"><Trans context="engine efficacy">Not covered</Trans></span>;
   }
-  const declared = formatEnginePercent(reading.declared);
   const color = efficacyFigureColor(reading);
+  return <span className="font-medium" style={color === undefined ? undefined : { color }}>{formatEnginePercent(reading.efficacy)}</span>;
+};
+
+/** The engine efficacy, the declaration under it, for a surface that has no column of its own for the declaration. */
+export const EngineEfficacyFigure: FunctionComponent<{
+  reading: TechniqueTestReading,
+  isUnlinked: boolean,
+}> = ({ reading, isUnlinked }) => {
+  if (!reading.covered || isTestedNotDeclared(reading, isUnlinked)) {
+    return <EngineEfficacyValue reading={reading} isUnlinked={isUnlinked} />;
+  }
+  const declared = formatEnginePercent(reading.declared);
   return (
     <span className="flex flex-col">
-      <span className="font-medium" style={color === undefined ? undefined : { color }}>{formatEnginePercent(reading.efficacy)}</span>
+      <EngineEfficacyValue reading={reading} isUnlinked={isUnlinked} />
       <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Declared {declared}</Trans></Text>
     </span>
   );
 };
+
+/** The declared efficacy of a covered technique, a dash where the control does not cover it. */
+export const DeclaredEfficacy: FunctionComponent<{ reading: TechniqueTestReading | undefined }> = ({ reading }) =>
+  (reading?.covered === true ? <span>{formatEnginePercent(reading.declared)}</span> : <EmptyValue />);
+
+/** "1 of 2": the tests that held, "Not tested" where none ran. */
+export const TestsHeldCount: FunctionComponent<{ reading: TechniqueTestReading | undefined }> = ({ reading }) => {
+  if (reading === undefined) {
+    return <EmptyValue />;
+  }
+  return reading.tested === null
+    ? <span className="text-default-secondary"><Trans>Not tested</Trans></span>
+    : <span className="tabular-nums">{heldOfTestsText(reading.tested)}</span>;
+};
+
+export const HostsTestedCount: FunctionComponent<{ reading: TechniqueTestReading | undefined }> = ({ reading }) =>
+  (reading === undefined || reading.tested === null ? <EmptyValue /> : <span className="tabular-nums">{hostsOfScopeText(reading.tested)}</span>);
 
 /** The id of the efficacy's figure column, which the "i" column beside it is shown with. */
 export const ENGINE_EFFICACY_COLUMN_ID = 'engineEfficacy';

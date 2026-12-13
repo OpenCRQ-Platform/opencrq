@@ -15,7 +15,7 @@ import { efficacyFigureColor } from '../components/engine-efficacy-cells';
 import { formatEnginePercent } from '../utils/engine-efficacy-utils';
 import { FUNCTION_COLOR } from '../utils/technique-matrix-utils';
 import { verdictOfTechnique } from '../utils/control-technique-readings-utils';
-import { openAevResultLine } from './test-result-text';
+import { testResultLine } from './test-result-text';
 
 const BAR_ICON_SIZE = 16;
 const DECLARED_BAR_COLOR = 'var(--text-default-secondary)';
@@ -55,9 +55,9 @@ const resultBar = (reading: ControlTechniqueTestReading, ratio: number): CellBar
     fillColor: isLowered ? feedbackFillColor('warning') : color,
     figureColor: (reading.covered ? efficacyFigureColor(reading) : undefined) ?? color,
     figure: rate,
-    label: t`OpenAEV ${rate}`,
+    label: t`Tests ${rate}`,
     icon: <Icon name="flask-conical" size={BAR_ICON_SIZE} />,
-    name: t`OpenAEV`,
+    name: t({ message: 'Tests', context: 'test result' }),
   };
 };
 
@@ -107,7 +107,7 @@ export const MatrixLegend = (): ReactNode => (
     </span>
     <span className="flex items-center gap-1.5">
       <Icon name="flask-conical" size={BAR_ICON_SIZE} />
-      <Text as="span" variant="content-compact"><Trans>OpenAEV result</Trans></Text>
+      <Text as="span" variant="content-compact"><Trans>Test result</Trans></Text>
     </span>
   </div>
 );
@@ -131,7 +131,7 @@ const pricedHighlight = (
   const efficacy = formatEnginePercent(reading.efficacy);
   const bars = [declaredBar(reading), resultBar(reading, reading.tested.rate)];
   const originLine = origin.map((entry) => `${entry.label}: ${entry.value}`).join(' · ');
-  const result = openAevResultLine(context.capabilityFunction, reading.tested);
+  const result = testResultLine(context.capabilityFunction, reading.tested);
   return {
     ...base,
     categoryLabel: coveredVerdictLabel(verdict),
@@ -139,7 +139,7 @@ const pricedHighlight = (
       ...origin,
       { label: t`Engine efficacy`, value: efficacy },
       { label: t({ message: 'Declared', context: 'engine efficacy' }), value: formatEnginePercent(reading.declared) },
-      { label: t`OpenAEV`, value: result },
+      { label: t({ message: 'Tests', context: 'test result' }), value: result },
     ],
     tooltipContent: (
       <TestedCellTooltip
@@ -171,12 +171,12 @@ const pricedHighlight = (
 export const uncoveredHighlight = (reading: TestedUncoveredReading, context: CellContext, linkedLabel?: string): HighlightedTechnique => {
   const isUnlinked = !context.isLinked(reading.mitreTechniqueId);
   const unlinkedLabel = t`Tested, not declared`;
-  const result = openAevResultLine(context.capabilityFunction, reading.tested);
+  const result = testResultLine(context.capabilityFunction, reading.tested);
   return {
     id: reading.mitreTechniqueId,
     color: FUNCTION_COLOR[context.capabilityFunction],
     categoryLabel: isUnlinked ? unlinkedLabel : linkedLabel ?? t`Not covered · tested`,
-    tooltipExtra: [{ label: t`OpenAEV`, value: result }],
+    tooltipExtra: [{ label: t({ message: 'Tests', context: 'test result' }), value: result }],
     tooltipContent: (
       <TestedCellTooltip
         verdict={isUnlinked ? unlinkedLabel : linkedLabel ?? t`Not covered by this control`}

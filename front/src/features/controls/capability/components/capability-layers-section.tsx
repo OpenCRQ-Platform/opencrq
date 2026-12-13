@@ -1,11 +1,13 @@
-import { Chip, Icon, Text } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { Chip, Icon } from '@filigran/design-system';
+import { t } from '@lingui/core/macro';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { CapabilityDetail } from '../types/capability';
 import type { ControlLayer } from '../hooks/use-control-layers';
-import { ControlIdPill, SectionCard } from '../../../../components/shared';
+import type { LayerTests } from './layer-measure-cells';
+import { ControlIdPill, CutText, SectionCard, TooltipHintProvider } from '../../../../components/shared';
 import { IconActions, IconActionsItem } from '../../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../../components/ui/empty-value';
@@ -13,8 +15,8 @@ import { formatNumber } from '../../../../utils/format-number';
 import { strengthLabel } from '../ui/strength-label';
 import { layerWarningOf } from '../utils/layer-utils';
 import { namedRungsOf } from '../utils/named-rungs-utils';
-import { splitFirstSentence } from '../utils/first-sentence';
 import { LayerDrawer } from './layer-drawer';
+import { LayerResultCount, ofInScopeText } from './layer-measure-cells';
 import { LayerEditDrawer } from './layer-edit-drawer';
 import { LayerWarningText } from './layer-warning';
 
@@ -28,41 +30,22 @@ const LevelCell: FunctionComponent<{ layer: ControlLayer }> = ({ layer }) => {
   if (detail.assessment === null) {
     return <span className="text-default-secondary">{t`Not assessed`}</span>;
   }
-  const declaredBy = detail.lastAssessedBy?.name ?? null;
-  return (
-    <span className="flex flex-col whitespace-normal">
-      <span>{strengthLabel(detail.assessment.strengthRung, namedRungsOf(detail))}</span>
-      {declaredBy !== null && <Text as="span" variant="content-caption" className="text-default-secondary">{t`Declared by ${declaredBy}`}</Text>}
-    </span>
-  );
+  return <CutText value={strengthLabel(detail.assessment.strengthRung, namedRungsOf(detail))} />;
 };
 
-const MeasurementCell: FunctionComponent<{ layer: ControlLayer }> = ({ layer }) => {
-  const { tests } = layer;
-  if (tests === undefined) {
+/** A measurement figure of the layer: a dash while it loads, "Not measured" where no check measures it. */
+const MeasureCell: FunctionComponent<{ layer: ControlLayer, children: (tests: LayerTests) => ReactNode }> = ({ layer, children }) => {
+  if (layer.tests === undefined) {
     return <EmptyValue />;
   }
-  if (tests === null) {
-    return <span className="text-default-secondary">{t`Not measured`}</span>;
-  }
-  const tested = formatNumber(tests.tested);
-  const inScope = formatNumber(tests.inScope);
-  return (
-    <span className="flex flex-col gap-1">
-      <span>{plural(tests.inScope, { one: `${tested} asset tested of #`, other: `${tested} assets tested of ${inScope}` })}</span>
-      {tests.tested > 0 && (
-        <span className="flex gap-1">
-          <Chip severity="low" label={plural(tests.passed, { one: '# passed', other: '# passed' })} />
-          <Chip severity="critical" label={plural(tests.failed, { one: '# failed', other: '# failed' })} />
-        </span>
-      )}
-    </span>
-  );
+  return layer.tests === null
+    ? <span className="text-default-secondary">{t`Not measured`}</span>
+    : <>{children(layer.tests)}</>;
 };
 
 /**
- * The control's layers, each with its own level, measurement and effect. A row opens the layer's
- * drawer, its menu the form setting its level: a layer has no page of its own.
+ * The control's layers, each with its own level, measurement by findings and effect. A row opens the
+ * layer's drawer, its menu the form setting its level: a layer has no page of its own.
  */
 export const CapabilityLayersSection: FunctionComponent<{
   capability: CapabilityDetail,
@@ -84,18 +67,23 @@ export const CapabilityLayersSection: FunctionComponent<{
     {
       id: 'name',
       header: t`Layer`,
-      size: 320,
+      size: 260,
       cell: ({ row }): ReactElement => {
         const warning = warningOf(row.original);
         return (
-          <span className="flex flex-col gap-0.5 whitespace-normal">
-            <span className="flex items-center gap-1.5">
-              {warning !== null && <Icon name="triangle-alert" size={16} className="shrink-0 text-feedback-warning-primary" aria-label={t`Declared above its control`} />}
-              <span>{row.original.ref.name}</span>
-            </span>
-            {row.original.detail !== undefined && (
-              <Text as="span" variant="content-caption" className="text-default-secondary">{splitFirstSentence(row.original.detail.description).first}</Text>
-            )}
+          <span className="flex min-w-0 items-center gap-1.5">
+            {warning !== null && <Icon name="triangle-alert" size={16} className="shrink-0 text-feedback-warning-primary" aria-label={t`Declared above its control`} />}
+            <CutText value={row.original.ref.name}>
+              <Link
+                from="/$tenantId/{-$organizationId}/controls/$controlId"
+                to="overview"
+                search={{ layer: row.original.ref.id }}
+                className="text-filigran-brand-primary underline-offset-4 hover:underline"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {row.original.ref.name}
+              </Link>
+            </CutText>
           </span>
         );
       },
@@ -103,7 +91,7 @@ export const CapabilityLayersSection: FunctionComponent<{
     {
       id: 'function',
       header: t`Function`,
-      size: 120,
+      size: 110,
       cell: (): ReactElement => <Chip label={t`Protect`} />,
     },
     {
@@ -113,26 +101,55 @@ export const CapabilityLayersSection: FunctionComponent<{
       cell: ({ row }): ReactElement => <LevelCell layer={row.original} />,
     },
     {
-      id: 'measurement',
-      header: t`OpenAEV measurement`,
-      size: 220,
-      cell: ({ row }): ReactElement => <MeasurementCell layer={row.original} />,
+      id: 'assetsTested',
+      header: t`Assets tested`,
+      size: 120,
+      cell: ({ row }): ReactElement => (
+        <MeasureCell layer={row.original}>{(tests) => <span className="tabular-nums">{ofInScopeText(tests.tested, tests.inScope)}</span>}</MeasureCell>
+      ),
+    },
+    {
+      id: 'passed',
+      header: t({ message: 'Passed', context: 'layer assets' }),
+      size: 100,
+      cell: ({ row }): ReactElement => (
+        <MeasureCell layer={row.original}>
+          {(tests) => <LayerResultCount controlId={capability.id} layerId={row.original.ref.id} layerExternalId={row.original.ref.externalId} tests={tests} result="passed" />}
+        </MeasureCell>
+      ),
+    },
+    {
+      id: 'failed',
+      header: t({ message: 'Failed', context: 'layer assets' }),
+      size: 100,
+      cell: ({ row }): ReactElement => (
+        <MeasureCell layer={row.original}>
+          {(tests) => <LayerResultCount controlId={capability.id} layerId={row.original.ref.id} layerExternalId={row.original.ref.externalId} tests={tests} result="failed" />}
+        </MeasureCell>
+      ),
     },
     {
       id: 'effect',
       header: t`Effect`,
-      size: 180,
+      size: 220,
       cell: ({ row }): ReactElement => {
-        const count = row.original.detail?.rendersUnusable.length;
-        return (
-          <span className="flex flex-col">
-            <span>{t`Keeps stolen data unreadable`}</span>
-            {count !== undefined && (
-              <Text as="span" variant="content-caption" className="text-default-secondary">{plural(count, { one: '# technique', other: '# techniques' })}</Text>
-            )}
-          </span>
-        );
+        const { detail } = row.original;
+        if (detail === undefined) {
+          return <EmptyValue />;
+        }
+        const level = detail.assessment?.strengthRung ?? null;
+        return level === null || level === 'L0'
+          ? <span className="text-default-secondary">{t`None`}</span>
+          : <CutText value={t`Keeps stolen data unreadable`} />;
       },
+    },
+    {
+      id: 'techniques',
+      header: t`Techniques`,
+      size: 100,
+      cell: ({ row }): ReactElement => (row.original.detail === undefined
+        ? <EmptyValue />
+        : <span className="tabular-nums">{formatNumber(row.original.detail.rendersUnusable.length)}</span>),
     },
     {
       id: 'actions',
@@ -165,16 +182,18 @@ export const CapabilityLayersSection: FunctionComponent<{
       {warnings.map(({ layer, warning }) => (
         <LayerWarningText key={layer.ref.id} warning={warning} layerName={layer.ref.name} controlName={capability.name} />
       ))}
-      <DataPageLayout
-        data={rows}
-        columns={columns}
-        isLoading={false}
-        storageKey="capability-layers"
-        enableSorting={false}
-        hideToolbar
-        fixedColumnWidths
-        onClickRow={(row) => onOpenLayer(row.original.ref.id)}
-      />
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={rows}
+          columns={columns}
+          isLoading={false}
+          storageKey="capability-layers"
+          enableSorting={false}
+          hideToolbar
+          fixedColumnWidths
+          onClickRow={(row) => onOpenLayer(row.original.ref.id)}
+        />
+      </TooltipHintProvider>
       {openLayer?.detail !== undefined && (
         <LayerDrawer
           control={capability}
