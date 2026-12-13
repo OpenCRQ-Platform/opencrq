@@ -337,13 +337,6 @@ export const EXPECTATION_FUNCTION_VALUES = ['prevent', 'detect'] as const;
 export type ExpectationFunction = (typeof EXPECTATION_FUNCTION_VALUES)[number];
 
 /**
- * What a finding is: a flaw named by a CVE, the estate's answer to a technique run against it, or a
- * misconfiguration a check found. Only a vulnerability is scored.
- */
-export const FINDING_TYPE_VALUES = ['vulnerability', 'technique', 'misconfiguration'] as const;
-export type FindingType = (typeof FINDING_TYPE_VALUES)[number];
-
-/**
  * Why a finding was set aside, in two levels.
  *
  * One dismissed state carries two statements and the type is what tells them apart: a real finding

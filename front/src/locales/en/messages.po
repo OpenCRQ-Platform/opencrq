@@ -239,9 +239,17 @@ msgstr "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
 
+#. placeholder {0}: staleTest.days
+msgid "{0, plural, one {First seen # day ago} other {First seen # days ago}}"
+msgstr "{0, plural, one {First seen # day ago} other {First seen # days ago}}"
+
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
+
+#. placeholder {0}: staleTest.days
+msgid "{0, plural, one {Last tested # day ago} other {Last tested # days ago}}"
+msgstr "{0, plural, one {Last tested # day ago} other {Last tested # days ago}}"
 
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -358,6 +366,18 @@ msgstr "{affectedAssetCount, plural, one {Applicable asset} other {Applicable as
 
 msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
 msgstr "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
+
+msgid "{afterDays, plural, one {Last tested on {date}. No test for more than # day, the validity of a test result set in the settings: it no longer counts.} other {Last tested on {date}. No test for more than # days, the validity of a test result set in the settings: it no longer counts.}}"
+msgstr "{afterDays, plural, one {Last tested on {date}. No test for more than # day, the validity of a test result set in the settings: it no longer counts.} other {Last tested on {date}. No test for more than # days, the validity of a test result set in the settings: it no longer counts.}}"
+
+msgid "{afterDays, plural, one {Last tested on {date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.} other {Last tested on {date}. No test for more than # days. It still counts: no validity of a test result is set in the settings.}}"
+msgstr "{afterDays, plural, one {Last tested on {date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.} other {Last tested on {date}. No test for more than # days. It still counts: no validity of a test result is set in the settings.}}"
+
+msgid "{afterDays, plural, one {Never tested, first seen on {date}. No test for more than # day, the validity of a test result set in the settings: it no longer counts.} other {Never tested, first seen on {date}. No test for more than # days, the validity of a test result set in the settings: it no longer counts.}}"
+msgstr "{afterDays, plural, one {Never tested, first seen on {date}. No test for more than # day, the validity of a test result set in the settings: it no longer counts.} other {Never tested, first seen on {date}. No test for more than # days, the validity of a test result set in the settings: it no longer counts.}}"
+
+msgid "{afterDays, plural, one {Never tested, first seen on {date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.} other {Never tested, first seen on {date}. No test for more than # days. It still counts: no validity of a test result is set in the settings.}}"
+msgstr "{afterDays, plural, one {Never tested, first seen on {date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.} other {Never tested, first seen on {date}. No test for more than # days. It still counts: no validity of a test result is set in the settings.}}"
 
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
@@ -4476,15 +4496,6 @@ msgstr "Control catalogue"
 msgid "Control or layer"
 msgstr "Control or layer"
 
-msgid "Control Response"
-msgstr "Control Response"
-
-msgid "Control Response: Detection"
-msgstr "Control Response: Detection"
-
-msgid "Control Response: Prevention"
-msgstr "Control Response: Prevention"
-
 msgid "Control unavailable"
 msgstr "Control unavailable"
 
@@ -7785,9 +7796,6 @@ msgstr "Last seen"
 msgid "Last Seen"
 msgstr "Last Seen"
 
-msgid "Last seen before the validity of a test result: it does not count for the control."
-msgstr "Last seen before the validity of a test result: it does not count for the control."
-
 msgid "Last seen: {lastSeen}"
 msgstr "Last seen: {lastSeen}"
 
@@ -10246,6 +10254,9 @@ msgstr "One-year return"
 
 msgid "Only"
 msgstr "Only"
+
+msgid "Only an expectation passes"
+msgstr "Only an expectation passes"
 
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
@@ -15763,10 +15774,6 @@ msgstr "Tolerance"
 
 msgid "Too many to draw"
 msgstr "Too many to draw"
-
-msgctxt "a finding last seen before the validity of a test result"
-msgid "Too old"
-msgstr "Too old"
 
 msgid "Top matching threats"
 msgstr "Top matching threats"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findingListStatesParam, formatFindingListStates, parseFindingListStates, toggleFindingListState } from './finding-list-state-utils';
+import { findingListStatesForType, findingListStatesParam, formatFindingListStates, parseFindingListStates, toggleFindingListState } from './finding-list-state-utils';
 
 describe('parseFindingListStates', () => {
   it('should read the states in the order the menu lists them, once each', () => {
@@ -39,5 +39,17 @@ describe('findingListStatesParam', () => {
   it('should read a value the address parsed as JSON as the default', () => {
     expect(findingListStatesParam.parse({ bogus: true })).toBe('applicable');
     expect(findingListStatesParam.parse(undefined)).toBe('applicable');
+  });
+});
+
+describe('findingListStatesForType', () => {
+  it('should keep Passed for the expectations and every type', () => {
+    expect(findingListStatesForType(['applicable', 'passed'], 'expectation')).toEqual(['applicable', 'passed']);
+    expect(findingListStatesForType(['passed'], 'all')).toEqual(['passed']);
+  });
+
+  it('should drop Passed for a type that cannot pass, falling back to Applicable when nothing is left', () => {
+    expect(findingListStatesForType(['applicable', 'passed', 'resolved'], 'vulnerability')).toEqual(['applicable', 'resolved']);
+    expect(findingListStatesForType(['passed'], 'misconfiguration')).toEqual(['applicable']);
   });
 });

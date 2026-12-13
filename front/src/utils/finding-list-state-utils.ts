@@ -1,4 +1,4 @@
-import type { FindingListState } from '@app/module/client';
+import type { FindingDefinitionKind, FindingListState } from '@app/module/client';
 import { FINDING_LIST_STATES } from '@app/module/client';
 import { z } from 'zod';
 
@@ -43,3 +43,9 @@ export const findingListStatesParam = z.coerce.string()
   .transform((value) => parseFindingListStates(value).join(','))
   .catch(DEFAULT_FINDING_LIST_STATES)
   .default(DEFAULT_FINDING_LIST_STATES);
+
+/** Only a test that holds reads Passed. */
+export const typeCanPass = (type: FindingDefinitionKind | 'all'): boolean => type === 'all' || type === 'expectation';
+
+export const findingListStatesForType = (states: ReadonlyArray<FindingListState>, type: FindingDefinitionKind | 'all'): Array<FindingListState> =>
+  (typeCanPass(type) ? [...states] : parseFindingListStates(states.filter((state) => state !== 'passed').join(',')));

@@ -14,8 +14,6 @@ import { formatNumber } from '../../../utils/format-number';
 import { configurationCheckName } from '../../finding-detail/misconfiguration-vocabulary';
 import { findingTypeLabel } from './finding-type-filter';
 
-const FINDING_TYPE_OF_KIND = { cve: 'vulnerability', technique: 'technique', misconfiguration: 'misconfiguration' } as const;
-
 const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?: ReactNode }): ReactElement => {
   if (row.name === '') {
     return <EmptyValue />;
@@ -78,12 +76,12 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
   ...(withType
     ? [{
       id: 'type',
-      accessorFn: (row: T) => row.kind,
+      accessorFn: (row: T) => row.type,
       enableSorting: false,
       header: t`Type`,
       // Wide enough for the French misconfiguration label.
       size: 210,
-      cell: ({ row }: { row: { original: T } }): ReactElement => <Chip label={findingTypeLabel(FINDING_TYPE_OF_KIND[row.original.kind])} />,
+      cell: ({ row }: { row: { original: T } }): ReactElement => <Chip label={findingTypeLabel(row.original.type)} />,
     }, {
       id: 'test',
       accessorFn: (row: T) => row.misconfigurationCheck,

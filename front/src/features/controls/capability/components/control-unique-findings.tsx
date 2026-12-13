@@ -90,7 +90,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
       header: t`Type`,
       size: 190,
       enableSorting: false,
-      cell: (): ReactElement => <Chip label={findingTypeLabel('misconfiguration')} />,
+      cell: ({ row }): ReactElement => <Chip label={findingTypeLabel(row.original.type)} />,
     },
     {
       id: 'countsAgainst',

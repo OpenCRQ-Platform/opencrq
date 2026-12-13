@@ -1,10 +1,8 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import type { FindingType } from '@app/module/client';
-import type { FlawKind } from '../../../finding-detail/dismissal-vocabulary';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { ControlRef } from '../types/capability';
 import { daysSince } from '../../../../utils/date-utils';
-import { configurationCheckName, misconfigurationFlawKind, misconfigurationLabel, unrecognisedLinesText } from '../../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName, misconfigurationLabel, unrecognisedLinesText } from '../../../finding-detail/misconfiguration-vocabulary';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 type ControlFindingItem = RouterOutputs['findingScore']['listControlFindings']['items'][number];
@@ -24,20 +22,6 @@ export const controlMembersOf = (control: ControlRef & { layers: ReadonlyArray<C
   { id: control.id, externalId: control.externalId, name: control.name },
   ...control.layers.map(({ id, externalId, name }) => ({ id, externalId, name })),
 ];
-
-export const controlFindingType = (finding: Pick<ControlFindingItem, 'cveId' | 'misconfigurationKind'>): FindingType => {
-  if (finding.cveId !== null) {
-    return 'vulnerability';
-  }
-  return finding.misconfigurationKind === null ? 'technique' : 'misconfiguration';
-};
-
-export const controlFindingFlawKind = (finding: Pick<ControlFindingItem, 'cveId' | 'misconfigurationCheck'>): FlawKind => {
-  if (finding.misconfigurationCheck !== null) {
-    return misconfigurationFlawKind(finding.misconfigurationCheck);
-  }
-  return finding.cveId === null ? 'technique' : 'cve';
-};
 
 /** Null on a finding that names nothing to show. */
 export const controlFindingName = (

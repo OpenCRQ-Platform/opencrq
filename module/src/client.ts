@@ -155,6 +155,7 @@ export { pricedFraction } from './modules/crq-indicators/engine/priced-fraction'
 export { CONTROL_ASSET_VERDICTS } from './modules/crq-indicators/control-asset-verdicts';
 export type { ControlAssetVerdict } from './modules/crq-indicators/control-asset-verdicts';
 export { measuredCheckOf } from './modules/controls/capability/measured-coverage';
+export type { StaleTest } from './modules/crq-indicator-settings/test-result-validity';
 export { DEFAULT_REACTION_TIME_HOURS } from './modules/crq-indicators/engine/attack-run-constants';
 export type { PhishingStageName } from './modules/crq-indicators/engine/attack-run-constants';
 export type {
@@ -226,7 +227,6 @@ export {
   EXPECTATION_TYPE_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
   FINDING_LIST_STATES,
-  FINDING_TYPE_VALUES,
   FINDINGS_SEARCH_MAX_LENGTH,
   isLossBearingAssetCategory,
   isTlsPqcCheckKind,
@@ -266,7 +266,6 @@ export type {
   ExpectationType,
   FindingDefinitionKind,
   FindingListState,
-  FindingType,
   MisconfigurationCheck,
   MisconfigurationDefectKind,
   MisconfigurationKind,

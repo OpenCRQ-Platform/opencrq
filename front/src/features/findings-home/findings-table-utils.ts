@@ -1,12 +1,8 @@
-import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, FindingListState, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
-import { daysSince } from '../../utils';
+import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind, SeverityBand, StaleTest } from '@app/module/client';
+import { daysSince, getExpectationTypeLabel } from '../../utils';
 
-/**
- * What kind of thing the finding is. A CVE is a flaw in the estate; a technique finding is the
- * estate's answer when that technique was run against it, which is why it reads by expectation; a
- * misconfiguration is a defect a check found.
- */
-export type FindingKind = 'vulnerability' | 'detection_response' | 'prevention_response' | 'control_response' | 'misconfiguration';
+/** `StaleTest` as the wire carries it, its date serialised. */
+export type FindingStaleTest = Omit<StaleTest, 'since'> & { since: string | Date };
 
 export interface FindingMisconfiguration {
   check: MisconfigurationCheck,
@@ -24,7 +20,7 @@ export interface FindingTableRow {
   id: string,
   name: string,
   detail: string | null,
-  kind: FindingKind,
+  kind: FindingDefinitionKind,
   /** Set on a misconfiguration alone, whose name and detail the table words from it. */
   misconfiguration: FindingMisconfiguration | null,
   currentState: EvidenceState,
@@ -45,11 +41,13 @@ export interface FindingTableRow {
   assetCategoryId: AssetCategory | null,
   sources: Array<string>,
   lastEvaluatedAt: string | Date | null,
+  staleTest: FindingStaleTest | null,
   ageDays: number | null,
 }
 
 export interface FindingTableSource {
   evidenceId: string,
+  type: FindingDefinitionKind,
   cveId: string | null,
   cveTitle: string | null,
   mitreTechniqueExternalId: string | null,
@@ -76,6 +74,7 @@ export interface FindingTableSource {
   assetCategoryId: AssetCategory | null,
   sources: Array<string>,
   lastEvaluatedAt: string | Date | null,
+  staleTest: FindingStaleTest | null,
   firstSeenAt: string | Date | null,
 }
 
@@ -103,17 +102,14 @@ export const toFindingSort = (sort: { id: string, desc: boolean } | undefined): 
   return { sortBy: column.sortBy, sortDesc: column.reversed ? !sort.desc : sort.desc };
 };
 
-export const resolveFindingKind = (cveId: string | null, expectationType: ExpectationType | null, misconfigurationKind: MisconfigurationKind | null): FindingKind => {
-  if (cveId !== null) {
-    return 'vulnerability';
+const findingDetail = (finding: FindingTableSource): string | null => {
+  if (finding.cveId !== null) {
+    return finding.cveTitle;
   }
-  if (misconfigurationKind !== null) {
-    return 'misconfiguration';
+  if (finding.expectationType === null) {
+    return finding.mitreTechniqueName;
   }
-  if (expectationType === 'detection') {
-    return 'detection_response';
-  }
-  return expectationType === 'prevention' ? 'prevention_response' : 'control_response';
+  return [finding.mitreTechniqueName, getExpectationTypeLabel(finding.expectationType)].filter((part) => part !== null).join(', ');
 };
 
 const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguration | null =>
@@ -131,8 +127,8 @@ const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguratio
 export const toFindingTableRow = (finding: FindingTableSource, now: Date = new Date()): FindingTableRow => ({
   id: finding.evidenceId,
   name: finding.cveId ?? finding.mitreTechniqueExternalId ?? finding.misconfigurationCheck ?? '',
-  detail: finding.cveId === null ? finding.mitreTechniqueName : finding.cveTitle,
-  kind: resolveFindingKind(finding.cveId, finding.expectationType, finding.misconfigurationKind),
+  detail: findingDetail(finding),
+  kind: finding.type,
   misconfiguration: misconfigurationOf(finding),
   currentState: finding.currentState,
   listState: finding.listState,
@@ -148,5 +144,6 @@ export const toFindingTableRow = (finding: FindingTableSource, now: Date = new D
   assetCategoryId: finding.assetCategoryId,
   sources: finding.sources,
   lastEvaluatedAt: finding.lastEvaluatedAt,
+  staleTest: finding.staleTest,
   ageDays: daysSince(finding.firstSeenAt, now),
 });

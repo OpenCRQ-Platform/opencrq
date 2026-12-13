@@ -1,4 +1,4 @@
-import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
+import type { ExpectationType, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind, SeverityBand } from '@app/module/client';
 import { roundPercentPoints } from '@app/utils/decimals';
 import { daysSince } from '../../utils';
 import { formatVulnerabilityToken, vulnerabilityFilterOf } from './vulnerability-filter-utils';
@@ -12,6 +12,7 @@ export interface UniqueFindingTableRow {
   /** The CVE title, the technique's name, or the check that found the misconfiguration. */
   detail: string | null,
   kind: UniqueFindingKind,
+  type: FindingDefinitionKind,
   expectationType: ExpectationType | null,
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
@@ -35,6 +36,7 @@ export interface UniqueFindingTableRow {
 
 export interface UniqueFindingTableSource {
   key: string,
+  type: FindingDefinitionKind,
   cveId: string | null,
   cveTitle: string | null,
   knownExploited: boolean | null,
@@ -80,6 +82,7 @@ export const toUniqueFindingTableRow = (group: UniqueFindingTableSource, now: Da
     id: group.key,
     ...nameOf(group, kind),
     kind,
+    type: group.type,
     expectationType: group.expectationType,
     misconfigurationCheck: group.misconfigurationCheck,
     misconfigurationKind: group.misconfigurationKind,

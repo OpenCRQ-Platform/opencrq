@@ -85,7 +85,7 @@ describe('Misconfigurations as unique findings', () => {
 
   const recompute = () => scoped().findingScore.recomputeFindingScores();
 
-  const listUnique = (params: { type?: 'vulnerability' | 'technique' | 'misconfiguration' | null, search?: string | null, source?: IntegrationSource | null } = {}) =>
+  const listUnique = (params: { type?: 'vulnerability' | 'expectation' | 'misconfiguration' | null, search?: string | null, source?: IntegrationSource | null } = {}) =>
     scoped().findingScore.listUniqueFindings({
       page: 1,
       limit: 50,
@@ -155,9 +155,10 @@ describe('Misconfigurations as unique findings', () => {
       // A group with no score sorts after every scored one.
       expect(all.items.at(0)?.cveId).toBe('CVE-2026-1000');
 
-      const misconfigurations = await listUnique({ type: 'misconfiguration' });
-      expect(misconfigurations.total).toBe(2);
-      expect(misconfigurations.items.every((row) => row.misconfigurationKind !== null)).toBe(true);
+      const expectations = await listUnique({ type: 'expectation' });
+      expect(expectations.total).toBe(2);
+      expect(expectations.items.every((row) => row.misconfigurationKind !== null && row.type === 'expectation')).toBe(true);
+      expect((await listUnique({ type: 'misconfiguration' })).total).toBe(0);
       expect((await listUnique({ type: 'vulnerability' })).items.map((row) => row.cveId)).toEqual(['CVE-2026-1000']);
     });
 

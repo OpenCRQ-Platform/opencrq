@@ -3,7 +3,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { RepositoryContext } from '../../registry';
 import type { EvidenceState, FindingListState } from './constants';
 import { and, desc, eq, isNotNull, lte, sql } from 'drizzle-orm';
-import { TESTED_MISCONFIGURATION_CHECK } from './constants';
+import { findingDefinitionKind } from './finding-kind';
 
 /**
  * One finding's latest history row, for a `leftJoinLateral(..., LATERAL_ON)` beside the finding, or
@@ -89,14 +89,17 @@ export const storedFindingVerdict = ({ views }: Pick<RepositoryContext, 'views'>
 });
 
 /**
- * `FINDING_LIST_STATES` read off the stored state and the cause of the latest history row. The check
- * is a literal, not a parameter: a query grouping by this expression repeats it, and Postgres tells
- * two parameters apart.
+ * `FINDING_LIST_STATES` read off the stored state and cause, and for a finding a test closed, the
+ * kind of its definition: a source closing a vulnerability and a test that held store the same
+ * cause, and only an expectation passes.
+ *
+ * `definitionKind` defaults to a probe per row, for a read of a few findings. A read over the list
+ * joins the definition and passes its column: the probe, a correlated subquery, keeps Postgres
+ * from running the query in parallel, which doubles its time on a large estate.
  */
-export const findingListState = (views: RepositoryContext['views']) => sql<FindingListState>`case
+export const findingListState = (views: RepositoryContext['views'], definitionKind: SQLWrapper = findingDefinitionKind(views)) => sql<FindingListState>`case
   when ${views.assetEvidence.currentState} = 'applicable' then 'applicable'
-  when ${views.assetEvidence.currentStateOrigin} = 'not_exposed'
-    and (${views.assetEvidence.mitreTechniqueId} is not null or ${views.assetEvidence.misconfigurationCheck} = ${sql.raw(`'${TESTED_MISCONFIGURATION_CHECK}'`)}) then 'passed'
+  when ${views.assetEvidence.currentStateOrigin} = 'not_exposed' and ${definitionKind} = 'expectation' then 'passed'
   when ${views.assetEvidence.currentStateOrigin} in ('not_exposed', 'no_longer_reported') then 'resolved'
   else 'set_aside'
 end`;

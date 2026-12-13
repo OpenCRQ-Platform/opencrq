@@ -1,4 +1,4 @@
-import type { ScenarioFindingOperatorFilter, ScenarioFindingSortKey, ScenarioFindingTypeFilter } from '@app/module/client';
+import type { ScenarioFindingOperatorFilter, ScenarioFindingSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -25,7 +25,8 @@ import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '..
 import { useTRPC } from '../../../lib';
 import { daysSince, formatDate, getAssetCategoryLabel, isEvidenceStateFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
-import { configurationCheckTypeLabel, misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { findingTypeLabel } from '../../findings-home/ui/finding-type-filter';
 import { RiskScenarioFixes } from './risk-scenario-fixes';
 import { FigureFamilyDate } from './figure-family-date';
 import { isFindingsSeverityFilter } from './risk-scenario-findings-utils';
@@ -38,9 +39,6 @@ const DEFAULT_SORTING = [{ id: 'score', desc: true }];
 
 const toSortKey = (columnId: string | undefined): ScenarioFindingSortKey | undefined =>
   SCENARIO_FINDING_SORT_KEYS.find((key) => key === columnId);
-
-const findingTypeLabel = (type: Exclude<ScenarioFindingTypeFilter, 'all'>): string =>
-  (type === 'vulnerability' ? t`Vulnerability` : configurationCheckTypeLabel());
 
 const operatorLabel = (operatedBy: Exclude<ScenarioFindingOperatorFilter, 'all'>): string =>
   (operatedBy === 'own' ? t`Your assets` : t`Third parties`);
@@ -115,7 +113,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       cell: ({ row }): ReactElement => (
         <EvidenceStateChip
           state={row.original.currentState ?? 'applicable'}
-          kind="cve"
+          kind={row.original.findingType === 'expectation' ? 'technique' : 'cve'}
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />
@@ -168,6 +166,14 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
           </span>
         );
       },
+    },
+    {
+      id: 'type',
+      accessorFn: (row) => findingTypeLabel(row.findingType),
+      enableSorting: false,
+      header: t`Type`,
+      size: 160,
+      cell: ({ row }): ReactElement => <Chip label={findingTypeLabel(row.original.findingType)} />,
     },
     ...stateColumns,
     {

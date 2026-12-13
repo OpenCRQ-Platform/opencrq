@@ -255,6 +255,26 @@ describe('Unique findings', () => {
         expect(page.items.find((row) => row.cveId === 'CVE-2026-4000')).toMatchObject({ score: 70, band: 'high', worstScore: 69, worstBand: 'medium' });
       });
 
+      it('should type a CVE group a vulnerability, a technique and a tls-pqc group expectations and an unrecognised line a misconfiguration', async () => {
+        const storeCheck = (kind: 'no_tls13' | 'unrecognised_line') => db.insert(uniqueFindingScores).values([{
+          id: uuidv7(), tenantId: adminTenantId, organizationId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind,
+          score: null, band: null, worstScore: null, affectedAssetCount: 1, firstSeenAt: new Date(),
+        }]);
+        await storeCheck('no_tls13');
+        await storeCheck('unrecognised_line');
+
+        const typeOf = async (type: 'vulnerability' | 'misconfiguration' | 'expectation' | null) => Object.fromEntries((await services.withOrigin(adminOrigin).findingScore.listUniqueFindings({
+          page: 1, limit: 50, source: null, mappedToOrganizationId: null, search: null, type, sortBy: 'score', sortDesc: true,
+        })).items.map((row) => [row.cveId ?? row.mitreTechniqueExternalId ?? row.misconfigurationKind, row.type]));
+
+        expect(await typeOf(null)).toEqual({
+          'CVE-2026-1000': 'vulnerability', 'CVE-2026-2000': 'vulnerability', 'CVE-2026-4000': 'vulnerability',
+          T1003: 'expectation', no_tls13: 'expectation', unrecognised_line: 'misconfiguration',
+        });
+        expect(Object.keys(await typeOf('expectation')).sort()).toEqual(['T1003', 'no_tls13']);
+        expect(Object.keys(await typeOf('misconfiguration'))).toEqual(['unrecognised_line']);
+      });
+
       it('should give a technique group no score and its own expectation', async () => {
         const technique = (await listUnique()).items.find((row) => row.mitreTechniqueExternalId === 'T1003');
 

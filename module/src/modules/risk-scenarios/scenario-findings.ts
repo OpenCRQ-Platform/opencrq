@@ -50,6 +50,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
       cvss: views.cve.cvss,
       epss: views.cve.epss,
       kev: cisaListedSql(views.cve).as('kev'),
+      kind: views.findingDefinitions.kind,
       misconfigurationKind: views.assetEvidence.misconfigurationKind,
       misconfigurationPort: views.assetEvidence.misconfigurationPort,
       userId: views.assetEvidence.userId,
@@ -62,6 +63,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
       dismissalType: latest.dismissalType,
     })
     .from(views.assetEvidence)
+    .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
     .leftJoinLateral(latest, LATERAL_ON)
     .where(and(
@@ -90,6 +92,7 @@ export const scenarioFindingColumns = (findings: ScenarioFindings) => ({
   cvss: findings.cvss,
   epss: findings.epss,
   kev: findings.kev,
+  kind: findings.kind,
   misconfigurationKind: findings.misconfigurationKind,
   misconfigurationPort: findings.misconfigurationPort,
   userId: findings.userId,
@@ -116,7 +119,7 @@ export const scenarioFindingsWhere = (
   return and(
     state === 'all' ? undefined : state === 'dismissed' ? sql`${findings.currentState} = 'dismissed'` : applicableFinding(findings),
     severity === 'all' ? undefined : severity === 'unscored' ? isNull(views.findingScores.band) : eq(views.findingScores.band, severity),
-    type === 'all' ? undefined : type === 'vulnerability' ? isNotNull(findings.cveId) : isNotNull(findings.misconfigurationKind),
+    type === 'all' ? undefined : eq(findings.kind, type),
     operatedBy === 'all' ? undefined : operatedBy === 'third-party' ? operated : sql`not ${operated}`,
   );
 };

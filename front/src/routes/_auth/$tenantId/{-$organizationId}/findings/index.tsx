@@ -9,7 +9,7 @@ import { Trans } from '@lingui/react/macro';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
 import { ListEmptyCard } from '../../../../../components/ui/list-empty-card';
 import { DebouncedSearchField } from '../../../../../components/shared';
-import { FINDINGS_LIST_SEARCH_DEFAULTS, findingsListSearchSchema } from '../../../../../features/findings-home/findings-list-search';
+import { FINDINGS_LIST_SEARCH_DEFAULTS, findingsListSearchSchema, findingSourceSearchParam } from '../../../../../features/findings-home/findings-list-search';
 import {
   FindingListStateFilter,
   FindingsListShell,
@@ -24,7 +24,7 @@ import {
 import { ManageScopeAssetsButton } from '../../../../../features/organizations';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
 import { useTRPC } from '../../../../../lib';
-import { DEFAULT_FINDING_LIST_STATES, formatFindingListStates, parseFindingListStates, resolveOptionFilter } from '../../../../../utils';
+import { DEFAULT_FINDING_LIST_STATES, findingListStatesForType, formatFindingListStates, parseFindingListStates, resolveOptionFilter, typeCanPass } from '../../../../../utils';
 
 const TABLE_ID = 'findings';
 const PAGE_LIMIT = 50;
@@ -153,6 +153,7 @@ const FindingsPage = () => {
             <FindingListStateFilter
               value={states}
               counts={data?.stateCounts}
+              canPass={typeCanPass(filters.type)}
               onChange={(checked) => {
                 setFilters({ state: formatFindingListStates(checked) });
                 // Page 3 of the old filter is a slice of a list that no longer exists.
@@ -162,7 +163,7 @@ const FindingsPage = () => {
             <FindingTypeFilter
               value={filters.type}
               onChange={(type) => {
-                setFilters({ type });
+                setFilters({ type, state: formatFindingListStates(findingListStatesForType(states, type)) });
                 setPage(1);
               }}
             />
@@ -170,7 +171,7 @@ const FindingsPage = () => {
               value={resolvedSource}
               sourceCounts={sourceCounts}
               onChange={(value) => {
-                setFilters({ source: findingsListSearchSchema.shape.source.parse(value) });
+                setFilters({ source: findingSourceSearchParam.parse(value) });
                 setPage(1);
               }}
             />
