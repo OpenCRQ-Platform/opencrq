@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { ObservationAnswer, OutsideAnswer } from '@app/module';
+import type { IgnoredEffects, ObservationAnswer, OutsideAnswer } from '@app/module';
 import { z } from 'zod';
 import type { RateLimiter } from './rate-limiter';
 
@@ -42,9 +42,16 @@ interface WireAnswer {
   id: string | null,
   outcome: ObservationAnswer['outcome'],
   reason?: string,
+  /** The ids of an accepted message's `effects` written nowhere. */
+  ignoredEffects?: IgnoredEffects,
 }
 
-const toWire = ({ id, answer }: OutsideAnswer): WireAnswer => ({ id, outcome: answer.outcome, ...('reason' in answer ? { reason: answer.reason } : {}) });
+const toWire = ({ id, answer }: OutsideAnswer): WireAnswer => ({
+  id,
+  outcome: answer.outcome,
+  ...('reason' in answer ? { reason: answer.reason } : {}),
+  ...(answer.outcome === 'accepted' && answer.ignoredEffects !== undefined ? { ignoredEffects: answer.ignoredEffects } : {}),
+});
 
 const echoedId = (item: unknown): string | null => {
   const id: unknown = typeof item === 'object' && item !== null ? (item as { id?: unknown }).id : undefined;

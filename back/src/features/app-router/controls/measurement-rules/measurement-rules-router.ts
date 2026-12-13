@@ -5,7 +5,6 @@ import {
   EXPECTATION_TYPE_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
   FindingDefinitionNotFoundError,
-  INTEGRATION_SOURCES,
   MAPPING_CHANGE_CAUSE_VALUES,
   MAPPING_CHANGE_VALUES,
   MAPPING_ORIGIN_VALUES,
@@ -138,7 +137,8 @@ const FINDING_MAPPING_ADDRESS = z.discriminatedUnion('type', [
 
 const MAPPING_VALUE_INPUT = z.object({ definitionId: z.uuid(), capabilityId: z.uuid(), techniqueExternalId: z.string().trim().min(1).max(32).nullable() });
 
-const MAPPING_SOURCE_SCHEMA = z.enum([...INTEGRATION_SOURCES, 'xtm_one', 'manual', 'unknown']).nullable();
+/** A connector's integration source, `xtm_one`, `manual`, `unknown`, or the type an outside source was registered under. */
+const MAPPING_SOURCE_SCHEMA = z.string().nullable();
 
 const ORIGIN_SCHEMA = z.object({
   kind: z.enum(MAPPING_ORIGIN_VALUES),

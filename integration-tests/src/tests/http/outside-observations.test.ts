@@ -1,5 +1,5 @@
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, controlCapabilities, findingDefinitionMappings, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
 import { asc, count, eq } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
@@ -64,6 +64,27 @@ describe('Observations posted by an outside source (HTTP)', () => {
       { id: 'm-3', outcome: 'asset_unknown' },
     ] });
     expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
+  });
+
+  it('writes the effects of an accepted message on its definition\'s mapping with the source as origin, naming the ids it does not know', async () => {
+    const { plainToken } = await register('acme');
+    const mapping = async () => (await db
+      .select({ origin: findingDefinitionMappings.origin, source: findingDefinitionMappings.source, control: controlCapabilities.externalId, technique: findingDefinitionMappings.techniqueExternalId })
+      .from(findingDefinitionMappings)
+      .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappings.capabilityId))
+      .where(eq(findingDefinitionMappings.tenantId, tenantId)))
+      .map((row) => `${row.origin}:${row.source}:${row.control}:${row.technique ?? ''}`).sort();
+
+    const res = await post(plainToken, { messages: [{
+      ...cve('m-1'),
+      effects: { controls: [{ id: 'PATCH', techniques: [{ id: 'T1190', function: 'prevent' }] }, { id: 'NOT-A-CONTROL' }] },
+    }] });
+
+    expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: [] } }] });
+    expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
+
+    await post(plainToken, { messages: [{ ...cve('m-1'), effects: { controls: [] } }] });
+    expect(await mapping()).toEqual([]);
   });
 
   it('changes nothing when a call is sent again', async () => {
