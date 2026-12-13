@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { ConnectorScopeKind } from './inventory';
 import { DRATA_SOURCE } from '../controls/capability/constants';
 import { defineRepository } from '../../registry';
+import { reportedObservation } from '../supporting-assets/reported-observation';
 
 const totalOf = async (query: PromiseLike<Array<{ total: number }>>): Promise<number> => {
   const rows = await query;
@@ -35,7 +36,7 @@ export const connectorsRepository = defineRepository({
       findings: () => totalOf(db
         .select({ total: sql<number>`count(distinct ${views.assetEvidenceSources.assetEvidenceId})` })
         .from(views.assetEvidenceSources)
-        .where(eq(views.assetEvidenceSources.tenantId, tenantId))),
+        .where(and(eq(views.assetEvidenceSources.tenantId, tenantId), reportedObservation(views)))),
       // A derived value also pools published assessments, so only one Drata fed counts as ingested.
       capability_assessments: () => totalOf(db
         .select({ total: sql<number>`count(distinct ${views.controlCapabilityAssessmentSources.assessmentId})` })

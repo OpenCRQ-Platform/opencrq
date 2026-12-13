@@ -583,7 +583,7 @@ describe('buildAttackEvidenceRows', () => {
       sourceInjectId: 'inject-1',
       sourceInjectorContractId: null,
       connectorId: 'connector-1',
-      sourceFindingId: 'scenario-scenario-1',
+      sourceFindingId: 'asset-1:T1110.001:detection:SIEM:scenario-1',
       scope: 'scenario-1',
       reason: 'Not detected by SIEM in simulation Spring Drill',
     }]);

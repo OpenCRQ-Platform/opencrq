@@ -281,7 +281,7 @@ describe('data_changed doorbell hygiene', () => {
       id: evidenceId, supportingAssetId: assetId, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention',
     }]);
     const sourceId = uuidv7();
-    await db.insert(assetEvidenceSources).values([{ id: sourceId, tenantId, assetEvidenceId: evidenceId, reportedSeverity: 'low' }]);
+    await db.insert(assetEvidenceSources).values([{ source: 'unknown', id: sourceId, tenantId, assetEvidenceId: evidenceId, reportedSeverity: 'low' }]);
     const inserted = await waitForEvent((event) => event.table === 'asset_evidence_sources' && event.op === 'INSERT');
     expect(inserted.tenantId).toBe(tenantId);
 

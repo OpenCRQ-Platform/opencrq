@@ -62,7 +62,7 @@ describe('Unique findings', () => {
 
   const reportedBy = async (evidenceId: string, connectorId: string): Promise<void> => {
     await db.insert(assetEvidenceSources).values([{
-      id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId: `finding-${evidenceId}`, evaluatedAt: new Date(),
+      source: 'openaev', id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId: `finding-${evidenceId}`, evaluatedAt: new Date(),
     }]);
   };
 

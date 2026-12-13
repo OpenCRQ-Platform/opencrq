@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { SeedContext } from '../platform-seed-registry';
 import type { HndlAssetSpec, HndlPrimaryAsset } from '../data/hndl-demo';
 import { AttackOutcome_HarvestNowDecryptLater } from '../../modules/attack-outcomes/data';
+import { observationResult, observationStatus } from '../../modules/supporting-assets/observation-status';
 import { supportToPrimaryLinks } from '../../modules/asset-dependencies/schema';
 import { BusinessValueCategory_PersonalData, BusinessValueCategory_ProprietaryInformation } from '../../modules/business-value-categories/data';
 import { primaryAssetBusinessValueCategories } from '../../modules/business-value-categories/schema';
@@ -234,6 +235,8 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
   const verdictRows: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
   HNDL_ASSET_SPECS.forEach((spec, assetIndex) => {
     const openaevAssetId = hndlOpenaevAssetId(assetIndex);
+    // The latest run that tested the asset walked it whole: a check it left out is retired.
+    const latest = spec.checks.findLast((check) => check.ports.length > 0);
     for (const { kind, port, runs } of checksOf(spec)) {
       const findingIndex = evidenceRows.length;
       const id = hndlDemoFindingId(findingIndex);
@@ -264,6 +267,16 @@ const seedEstate = async ({ db, now }: Pick<SeedContext, 'db' | 'now'>) => {
         connectorId: IntegrationSetting_AcmeOpenaev,
         sourceFindingId,
         scope: tlsPqcScope(openaevAssetId, port),
+        source: 'openaev',
+        status: observationStatus({
+          expectation: true,
+          origin: 'connector',
+          withdrawn: false,
+          exposed: last.line !== null,
+          reporting: latest === undefined || !latest.ports.includes(port) || waveAt(last.wave).getTime() >= waveAt(latest.wave).getTime(),
+        }),
+        result: observationResult(true, last.line !== null),
+        observedAt: waveAt(last.wave),
         isExposed: last.line !== null,
         reason: last.line,
         externalReference: last.line === null ? null : `${lastWave.injectId}:${kind}:${port}`,

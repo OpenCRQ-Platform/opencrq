@@ -266,13 +266,13 @@ describe('Multi-tenant Isolation', () => {
     it('should refuse in the database a finding source filed under another tenant than its finding', async () => {
       const assetEvidenceId = await createFinding(userAOrigin, tenantAId);
 
-      await expect(db.insert(assetEvidenceSources).values({ id: uuidv7(), tenantId: tenantBId, assetEvidenceId }))
+      await expect(db.insert(assetEvidenceSources).values({ source: 'unknown', id: uuidv7(), tenantId: tenantBId, assetEvidenceId }))
         .rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'asset_evidence_sources_evidence_tenant_fk' } });
     });
 
     it('should refuse in the database a source\'s software filed under another tenant than its source', async () => {
       const assetEvidenceSourceId = uuidv7();
-      await db.insert(assetEvidenceSources).values({ id: assetEvidenceSourceId, tenantId: tenantAId, assetEvidenceId: await createFinding(userAOrigin, tenantAId) });
+      await db.insert(assetEvidenceSources).values({ source: 'unknown', id: assetEvidenceSourceId, tenantId: tenantAId, assetEvidenceId: await createFinding(userAOrigin, tenantAId) });
 
       await expect(db.insert(assetEvidenceSourceSoftware).values({ id: uuidv7(), tenantId: tenantBId, assetEvidenceSourceId, name: 'openssl', version: '3.0.1' }))
         .rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'asset_evidence_source_software_source_fk' } });

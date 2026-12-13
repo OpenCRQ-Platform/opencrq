@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind, ObservationStatus } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, PushedEvidenceOutcome, ReportedSoftware } from './types';
@@ -50,6 +50,7 @@ import { buildAssetIdentityIndex } from './asset-identity';
 import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-freshness';
 import { compareFindingKeys } from './finding-lock-order';
 import { deriveFindingState } from './finding-state';
+import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { resolveAssetAttributes, resolveDerivedName, resolveObservationProperties } from './attribute-resolution';
 import { computeCriticalityLifts, diffCriticalityLifts, toReprojectionBatches } from './criticality-lift';
 import { assembleManagedTags, checkTagMerge, displayAssetTags, resolveTagRoot, subtreeAssetCounts } from './tag-merge';
@@ -330,9 +331,9 @@ const claimFindingLocks = async (repo: SupportingAssetsRepo): Promise<void> => {
 
 /**
  * Appends, dated now, the history row each finding's sources call for (`deriveFindingState`), over
- * the given findings, or over the findings of the given assets the caller holds locked. A finding
- * no connector reports is left alone. Returns the rows written, each with the state its finding
- * held before.
+ * the given findings, or over the findings of the given assets the caller holds locked, and stores
+ * on each source the status that reading gives it. A finding no source reports is left alone.
+ * Returns the rows written, each with the state its finding held before.
  */
 const rederiveFindings = async (
   repo: SupportingAssetsRepo,
@@ -342,6 +343,7 @@ const rederiveFindings = async (
 ) => {
   const ids = 'assetIds' in scope ? scope.assetIds : scope.evidenceIds;
   const sourcesByEvidenceId = new Map<string, Array<SourceStanding>>();
+  const statusChanges: Array<{ id: string, status: ObservationStatus }> = [];
   for (let i = 0; i < ids.length; i += BATCH_CHUNK_SIZE) {
     const chunk = ids.slice(i, i + BATCH_CHUNK_SIZE);
     for (const source of await repo.findEvidenceSourceVerdicts('assetIds' in scope ? { assetIds: chunk } : { evidenceIds: chunk })) {
@@ -349,16 +351,30 @@ const rederiveFindings = async (
       if ('lockedIds' in scope && !scope.lockedIds.has(source.assetEvidenceId)) {
         continue;
       }
+      const reporting = isSourceStillReporting(source);
+      const status = observationStatus({
+        expectation: findingIsExpectation(source),
+        origin: source.origin,
+        withdrawn: source.withdrawnAt !== null,
+        exposed: source.isExposed,
+        reporting,
+      });
+      if (status !== source.status) {
+        statusChanges.push({ id: source.id, status });
+      }
       const sources = sourcesByEvidenceId.get(source.assetEvidenceId) ?? [];
       sources.push({
         id: source.id,
         verdictAt: sourceVerdictAt(source),
         exposed: source.isExposed,
-        reporting: isSourceStillReporting(source),
+        reporting,
         reason: source.reason,
       });
       sourcesByEvidenceId.set(source.assetEvidenceId, sources);
     }
+  }
+  for (let i = 0; i < statusChanges.length; i += BATCH_CHUNK_SIZE) {
+    await repo.setEvidenceSourceStatuses(statusChanges.slice(i, i + BATCH_CHUNK_SIZE));
   }
 
   const evidenceIds = [...sourcesByEvidenceId.keys()];
@@ -455,6 +471,7 @@ const upsertEvidenceBatch = async (
   const now = new Date();
   const verdictRows = buildVerdictChanges({ evidences, upsertedByKey, standings, tenantId: eventOrigin.tenantId, now });
 
+  const connectorSources = await repo.findConnectorSources([...new Set(evidences.flatMap((e) => (e.connectorId === null ? [] : [e.connectorId])))]);
   // Per-source observation: one row per canonical finding for this connector's own sync,
   // carrying its own first/last seen and reported severity (CAP-4/CAP-5).
   const sourceReports = dedupeSourcesByMostRecent(evidences).flatMap((e) => {
@@ -462,13 +479,20 @@ const upsertEvidenceBatch = async (
     if (!upserted) {
       return [];
     }
+    const origin = e.origin ?? 'connector';
+    const expectation = findingIsExpectation(e);
     return [{ software: e.software, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
-      origin: e.origin ?? 'connector',
+      origin,
+      source: origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown',
+      // Written as reported: `rederiveFindings` below closes it if its source has walked past it since.
+      status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
+      result: observationResult(expectation, e.isExposed),
+      observedAt: e.evaluatedAt,
       pushedSource: e.pushedSource ?? null,
       readsVersion: e.readsVersion ?? false,
       withdrawnAt: null,
@@ -2084,6 +2108,13 @@ export const supportingAssetsService = defineService(
         }
         throw error;
       }
+      await atomicRepo.insertManualObservation({
+        id: uuidv7(),
+        tenantId: eventOrigin.tenantId,
+        assetEvidenceId: values.id,
+        createdBy: values.userId ?? null,
+        observedAt: now,
+      });
       await atomicRepo.insertEvidenceHistory({
         id: uuidv7(),
         tenantId: eventOrigin.tenantId,
@@ -2163,7 +2194,7 @@ export const supportingAssetsService = defineService(
     if (!evidence) {
       throw newError('Evidence not found');
     }
-    // A finding a person attached carries no observation, so nothing will ever come and supersede
+    // A finding a person attached carries no reported observation, so nothing will ever come and supersede
     // the row this would write. Handing it back to automation there is not a weaker guarantee, it
     // is an empty one. A source whose connector was since deleted (`connectorId` nulled) is no
     // better: nothing will ever refresh it either.
@@ -2193,10 +2224,10 @@ export const supportingAssetsService = defineService(
   },
 
   /**
-   * Drops a finding a person attached by hand, with everything hanging off it (history, score and
-   * its journal, all cascading).
+   * Drops a finding a person attached by hand, with everything hanging off it (its `manual`
+   * observation, history, score and its journal, all cascading).
    *
-   * Refused as soon as one observation exists, whatever its connector's fate: a connector still
+   * Refused as soon as one reported observation exists, whatever its connector's fate: a connector still
    * reporting it would recreate it at the next sync, and one since deleted left a row that is a
    * record of what was actually seen. Setting aside is what answers on those.
    */
@@ -2476,6 +2507,7 @@ export const supportingAssetsService = defineService(
           sourceFindingId: key,
           origin: 'xtm_one',
           pushedSource: f.source,
+          scope: f.source,
           readsVersion: f.readsVersion ?? false,
           externalReference: f.externalReference ?? null,
           reportedSeverity: f.severity ?? null,

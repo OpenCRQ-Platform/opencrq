@@ -458,10 +458,22 @@ const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
  * per-type verdict to look up, follows `expectation_status` (anything but `SUCCESS`, `PARTIAL`
  * included, is exposed).
  *
- * `sourceFindingId` and `scope` come from the scenario, so every replay of it lands on the same
- * evidence. A simulation or inject OpenAEV pruned stays `null`, and the reason then drops its
+ * `sourceFindingId` is `expectationObservationId` and `scope` the scenario, so every replay of it
+ * lands on the same evidence. A simulation or inject OpenAEV pruned stays `null`, and the reason then drops its
  * "in simulation" clause.
  */
+/**
+ * One per OpenAEV asset, technique, expectation type, security platform type and scenario, the grain
+ * of the finding on that asset. The injector contract stays out: it can arrive after the observation.
+ */
+export const expectationObservationId = (key: {
+  openaevAssetId: string,
+  techniqueExternalId: string,
+  expectationType: string,
+  securityPlatformType: string,
+  scenarioId: string,
+}): string => `${key.openaevAssetId}:${key.techniqueExternalId}:${key.expectationType}:${key.securityPlatformType}:${key.scenarioId}`;
+
 export const buildAttackEvidenceRows = (params: {
   observations: ReadonlyArray<AttackObservation>,
   assetIdMap: ReadonlyMap<string, string>,
@@ -520,7 +532,13 @@ export const buildAttackEvidenceRows = (params: {
         sourceInjectId: observation.last_inject_id,
         sourceInjectorContractId: null,
         connectorId,
-        sourceFindingId: `scenario-${observation.scenario_id}`,
+        sourceFindingId: expectationObservationId({
+          openaevAssetId: observation.asset_id,
+          techniqueExternalId: observation.attack_pattern_external_id,
+          expectationType,
+          securityPlatformType,
+          scenarioId: observation.scenario_id,
+        }),
         scope: observation.scenario_id,
         reason: `${verb} by ${securityPlatformType}${simulationClause}`,
       });

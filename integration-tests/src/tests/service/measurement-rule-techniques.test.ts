@@ -53,7 +53,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
       id, tenantId: tenant, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port, currentState: state,
     });
     if (tenant === tenantId) {
-      await db.insert(assetEvidenceSources).values({ id: uuidv7(), tenantId, assetEvidenceId: id, connectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date() });
+      await db.insert(assetEvidenceSources).values({ source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date() });
     }
     return id;
   };

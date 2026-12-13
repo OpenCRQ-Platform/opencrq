@@ -398,9 +398,9 @@ describe('buildExpectationEvidenceRows', () => {
     expect(rows[0].securityPlatformType).toBe('unknown');
   });
 
-  it('stamps sourceFindingId from the scenario, the one id a replay preserves', () => {
+  it('stamps sourceFindingId from the OpenAEV asset, the technique, the expectation type, the platform and the scenario, never the expectation id', () => {
     const rows = buildExpectationEvidenceRows({ ...baseParams, relevant: [expectation({ inject_expectation_id: 'exp-42' })] });
-    expect(rows[0].sourceFindingId).toBe('scenario-scenario-1');
+    expect(rows[0].sourceFindingId).toBe('asset-1:T1110.001:detection:SIEM:scenario-1');
     expect(rows[0].scope).toBe('scenario-1');
   });
 

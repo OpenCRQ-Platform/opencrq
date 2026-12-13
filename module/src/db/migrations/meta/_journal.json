@@ -412,6 +412,13 @@
       "when": 1797137432264,
       "tag": "0058_every_finding_has_a_definition",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797140740938,
+      "tag": "0059_observation_with_a_status",
+      "breakpoints": true
     }
   ],
   "version": "7",

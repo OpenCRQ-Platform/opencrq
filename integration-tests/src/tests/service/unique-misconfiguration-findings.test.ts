@@ -71,7 +71,7 @@ describe('Misconfigurations as unique findings', () => {
       }]);
     }
     await db.insert(assetEvidenceSources).values([{
-      id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date(),
+      source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date(),
     }]);
     return id;
   };

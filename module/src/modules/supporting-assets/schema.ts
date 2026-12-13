@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
@@ -10,7 +10,7 @@ import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -720,8 +720,9 @@ export const assetEvidence = pgTable('asset_evidence', {
 defineSecurityPolicies(assetEvidence, tenantIsolationPolicy, nativeMarkingPolicy, supportingAssetMarkingPolicy);
 
 /**
- * One row per connector reporting a finding on a canonical `asset_evidence` row: its own first
- * seen, last seen and reported severity, per CAP-4/CAP-5. A hand-attached finding has no row here.
+ * One observation of a finding by one source: a connector, an XTM One push, or the person who added
+ * the finding by hand (`origin` `manual`, one row carrying its author), with its own first seen, last
+ * seen and reported severity, per CAP-4/CAP-5.
  */
 export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   id: uuid('id').primaryKey(),
@@ -735,10 +736,19 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
    */
   sourceFindingId: text('source_finding_id'),
   /**
-   * Who reports it: a connector of this instance, or an XTM One push (no connector, `sourceFindingId`
-   * `xtm_one:<source>:<XTM One finding id>`), which stands until XTM One withdraws it.
+   * Who reports it: a connector of this instance, an XTM One push (no connector, `sourceFindingId`
+   * `xtm_one:<source>:<XTM One finding id>`), which stands until XTM One withdraws it, or a person.
    */
   origin: text('origin').notNull().default('connector').$type<EvidenceSourceOrigin>(),
+  source: text('source').notNull().$type<ObservationSource>(),
+  /** Written by every writer and by `rederiveFindings`, which alone turns a source's silence into a closing. */
+  status: text('status').notNull().default('open').$type<ObservationStatus>(),
+  /** On an expectation's observation only. */
+  result: text('result').$type<ObservationResult>(),
+  /** When the source made the observation: `evaluatedAt`, or the sync that sent it when the source dates none. */
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull().defaultNow(),
+  /** The person who added the finding by hand, on its `manual` observation only. */
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   /** The scanner, EDR or code scanner XTM One read the finding from (`tenable`, `dependabot`); null for a connector. */
   pushedSource: text('pushed_source'),
   /** Whether the source reads installed versions, so its look at the asset counts as patch coverage. */
@@ -747,7 +757,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   /**
    * Which repeated probe made this assertion, matching `assetEnumerations.scope`: the scenario for
-   * OpenAEV, empty for a connector whose sync walks an asset whole.
+   * OpenAEV, empty for a connector whose sync walks an asset whole. An XTM One push takes its
+   * `pushedSource`, which groups a scanner's observations.
    */
   scope: text('scope').notNull().default(''),
   /**
@@ -774,6 +785,9 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   unique('asset_evidence_sources_uq').on(table.assetEvidenceId, table.connectorId, table.sourceFindingId).nullsNotDistinct(),
   check('asset_evidence_sources_origin_ck', sql`${table.origin} IN (${literals(EVIDENCE_SOURCE_ORIGIN_VALUES)})`),
   check('asset_evidence_sources_pushed_ck', sql`${table.origin} = 'connector' OR ${table.connectorId} IS NULL`),
+  check('asset_evidence_sources_status_ck', sql`${table.status} IN (${literals(OBSERVATION_STATUS_VALUES)})`),
+  check('asset_evidence_sources_result_ck', sql`${table.result} IN (${literals(OBSERVATION_RESULT_VALUES)})`),
+  index('asset_evidence_sources_created_by_idx').on(table.createdBy).where(sql`${table.createdBy} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),
   // The tenant-wide reads count and join a tenant's findings from this index alone.
