@@ -30,6 +30,7 @@ import './features/maps';
 import './features/threat-parser';
 import './features/threat-uploader';
 import './features/xtm-peer-tokens';
+import './features/observations-api';
 import './features/job-logs';
 import './features/jobs-retention';
 import './features/microsoft-graph';

@@ -44,6 +44,7 @@ export const serviceAccountTokensRepository = defineRepository({
       expiresAt: views.serviceAccountTokens.expiresAt,
       revokedAt: views.serviceAccountTokens.revokedAt,
       createdAt: views.serviceAccountTokens.createdAt,
+      scope: views.serviceAccountTokens.scope,
     }).from(views.serviceAccountTokens)
       .where(eq(views.serviceAccountTokens.id, id))
       .limit(1);
@@ -63,6 +64,7 @@ export const serviceAccountTokensRepository = defineRepository({
         expiresAt: serviceAccountTokens.expiresAt,
         serviceAccountId: serviceAccountTokens.serviceAccountId,
         tenantId: serviceAccountTokens.tenantId,
+        scope: serviceAccountTokens.scope,
         saActive: serviceAccounts.active,
       })
       .from(serviceAccountTokens)
@@ -84,6 +86,24 @@ export const serviceAccountTokensRepository = defineRepository({
       .returning();
     return revoked.length;
   },
+
+  /** Whether the account carries an outside source, which no connector and no push identity holds. */
+  carriesOutsideSource: async ({ db, views }, serviceAccountId: string): Promise<boolean> => {
+    const rows = await db.select({ id: views.findingSourceRegistrations.id })
+      .from(views.findingSourceRegistrations)
+      .where(and(
+        eq(views.findingSourceRegistrations.serviceAccountId, serviceAccountId),
+        isNull(views.findingSourceRegistrations.connectorId),
+        isNull(views.findingSourceRegistrations.pushIdentity),
+      ))
+      .limit(1);
+    return rows.length > 0;
+  },
+
+  revokeAccountTokens: ({ db }, serviceAccountId: string) =>
+    db.update(serviceAccountTokens)
+      .set({ revokedAt: sqlAsDate(sql`now()`) })
+      .where(and(eq(serviceAccountTokens.serviceAccountId, serviceAccountId), isNull(serviceAccountTokens.revokedAt))),
 
   updateLastUsed: ({ db }, id: string) =>
     db.update(serviceAccountTokens).set({ lastUsedAt: sqlAsDate(sql`now()`) }).where(eq(serviceAccountTokens.id, id)),

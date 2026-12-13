@@ -21,6 +21,8 @@ const ServiceAccountDetails = () => {
   const { data: groups } = useQuery(trpc.serviceAccounts.getServiceAccountGroups.queryOptions({ serviceAccountId: initial.id }));
   const { data: roles } = useQuery(trpc.serviceAccounts.getServiceAccountRoles.queryOptions({ serviceAccountId: initial.id }));
   const hasManageSecurity = useHasManageSecurity();
+  const { data: outsideSources } = useQuery(trpc.findingSources.listOutsideSources.queryOptions(undefined, { enabled: hasManageSecurity }));
+  const externalConnector = outsideSources?.find((source) => source.serviceAccountId === initial.id);
 
   if (isLoading) {
     return <Loader />;
@@ -36,7 +38,7 @@ const ServiceAccountDetails = () => {
           {sa.active
             ? <Chip severity="low" label={t`Active`} />
             : <Chip label={t`Inactive`} />}
-          {hasManageSecurity && <ManageServiceAccount serviceAccountId={sa.id} />}
+          {hasManageSecurity && externalConnector === undefined && <ManageServiceAccount serviceAccountId={sa.id} />}
         </div>
       }
     >
@@ -44,6 +46,7 @@ const ServiceAccountDetails = () => {
         <SectionCard title={t`Details`}>
           <InfoField title={t`Name`} value={sa.name} />
           <DescriptionField title={t`Description`} value={sa.description} />
+          {externalConnector !== undefined && <InfoField title={t`External connector`} value={externalConnector.sourceType} />}
           <CardField title={t`Status`}>
             {sa.active
               ? <Chip severity="low" label={t`Active`} />
@@ -83,7 +86,7 @@ const ServiceAccountDetails = () => {
         </Suspense>
       </SectionCard>
 
-      {hasManageSecurity && <ServiceAccountTokens serviceAccountId={sa.id} />}
+      {hasManageSecurity && <ServiceAccountTokens serviceAccountId={sa.id} readOnly={externalConnector !== undefined} />}
     </DetailPageLayout>
   );
 };

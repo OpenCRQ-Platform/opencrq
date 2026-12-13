@@ -20,7 +20,7 @@ import { isIntegrationSource } from '../integration-settings/schema';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from '../supporting-assets/asset-readable';
-import { DEFAULT_EVIDENCE_STATE, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
+import { DEFAULT_EVIDENCE_STATE, RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingAsset } from '../supporting-assets/finding-asset';
@@ -109,10 +109,15 @@ const findingReportedByNobody = ({ db, views }: Pick<RepositoryContext, 'db' | '
       .where(and(eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id), reportedObservation(views))),
   );
 
+/** The observations of a source no connector carries: an outside source's, never one of the platform's own. */
+const isOutsideObservation = (views: RepositoryContext['views']) => and(
+  isNull(views.assetEvidenceSources.connectorId),
+  notInArray(views.assetEvidenceSources.source, [...RESERVED_FINDING_SOURCE_TYPES]),
+);
+
 /**
- * The findings one integration source reports: the list's source filter and its count share it.
- * `user` is checked before `isIntegrationSource`, which otherwise silently drops any value it does
- * not recognise — `user` names no connector and would vanish there.
+ * The findings one source reports, an integration source or an outside one: the list's source filter
+ * and its count share it. `user` is checked first, since it names no source at all.
  */
 const findingsReportedBySource = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
@@ -121,8 +126,13 @@ const findingsReportedBySource = (
   if (source === NO_SOURCE) {
     return findingReportedByNobody({ db, views });
   }
-  if (source === null || !isIntegrationSource(source)) {
+  if (source === null || (!isIntegrationSource(source) && RESERVED_FINDING_SOURCE_TYPES.includes(source))) {
     return undefined;
+  }
+  if (!isIntegrationSource(source)) {
+    return inArray(views.assetEvidence.id, db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
+      .from(views.assetEvidenceSources)
+      .where(and(isOutsideObservation(views), eq(views.assetEvidenceSources.source, source))));
   }
   const sourceFilterSq = db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
     .from(views.assetEvidenceSources)
@@ -2042,6 +2052,16 @@ export const findingScoreRepository = defineRepository({
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .where(and(isOnFindingsList(views), onEstate))
       .groupBy(views.integrationSettings.source);
+    const byOutsideSource = await db
+      .select({
+        source: views.assetEvidenceSources.source,
+        findingCount: countDistinct(views.assetEvidenceSources.assetEvidenceId),
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .where(and(isOnFindingsList(views), onEstate, isOutsideObservation(views)))
+      .groupBy(views.assetEvidenceSources.source);
 
     const userRows = await db
       .select({ value: count() })
@@ -2056,6 +2076,7 @@ export const findingScoreRepository = defineRepository({
 
     return [
       ...bySource,
+      ...byOutsideSource,
       ...(userCount > 0 ? [{ source: NO_SOURCE, findingCount: userCount }] : []),
     ];
   },

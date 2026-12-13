@@ -1,0 +1,84 @@
+import { fastify } from 'fastify';
+import { describe, expect, it, vi } from 'vitest';
+import type { ObservationsRouteDeps } from './observations-routes';
+import { OBSERVATION_LIMIT_BYTES, OBSERVATIONS_BODY_LIMIT_BYTES, OBSERVATIONS_PATH, registerObservationsRoutes } from './observations-routes';
+import { createRateLimiter } from './rate-limiter';
+
+const ACCOUNT = { serviceAccountId: 'sa-1', tenantId: 'tenant-1' };
+const SOURCE = { id: 'registration-1', sourceType: 'acme', closesItself: true };
+
+const buildServer = (overrides: Partial<ObservationsRouteDeps> = {}) => {
+  const deps: ObservationsRouteDeps = {
+    authenticate: vi.fn().mockResolvedValue(ACCOUNT),
+    findSource: vi.fn().mockResolvedValue(SOURCE),
+    apply: vi.fn((_account, _source, items: ReadonlyArray<unknown>) => Promise.resolve(items.map((_, index) => ({ id: `m${index}`, answer: { outcome: 'accepted' as const } })))),
+    limiter: createRateLimiter({ capacity: 60, windowMs: 60_000 }),
+    logError: vi.fn(),
+    ...overrides,
+  };
+  const server = fastify();
+  registerObservationsRoutes(server, deps);
+  return { server, deps };
+};
+
+const post = (server: ReturnType<typeof fastify>, payload: unknown, token: string | null = 'flgrn_token') => server.inject({
+  method: 'POST',
+  url: OBSERVATIONS_PATH,
+  payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
+  headers: { 'content-type': 'application/json', ...(token === null ? {} : { authorization: `Bearer ${token}` }) },
+});
+
+describe('POST /api/observations', () => {
+  it('hands the messages to the service under the caller\'s source and answers each in order', async () => {
+    const { server, deps } = buildServer();
+    const res = await post(server, { messages: [{ id: 'a' }, { id: 'b' }] });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ answers: [{ id: 'm0', outcome: 'accepted' }, { id: 'm1', outcome: 'accepted' }] });
+    expect(deps.apply).toHaveBeenCalledWith(ACCOUNT, SOURCE, [{ id: 'a' }, { id: 'b' }]);
+  });
+
+  it('answers 401 without a bearer or with one no account holds, and 403 for an account registered as no source', async () => {
+    expect((await post(buildServer().server, { messages: [] }, null)).statusCode).toBe(401);
+    const unknown = buildServer({ authenticate: vi.fn().mockResolvedValue(null) });
+    const refused = await post(unknown.server, { messages: [] });
+    expect(refused.statusCode).toBe(401);
+    expect(refused.json()).toEqual({ error: 'Unauthorized' });
+    const unregistered = buildServer({ findSource: vi.fn().mockResolvedValue(undefined) });
+    const forbidden = await post(unregistered.server, { messages: [] });
+    expect(forbidden.statusCode).toBe(403);
+    expect(forbidden.json()).toEqual({ error: 'Forbidden' });
+    expect(unregistered.deps.apply).not.toHaveBeenCalled();
+  });
+
+  it('refuses more than 200 messages, a body that is not JSON, and one past 1 MiB, applying nothing', async () => {
+    const { server, deps } = buildServer();
+    expect((await post(server, { messages: Array.from({ length: 201 }, (_, index) => ({ id: String(index) })) })).statusCode).toBe(400);
+    expect((await post(server, '{"messages": [')).statusCode).toBe(400);
+    expect((await post(server, { messages: [{ id: 'x', evidence: 'x'.repeat(OBSERVATIONS_BODY_LIMIT_BYTES) }] })).statusCode).toBe(413);
+    expect((await post(server, { messages: [], source: 'acme' })).statusCode).toBe(400);
+    expect(deps.apply).not.toHaveBeenCalled();
+  });
+
+  it('refuses a message past 64 KiB alone and applies the others', async () => {
+    const { server, deps } = buildServer();
+    const res = await post(server, { messages: [{ id: 'big', evidence: 'x'.repeat(OBSERVATION_LIMIT_BYTES) }, { id: 'small' }] });
+    expect(res.json()).toEqual({ answers: [{ id: 'big', outcome: 'refused', reason: 'invalid_message' }, { id: 'm0', outcome: 'accepted' }] });
+    expect(deps.apply).toHaveBeenCalledWith(ACCOUNT, SOURCE, [{ id: 'small' }]);
+  });
+
+  it('answers 429 with a Retry-After once the registration spent its calls', async () => {
+    const { server } = buildServer({ limiter: createRateLimiter({ capacity: 1, windowMs: 60_000 }) });
+    expect((await post(server, { messages: [] })).statusCode).toBe(200);
+    const throttled = await post(server, { messages: [] });
+    expect(throttled.statusCode).toBe(429);
+    expect(throttled.headers['retry-after']).toBe('60');
+  });
+
+  it('answers 500 without detail when applying fails', async () => {
+    const { server, deps } = buildServer({ apply: vi.fn().mockRejectedValue(new Error('boom')) });
+    const res = await post(server, { messages: [{ id: 'a' }] });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: 'Applying the observations failed' });
+    expect(deps.logError).toHaveBeenCalled();
+  });
+});

@@ -28,6 +28,7 @@ const SOURCE_NAMES = Object.keys(FINDINGS_SOURCES) as Array<SourceName>;
  */
 const FINDING_WRITES = [
   'applyObservations',
+  'applyOutsideMessages',
   'applyStatement',
   'createEvidence',
   'dismissEvidence',
@@ -42,6 +43,8 @@ const FINDING_WRITES = [
 
 /** The files that write findings without a registered source, each with its reason: a new one is declared here. */
 const OTHER_WRITERS: Readonly<Record<string, string>> = {
+  'back/src/features/observations-api/observations-deps.ts':
+    'an outside connector posts the message itself: there is no adapter to register, the service validates and applies it as sent',
   'back/src/features/app-router/supporting-assets/supporting-assets-router.ts':
     'a person\'s finding and decisions, and the XTM One push and withdrawal, whose adapter the service runs itself',
   'back/src/features/openaev-sync/cve-findings-transaction.ts':

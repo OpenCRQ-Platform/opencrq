@@ -2063,7 +2063,8 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where('assetIds' in scope ? inArray(views.assetEvidence.supportingAssetId, ids) : inArray(views.assetEvidenceSources.assetEvidenceId, ids));
   },
-  findUnreportedObservations: ({ db, views }, connectorId: string, assetIds: ReadonlyArray<string>, asOf: Date) => {
+  /** A reporter is a connector of this instance, or an outside source, which no connector carries. */
+  findUnreportedObservations: ({ db, views }, reporter: { connectorId: string } | { outsideSource: string }, assetIds: ReadonlyArray<string>, asOf: Date) => {
     if (assetIds.length === 0) {
       return Promise.resolve([]);
     }
@@ -2079,7 +2080,9 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
-        eq(views.assetEvidenceSources.connectorId, connectorId),
+        'connectorId' in reporter
+          ? eq(views.assetEvidenceSources.connectorId, reporter.connectorId)
+          : and(isNull(views.assetEvidenceSources.connectorId), eq(views.assetEvidenceSources.source, reporter.outsideSource)),
         inUuids(views.assetEvidence.supportingAssetId, [...assetIds]),
         inArray(views.assetEvidenceSources.status, ['open', 'fixed']),
         sql`${views.assetEvidenceSources.lastReportedAt} < ${asOf.toISOString()}::timestamptz`,
@@ -2625,6 +2628,18 @@ export const supportingAssetsRepository = defineRepository({
     await db.insert(findingSourceRegistrations).values(row).onConflictDoNothing({
       target: [findingSourceRegistrations.tenantId, findingSourceRegistrations.pushIdentity],
     });
+  },
+  /** Binds a push identity's registration to the account that pushed, when it has none and that account carries no registration. */
+  bindPushRegistrationAccount: async ({ db, views }, pushIdentity: FindingSourcePushIdentity, serviceAccountId: string) => {
+    const [held] = await db.select({ id: views.findingSourceRegistrations.id })
+      .from(views.findingSourceRegistrations)
+      .where(eq(views.findingSourceRegistrations.serviceAccountId, serviceAccountId));
+    if (held === undefined) {
+      await db.update(findingSourceRegistrations)
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+        .set({ serviceAccountId, updatedAt: sql`now()` as unknown as Date })
+        .where(and(eq(findingSourceRegistrations.pushIdentity, pushIdentity), isNull(findingSourceRegistrations.serviceAccountId)));
+    }
   },
   /** The ids among these the tenant holds an asset under, read through the asset view. */
   findHeldAssetIds: async ({ db, views }, ids: Array<string>) => {

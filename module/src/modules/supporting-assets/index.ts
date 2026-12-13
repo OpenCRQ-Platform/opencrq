@@ -15,5 +15,5 @@ export { OBSERVATION_MESSAGE_VERSION, OBSERVATION_TECHNIQUE_ID, observationMessa
 export type { ObservationAnswer, ObservationMessage, ObservationRefusal, ValidObservationMessage } from './observation-message';
 export { supportingAssetsRepository } from './repository';
 export { xtmOnePushMessages, xtmOneWithdrawalMessages } from './xtm-one-adapter';
-export type { AppliedObservation } from './service';
+export type { AppliedObservation, OutsideAnswer } from './service';
 export { ConnectorBackedEvidenceError, CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, StatementRefusedError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';

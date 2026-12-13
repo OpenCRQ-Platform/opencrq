@@ -687,7 +687,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
       observations: z.array(z.object({
         id: z.uuid(),
         origin: z.enum(EVIDENCE_SOURCE_ORIGIN_VALUES),
-        source: z.enum([...INTEGRATION_SOURCES, 'xtm_one', 'manual', 'unknown']),
+        source: z.string(),
         subSource: z.string().nullable(),
         scope: z.string().nullable(),
         status: z.enum(OBSERVATION_STATUS_VALUES),
