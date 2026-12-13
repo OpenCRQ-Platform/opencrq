@@ -180,7 +180,7 @@ describe('Mapping rules on what a source says', () => {
     const listed = (await scoped().listMeasurementRulesWithMatches()).filter((rule) => rule.name === 'SMB everywhere');
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({ id, matchCount: 1, mode: 'add' });
-    expect(listed[0]!.controls.map((control) => control.capabilityId).sort()).toEqual([osh, ndr].sort());
+    expect(listed[0].controls.map((control) => control.capabilityId).sort()).toEqual([osh, ndr].sort());
     expect(await valuesOf(definitionId)).toEqual(['rule:NDR', 'rule:OSH']);
 
     await scoped().setMeasurementRuleEnabled(id, false);
@@ -198,15 +198,15 @@ describe('Mapping rules on what a source says', () => {
     await openaev('obs-hi', assetId, SMB_V1);
     const [low, high] = [await definitionOf('smb signing not required'), await definitionOf('smb v1 enabled')].sort();
     const sourceOf = async (definitionId: string) => (await db.execute<{ id: string }>(sql`
-      SELECT s.id FROM asset_evidence_sources s JOIN asset_evidence e ON e.id = s.asset_evidence_id WHERE e.definition_id = ${definitionId}`)).rows[0]!.id;
-    const [lowSource, highSource] = [await sourceOf(low!), await sourceOf(high!)];
+      SELECT s.id FROM asset_evidence_sources s JOIN asset_evidence e ON e.id = s.asset_evidence_id WHERE e.definition_id = ${definitionId}`)).rows[0].id;
+    const [lowSource, highSource] = [await sourceOf(low), await sourceOf(high)];
     const [osh, ndr] = [await capabilityIdOf('OSH'), await capabilityIdOf('NDR')];
     const input = ruleInput('SMB', ndr, { source: 'openaev', name: { match: 'regex', value: '^smb' } }, { mode: 'replace' });
     const { id } = await scoped().createMappingRule(input);
     const effect = (sourceId: string) => sql`
       INSERT INTO asset_evidence_source_effects (id, tenant_id, asset_evidence_source_id, capability_id) VALUES (${uuidv7()}, ${tenantId}, ${sourceId}, ${osh})`;
     const waitingOnTheRuleLock = async () => (await db.execute<{ waiting: number }>(sql`
-      SELECT count(*)::int AS waiting FROM pg_locks WHERE locktype = 'advisory' AND classid = 1568 AND NOT granted`)).rows[0]!.waiting;
+      SELECT count(*)::int AS waiting FROM pg_locks WHERE locktype = 'advisory' AND classid = 1568 AND NOT granted`)).rows[0].waiting;
 
     let edit: Promise<void> | undefined;
     await db.transaction(async (sync) => {
@@ -217,7 +217,7 @@ describe('Mapping rules on what a source says', () => {
     });
     await edit;
 
-    expect(await valuesOf(low!)).toEqual(['rule:NDR', 'rule:OSH']);
-    expect(await valuesOf(high!)).toEqual(['rule:NDR', 'rule:OSH']);
+    expect(await valuesOf(low)).toEqual(['rule:NDR', 'rule:OSH']);
+    expect(await valuesOf(high)).toEqual(['rule:NDR', 'rule:OSH']);
   });
 });

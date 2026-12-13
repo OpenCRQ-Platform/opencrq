@@ -45,9 +45,12 @@ $function$;--> statement-breakpoint
 -- sources' values on the definitions it targeted or targets. Only the values that change are written
 -- and logged. `app.mapping_cause`, set for the transaction, names the cause where the operation alone
 -- does not, and recomputes every rule an update touches, changed or not.
+-- Its statements are estimated far above what they cost, and compiling them would take longer than
+-- running them.
 CREATE OR REPLACE FUNCTION public.apply_mapping_rules()
  RETURNS trigger
  LANGUAGE plpgsql
+ SET jit TO off
 AS $function$
 DECLARE
   v_setting text := nullif(current_setting('app.mapping_cause', true), '');
@@ -295,41 +298,40 @@ BEGIN
           GROUP BY s.tenant_id, e.definition_id, s.source, fx.capability_id, fx.technique_external_id, fx.function
         ),
         held AS (
-          SELECT m.id, m.definition_id, m.rule_id, m.source, m.capability_id, m.measures, m.reach,
+          SELECT m.id, m.definition_id, coalesce(m.rule_id::text, m.source) AS owner_key, m.capability_id, m.measures, m.reach,
             coalesce(m.technique_external_id, '') AS technique_key, coalesce(m.function, '') AS function_key
           FROM public.finding_definition_mappings m
           WHERE %2$s = ANY($1) AND m.origin = $4
             AND EXISTS (SELECT 1 FROM public.tenants tn WHERE tn.id = m.tenant_id)
         ),
+        -- A full join has no nested-loop plan: the two sides are hashed or merged whatever their
+        -- estimates, which a rule edit on thousands of definitions leaves far too low.
+        paired AS (
+          SELECT h.id AS held_id, h.measures AS held_measures, h.reach AS held_reach, x.*
+          FROM (SELECT d.*, coalesce(d.rule_id::text, d.source) AS owner_key FROM desired d) x
+          FULL JOIN held h
+            ON (x.definition_id, x.owner_key, x.capability_id, x.technique_key, x.function_key)
+              = (h.definition_id, h.owner_key, h.capability_id, h.technique_key, h.function_key)
+        ),
         fell AS (
           DELETE FROM public.finding_definition_mappings m
-          USING held h
-          WHERE m.id = h.id AND NOT EXISTS (
-            SELECT 1 FROM desired x
-            WHERE (x.definition_id, coalesce(x.rule_id::text, x.source), x.capability_id, x.technique_key, x.function_key)
-              = (h.definition_id, coalesce(h.rule_id::text, h.source), h.capability_id, h.technique_key, h.function_key)
-          )
+          USING paired p
+          WHERE m.id = p.held_id AND p.owner_key IS NULL
           RETURNING m.tenant_id, m.definition_id, m.capability_id, m.technique_external_id, m.rule_id, m.source
         ),
         kept AS (
           UPDATE public.finding_definition_mappings m
-          SET measures = x.measures, reach = x.reach, last_asserted_at = now()
-          FROM held h
-          JOIN desired x ON (x.definition_id, coalesce(x.rule_id::text, x.source), x.capability_id, x.technique_key, x.function_key)
-            = (h.definition_id, coalesce(h.rule_id::text, h.source), h.capability_id, h.technique_key, h.function_key)
-          WHERE m.id = h.id AND (h.measures, h.reach) IS DISTINCT FROM (x.measures, x.reach)
+          SET measures = p.measures, reach = p.reach, last_asserted_at = now()
+          FROM paired p
+          WHERE m.id = p.held_id AND p.owner_key IS NOT NULL AND (p.held_measures, p.held_reach) IS DISTINCT FROM (p.measures, p.reach)
           RETURNING m.id
         ),
         added AS (
           INSERT INTO public.finding_definition_mappings AS m (id, tenant_id, definition_id, capability_id, technique_external_id, function, measures, reach, origin, rule_id, source)
-          SELECT gen_random_uuid(), x.tenant_id, x.definition_id, x.capability_id, x.technique_external_id, x.function, x.measures, x.reach, $4, x.rule_id, x.source
-          FROM desired x
-          WHERE NOT EXISTS (
-            SELECT 1 FROM held h
-            WHERE (h.definition_id, coalesce(h.rule_id::text, h.source), h.capability_id, h.technique_key, h.function_key)
-              = (x.definition_id, coalesce(x.rule_id::text, x.source), x.capability_id, x.technique_key, x.function_key)
-          )
-          ORDER BY x.definition_id, x.capability_id, x.technique_key, x.function_key, x.rule_id NULLS FIRST, x.source NULLS FIRST
+          SELECT gen_random_uuid(), p.tenant_id, p.definition_id, p.capability_id, p.technique_external_id, p.function, p.measures, p.reach, $4, p.rule_id, p.source
+          FROM paired p
+          WHERE p.held_id IS NULL
+          ORDER BY p.definition_id, p.capability_id, p.technique_key, p.function_key, p.rule_id NULLS FIRST, p.source NULLS FIRST
           ON CONFLICT DO NOTHING
           RETURNING m.tenant_id, m.definition_id, m.capability_id, m.technique_external_id, m.rule_id, m.source
         )

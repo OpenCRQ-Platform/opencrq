@@ -163,7 +163,7 @@ describe('the default misconfiguration rules', () => {
     it('keeps the techniques a tenant took off a default rule through every later seed', async () => {
       const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((candidate) => candidate.controls[0]?.misconfigurationKind === 'no_hybrid_key_exchange')!;
       await services.withOrigin(adminOrigin).controlPoints.updateMappingRule(rule.id, legacyRuleInput({
-        name: rule.name, capabilityId: rule.controls[0]!.capabilityId, enabled: true, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', techniques: [],
+        name: rule.name, capabilityId: rule.controls[0].capabilityId, enabled: true, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', techniques: [],
       }));
 
       await seedDefaultMeasurementRules(db);

@@ -210,7 +210,7 @@ const groupsOf = (
   techniquesByRule: ReadonlyMap<string, ReadonlyArray<MeasurementRuleTechnique>>,
   findings: ReadonlyMap<string, number>,
 ): Array<MeasurementRuleGroup> => [...Map.groupBy(rules, (rule) => rule.ruleGroupId).values()].map((rows) => {
-  const [first] = rows as [MeasurementRuleRow, ...Array<MeasurementRuleRow>];
+  const [first] = rows;
   return {
     id: first.ruleGroupId,
     name: first.name,

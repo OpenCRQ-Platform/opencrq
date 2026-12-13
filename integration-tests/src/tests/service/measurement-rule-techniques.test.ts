@@ -26,7 +26,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
 
   /** Each rule as its first control, which is its only one for every rule read here. */
   const listFlat = async (as: EventOrigin = origin) => (await scoped(as).listMeasurementRulesWithMatches())
-    .map((rule) => ({ ...rule.controls[0]!, id: rule.id, name: rule.name, enabled: rule.enabled, isDefault: rule.isDefault }));
+    .map((rule) => ({ ...rule.controls[0], id: rule.id, name: rule.name, enabled: rule.enabled, isDefault: rule.isDefault }));
 
   const defaultRule = async (kind: MisconfigurationDefectKind) =>
     (await listFlat()).find((rule) => rule.isDefault && rule.misconfigurationKind === kind)!;

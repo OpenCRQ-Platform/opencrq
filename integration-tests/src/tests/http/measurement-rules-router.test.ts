@@ -120,14 +120,15 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
     });
 
     it('should save a rule naming two controls as one row, and refuse a rule with no condition or a regular expression that does not compile', async () => {
-      const { result: { data: options } } = (await adminClient.query('measurementRules.getMeasurementRuleOptions', undefined, { tenantId })).json;
-      const [first, second] = options.targets as Array<{ id: string }>;
+      const targetsAs = async (client: ReturnType<typeof createTrpcTestClient>): Promise<Array<{ id: string }>> =>
+        (await client.query('measurementRules.getMeasurementRuleOptions', undefined, { tenantId })).json.result.data.targets;
+      const [first, second] = await targetsAs(adminClient);
       const rule = (condition: Record<string, unknown>) => ({
         name: 'SMB on the wire',
         enabled: true,
         mode: 'add',
         condition: { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null, ...condition },
-        controls: [first, second].map((target) => ({ capabilityId: target!.id, measures: false, reach: null })),
+        controls: [first, second].map((target) => ({ capabilityId: target.id, measures: false, reach: null })),
       });
 
       const noCondition = await adminClient.mutation('measurementRules.createMappingRule', rule({}), { tenantId });
@@ -140,7 +141,7 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
       expect(badPreview.status).toBe(400);
       expect(created.status).toBe(200);
       const saved = (await listAs(memberClient)).find(({ id }) => id === created.json.result.data.id);
-      expect(saved?.controls.map(({ capabilityId }) => capabilityId)).toEqual(expect.arrayContaining([first!.id, second!.id]));
+      expect(saved?.controls.map(({ capabilityId }) => capabilityId)).toEqual(expect.arrayContaining([first.id, second.id]));
       expect(saved?.controls).toHaveLength(2);
     });
   });
