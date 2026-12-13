@@ -1,12 +1,22 @@
-import type { EvidenceSourceOrigin } from './constants';
+import type { EvidenceSourceOrigin, MisconfigurationCheck } from './constants';
 import { TESTED_MISCONFIGURATION_CHECK } from './constants';
 
 /**
  * The tool behind an observation's source: the scanner an XTM One push relayed, `tls-pqc` behind
- * OpenAEV's check, null when the source names none. Read here alone, so its column moves in one place.
+ * OpenAEV's check, null when the source names none. Read here alone, so its column moves in one
+ * place. A check row written before its source stored the tool reads it from the finding's check.
  */
-export const observationSubSource = (observation: { pushedSource: string | null }): string | null =>
-  observation.pushedSource;
+export const observationSubSource = (
+  observation: { origin: EvidenceSourceOrigin, pushedSource: string | null },
+  finding: { misconfigurationCheck: MisconfigurationCheck | null },
+): string | null => {
+  if (observation.pushedSource !== null) {
+    return observation.pushedSource;
+  }
+  return observation.origin === 'connector' && finding.misconfigurationCheck === TESTED_MISCONFIGURATION_CHECK
+    ? TESTED_MISCONFIGURATION_CHECK
+    : null;
+};
 
 /**
  * What the source walked, worded for a reader: the person who added the finding by hand, the asset
