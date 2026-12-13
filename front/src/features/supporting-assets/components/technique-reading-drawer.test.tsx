@@ -282,7 +282,7 @@ describe('the four readings', () => {
 });
 
 describe('the misconfigurations opening a technique', () => {
-  const LEGACY = { evidenceId: 'legacy', check: 'tls-pqc', kind: 'legacy_protocol', port: 443, function: 'prevent', sources: ['openaev'] } as const;
+  const LEGACY = { evidenceId: 'legacy', check: 'tls-pqc', kind: 'legacy_protocol', findingKind: 'misconfiguration', port: 443, function: 'prevent', sources: ['openaev'] } as const;
   const HYBRID = { ...LEGACY, evidenceId: 'hybrid', kind: 'no_hybrid_key_exchange', function: 'renders_unusable' } as const;
 
   const openOn = async (subject: DrawerTechnique): Promise<HTMLElement> => {
@@ -305,6 +305,15 @@ describe('the misconfigurations opening a technique', () => {
     expect(drawer.textContent).toContain('2 misconfigurations');
     expect(drawer.textContent).toContain('No hybrid post-quantum key exchange (port 443)');
     expect(drawer.textContent).toContain('Keeps stolen data unreadable');
+  });
+
+  it('types each finding opening it, a failed check reading as an expectation and leaving the misconfiguration step', async () => {
+    const TLS13 = { ...LEGACY, evidenceId: 'tls13', kind: 'no_tls13', findingKind: 'expectation' } as const;
+    const drawer = await openOn(technique({ misconfigurations: [LEGACY, TLS13] }));
+
+    expect(within(drawer).getByText('TLS 1.3 supported')).toBeTruthy();
+    expect(within(drawer).getByText('Expectation')).toBeTruthy();
+    expect(drawer.textContent).not.toContain('2 misconfigurations');
   });
 
   it('reads a technique a misconfiguration makes relevant outside the category as opened by it, with no category banner', async () => {

@@ -21,8 +21,8 @@ export const verdictLabel = (verdict: TechniqueVerdict): string => {
 
 export const tileSubtitle = (verdict: TileVerdict): string => {
   switch (verdict) {
-    case 'exposed': return t`opened by a vulnerability or a misconfiguration, neither prevented nor detected`;
-    case 'open_untested': return t`opened by a vulnerability or a misconfiguration, never tested here`;
+    case 'exposed': return t`opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected`;
+    case 'open_untested': return t`opened by a vulnerability, a misconfiguration or a failed expectation, never tested here`;
     case 'not_held': return t`tested, neither prevented nor detected`;
     case 'held': return t`tested, every prevention or every detection test held`;
     case 'not_assessed': return t`carried by the category, no finding and no test here`;

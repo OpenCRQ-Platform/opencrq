@@ -14,7 +14,6 @@ import { formatDate, getAssetCategoryLabel, getExpectationTypeLabel } from '../.
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { stateDurationLabel } from '../../finding-score';
-import { SourceStack } from '../../integrations/components/source-stack';
 import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
@@ -23,6 +22,7 @@ import { expectationOutcomeLabel, expectationResultLabel } from '../expectation-
 import { rerunLinkOf } from '../misconfiguration-reading-utils';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
+import { ObservationsTile } from './observations-tile';
 
 const FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$evidenceId';
 
@@ -133,7 +133,6 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
   }));
   const current = reading == null ? null : currentExpectationOf(reading);
   const subtitle = reading === undefined ? null : expectationOutcomeLabel(expectationType, current?.result?.verdict ?? null);
-  const sources = finding.sources.flatMap((source) => (source.source ? [source.source] : []));
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
   const techniqueExternalId = finding.mitreTechniqueExternalId;
   const technique = (
@@ -146,6 +145,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'overview' }) },
+    { key: 'observations', label: t`Observations`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'observations' }) },
     { key: 'activity', label: t`Activity`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'activity' }) },
     { key: 'events', label: t`Events`, linkOption: linkOptions({ from: FINDING_ROUTE, to: 'events' }) },
   ];
@@ -219,11 +219,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
             expectationType={expectationType}
           />
         )}
-        <KpiTile
-          isLast
-          mark={<SourceStack sources={sources} />}
-          caption={plural(sources.length, { one: '# source', other: '# sources' })}
-        />
+        <ObservationsTile observationSources={finding.observationSources} />
       </EntityHero>
       <RouteTabs tabs={tabs} />
       <Outlet />

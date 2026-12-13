@@ -19,8 +19,10 @@ import { useTRPC } from '../../../lib';
 import { cn, formatAtMost, formatDate, formatFindingListStates, formatFixed } from '../../../utils';
 import { EmptyScoreGauge, feedbackFillColor, ScoreGauge, ScoreGaugeMark, severityBandFamily } from '../../finding-score';
 import { edgeFunctionLabel } from '../../controls/capability/ui/function-badge';
-import { misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName, misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { findingTypeLabel } from '../../findings-home/ui/finding-type-filter';
 import { SourcesCell } from './protecting-control-cells';
+import { ofFindingKind } from './technique-function-utils';
 import { misconfigurationsValue } from './technique-misconfiguration-labels';
 import { gaugeLabel } from './technique-score-labels';
 import { fleetTallyText, tallyHereLabel, testTypeLabel, viewResultsText } from './technique-test-labels';
@@ -148,30 +150,39 @@ const misconfigurationColumns = (): Array<ColumnDefWithOptionsHeader<Misconfigur
     cell: ({ row }): ReactElement => <SourcesCell sources={row.original.sources} />,
   },
   {
-    id: 'misconfiguration',
-    header: t`Misconfiguration`,
-    size: 262,
+    id: 'finding',
+    header: t`Finding`,
+    size: 220,
     cell: ({ row }): ReactElement => (
       <FindingLink evidenceId={row.original.evidenceId} className="min-w-0">
-        <CutText value={misconfigurationDefectLabel(row.original.kind, row.original.port)} />
+        <CutText value={row.original.findingKind === 'expectation'
+          ? configurationCheckName(row.original.kind)
+          : misconfigurationDefectLabel(row.original.kind, row.original.port)}
+        />
       </FindingLink>
     ),
   },
   {
+    id: 'type',
+    header: t`Type`,
+    size: 130,
+    cell: ({ row }): ReactElement => <CutText value={findingTypeLabel(row.original.findingKind)} />,
+  },
+  {
     id: 'function',
     header: t`Function`,
-    size: 226,
+    size: 138,
     cell: ({ row }): ReactElement => <CutText value={edgeFunctionLabel(row.original.function)} />,
   },
 ];
 
 const MisconfigurationSection: FunctionComponent<{ misconfigurations: ReadonlyArray<TechniqueMisconfiguration> }> = ({ misconfigurations }) => (
   <section className="flex flex-col gap-3 rounded-sm border border-elevation-subtle p-4">
-    <SectionHeading icon={<Icon name="sliders-horizontal" size={20} />}><Trans>Misconfiguration</Trans></SectionHeading>
+    <SectionHeading icon={<Icon name="sliders-horizontal" size={20} />}><Trans>What opens it here</Trans></SectionHeading>
     {misconfigurations.length === 0
       ? (
         <span className="border-t border-elevation-subtle pt-3 font-content-compact text-content-compact text-default-secondary">
-          <Trans>No misconfiguration opens it here</Trans>
+          <Trans>No misconfiguration and no failed expectation opens it here</Trans>
         </span>
       )
       : (
@@ -364,7 +375,8 @@ const StepStrip: FunctionComponent<{
   categoryLabel: string,
   findingsById: ReadonlyMap<string, TechniqueScoreFinding>,
 }> = ({ technique, categoryLabel, findingsById }) => {
-  const { scores, tests, inCategory, pertinence, misconfigurations } = technique;
+  const { scores, tests, inCategory, pertinence } = technique;
+  const misconfigurations = ofFindingKind(technique.misconfigurations, 'misconfiguration');
   const isSusceptibility = scores?.source === 'susceptibility';
   const vulnerabilityValue = scores === null
     ? t`No finding`

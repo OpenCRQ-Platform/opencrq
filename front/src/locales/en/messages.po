@@ -155,6 +155,10 @@ msgstr "{0, plural, one {# linked primary asset} other {# linked primary assets}
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# mapped asset} other {# mapped assets}}"
 
+#. placeholder {0}: observationSources.length
+msgid "{0, plural, one {# observation} other {# observations}}"
+msgstr "{0, plural, one {# observation} other {# observations}}"
+
 #. placeholder {0}: technique.sourceCount
 msgid "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
 msgstr "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
@@ -601,6 +605,9 @@ msgstr "{count, plural, one {# endpoint} other {# endpoints}}"
 msgid "{count, plural, one {# exploitation} other {# exploitations}}"
 msgstr "{count, plural, one {# exploitation} other {# exploitations}}"
 
+msgid "{count, plural, one {# failed expectation} other {# failed expectations}}"
+msgstr "{count, plural, one {# failed expectation} other {# failed expectations}}"
+
 msgid "{count, plural, one {# finding} other {# findings}}"
 msgstr "{count, plural, one {# finding} other {# findings}}"
 
@@ -708,6 +715,9 @@ msgstr "{count, plural, one {control not assessed} other {controls not assessed}
 
 msgid "{count, plural, one {Controls that moved · # selected} other {Controls that moved · # selected}}"
 msgstr "{count, plural, one {Controls that moved · # selected} other {Controls that moved · # selected}}"
+
+msgid "{count, plural, one {Expectation: # fails here} other {Expectation: # fail here}}"
+msgstr "{count, plural, one {Expectation: # fails here} other {Expectation: # fail here}}"
 
 msgid "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgstr "{count, plural, one {Feeds # control} other {Feeds # controls}}"
@@ -2131,8 +2141,8 @@ msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that 
 msgid "A medium worst finding, or a breadth lifting a low one into this band."
 msgstr "A medium worst finding, or a breadth lifting a low one into this band."
 
-msgid "A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
-msgstr "A misconfiguration opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgid "A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgstr "A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
 
 msgid "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
 msgstr "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
@@ -2552,6 +2562,9 @@ msgctxt "a primary asset already in the scope"
 msgid "Added"
 msgstr "Added"
 
+msgid "Added by hand"
+msgstr "Added by hand"
+
 msgid "Adding…"
 msgstr "Adding…"
 
@@ -2665,6 +2678,10 @@ msgid "All"
 msgstr "All"
 
 msgctxt "control asset result filter"
+msgid "All"
+msgstr "All"
+
+msgctxt "observation filter"
 msgid "All"
 msgstr "All"
 
@@ -3045,6 +3062,9 @@ msgstr "Applicable findings trend window"
 
 msgid "Applicable findings: {fromApplicable} → {toApplicable}. Worst finding: {name}, exploitability {exploitability}."
 msgstr "Applicable findings: {fromApplicable} → {toApplicable}. Worst finding: {name}, exploitability {exploitability}."
+
+msgid "Applicable misconfigurations a rule counts against the control: no run ever reports one passed."
+msgstr "Applicable misconfigurations a rule counts against the control: no run ever reports one passed."
 
 msgid "Application consumed as a service"
 msgstr "Application consumed as a service"
@@ -4186,6 +4206,10 @@ msgctxt "budget review status"
 msgid "Closed"
 msgstr "Closed"
 
+msgctxt "observation filter"
+msgid "Closed"
+msgstr "Closed"
+
 msgid "Closed / month"
 msgstr "Closed / month"
 
@@ -5299,6 +5323,9 @@ msgstr "Delete threat"
 msgid "Delete treatment plan"
 msgstr "Delete treatment plan"
 
+msgid "Deleted connector"
+msgstr "Deleted connector"
+
 msgid "Deleted country"
 msgstr "Deleted country"
 
@@ -6046,9 +6073,6 @@ msgstr "Every column splits the same total, the mean annual loss exposure of eac
 msgid "Every connector currently reporting this asset, plus the category fields someone filled in by hand."
 msgstr "Every connector currently reporting this asset, plus the category fields someone filled in by hand."
 
-msgid "Every connector currently reporting this finding on this asset."
-msgstr "Every connector currently reporting this finding on this asset."
-
 msgid "Every connector currently reporting this finding."
 msgstr "Every connector currently reporting this finding."
 
@@ -6154,8 +6178,23 @@ msgstr "Expand section"
 msgid "Expectation"
 msgstr "Expectation"
 
+msgid "Expectation: none fails here"
+msgstr "Expectation: none fails here"
+
+msgid "Expectation: not counted by the filter"
+msgstr "Expectation: not counted by the filter"
+
 msgid "Expectations across the estate"
 msgstr "Expectations across the estate"
+
+msgid "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
+msgstr "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
+
+msgid "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
+msgstr "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
+
+msgid "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
+msgstr "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
 
 msgid "Expected"
 msgstr "Expected"
@@ -6308,6 +6347,14 @@ msgid "Failed"
 msgstr "Failed"
 
 msgctxt "layer assets"
+msgid "Failed"
+msgstr "Failed"
+
+msgctxt "observation filter"
+msgid "Failed"
+msgstr "Failed"
+
+msgctxt "observation result"
 msgid "Failed"
 msgstr "Failed"
 
@@ -6654,14 +6701,8 @@ msgstr "Fiscal year {label}"
 msgid "Fiscal year start"
 msgstr "Fiscal year start"
 
-msgid "Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-msgstr "Five readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding or a misconfiguration opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-
 msgid "Fix"
 msgstr "Fix"
-
-msgid "Fix available"
-msgstr "Fix available"
 
 msgid "Fix gain"
 msgstr "Fix gain"
@@ -6672,8 +6713,9 @@ msgstr "Fix the name pattern to see the matching assets."
 msgid "Fix your failing assets"
 msgstr "Fix your failing assets"
 
-msgid "Fixed version"
-msgstr "Fixed version"
+msgctxt "observation status"
+msgid "Fixed"
+msgstr "Fixed"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
@@ -7434,9 +7476,6 @@ msgstr "Install the license in XTM One"
 
 msgid "Installed on this instance"
 msgstr "Installed on this instance"
-
-msgid "Installed version"
-msgstr "Installed version"
 
 msgid "Installed vulnerable software"
 msgstr "Installed vulnerable software"
@@ -9215,6 +9254,9 @@ msgstr "No export has been attempted yet."
 msgid "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
 msgstr "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
 
+msgid "No failed expectation"
+msgstr "No failed expectation"
+
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 
@@ -9395,8 +9437,8 @@ msgstr "No measurement rule names a technique this misconfiguration opens."
 msgid "No misconfiguration"
 msgstr "No misconfiguration"
 
-msgid "No misconfiguration opens it here"
-msgstr "No misconfiguration opens it here"
+msgid "No misconfiguration and no failed expectation opens it here"
+msgstr "No misconfiguration and no failed expectation opens it here"
 
 msgid "No month found"
 msgstr "No month found"
@@ -9990,6 +10032,10 @@ msgstr "Not recognized"
 msgid "Not recommended for this scenario"
 msgstr "Not recommended for this scenario"
 
+msgctxt "observation status"
+msgid "Not reported"
+msgstr "Not reported"
+
 msgid "Not running"
 msgstr "Not running"
 
@@ -10231,9 +10277,6 @@ msgstr "One posture question. Not a likelihood."
 msgid "One row per connector that has an observation on this asset in the tenant, and one for a hand-typed observation when there is one."
 msgstr "One row per connector that has an observation on this asset in the tenant, and one for a hand-typed observation when there is one."
 
-msgid "One row per connector with an observation on this finding."
-msgstr "One row per connector with an observation on this finding."
-
 msgid "One row per control: the ALE reduction of its best single upgrade in each scenario, summed across the scenarios it appears in, so a control is credited once per scenario, not once per candidate upgrade. The chip names the axis to move. Rows within 2× of each other share a tier and are not ranked against one another, because a ±30% weight error would reorder them. Hover a row to project it onto the timeline; select it to open the control."
 msgstr "One row per control: the ALE reduction of its best single upgrade in each scenario, summed across the scenarios it appears in, so a control is credited once per scenario, not once per candidate upgrade. The chip names the axis to move. Rows within 2× of each other share a tier and are not ranked against one another, because a ±30% weight error would reorder them. Hover a row to project it onto the timeline; select it to open the control."
 
@@ -10281,6 +10324,14 @@ msgctxt "findings still open, column header"
 msgid "Open"
 msgstr "Open"
 
+msgctxt "observation filter"
+msgid "Open"
+msgstr "Open"
+
+msgctxt "observation status"
+msgid "Open"
+msgstr "Open"
+
 msgid "Open {cveId} in OpenCTI"
 msgstr "Open {cveId} in OpenCTI"
 
@@ -10324,6 +10375,9 @@ msgstr "Open in ATT&CK"
 
 msgid "Open in Drata"
 msgstr "Open in Drata"
+
+msgid "Open in its source"
+msgstr "Open in its source"
 
 msgid "Open in OpenAEV"
 msgstr "Open in OpenAEV"
@@ -10514,11 +10568,11 @@ msgstr "Opened by a misconfiguration"
 msgid "Opened by a vulnerability"
 msgstr "Opened by a vulnerability"
 
-msgid "opened by a vulnerability or a misconfiguration, neither prevented nor detected"
-msgstr "opened by a vulnerability or a misconfiguration, neither prevented nor detected"
+msgid "opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected"
+msgstr "opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected"
 
-msgid "opened by a vulnerability or a misconfiguration, never tested here"
-msgstr "opened by a vulnerability or a misconfiguration, never tested here"
+msgid "opened by a vulnerability, a misconfiguration or a failed expectation, never tested here"
+msgstr "opened by a vulnerability, a misconfiguration or a failed expectation, never tested here"
 
 msgid "Opened on"
 msgstr "Opened on"
@@ -10859,6 +10913,14 @@ msgid "Passed"
 msgstr "Passed"
 
 msgctxt "misconfiguration asset state"
+msgid "Passed"
+msgstr "Passed"
+
+msgctxt "observation filter"
+msgid "Passed"
+msgstr "Passed"
+
+msgctxt "observation result"
 msgid "Passed"
 msgstr "Passed"
 
@@ -12045,6 +12107,10 @@ msgstr "Retained estimate"
 msgid "Retained threats"
 msgstr "Retained threats"
 
+msgctxt "observation status"
+msgid "Retired"
+msgstr "Retired"
+
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Retrieval pipeline that feeds documents to an LLM"
 
@@ -12609,6 +12675,9 @@ msgstr "Search locations..."
 
 msgid "Search mitigations..."
 msgstr "Search mitigations..."
+
+msgid "Search observations..."
+msgstr "Search observations..."
 
 msgid "Search primary assets..."
 msgstr "Search primary assets..."
@@ -13195,9 +13264,6 @@ msgstr "Settings"
 msgid "Severity"
 msgstr "Severity"
 
-msgid "Severity reported"
-msgstr "Severity reported"
-
 msgid "Share"
 msgstr "Share"
 
@@ -13356,6 +13422,9 @@ msgstr "Single-page app"
 
 msgid "Site served to browsers"
 msgstr "Site served to browsers"
+
+msgid "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 
 msgid "Size"
 msgstr "Size"
@@ -13713,6 +13782,9 @@ msgstr "Strong match with your outcomes"
 
 msgid "Struck down by a test"
 msgstr "Struck down by a test"
+
+msgid "Sub-source"
+msgstr "Sub-source"
 
 msgid "Sub-technique"
 msgstr "Sub-technique"
@@ -14477,8 +14549,8 @@ msgstr "The findings for this scenario are unavailable, so this is not a clean s
 msgid "The findings of this control could not be read. Reload the page to try again."
 msgstr "The findings of this control could not be read. Reload the page to try again."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
-msgstr "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability or a misconfiguration, tested, held by neither. Open, untested: opened by a vulnerability or a misconfiguration, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgstr "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."
@@ -16465,6 +16537,9 @@ msgstr "What it returned"
 msgid "What it tests"
 msgstr "What it tests"
 
+msgid "What opens it here"
+msgstr "What opens it here"
+
 msgid "What share of each slice of the estate carries at least one open finding."
 msgstr "What share of each slice of the estate carries at least one open finding."
 
@@ -16609,6 +16684,9 @@ msgstr "When the tests succeed less often than declared, the efficacy loses the 
 msgid "When this driver applies"
 msgstr "When this driver applies"
 
+msgid "Where"
+msgstr "Where"
+
 msgid "Where each annual loss dollar comes from, and what it ends up paying for."
 msgstr "Where each annual loss dollar comes from, and what it ends up paying for."
 
@@ -16749,6 +16827,10 @@ msgstr "With no published vector the factor is the exposure weight alone. And th
 
 msgid "With the detection accumulator off"
 msgstr "With the detection accumulator off"
+
+msgctxt "observation status"
+msgid "Withdrawn"
+msgstr "Withdrawn"
 
 msgid "Within tolerance"
 msgstr "Within tolerance"

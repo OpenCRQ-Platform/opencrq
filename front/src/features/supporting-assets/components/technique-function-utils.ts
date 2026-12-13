@@ -1,12 +1,16 @@
-import type { CatalogueEdgeFunction, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import type { CatalogueEdgeFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { CATALOGUE_EDGE_FUNCTIONS } from '@app/module/client';
 import type { TechniqueTests } from './technique-tests-utils';
 
-/** One misconfiguration of the asset opening a technique, through one function of its rule's control or layer. */
+/**
+ * One applicable finding of the asset opening a technique through one function of its rule's
+ * control or layer: a misconfiguration, or an expectation whose check failed.
+ */
 export interface TechniqueMisconfiguration {
   evidenceId: string,
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
+  findingKind: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
   port: number | null,
   function: CatalogueEdgeFunction,
   sources: ReadonlyArray<string>,
@@ -42,6 +46,11 @@ export const countedMisconfigurations = (
   misconfigurations: ReadonlyArray<TechniqueMisconfiguration>,
   kept: ReadonlyArray<CatalogueEdgeFunction>,
 ): Array<TechniqueMisconfiguration> => misconfigurations.filter((misconfiguration) => kept.includes(misconfiguration.function));
+
+export const ofFindingKind = (
+  misconfigurations: ReadonlyArray<TechniqueMisconfiguration>,
+  findingKind: TechniqueMisconfiguration['findingKind'],
+): Array<TechniqueMisconfiguration> => misconfigurations.filter((misconfiguration) => misconfiguration.findingKind === findingKind);
 
 /** How many findings open the technique, a finding opening it through two functions counted once. */
 export const openingFindingCount = (misconfigurations: ReadonlyArray<TechniqueMisconfiguration>): number =>

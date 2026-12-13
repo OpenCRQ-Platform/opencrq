@@ -138,6 +138,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdAtta
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdControlsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/controls'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/events'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/observations'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/overview'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/remediation'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/score'
@@ -1247,6 +1248,15 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRout
     {
       id: '/exploitation',
       path: '/exploitation',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRouteImport.update(
+    {
+      id: '/observations',
+      path: '/observations',
       getParentRoute: () =>
         AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute,
     } as any,
@@ -2588,6 +2598,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/findings/$evidenceId/controls': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdControlsRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute
+  '/$tenantId/{-$organizationId}/findings/$evidenceId/observations': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/remediation': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/score': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRoute
@@ -2791,6 +2802,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/findings/$evidenceId/controls': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdControlsRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute
+  '/$tenantId/{-$organizationId}/findings/$evidenceId/observations': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/remediation': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/score': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRoute
@@ -3046,6 +3058,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/controls': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdControlsRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/observations': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/remediation': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/score': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRoute
@@ -3312,6 +3325,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/controls'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/events'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation'
+    | '/$tenantId/{-$organizationId}/findings/$evidenceId/observations'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/overview'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/remediation'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/score'
@@ -3515,6 +3529,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/controls'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/events'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation'
+    | '/$tenantId/{-$organizationId}/findings/$evidenceId/observations'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/overview'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/remediation'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/score'
@@ -3769,6 +3784,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/controls'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/events'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation'
+    | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/observations'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/overview'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/remediation'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/score'
@@ -4807,6 +4823,13 @@ declare module '@tanstack/react-router' {
       path: '/exploitation'
       fullPath: '/$tenantId/{-$organizationId}/findings/$evidenceId/exploitation'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/observations': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/observations'
+      path: '/observations'
+      fullPath: '/$tenantId/{-$organizationId}/findings/$evidenceId/observations'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute
     }
     '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/overview': {
@@ -6089,6 +6112,7 @@ interface AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRouteChildre
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdControlsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdControlsRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRoute
@@ -6107,6 +6131,8 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRouteChildren: A
       AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdEventsRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdExploitationRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObservationsRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRoute:
