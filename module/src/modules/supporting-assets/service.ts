@@ -2545,7 +2545,7 @@ export const supportingAssetsService = defineService(
         id: observation.id,
         origin: observation.origin,
         source: observation.source,
-        subSource: observationSubSource(observation, evidence),
+        subSource: observationSubSource(observation),
         scope: observationScope(observation, evidence),
         status: observation.status,
         result: observation.result,

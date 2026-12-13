@@ -2,18 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { observationScope, observationSubSource } from './observation-reading';
 
 describe('observationSubSource', () => {
-  it('names the scanner an XTM One push relayed', () => {
-    expect(observationSubSource({ origin: 'xtm_one', pushedSource: 'github' }, { misconfigurationCheck: 'xtm-one-weakness' })).toBe('github');
-  });
-
-  it('names tls-pqc behind the connector reporting a tls-pqc check', () => {
-    expect(observationSubSource({ origin: 'connector', pushedSource: null }, { misconfigurationCheck: 'tls-pqc' })).toBe('tls-pqc');
-  });
-
-  it('names nothing behind a connector of another check, nor behind a person', () => {
-    expect(observationSubSource({ origin: 'connector', pushedSource: null }, { misconfigurationCheck: null })).toBeNull();
-    expect(observationSubSource({ origin: 'connector', pushedSource: null }, { misconfigurationCheck: 'openaev-weakness' })).toBeNull();
-    expect(observationSubSource({ origin: 'manual', pushedSource: null }, { misconfigurationCheck: 'tls-pqc' })).toBeNull();
+  it('names the tool the source stored behind it, and nothing when it stored none', () => {
+    expect(observationSubSource({ pushedSource: 'github' })).toBe('github');
+    expect(observationSubSource({ pushedSource: 'tls-pqc' })).toBe('tls-pqc');
+    expect(observationSubSource({ pushedSource: null })).toBeNull();
   });
 });
 

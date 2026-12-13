@@ -470,13 +470,15 @@ describe('Asset protecting controls', () => {
       }));
       await insertMeasuredResult('applicable', { technique: 'T1110' });
       await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
-      await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
-        id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
-        misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing', isExposed: true,
-        securityPlatformType: null, evaluatedAt: daysAgo(1), sourceScenarioId: null, sourceScenarioName: null, sourceSimulationId: null,
-        sourceInjectId: 'inject-1', connectorId, sourceFindingId: 'oaev-portal:openaev-weakness:directory-listing',
-        externalReference: null, scope: 'oaev-portal', reason: 'Directory listing',
-      }]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weaknessMessage({
+        id: 'oaev-portal:openaev-weakness:directory-listing',
+        assetId,
+        observedAt: daysAgo(1),
+        scope: 'oaev-portal',
+        evidence: 'Directory listing',
+        provenance: { inject: 'inject-1' },
+        name: 'Directory listing',
+      })]);
 
       expect(await control('IDP')).toMatchObject({ testedHere: { prevention: { held: 0, total: 1 }, detection: null }, compliance: null, defectCount: 0 });
       const dit = await control('DIT');
