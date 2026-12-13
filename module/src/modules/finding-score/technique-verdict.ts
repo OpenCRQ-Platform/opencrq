@@ -42,17 +42,19 @@ export const techniqueVerdict = (readings: TechniqueReadings): TechniqueVerdict 
 };
 
 /** Why a technique is relevant on the asset: its category carries it, or a proven door opens it there. */
-export type TechniquePertinence = 'category' | 'vulnerability' | 'misconfiguration';
+export type TechniquePertinence = 'category' | 'vulnerability' | 'misconfiguration' | 'failed_expectation';
 
 /**
  * An unclassified asset lists no category technique yet carries them all. A technique a finding
- * scores or a misconfiguration opens is relevant on that asset whatever its category.
+ * scores, a misconfiguration or a failed expectation opens is relevant on that asset whatever its
+ * category. `misconfigured` holds for either opener; `failedExpectationOnly` says no misconfiguration
+ * is among them.
  */
 export const techniquePertinence = (
   categoryId: AssetCategory,
   categoryTechniqueIds: ReadonlySet<string>,
   techniqueId: string,
-  opened: { vulnerable: boolean, misconfigured: boolean },
+  opened: { vulnerable: boolean, misconfigured: boolean, failedExpectationOnly?: boolean },
 ): TechniquePertinence | null => {
   if (categoryId === UNCLASSIFIED_ASSET_CATEGORY || categoryTechniqueIds.has(techniqueId)) {
     return 'category';
@@ -60,7 +62,10 @@ export const techniquePertinence = (
   if (opened.vulnerable) {
     return 'vulnerability';
   }
-  return opened.misconfigured ? 'misconfiguration' : null;
+  if (!opened.misconfigured) {
+    return null;
+  }
+  return opened.failedExpectationOnly === true ? 'failed_expectation' : 'misconfiguration';
 };
 
 /** A sub-technique the category carries also carries its parent, as the applicability the backend resolves reads it. */

@@ -36,7 +36,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       accessorFn: (row) => row.listState,
       header: t`State`,
       size: 170,
-      cell: ({ row }): ReactElement => <FindingListStateChip state={row.original.listState} dismissalType={row.original.dismissalType} />,
+      cell: ({ row }): ReactElement => <FindingListStateChip state={row.original.listState} type={row.original.kind} dismissalType={row.original.dismissalType} />,
     }]
     : [];
 

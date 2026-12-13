@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { SectionCard } from '../../../../../../../../components/shared';
 import { DataPageLayout } from '../../../../../../../../components/ui/data-page-layout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../../../../components/ui/select';
-import { dismissedStateFilterLabel } from '../../../../../../../../features/finding-detail';
+import { applicableStateLabel, dismissedStateFilterLabel } from '../../../../../../../../features/finding-detail';
 import { toFindingSort } from '../../../../../../../../features/findings-home';
 import { toUniqueTechniqueFindingAssetRow, uniqueTechniqueFindingAssetsColumns } from '../../../../../../../../features/unique-technique-finding';
 import {
@@ -93,7 +93,7 @@ const UniqueTechniqueFindingAssets = () => {
               <SelectValue placeholder={t`Filter by state`} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="applicable"><Trans>Applicable</Trans></SelectItem>
+              <SelectItem value="applicable">{applicableStateLabel('technique')}</SelectItem>
               <SelectItem value="dismissed">{dismissedStateFilterLabel('technique')}</SelectItem>
               <SelectItem value="all"><Trans>All states</Trans></SelectItem>
             </SelectContent>

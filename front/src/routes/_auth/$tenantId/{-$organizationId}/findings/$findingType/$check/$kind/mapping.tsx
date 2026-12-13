@@ -13,7 +13,7 @@ const UniqueMisconfigurationFindingMappingTab = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/misconfiguration/$check/$kind/mapping')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/mapping')({
   loader: () => ({ crumb: t`Mapping` }),
   component: UniqueMisconfigurationFindingMappingTab,
 });

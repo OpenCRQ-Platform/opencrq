@@ -17,9 +17,9 @@ const wrapper = ({ children }: { children: ReactNode }) => <I18nProvider i18n={i
 
 const COUNTS = { applicable: 2, passed: 5, resolved: 4, set_aside: 1 };
 
-const openMenu = async (canPass?: boolean) => {
+const openMenu = async (type?: 'all' | 'vulnerability' | 'misconfiguration' | 'expectation') => {
   const onChange = vi.fn();
-  render(<FindingListStateFilter value={['applicable']} counts={COUNTS} canPass={canPass} onChange={onChange} />, { wrapper });
+  render(<FindingListStateFilter value={['applicable']} counts={COUNTS} type={type} onChange={onChange} />, { wrapper });
   fireEvent.keyDown(screen.getByRole('button', { name: /^State/ }), { key: 'Enter' });
   return { onChange, passed: await screen.findByRole('menuitemcheckbox', { name: /^Passed/ }) };
 };
@@ -36,7 +36,7 @@ describe('FindingListStateFilter', () => {
   });
 
   it('should keep Passed in its place, greyed and not choosable, under a type that cannot pass', async () => {
-    const { onChange, passed } = await openMenu(false);
+    const { onChange, passed } = await openMenu('vulnerability');
 
     expect(passed.getAttribute('aria-disabled')).toBe('true');
     expect(passed.textContent).toContain('Only an expectation passes');
@@ -44,5 +44,21 @@ describe('FindingListStateFilter', () => {
     expect(screen.getAllByRole('menuitemcheckbox').map((item) => /^(Applicable|Passed|Resolved|Set aside)/.exec(item.textContent ?? '')?.[1])).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
     fireEvent.click(passed);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['expectation', 'Failed'],
+    ['misconfiguration', 'Applicable'],
+    ['vulnerability', 'Applicable'],
+    ['all', 'Applicable or failed'],
+    [undefined, 'Applicable or failed'],
+  ] as const)('should word its first state after the type %s as %s, in the menu and on the pill, and toggle the same state', async (type, label) => {
+    const { onChange } = await openMenu(type);
+
+    const first = screen.getAllByRole('menuitemcheckbox')[0];
+    expect(first.textContent).toBe(`${label}(2)`);
+    expect(screen.getByRole('button', { name: new RegExp(`^State.*${label}`), hidden: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^Resolved/ }));
+    expect(onChange).toHaveBeenCalledWith(['applicable', 'resolved']);
   });
 });

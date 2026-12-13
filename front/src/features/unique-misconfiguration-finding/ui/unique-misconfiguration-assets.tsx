@@ -20,7 +20,7 @@ import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { daysSince } from '../../../utils/date-utils';
-import { dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
+import { applicableStateLabel, dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
 import { misconfigurationFlawKind } from '../../finding-detail/misconfiguration-vocabulary';
 import { EvidenceStateChip } from '../../finding-detail/ui/finding-chips';
 import { controlFilterIds } from '../../supporting-assets/supporting-asset-findings-list-search';
@@ -93,7 +93,7 @@ const operatorLabel = (operator: MisconfigurationOperatorFilter): string => {
 /** Undefined for every state, which the pill shows as its bare label. */
 const stateLabel = (state: MisconfigurationAssetStateFilter, flawKind: FlawKind): string | undefined => {
   switch (state) {
-    case 'applicable': return t`Applicable`;
+    case 'applicable': return applicableStateLabel(flawKind);
     case 'dismissed': return dismissedStateFilterLabel(flawKind);
     case 'passed': return t({ message: 'Passed', context: 'misconfiguration asset state' });
     case 'all': return undefined;

@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import type { DismissalReasonCode, DismissalType, EvidenceHistoryOrigin, FindingListState } from '@app/module/client';
+import type { DismissalReasonCode, DismissalType, EvidenceHistoryOrigin, FindingDefinitionKind, FindingListState } from '@app/module/client';
 import { DISMISSAL_REASON_CODES_BY_TYPE } from '@app/module/client';
 import { dismissalCause } from './finding-cause-utils';
 
@@ -46,16 +46,26 @@ export const dismissedStateFilterLabel = (kind: FlawKind | 'both'): string => {
   }
 };
 
-/** A state of the findings lists' State filter. */
-export const findingListStateLabel = (state: FindingListState): string => {
+/** A technique test and a `tls-pqc` check are both expectations. */
+const isExpectation = (type: FindingDefinitionKind | FlawKind): boolean => type === 'expectation' || type === 'technique';
+
+/** An expectation is a test: one that does not pass has failed, where a defect is applicable. */
+export const applicableStateLabel = (type: FindingDefinitionKind | FlawKind): string =>
+  (isExpectation(type) ? t({ message: 'Failed', context: 'finding state' }) : t`Applicable`);
+
+export const findingListStateLabel = (state: FindingListState, type: FindingDefinitionKind | FlawKind): string => {
   switch (state) {
-    case 'applicable': return t`Applicable`;
+    case 'applicable': return applicableStateLabel(type);
     case 'passed': return t({ message: 'Passed', context: 'finding state' });
     case 'resolved': return t`Resolved`;
     case 'set_aside': return t`Set aside`;
     default: return state satisfies never;
   }
 };
+
+/** A state of the findings lists' State filter, which lists every type at once under `all`. */
+export const findingListStateFilterLabel = (state: FindingListState, type: FindingDefinitionKind | 'all'): string =>
+  (state === 'applicable' && type === 'all' ? t`Applicable or failed` : findingListStateLabel(state, type === 'all' ? 'vulnerability' : type));
 
 export const dismissalReasonLabel = (code: DismissalReasonCode): string => {
   switch (code) {

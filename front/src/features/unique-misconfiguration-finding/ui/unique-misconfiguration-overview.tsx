@@ -14,6 +14,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useReaderTimeZone } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatDollar } from '../../../utils';
+import { checkFindingType } from '../../finding-detail/misconfiguration-vocabulary';
 import { ConfigurationCheckCard, DossierCardFooter, DossierCardGrid, dossierLinkClassName } from '../../finding-detail/ui/configuration-check-cards';
 import { DossierCard } from '../../finding-detail/ui/dossier-card';
 import { DossierField } from '../../finding-detail/ui/dossier-field';
@@ -134,7 +135,7 @@ const MonthlyTestsCard: FunctionComponent<{ finding: UniqueMisconfigurationFindi
     <DossierCard label={t`Assets tested over 12 months`}>
       {data === undefined ? null : (
         <Suspense fallback={null}>
-          <LazyMonthlyTestsChart months={monthlyTestSeries(data, new Date())} />
+          <LazyMonthlyTestsChart months={monthlyTestSeries(data, new Date())} type={checkFindingType(finding.check, finding.kind)} />
         </Suspense>
       )}
     </DossierCard>

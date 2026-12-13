@@ -19,7 +19,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { dismissedStateFilterLabel, EvidenceStateChip } from '../../finding-detail';
+import { dismissedStateFilterLabel, EvidenceStateChip, findingListStateFilterLabel } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -387,7 +387,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
                 <SelectValue placeholder={t`Filter by state`} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="applicable"><Trans>Applicable</Trans></SelectItem>
+                <SelectItem value="applicable">{findingListStateFilterLabel('applicable', filters.type)}</SelectItem>
                 <SelectItem value="dismissed">{dismissedStateFilterLabel('cve')}</SelectItem>
                 <SelectItem value="all"><Trans>All states</Trans></SelectItem>
               </SelectContent>
