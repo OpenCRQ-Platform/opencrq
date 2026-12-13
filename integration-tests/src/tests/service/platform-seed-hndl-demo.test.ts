@@ -12,6 +12,9 @@ import {
   controlCapabilityEdges,
   crqIndicatorRuns,
   deriveSeedId,
+  findingDefinitionMappings,
+  findingDefinitions,
+  MEASURED_CONTROLS,
   measurementRules,
   measurementRuleTechniques,
   openctiStreamObjects,
@@ -23,9 +26,12 @@ import {
   RiskScenario_HndlQuantResearchThirdParty,
   riskScenarios,
   runPlatformSeed,
+  securityPlatformFamilies,
+  securityPlatformFamilyControls,
   supportingAssets,
   supportToPrimaryLinks,
   tenants,
+  controlCapabilities,
   ThirdParty_LedgerlineAnalytics,
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
@@ -303,6 +309,71 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(asNamedByDefault.every((scenario) => 'aleMean' in scenario && scenario.aleMean !== null)).toBe(true);
     expect(noneNamed).toEqual(asNamedByDefault);
     expect(everyEdgeNamed).toEqual(asNamedByDefault);
+  });
+
+  it('should map each definition to the controls today\'s measurement rules, platform families and measured layer give', async () => {
+    const definitions = await db
+      .selectDistinct({
+        id: findingDefinitions.id,
+        tenantId: findingDefinitions.tenantId,
+        kind: findingDefinitions.kind,
+        namespace: findingDefinitions.namespace,
+        family: findingDefinitions.testsFamily,
+        check: assetEvidence.misconfigurationCheck,
+        misconfigurationKind: assetEvidence.misconfigurationKind,
+      })
+      .from(findingDefinitions)
+      .innerJoin(assetEvidence, eq(assetEvidence.definitionId, findingDefinitions.id))
+      .where(sql`${findingDefinitions.kind} <> 'vulnerability'`);
+    const rules = await db
+      .select({ id: measurementRules.id, tenantId: measurementRules.tenantId, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
+      .from(measurementRules)
+      .where(and(eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
+    const ruleTechniques = Map.groupBy(await db.select().from(measurementRuleTechniques), (row) => row.ruleId);
+    const familyControls = Map.groupBy(await db
+      .select({ family: securityPlatformFamilies.platformTypeKey, capabilityId: securityPlatformFamilyControls.capabilityId })
+      .from(securityPlatformFamilyControls)
+      .innerJoin(securityPlatformFamilies, eq(securityPlatformFamilies.id, securityPlatformFamilyControls.familyId)), (row) => row.family);
+    const capabilityIdOf = new Map((await db.select({ id: controlCapabilities.id, externalId: controlCapabilities.externalId }).from(controlCapabilities))
+      .map((row) => [row.externalId, row.id]));
+    const mapped = Map.groupBy(await db.select().from(findingDefinitionMappings), (row) => row.definitionId);
+
+    const expectedOf = (definition: (typeof definitions)[number]) => {
+      const controls = new Map<string, { measures: boolean, reach: number | null }>();
+      const techniques = new Set<string>();
+      for (const rule of rules.filter((candidate) => candidate.tenantId === definition.tenantId && candidate.check === definition.check
+        && candidate.kind === definition.misconfigurationKind)) {
+        controls.set(rule.capabilityId, { measures: false, reach: null });
+        (ruleTechniques.get(rule.id) ?? []).forEach((row) => techniques.add(`${rule.capabilityId}:${row.techniqueExternalId}:${row.function}`));
+      }
+      if (definition.namespace === 'openaev' && definition.kind === 'expectation') {
+        (familyControls.get(definition.family ?? '') ?? []).forEach((row) => controls.set(row.capabilityId, { measures: false, reach: null }));
+      }
+      if (definition.kind === 'expectation') {
+        MEASURED_CONTROLS.filter((control) => control.checkName === definition.check)
+          .forEach((control) => controls.set(capabilityIdOf.get(control.capabilityExternalId)!, { measures: true, reach: control.reach }));
+      }
+      return { controls: Object.fromEntries(controls), techniques: [...techniques].sort() };
+    };
+    const actualOf = (definitionId: string) => {
+      const rows = mapped.get(definitionId) ?? [];
+      const controls = new Map<string, { measures: boolean, reach: number | null }>();
+      for (const row of rows.filter((candidate) => candidate.techniqueExternalId === null)) {
+        const held = controls.get(row.capabilityId);
+        controls.set(row.capabilityId, row.measures ? { measures: true, reach: row.reach } : held ?? { measures: false, reach: null });
+      }
+      const techniques = rows.filter((row) => row.techniqueExternalId !== null).map((row) => `${row.capabilityId}:${row.techniqueExternalId}:${row.function}`);
+      return { controls: Object.fromEntries(controls), techniques: [...new Set(techniques)].sort() };
+    };
+
+    expect(new Set(definitions.map((definition) => definition.namespace))).toEqual(new Set(['tls-pqc', 'openaev']));
+    for (const definition of definitions) {
+      expect({ definition: definition.id, ...actualOf(definition.id) }).toEqual({ definition: definition.id, ...expectedOf(definition) });
+    }
+    const checks = definitions.filter((definition) => definition.namespace === 'tls-pqc' && definition.kind === 'expectation');
+    expect(new Set(checks.map((definition) => definition.misconfigurationKind)).size).toBe(6);
+    expect(checks.map((definition) => actualOf(definition.id).controls[capabilityIdOf.get('DIT-PQC')!]))
+      .toEqual(checks.map(() => ({ measures: true, reach: 0.8 })));
   });
 });
 

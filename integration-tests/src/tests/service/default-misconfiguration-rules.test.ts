@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { legacyRuleInput } from '../../helpers/mapping-rules';
 
 const services = createTestServices(db);
 
@@ -46,11 +47,14 @@ describe('the default misconfiguration rules', () => {
       isDefault: true,
       misconfigurationCheck: 'tls-pqc' as const,
       misconfigurationKind: kind,
+      definitionKind: 'expectation' as const,
+      namespace: 'tls-pqc',
+      codePattern: kind === 'ca_on_p256' ? 'ca_off_p256' : 'key_above_transition_floor',
     })));
   };
 
   const ownRule = async (name: string, kind: 'ca_on_p256' | 'no_tls13', capabilityExternalId: string) =>
-    services.withOrigin(adminOrigin).controlPoints.createMisconfigurationRule({ name, capabilityId: await capabilityIdOf(capabilityExternalId), enabled: true, check: 'tls-pqc', kind });
+    services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({ name, capabilityId: await capabilityIdOf(capabilityExternalId), enabled: true, check: 'tls-pqc', kind }));
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -155,9 +159,9 @@ describe('the default misconfiguration rules', () => {
 
     it('keeps the techniques a tenant took off a default rule through every later seed', async () => {
       const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((candidate) => candidate.misconfigurationKind === 'no_hybrid_key_exchange')!;
-      await services.withOrigin(adminOrigin).controlPoints.updateMisconfigurationRule(rule.id, {
+      await services.withOrigin(adminOrigin).controlPoints.updateMappingRule(rule.id, legacyRuleInput({
         name: rule.name, capabilityId: rule.capabilityId, enabled: true, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', techniques: [],
-      });
+      }));
 
       await seedDefaultMeasurementRules(db);
 

@@ -9,6 +9,7 @@ import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { legacyRuleInput } from '../../helpers/mapping-rules';
 
 const services = createTestServices(db);
 
@@ -444,9 +445,9 @@ describe('Asset protecting controls', () => {
     });
 
     it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {
-      await services.withOrigin(adminOrigin).controlPoints.createMisconfigurationRule({
+      await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
         name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
-      });
+      }));
       await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{
         id: uuidv7(), supportingAssetId: assetId, cveId: null, mitreTechniqueId: null, expectationType: null,
         misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing', isExposed: true,
