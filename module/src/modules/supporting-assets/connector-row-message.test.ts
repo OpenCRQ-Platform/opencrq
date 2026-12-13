@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectorRow } from './connector-row-message';
+import type { ObservationMessage } from './observation-message';
 import { connectorRowMessage } from './connector-row-message';
-import { validateObservationMessage } from './observation-message';
+import { parseObservationMessage } from './observation-message';
 
-const registration = { source: 'openaev' as const, namespaces: ['cve', 'openaev', 'tls-pqc'], defaultNamespace: 'cve' };
 const observedAt = new Date('2026-12-01T10:00:00Z');
+const ASSET_ID = '0193f2a0-0000-7000-8000-000000000001';
+const none = { cveCode: null };
 
 const base: ConnectorRow = {
-  supportingAssetId: 'asset-1',
+  supportingAssetId: ASSET_ID,
   sourceFindingId: 'id-1',
   evaluatedAt: observedAt,
   isExposed: true,
@@ -36,48 +38,88 @@ const technique = (isExposed: boolean): ConnectorRow => ({
   isExposed,
 });
 
+const powerShell = { cveCode: null, technique: { externalId: 'T1059.001', name: 'PowerShell' } };
+
+const accepted = (message: ObservationMessage) => expect(parseObservationMessage(message)).toHaveProperty('message');
+
 describe('connectorRowMessage', () => {
-  it('sends a tls-pqc check as an open expectation of its check code, failed when exposed and passed otherwise', () => {
-    const failed = connectorRowMessage(check('no_tls13', true), registration, null);
+  it('sends a tls-pqc check as an open expectation of its check code under the tls-pqc sub-source, failed when exposed and passed otherwise', () => {
+    const failed = connectorRowMessage(check('no_tls13', true), none);
     expect(failed).toMatchObject({
       id: 'oaev-asset-7:tls-pqc:no_tls13:443',
       observedAt,
-      asset: { assetId: 'asset-1' },
+      asset: { assetId: ASSET_ID },
       kind: 'expectation',
-      subject: { namespace: 'tls-pqc', code: 'tls13_supported' },
+      subSource: 'tls-pqc',
+      subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },
       result: 'fail',
       status: 'open',
       scope: 'tls-pqc:oaev-asset-7:443',
     });
-    expect(connectorRowMessage(check('weak_certificate', false), registration, null)).toMatchObject({ subject: { code: 'certificate_not_weak' }, result: 'pass', status: 'open' });
-    expect(validateObservationMessage(failed, registration)).toBeNull();
+    expect(connectorRowMessage(check('weak_certificate', false), none)).toMatchObject({ subject: { code: 'certificate_not_weak' }, result: 'pass', status: 'open' });
+    accepted(failed);
   });
 
-  it('sends a technique expectation as an open openaev expectation, failed when exposed and passed otherwise', () => {
-    const passed = connectorRowMessage(technique(false), registration, null);
-    expect(passed).toMatchObject({ kind: 'expectation', subject: { namespace: 'openaev' }, result: 'pass', status: 'open', scope: 'scenario-1' });
-    expect(connectorRowMessage(technique(true), registration, null).result).toBe('fail');
-    expect(validateObservationMessage(passed, registration)).toBeNull();
+  it('sends a technique expectation with the code its definition is filed under and what it tests', () => {
+    const passed = connectorRowMessage(technique(false), powerShell);
+    expect(passed).toMatchObject({
+      kind: 'expectation',
+      subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
+      tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
+      result: 'pass',
+      status: 'open',
+      scope: 'scenario-1',
+    });
+    expect(passed.subSource).toBeUndefined();
+    expect(connectorRowMessage(technique(true), powerShell).result).toBe('fail');
+    accepted(passed);
   });
 
   it('tells two tests of one technique apart by their expectation and platform types', () => {
-    const edr = connectorRowMessage(technique(true), registration, null).subject.code;
-    expect(connectorRowMessage({ ...technique(true), securityPlatformType: 'SIEM' }, registration, null).subject.code).not.toBe(edr);
-    expect(connectorRowMessage({ ...technique(true), expectationType: 'detection' }, registration, null).subject.code).not.toBe(edr);
+    const edr = connectorRowMessage(technique(true), powerShell).subject.code;
+    expect(connectorRowMessage({ ...technique(true), securityPlatformType: 'SIEM' }, powerShell).subject.code).not.toBe(edr);
+    expect(connectorRowMessage({ ...technique(true), expectationType: 'detection' }, powerShell)).toMatchObject({ tests: { function: 'detect' } });
+    expect(connectorRowMessage({ ...technique(true), expectationType: 'detection' }, powerShell).subject.code).not.toBe(edr);
   });
 
-  it('sends the unrecognised tls-pqc line as a misconfiguration of the tls-pqc namespace, which carries a subject', () => {
-    const line = connectorRowMessage({ ...check('no_tls13', true), misconfigurationKind: 'unrecognised_line', sourceFindingId: 'oaev-asset-7:tls-pqc:unrecognised_line:' }, registration, null);
-    expect(line).toMatchObject({ kind: 'misconfiguration', subject: { namespace: 'tls-pqc', code: 'unrecognised_line' }, status: 'open' });
+  it('sends the unrecognised tls-pqc line as a misconfiguration of the tls-pqc sub-source, which carries a subject', () => {
+    const line = connectorRowMessage({ ...check('no_tls13', true), misconfigurationKind: 'unrecognised_line', sourceFindingId: 'oaev-asset-7:tls-pqc:unrecognised_line:' }, none);
+    expect(line).toMatchObject({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' }, status: 'open' });
     expect(line.result).toBeUndefined();
-    expect(validateObservationMessage(line, registration)).toBeNull();
+    accepted(line);
   });
 
   it('keeps a CVE a vulnerability and a weakness a misconfiguration named by its detail, with no result', () => {
-    expect(connectorRowMessage({ ...base, cveId: 'cve-uuid', isExposed: false }, registration, 'CVE-2024-1234'))
-      .toMatchObject({ kind: 'vulnerability', subject: { namespace: 'cve', code: 'CVE-2024-1234' }, status: 'fixed' });
-    const weakness = connectorRowMessage({ ...base, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'SMB signing' }, registration, null);
-    expect(weakness).toMatchObject({ kind: 'misconfiguration', subject: { namespace: 'openaev', name: 'SMB signing' }, status: 'open' });
+    expect(connectorRowMessage({ ...base, cveId: 'cve-uuid', isExposed: false }, { cveCode: 'CVE-2024-1234' }))
+      .toMatchObject({ kind: 'vulnerability', subject: { code: 'CVE-2024-1234' }, status: 'fixed' });
+    const weakness = connectorRowMessage({ ...base, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'SMB signing' }, none);
+    expect(weakness).toMatchObject({ kind: 'misconfiguration', subject: { name: 'SMB signing' }, status: 'open' });
     expect(weakness.result).toBeUndefined();
+  });
+
+  it('carries the row\'s simulation, link, severity, versions and CWE ids in the blocks of the message', () => {
+    const message = connectorRowMessage({
+      ...technique(true),
+      sourceScenarioName: 'Ransomware PME',
+      sourceSimulationId: 'sim-12',
+      sourceInjectId: 'inj-91',
+      sourceInjectorContractId: 'contract-55',
+      externalReference: 'finding-3',
+      reportedSeverity: 'High',
+      reportedCweIds: ['CWE-327'],
+      installedVersion: '3.0.7',
+      fixedVersion: '3.0.13',
+      fixAvailable: true,
+      readsVersion: true,
+    }, powerShell);
+
+    expect(message).toMatchObject({
+      provenance: { scenario: 'Ransomware PME', run: 'sim-12', inject: 'inj-91', injectorContract: 'contract-55', link: 'finding-3' },
+      severity: { reported: 'High' },
+      versions: { installed: '3.0.7', fixed: '3.0.13', fixAvailable: true, read: true },
+      subject: { cwe: ['CWE-327'] },
+    });
+    accepted(message);
+    expect(connectorRowMessage(technique(true), powerShell)).not.toHaveProperty('provenance');
   });
 });

@@ -2075,6 +2075,16 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).where(inUuids(views.cve.id, [...ids]));
     return new Map(rows.map((row) => [row.id, row.cveId]));
   },
+  findTechniqueReferences: async ({ db, views }, ids: ReadonlyArray<string>): Promise<Map<string, { externalId: string, name: string }>> => {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const rows = await db
+      .select({ id: views.mitreTechniques.id, externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
+      .from(views.mitreTechniques)
+      .where(inUuids(views.mitreTechniques.id, [...ids]));
+    return new Map(rows.map((row) => [row.id, { externalId: row.externalId, name: row.name }]));
+  },
   /** The verdict each source of these findings holds, which a new observation is compared against before it replaces it. */
   findEvidenceSourceStandings: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
@@ -2372,6 +2382,7 @@ export const supportingAssetsRepository = defineRepository({
     misconfigurationDetail?: string | null,
     /** Overrides the namespace `finding_definition_of` files under, which reads no observation. */
     definitionNamespace?: string | null,
+    definitionDescription?: string | null,
   }>): Promise<Map<string, string>> => {
     const cveIds = [...new Set(findings.flatMap((finding) => (finding.cveId === null ? [] : [finding.cveId])))];
     const techniqueIds = [...new Set(findings.flatMap((finding) => (finding.mitreTechniqueId === null ? [] : [finding.mitreTechniqueId])))];
@@ -2389,6 +2400,7 @@ export const supportingAssetsRepository = defineRepository({
     const definitionKey = (definition: { kind: string, namespace: string, identifier: string }) =>
       JSON.stringify([definition.kind, definition.namespace, definition.identifier]);
     const namespaceByFindingId = new Map(findings.flatMap((finding) => (finding.definitionNamespace ? [[finding.id, finding.definitionNamespace]] : [])));
+    const descriptionByFindingId = new Map(findings.flatMap((finding) => (finding.definitionDescription ? [[finding.id, finding.definitionDescription]] : [])));
     for (let i = 0; i < findings.length; i += FINDING_DEFINITION_CHUNK_SIZE) {
       const payload = JSON.stringify(findings.slice(i, i + FINDING_DEFINITION_CHUNK_SIZE).map((finding) => {
         const technique = finding.mitreTechniqueId === null ? undefined : techniques.get(finding.mitreTechniqueId);
@@ -2426,7 +2438,11 @@ export const supportingAssetsRepository = defineRepository({
           f.security_platform_type, f.misconfiguration_check, f.misconfiguration_kind, f.misconfiguration_detail
         ) as d`);
       for (const { findingId, ...mappedDefinition } of mapped) {
-        const definition = { ...mappedDefinition, namespace: namespaceByFindingId.get(findingId) ?? mappedDefinition.namespace };
+        const definition = {
+          ...mappedDefinition,
+          namespace: namespaceByFindingId.get(findingId) ?? mappedDefinition.namespace,
+          description: descriptionByFindingId.get(findingId) ?? null,
+        };
         const key = definitionKey(definition);
         keyByFindingId.set(findingId, key);
         if (!filed.has(key)) {

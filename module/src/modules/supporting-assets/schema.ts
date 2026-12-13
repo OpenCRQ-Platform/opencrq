@@ -10,7 +10,7 @@ import { integrationSettings } from '../integration-settings/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -568,6 +568,8 @@ export const findingDefinitions = pgTable('finding_definitions', {
   code: text('code'),
   /** Taken from the finding that filed it: the first spelling of a weakness seen. */
   name: text('name').notNull(),
+  /** The longer text of the message that filed it, when that message gave one. */
+  description: text('description'),
   /** What an expectation tests, from the finding that filed it and never rewritten; null on any other kind. */
   testsTechniques: text('tests_techniques').array(),
   testsFunction: text('tests_function').$type<ExpectationFunction>(),
@@ -582,6 +584,7 @@ export const findingDefinitions = pgTable('finding_definitions', {
   unique('finding_definitions_id_tenant_id_uq').on(table.id, table.tenantId),
   index('finding_definitions_cve_idx').on(table.cveId).where(sql`${table.cveId} IS NOT NULL`),
   check('finding_definitions_kind_ck', sql`${table.kind} IN (${literals(FINDING_DEFINITION_KIND_VALUES)})`),
+  check('finding_definitions_description_ck', sql`char_length(${table.description}) <= ${sql.raw(String(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH))}`),
   check('finding_definitions_tests_function_ck', sql`${table.testsFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
   check('finding_definitions_tests_ck', sql`${table.kind} = 'expectation' OR (${table.testsTechniques} IS NULL AND ${table.testsFunction} IS NULL AND ${table.testsFamily} IS NULL)`),
   foreignKey({

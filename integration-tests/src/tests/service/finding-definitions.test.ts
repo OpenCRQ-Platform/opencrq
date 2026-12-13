@@ -190,6 +190,18 @@ describe('Finding definitions', () => {
     });
   });
 
+  it('should write the description of the observation that creates a definition, and keep it when another files under it', async () => {
+    const assetId = await asset();
+    const weakness = { misconfiguration: { check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: 'Directory listing' } };
+    const fileDescribed = async (supportingAssetId: string, definitionDescription: string) =>
+      services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertEvidence([{ ...observed(supportingAssetId, weakness), definitionDescription }]);
+    await fileDescribed(assetId, 'The server lists a directory.');
+    await fileDescribed(await asset(), 'Another wording.');
+
+    expect(await db.select({ description: findingDefinitions.description }).from(findingDefinitions).where(eq(findingDefinitions.tenantId, tenantId)))
+      .toEqual([{ description: 'The server lists a directory.' }]);
+  });
+
   it('should file nothing more when the same data is synced again', async () => {
     const assetId = await asset();
     const cveId = await insertCve('CVE-2026-0001');

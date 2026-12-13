@@ -1,51 +1,111 @@
-import type { FindingDefinitionKind, ObservationResult, ObservationStatus } from './constants';
-import type { ReportedSoftware } from './types';
+import { z } from 'zod';
+import type { FindingDefinitionKind, ObservationStatus } from './constants';
+import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
+import {
+  EXPECTATION_FUNCTION_VALUES,
+  FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
+  FINDING_DEFINITION_KIND_VALUES,
+  MISCONFIGURATION_DETAIL_MAX_LENGTH,
+  OBSERVATION_RESULT_VALUES,
+  OBSERVATION_STATUS_VALUES,
+  REPORTED_CWE_IDS_MAX,
+} from './constants';
 
 export const OBSERVATION_MESSAGE_VERSION = '1.0';
 
 export const OBSERVATION_LOCATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_PROTOCOL_MAX_LENGTH = 32;
 
+export const OBSERVATION_SEVERITY_LEVELS = ['critical', 'high', 'medium', 'low', 'info'] as const;
+
 const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
-export interface ObservationLocation {
-  port?: number | null,
-  protocol?: string | null,
-  path?: string | null,
-  url?: string | null,
-}
+const TEXT_MAX_LENGTH = 2048;
+const LIST_MAX_LENGTH = 64;
+
+const text = (max = TEXT_MAX_LENGTH) => z.string().max(max).nullable().optional();
+const techniqueId = z.string().regex(/^T\d{4}(\.\d{3})?$/);
+const cweId = z.string().regex(/^CWE-\d+$/).max(16);
+
+const assetHints = z.strictObject({ hostname: text(), fqdn: text(), cloudId: text() });
 
 /**
- * What one source says about one observation. The tenant, the source and the registration come from
- * whoever sends it, never from the message.
+ * The observation message, every field of every level named: a field the schema does not know is
+ * refused, so a field that exists for one source cannot slip in.
  */
-export interface ObservationMessage {
-  version: string,
-  /** The source's own id for the observation, bound at its first message to its asset and subject. */
-  id: string,
-  /** Absent on a closing the source does not date, which then takes the time it is received. */
-  observedAt?: Date | null,
-  asset: { sourceAssetId: string } | { assetId: string },
-  kind: FindingDefinitionKind,
-  subject: { namespace?: string | null, code?: string | null, name?: string | null },
-  /** On an expectation only. */
-  result?: ObservationResult | null,
-  status: ObservationStatus,
-  scope?: string,
-  location?: ObservationLocation,
-  reason?: string | null,
-  externalReference?: string | null,
-  reportedSeverity?: string | null,
-  /** This and the next three replace the values held unless the source holds a newer observation, and clear when absent. */
-  reportedCweIds?: ReadonlyArray<string> | null,
-  installedVersion?: string | null,
-  fixedVersion?: string | null,
-  fixAvailable?: boolean | null,
-  pushedSource?: string | null,
-  readsVersion?: boolean,
-  sourceInjectorContractId?: string | null,
-  software?: ReadonlyArray<ReportedSoftware>,
-}
+export const observationMessageSchema = z.strictObject({
+  version: z.string().max(16),
+  id: z.string().min(1).max(TEXT_MAX_LENGTH),
+  observedAt: z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]).nullable().optional(),
+  status: z.enum(OBSERVATION_STATUS_VALUES).default('open'),
+  asset: z.union([
+    z.strictObject({ sourceAssetId: z.string().min(1).max(TEXT_MAX_LENGTH), hints: assetHints.optional() }),
+    z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
+  ]),
+  kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+  subSource: z.string().max(64).regex(/^[a-z0-9._-]+$/).nullable().optional(),
+  subject: z.strictObject({
+    code: text(MISCONFIGURATION_DETAIL_MAX_LENGTH),
+    name: text(MISCONFIGURATION_DETAIL_MAX_LENGTH),
+    description: text(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH),
+    cwe: z.array(cweId).max(REPORTED_CWE_IDS_MAX).nullable().optional(),
+  }),
+  result: z.enum(OBSERVATION_RESULT_VALUES).nullable().optional(),
+  tests: z.strictObject({
+    techniques: z.array(techniqueId).max(LIST_MAX_LENGTH).optional(),
+    function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
+    defenceFamily: text(64),
+  }).optional(),
+  effects: z.strictObject({
+    controls: z.array(z.strictObject({
+      id: z.string().min(1).max(64),
+      techniques: z.array(z.strictObject({ id: techniqueId, function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })).max(LIST_MAX_LENGTH).optional(),
+      measures: z.strictObject({ reach: z.number().min(0).max(1) }).optional(),
+    })).max(LIST_MAX_LENGTH).optional(),
+    techniques: z.array(z.strictObject({ id: techniqueId })).max(LIST_MAX_LENGTH).optional(),
+  }).optional(),
+  scope: z.string().max(TEXT_MAX_LENGTH).optional(),
+  location: z.strictObject({
+    port: z.number().nullable().optional(),
+    protocol: z.string().nullable().optional(),
+    path: z.string().nullable().optional(),
+    url: z.string().nullable().optional(),
+  }).optional(),
+  provenance: z.strictObject({
+    scenario: text(),
+    inject: text(),
+    injectorContract: text(),
+    run: text(),
+    product: text(),
+    link: text(),
+  }).optional(),
+  severity: z.strictObject({
+    level: z.enum(OBSERVATION_SEVERITY_LEVELS).nullable().optional(),
+    reported: text(64),
+    cvss: z.number().min(0).max(10).nullable().optional(),
+  }).optional(),
+  software: z.array(z.strictObject({ vendor: z.string().nullable().default(null), name: z.string(), version: z.string() })).optional(),
+  versions: z.strictObject({
+    installed: text(256),
+    fixed: text(256),
+    fixAvailable: z.boolean().nullable().optional(),
+    read: z.boolean().optional(),
+  }).optional(),
+  evidence: text(),
+  remediation: text(),
+  tags: z.array(z.string().min(1).max(LIST_MAX_LENGTH)).max(LIST_MAX_LENGTH).optional(),
+});
+
+/**
+ * What one source says about one observation, as it sends it. The tenant, the source and its
+ * registration come from whoever authenticated the call, never from the message.
+ */
+export type ObservationMessage = z.input<typeof observationMessageSchema>;
+
+/** A message the schema accepted, its defaults applied. */
+export type ValidObservationMessage = z.output<typeof observationMessageSchema>;
+
+export type ObservationLocation = NonNullable<ValidObservationMessage['location']>;
 
 export const OBSERVATION_STATUSES_BY_KIND: Readonly<Record<FindingDefinitionKind, ReadonlyArray<ObservationStatus>>> = {
   vulnerability: ['open', 'fixed', 'withdrawn', 'not_reported'],
@@ -56,13 +116,13 @@ export const OBSERVATION_STATUSES_BY_KIND: Readonly<Record<FindingDefinitionKind
 export const isClosingStatus = (status: ObservationStatus): boolean => status !== 'open';
 
 export type ObservationRefusal =
+  | 'invalid_message'
   | 'unknown_version'
   | 'result_not_allowed'
   | 'result_missing'
   | 'status_not_allowed'
   | 'subject_missing'
   | 'subject_not_cve'
-  | 'namespace_not_allowed'
   | 'location_invalid'
   | 'moved_asset'
   | 'moved_subject';
@@ -74,14 +134,6 @@ export type ObservationAnswer =
   | { outcome: 'ignored', reason: ObservationIgnoredReason }
   | { outcome: 'refused', reason: ObservationRefusal }
   | { outcome: 'asset_unknown' };
-
-export interface ObservationNamespaces {
-  namespaces: ReadonlyArray<string>,
-  defaultNamespace: string,
-}
-
-export const messageNamespace = (message: Pick<ObservationMessage, 'subject'>, allowed: ObservationNamespaces): string =>
-  message.subject.namespace?.trim() || allowed.defaultNamespace;
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
 
@@ -100,8 +152,8 @@ const locationIsValid = (location: ObservationLocation | undefined): boolean => 
     && !tooLong(location.url, OBSERVATION_LOCATION_TEXT_MAX_LENGTH);
 };
 
-/** Why a message is refused on its own content, or null when it may be applied. */
-export const validateObservationMessage = (message: ObservationMessage, allowed: ObservationNamespaces): ObservationRefusal | null => {
+/** The rules between fields the schema does not say: why a well-formed message is refused, or null. */
+export const validateObservationMessage = (message: ValidObservationMessage): ObservationRefusal | null => {
   if (message.version !== OBSERVATION_MESSAGE_VERSION) {
     return 'unknown_version';
   }
@@ -118,13 +170,20 @@ export const validateObservationMessage = (message: ObservationMessage, allowed:
   if (message.kind === 'vulnerability' && !CVE_CODE.test(message.subject.code?.trim().toUpperCase() ?? '')) {
     return 'subject_not_cve';
   }
-  if (!allowed.namespaces.includes(messageNamespace(message, allowed))) {
-    return 'namespace_not_allowed';
-  }
   if (!locationIsValid(message.location)) {
     return 'location_invalid';
   }
   return null;
+};
+
+/** The message the schema and the rules accept, or why it is refused. */
+export const parseObservationMessage = (input: unknown): { message: ValidObservationMessage } | { refusal: ObservationRefusal } => {
+  const parsed = observationMessageSchema.safeParse(input);
+  if (!parsed.success) {
+    return { refusal: 'invalid_message' };
+  }
+  const refusal = validateObservationMessage(parsed.data);
+  return refusal === null ? { message: parsed.data } : { refusal };
 };
 
 /**

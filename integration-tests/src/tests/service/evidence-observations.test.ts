@@ -281,6 +281,16 @@ describe('evidence observations', () => {
       .toEqual([{ port: 8443, url: 'https://portal.example/login' }]);
   });
 
+  it('refuses as an invalid message a connector row whose message does not fit the schema, writing nothing', async () => {
+    const [answer] = await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
+      id: uuidv7(), supportingAssetId: assetId, cveId: cveRowId, mitreTechniqueId: null, expectationType: null, isExposed: true,
+      connectorId: defender.id, sourceFindingId: `${DEVICE}:${CVE_ID}`, evaluatedAt: new Date(), reportedCweIds: ['not a CWE'],
+    }]);
+
+    expect(answer.answer).toEqual({ outcome: 'refused', reason: 'invalid_message' });
+    expect(await observationsOf()).toEqual([]);
+  });
+
   describe('a finding added by hand', () => {
     let evidenceId: string;
 

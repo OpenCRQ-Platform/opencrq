@@ -259,6 +259,8 @@ export const MISCONFIGURATION_DETAIL_MAX_LENGTH = 512;
 
 export const REPORTED_CWE_IDS_MAX = 10;
 
+export const FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH = 4096;
+
 /** The defects a check names: the kinds a measurement rule may count against a control, and a check verdict may carry. */
 export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
   'handshake_failed',
