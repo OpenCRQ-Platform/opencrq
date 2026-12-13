@@ -239,6 +239,10 @@ msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'ac
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
+#. placeholder {0}: staleTest.days
+msgid "{0, plural, one {First seen # day ago} other {First seen # days ago}}"
+msgstr "{0, plural, one {Vu pour la première fois il y a # jour} other {Vu pour la première fois il y a # jours}}"
+
 #. placeholder {0}: lever.failingAssets
 msgid "{0, plural, one {If it fixes its # failing endpoint} other {If it fixes its # failing endpoints}}"
 msgstr "{0, plural, one {S'il corrige son point d'accès en échec} other {S'il corrige ses # points d'accès en échec}}"
@@ -368,6 +372,12 @@ msgstr "{afterDays, plural, one {Dernier test le {date}. Aucun test depuis plus 
 
 msgid "{afterDays, plural, one {Last tested on {date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.} other {Last tested on {date}. No test for more than # days. It still counts: no validity of a test result is set in the settings.}}"
 msgstr "{afterDays, plural, one {Dernier test le {date}. Aucun test depuis plus de # jour. Il compte encore : aucune validité d'un résultat de test n'est fixée dans les paramètres.} other {Dernier test le {date}. Aucun test depuis plus de # jours. Il compte encore : aucune validité d'un résultat de test n'est fixée dans les paramètres.}}"
+
+msgid "{afterDays, plural, one {Never tested, first seen on {date}. No test for more than # day, the validity of a test result set in the settings: it no longer counts.} other {Never tested, first seen on {date}. No test for more than # days, the validity of a test result set in the settings: it no longer counts.}}"
+msgstr "{afterDays, plural, one {Jamais testé, vu pour la première fois le {date}. Aucun test depuis plus de # jour, la validité d'un résultat de test fixée dans les paramètres : il ne compte plus.} other {Jamais testé, vu pour la première fois le {date}. Aucun test depuis plus de # jours, la validité d'un résultat de test fixée dans les paramètres : il ne compte plus.}}"
+
+msgid "{afterDays, plural, one {Never tested, first seen on {date}. No test for more than # day. It still counts: no validity of a test result is set in the settings.} other {Never tested, first seen on {date}. No test for more than # days. It still counts: no validity of a test result is set in the settings.}}"
+msgstr "{afterDays, plural, one {Jamais testé, vu pour la première fois le {date}. Aucun test depuis plus de # jour. Il compte encore : aucune validité d'un résultat de test n'est fixée dans les paramètres.} other {Jamais testé, vu pour la première fois le {date}. Aucun test depuis plus de # jours. Il compte encore : aucune validité d'un résultat de test n'est fixée dans les paramètres.}}"
 
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# autre, déjà lié à la main, reste tel quel.} other {# autres, déjà liés à la main, restent tels quels.}}"
