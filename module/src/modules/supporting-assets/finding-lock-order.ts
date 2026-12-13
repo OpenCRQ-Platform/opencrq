@@ -37,11 +37,7 @@ export const compareFindingKeys = (
   return 0;
 };
 
-/**
- * The one order a batch files its new finding definitions in, ahead of its findings
- * (`fileFindingDefinitions`): on their key, by its UTF-8 bytes, for the reason findings are locked
- * in one order.
- */
+/** The one order a batch files its new definitions in (`fileFindingDefinitions`), for the reason findings are locked in one: their key, by its UTF-8 bytes. */
 export const compareFindingDefinitionKeys = (
   a: { kind: string, namespace: string, identifier: string },
   b: { kind: string, namespace: string, identifier: string },

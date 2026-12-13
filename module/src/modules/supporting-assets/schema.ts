@@ -554,10 +554,8 @@ export const supportingAssetCriticalityLifts = pgTable('supporting_asset_critica
 defineSecurityPolicies(supportingAssetCriticalityLifts, tenantIsolationPolicy);
 
 /**
- * What a finding observes, once per tenant whatever number of assets carry it. A finding is filed
- * under its definition as it is written, by the `asset_evidence_file_definition` trigger, through
- * `finding_definition_of`: the one mapping from a finding row, which the sync's batch also calls to
- * file its new definitions first, in order (`fileFindingDefinitions`).
+ * What a finding observes, once per tenant whatever number of assets carry it, filed by the
+ * `asset_evidence_file_definition` trigger as the finding is written.
  */
 export const findingDefinitions = pgTable('finding_definitions', {
   id: uuid('id').primaryKey(),
@@ -568,7 +566,7 @@ export const findingDefinitions = pgTable('finding_definitions', {
   /** The code, or when there is none the name trimmed, its runs of whitespace collapsed and lower-cased. */
   identifier: text('identifier').notNull(),
   code: text('code'),
-  /** The name of the finding that filed it, so the first spelling of a weakness seen. */
+  /** Taken from the finding that filed it: the first spelling of a weakness seen. */
   name: text('name').notNull(),
   /** What an expectation tests, from the finding that filed it and never rewritten; null on any other kind. */
   testsTechniques: text('tests_techniques').array(),

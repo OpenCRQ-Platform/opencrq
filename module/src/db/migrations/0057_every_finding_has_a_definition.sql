@@ -44,7 +44,8 @@ BEGIN
   id := finding_id;
   IF cve_row_id IS NOT NULL THEN
     IF cve_published_id IS NULL THEN
-      RAISE EXCEPTION 'Finding % is filed under no definition: its CVE is not one its tenant holds', finding_id USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'Finding % is filed under no definition: its CVE is not one its tenant holds', finding_id
+        USING ERRCODE = 'foreign_key_violation', CONSTRAINT = 'asset_evidence_cve_tenant_fk';
     END IF;
     id := cve_row_id;
     kind := 'vulnerability';
@@ -92,7 +93,6 @@ BEGIN
     kind := 'misconfiguration';
     namespace := CASE misconfiguration_check WHEN 'openaev-weakness' THEN 'openaev' ELSE 'xtm-one' END;
     name := misconfiguration_detail;
-    -- No code names a weakness: the detail folded identifies it.
     identifier := lower(btrim(regexp_replace(misconfiguration_detail, '\s+', ' ', 'g')));
     IF coalesce(identifier, '') = '' THEN
       RAISE EXCEPTION 'Finding % is filed under no definition: a % finding has no detail to name it', finding_id, misconfiguration_check USING ERRCODE = 'check_violation';
