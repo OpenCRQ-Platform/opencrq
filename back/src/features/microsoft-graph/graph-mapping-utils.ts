@@ -150,6 +150,14 @@ export const mapExposure = (isInternetFacing: string): SupportingAssetExposure =
   return 'unknown';
 };
 
+/**
+ * Keyed on the device the asset is known by, never on the OpenCRQ asset an asset merge can change: a
+ * device merged into another one lands on the survivor's observation, since a merged device is never
+ * reconciled and an observation of its own would stay open after the fix.
+ */
+export const defenderObservationId = (deviceId: string, mergedToDeviceId: string | null, cveId: string): string =>
+  `${mergedToDeviceId && mergedToDeviceId !== deviceId ? mergedToDeviceId : deviceId}:${cveId}`;
+
 interface FindingSoftwareRow {
   DeviceId: string,
   CveId: string,

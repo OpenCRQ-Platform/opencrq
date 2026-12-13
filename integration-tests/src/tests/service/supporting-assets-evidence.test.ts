@@ -284,6 +284,7 @@ describe('Supporting Assets Service', () => {
 
       const syncing = holdWriteOpen((tx) => tx.insert(assetEvidenceSources).values({
         id: uuidv7(),
+        source: 'openaev',
         tenantId: adminTenantId,
         assetEvidenceId: evidenceId,
         connectorId,
@@ -302,8 +303,8 @@ describe('Supporting Assets Service', () => {
       expect(blocked).toBe(true);
       await expect(deleting).rejects.toBeInstanceOf(ConnectorBackedEvidenceError);
       expect(await db.select().from(assetEvidence).where(eq(assetEvidence.id, evidenceId))).toHaveLength(1);
-      expect(await db.select().from(assetEvidenceSources)
-        .where(eq(assetEvidenceSources.assetEvidenceId, evidenceId))).toHaveLength(1);
+      expect((await db.select({ origin: assetEvidenceSources.origin }).from(assetEvidenceSources)
+        .where(eq(assetEvidenceSources.assetEvidenceId, evidenceId))).map((row) => row.origin).sort()).toEqual(['connector', 'manual']);
     });
 
     it('requires a userId: connector-attributed findings go through bulkUpsertEvidence, never createEvidence', async () => {
@@ -777,7 +778,7 @@ describe('Supporting Assets Service', () => {
         const largerId = uuidv7();
         for (const [id, sourceFindingId, reason] of [[largerId, 'source-a', 'wording of the larger id'], [smallerId, 'source-b', 'wording of the smaller id']]) {
           await db.insert(assetEvidenceSources).values({
-            id, tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId, isExposed, reason,
+            source: 'openaev', id, tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId, isExposed, reason,
             evaluatedAt: new Date('2026-01-10T00:00:00Z'),
           });
         }

@@ -29,7 +29,7 @@ import {
 import { countTokenFlagMatches } from './identity-criticality-rules';
 import { describePrimaryUserPass, readEntraDevices, readIntuneDevices, resolvePrimaryUsers, retiredPrimaryUsers } from './graph-primary-users';
 import { deviceCriticality, parseDeviceRoles, unratedDeviceRoles } from './device-criticality-rules';
-import { groupFindingSoftware, mapDefenderOs, mapDeviceCategory, mapDeviceSubcategory, mapExposure } from './graph-mapping-utils';
+import { defenderObservationId, groupFindingSoftware, mapDefenderOs, mapDeviceCategory, mapDeviceSubcategory, mapExposure } from './graph-mapping-utils';
 import {
   chunkRowsByDevice,
   growPageSize,
@@ -371,6 +371,7 @@ const materializeChunk = async (
     // Per device, not per CVE: Defender's last contact with the machine, not this finding's own
     // observation time.
     const lastSeenByDeviceId = new Map(deviceRows.map((row) => [row.DeviceId, new Date(row.LastSeen)]));
+    const mergedToByDeviceId = new Map(deviceRows.map((row) => [row.DeviceId, row.MergedToDeviceId ?? null]));
 
     // Upsert one asset_evidence per DeviceId×CveId pair (bulkUpsertEvidence dedupes rows
     // that target the same DB row, e.g. two merged devices reporting the same CVE).
@@ -384,9 +385,7 @@ const materializeChunk = async (
         expectationType: null,
         isExposed: true,
         connectorId,
-        // Keyed on the canonical asset, not the raw device id: a merged device must resolve onto
-        // the same provenance row as the survivor it merged into, never a second one beside it.
-        sourceFindingId: `${assetIdMap.get(row.DeviceId)!}:${row.CveId}`,
+        sourceFindingId: defenderObservationId(row.DeviceId, mergedToByDeviceId.get(row.DeviceId) ?? null, row.CveId),
         // Defender's own device id, the only one its pages answer to; of two merged devices the
         // row kept by the upsert's dedupe decides, and either one resolves.
         externalReference: row.DeviceId,

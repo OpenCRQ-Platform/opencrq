@@ -94,6 +94,7 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
     if (connectorId) {
       await db.insert(assetEvidenceSources).values([{
         id: uuidv7(),
+        source: 'openaev',
         tenantId: options.tenantId ?? admin().tenantId,
         assetEvidenceId: id,
         connectorId,

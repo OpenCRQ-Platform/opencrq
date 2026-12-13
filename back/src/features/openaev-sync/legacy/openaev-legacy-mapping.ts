@@ -1,7 +1,7 @@
 import { uuidv7 } from 'uuidv7';
 import type { CveEvidenceRow, ExpectationEvidenceRow } from '../openaev-types';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
-import { mapExpectationType } from '../openaev-mapping-utils';
+import { expectationObservationId, mapExpectationType } from '../openaev-mapping-utils';
 
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 const CVE_IDENTIFIER_SEARCH_PATTERN = /\bCVE-\d{4}-\d{4,}\b/i;
@@ -248,7 +248,13 @@ export const buildExpectationEvidenceRows = (params: {
           sourceInjectId: exp.inject_expectation_inject!,
           sourceInjectorContractId: injectorContractIdMap?.get(exp.inject_expectation_inject!) ?? null,
           connectorId,
-          sourceFindingId: `scenario-${scenarioId}`,
+          sourceFindingId: expectationObservationId({
+            openaevAssetId: exp.inject_expectation_asset!,
+            techniqueExternalId: externalId,
+            expectationType,
+            securityPlatformType,
+            scenarioId,
+          }),
           scope: scenarioId,
           reason,
         });

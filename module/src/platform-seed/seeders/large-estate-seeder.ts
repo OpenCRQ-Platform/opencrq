@@ -644,11 +644,14 @@ const seedFindings = async (
         assetEvidenceId: evidenceId,
         connectorId: IntegrationSetting_AcmeMicrosoftGraph,
         sourceFindingId: `defender-large-estate-finding-${findingIndex}`,
+        source: 'microsoft_graph',
+        status: dismissed ? 'not_reported' : 'open',
         isExposed: true,
         firstSeenAt: createdAt,
         lastSeenAt: lastReportedAt,
         lastReportedAt,
         evaluatedAt: lastReportedAt,
+        observedAt: lastReportedAt,
       });
 
       // The sync writes a finding's opening row when it first reports it.

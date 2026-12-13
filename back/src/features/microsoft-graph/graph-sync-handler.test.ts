@@ -859,9 +859,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
     transaction.mockClear();
   });
 
-  it('keys the same CVE on the canonical asset, not the raw device id, so the two sides of a merge land on one provenance row', async () => {
-    // Both the superseded id and its survivor resolve through bulkUpsertAssets onto the same
-    // canonical asset: a real merge, already reconciled below the sourceFindingId built here.
+  it('keys the same CVE on the device a merged device merged into, so the two sides of a merge land on one observation', async () => {
     mockBulkUpsertAssets.mockResolvedValue(new Map([['aa11', 'asset-a'], ['bb22', 'asset-a']]));
     vi.stubGlobal('fetch', vi.fn()
       .mockImplementation(() => Promise.resolve(emptyHuntingResponse()))
@@ -881,7 +879,7 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; partial config
     const evidenceRows = mockBulkUpsertEvidence.mock.calls[0][0] as Array<{ sourceFindingId: string }>;
     expect(evidenceRows).toHaveLength(2);
-    expect(evidenceRows.map((row) => row.sourceFindingId)).toEqual(['asset-a:CVE-2026-0001', 'asset-a:CVE-2026-0001']);
+    expect(evidenceRows.map((row) => row.sourceFindingId)).toEqual(['bb22:CVE-2026-0001', 'bb22:CVE-2026-0001']);
   });
 
   it('carries each row\'s own Defender device id as the external reference, outside the canonical key', async () => {

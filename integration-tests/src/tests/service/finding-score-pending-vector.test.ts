@@ -44,6 +44,7 @@ describe('A finding pending a vector', () => {
   const reportSeverity = async (evidenceId: string, reportedSeverity: string): Promise<void> => {
     await db.insert(assetEvidenceSources).values([{
       id: uuidv7(),
+      source: 'openaev',
       tenantId: admin.tenantId,
       assetEvidenceId: evidenceId,
       connectorId: await fixtures.createConnector(),

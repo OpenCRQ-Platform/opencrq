@@ -1,3 +1,5 @@
+import type { EvidenceSourceOrigin } from './constants';
+
 /**
  * Whether a connector still stands behind the verdict its provenance row carries, whichever it is:
  * comparing its sync clock to the mark left by the run that walked that asset under that scope
@@ -6,7 +8,7 @@
 export const isSourceStillReporting = (source: {
   connectorId: string | null,
   /** Absent on a connector's row; an XTM One push stands until XTM One withdraws it (opencrq #713). */
-  origin?: 'connector' | 'xtm_one',
+  origin?: EvidenceSourceOrigin,
   withdrawnAt?: Date | null,
   sourceReportedAt: Date,
   enumerationReportedAt: Date | null,

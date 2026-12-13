@@ -82,7 +82,7 @@ describe('Finding Score Service', () => {
       const evidenceId = uuidv7();
       await db.insert(assetEvidence).values([{ id: evidenceId, supportingAssetId: assetId, tenantId: adminTenantId, cveId: flaw }]);
       await db.insert(assetEvidenceSources).values([{
-        id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId: `${assetId}:CVE-2026-0099`, evaluatedAt: new Date(),
+        source: 'openaev', id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId: `${assetId}:CVE-2026-0099`, evaluatedAt: new Date(),
       }]);
       // ON DELETE SET NULL: the source observation survives, its connector does not.
       await db.delete(integrationSettings).where(eq(integrationSettings.id, connectorId));
@@ -113,6 +113,7 @@ describe('Finding Score Service', () => {
         }]);
         await db.insert(assetEvidenceSources).values(connectorIds.map((connectorId) => ({
           id: uuidv7(),
+          source: 'openaev' as const,
           tenantId: adminTenantId,
           assetEvidenceId: evidenceId,
           connectorId,
@@ -157,7 +158,7 @@ describe('Finding Score Service', () => {
       const minor = await createAsset('Lab host', { criticality: 'low' });
       const reported = await attachCve(critical, spread);
       await db.insert(assetEvidenceSources).values([{
-        id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: reported, connectorId, sourceFindingId: reported, evaluatedAt: new Date(),
+        source: 'openaev', id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: reported, connectorId, sourceFindingId: reported, evaluatedAt: new Date(),
       }]);
       await attachCve(minor, spread);
       await attachCve(minor, lone);

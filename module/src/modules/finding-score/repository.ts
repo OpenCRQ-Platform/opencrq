@@ -24,6 +24,7 @@ import { DEFAULT_EVIDENCE_STATE, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LIN
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingAsset } from '../supporting-assets/finding-asset';
+import { reportedObservation } from '../supporting-assets/reported-observation';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
 import {
@@ -92,11 +93,11 @@ const evidenceScopeWhere = (views: RepositoryContext['views'], scope: EvidenceSc
   scope.evidenceIds ? inArray(views.assetEvidence.id, scope.evidenceIds) : undefined,
 );
 
-/** Names no connector: a finding attached by hand, with no row in `asset_evidence_sources` at all. */
+/** Names no source: a finding attached by hand, whose only row in `asset_evidence_sources` is its `manual` observation. */
 const NO_SOURCE = 'user';
 
 /**
- * A finding no connector reports. Correlated on the row under test rather than tested against the
+ * A finding no source reports. Correlated on the row under test rather than tested against the
  * set of reported ids, because a `NOT IN` over the secured view cannot become an anti-join: the
  * view hides the column's `NOT NULL`, so Postgres keeps a per-row rescan of the whole set.
  */
@@ -104,7 +105,7 @@ const findingReportedByNobody = ({ db, views }: Pick<RepositoryContext, 'db' | '
   notExists(
     db.select({ reported: sql`1` })
       .from(views.assetEvidenceSources)
-      .where(eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id)),
+      .where(and(eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id), reportedObservation(views))),
   );
 
 /**
@@ -1881,6 +1882,7 @@ export const findingScoreRepository = defineRepository({
           select count(*)::int
           from ${views.assetEvidenceSources}
           where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
+            and ${reportedObservation(views)}
         )`,
         lastEvaluatedAt: views.assetEvidence.evaluatedAt,
         firstSeenAt: views.assetEvidence.createdAt,

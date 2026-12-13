@@ -74,7 +74,7 @@ describe('A unique CVE finding\'s techniques', () => {
     }
     if (options.connectorId !== undefined) {
       await db.insert(assetEvidenceSources).values([{
-        id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: options.connectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date(),
+        source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: options.connectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date(),
       }]);
     }
     return id;

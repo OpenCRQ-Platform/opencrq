@@ -1,4 +1,7 @@
-import { assetEnumerations, assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts } from '../../modules/supporting-assets/schema';
+import { eq } from 'drizzle-orm';
+import { cve } from '../../modules/cve/schema';
+import { mitreTechniques } from '../../modules/mitre-attack/schema';
+import { assetEnumerations, assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { ACME_EXPECTATION_FINDING_SPECS } from '../data/acme-expectation-findings';
 import { ACME_FINDING_SPECS } from '../data/acme-findings';
 import {
@@ -34,6 +37,18 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
   // The scanner's last walk of each asset it reports on: what it left out then reads as no longer reported.
   const lastWalkAt = daysAgo(now, LAST_SYNC_DAYS_AGO);
   const walkedAssetIds = new Set<string>();
+  // The observation ids the connectors build, from the ids the assets, CVEs and techniques carry at their source.
+  const sourceAssetIdOf = new Map((await db.select({
+    connectorId: supportingAssetSources.connectorId,
+    supportingAssetId: supportingAssetSources.supportingAssetId,
+    sourceAssetId: supportingAssetSources.sourceAssetId,
+  }).from(supportingAssetSources).where(eq(supportingAssetSources.tenantId, Tenant_Acme)))
+    .toSorted((a, b) => (a.sourceAssetId < b.sourceAssetId ? 1 : -1))
+    .map((row) => [`${row.connectorId}:${row.supportingAssetId}`, row.sourceAssetId]));
+  const publishedCveOf = new Map((await db.select({ id: cve.id, cveId: cve.cveId }).from(cve).where(eq(cve.tenantId, Tenant_Acme)))
+    .map((row) => [row.id, row.cveId]));
+  const techniqueExternalIdOf = new Map((await db.select({ id: mitreTechniques.id, externalId: mitreTechniques.externalId }).from(mitreTechniques))
+    .map((row) => [row.id, row.externalId]));
 
   ACME_FINDING_SPECS.forEach((spec, index) => {
     const evidenceId = assetFindingId(index);
@@ -110,8 +125,26 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
       createdAt,
       updatedAt: lastChangeAt,
     });
+    if (spec.source === 'user') {
+      evidenceSourceRows.push({
+        id: assetFindingSourceId(index),
+        tenantId: Tenant_Acme,
+        assetEvidenceId: evidenceId,
+        connectorId: null,
+        sourceFindingId: assetFindingSourceId(index),
+        origin: 'manual',
+        source: 'manual',
+        createdBy: User_Alice,
+        observedAt: createdAt,
+        lastReportedAt: createdAt,
+      });
+    }
     if (spec.source === 'connector') {
-      const sourceFindingId = `defender-finding-${String(index + 1).padStart(4, '0')}`;
+      const device = sourceAssetIdOf.get(`${IntegrationSetting_AcmeMicrosoftGraph}:${spec.assetId}`);
+      const publishedCve = publishedCveOf.get(spec.cveRowId);
+      const sourceFindingId = device === undefined || publishedCve === undefined
+        ? `defender-finding-${String(index + 1).padStart(4, '0')}`
+        : `${device}:${publishedCve}`;
       verdictRows.push({
         id: assetFindingHistoryId(index, 0),
         tenantId: Tenant_Acme,
@@ -129,17 +162,25 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
         assetEvidenceId: evidenceId,
         connectorId: IntegrationSetting_AcmeMicrosoftGraph,
         sourceFindingId,
+        source: 'microsoft_graph',
+        status: lastReportedAt.getTime() < lastWalkAt.getTime() ? 'not_reported' : 'open',
         isExposed: true,
         firstSeenAt: createdAt,
         lastSeenAt: lastReportedAt,
         lastReportedAt,
         evaluatedAt: lastReportedAt,
+        observedAt: lastReportedAt,
       });
     }
   });
 
   ACME_EXPECTATION_FINDING_SPECS.forEach((spec, index) => {
     const evidenceId = assetExpectationFindingId(index);
+    const openaevAsset = sourceAssetIdOf.get(`${IntegrationSetting_AcmeOpenaev}:${spec.assetId}`);
+    const techniqueExternalId = techniqueExternalIdOf.get(spec.techniqueId);
+    const sourceFindingId = openaevAsset === undefined || techniqueExternalId === undefined
+      ? `scenario-${spec.sourceScenarioId}`
+      : `${openaevAsset}:${techniqueExternalId}:${spec.expectationType}:${spec.securityPlatformType}:${spec.sourceScenarioId}`;
     const createdAt = daysAgo(now, spec.createdDaysAgo);
     let lastChangeAt = createdAt;
     // This seeder never reopens a dismissed expectation, so a dismissal here is always for good:
@@ -162,7 +203,7 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
       tenantId: Tenant_Acme,
       assetEvidenceId: evidenceId,
       connectorId: IntegrationSetting_AcmeOpenaev,
-      sourceFindingId: `scenario-${spec.sourceScenarioId}`,
+      sourceFindingId,
       isExposed: true,
       observedAt: createdAt,
       recordedAt: createdAt,
@@ -187,7 +228,7 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
         tenantId: Tenant_Acme,
         assetEvidenceId: evidenceId,
         connectorId: IntegrationSetting_AcmeOpenaev,
-        sourceFindingId: `scenario-${spec.sourceScenarioId}`,
+        sourceFindingId,
         isExposed: false,
         observedAt: dismissedAt,
         recordedAt: dismissedAt,
@@ -219,13 +260,16 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
       tenantId: Tenant_Acme,
       assetEvidenceId: evidenceId,
       connectorId: IntegrationSetting_AcmeOpenaev,
-      sourceFindingId: `scenario-${spec.sourceScenarioId}`,
+      sourceFindingId,
       scope: spec.sourceScenarioId,
+      source: 'openaev',
+      result: isDismissedForGood ? 'pass' : 'fail',
       isExposed: !isDismissedForGood,
       firstSeenAt: createdAt,
       lastSeenAt: lastReportedAt,
       lastReportedAt,
       evaluatedAt: lastChangeAt,
+      observedAt: lastChangeAt,
     });
   });
 

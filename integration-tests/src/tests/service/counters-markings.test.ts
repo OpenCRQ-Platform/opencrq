@@ -104,7 +104,7 @@ describe('Counters count the records hidden from their reader', () => {
       await db.insert(assetEvidence).values({
         id: evidenceId, supportingAssetId: assetIds.get(sourceAssetId)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType, evaluatedAt: new Date(), markingRefs,
       });
-      await db.insert(assetEvidenceSources).values({ id: uuidv7(), tenantId, assetEvidenceId: evidenceId, connectorId });
+      await db.insert(assetEvidenceSources).values({ source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: evidenceId, connectorId });
     };
 
     beforeEach(async () => {

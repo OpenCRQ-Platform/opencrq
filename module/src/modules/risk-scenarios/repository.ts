@@ -20,6 +20,7 @@ import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
 import { latestRunOf } from '../crq-indicators/latest-run';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
+import { reportedObservation } from '../supporting-assets/reported-observation';
 import { LIFELINE_SAMPLES } from './lifeline';
 import { inputFreshnessOf, noMappedAssetOf } from './readiness-probes';
 import {
@@ -669,7 +670,7 @@ export const riskScenariosRepository = defineRepository({
       })
       .from(views.assetEvidenceSources)
       .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-      .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds))
+      .where(and(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds), reportedObservation(views)))
       .groupBy(views.assetEvidenceSources.assetEvidenceId);
   },
 

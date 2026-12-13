@@ -1,3 +1,5 @@
+import type { IntegrationSource } from '../integration-settings/constants';
+
 export const ASSET_CATEGORY_VALUES = [
   'host', 'container_workload', 'cloud_resource', 'web_application',
   'network_device', 'mobile_device', 'iot_ot_device', 'identity',
@@ -134,12 +136,30 @@ export const ASSET_SOURCE_ORIGIN_VALUES = ['connector', 'user', 'xtm_one'] as co
 export type AssetSourceOrigin = (typeof ASSET_SOURCE_ORIGIN_VALUES)[number];
 
 /**
- * What reports an `asset_evidence_sources` row: a connector of this instance, or an XTM One push
- * (opencrq #713), which has no connector and stands until XTM One withdraws it. One finding holds the
- * sources of both, so a CVE XTM One, Defender and OpenAEV all report is one finding with three sources.
+ * What reports an `asset_evidence_sources` row: a connector of this instance, an XTM One push
+ * (opencrq #713), which has no connector and stands until XTM One withdraws it, or the person who
+ * added the finding by hand. One finding holds the sources of all, so a CVE XTM One, Defender and
+ * OpenAEV all report is one finding with three sources.
  */
-export const EVIDENCE_SOURCE_ORIGIN_VALUES = ['connector', 'xtm_one'] as const;
+export const EVIDENCE_SOURCE_ORIGIN_VALUES = ['connector', 'xtm_one', 'manual'] as const;
 export type EvidenceSourceOrigin = (typeof EVIDENCE_SOURCE_ORIGIN_VALUES)[number];
+
+/**
+ * Where an observation stands. `fixed`, `withdrawn` and `not_reported` close a vulnerability or a
+ * misconfiguration, `retired` an expectation.
+ */
+export const OBSERVATION_STATUS_VALUES = ['open', 'fixed', 'withdrawn', 'not_reported', 'retired'] as const;
+export type ObservationStatus = (typeof OBSERVATION_STATUS_VALUES)[number];
+
+/** What a test said, on an expectation's observation only. */
+export const OBSERVATION_RESULT_VALUES = ['pass', 'fail'] as const;
+export type ObservationResult = (typeof OBSERVATION_RESULT_VALUES)[number];
+
+/**
+ * Who reports an observation, kept after its connector is deleted: a connector's integration source,
+ * an XTM One push, a person, or `unknown` for a row whose deleted connector left nothing to tell.
+ */
+export type ObservationSource = IntegrationSource | 'xtm_one' | 'manual' | 'unknown';
 
 /**
  * A typed link a connector observes between two assets, read from its first end to its second.

@@ -465,7 +465,7 @@ describe('runLegacySync', () => {
       expect(mocks.markAssetsEnumerated).not.toHaveBeenCalled();
     });
 
-    it('writes evidence for a valid expectation on a known technique, keyed on the scenario', async () => {
+    it('writes evidence for a valid expectation on a known technique, keyed on its asset, technique, type, platform and scenario', async () => {
       mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation({ inject_expectation_results: [{ sourcePlatform: 'SIEM', score: 0 }] })]);
       mocks.getInject.mockResolvedValueOnce({ ...injectWith('T1110.001'), inject_title: 'Brute force' });
 
@@ -483,7 +483,7 @@ describe('runLegacySync', () => {
         sourceScenarioName: 'Credential Harvesting',
         sourceSimulationId: 'ex-1',
         sourceInjectId: 'inject-1',
-        sourceFindingId: 'scenario-scenario-1',
+        sourceFindingId: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1',
         scope: 'scenario-1',
         reason: 'Not detected by SIEM in simulation ex-1 (inject: Brute force)',
         sourceInjectorContractId: null,
