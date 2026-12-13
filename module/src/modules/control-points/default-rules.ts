@@ -5,7 +5,6 @@ import type { MappingChangeCause } from './constants';
 import { deriveSeedId } from '../../seed-ids';
 import { registerSeed } from '../../seed-registry';
 import { controlCapabilitiesData } from '../controls/capability/data/capabilities.generated';
-import { TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES } from '../supporting-assets/constants';
 import { seedControlCapabilities } from '../controls/capability/data/control-capabilities-seed';
 import { tenants } from '../tenants/schema';
 import { DEFAULT_FAMILY_RULES, DEFAULT_MEASUREMENT_RULE_CATALOG_ID, DEFAULT_MEASURES_RULE, DEFAULT_MISCONFIGURATION_RULES } from './constants';
@@ -27,13 +26,25 @@ export const defaultMisconfigurationRuleId = (tenantId: string, rule: { check: s
 export const defaultFamilyRuleId = (tenantId: string, rule: { family: string, capabilityExternalId: string }): string =>
   deriveSeedId(`${tenantId}:family:${rule.family}:${rule.capabilityExternalId}`, DEFAULT_MEASUREMENT_RULE_CATALOG_ID);
 
-export const defaultMeasuresRuleId = (tenantId: string, code: string): string =>
-  deriveSeedId(`${tenantId}:measures:${code}:${DEFAULT_MEASURES_RULE.capabilityExternalId}`, DEFAULT_MEASUREMENT_RULE_CATALOG_ID);
+/** A family's rule is one row per control it implements, grouped under the id of its first. */
+export const defaultFamilyRuleGroupId = (tenantId: string, family: string): string => {
+  const first = DEFAULT_FAMILY_RULES.find((rule) => rule.family === family);
+  if (first === undefined) {
+    throw newError('A default family rule names a family that implements no control', { family });
+  }
+  return defaultFamilyRuleId(tenantId, first);
+};
+
+/** Keeps the id of the rule that once measured through the hybrid key exchange check alone. */
+export const defaultMeasuresRuleId = (tenantId: string): string =>
+  deriveSeedId(`${tenantId}:measures:hybrid_key_exchange:${DEFAULT_MEASURES_RULE.capabilityExternalId}`, DEFAULT_MEASUREMENT_RULE_CATALOG_ID);
+
+const withGroup = <Row extends { id: string }>(row: Row): Row & { ruleGroupId: string } => ({ ...row, ruleGroupId: row.id });
 
 export const buildDefaultMeasurementRuleRows = (tenantId: string): Array<typeof measurementRules.$inferInsert> => [
   ...DEFAULT_MISCONFIGURATION_RULES.map((rule) => {
     const condition = conditionOfLegacyPair(rule);
-    return {
+    return withGroup({
       id: defaultMisconfigurationRuleId(tenantId, rule),
       tenantId,
       name: rule.name,
@@ -44,13 +55,15 @@ export const buildDefaultMeasurementRuleRows = (tenantId: string): Array<typeof 
       misconfigurationCheck: rule.check,
       misconfigurationKind: rule.kind,
       definitionKind: condition.kind,
-      codePattern: condition.codePattern,
-    };
+      codeMatch: condition.code?.match,
+      codeValue: condition.code?.value,
+    });
   }),
   ...DEFAULT_FAMILY_RULES.map((rule) => ({
     id: defaultFamilyRuleId(tenantId, rule),
+    ruleGroupId: defaultFamilyRuleGroupId(tenantId, rule.family),
     tenantId,
-    name: `${rule.family} family: ${rule.capabilityExternalId}`,
+    name: `${rule.family} family`,
     type: 'mapping' as const,
     capabilityId: capabilityIdOf(rule.capabilityExternalId),
     enabled: true,
@@ -58,19 +71,19 @@ export const buildDefaultMeasurementRuleRows = (tenantId: string): Array<typeof 
     definitionKind: 'expectation' as const,
     testsFamily: rule.family,
   })),
-  ...TLS_PQC_CHECK_KINDS.map((kind) => ({
-    id: defaultMeasuresRuleId(tenantId, TLS_PQC_CHECK_CODES[kind]),
+  withGroup({
+    id: defaultMeasuresRuleId(tenantId),
     tenantId,
-    name: `tls-pqc: ${TLS_PQC_CHECK_NAMES[kind]} measures the post-quantum key exchange`,
+    name: DEFAULT_MEASURES_RULE.name,
     type: 'mapping' as const,
     capabilityId: capabilityIdOf(DEFAULT_MEASURES_RULE.capabilityExternalId),
     enabled: true,
     isDefault: true,
+    subSource: DEFAULT_MEASURES_RULE.subSource,
     definitionKind: 'expectation' as const,
-    codePattern: TLS_PQC_CHECK_CODES[kind],
     measures: true,
     reach: DEFAULT_MEASURES_RULE.reach,
-  })),
+  }),
 ];
 
 /** The techniques of the tenant's default misconfiguration rules, by the rules' derived ids. */

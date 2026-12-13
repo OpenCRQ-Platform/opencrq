@@ -1,25 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import type { MeasurementRule } from './measurement-rules-utils';
-import { conditionOfDraft, conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, isRuleTechniqueSelected, targetLabel, toggleRuleTechnique } from './measurement-rules-utils';
+import { conditionOfDraft, conditionSummaries, controlOfTarget, countsAgainstOptions, draftOf, findRule, hasCondition, isRuleTechniqueSelected, targetLabel, toggleRuleTechnique } from './measurement-rules-utils';
+
+const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null };
+
+const control = (overrides: Partial<MeasurementRule['controls'][number]> = {}): MeasurementRule['controls'][number] => ({
+  ruleId: '00000000-0000-4000-8000-000000000003',
+  capabilityId: '00000000-0000-4000-8000-000000000002',
+  capabilityExternalId: 'DIT-PQC',
+  enabled: true,
+  type: 'mapping',
+  misconfigurationCheck: null,
+  misconfigurationKind: null,
+  measures: false,
+  reach: null,
+  techniques: [],
+  ...overrides,
+});
 
 const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   id: '00000000-0000-4000-8000-000000000001',
   name: 'No hybrid key exchange',
-  type: 'misconfiguration',
-  capabilityId: '00000000-0000-4000-8000-000000000002',
-  capabilityExternalId: 'DIT-PQC',
-  enabled: true,
   isDefault: false,
-  misconfigurationCheck: null,
-  misconfigurationKind: null,
-  definitionKind: 'expectation',
-  codePattern: null,
-  testsFamily: null,
-  testsFunction: null,
-  measures: false,
-  reach: null,
+  enabled: true,
+  condition: { ...NO_CONDITION, kind: 'expectation' },
+  mode: 'add',
   matchCount: 0,
-  techniques: [],
+  controls: [control()],
   ...overrides,
 });
 
@@ -35,24 +42,39 @@ describe('targetLabel', () => {
 });
 
 describe('draftOf', () => {
-  it('starts a new rule enabled, with no target and no identifier', () => {
-    expect(draftOf(null)).toMatchObject({ capabilityId: null, enabled: true, kind: 'expectation', codePattern: '' });
+  it('starts a new rule enabled and adding, with one control to choose and no condition', () => {
+    expect(draftOf(null)).toMatchObject({ enabled: true, kind: null, code: '', mode: 'add', controls: [{ capabilityId: null, measures: false }] });
   });
 
-  it('starts a new rule from the definition its page asked for', () => {
-    expect(draftOf(null, { kind: 'misconfiguration', codePattern: 'smb signing not required' }))
-      .toMatchObject({ kind: 'misconfiguration', codePattern: 'smb signing not required' });
+  it('starts a new rule from the definition its page asked for, its identifier as an exact code', () => {
+    expect(draftOf(null, { kind: 'misconfiguration', code: 'smb signing not required' }))
+      .toMatchObject({ kind: 'misconfiguration', codeMatch: 'exact', code: 'smb signing not required' });
   });
 
-  it('keeps an existing rule\'s condition, target and reach, in percent', () => {
-    expect(draftOf(rule({ codePattern: 'tls13_supported', measures: true, reach: 0.8, enabled: false })))
-      .toMatchObject({ capabilityId: '00000000-0000-4000-8000-000000000002', codePattern: 'tls13_supported', measures: true, reachPercent: 80, enabled: false });
+  it('keeps an existing rule\'s condition, mode, controls and reach, in percent', () => {
+    const existing = rule({
+      condition: { ...NO_CONDITION, subSource: 'tls-pqc', code: { match: 'regex', value: '^tls' } },
+      mode: 'replace',
+      enabled: false,
+      controls: [control({ measures: true, reach: 0.8 }), control({ capabilityId: '00000000-0000-4000-8000-000000000004' })],
+    });
+    expect(draftOf(existing)).toMatchObject({
+      subSource: 'tls-pqc',
+      codeMatch: 'regex',
+      code: '^tls',
+      mode: 'replace',
+      enabled: false,
+      controls: [
+        { capabilityId: '00000000-0000-4000-8000-000000000002', measures: true, reachPercent: 80 },
+        { capabilityId: '00000000-0000-4000-8000-000000000004', measures: false, reachPercent: null },
+      ],
+    });
   });
 });
 
 describe('the techniques of a misconfiguration rule', () => {
   it('starts the draft from the techniques the rule names', () => {
-    expect(draftOf(rule({ techniques: [{ techniqueExternalId: 'T1557', function: 'prevent' }] })).techniques)
+    expect(draftOf(rule({ controls: [control({ techniques: [{ techniqueExternalId: 'T1557', function: 'prevent' }] })] })).controls[0]?.techniques)
       .toEqual([{ techniqueExternalId: 'T1557', function: 'prevent' }]);
   });
 
@@ -65,16 +87,36 @@ describe('the techniques of a misconfiguration rule', () => {
 });
 
 describe('conditionSummaries', () => {
-  it('names a rule by its kind, then each condition it sets', () => {
-    expect(conditionSummaries(rule({ codePattern: 'legacy_protocol_refused' }), labels)).toEqual(['expectation', 'legacy_protocol_refused']);
-    expect(conditionSummaries(rule({ testsFamily: 'EDR', testsFunction: 'detect' }), labels)).toEqual(['expectation', 'EDR', 'detect']);
+  it('names each condition a rule sets, an expression between slashes', () => {
+    expect(conditionSummaries({ ...NO_CONDITION, kind: 'expectation', code: { match: 'exact', value: 'legacy_protocol_refused' } }, labels))
+      .toEqual(['expectation', 'legacy_protocol_refused']);
+    expect(conditionSummaries({ ...NO_CONDITION, source: 'openaev', subSource: 'tls-pqc', name: { match: 'regex', value: 'tls.*' } }, labels))
+      .toEqual(['openaev', 'tls-pqc', '/tls.*/']);
   });
 });
 
+const BLANK_DRAFT = { source: '', subSource: '', kind: null, codeMatch: 'exact' as const, code: '', nameMatch: 'exact' as const, nameValue: '', testsFamily: null, testsFunction: null };
+
 describe('conditionOfDraft', () => {
-  it('sends an empty pattern as none, and what an expectation tests only on an expectation', () => {
-    expect(conditionOfDraft({ kind: 'misconfiguration', codePattern: '  ', testsFamily: 'EDR', testsFunction: 'detect' }))
-      .toEqual({ kind: 'misconfiguration', codePattern: null, testsFamily: null, testsFunction: null });
+  it('sends a blank value as no condition, and what an expectation tests only when the type allows one', () => {
+    expect(conditionOfDraft({ ...BLANK_DRAFT, kind: 'misconfiguration', code: '  ', testsFamily: 'EDR', testsFunction: 'detect' }))
+      .toEqual({ ...NO_CONDITION, kind: 'misconfiguration' });
+    expect(conditionOfDraft({ ...BLANK_DRAFT, source: ' openaev ', codeMatch: 'regex', code: ' ^smb ', testsFamily: 'EDR' }))
+      .toEqual({ ...NO_CONDITION, source: 'openaev', code: { match: 'regex', value: '^smb' }, testsFamily: 'EDR' });
+  });
+
+  it('tells a draft with no condition from one with any', () => {
+    expect(hasCondition(conditionOfDraft(BLANK_DRAFT))).toBe(false);
+    expect(hasCondition(conditionOfDraft({ ...BLANK_DRAFT, subSource: 'tls-pqc' }))).toBe(true);
+  });
+});
+
+describe('findRule', () => {
+  it('finds a rule by its own id or by the id of one of its controls', () => {
+    const rules = [rule()];
+    expect(findRule(rules, '00000000-0000-4000-8000-000000000001')).toBe(rules[0]);
+    expect(findRule(rules, '00000000-0000-4000-8000-000000000003')).toBe(rules[0]);
+    expect(findRule(rules, '00000000-0000-4000-8000-000000000009')).toBeUndefined();
   });
 });
 

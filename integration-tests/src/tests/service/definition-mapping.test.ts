@@ -1,4 +1,4 @@
-import type { EventOrigin, MappingRuleCondition, MisconfigurationCheck, MisconfigurationKind, ObservationMessage } from '@app/module';
+import type { EventOrigin, MisconfigurationCheck, MisconfigurationKind, ObservationMessage } from '@app/module';
 import {
   assetEvidence,
   assetEvidenceSourceEffects,
@@ -24,11 +24,9 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { condition, ruleInput } from '../../helpers/mapping-rules';
 
 const services = createTestServices(db);
-
-const condition = (value: Partial<MappingRuleCondition> & Pick<MappingRuleCondition, 'kind'>): MappingRuleCondition =>
-  ({ codePattern: null, testsFamily: null, testsFunction: null, ...value });
 
 describe('Definition mapping', () => {
   let tenantId: string;
@@ -115,7 +113,7 @@ describe('Definition mapping', () => {
 
     expect(mapping.controls).toEqual([expect.objectContaining({
       externalId: 'DIT-PQC', layerOf: 'DIT', effect: 'measures', reach: 0.8, removed: false,
-      origins: expect.arrayContaining([expect.objectContaining({ ruleName: 'tls-pqc: no TLS 1.3' }), expect.objectContaining({ ruleName: 'tls-pqc: TLS 1.3 supported measures the post-quantum key exchange' })]),
+      origins: expect.arrayContaining([expect.objectContaining({ ruleName: 'tls-pqc: no TLS 1.3' }), expect.objectContaining({ ruleName: 'tls-pqc: every check measures the post-quantum key exchange' })]),
     })]);
     expect(mapping.controls[0].origins).toHaveLength(2);
     expect(mapping.techniques.map((technique) => technique.techniqueExternalId).sort()).toEqual(['T1040', 'T1557']);
@@ -132,10 +130,7 @@ describe('Definition mapping', () => {
     expect(await controlsOf(xdrDetect)).toEqual(['EDR', 'NDR', 'SEG']);
     expect(await controlsOf(soar)).toEqual([]);
 
-    await scoped().createMappingRule({
-      name: 'Detecting EDR', capabilityId: await capabilityIdOf('SIEM'), enabled: true, measures: false, reach: null,
-      condition: condition({ kind: 'expectation', testsFamily: 'XDR', testsFunction: 'detect' }),
-    });
+    await scoped().createMappingRule(ruleInput('Detecting EDR', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'XDR', testsFunction: 'detect' }));
 
     expect(await controlsOf(xdrDetect)).toEqual(['EDR', 'NDR', 'SEG', 'SIEM']);
     expect(await controlsOf(edrPrevent)).toEqual(['EDR', 'OSH']);
@@ -149,17 +144,14 @@ describe('Definition mapping', () => {
     await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
     const definitionId = await definitionOf('smb signing not required');
     const capabilityId = await capabilityIdOf('OSH');
-    const input = {
-      name: 'SMB', capabilityId, enabled: true, measures: false, reach: null,
-      condition: condition({ kind: 'misconfiguration', codePattern: 'SMB *' }),
-    };
+    const input = ruleInput('SMB', capabilityId, { kind: 'misconfiguration', code: { match: 'regex', value: '^SMB ' } });
 
     const { id } = await scoped().createMappingRule(input);
     expect(await controlsOf(definitionId)).toEqual(['OSH']);
     const [rule] = await db.select({ type: measurementRules.type, check: measurementRules.misconfigurationCheck }).from(measurementRules).where(eq(measurementRules.id, id));
     expect(rule).toEqual({ type: 'mapping', check: null });
 
-    await scoped().updateMappingRule(id, { ...input, condition: condition({ kind: 'misconfiguration', codePattern: 'rdp?*' }) });
+    await scoped().updateMappingRule(id, { ...input, condition: condition({ kind: 'misconfiguration', code: { match: 'regex', value: '^rdp.' } }) });
     expect(await controlsOf(definitionId)).toEqual([]);
     await scoped().updateMappingRule(id, input);
     await scoped().setMeasurementRuleEnabled(id, false);
@@ -182,9 +174,9 @@ describe('Definition mapping', () => {
     await scoped().removeMappingValue({ definitionId, capabilityId: layerId, techniqueExternalId: null });
     const ruleId = defaultMisconfigurationRuleId(tenantId, { check: 'tls-pqc', kind: 'no_hybrid_key_exchange' });
     await scoped().updateMappingRule(ruleId, {
-      name: 'ignored', capabilityId: layerId, enabled: true, measures: false, reach: null,
-      condition: condition({ kind: 'expectation', codePattern: 'hybrid_key_exchange' }),
-      techniques: [{ techniqueExternalId: 'T1040', function: 'renders_unusable' }],
+      name: 'ignored', enabled: true, mode: 'add',
+      condition: condition({ kind: 'expectation', code: { match: 'exact', value: 'hybrid_key_exchange' } }),
+      controls: [{ capabilityId: layerId, measures: false, reach: null, techniques: [{ techniqueExternalId: 'T1040', function: 'renders_unusable' }] }],
     });
 
     const removed = await scoped().getFindingMapping(address);
@@ -216,10 +208,10 @@ describe('Definition mapping', () => {
     ];
     const legacy = pairs.map((pair) => ({ ...pair, id: uuidv7() }));
     await db.insert(measurementRules).values(legacy.map(({ id, check, kind }) => {
-      const { kind: definitionKind, codePattern } = conditionOfLegacyPair({ check, kind });
+      const { kind: definitionKind, code } = conditionOfLegacyPair({ check, kind });
       return {
-        id, tenantId, name: `Older ${check} ${kind}`, type: 'misconfiguration' as const, capabilityId: ndr, enabled: true,
-        misconfigurationCheck: check, misconfigurationKind: kind, definitionKind, codePattern,
+        id, ruleGroupId: id, tenantId, name: `Older ${check} ${kind}`, type: 'misconfiguration' as const, capabilityId: ndr, enabled: true,
+        misconfigurationCheck: check, misconfigurationKind: kind, definitionKind, codeMatch: code?.match ?? null, codeValue: code?.value ?? null,
       };
     }));
     await db.insert(measurementRuleTechniques).values(legacy.map(({ id }) => ({ tenantId, ruleId: id, techniqueExternalId: 'T1040', function: 'detect' as const })));

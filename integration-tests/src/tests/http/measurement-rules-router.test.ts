@@ -20,9 +20,11 @@ interface RuleRow {
   name: string,
   enabled: boolean,
   isDefault: boolean,
-  type: string,
-  misconfigurationKind: string | null,
+  mode: string,
+  controls: Array<{ capabilityId: string, type: string, misconfigurationKind: string | null }>,
 }
+
+const kindOf = (rule: RuleRow) => rule.controls[0]?.misconfigurationKind ?? null;
 
 describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (HTTP/tRPC)', () => {
   describe('every procedure', () => {
@@ -95,7 +97,7 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
     });
 
     it('should let the tenant admin disable a built-in rule, and answer NOT_FOUND for a rule that does not exist', async () => {
-      const rule = (await listAs(adminClient)).find(({ misconfigurationKind }) => misconfigurationKind === 'legacy_protocol')!;
+      const rule = (await listAs(adminClient)).find((candidate) => kindOf(candidate) === 'legacy_protocol')!;
 
       const res = await adminClient.mutation('measurementRules.setMeasurementRuleEnabled', { id: rule.id, enabled: false }, { tenantId });
       expect(res.status).toBe(200);
@@ -105,13 +107,42 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
       expect(missing.status).toBe(404);
     });
 
-    it('should offer the built-in rules, the engine reading four by their kind, none naming an OpenAEV scenario', async () => {
+    it('should offer the built-in rules, one row per rule whatever its controls, the engine reading four by their kind, none naming an OpenAEV scenario', async () => {
       const rules = await listAs(adminClient);
+      const controls = rules.flatMap((rule) => rule.controls);
 
-      expect(rules).toHaveLength(22);
-      expect(rules.filter((rule) => rule.type === 'misconfiguration').every((rule) => rule.misconfigurationKind !== null)).toBe(true);
-      expect(rules.filter((rule) => rule.type === 'misconfiguration')).toHaveLength(4);
+      expect(rules).toHaveLength(12);
+      expect(controls).toHaveLength(17);
+      expect(rules.find((rule) => rule.name === 'XDR family')?.controls).toHaveLength(3);
+      expect(controls.filter((control) => control.type === 'misconfiguration').every((control) => control.misconfigurationKind !== null)).toBe(true);
+      expect(controls.filter((control) => control.type === 'misconfiguration')).toHaveLength(4);
       expect(proceduresOf('measurementRules').map(({ path }) => path).filter((path) => /scenario/i.test(path))).toEqual([]);
+    });
+
+    it('should save a rule naming two controls as one row, and refuse a rule with no condition or a regular expression that does not compile', async () => {
+      const targetsAs = async (client: ReturnType<typeof createTrpcTestClient>): Promise<Array<{ id: string }>> =>
+        (await client.query('measurementRules.getMeasurementRuleOptions', undefined, { tenantId })).json.result.data.targets;
+      const [first, second] = await targetsAs(adminClient);
+      const rule = (condition: Record<string, unknown>) => ({
+        name: 'SMB on the wire',
+        enabled: true,
+        mode: 'add',
+        condition: { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null, ...condition },
+        controls: [first, second].map((target) => ({ capabilityId: target.id, measures: false, reach: null })),
+      });
+
+      const noCondition = await adminClient.mutation('measurementRules.createMappingRule', rule({}), { tenantId });
+      const badPattern = await adminClient.mutation('measurementRules.createMappingRule', rule({ name: { match: 'regex', value: 'smb (' } }), { tenantId });
+      const badPreview = await adminClient.query('measurementRules.previewMappingRule', { condition: rule({ code: { match: 'regex', value: '[' } }).condition }, { tenantId });
+      const created = await adminClient.mutation('measurementRules.createMappingRule', rule({ source: 'openaev', name: { match: 'regex', value: '^smb' } }), { tenantId });
+
+      expect(noCondition.status).toBe(400);
+      expect(badPattern.status).toBe(400);
+      expect(badPreview.status).toBe(400);
+      expect(created.status).toBe(200);
+      const saved = (await listAs(memberClient)).find(({ id }) => id === created.json.result.data.id);
+      expect(saved?.controls.map(({ capabilityId }) => capabilityId)).toEqual(expect.arrayContaining([first.id, second.id]));
+      expect(saved?.controls).toHaveLength(2);
     });
   });
 });

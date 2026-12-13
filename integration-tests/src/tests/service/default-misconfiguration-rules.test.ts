@@ -39,6 +39,7 @@ describe('the default misconfiguration rules', () => {
       .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.isDefault, true), eq(measurementRules.misconfigurationKind, 'no_tls13')));
     await db.insert(measurementRules).values((['ca_on_p256', 'key_below_transition_floor'] as const).map((kind) => ({
       id: defaultMisconfigurationRuleId(tenantId, { check: 'tls-pqc', kind }),
+      ruleGroupId: defaultMisconfigurationRuleId(tenantId, { check: 'tls-pqc', kind }),
       tenantId,
       name: kind === 'ca_on_p256' ? 'tls-pqc: certificate authority on P-256' : 'tls-pqc: key below the transition floor',
       type: 'misconfiguration' as const,
@@ -48,7 +49,8 @@ describe('the default misconfiguration rules', () => {
       misconfigurationCheck: 'tls-pqc' as const,
       misconfigurationKind: kind,
       definitionKind: 'expectation' as const,
-      codePattern: kind === 'ca_on_p256' ? 'ca_off_p256' : 'key_above_transition_floor',
+      codeMatch: 'exact' as const,
+      codeValue: kind === 'ca_on_p256' ? 'ca_off_p256' : 'key_above_transition_floor',
     })));
   };
 
@@ -74,7 +76,7 @@ describe('the default misconfiguration rules', () => {
   it('removes the quantum-only defaults of an existing tenant and moves its no TLS 1.3 default to the layer, disabled as the tenant left it', async () => {
     await rewindToFormerDefaults();
     const noTls13 = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((rule) => rule.isDefault && rule.misconfigurationKind === 'no_tls13')!;
-    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(noTls13.id, false);
+    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(noTls13.ruleGroupId, false);
     await ownRule('Our CA policy', 'ca_on_p256', 'PKI');
 
     await db.execute(sql.raw(migration()));
@@ -123,7 +125,9 @@ describe('the default misconfiguration rules', () => {
   describe('their techniques', () => {
     /** Each default misconfiguration rule's techniques, as `kind: T1557 prevent, ...`, by kind. */
     const techniquesOf = async () => (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches())
-      .filter((rule) => rule.isDefault && rule.type === 'misconfiguration')
+      .filter((rule) => rule.isDefault)
+      .flatMap((rule) => rule.controls)
+      .filter((rule) => rule.type === 'misconfiguration')
       .map((rule) => `${rule.misconfigurationKind}: ${rule.techniques.map((technique) => `${technique.techniqueExternalId} ${technique.function}`).sort().join(', ')}`)
       .sort();
 
@@ -137,7 +141,7 @@ describe('the default misconfiguration rules', () => {
     it('gives an existing tenant the default techniques on its default rules, disabled ones included', async () => {
       await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
       const legacy = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((rule) => rule.misconfigurationKind === 'legacy_protocol')!;
-      await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(legacy.id, false);
+      await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(legacy.ruleGroupId, false);
 
       await db.execute(sql.raw(techniquesBackfill()));
 
@@ -153,13 +157,13 @@ describe('the default misconfiguration rules', () => {
       await db.execute(sql.raw(techniquesBackfill()));
 
       expect((await techniquesOf()).find((line) => line.startsWith('weak_certificate'))).toBe('weak_certificate: ');
-      expect((await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((rule) => rule.id === id)?.techniques).toEqual([]);
+      expect((await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((rule) => rule.id === id)?.controls[0]?.techniques).toEqual([]);
     });
 
     it('keeps the techniques a tenant took off a default rule through every later seed', async () => {
-      const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((candidate) => candidate.misconfigurationKind === 'no_hybrid_key_exchange')!;
+      const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRulesWithMatches()).find((candidate) => candidate.controls[0]?.misconfigurationKind === 'no_hybrid_key_exchange')!;
       await services.withOrigin(adminOrigin).controlPoints.updateMappingRule(rule.id, legacyRuleInput({
-        name: rule.name, capabilityId: rule.capabilityId, enabled: true, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', techniques: [],
+        name: rule.name, capabilityId: rule.controls[0].capabilityId, enabled: true, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', techniques: [],
       }));
 
       await seedDefaultMeasurementRules(db);
