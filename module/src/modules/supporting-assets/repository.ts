@@ -1,7 +1,7 @@
 import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { unionAll } from 'drizzle-orm/pg-core';
+import { union, unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
@@ -1033,23 +1033,27 @@ export const supportingAssetsRepository = defineRepository({
     }
     if (identities.machine) {
       const m = identities.machine;
-      queries.push(
-        db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
-          .from(views.supportingAssetSources)
-          .leftJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, views.supportingAssetSources.id))
-          .where(and(
-            eq(views.supportingAssetSources.tenantId, tenantId),
-            or(
-              m.hostnames.length > 0 ? inArray(views.supportingAssetMachineProperties.hostname, m.hostnames) : undefined,
-              m.hardwareUuids.length > 0 ? inArray(views.supportingAssetMachineProperties.hardwareUuid, m.hardwareUuids) : undefined,
-              m.directoryDeviceIds.length > 0 ? inArray(views.supportingAssetMachineProperties.directoryDeviceId, m.directoryDeviceIds) : undefined,
-              m.cloudVmIds.length > 0 ? inArray(views.supportingAssetMachineProperties.cloudVmId, m.cloudVmIds) : undefined,
-              m.cloudResourceIds.length > 0 ? inArray(views.supportingAssetMachineProperties.cloudResourceId, m.cloudResourceIds) : undefined,
-              m.macAddresses.length > 0 ? arrayOverlaps(views.supportingAssetMachineProperties.macAddresses, m.macAddresses) : undefined,
-              referenceValues.length > 0 ? inArray(views.supportingAssetMachineProperties.agentExternalReference, referenceValues) : undefined,
-            ),
-          )),
-      );
+      const props = views.supportingAssetMachineProperties;
+      // One indexed lookup per identifier, never an OR across them: an OR spanning several columns
+      // reads every machine of the tenant.
+      const lookups = [
+        m.hostnames.length > 0 ? inArray(props.hostname, m.hostnames) : undefined,
+        m.hardwareUuids.length > 0 ? inArray(props.hardwareUuid, m.hardwareUuids) : undefined,
+        m.directoryDeviceIds.length > 0 ? inArray(props.directoryDeviceId, m.directoryDeviceIds) : undefined,
+        m.cloudVmIds.length > 0 ? inArray(props.cloudVmId, m.cloudVmIds) : undefined,
+        m.cloudResourceIds.length > 0 ? inArray(props.cloudResourceId, m.cloudResourceIds) : undefined,
+        m.macAddresses.length > 0 ? arrayOverlaps(props.macAddresses, m.macAddresses) : undefined,
+        referenceValues.length > 0 ? inArray(props.agentExternalReference, referenceValues) : undefined,
+      ].flatMap((lookup) => (lookup === undefined
+        ? []
+        : [db.select({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
+          .from(props)
+          .innerJoin(views.supportingAssetSources, eq(views.supportingAssetSources.id, props.supportingAssetSourceId))
+          .where(and(eq(props.tenantId, tenantId), lookup))]));
+      const [first, second, ...rest] = lookups;
+      if (first !== undefined) {
+        queries.push(second === undefined ? first : union(first, second, ...rest));
+      }
     }
     if (identities.aiTarget && identities.aiTarget.normalizedEndpointUrls.length > 0) {
       queries.push(
@@ -1213,6 +1217,8 @@ export const supportingAssetsRepository = defineRepository({
       ['openaev_scan_measurements', 'supporting_asset_id', ['connector_id', 'scenario_id']],
       ['organization_assets', 'supporting_asset_id', ['organization_id']],
       ['third_party_assets', 'supporting_asset_id', ['third_party_id']],
+      // Keyed without the asset: an outside source's id is paired with one asset at most, so it never has a twin.
+      ['finding_source_asset_pairings', 'supporting_asset_id', []],
     ];
     for (const [table, column, key] of moves) {
       const twin = key.length === 0 || table === 'supporting_asset_sources'

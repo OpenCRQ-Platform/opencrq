@@ -9470,6 +9470,84 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "supporting_asset_machine_properties_tenant_directory_device_idx": {
+          "name": "supporting_asset_machine_properties_tenant_directory_device_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "directory_device_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "supporting_asset_machine_properties_tenant_cloud_vm_idx": {
+          "name": "supporting_asset_machine_properties_tenant_cloud_vm_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cloud_vm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "supporting_asset_machine_properties_tenant_cloud_resource_idx": {
+          "name": "supporting_asset_machine_properties_tenant_cloud_resource_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cloud_resource_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "supporting_asset_machine_properties_macs_idx": {
+          "name": "supporting_asset_machine_properties_macs_idx",
+          "columns": [
+            {
+              "expression": "mac_addresses",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -10794,7 +10872,7 @@
       "checkConstraints": {
         "finding_source_calls_call_refusal_ck": {
           "name": "finding_source_calls_call_refusal_ck",
-          "value": "\"finding_source_calls\".\"call_refusal\" IN ('rate_limited', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request')"
+          "value": "\"finding_source_calls\".\"call_refusal\" IN ('rate_limited', 'too_many_at_once', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request')"
         }
       },
       "isRLSEnabled": false
