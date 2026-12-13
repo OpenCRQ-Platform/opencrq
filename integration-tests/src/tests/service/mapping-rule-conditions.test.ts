@@ -5,6 +5,8 @@ import {
   findingDefinitionMappingChanges,
   findingDefinitionMappings,
   findingDefinitions,
+  MappingRulesBusyError,
+  MappingRuleTooSlowError,
   MeasurementRuleRefusedError,
 } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -20,6 +22,16 @@ const services = createTestServices(db);
 
 const SMB = 'SMB signing not required';
 const SMB_V1 = 'SMB v1 enabled';
+const RDP = 'RDP exposed';
+
+/** A promise opened from outside, to step concurrent transactions one statement at a time. */
+const gate = () => {
+  let open = () => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+};
 
 describe('Mapping rules on what a source says', () => {
   let tenantId: string;
@@ -108,6 +120,9 @@ describe('Mapping rules on what a source says', () => {
     await expect(scoped().createMappingRule(ruleInput('Nothing', osh, {}))).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
     await expect(scoped().createMappingRule(ruleInput('Broken', osh, { name: { match: 'regex', value: 'smb (' } }))).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
     await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '[' } }), 10)).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
+    await expect(scoped().createMappingRule(ruleInput('Repeated', osh, { name: { match: 'regex', value: '(smb) \\1' } }))).rejects.toThrow(/refers back to a group/);
+    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '^(a)\\1$' } }), 10)).rejects.toThrow(/refers back to a group/);
+    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '^a\\\\1$' } }), 10)).resolves.toMatchObject({ total: 0 });
 
     expect(await scoped().listMeasurementRules()).toHaveLength(before.length);
   });
@@ -219,5 +234,137 @@ describe('Mapping rules on what a source says', () => {
 
     expect(await valuesOf(low)).toEqual(['rule:NDR', 'rule:OSH']);
     expect(await valuesOf(high)).toEqual(['rule:NDR', 'rule:OSH']);
+  });
+
+  it('should drop what a rule on a source held once the observation of that source is deleted, by itself or with its finding', async () => {
+    const [first, second] = [await asset(), await asset()];
+    const osh = await capabilityIdOf('OSH');
+    await scoped().createMappingRule(ruleInput('XTM One weaknesses', osh, { source: 'xtm_one', kind: 'misconfiguration' }));
+    await openaev('obs-1', first, SMB_V1);
+    await xtmOne('push-1', first, SMB_V1);
+    await xtmOne('push-2', second, RDP);
+    const [smbV1, rdp] = [await definitionOf('smb v1 enabled'), await definitionOf('rdp exposed')];
+    expect(await valuesOf(smbV1)).toEqual(['rule:OSH']);
+    expect(await valuesOf(rdp)).toEqual(['rule:OSH']);
+
+    await db.execute(sql`
+      DELETE FROM asset_evidence_sources s USING asset_evidence e
+      WHERE e.id = s.asset_evidence_id AND e.definition_id = ${smbV1} AND s.source = 'xtm_one'`);
+    expect(await valuesOf(smbV1)).toEqual([]);
+    expect(await changesOf(smbV1)).toEqual(['added:definition_filed', 'fell:source_closed']);
+
+    await db.execute(sql`DELETE FROM asset_evidence WHERE tenant_id = ${tenantId} AND definition_id = ${rdp}`);
+    expect(await valuesOf(rdp)).toEqual([]);
+    expect(await changesOf(rdp)).toEqual(['added:definition_filed', 'fell:source_closed']);
+  });
+
+  it('should follow a re-report that changes the sub-source, on a rule on that sub-source, and hand the values back to the source', async () => {
+    const assetId = await asset();
+    await openaev('obs-1', assetId, SMB, { subSource: 'nuclei', effects: { controls: [{ id: 'OSH' }] } });
+    const definitionId = await definitionOf('smb signing not required');
+    const ndr = await capabilityIdOf('NDR');
+    await scoped().createMappingRule(ruleInput('Nuclei says network', ndr, { subSource: 'nuclei' }, { mode: 'replace' }));
+    expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
+
+    await openaev('obs-1', assetId, SMB, { subSource: 'nmap', effects: { controls: [{ id: 'OSH' }] } });
+    expect(await valuesOf(definitionId)).toEqual(['openaev:OSH']);
+    await openaev('obs-1', assetId, SMB, { subSource: 'nuclei', effects: { controls: [{ id: 'OSH' }] } });
+    expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
+    const changes = await changesOf(definitionId);
+    expect(changes.slice(-4, -2).sort()).toEqual(['added:source_changed:openaev', 'fell:source_changed']);
+    expect(changes.slice(-2).sort()).toEqual(['added:source_changed', 'fell:rule_replaces_sources:openaev']);
+  });
+
+  it('should refuse a rule write that waits on a sync past the bound, write nothing, and let the syncs queued behind it through', async () => {
+    const assetId = await asset();
+    await openaev('obs-1', assetId, SMB);
+    const definitionId = await definitionOf('smb signing not required');
+    const [osh, ndr] = [await capabilityIdOf('OSH'), await capabilityIdOf('NDR')];
+    const input = ruleInput('SMB', ndr, { source: 'openaev', name: { match: 'regex', value: '^smb' } });
+    const { id } = await scoped().createMappingRule(input);
+    const waitingOnTheRuleLock = async () => (await db.execute<{ waiting: number }>(sql`
+      SELECT count(*)::int AS waiting FROM pg_locks WHERE locktype = 'advisory' AND classid = 1568 AND NOT granted`)).rows[0].waiting;
+
+    await db.transaction(async (sync) => {
+      await sync.execute(sql`SELECT pg_advisory_xact_lock_shared(1568, hashtext(${tenantId}))`);
+      const started = Date.now();
+      const edit = scoped().updateMappingRule(id, { ...input, controls: [{ capabilityId: osh, measures: false, reach: null }] })
+        .then(() => null, (error: unknown) => ({ error, at: Date.now() }));
+      await expect.poll(waitingOnTheRuleLock, { interval: 20, timeout: 5000 }).toBe(1);
+      const queued = openaev('obs-2', await asset(), SMB_V1).then(() => Date.now());
+
+      const { error, at } = (await edit) ?? { error: null, at: Number.POSITIVE_INFINITY };
+      const syncedAt = await queued;
+      expect(error).toBeInstanceOf(MappingRulesBusyError);
+      expect(at - started).toBeLessThan(7000);
+      expect(syncedAt - at).toBeLessThan(2000);
+    });
+
+    const [rule] = (await scoped().listMeasurementRulesWithMatches()).filter((row) => row.id === id);
+    expect(rule.controls.map((control) => control.capabilityId)).toEqual([ndr]);
+    expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
+    expect(await valuesOf(await definitionOf('smb v1 enabled'))).toEqual(['rule:NDR']);
+  });
+
+  it('should not deadlock a sync holding the lock, a sync holding its rows and a rule write queued between them', async () => {
+    const assetId = await asset();
+    await openaev('obs-lo', assetId, SMB);
+    await openaev('obs-hi', assetId, SMB_V1);
+    const sourceOf = async (identifier: string) => (await db.execute<{ id: string }>(sql`
+      SELECT s.id FROM asset_evidence_sources s JOIN asset_evidence e ON e.id = s.asset_evidence_id
+      JOIN finding_definitions d ON d.id = e.definition_id WHERE d.identifier = ${identifier}`)).rows[0].id;
+    const [lowSource, highSource] = [await sourceOf('smb signing not required'), await sourceOf('smb v1 enabled')];
+    const [osh, ndr] = [await capabilityIdOf('OSH'), await capabilityIdOf('NDR')];
+    const input = ruleInput('SMB', ndr, { source: 'openaev', name: { match: 'regex', value: '^smb' } }, { mode: 'replace' });
+    const { id } = await scoped().createMappingRule(input);
+    const effect = (sourceId: string) => sql`
+      INSERT INTO asset_evidence_source_effects (id, tenant_id, asset_evidence_source_id, capability_id) VALUES (${uuidv7()}, ${tenantId}, ${sourceId}, ${osh})`;
+    const waiting = async (locktype: string) => (await db.execute<{ waiting: number }>(sql`
+      SELECT count(*)::int AS waiting FROM pg_locks WHERE locktype = ${locktype} AND NOT granted`)).rows[0].waiting;
+    const [rowLocked, lockHeld, go] = [gate(), gate(), gate()];
+    const started = Date.now();
+
+    // S2 holds the low observation's row without the lock, S1 holds the lock and waits on that row.
+    const s2 = db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT 1 FROM asset_evidence_sources WHERE id = ${lowSource} FOR UPDATE`);
+      rowLocked.open();
+      await go.opened;
+      await tx.execute(effect(lowSource));
+    });
+    const s1 = db.transaction(async (tx) => {
+      await rowLocked.opened;
+      await tx.execute(effect(highSource));
+      lockHeld.open();
+      await tx.execute(sql`UPDATE asset_evidence_sources SET status = status WHERE id = ${lowSource}`);
+    });
+    await lockHeld.opened;
+    await expect.poll(() => waiting('transactionid'), { interval: 20, timeout: 5000 }).toBe(1);
+    const edit = scoped().updateMappingRule(id, { ...input, controls: [{ capabilityId: osh, measures: false, reach: null }] });
+    await expect.poll(() => waiting('advisory'), { interval: 20, timeout: 5000 }).toBe(1);
+    go.open();
+
+    const [first, second, rule] = await Promise.allSettled([s1, s2, edit]);
+    expect([first.status, second.status]).toEqual(['fulfilled', 'fulfilled']);
+    expect(rule.status === 'fulfilled' || rule.reason instanceof MappingRulesBusyError).toBe(true);
+    expect(Date.now() - started).toBeLessThan(7000);
+  });
+
+  it('should refuse a preview, and leave the list uncounted, when the definitions cannot be read in time', async () => {
+    const assetId = await asset();
+    await openaev('obs-1', assetId, SMB);
+    const ndr = await capabilityIdOf('NDR');
+    await scoped().createMappingRule(ruleInput('SMB', ndr, { name: { match: 'regex', value: '^smb' } }));
+
+    await db.transaction(async (holder) => {
+      await holder.execute(sql`LOCK TABLE asset_evidence IN ACCESS EXCLUSIVE MODE`);
+      const [preview, list] = await Promise.allSettled([
+        scoped().previewMappingRule(condition({ name: { match: 'regex', value: '^smb' } }), 10),
+        scoped().listMeasurementRulesWithMatches(),
+      ]);
+      expect(preview.status === 'rejected' && preview.reason instanceof MappingRuleTooSlowError).toBe(true);
+      expect(list.status === 'fulfilled' && list.value.every((rule) => rule.matchCount === null)).toBe(true);
+    });
+
+    expect((await scoped().listMeasurementRulesWithMatches()).find((rule) => rule.name === 'SMB')?.matchCount).toBe(1);
   });
 });

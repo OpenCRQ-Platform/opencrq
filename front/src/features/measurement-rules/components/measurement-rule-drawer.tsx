@@ -2,6 +2,7 @@ import {
   CATALOGUE_EDGE_FUNCTIONS,
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
+  hasRegularExpressionBackreference,
   MAPPING_RULE_MODES,
   MAPPING_RULE_SOURCE_MAX_LENGTH,
   MAPPING_RULE_TEXT_MATCHES,
@@ -19,11 +20,14 @@ import type { Control, UseFormSetValue } from 'react-hook-form';
 import { z } from 'zod';
 import type { MeasurementRule, MeasurementRulePrefill } from '../measurement-rules-utils';
 import { DrawerForm, DrawerFormActions, FormDrawer, NumberFormInput, SingleSelectField, useFormDrawerContext } from '../../../components/shared';
-import { useTRPC } from '../../../lib';
+import { useToast, useTRPC } from '../../../lib';
 import { definitionKindLabel, testsFunctionLabel } from '../../definition-mapping/definition-mapping-vocabulary';
 import { conditionOfDraft, draftOf, emptyControlDraft, hasCondition, targetLabel } from '../measurement-rules-utils';
+import { ruleTimeoutMessage } from '../measurement-rule-refusals';
 import { MeasurementRulePreview } from './measurement-rule-preview';
 import { MeasurementRuleTechniques } from './measurement-rule-techniques';
+
+const backreferenceRefusal = (): string => t`An expression cannot refer back to an earlier group, which would slow every sync.`;
 
 const CONTROL_SCHEMA = z.object({
   capabilityId: z.uuid().nullable(),
@@ -47,7 +51,9 @@ const buildFormSchema = () => z.object({
   mode: z.enum(MAPPING_RULE_MODES),
   controls: z.array(CONTROL_SCHEMA.refine((control) => control.capabilityId !== null, { path: ['capabilityId'], error: t`Choose the control or layer the rule maps` })
     .refine((control) => !control.measures || control.reachPercent !== null, { path: ['reachPercent'], error: t`Give the share of the asset a pass speaks for` })).min(1),
-}).refine((values) => hasCondition(conditionOfDraft(values)), { path: ['kind'], error: t`Set at least one condition` });
+}).refine((values) => hasCondition(conditionOfDraft(values)), { path: ['kind'], error: t`Set at least one condition` })
+  .refine((values) => values.codeMatch !== 'regex' || !hasRegularExpressionBackreference(values.code), { path: ['code'], error: backreferenceRefusal() })
+  .refine((values) => values.nameMatch !== 'regex' || !hasRegularExpressionBackreference(values.nameValue), { path: ['nameValue'], error: backreferenceRefusal() });
 
 type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 
@@ -163,8 +169,11 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
   const meta = rule === null
     ? { successMessage: msg`Rule created. It applies now and at every sync.` }
     : { successMessage: msg`Rule saved. It applies now and at every sync.` };
-  const createMappingRule = useMutation(trpc.measurementRules.createMappingRule.mutationOptions({ meta, onSuccess: closeDrawer }));
-  const updateMappingRule = useMutation(trpc.measurementRules.updateMappingRule.mutationOptions({ meta, onSuccess: closeDrawer }));
+  const { toast } = useToast();
+  const onError = (error: { message: string, data?: { reason?: string | null } | null }) =>
+    toast({ title: t`Error`, description: ruleTimeoutMessage(error.data?.reason) ?? error.message, variant: 'destructive' });
+  const createMappingRule = useMutation(trpc.measurementRules.createMappingRule.mutationOptions({ meta: { ...meta, skipErrorToast: true }, onSuccess: closeDrawer, onError }));
+  const updateMappingRule = useMutation(trpc.measurementRules.updateMappingRule.mutationOptions({ meta: { ...meta, skipErrorToast: true }, onSuccess: closeDrawer, onError }));
   const isPending = createMappingRule.isPending || updateMappingRule.isPending;
 
   const onSubmit = (values: FormValues) => {

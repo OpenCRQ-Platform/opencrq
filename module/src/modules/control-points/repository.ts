@@ -15,6 +15,8 @@ import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, meas
 
 /** Namespaces the advisory lock serializing a tenant's rule writes with the writes of its mapping. */
 const MAPPING_RULES_LOCK_CLASS = 1568;
+/** While a rule write waits for the lock, every later sync of the tenant waits behind it. */
+const MAPPING_RULE_LOCK_TIMEOUT = '5s';
 const MAPPING_RULE_WRITE_TIMEOUT = '30s';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
@@ -147,11 +149,21 @@ export const controlPointsRepository = defineRepository({
   /**
    * Taken first in every transaction writing rules: `apply_mapping_rules` takes the same lock shared
    * before locking any mapping row, so a rule write and a sync on the tenant run one after the other.
-   * A pattern matched on every definition cannot hold the lock past the timeout.
+   * Fails with `lock_timeout` rather than wait on a sync, and a pattern matched on every definition
+   * cannot hold the lock past the statement timeout. A timeout applies from the statement after the
+   * one setting it.
    */
   lockTenantMappingRules: async ({ rawDb }, tenantId: string): Promise<void> => {
-    // eslint-disable-next-line no-restricted-syntax -- an advisory lock and a setting of the caller's own transaction, no table data
-    await rawDb().execute(sql`select pg_advisory_xact_lock(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId})), set_config('statement_timeout', ${MAPPING_RULE_WRITE_TIMEOUT}, true)`);
+    // eslint-disable-next-line no-restricted-syntax -- settings of the caller's own transaction, no table data
+    await rawDb().execute(sql`select set_config('lock_timeout', ${MAPPING_RULE_LOCK_TIMEOUT}, true), set_config('statement_timeout', ${MAPPING_RULE_WRITE_TIMEOUT}, true)`);
+    // eslint-disable-next-line no-restricted-syntax -- an advisory lock of the caller's own transaction, no table data
+    await rawDb().execute(sql`select pg_advisory_xact_lock(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId}))`);
+  },
+
+  /** Bounds every later statement of the caller's transaction. */
+  boundStatements: async ({ rawDb }, timeout: string): Promise<void> => {
+    // eslint-disable-next-line no-restricted-syntax -- a setting of the caller's own transaction, no table data
+    await rawDb().execute(sql`select set_config('statement_timeout', ${timeout}, true)`);
   },
 
   /** False when PostgreSQL cannot compile the pattern as `apply_mapping_rules` will match it. */
@@ -251,23 +263,21 @@ export const controlPointsRepository = defineRepository({
       eq(evidence.definitionId, definitions.id),
       eq(evidence.currentState, 'applicable'),
     );
-    const [[total], findings] = await Promise.all([
-      db.select({ findings: count(), definitions: countDistinct(definitions.id) }).from(evidence).innerJoin(definitions, matching),
-      db
-        .select({
-          id: evidence.id,
-          supportingAssetId: evidence.supportingAssetId,
-          assetName: assets.name,
-          assetDerivedName: assets.derivedName,
-          port: evidence.misconfigurationPort,
-          definitionName: definitions.name,
-        })
-        .from(evidence)
-        .innerJoin(definitions, matching)
-        .innerJoin(assets, eq(assets.id, evidence.supportingAssetId))
-        .orderBy(asc(sql`coalesce(${assets.name}, ${assets.derivedName})`), asc(definitions.name), asc(evidence.misconfigurationPort), asc(evidence.id))
-        .limit(limit),
-    ]);
+    const [total] = await db.select({ findings: count(), definitions: countDistinct(definitions.id) }).from(evidence).innerJoin(definitions, matching);
+    const findings = await db
+      .select({
+        id: evidence.id,
+        supportingAssetId: evidence.supportingAssetId,
+        assetName: assets.name,
+        assetDerivedName: assets.derivedName,
+        port: evidence.misconfigurationPort,
+        definitionName: definitions.name,
+      })
+      .from(evidence)
+      .innerJoin(definitions, matching)
+      .innerJoin(assets, eq(assets.id, evidence.supportingAssetId))
+      .orderBy(asc(sql`coalesce(${assets.name}, ${assets.derivedName})`), asc(definitions.name), asc(evidence.misconfigurationPort), asc(evidence.id))
+      .limit(limit);
     return { total: total?.findings ?? 0, definitions: total?.definitions ?? 0, findings };
   },
 

@@ -2922,6 +2922,9 @@ msgstr "An error occurred while reading this threat's CVEs. Please try again."
 msgid "An expectation without its result"
 msgstr "An expectation without its result"
 
+msgid "An expression cannot refer back to an earlier group, which would slow every sync."
+msgstr "An expression cannot refer back to an earlier group, which would slow every sync."
+
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 
@@ -4777,6 +4780,9 @@ msgstr "Counted at {declared}%, the coverage of {parentControl}"
 
 msgid "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
 msgstr "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
+
+msgid "Counting took too long: open the rule to preview what it matches"
+msgstr "Counting took too long: open the rule to preview what it matches"
 
 msgid "Countries"
 msgstr "Countries"
@@ -6755,6 +6761,9 @@ msgstr "Findings & Assets"
 
 msgid "Findings activity heatmap"
 msgstr "Findings activity heatmap"
+
+msgid "Findings are being written for this tenant. Try again in a moment."
+msgstr "Findings are being written for this tenant. Try again in a moment."
 
 msgid "Findings backlog, triage and exposed estate"
 msgstr "Findings backlog, triage and exposed estate"
@@ -10105,6 +10114,9 @@ msgstr "Not contested by your controls"
 
 msgid "Not contested by your controls ({estateCount})"
 msgstr "Not contested by your controls ({estateCount})"
+
+msgid "Not counted"
+msgstr "Not counted"
 
 msgctxt "engine efficacy"
 msgid "Not covered"
@@ -15534,6 +15546,9 @@ msgstr "This buys nothing until the control also has a coverage."
 
 msgid "This concerns you"
 msgstr "This concerns you"
+
+msgid "This condition takes too long to evaluate. Narrow it and try again."
+msgstr "This condition takes too long to evaluate. Narrow it and try again."
 
 msgid "This connector has been deleted or is no longer accessible."
 msgstr "This connector has been deleted or is no longer accessible."

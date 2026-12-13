@@ -35,6 +35,22 @@ export const hasMappingRuleCondition = (condition: MappingRuleCondition): boolea
   [condition.source, condition.subSource, condition.kind, condition.code, condition.name, condition.testsFamily, condition.testsFunction]
     .some((value) => value !== null);
 
+/**
+ * Whether the expression refers back to a group (`\1` to `\9`): PostgreSQL accepts it, but its cost
+ * can grow without bound, and an enabled rule is evaluated in every sync of its tenant.
+ */
+export const hasRegularExpressionBackreference = (pattern: string): boolean => {
+  for (let index = 0; index < pattern.length - 1; index += 1) {
+    if (pattern[index] === '\\') {
+      if (/[1-9]/.test(pattern[index + 1])) {
+        return true;
+      }
+      index += 1;
+    }
+  }
+  return false;
+};
+
 export interface LegacyPair {
   readonly check: MisconfigurationCheck,
   readonly kind: MisconfigurationDefectKind,

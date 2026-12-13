@@ -12,12 +12,13 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
-import { useTRPC } from '../../../lib';
+import { useToast, useTRPC } from '../../../lib';
 import { OneLineChips } from '../../asset-dependencies/components/one-line-chips';
 import { definitionKindLabel, testsFunctionLabel } from '../../definition-mapping/definition-mapping-vocabulary';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { measurementRulesListSearchSchema } from '../measurement-rules-list-search';
 import { conditionSummaries, controlOfTarget, countsAgainstOptions, findRule, targetLabel } from '../measurement-rules-utils';
+import { ruleTimeoutMessage } from '../measurement-rule-refusals';
 import { MeasurementRuleDrawer } from './measurement-rule-drawer';
 import { MEASUREMENT_RULE_COLUMN_SIZES } from './measurement-rules-table-columns';
 
@@ -40,12 +41,17 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const { data: options } = useQuery(trpc.measurementRules.getMeasurementRuleOptions.queryOptions());
   const [editor, setEditor] = useState<Editor>(null);
   const confirmationDialog = useConfirmationDialog();
+  const { toast } = useToast();
+  const onRuleError = (error: { message: string, data?: { reason?: string | null } | null }) =>
+    toast({ title: t`Error`, description: ruleTimeoutMessage(error.data?.reason) ?? error.message, variant: 'destructive' });
 
   const deleteRules = useMutation(trpc.measurementRules.deleteMeasurementRules.mutationOptions({
-    meta: { successMessage: msg`Rule deleted.` },
+    meta: { successMessage: msg`Rule deleted.`, skipErrorToast: true },
+    onError: onRuleError,
   }));
   const setEnabled = useMutation(trpc.measurementRules.setMeasurementRuleEnabled.mutationOptions({
-    meta: { successMessage: msg`Rule updated.` },
+    meta: { successMessage: msg`Rule updated.`, skipErrorToast: true },
+    onError: onRuleError,
   }));
 
   const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
@@ -110,8 +116,8 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
       header: t`Matches`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.matchCount,
       cell: ({ row }): ReactElement => (
-        <TooltipHint hint={t`Open findings filed under a definition it maps`}>
-          <span>{row.original.matchCount}</span>
+        <TooltipHint hint={row.original.matchCount === null ? t`Counting took too long: open the rule to preview what it matches` : t`Open findings filed under a definition it maps`}>
+          <span>{row.original.matchCount ?? t`Not counted`}</span>
         </TooltipHint>
       ),
     },

@@ -38,6 +38,7 @@ export {
 } from './modules/control-points/constants';
 export type { MappingChange, MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './modules/control-points/constants';
 export type { MappingEffect } from './modules/control-points/definition-mapping';
+export { hasRegularExpressionBackreference } from './modules/control-points/mapping-rules';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';
 export type { DataSensitivityLifetime, RiskScenarioTemplate } from './modules/risk-scenarios/data-sensitivity-lifetime';

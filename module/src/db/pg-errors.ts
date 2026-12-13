@@ -1,6 +1,8 @@
 const UNIQUE_VIOLATION_CODE = '23505';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const INVALID_REGULAR_EXPRESSION_CODE = '2201B';
+const LOCK_NOT_AVAILABLE_CODE = '55P03';
+const QUERY_CANCELED_CODE = '57014';
 
 /**
  * Walks the `cause` chain: Drizzle wraps the driver's error, which carries the code and the
@@ -33,3 +35,9 @@ export const isForeignKeyViolationOf = (error: unknown, constraint?: string): bo
 
 /** A pattern handed to `~` or `~*` that PostgreSQL cannot compile. */
 export const isInvalidRegularExpression = (error: unknown): boolean => isViolationOf(error, INVALID_REGULAR_EXPRESSION_CODE, undefined);
+
+/** A lock wait past `lock_timeout`. */
+export const isLockTimeout = (error: unknown): boolean => isViolationOf(error, LOCK_NOT_AVAILABLE_CODE, undefined);
+
+/** A statement past `statement_timeout`, or cancelled. */
+export const isStatementTimeout = (error: unknown): boolean => isViolationOf(error, QUERY_CANCELED_CODE, undefined);

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
+import { ruleTimeoutMessage } from '../measurement-rule-refusals';
 
 const PreviewSection: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <section aria-live="polite" className="flex flex-col gap-2">
@@ -37,7 +38,7 @@ export const MeasurementRulePreview: FunctionComponent<{ condition: PreviewCondi
   ));
 
   if (preview.isError) {
-    return <PreviewSection><Text variant="content-compact" className="text-feedback-error-primary">{preview.error.message}</Text></PreviewSection>;
+    return <PreviewSection><Text variant="content-compact" className="text-feedback-error-primary">{ruleTimeoutMessage(preview.error.data?.reason) ?? preview.error.message}</Text></PreviewSection>;
   }
   if (preview.data === undefined) {
     return <PreviewSection><Spinner label={t`Reading the matching findings`} /></PreviewSection>;

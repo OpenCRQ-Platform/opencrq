@@ -13,6 +13,8 @@ import {
   MAPPING_RULE_SOURCE_MAX_LENGTH,
   MAPPING_RULE_TEXT_MATCHES,
   MAPPING_RULE_TEXT_MAX_LENGTH,
+  MappingRulesBusyError,
+  MappingRuleTooSlowError,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TECHNIQUE_LIMIT,
@@ -27,7 +29,7 @@ import {
 import { z } from 'zod';
 import type { TenantProcedure, TenantSecurityProcedure } from '../../app-router-router';
 import { router } from '../../../../trpc';
-import { withBadRequestOn, withNotFoundOn } from '../../structured-error-conflict';
+import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../../structured-error-conflict';
 
 const MISCONFIGURATION_INPUT = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
@@ -99,7 +101,7 @@ const RULE_ROW_SCHEMA = z.object({
   }),
   mode: z.enum(MAPPING_RULE_MODES),
   /** The applicable findings filed under a definition it targets. */
-  matchCount: z.number().int(),
+  matchCount: z.number().int().nullable(),
   controls: z.array(z.object({
     ruleId: z.uuid(),
     capabilityId: z.uuid(),
@@ -229,7 +231,8 @@ const FINDING_MAPPING_SCHEMA = z.object({
 });
 
 const withRuleErrors = <T>(fn: () => Promise<T>): Promise<T> => withNotFoundOn(MeasurementRuleNotFoundError, () =>
-  withNotFoundOn(CapabilityNotFoundError, () => withBadRequestOn(MeasurementRuleRefusedError, fn)));
+  withNotFoundOn(CapabilityNotFoundError, () => withBadRequestOn(MeasurementRuleRefusedError, () =>
+    withConflictOn(MappingRulesBusyError, () => withBadRequestOn(MappingRuleTooSlowError, fn)))));
 
 /** Every member reads the rules, and changing them takes the right to edit the engine settings. */
 export const measurementRulesRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
@@ -246,7 +249,8 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .input(z.object({ condition: CONDITION_SCHEMA, limit: PREVIEW_LIMIT }))
     .output(RULE_PREVIEW_SCHEMA)
     .query(({ input, ctx: { services, origin } }) =>
-      withBadRequestOn(MeasurementRuleRefusedError, () => services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit))),
+      withBadRequestOn(MeasurementRuleRefusedError, () =>
+        withBadRequestOn(MappingRuleTooSlowError, () => services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit)))),
 
   // bounded-by: the definitions of one unique finding, one per defence family, and the newest MAPPING_CHANGE_LIMIT changes
   getFindingMapping: procedure
@@ -321,5 +325,5 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
   deleteMeasurementRules: securityProcedure
     .input(z.array(z.uuid()).max(MEASUREMENT_RULE_PREVIEW_LIMIT))
     .output(z.void())
-    .mutation(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.deleteMeasurementRules(input)),
+    .mutation(({ input, ctx: { services, origin } }) => withRuleErrors(() => services.withOrigin(origin).controlPoints.deleteMeasurementRules(input))),
 });

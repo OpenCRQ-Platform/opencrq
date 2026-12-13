@@ -2922,6 +2922,9 @@ msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veui
 msgid "An expectation without its result"
 msgstr "Une attente sans son résultat"
 
+msgid "An expression cannot refer back to an earlier group, which would slow every sync."
+msgstr "Une expression ne peut pas renvoyer à un groupe précédent, ce qui ralentirait chaque synchronisation."
+
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire, qui a donné {band}"
 
@@ -4777,6 +4780,9 @@ msgstr "Comptée à {declared} %, la couverture de {parentControl}"
 
 msgid "Counted in no band: their CVE has no usable CVSS vector, either not scored by NVD yet or with no usable NVD record. The list shows which."
 msgstr "Comptés dans aucune tranche : leur CVE n'a pas de vecteur CVSS utilisable, soit pas encore scorée par la NVD, soit sans enregistrement NVD exploitable. La liste précise lequel des deux."
+
+msgid "Counting took too long: open the rule to preview what it matches"
+msgstr "Le décompte a pris trop de temps : ouvrez la règle pour prévisualiser ce qu'elle cible"
 
 msgid "Countries"
 msgstr "Pays"
@@ -6755,6 +6761,9 @@ msgstr "Findings & actifs"
 
 msgid "Findings activity heatmap"
 msgstr "Carte thermique d'activité des findings"
+
+msgid "Findings are being written for this tenant. Try again in a moment."
+msgstr "Des findings sont en cours d'écriture pour ce tenant. Réessayez dans un instant."
 
 msgid "Findings backlog, triage and exposed estate"
 msgstr "Backlog des findings, triage et parc exposé"
@@ -10105,6 +10114,9 @@ msgstr "Non contestées par vos contrôles"
 
 msgid "Not contested by your controls ({estateCount})"
 msgstr "Non contestées par vos contrôles ({estateCount})"
+
+msgid "Not counted"
+msgstr "Non compté"
 
 msgctxt "engine efficacy"
 msgid "Not covered"
@@ -15534,6 +15546,9 @@ msgstr "Cela n'apporte rien tant que le contrôle n'a pas aussi une couverture."
 
 msgid "This concerns you"
 msgstr "Cela vous concerne"
+
+msgid "This condition takes too long to evaluate. Narrow it and try again."
+msgstr "Cette condition prend trop de temps à évaluer. Restreignez-la et réessayez."
 
 msgid "This connector has been deleted or is no longer accessible."
 msgstr "Ce connecteur a été supprimé ou n'est plus accessible."
