@@ -97,26 +97,32 @@ export const listedTechniqueIds = (reads: {
 ]);
 
 /**
- * The verdicts of the cells a reader cannot see, read as the tab reads a cell: scored, so carried,
- * and listed without its score when `listedIds` (`listedTechniqueIds`) holds it, a misconfiguration
- * opening it keeping it pertinent as on a visible row.
+ * The verdicts of the techniques a reader cannot see read in full: a cell a hidden finding scores, or
+ * a technique only a hidden misconfiguration opens. Each comes with the verdict its row reads without
+ * them, null when the tab lists no row for it, read as a visible row reads.
  */
 export const hiddenTechniqueVerdicts = (
-  hiddenTechniqueIds: ReadonlyArray<string>,
+  hidden: { scoredIds: ReadonlyArray<string>, misconfiguredIds: ReadonlySet<string> },
   context: {
     categoryId: AssetCategory,
     carriedIds: ReadonlySet<string>,
     listedIds: ReadonlySet<string>,
     testsOf: (techniqueId: string) => Pick<TechniqueReadings, 'prevention' | 'detection'>,
+    /** The techniques the misconfigurations the reader sees open. */
     misconfiguredIds: ReadonlySet<string>,
   },
-): Array<HiddenTechniqueVerdict> => hiddenTechniqueIds.map((id) => {
-  const readings = { ...context.testsOf(id), misconfigured: context.misconfiguredIds.has(id) };
-  const pertinence = techniquePertinence(context.categoryId, context.carriedIds, id, { vulnerable: false, misconfigured: readings.misconfigured });
-  return {
-    verdict: techniqueVerdict({ inCategory: true, vulnerable: true, ...readings }),
-    shownAs: context.listedIds.has(id)
-      ? techniqueVerdict({ inCategory: pertinence !== null, vulnerable: false, ...readings })
-      : null,
-  };
-});
+): Array<HiddenTechniqueVerdict> => {
+  const scored = new Set(hidden.scoredIds);
+  const opened = [...hidden.misconfiguredIds].filter((id) => !scored.has(id) && !context.misconfiguredIds.has(id));
+  return [...scored, ...opened].map((id) => {
+    const tests = context.testsOf(id);
+    const shownMisconfigured = context.misconfiguredIds.has(id);
+    const pertinence = techniquePertinence(context.categoryId, context.carriedIds, id, { vulnerable: false, misconfigured: shownMisconfigured });
+    return {
+      verdict: techniqueVerdict({ inCategory: true, vulnerable: scored.has(id), misconfigured: shownMisconfigured || hidden.misconfiguredIds.has(id), ...tests }),
+      shownAs: context.listedIds.has(id)
+        ? techniqueVerdict({ inCategory: pertinence !== null, vulnerable: false, misconfigured: shownMisconfigured, ...tests })
+        : null,
+    };
+  });
+};

@@ -89,9 +89,9 @@ export const storedFindingVerdict = ({ views }: Pick<RepositoryContext, 'views'>
 });
 
 /**
- * `FINDING_LIST_STATES` read off the stored state and the cause of the latest history row. Only a
- * test proves a defect absent: any other closing, a fix included, reads resolved. A literal, not a
- * parameter: a query grouping by this expression repeats it, and Postgres tells two parameters apart.
+ * `FINDING_LIST_STATES` read off the stored state and the cause of the latest history row. The check
+ * is a literal, not a parameter: a query grouping by this expression repeats it, and Postgres tells
+ * two parameters apart.
  */
 export const findingListState = (views: RepositoryContext['views']) => sql<FindingListState>`case
   when ${views.assetEvidence.currentState} = 'applicable' then 'applicable'

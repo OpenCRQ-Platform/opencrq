@@ -1359,7 +1359,7 @@ const hiddenCellVerdicts = async (
   { repo, deps }: { repo: Repo, deps: Deps },
   supportingAssetId: string,
   categoryId: AssetCategory,
-  hiddenTechniqueIds: Array<string>,
+  hidden: { scoredIds: Array<string>, misconfiguredIds: ReadonlySet<string> },
   kept: ReadonlyArray<CatalogueEdgeFunction>,
 ): Promise<Array<HiddenTechniqueVerdict>> => {
   const [category, findingTechniques, misconfigurations, testRows, matrix] = await Promise.all([
@@ -1371,7 +1371,7 @@ const hiddenCellVerdicts = async (
   ]);
   const carriedIds = withCarriedParents(new Set(category.map(({ id }) => id)), matrix.techniques);
   const testsById = new Map(assetTechniqueTestsOf(testRows).techniques.map((tests) => [tests.mitreTechniqueId, tests]));
-  return hiddenTechniqueVerdicts(hiddenTechniqueIds, {
+  return hiddenTechniqueVerdicts(hidden, {
     categoryId,
     carriedIds,
     listedIds: listedTechniqueIds({
@@ -2426,7 +2426,7 @@ export const findingScoreService = defineService(
     supportingAssetId: string,
     kept: ReadonlyArray<CatalogueEdgeFunction> = CATALOGUE_EDGE_FUNCTIONS,
   ): Promise<AssetTechniqueScores> => {
-    requireTenantId(eventOrigin);
+    const tenantId = requireTenantId(eventOrigin);
     const [profile, settings, phishingTechnique, stored] = await Promise.all([
       repo.findAssetEntryProfile(supportingAssetId),
       deps.crqIndicatorSettings.getCrqIndicatorSettings(),
@@ -2438,9 +2438,13 @@ export const findingScoreService = defineService(
     const cells = phishing === undefined ? stored : stored.filter((row) => row.mitreTechniqueId !== phishing.id);
     const rows = cells.filter((row) => row.readable);
     const hiddenTechniqueIds = cells.flatMap((row) => (row.readable ? [] : [row.mitreTechniqueId]));
-    const hidden = profile === undefined || hiddenTechniqueIds.length === 0
+    // A technique the reader already reads scored keeps its verdict whatever misconfiguration opens it.
+    const scoredOnRow = new Set([...rows.map((row) => row.mitreTechniqueId), ...(phishing === undefined ? [] : [phishing.id])]);
+    const hiddenMisconfiguredIds = new Set((await repo.findAssetHiddenMisconfigurationTechniques(tenantId, supportingAssetId))
+      .flatMap((row) => (kept.includes(row.function) && !scoredOnRow.has(row.mitreTechniqueId) ? [row.mitreTechniqueId] : [])));
+    const hidden = profile === undefined || (hiddenTechniqueIds.length === 0 && hiddenMisconfiguredIds.size === 0)
       ? []
-      : await hiddenCellVerdicts({ repo, deps }, supportingAssetId, profile.categoryId, hiddenTechniqueIds, kept);
+      : await hiddenCellVerdicts({ repo, deps }, supportingAssetId, profile.categoryId, { scoredIds: hiddenTechniqueIds, misconfiguredIds: hiddenMisconfiguredIds }, kept);
     const susceptibilityTechnique = personCell === null || phishing === undefined
       ? []
       : [{

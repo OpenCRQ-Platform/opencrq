@@ -1,8 +1,10 @@
 import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { AssetCategory, ExpectationType, FindingListState, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
@@ -1634,6 +1636,39 @@ export const findingScoreRepository = defineRepository({
     )),
 
   /** The techniques the asset's open findings name, as the TTP tab lists them. */
+  /**
+   * The techniques the asset's applicable misconfigurations the reader's markings hide open, through
+   * the enabled rules counting their kind: a marking hides a finding, never the verdict it moves. Only
+   * the technique and the function leave, never the finding.
+   */
+  findAssetHiddenMisconfigurationTechniques: async ({ db, views, rawDb }, tenantId: string, supportingAssetId: string) => {
+    const finding = alias(assetEvidence, 'hidden_finding');
+    const rules = views.measurementRules;
+    const named = views.measurementRuleTechniques;
+    // eslint-disable-next-line no-restricted-syntax -- the finding view drops the findings the reader's markings hide, which are the ones read here; the tenant is named on the finding and the asset view still gates the read
+    const rows: Array<{ mitreTechniqueId: string, function: CatalogueEdgeFunction }> = await rawDb()
+      .selectDistinct({ mitreTechniqueId: views.mitreTechniques.id, function: named.function })
+      .from(finding)
+      .leftJoin(views.assetEvidence, eq(views.assetEvidence.id, finding.id))
+      .innerJoin(rules, and(
+        eq(rules.type, 'misconfiguration'),
+        eq(rules.enabled, true),
+        eq(rules.misconfigurationCheck, finding.misconfigurationCheck),
+        eq(rules.misconfigurationKind, finding.misconfigurationKind),
+      ))
+      .innerJoin(named, eq(named.ruleId, rules.id))
+      .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, named.techniqueExternalId))
+      .where(and(
+        eq(finding.tenantId, tenantId),
+        eq(finding.supportingAssetId, supportingAssetId),
+        isNotNull(finding.misconfigurationKind),
+        eq(finding.currentState, DEFAULT_EVIDENCE_STATE),
+        isNull(views.assetEvidence.id),
+        assetReadable({ db, views }, supportingAssetId),
+      ));
+    return rows;
+  },
+
   findAssetFindingTechniqueIds: async ({ db, views }, supportingAssetId: string) => db
     .selectDistinct({ id: sql<string>`${views.assetEvidence.mitreTechniqueId}` })
     .from(views.assetEvidence)
@@ -2113,7 +2148,7 @@ export const findingScoreRepository = defineRepository({
     const name = sql<string | null>`coalesce(${views.cve.cveId}, ${views.mitreTechniques.externalId}, ${stored.misconfigurationDetail}, ${stored.misconfigurationKind})`;
     const gains = views.crqCveWhatIfResults;
     const gainRunId = params.gainRunId ?? null;
-    const noGain = (alias: string) => sql<number | null>`null::double precision`.as(alias);
+    const noGain = (column: string) => sql<number | null>`null::double precision`.as(column);
     const unjoinedPage = db
       .select({
         cveRef: stored.cveId,

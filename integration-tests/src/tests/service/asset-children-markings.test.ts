@@ -422,6 +422,29 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         expect((await services.withOrigin(member).findingScore.getAssetTechniqueScores(open, ['detect'])).hidden)
           .toEqual([{ verdict: 'open_untested', shownAs: 'out_of_category' }]);
       });
+
+      it('should count a technique a misconfiguration the reader cannot see opens, naming neither the finding nor its technique', async () => {
+        await db.delete(assetTechniqueScores).where(eq(assetTechniqueScores.mitreTechniqueId, outside));
+        const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
+        const [rule] = await db.select({ id: measurementRules.id }).from(measurementRules)
+          .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.misconfigurationKind, 'legacy_protocol')));
+        await db.insert(measurementRuleTechniques).values({ tenantId, ruleId: rule.id, techniqueExternalId: externalId, function: 'prevent' });
+        const hiddenMisconfiguration = uuidv7();
+        await db.insert(assetEvidence).values({
+          id: hiddenMisconfiguration, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
+          markingRefs: [redMarking],
+        });
+
+        const read = await services.withOrigin(member).findingScore.getAssetTechniqueScores(open);
+        // The built-in rule's own technique, which the category carries, comes with the one added here.
+        expect(read.hidden).toHaveLength(2);
+        expect(read.hidden).toEqual(expect.arrayContaining([{ verdict: 'open_untested', shownAs: 'not_assessed' }, { verdict: 'open_untested', shownAs: null }]));
+        expect(JSON.stringify(read)).not.toContain(hiddenMisconfiguration);
+        expect(JSON.stringify(read)).not.toContain(outside);
+        expect(await services.withOrigin(member).controlPoints.getAssetMisconfigurationTechniques(open)).toEqual([]);
+        expect(await hiddenOf(admin)).toEqual([]);
+        expect((await services.withOrigin(member).findingScore.getAssetTechniqueScores(open, ['detect'])).hidden).toEqual([]);
+      });
     });
   });
 

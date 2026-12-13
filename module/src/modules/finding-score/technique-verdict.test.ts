@@ -92,39 +92,52 @@ describe('hiddenTechniqueVerdicts', () => {
     ...overrides,
   });
   const listed = new Set(['t1190']);
+  const scored = { scoredIds: ['t1190'], misconfiguredIds: new Set<string>() };
+  const openedByHidden = { scoredIds: [], misconfiguredIds: listed };
 
   it('should read a hidden cell as a scored technique, and list no row for it the tab does not list', () => {
-    expect(hiddenTechniqueVerdicts(['t1190'], context())).toEqual([{ verdict: 'open_untested', shownAs: null }]);
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ testsOf: () => ({ prevention: null, detection: HELD }) })))
+    expect(hiddenTechniqueVerdicts(scored, context())).toEqual([{ verdict: 'open_untested', shownAs: null }]);
+    expect(hiddenTechniqueVerdicts(scored, context({ testsOf: () => ({ prevention: null, detection: HELD }) })))
       .toEqual([{ verdict: 'held', shownAs: null }]);
   });
 
   it('should give the row the category lists the verdict it reads without the cell', () => {
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ carriedIds: listed, listedIds: listed })))
+    expect(hiddenTechniqueVerdicts(scored, context({ carriedIds: listed, listedIds: listed })))
       .toEqual([{ verdict: 'open_untested', shownAs: 'not_assessed' }]);
   });
 
   it('should read the tests on both sides', () => {
     const tested = context({ carriedIds: listed, listedIds: listed, testsOf: () => ({ prevention: FAILED, detection: null }) });
-    expect(hiddenTechniqueVerdicts(['t1190'], tested)).toEqual([{ verdict: 'exposed', shownAs: 'not_held' }]);
+    expect(hiddenTechniqueVerdicts(scored, tested)).toEqual([{ verdict: 'exposed', shownAs: 'not_held' }]);
   });
 
   it('should read a row listed by a finding or a test alone, the category not carrying it, as out of category', () => {
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed })))
+    expect(hiddenTechniqueVerdicts(scored, context({ listedIds: listed })))
       .toEqual([{ verdict: 'open_untested', shownAs: 'out_of_category' }]);
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed, testsOf: () => ({ prevention: null, detection: HELD }) })))
+    expect(hiddenTechniqueVerdicts(scored, context({ listedIds: listed, testsOf: () => ({ prevention: null, detection: HELD }) })))
       .toEqual([{ verdict: 'held', shownAs: 'out_of_category' }]);
   });
 
   it('should read a misconfiguration opening the technique on both sides, as a visible row does', () => {
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed, misconfiguredIds: listed })))
+    expect(hiddenTechniqueVerdicts(scored, context({ listedIds: listed, misconfiguredIds: listed })))
       .toEqual([{ verdict: 'open_untested', shownAs: 'open_untested' }]);
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ listedIds: listed, misconfiguredIds: listed, testsOf: () => ({ prevention: FAILED, detection: null }) })))
+    expect(hiddenTechniqueVerdicts(scored, context({ listedIds: listed, misconfiguredIds: listed, testsOf: () => ({ prevention: FAILED, detection: null }) })))
       .toEqual([{ verdict: 'exposed', shownAs: 'exposed' }]);
   });
 
+  it('should read a technique only a hidden misconfiguration opens as opened, its row reading what the reader sees', () => {
+    expect(hiddenTechniqueVerdicts(openedByHidden, context())).toEqual([{ verdict: 'open_untested', shownAs: null }]);
+    expect(hiddenTechniqueVerdicts(openedByHidden, context({ carriedIds: listed, listedIds: listed, testsOf: () => ({ prevention: FAILED, detection: null }) })))
+      .toEqual([{ verdict: 'exposed', shownAs: 'not_held' }]);
+  });
+
+  it('should add no hidden verdict for a technique a misconfiguration the reader sees already opens, nor twice for a hidden cell', () => {
+    expect(hiddenTechniqueVerdicts(openedByHidden, context({ listedIds: listed, misconfiguredIds: listed }))).toEqual([]);
+    expect(hiddenTechniqueVerdicts({ scoredIds: ['t1190'], misconfiguredIds: listed }, context())).toHaveLength(1);
+  });
+
   it('should read every row of an unclassified asset as carried', () => {
-    expect(hiddenTechniqueVerdicts(['t1190'], context({ categoryId: 'generic_asset', listedIds: listed })))
+    expect(hiddenTechniqueVerdicts(scored, context({ categoryId: 'generic_asset', listedIds: listed })))
       .toEqual([{ verdict: 'open_untested', shownAs: 'not_assessed' }]);
   });
 });

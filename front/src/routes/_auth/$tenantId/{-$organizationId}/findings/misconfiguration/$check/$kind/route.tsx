@@ -17,8 +17,11 @@ const isCheck = (value: string): value is MisconfigurationCheck => (MISCONFIGURA
 const isKind = (value: string): value is MisconfigurationKind => (MISCONFIGURATION_KIND_VALUES as ReadonlyArray<string>).includes(value);
 
 const uniqueMisconfigurationSearchSchema = z.object({
-  detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).optional().catch(undefined),
+  // Never caught to undefined: a wording dropped would open the group of findings that carry none.
+  detail: z.string().optional(),
 });
+
+const isDetail = (detail: string): boolean => detail.length > 0 && detail.length <= MISCONFIGURATION_DETAIL_MAX_LENGTH;
 
 const UniqueMisconfigurationFindingLayout = () => {
   const trpc = useTRPC();
@@ -64,7 +67,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
   validateSearch: uniqueMisconfigurationSearchSchema,
   loaderDeps: ({ search }) => ({ detail: search.detail ?? null }),
   loader: async ({ params, deps }) => {
-    if (!isCheck(params.check) || !isKind(params.kind)) {
+    if (!isCheck(params.check) || !isKind(params.kind) || (deps.detail !== null && !isDetail(deps.detail))) {
       throw notFound();
     }
     const finding = await readByAddress(trpcClient.findingScore.getUniqueMisconfigurationFinding.query({
