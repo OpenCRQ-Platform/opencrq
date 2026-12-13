@@ -10,6 +10,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { getTestServer } from '../../setup/test-server';
 
 const services = createTestServices(db);
 
@@ -122,6 +123,28 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect([forbidden.statusCode, forbidden.json()]).toEqual([403, { error: 'Forbidden' }]);
     expect([revoked.statusCode, revoked.json()]).toEqual([401, { error: 'Unauthorized' }]);
     expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
+  });
+
+  it('gives a source\'s token no access to any other route, while a full token of the same tenant keeps it', async () => {
+    const { plainToken } = await register('acme');
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'robot' });
+    const { plainToken: fullToken } = await services.withOrigin(adminOrigin).serviceAccountTokens.generateToken({ serviceAccountId, name: 'robot', expiresAt: null });
+    const trpcServer = await getTestServer();
+    const call = (token: string, method: 'GET' | 'POST', path: string, body?: unknown) => trpcServer.inject({
+      method,
+      url: `/trpc/${path}`,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
+    });
+
+    const read = await call(plainToken, 'GET', 'organizations.getOrganizations');
+    const write = await call(plainToken, 'POST', 'organizations.deleteOrganizations', [uuidv7()]);
+    const posted = await post(plainToken, { messages: [cve('m-1')] });
+
+    expect([read.statusCode, write.statusCode]).toEqual([401, 401]);
+    expect(posted.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    expect((await call(fullToken, 'GET', 'organizations.getOrganizations')).statusCode).toBe(200);
   });
 
   it('refuses a call of more than 200 messages, and answers 429 with a Retry-After past 60 calls a minute', async () => {

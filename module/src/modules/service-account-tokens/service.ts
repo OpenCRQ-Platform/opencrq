@@ -1,6 +1,7 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { newError, SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
+import type { ServiceAccountTokenScope } from './schema';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { serviceAccountTokensRepository } from './repository';
@@ -37,7 +38,7 @@ const DEFAULT_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 export const serviceAccountTokensService = defineService('serviceAccountTokens', serviceAccountTokensRepository).implement({
 
-  generateToken: async ({ repo, eventOrigin }, params: { serviceAccountId: string, name: string, expiresAt?: Date | null }) => {
+  generateToken: async ({ repo, eventOrigin }, params: { serviceAccountId: string, name: string, expiresAt?: Date | null, scope?: ServiceAccountTokenScope }) => {
     const tenantId = requireTenantId(eventOrigin);
 
     const saTenantId = await repo.findServiceAccountTenantId(params.serviceAccountId);
@@ -60,11 +61,13 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
       tokenId: tokenIdPart,
       tokenHash,
       expiresAt,
+      scope: params.scope ?? 'all',
     });
 
     return { id, plainToken };
   },
 
+  /** The new token keeps the scope of the one it replaces. */
   rotateToken: async ({ repo, eventOrigin }, tokenId: string) => {
     const tenantId = requireTenantId(eventOrigin);
 
@@ -89,6 +92,7 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
       tokenId: tokenIdPart,
       tokenHash,
       expiresAt: existing.expiresAt != null ? new Date(Date.now() + DEFAULT_EXPIRY_MS) : undefined,
+      scope: existing.scope,
     });
 
     return { id, plainToken };
@@ -137,7 +141,7 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
   listTokens: async ({ repo }, serviceAccountId: string) =>
     repo.findTokensByServiceAccountId(serviceAccountId),
 
-  validateToken: async ({ repo }, rawToken: string): Promise<{ serviceAccountId: string, tenantId: string } | null> => {
+  validateToken: async ({ repo }, rawToken: string): Promise<{ serviceAccountId: string, tenantId: string, scope: ServiceAccountTokenScope } | null> => {
     if (!rawToken.startsWith(SERVICE_ACCOUNT_TOKEN_PREFIX) || rawToken.length !== SERVICE_ACCOUNT_TOKEN_PREFIX.length + TOKEN_ID_LENGTH + TOKEN_SECRET_LENGTH) {
       return null;
     }
@@ -165,6 +169,6 @@ export const serviceAccountTokensService = defineService('serviceAccountTokens',
     // Fire-and-forget last used update: do not await to avoid blocking the request
     void Promise.resolve(repo.updateLastUsed(record.id)).catch(() => undefined);
 
-    return { serviceAccountId: record.serviceAccountId, tenantId: record.tenantId };
+    return { serviceAccountId: record.serviceAccountId, tenantId: record.tenantId, scope: record.scope };
   },
 });

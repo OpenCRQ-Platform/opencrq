@@ -37,8 +37,9 @@ export const findingSourcesService = defineService('findingSources', findingSour
 
     /**
      * Registers an outside source with the service account it alone calls as, and returns that
-     * account's first token, which is shown once and never stored in clear. The token does not
-     * expire: it is rotated or revoked from the service accounts page.
+     * account's first token, which is shown once and never stored in clear. The token opens the
+     * observations endpoint and no other route, and does not expire: it is rotated or revoked from
+     * the service accounts page.
      */
     registerOutsideSource: async ({ atomic, eventOrigin }, input: { sourceType: string, closesItself: boolean }) => {
       const tenantId = requireTenantId(eventOrigin);
@@ -64,7 +65,7 @@ export const findingSourcesService = defineService('findingSources', findingSour
           }
           throw error;
         }
-        const { plainToken } = await deps.serviceAccountTokens.generateToken({ serviceAccountId, name: input.sourceType, expiresAt: null });
+        const { plainToken } = await deps.serviceAccountTokens.generateToken({ serviceAccountId, name: input.sourceType, expiresAt: null, scope: 'observations' });
         return { id, serviceAccountId, plainToken };
       });
     },

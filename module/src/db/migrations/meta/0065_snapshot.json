@@ -1,5 +1,5 @@
 {
-  "id": "bac58fc4-c55f-4091-b893-04e514fcc924",
+  "id": "5fa1e531-e94c-473d-8336-dd4b8061872a",
   "prevId": "27548acc-b556-4eed-b265-fb3a1308bcd0",
   "version": "7",
   "dialect": "postgresql",
@@ -15857,6 +15857,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'all'"
         }
       },
       "indexes": {},
@@ -15899,7 +15906,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "service_account_tokens_scope_ck": {
+          "name": "service_account_tokens_scope_ck",
+          "value": "\"service_account_tokens\".\"scope\" IN ('all', 'observations')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.platform_metadata": {

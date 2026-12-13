@@ -44,6 +44,7 @@ export const serviceAccountTokensRepository = defineRepository({
       expiresAt: views.serviceAccountTokens.expiresAt,
       revokedAt: views.serviceAccountTokens.revokedAt,
       createdAt: views.serviceAccountTokens.createdAt,
+      scope: views.serviceAccountTokens.scope,
     }).from(views.serviceAccountTokens)
       .where(eq(views.serviceAccountTokens.id, id))
       .limit(1);
@@ -63,6 +64,7 @@ export const serviceAccountTokensRepository = defineRepository({
         expiresAt: serviceAccountTokens.expiresAt,
         serviceAccountId: serviceAccountTokens.serviceAccountId,
         tenantId: serviceAccountTokens.tenantId,
+        scope: serviceAccountTokens.scope,
         saActive: serviceAccounts.active,
       })
       .from(serviceAccountTokens)
