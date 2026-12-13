@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { AssetCategory, AssetCriticality } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { OpenaevSourceAsset } from '../source-external-url';
-import { InfoTooltip, MetricInfo } from '../../../components/shared';
+import { CutText, InfoTooltip, MetricInfo, TooltipHintProvider } from '../../../components/shared';
 import { getConnectorIconBySource, getConnectorNameBySource, PushedSourceMark, pushedSourceName } from '../../integrations';
 import { ProductMark } from '../../xtm/xtm-counterparts';
 import { useTRPC } from '../../../lib';
@@ -56,7 +56,11 @@ const OutsideSourceRow: FunctionComponent<{ entry: OutsideSourceEntry, isLast: b
           <span><Trans>Matched on: {pairedAt}</Trans></span>
         </InfoTooltip>
       </span>
-      <Text variant="content-compact" className="shrink-0 font-content-code text-default-secondary">{entry.sourceAssetId}</Text>
+      <TooltipHintProvider>
+        <Text variant="content-compact" className="min-w-0 max-w-[50%] font-content-code text-default-secondary">
+          <CutText value={entry.sourceAssetId} />
+        </Text>
+      </TooltipHintProvider>
     </div>
   );
 };

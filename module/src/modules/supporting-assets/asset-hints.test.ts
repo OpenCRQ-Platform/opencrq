@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AiTargetAssetProperties, AssetObservation, IdentityAssetProperties, MachineAssetProperties } from './types';
 import type { ObservationAssetHints } from './observation-message';
 import type { NormalizedAssetHints } from './asset-hints';
-import { assetHintIdentities, matchAssetHints, normalizeAssetHints } from './asset-hints';
+import { assetHintIdentities, matchAssetHints, normalizeAssetHints, readAssetHints } from './asset-hints';
 
 let seq = 0;
 
@@ -122,47 +122,74 @@ describe('assetHintIdentities', () => {
     expect(identities.machine?.hostnames).toEqual(['web.corp.example', 'web.corp.example.']);
   });
 
+  it('looks no short host name up, since it only ever vetoes', () => {
+    expect(assetHintIdentities([hints({ hostname: 'web', macAddresses: ['aa:bb:cc:dd:ee:01'] })]).machine?.hostnames).toEqual([]);
+  });
+
   it('leaves the machine family out when no hint names a machine, so the read does not take every asset', () => {
     expect(assetHintIdentities([hints({ sid: 'S-1-5-21-1-2-3-1001' })]).machine).toBeUndefined();
   });
 });
 
+describe('readAssetHints', () => {
+  it('reads hints the matcher would never accept alone as too weak, and no hints as none', () => {
+    expect(readAssetHints(undefined)).toBeNull();
+    expect(readAssetHints({ hostname: 'ubuntu' })).toBe('too_weak');
+    expect(readAssetHints({ hostname: '10.0.0.4' })).toBe('too_weak');
+    expect(readAssetHints({})).toBe('too_weak');
+  });
+
+  it('reads a fully qualified name, a MAC or any identifier as enough, a short name beside it included', () => {
+    expect(readAssetHints({ fqdn: 'web.corp.example' })).toMatchObject({ hostKeys: ['web.corp.example'] });
+    expect(readAssetHints({ hostname: 'web', macAddresses: ['aa:bb:cc:dd:ee:01'] })).toMatchObject({ hostKeys: ['web'], macAddresses: ['aabbccddee01'] });
+    expect(readAssetHints({ hostname: 'web', cloudId: 'vm-7' })).toMatchObject({ cloudIds: ['vm-7'] });
+  });
+});
+
 describe('matchAssetHints', () => {
-  it('names the one asset a host name, an FQDN or a cloud id matches on its own', () => {
+  it('names the one asset an FQDN or a cloud id matches on its own', () => {
     const candidates = [
-      { assetId: 'a', observation: machine({ hostname: 'dmz-web-01.' }) },
+      { assetId: 'a', observation: machine({ hostname: 'dmz-web-01.corp.example.' }) },
       { assetId: 'b', observation: machine({ hostname: 'srv.corp.example', cloudVmId: 'vm-7' }) },
     ];
-    expect(matchAssetHints(hints({ hostname: 'DMZ-WEB-01' }), candidates)).toEqual({ assetId: 'a' });
+    expect(matchAssetHints(hints({ hostname: 'DMZ-WEB-01.corp.example' }), candidates)).toEqual({ assetId: 'a' });
     expect(matchAssetHints(hints({ fqdn: 'SRV.corp.example.' }), candidates)).toEqual({ assetId: 'b' });
     expect(matchAssetHints(hints({ cloudId: 'vm-7' }), candidates)).toEqual({ assetId: 'b' });
   });
 
-  it('never reads a short name as the full one it starts', () => {
-    const candidates = [{ assetId: 'a', observation: machine({ hostname: 'web.corp.example' }) }];
-    expect(matchAssetHints(hints({ hostname: 'web' }), candidates)).toBeNull();
+  it('never matches on a short name, as the matcher refuses one between two connectors', () => {
+    const candidates = [{ assetId: 'a', observation: machine({ hostname: 'web' }) }, { assetId: 'b', observation: machine({ hostname: 'web.corp.example' }) }];
+    expect(matchAssetHints(hints({ hostname: 'web', macAddresses: ['aa:bb:cc:dd:ee:09'] }), candidates)).toBeNull();
   });
 
-  it('answers several when the deciding hint names two assets, and nothing when it names none', () => {
+  it('answers several when a hint names two assets, and nothing when it names none', () => {
     const candidates = [
-      { assetId: 'a', observation: machine({ hostname: 'web' }) },
-      { assetId: 'b', observation: machine({ hostname: 'web' }, 'crowdstrike') },
+      { assetId: 'a', observation: machine({ hostname: 'web.corp.example' }) },
+      { assetId: 'b', observation: machine({ hostname: 'web.corp.example' }, 'crowdstrike') },
     ];
-    expect(matchAssetHints(hints({ hostname: 'web' }), candidates)).toEqual({ several: true });
-    expect(matchAssetHints(hints({ hostname: 'db' }), candidates)).toBeNull();
+    expect(matchAssetHints(hints({ fqdn: 'web.corp.example' }), candidates)).toEqual({ several: true });
+    expect(matchAssetHints(hints({ fqdn: 'db.corp.example' }), candidates)).toBeNull();
   });
 
-  it('lets the strongest hint decide, so a host name shared by two assets does not hide the hardware id naming one', () => {
+  it('answers several when two hints name two assets, never the one the strongest names', () => {
     const candidates = [
-      { assetId: 'a', observation: machine({ hostname: 'web', hardwareUuid: 'hw-1' }) },
-      { assetId: 'b', observation: machine({ hostname: 'web', hardwareUuid: 'hw-2' }) },
+      { assetId: 'a', observation: machine({ hostname: 'web.corp.example' }) },
+      { assetId: 'b', observation: machine({ hostname: 'db.corp.example', hardwareUuid: 'hw-2' }) },
     ];
-    expect(matchAssetHints(hints({ hostname: 'web', hardwareUuid: 'hw-2' }), candidates)).toEqual({ assetId: 'b' });
+    expect(matchAssetHints(hints({ fqdn: 'web.corp.example', hardwareUuid: 'hw-2' }), candidates)).toEqual({ several: true });
+  });
+
+  it('keeps the asset a hardware id names when the asset sharing its host name carries another hardware id', () => {
+    const candidates = [
+      { assetId: 'a', observation: machine({ hostname: 'web.corp.example', hardwareUuid: 'hw-1' }) },
+      { assetId: 'b', observation: machine({ hostname: 'web.corp.example', hardwareUuid: 'hw-2' }) },
+    ];
+    expect(matchAssetHints(hints({ fqdn: 'web.corp.example', hardwareUuid: 'hw-2' }), candidates)).toEqual({ assetId: 'b' });
   });
 
   it('rules out a host name match whose stronger identifier disagrees', () => {
-    const candidates = [{ assetId: 'a', observation: machine({ hostname: 'web', hardwareUuid: 'hw-1' }) }];
-    expect(matchAssetHints(hints({ hostname: 'web', hardwareUuid: 'hw-9' }), candidates)).toBeNull();
+    const candidates = [{ assetId: 'a', observation: machine({ hostname: 'web.corp.example', hardwareUuid: 'hw-1' }) }];
+    expect(matchAssetHints(hints({ fqdn: 'web.corp.example', hardwareUuid: 'hw-9' }), candidates)).toBeNull();
   });
 
   it('rules out a MAC match whose host name disagrees, as the matcher does for a shared dock', () => {

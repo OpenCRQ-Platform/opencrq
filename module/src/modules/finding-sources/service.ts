@@ -9,7 +9,7 @@ import { requireTenantId } from '../../security';
 import { serviceAccountTokensService } from '../service-account-tokens/service';
 import { serviceAccountsService } from '../service-accounts/service';
 import { FINDING_SOURCE_TYPE_PATTERN, RESERVED_FINDING_SOURCE_TYPES } from '../supporting-assets/constants';
-import { derivePushedSourceState, FINDING_SOURCE_ACTIVITY_RETENTION_DAYS, UNAPPLIED_MESSAGES_KEPT_PER_CALL } from './constants';
+import { derivePushedSourceState, FINDING_SOURCE_ACTIVITY_RETENTION_DAYS, UNAPPLIED_MESSAGES_KEPT_PER_CALL, UNAPPLIED_SUBJECT_UNKNOWN } from './constants';
 import { findingSourcesRepository } from './repository';
 import { sentHintsText, sentSourceAssetIdText } from './sent-asset';
 
@@ -49,6 +49,7 @@ export interface RecordedAnswer {
   id: string | null,
   answer: ObservationAnswer,
   sent?: SentAsset,
+  subjectUnknown?: true,
 }
 
 export type RecordedCall = { answers: ReadonlyArray<RecordedAnswer> } | { refusal: FindingSourceCallRefusal };
@@ -98,7 +99,7 @@ const callRows = (tenantId: string, registrationId: string, call: RecordedCall) 
     id: string, tenantId: string, registrationId: string, receivedAt: Date, messageId: string | null, outcome: UnappliedObservationOutcome, reason: string | null,
     sourceAssetId: string | null, hints: string | null,
   }> = [];
-  for (const { id: messageId, answer, sent } of call.answers) {
+  for (const { id: messageId, answer, sent, subjectUnknown } of call.answers) {
     const unappliedRow = { id: uuidv7(), tenantId, registrationId, receivedAt, messageId: messageId?.slice(0, MESSAGE_ID_MAX_LENGTH) ?? null, sourceAssetId: null, hints: null };
     if (answer.outcome === 'accepted') {
       tally.accepted++;
@@ -109,7 +110,7 @@ const callRows = (tenantId: string, registrationId: string, call: RecordedCall) 
       unapplied.push({
         ...unappliedRow,
         outcome: 'asset_unknown',
-        reason: answer.detail ?? null,
+        reason: answer.detail ?? (subjectUnknown ? UNAPPLIED_SUBJECT_UNKNOWN : null),
         sourceAssetId: sentSourceAssetIdText(sent?.sourceAssetId ?? null),
         hints: sentHintsText(sent?.hints ?? null),
       });

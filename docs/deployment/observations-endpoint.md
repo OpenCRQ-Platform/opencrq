@@ -22,6 +22,10 @@ The token is shown once. It only posts observations: it opens no other route of 
 expires, and is rotated or revoked from the connector's page. A revoked token makes every call fail
 until a new one is rotated.
 
+The token is a secret: give it only to the tool it was made for. Its holder can attach findings to
+any asset of the tenant it can name by an identifier, and the answers tell whether an asset of that
+name exists. Rotate or revoke it from the connector's page as soon as it may have leaked.
+
 ## The call
 
 ```
@@ -67,7 +71,7 @@ two ways.
 
 | Hint | Matched against |
 | --- | --- |
-| `hostname`, `fqdn` | A machine's host name, whole, case and a trailing dot ignored: a short name matches the same short name, never a full one starting with it. |
+| `hostname`, `fqdn` | A machine's fully qualified host name, whole, case and a trailing dot ignored. A short name such as `web` names no asset alone. |
 | `cloudId` | A machine's cloud VM id or cloud resource id. |
 | `hardwareUuid` | A machine's hardware UUID. |
 | `directoryDeviceId` | A machine's device id in the directory. |
@@ -77,14 +81,24 @@ two ways.
 | `directoryObjectId` | An identity's object id in the directory. |
 | `sid` | An identity's security identifier. |
 
-The strongest identifier sent decides, in the order of this table from `defenderMachineId` and
-`hardwareUuid` down to the host names: a disagreeing stronger identifier rules an asset out. An IP
-address is never a hint, since it never identifies an asset on its own.
+Every hint sent is read. An asset whose stronger identifier disagrees with the one sent is ruled
+out, in the order of this table from `defenderMachineId` and `hardwareUuid` down to the host names.
+When the hints left name two different assets, none is picked. An IP address is never a hint, since
+it never identifies an asset on its own.
 
-When no asset matches, or when several do, nothing is written and the message is answered
-`asset_unknown`, with the detail `several_assets_match` in the second case. The connector's page
-shows it with the `sourceAssetId` and the hints sent. Deleting the connector forgets its pairings,
-and keeps the findings it sent.
+When no asset matches, nothing is written and the message is answered `asset_unknown`. The answer
+carries a detail when the reason is known:
+
+- `several_assets_match`: the hints name more than one asset.
+- `hints_too_weak`: the hints hold nothing that names one asset alone, such as a short host name
+  only. Send a fully qualified name or another identifier.
+
+The connector's page shows each of them with the `sourceAssetId` and the hints sent. A message whose
+asset was found but whose subject the tenant does not hold (a CVE or a technique OpenCRQ does not
+know) is answered `asset_unknown` too, pairs nothing, and shows on that page as such rather than as
+an unmatched asset. A merge of duplicate assets keeps the pairings on the asset that remains.
+Deleting an asset forgets the pairings on it. Deleting the connector forgets its pairings, and keeps
+the findings it sent.
 
 ### A closing statement
 
@@ -94,7 +108,8 @@ Only from a source that sends what it sees in a scope:
 { "asset": { "sourceAssetId": "dmz-web-01" }, "scope": "dmz", "asOf": "2026-12-13T02:10:00Z" }
 ```
 
-The asset is named as in a message, either way.
+The asset is named as in a message, either way. A closing statement never pairs a `sourceAssetId`:
+its hints name the asset for that statement only.
 
 It closes the observations of this source on that asset and in that scope that were not sent again
 since `asOf`, and no others. A source that sends its own closings gets it refused with
@@ -117,12 +132,12 @@ since `asOf`, and no others. A source that sends its own closings gets it refuse
 | --- | --- |
 | `accepted` | Applied. Carries `ignoredEffects` when `effects` named ids OpenCRQ does not know. |
 | `ignored` | Changed nothing: a message older than what the observation already holds or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
-| `asset_unknown` | The asset named is not one this tenant holds, or the hints match no asset, or several (`"detail": "several_assets_match"`). Nothing is written. |
+| `asset_unknown` | The asset named is not one this tenant holds, or the hints match no asset, several (`"detail": "several_assets_match"`) or are too weak to name one (`"detail": "hints_too_weak"`). Nothing is written. |
 | `refused` | Not applied, with a `reason`. The other items of the call are applied. |
 
 | Refusal reason | Meaning |
 | --- | --- |
-| `invalid_message` | Not a valid observation message: a field missing, unknown or of the wrong type, or a message over 64 KiB. |
+| `invalid_message` | Not a valid observation message: a field missing, unknown or of the wrong type, a `sourceAssetId` over 2048 bytes, or a message over 64 KiB. |
 | `unknown_version` | A `version` other than `1.0`. |
 | `result_not_allowed`, `result_missing` | A `result` on a kind that takes none, or an expectation without one. |
 | `status_not_allowed` | A status the kind does not take. |
@@ -151,6 +166,9 @@ observation of the connector carries it, and falls when none does.
 - `controls[].techniques`: the techniques the control acts on for this finding, each with its
   `function`: `prevent`, `detect` or `renders_unusable`.
 - `controls[].measures`: `{ "reach": 0 to 1 }`, read on an expectation only.
+- `techniques[].id`: a technique the finding touches with no control named. A mapping links a
+  technique through a control, so such a technique is written nowhere and comes back in
+  `ignoredEffects`.
 
 An id OpenCRQ does not know is written nowhere and comes back in the answer:
 
@@ -172,6 +190,7 @@ risk figures do not count it yet.
 | More than 200 messages | `400` |
 | A body over 1 MiB | `413` |
 | More than 60 calls a minute for one connector | `429` with `Retry-After`, in seconds |
+| More than 4 calls at once for one connector | `429` with `Retry-After: 1` |
 | A message over 64 KiB | that message alone is refused with `invalid_message` |
 
 A call is safe to retry: sending the same messages again changes nothing a first call did not.

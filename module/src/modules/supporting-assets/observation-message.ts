@@ -7,6 +7,7 @@ import {
   FINDING_DEFINITION_KIND_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   OBSERVATION_RESULT_VALUES,
+  OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
   OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
 } from './constants';
@@ -65,7 +66,10 @@ export interface SentAsset {
 }
 
 const observedAsset = z.union([
-  z.strictObject({ sourceAssetId: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH), hints: assetHints.optional() }),
+  z.strictObject({
+    sourceAssetId: z.string().min(1).refine((value) => new TextEncoder().encode(value).length <= OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES),
+    hints: assetHints.optional(),
+  }),
   z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
 ]);
 
@@ -181,8 +185,8 @@ export type ObservationRefusal =
   | 'moved_subject'
   | 'closing_not_allowed';
 
-/** Why a message's hints named no asset, when they named too many rather than none. */
-export type AssetUnknownDetail = 'several_assets_match';
+/** Why a message's hints named no asset when they named some: too many, or too weak to name one alone. */
+export type AssetUnknownDetail = 'several_assets_match' | 'hints_too_weak';
 
 export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_closed';
 

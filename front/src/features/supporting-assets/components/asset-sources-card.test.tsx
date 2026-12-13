@@ -71,6 +71,13 @@ describe('AssetSourcesCard', () => {
     expect(outsideRow?.textContent).not.toContain('OpenAEV');
   });
 
+  it('cuts a long source asset id on one line, the whole id kept for its hint', () => {
+    const longId = `scan-${'x'.repeat(300)}`;
+    render(<AssetSourcesCard sources={[]} outsideSources={[{ sourceType: 'acme_scanner', sourceAssetId: longId, pairedAt: '2026-12-13T02:10:00Z' }]} />);
+    const cut = screen.getAllByText(longId).find((element) => element.classList.contains('truncate'));
+    expect(cut).toBeTruthy();
+  });
+
   it('lists an external connector on an asset created by hand, instead of saying nothing reports it', () => {
     render(<AssetSourcesCard sources={[]} outsideSources={[{ sourceType: 'acme_scanner', sourceAssetId: 'dmz-web-01', pairedAt: '2026-12-13T02:10:00Z' }]} />);
     expect(screen.getByText('acme_scanner')).toBeTruthy();

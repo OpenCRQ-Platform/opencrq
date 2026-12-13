@@ -49,10 +49,10 @@ import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/ap
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, OUTSIDE_SOURCE_ASSET_ID_MAX_BYTES, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
-import { assetHintIdentities, matchAssetHints, normalizeAssetHints } from './asset-hints';
+import { assetHintIdentities, matchAssetHints, readAssetHints } from './asset-hints';
 import { compareFindingKeys } from './finding-lock-order';
 import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
@@ -1348,31 +1348,44 @@ type ObservedAsset = ValidObservationMessage['asset'];
 
 type OutsideAssetOf = (asset: ObservedAsset) => AssetHintMatch;
 
-const fitsPairing = (sourceAssetId: string): boolean => new TextEncoder().encode(sourceAssetId).length <= OUTSIDE_SOURCE_ASSET_ID_MAX_BYTES;
+interface OutsideAssets {
+  assetOf: OutsideAssetOf,
+  /**
+   * Pairs each of these ids with the asset its hints named, then answers it with the asset it is
+   * paired with: another call may have paired it first, and its pairing stands.
+   */
+  pair: (sourceAssetIds: ReadonlyArray<string>) => Promise<void>,
+}
 
 /**
  * The assets an outside source names, in one bounded set of reads whatever their number: OpenCRQ's
  * id, else the asset the source paired its own id with, else the one asset its hints name through
- * the identity matcher's candidate read, which pairs the id. An outside source never creates an
- * asset, and an id whose hints name several assets is paired with none.
+ * the identity matcher's candidate read. Reads only: an id is paired by `pair`, once what the message
+ * says of that asset is known to be filed. An outside source never creates an asset.
  */
-const resolveOutsideAssets = async (
+const matchOutsideAssets = async (
   { repo, eventOrigin }: Pick<ObservationWriteContext, 'repo' | 'eventOrigin'>,
   registrationId: string,
   assets: ReadonlyArray<ObservedAsset>,
-): Promise<OutsideAssetOf> => {
+): Promise<OutsideAssets> => {
   const tenantId = requireTenantId(eventOrigin);
   const heldIds = new Set(await repo.findHeldAssetIds([...new Set(assets.flatMap((asset) => ('assetId' in asset ? [asset.assetId] : [])))]));
   const sourceAssetIds = [...new Set(assets.flatMap((asset) => ('sourceAssetId' in asset ? [asset.sourceAssetId] : [])))];
   const paired = new Map((await repo.findOutsideSourcePairings(registrationId, sourceAssetIds)).map((row) => [row.sourceAssetId, row.supportingAssetId]));
   const hintsById = new Map<string, NormalizedAssetHints>();
+  const tooWeak = new Set<string>();
   for (const asset of assets) {
-    const hints = 'sourceAssetId' in asset && !paired.has(asset.sourceAssetId) && !hintsById.has(asset.sourceAssetId) ? normalizeAssetHints(asset.hints) : null;
-    if (hints !== null && 'sourceAssetId' in asset) {
+    if (!('sourceAssetId' in asset) || paired.has(asset.sourceAssetId) || hintsById.has(asset.sourceAssetId)) {
+      continue;
+    }
+    const hints = readAssetHints(asset.hints);
+    if (hints === 'too_weak') {
+      tooWeak.add(asset.sourceAssetId);
+    } else if (hints !== null) {
       hintsById.set(asset.sourceAssetId, hints);
     }
   }
-  const matched = new Map<string, AssetHintMatch>();
+  const matched = new Map<string, AssetHintMatch>([...tooWeak].map((sourceAssetId) => [sourceAssetId, { tooWeak: true }]));
   if (hintsById.size > 0) {
     const candidates = (await repo.findCandidateAssetObservationsForIdentities(tenantId, assetHintIdentities([...hintsById.values()])))
       .filter((c) => identityFamilyOf(c.reportedCategoryId) === identityFamilyOf(c.assetCategoryId))
@@ -1381,27 +1394,35 @@ const resolveOutsideAssets = async (
       matched.set(sourceAssetId, matchAssetHints(hints, candidates));
     }
   }
-  const pairs = [...matched].flatMap(([sourceAssetId, match]) => (match !== null && 'assetId' in match && fitsPairing(sourceAssetId) ? [{ sourceAssetId, supportingAssetId: match.assetId }] : []));
-  if (pairs.length > 0) {
-    await repo.insertOutsideSourcePairings(pairs.map((pair) => ({ id: uuidv7(), tenantId, registrationId, ...pair })));
-    // Another call may have paired one of these ids meanwhile: its pairing stands.
-    for (const row of await repo.findOutsideSourcePairings(registrationId, pairs.map((pair) => pair.sourceAssetId))) {
-      paired.set(row.sourceAssetId, row.supportingAssetId);
-    }
-  }
-  return (asset) => {
-    if ('assetId' in asset) {
-      return heldIds.has(asset.assetId) ? { assetId: asset.assetId } : null;
-    }
-    const pairedAssetId = paired.get(asset.sourceAssetId);
-    return pairedAssetId === undefined ? matched.get(asset.sourceAssetId) ?? null : { assetId: pairedAssetId };
+  return {
+    assetOf: (asset) => {
+      if ('assetId' in asset) {
+        return heldIds.has(asset.assetId) ? { assetId: asset.assetId } : null;
+      }
+      const pairedAssetId = paired.get(asset.sourceAssetId);
+      return pairedAssetId === undefined ? matched.get(asset.sourceAssetId) ?? null : { assetId: pairedAssetId };
+    },
+    pair: async (ids) => {
+      // Sorted, so two calls pairing the same new ids take their keys in one order and never deadlock.
+      const pairs = [...new Set(ids)].sort().flatMap((sourceAssetId) => {
+        const match = paired.has(sourceAssetId) ? null : matched.get(sourceAssetId);
+        return match !== undefined && match !== null && 'assetId' in match ? [{ sourceAssetId, supportingAssetId: match.assetId }] : [];
+      });
+      if (pairs.length === 0) {
+        return;
+      }
+      await repo.insertOutsideSourcePairings(pairs.map((pair) => ({ id: uuidv7(), tenantId, registrationId, ...pair })));
+      for (const row of await repo.findOutsideSourcePairings(registrationId, pairs.map((pair) => pair.sourceAssetId))) {
+        paired.set(row.sourceAssetId, row.supportingAssetId);
+      }
+    },
   };
 };
 
 /**
  * An outside source's messages on the findings they observe: an asset resolved by
- * `resolveOutsideAssets`, a CVE held for the finding, a technique by its published id. A message whose
- * asset the tenant does not hold, or whose subject it cannot file, is left out.
+ * `matchOutsideAssets`, a CVE held for the finding, a technique by its published id. A message whose
+ * asset the tenant does not hold, or whose subject it cannot file, is left out, and pairs nothing.
  */
 const resolveOutsideObservations = async (
   ctx: ObservationWriteContext,
@@ -1409,7 +1430,7 @@ const resolveOutsideObservations = async (
   messages: ReadonlyArray<ValidObservationMessage>,
 ): Promise<{ resolved: Map<string, ResolvedObservation>, assetOf: OutsideAssetOf }> => {
   const { repo, deps } = ctx;
-  const assetOf = await resolveOutsideAssets(ctx, sender.registrationId, messages.map((message) => message.asset));
+  const { assetOf, pair } = await matchOutsideAssets(ctx, sender.registrationId, messages.map((message) => message.asset));
   const assetIdOf = (message: ValidObservationMessage): string | undefined => {
     const match = assetOf(message.asset);
     return match !== null && 'assetId' in match ? match.assetId : undefined;
@@ -1425,11 +1446,15 @@ const resolveOutsideObservations = async (
     cveIds,
     techniqueIds: await repo.findTechniqueIdsByExternalIds([...new Set(messages.flatMap((m) => m.tests?.techniques?.slice(0, 1) ?? []))]),
   };
+  const filed = messages.flatMap((message) => {
+    const finding = assetIdOf(message) === undefined ? null : findingColumnsOf(sender.source, message, references);
+    return finding === null ? [] : [{ message, finding }];
+  });
+  await pair(filed.flatMap(({ message }) => ('sourceAssetId' in message.asset ? [message.asset.sourceAssetId] : [])));
   const resolved = new Map<string, ResolvedObservation>();
-  for (const message of messages) {
+  for (const { message, finding } of filed) {
     const supportingAssetId = assetIdOf(message);
-    const finding = supportingAssetId === undefined ? null : findingColumnsOf(sender.source, message, references);
-    if (supportingAssetId !== undefined && finding !== null) {
+    if (supportingAssetId !== undefined) {
       resolved.set(message.id, { supportingAssetId, ...finding });
     }
   }
@@ -1442,13 +1467,26 @@ export interface OutsideAnswer {
   answer: ObservationAnswer,
   /** What an item whose asset is unknown named its asset by, kept for the source's page and never answered. */
   sent?: SentAsset,
+  /** The asset was found but the subject names nothing the tenant can file: kept for the source's page and never answered. */
+  subjectUnknown?: true,
 }
 
 const sentAssetOf = (asset: ObservedAsset): SentAsset => ({ sourceAssetId: 'sourceAssetId' in asset ? asset.sourceAssetId : null, hints: asset.hints ?? null });
 
-const unknownAsset = (match: AssetHintMatch): ObservationAnswer => (match !== null && 'several' in match
-  ? { outcome: 'asset_unknown', detail: 'several_assets_match' }
-  : { outcome: 'asset_unknown' });
+const unknownAsset = (match: AssetHintMatch): ObservationAnswer => {
+  if (match !== null && 'several' in match) {
+    return { outcome: 'asset_unknown', detail: 'several_assets_match' };
+  }
+  return match !== null && 'tooWeak' in match ? { outcome: 'asset_unknown', detail: 'hints_too_weak' } : { outcome: 'asset_unknown' };
+};
+
+/** An item answered `asset_unknown`: an asset found under a subject the tenant cannot file is answered so too, and told apart on the source's page. */
+const outsideUnknown = (id: string | null, asset: ObservedAsset, match: AssetHintMatch): OutsideAnswer => ({
+  id,
+  answer: unknownAsset(match),
+  sent: sentAssetOf(asset),
+  ...(match !== null && 'assetId' in match ? { subjectUnknown: true as const } : {}),
+});
 
 const idOfItem = (item: unknown): string | null => {
   const id: unknown = typeof item === 'object' && item !== null ? (item as { id?: unknown }).id : undefined;
@@ -3447,19 +3485,18 @@ export const supportingAssetsService = defineService(
       ));
       applied.forEach(({ id, answer }, position) => {
         const { asset } = group[position].message;
-        answers[group[position].index] = answer.outcome === 'asset_unknown'
-          ? { id, answer: unknownAsset(assetOf(asset)), sent: sentAssetOf(asset) }
-          : { id, answer };
+        answers[group[position].index] = answer.outcome === 'asset_unknown' ? outsideUnknown(id, asset, assetOf(asset)) : { id, answer };
       });
     }
     if (closings.length === 0) {
       return answers;
     }
-    const assetOf = await atomic((ctx) => resolveOutsideAssets(ctx, source.id, closings.map(({ closing }) => closing.asset)));
+    // A closing pairs nothing: closing a scope says nothing of which asset an id names.
+    const { assetOf } = await atomic((ctx) => matchOutsideAssets(ctx, source.id, closings.map(({ closing }) => closing.asset)));
     for (const { index, closing } of closings) {
       const match = assetOf(closing.asset);
       if (match === null || !('assetId' in match)) {
-        answers[index] = { id: null, answer: unknownAsset(match), sent: sentAssetOf(closing.asset) };
+        answers[index] = outsideUnknown(null, closing.asset, match);
         continue;
       }
       await atomic(({ repo: atomicRepo }) => closeUnreportedInScopes(

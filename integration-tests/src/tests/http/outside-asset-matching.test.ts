@@ -1,5 +1,5 @@
 import type { ConnectorAssetInput, EventOrigin, ObservationMessage } from '@app/module';
-import { assetEvidence, assetEvidenceSources, findingSourceAssetPairings, OBSERVATION_MESSAGE_VERSION, schema } from '@app/module';
+import { assetEvidence, assetEvidenceSources, findingSourceAssetPairings, OBSERVATION_MESSAGE_VERSION, schema, supportingAssetSources } from '@app/module';
 import { asc, count, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { fastify } from 'fastify';
@@ -99,9 +99,9 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
       .from(findingSourceAssetPairings)).toEqual([{ registrationId, sourceAssetId: 'scan-17', assetId: ids.get('oaev-1') }]);
   });
 
-  it('resolves a host name, an FQDN or a cloud id alone, case and a trailing dot ignored', async () => {
+  it('resolves a fully qualified host name, an FQDN or a cloud id alone, case and a trailing dot ignored', async () => {
     const ids = await sync('openaev', [
-      host('oaev-1', { hostname: 'web-01' }),
+      host('oaev-1', { hostname: 'web-01.corp.example' }),
       host('oaev-2', { hostname: 'pay.corp.example.' }),
       host('oaev-3', { hostname: 'vm-host', cloudVmId: 'i-0abc123', cloudResourceId: '/subscriptions/1/vm' }),
       host('oaev-4', { hostname: 'arm-host', cloudResourceId: '/subscriptions/2/vm' }),
@@ -109,7 +109,7 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     const { plainToken } = await register('acme');
 
     const answers = await post(plainToken, { messages: [
-      message('m-1', { sourceAssetId: 'a', hints: { hostname: 'WEB-01' } }),
+      message('m-1', { sourceAssetId: 'a', hints: { hostname: 'WEB-01.corp.example.' } }),
       message('m-2', { sourceAssetId: 'b', hints: { fqdn: 'PAY.corp.example' } }),
       message('m-3', { sourceAssetId: 'c', hints: { cloudId: 'i-0abc123' } }),
       message('m-4', { sourceAssetId: 'd', hints: { cloudId: '/subscriptions/2/vm' } }),
@@ -156,30 +156,115 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     expect(await landed(identities.get('obj-2'))).toEqual(['acme:m-sid']);
   });
 
-  it('writes nothing when the hints match several assets or none, and keeps what was sent for the connector\'s page', async () => {
-    await sync('openaev', [host('oaev-1', { hostname: 'web' }), host('oaev-2', { hostname: 'web' })]);
+  it('writes nothing when the hints match several assets, none, or are too weak to name one, and keeps what was sent for the connector\'s page', async () => {
+    await sync('openaev', [host('oaev-1', { hostname: 'web.corp.example' }), host('oaev-2', { hostname: 'web.corp.example' }), host('oaev-3', { hostname: 'ubuntu' })]);
     const { id, plainToken } = await register('acme');
 
     const answers = await post(plainToken, { messages: [
-      message('m-1', { sourceAssetId: 'scan-1', hints: { hostname: 'web' } }),
+      message('m-1', { sourceAssetId: 'scan-1', hints: { fqdn: 'web.corp.example' } }),
       message('m-2', { sourceAssetId: 'scan-2', hints: { hostname: 'db', macAddresses: ['aa:bb:cc:dd:ee:09'] } }),
       message('m-3', { sourceAssetId: 'scan-3' }),
+      message('m-4', { sourceAssetId: 'scan-4', hints: { hostname: 'ubuntu' } }),
     ] });
 
     expect(answers).toEqual([
       { id: 'm-1', outcome: 'asset_unknown', detail: 'several_assets_match' },
       { id: 'm-2', outcome: 'asset_unknown' },
       { id: 'm-3', outcome: 'asset_unknown' },
+      { id: 'm-4', outcome: 'asset_unknown', detail: 'hints_too_weak' },
     ]);
     expect(await findingCount()).toBe(0);
     expect(await db.select().from(findingSourceAssetPairings)).toEqual([]);
     const rows = (await admin().findingSources.listUnappliedMessages(id, 'asset_unknown', new Date())).rows
       .map(({ messageId, reason, sourceAssetId, hints }) => ({ messageId, reason, sourceAssetId, hints }));
     expect(rows).toEqual(expect.arrayContaining([
-      { messageId: 'm-1', reason: 'several_assets_match', sourceAssetId: 'scan-1', hints: 'hostname=web' },
+      { messageId: 'm-1', reason: 'several_assets_match', sourceAssetId: 'scan-1', hints: 'fqdn=web.corp.example' },
+      { messageId: 'm-4', reason: 'hints_too_weak', sourceAssetId: 'scan-4', hints: 'hostname=ubuntu' },
       { messageId: 'm-2', reason: null, sourceAssetId: 'scan-2', hints: 'hostname=db, macAddresses=aa:bb:cc:dd:ee:09' },
       { messageId: 'm-3', reason: null, sourceAssetId: 'scan-3', hints: null },
     ]));
+  });
+
+  it('answers several when two hints name two assets, never the asset the stronger names', async () => {
+    await sync('openaev', [host('oaev-1', { hostname: 'web.corp.example' }), host('oaev-2', { hostname: 'db.corp.example', hardwareUuid: 'hw-2' })]);
+    const { plainToken } = await register('acme');
+
+    const answers = await post(plainToken, { messages: [message('m-1', { sourceAssetId: 'scan-1', hints: { fqdn: 'web.corp.example', hardwareUuid: 'hw-2' } })] });
+
+    expect(answers).toEqual([{ id: 'm-1', outcome: 'asset_unknown', detail: 'several_assets_match' }]);
+    expect(await db.select().from(findingSourceAssetPairings)).toEqual([]);
+  });
+
+  it('pairs nothing for a message whose asset matched but whose subject the tenant cannot file, and tells it apart on the connector\'s page', async () => {
+    await sync('openaev', [host('oaev-1', { hostname: 'web.corp.example' })]);
+    const { id, plainToken } = await register('acme');
+
+    const answers = await post(plainToken, { messages: [message('m-1', { sourceAssetId: 'scan-1', hints: { fqdn: 'web.corp.example' } }, {
+      kind: 'expectation', result: 'fail', subject: { code: 'T9999' }, tests: { techniques: ['T9999'], function: 'prevent' },
+    })] });
+
+    expect(answers).toEqual([{ id: 'm-1', outcome: 'asset_unknown' }]);
+    expect(await db.select().from(findingSourceAssetPairings)).toEqual([]);
+    const rows = (await admin().findingSources.listUnappliedMessages(id, 'asset_unknown', new Date())).rows.map(({ messageId, reason }) => ({ messageId, reason }));
+    expect(rows).toEqual([{ messageId: 'm-1', reason: 'subject_unknown' }]);
+  });
+
+  it('refuses a source asset id longer than its pairing can key, counted in bytes', async () => {
+    await sync('openaev', [host('oaev-1', { hostname: 'web.corp.example' })]);
+    const { plainToken } = await register('acme');
+
+    const answers = await post(plainToken, { messages: [
+      message('m-1', { sourceAssetId: 'é'.repeat(1024), hints: { fqdn: 'web.corp.example' } }),
+      message('m-2', { sourceAssetId: 'é'.repeat(1025), hints: { fqdn: 'web.corp.example' } }),
+    ] });
+
+    expect(answers).toEqual([{ id: 'm-1', outcome: 'accepted' }, { id: 'm-2', outcome: 'refused', reason: 'invalid_message' }]);
+  });
+
+  it('answers two calls pairing one id with two assets at once with the asset that won, and two calls pairing ids in opposite orders', async () => {
+    const ids = await sync('openaev', [host('oaev-1', { hostname: 'first.corp.example' }), host('oaev-2', { hostname: 'second.corp.example' })]);
+    const { plainToken } = await register('acme');
+
+    const raced = await Promise.all([
+      post(plainToken, { messages: [message('m-1', { sourceAssetId: 'scan-1', hints: { fqdn: 'first.corp.example' } })] }),
+      post(plainToken, { messages: [message('m-2', { sourceAssetId: 'scan-1', hints: { fqdn: 'second.corp.example' } })] }),
+    ]);
+    const crossed = await Promise.all([
+      post(plainToken, { messages: [message('m-3', { sourceAssetId: 'a', hints: { fqdn: 'first.corp.example' } }), message('m-4', { sourceAssetId: 'b', hints: { fqdn: 'second.corp.example' } })] }),
+      post(plainToken, { messages: [message('m-5', { sourceAssetId: 'b', hints: { fqdn: 'second.corp.example' } }), message('m-6', { sourceAssetId: 'a', hints: { fqdn: 'first.corp.example' } })] }),
+    ]);
+
+    expect([...raced, ...crossed].flat().map((answer) => answer.outcome)).toEqual(['accepted', 'accepted', 'accepted', 'accepted', 'accepted', 'accepted']);
+    const [winner] = await db.select({ assetId: findingSourceAssetPairings.supportingAssetId }).from(findingSourceAssetPairings).where(eq(findingSourceAssetPairings.sourceAssetId, 'scan-1'));
+    expect((await findingsOn(winner.assetId)).map((row) => row.sourceFindingId)).toEqual(expect.arrayContaining(['acme:m-1', 'acme:m-2']));
+    expect((await findingsOn(ids.get('oaev-1')!)).map((row) => row.sourceFindingId)).toEqual(expect.arrayContaining(['acme:m-3', 'acme:m-6']));
+    expect((await findingsOn(ids.get('oaev-2')!)).map((row) => row.sourceFindingId)).toEqual(expect.arrayContaining(['acme:m-4', 'acme:m-5']));
+  });
+
+  it('keeps a pairing on the survivor of a merge, and forgets it with its asset', async () => {
+    const ids = await sync('openaev', [
+      { sourceAssetId: 'oaev-web', categoryId: 'web_application', name: 'kibana.corp.example' },
+      host('oaev-2', { hostname: 'files.corp.example' }),
+    ]);
+    const duplicateId = uuidv7();
+    await admin().supportingAssets.createSupportingAsset({ id: duplicateId, name: 'kibana.corp.example', categoryId: 'web_application', exposure: 'unknown' });
+    await db.insert(supportingAssetSources).values({
+      id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:web-1',
+      reportedName: 'kibana.corp.example', reportedCategoryId: 'web_application', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+    });
+    const { id: registrationId, plainToken } = await register('acme');
+    await db.insert(findingSourceAssetPairings).values([
+      { id: uuidv7(), tenantId, registrationId, sourceAssetId: 'kibana', supportingAssetId: duplicateId },
+      { id: uuidv7(), tenantId, registrationId, sourceAssetId: 'files', supportingAssetId: ids.get('oaev-2')! },
+    ]);
+
+    expect((await admin().supportingAssets.dedupeTenantAssets({ dryRun: false })).assetsMerged).toBe(1);
+    await admin().supportingAssets.deleteSupportingAssets([ids.get('oaev-2')!]);
+    const answers = await post(plainToken, { messages: [message('m-1', { sourceAssetId: 'kibana' }), message('m-2', { sourceAssetId: 'files' })] });
+
+    expect(answers).toEqual([{ id: 'm-1', outcome: 'accepted' }, { id: 'm-2', outcome: 'asset_unknown' }]);
+    expect(await db.select({ sourceAssetId: findingSourceAssetPairings.sourceAssetId, assetId: findingSourceAssetPairings.supportingAssetId }).from(findingSourceAssetPairings))
+      .toEqual([{ sourceAssetId: 'kibana', assetId: ids.get('oaev-web') }]);
   });
 
   it('names an asset by its OpenCRQ id as before', async () => {
@@ -194,12 +279,12 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
 
   it('never matches another tenant\'s asset, and answers it as it answers no match at all', async () => {
     const other = await createTenantWithAdmin(services);
-    const otherIds = await sync('openaev', [host('oaev-1', { hostname: 'shared-name' }), host('oaev-2', { hostname: 'shared-name' }), host('oaev-3', { hostname: 'theirs' })], { adminOrigin: other.origin, tenantId: other.tenantId });
+    const otherIds = await sync('openaev', [host('oaev-1', { hostname: 'shared.corp.example' }), host('oaev-2', { hostname: 'shared.corp.example' }), host('oaev-3', { hostname: 'theirs.corp.example' })], { adminOrigin: other.origin, tenantId: other.tenantId });
     const { plainToken } = await register('acme');
 
     const answers = await post(plainToken, { messages: [
-      message('m-1', { sourceAssetId: 'a', hints: { hostname: 'shared-name' } }),
-      message('m-2', { sourceAssetId: 'b', hints: { hostname: 'theirs' } }),
+      message('m-1', { sourceAssetId: 'a', hints: { fqdn: 'shared.corp.example' } }),
+      message('m-2', { sourceAssetId: 'b', hints: { fqdn: 'theirs.corp.example' } }),
       message('m-3', { assetId: otherIds.get('oaev-3')! }),
     ] });
 
@@ -281,12 +366,15 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     const fixed = await post(own.plainToken, { messages: [weakness('w-1', { status: 'fixed', observedAt: new Date(Date.now() + 1000) })] });
     const closed = await post(scoped.plainToken, { messages: [{ asset: { sourceAssetId: 'files' }, scope: 'smb', asOf: new Date(Date.now() + 1000).toISOString() }] });
     const unknown = await post(scoped.plainToken, { messages: [{ asset: { sourceAssetId: 'nowhere' }, scope: 'smb', asOf: new Date().toISOString() }] });
+    const byHint = await post(scoped.plainToken, { messages: [{ asset: { sourceAssetId: 'loose', hints: { fqdn: 'files.corp.example' } }, scope: 'other', asOf: new Date().toISOString() }] });
 
-    expect([fixed, closed, unknown]).toEqual([
+    expect([fixed, closed, unknown, byHint]).toEqual([
       [{ id: 'w-1', outcome: 'accepted' }],
       [{ id: null, outcome: 'accepted' }],
       [{ id: null, outcome: 'asset_unknown' }],
+      [{ id: null, outcome: 'accepted' }],
     ]);
+    expect((await db.select({ sourceAssetId: findingSourceAssetPairings.sourceAssetId }).from(findingSourceAssetPairings)).map((row) => row.sourceAssetId).sort()).toEqual(['files', 'files']);
     expect(await findingsOn(assetId)).toEqual([
       { source: 'acme', sourceFindingId: 'acme:w-1', status: 'fixed' },
       { source: 'scanner', sourceFindingId: 'scanner:w-2', status: 'not_reported' },

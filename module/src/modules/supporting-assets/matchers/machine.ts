@@ -73,7 +73,7 @@ export const tier0Key = (observation: AssetObservation): string | null => {
  * one by recycling or coincidence. Neither is a dotted address, which satisfies the same shape
  * while naming a location rather than a machine.
  */
-const isFqdn = (hostname: string): boolean => {
+export const isFqdn = (hostname: string): boolean => {
   if (isIpLiteral(hostname)) {
     return false;
   }
