@@ -633,12 +633,20 @@ const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext
   );
 };
 
-/** A check's finding, worst first: applicable, then set aside or closed, then passed, which only a check that tests can read. */
+/**
+ * A check's finding, worst first: applicable, then set aside or closed, then passed, which only a check
+ * that tests can read, and only when none of its ports still fails under a person's decision.
+ */
 const MISCONFIGURATION_PASSED_RANK = 2;
 const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<number>`(case
   when ${views.assetEvidence.currentState} = ${'applicable' satisfies EvidenceState} then 0
   when ${views.assetEvidence.latestVerdictExposed} = false
-    and ${views.assetEvidence.misconfigurationCheck} = ${TESTED_MISCONFIGURATION_CHECK} then ${MISCONFIGURATION_PASSED_RANK}
+    and ${views.assetEvidence.misconfigurationCheck} = ${TESTED_MISCONFIGURATION_CHECK}
+    and not exists (
+      select 1 from ${views.assetEvidenceSources}
+      where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
+        and ${views.assetEvidenceSources.status} = 'open' and ${views.assetEvidenceSources.isExposed}
+    ) then ${MISCONFIGURATION_PASSED_RANK}
   else 1 end)`;
 
 /** Each asset carrying a finding of the kind in the estate, in the state of its worst port. */
@@ -1167,7 +1175,7 @@ export const findingScoreRepository = defineRepository({
         // The driver hands an aggregate back as a raw string, so the column's own mapper is what
         // makes this a Date rather than something that merely types as one.
         lastRunAt: sql<Date | null>`max(greatest(${views.assetEvidence.evaluatedAt}, ${latestVerdict.observedAt}))`
-          .mapWith(views.assetEvidence.evaluatedAt),
+          .mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(
@@ -1271,7 +1279,7 @@ export const findingScoreRepository = defineRepository({
         held: count(sql`case when ${latestVerdict.state} = 'dismissed' then 1 end`),
         total: count(),
         lastRunAt: sql<Date | null>`max(greatest(${views.assetEvidence.evaluatedAt}, ${latestVerdict.observedAt}))`
-          .mapWith(views.assetEvidence.evaluatedAt),
+          .mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(

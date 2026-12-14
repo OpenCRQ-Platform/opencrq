@@ -152,8 +152,10 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     ]);
     expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange', port: 8443 }]);
 
-    const failing = (await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(eq(assetEvidence.supportingAssetId, assetId), eq(assetEvidence.misconfigurationPort, 8443))))[0].id;
-    await db.update(assetEvidenceSources).set({ locationPort: 9443 }).where(eq(assetEvidenceSources.assetEvidenceId, failing));
+    const failing = (await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+      .where(and(eq(assetEvidence.supportingAssetId, assetId), eq(assetEvidenceSources.locationPort, 8443))))[0].id;
+    await db.update(assetEvidenceSources).set({ locationPort: 9443 }).where(eq(assetEvidenceSources.id, failing));
     expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange', port: 9443 }]);
 
     await openaev([tlsPqcMessage({ id: 'hybrid-8443', assetId, observedAt: new Date(), kind: 'no_hybrid_key_exchange', port: 8443, failed: false })]);

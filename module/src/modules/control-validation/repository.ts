@@ -393,7 +393,7 @@ export const controlValidationRepository = defineRepository({
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
         sourceSimulationId: views.assetEvidence.sourceSimulationId,
         runVerdict: verdictState(sql`bool_or(${views.assetEvidence.latestVerdictExposed})`),
-        evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
         tests: sql<number>`count(*) filter (where ${isHost({ views })})`.mapWith(Number),
         // The rule `countTechniqueTests` counts held tests on.
         heldTests: sql<number>`count(*) filter (where ${isHost({ views })} and ${latestRun.state} <> 'applicable')`.mapWith(Number),
@@ -441,7 +441,7 @@ export const controlValidationRepository = defineRepository({
         scenarioName: lines.scenarioName,
         simulationId: lines.simulationId,
         openaevTenantId: openaevTenantOfAsset({ db, views }, lines.latestSupportingAssetId),
-        evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidence.evaluatedAt),
+        evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidenceSources.evaluatedAt),
         validated: sql<number>`${lines.validated}`.mapWith(Number),
         contradicted: sql<number>`${lines.contradicted}`.mapWith(Number),
         total: sql<number>`count(*) over ()`.mapWith(Number),
@@ -567,7 +567,7 @@ export const controlValidationRepository = defineRepository({
         // `resolveMeasuredResult`'s rule: any verdict but `applicable` held.
         held: sql<number>`count(*) filter (where ${latestRun.state} <> 'applicable')`.mapWith(Number),
         total: count(),
-        lastRunAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        lastRunAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(where)
@@ -879,7 +879,7 @@ export const controlValidationRepository = defineRepository({
         total: count(),
         securityPlatformTypes: sql<Array<string>>`coalesce(array_agg(distinct ${views.assetEvidence.securityPlatformType} order by ${views.assetEvidence.securityPlatformType}) filter (where ${views.assetEvidence.securityPlatformType} is not null), array[]::text[])`,
         // The driver hands an aggregate back as a raw string, which the column's own mapper turns into a Date.
-        lastTestAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        lastTestAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(

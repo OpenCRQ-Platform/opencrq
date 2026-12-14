@@ -92,10 +92,10 @@ describe('Control findings (HTTP/tRPC)', () => {
     expect(rows.sort()).toEqual([
       ['gateway', 'no_hybrid_key_exchange', 443, 'passed', [layerId]],
       ['portal', 'legacy_protocol', 443, 'applicable', [ditId, layerId].toSorted()],
-      ['portal', 'no_hybrid_key_exchange', 443, 'applicable', [layerId]],
-      ['portal', 'no_hybrid_key_exchange', 8443, 'passed', [layerId]],
+      // One finding for both ports, failed on one: it reads no single port.
+      ['portal', 'no_hybrid_key_exchange', null, 'applicable', [layerId]],
     ]);
-    expect(res.json.result.data.stateCounts).toEqual({ applicable: 2, passed: 2, resolved: 0, set_aside: 0 });
+    expect(res.json.result.data.stateCounts).toEqual({ applicable: 2, passed: 1, resolved: 0, set_aside: 0 });
   });
 
   it('should narrow to one layer and to the states checked', async () => {
@@ -134,12 +134,12 @@ describe('Control findings (HTTP/tRPC)', () => {
 
   it('should mark an expectation tested before the tenant\'s validity as stale and no longer counting, as the engine then reads it', async () => {
     const stale = async () => (await list({})).json.result.data.items.map((item: { staleTest: unknown }) => item.staleTest);
-    expect(await stale()).toEqual([null, null, null, null]);
+    expect(await stale()).toEqual([null, null, null]);
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 2, passed: 1, failed: 1 });
 
     await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 1 });
 
-    expect(await stale()).toEqual(Array.from({ length: 4 }, () => expect.objectContaining({ days: 2, afterDays: 1, counts: false })));
+    expect(await stale()).toEqual(Array.from({ length: 3 }, () => expect.objectContaining({ days: 2, afterDays: 1, counts: false })));
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 0, passed: 0, failed: 0, inScope: 2 });
   });
 

@@ -28,7 +28,7 @@ export const NO_SCENARIO_FINDINGS: ScenarioFindingsSummary = {
  * several sources attached the same pair, the most recent wins, the latest of its state change and
  * its creation dating it, and it carries its stored state and the reason and origin of its latest
  * history row. With `withMisconfigurations`, every misconfiguration finding on those assets too, one
- * row each, since a check already keys one finding per asset, defect and port.
+ * row each, since a check already keys one finding per asset and defect.
  *
  * Callers filter the state on this subquery, never inside it: a `dismissed` predicate under the
  * dedupe would let an older applicable row of the pair take the place of the dismissal that
@@ -53,7 +53,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
       kev: cisaListedSql(views.cve).as('kev'),
       kind: views.findingDefinitions.kind,
       misconfigurationKind: views.assetEvidence.misconfigurationKind,
-      misconfigurationPort: findingPort(views),
+      misconfigurationPort: findingPort(views).as('misconfiguration_port'),
       userId: views.assetEvidence.userId,
       createdAt: views.assetEvidence.createdAt,
       evaluatedAt: views.assetEvidence.evaluatedAt,
