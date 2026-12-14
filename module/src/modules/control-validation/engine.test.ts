@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CapabilityFunction, EffectiveEdgeState } from '../controls/capability/constants';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
 import type {
+  DefinitionControl,
   FoldedValidationResults,
-  PlatformFamilyControl,
   ValidationDerivationContext,
   ValidationDerivationInput,
   ValidationEvidenceRow,
@@ -25,13 +25,15 @@ const EXTERNAL_IDS = new Map([
   [T1003, 'T1003'],
 ]);
 
-// XDR implements three controls, EDR only one: a result from an XDR platform therefore speaks for
-// three controls at once, which is what makes attribution worth testing on its own.
-const PLATFORM_CONTROLS: Array<PlatformFamilyControl> = [
-  { platformTypeKey: 'XDR', capabilityId: CAP_EDR },
-  { platformTypeKey: 'XDR', capabilityId: CAP_NDR },
-  { platformTypeKey: 'XDR', capabilityId: CAP_ESP },
-  { platformTypeKey: 'EDR', capabilityId: CAP_EDR },
+const XDR_DEFINITION = 'definition-xdr';
+const EDR_DEFINITION = 'definition-edr';
+
+// The XDR definition votes for three controls, the EDR one for one.
+const DEFINITION_CONTROLS: Array<DefinitionControl> = [
+  { definitionId: XDR_DEFINITION, capabilityId: CAP_EDR },
+  { definitionId: XDR_DEFINITION, capabilityId: CAP_NDR },
+  { definitionId: XDR_DEFINITION, capabilityId: CAP_ESP },
+  { definitionId: EDR_DEFINITION, capabilityId: CAP_EDR },
 ];
 
 const NOW = new Date('2026-08-19T12:00:00Z');
@@ -52,6 +54,7 @@ const edge = (
 });
 
 const row = (overrides: Partial<ValidationEvidenceRow> = {}): ValidationEvidenceRow => ({
+  definitionId: XDR_DEFINITION,
   supportingAssetId: 'asset-1',
   mitreTechniqueId: T1078,
   parentTechniqueId: null,
@@ -72,7 +75,7 @@ const derive = (
 ) => deriveControlValidation({
   rows: [],
   edges: [],
-  platformControls: PLATFORM_CONTROLS,
+  definitionControls: DEFINITION_CONTROLS,
   techniqueExternalIds: EXTERNAL_IDS,
   ...input,
 }, context);
@@ -82,7 +85,7 @@ const capabilityIds = (controls: ReturnType<typeof derive>): Array<string> =>
 
 describe('control validation derivation', () => {
   describe('attribution', () => {
-    it('marks every control the testing family implements and that covers the technique', () => {
+    it('marks every control the definition votes for and that covers the technique', () => {
       const controls = derive({
         rows: [row()],
         edges: [edge(CAP_EDR, T1078), edge(CAP_NDR, T1078), edge(CAP_ESP, T1078)],
@@ -91,7 +94,7 @@ describe('control validation derivation', () => {
       expect(capabilityIds(controls)).toEqual([CAP_EDR, CAP_ESP, CAP_NDR]);
     });
 
-    it('leaves out a control the family implements but whose coverage misses the technique', () => {
+    it('leaves out a control the definition votes for but whose coverage misses the technique', () => {
       const controls = derive({
         rows: [row()],
         edges: [edge(CAP_EDR, T1078), edge(CAP_NDR, T1003)],
@@ -118,13 +121,22 @@ describe('control validation derivation', () => {
       expect(controls[0].cells).toEqual([expect.objectContaining({ function: 'detect' })]);
     });
 
-    it('drops a result whose platform family is unknown', () => {
+    it('drops a result whose definition votes for no control, whatever its platform', () => {
       const controls = derive({
-        rows: [row({ securityPlatformType: 'unknown' }), row({ securityPlatformType: 'HOMEGROWN' })],
+        rows: [row({ definitionId: 'definition-unmapped' }), row({ definitionId: 'definition-unmapped', securityPlatformType: 'EDR' })],
         edges: [edge(CAP_EDR, T1078)],
       });
 
       expect(controls).toEqual([]);
+    });
+
+    it('reads the controls from the definition, not from the platform that ran the test', () => {
+      const controls = derive({
+        rows: [row({ definitionId: EDR_DEFINITION, securityPlatformType: 'HOMEGROWN' })],
+        edges: [edge(CAP_EDR, T1078), edge(CAP_NDR, T1078), edge(CAP_ESP, T1078)],
+      });
+
+      expect(capabilityIds(controls)).toEqual([CAP_EDR]);
     });
   });
 

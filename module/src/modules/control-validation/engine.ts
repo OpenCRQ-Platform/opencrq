@@ -12,12 +12,14 @@ import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
 
 /** What a simulation proved on one asset: one `asset_evidence` row plus its latest logged verdict. */
 export interface ValidationEvidenceRow {
+  /** The finding's definition, whose mapping names the controls its result votes for. */
+  definitionId: string,
   supportingAssetId: string,
   mitreTechniqueId: string,
   /** Parent of the tested technique, which carries the fallback cell when no exact edge exists. */
   parentTechniqueId: string | null,
   expectationType: ExpectationType,
-  /** The platform family that ran the test; an unmatched key reaches no control. */
+  /** The platform family that ran the test; a result naming none reaches no control. */
   securityPlatformType: string | null,
   sourceScenarioId: string | null,
   sourceSimulationId: string | null,
@@ -44,9 +46,9 @@ export interface FoldedValidationResults extends Omit<ValidationEvidenceRow, 'su
 
 export type ValidationResult = ValidationEvidenceRow | FoldedValidationResults;
 
-/** One (family, control) pair of the platform reference mapping. */
-export interface PlatformFamilyControl {
-  platformTypeKey: string,
+/** One (definition, control) pair through which the mapping makes a definition's results vote. */
+export interface DefinitionControl {
+  definitionId: string,
   capabilityId: string,
 }
 
@@ -54,7 +56,7 @@ export interface ValidationDerivationInput<Row extends ValidationResult = Valida
   rows: ReadonlyArray<Row>,
   /** Effective coverage of every control a row could reach; `removed` edges are dropped here. */
   edges: ReadonlyArray<EffectiveEdge>,
-  platformControls: ReadonlyArray<PlatformFamilyControl>,
+  definitionControls: ReadonlyArray<DefinitionControl>,
   /** External id of every technique an edge can name, the parent techniques included. */
   techniqueExternalIds: ReadonlyMap<string, string>,
 }
@@ -151,14 +153,15 @@ interface ControlAccumulator {
   latestProofAt: Date | null,
 }
 
-export const indexPlatformControls = (
-  platformControls: ReadonlyArray<PlatformFamilyControl>,
+/** The controls each definition's results vote for. */
+export const indexDefinitionControls = (
+  definitionControls: ReadonlyArray<DefinitionControl>,
 ): Map<string, Array<string>> => {
   const index = new Map<string, Array<string>>();
-  for (const { platformTypeKey, capabilityId } of platformControls) {
-    const capabilityIds = index.get(platformTypeKey) ?? [];
+  for (const { definitionId, capabilityId } of definitionControls) {
+    const capabilityIds = index.get(definitionId) ?? [];
     capabilityIds.push(capabilityId);
-    index.set(platformTypeKey, capabilityIds);
+    index.set(definitionId, capabilityIds);
   }
   return index;
 };
@@ -303,7 +306,7 @@ export const deriveControlValidation = (
   context: ValidationDerivationContext,
 ): Array<ControlValidation> => {
   const scoredEdges = indexScoredEdges(input.edges);
-  const capabilitiesByPlatformType = indexPlatformControls(input.platformControls);
+  const capabilitiesByDefinition = indexDefinitionControls(input.definitionControls);
   const controls = new Map<string, ControlAccumulator>();
 
   for (const row of input.rows) {
@@ -311,12 +314,8 @@ export const deriveControlValidation = (
     if (measured === null || !isFreshMeasurement(measured, context.policy, context.now)) {
       continue;
     }
-    const securityPlatformType = row.securityPlatformType;
-    if (securityPlatformType === null) {
-      continue;
-    }
-    const capabilityIds = capabilitiesByPlatformType.get(securityPlatformType);
-    if (capabilityIds === undefined) {
+    const capabilityIds = capabilitiesByDefinition.get(row.definitionId);
+    if (row.securityPlatformType === null || capabilityIds === undefined) {
       continue;
     }
     const fn = EXPECTATION_TYPE_TO_FUNCTION[row.expectationType];

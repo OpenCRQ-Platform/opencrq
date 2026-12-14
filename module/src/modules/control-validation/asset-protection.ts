@@ -5,13 +5,13 @@ import type { MeasuredValidityPolicy } from '../finding-score/engine';
 import type { TechniqueTestRecord, TechniqueTestScope, TestTally } from '../finding-score/service';
 import type { AssetCategory, ExpectationType, MisconfigurationKind } from '../supporting-assets/constants';
 import type { AssetResultLineType, ControlResult } from './constants';
-import type { PlatformFamilyControl, ValidationEvidenceRow } from './engine';
+import type { DefinitionControl, ValidationEvidenceRow } from './engine';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { DEFAULT_COVERAGE_BUCKET, DEFAULT_STRENGTH_RUNG } from '../controls/capability/scope-posture';
 import { isFreshMeasurement, resolveMeasuredResult } from '../finding-score/engine';
 import { TLS_PQC_CHECK_KINDS, UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
 import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
-import { indexPlatformControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
+import { indexDefinitionControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
 
 export interface ProtectionTechnique {
   id: string,
@@ -38,7 +38,9 @@ export interface AssetProtectionInput {
   techniques: ReadonlyMap<string, ProtectionTechnique>,
   edges: ReadonlyArray<EffectiveEdge>,
   protectedFamilies: ReadonlyArray<{ capabilityId: string, categoryId: string }>,
-  platformControls: ReadonlyArray<PlatformFamilyControl>,
+  definitionControls: ReadonlyArray<DefinitionControl>,
+  /** The controls a technique result can vote for. */
+  votableIds: ReadonlySet<string>,
   /** Resolved on the risk scope being read; a control absent here was never declared anywhere. */
   postures: ReadonlyArray<ProtectionPosture>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
@@ -94,9 +96,10 @@ export interface FleetPair {
   expectationType: ExpectationType,
 }
 
-/** The fresh results of one family and expectation type on one technique. */
+/** The fresh results of one family and expectation type on one technique, all of one definition. */
 export interface FleetTally extends FleetPair {
   techniqueId: string,
+  definitionId: string,
   held: number,
   total: number,
   lastRunAt: Date | null,
@@ -130,7 +133,7 @@ export interface ProtectingControl extends ProtectionPosture {
   assessed: boolean,
   /** Always true on an unclassified asset, which no family gate applies to. */
   protectsAssetCategory: boolean,
-  /** A security platform family implements it, so a result can speak for it. */
+  /** The mapping can make a technique result vote for it. */
   testable: boolean,
   /** How many of the asset's own techniques it stands on. */
   assetTechniqueCount: number,
@@ -201,7 +204,7 @@ const byReadingThenId = (a: ProtectingTechnique, b: ProtectingTechnique): number
  * asset whatever the category table says.
  *
  * Every reading counts only what the validation engine attributes to the control: a fresh
- * connector verdict, from a platform family implementing it, on a technique it covers for the
+ * connector verdict, of a definition the mapping makes vote for it, on a technique it covers for the
  * expectation's function, so the tally a row shows is always the sum of the readings its drawer lists.
  */
 export const deriveAssetProtection = (
@@ -209,8 +212,8 @@ export const deriveAssetProtection = (
   context: { policy: MeasuredValidityPolicy, now: Date },
 ): Array<ProtectingControl> => {
   const scoredEdges = indexScoredEdges(input.edges);
-  const capabilitiesByPlatformType = indexPlatformControls(input.platformControls);
-  const testableIds = new Set(input.platformControls.map((pair) => pair.capabilityId));
+  const capabilitiesByDefinition = indexDefinitionControls(input.definitionControls);
+  const votesFor = (definitionId: string, capabilityId: string): boolean => (capabilitiesByDefinition.get(definitionId) ?? []).includes(capabilityId);
   const assetTechniqueIds = new Set(input.assetTechniqueIds);
 
   const techniqueRow = (techniqueId: string) =>
@@ -220,17 +223,20 @@ export const deriveAssetProtection = (
 
   const tallies = groupByTechnique(input.fleet.tallies);
   const coverage = groupByTechnique(input.fleet.coverage);
+  const pairKey = (pair: FleetPair): string => `${pair.platformTypeKey}:${pair.expectationType}`;
   /** The rule the loop below applies to this asset's rows, on the fleet's folds. */
   const fleetOf = (capabilityId: string, techniqueId: string): TechniqueTestScope & { assetCount: number } => {
-    const counts = (pair: FleetPair): boolean =>
-      (capabilitiesByPlatformType.get(pair.platformTypeKey) ?? []).includes(capabilityId)
-      && resolveCellTechniqueId(scoredEdges, capabilityId, techniqueRow(techniqueId), EXPECTATION_TYPE_TO_FUNCTION[pair.expectationType]) !== null;
+    const onCell = (pair: FleetPair): boolean =>
+      resolveCellTechniqueId(scoredEdges, capabilityId, techniqueRow(techniqueId), EXPECTATION_TYPE_TO_FUNCTION[pair.expectationType]) !== null;
+    const counted = (tallies.get(techniqueId) ?? []).filter((tally) => votesFor(tally.definitionId, capabilityId) && onCell(tally));
     const reading = emptyReading();
-    for (const tally of (tallies.get(techniqueId) ?? []).filter(counts)) {
+    for (const tally of counted) {
       recordRuns(reading, tally);
     }
+    // A coverage pair names no definition: on one technique, it is the definition of its tally.
+    const countedPairs = new Set(counted.map(pairKey));
     const assetCount = (coverage.get(techniqueId) ?? [])
-      .filter((group) => group.pairs.some(counts))
+      .filter((group) => group.pairs.some((pair) => countedPairs.has(pairKey(pair))))
       .reduce((sum, group) => sum + group.assetCount, 0);
     return { ...reading, assetCount };
   };
@@ -254,7 +260,7 @@ export const deriveAssetProtection = (
     }
     const fn = EXPECTATION_TYPE_TO_FUNCTION[row.expectationType];
     const held = measured.verdict === 'held';
-    for (const capabilityId of capabilitiesByPlatformType.get(row.securityPlatformType) ?? []) {
+    for (const capabilityId of capabilitiesByDefinition.get(row.definitionId) ?? []) {
       if (resolveCellTechniqueId(scoredEdges, capabilityId, row, fn) === null) {
         continue;
       }
@@ -340,7 +346,7 @@ export const deriveAssetProtection = (
         || posture.strengthSource === 'scope'
         || posture.coverageSource === 'scope'),
       protectsAssetCategory,
-      testable: testableIds.has(capability.id),
+      testable: input.votableIds.has(capability.id),
       assetTechniqueCount: assetTechniques.length,
       testedHere,
       standsOn,

@@ -54,7 +54,10 @@ const control = (capabilityId: string, cells: Array<ValidationCell>): ControlVal
   cells,
 });
 
+const EDR_DEFINITION = 'definition-edr';
+
 const timelineRow = (overrides: Partial<EvidenceTimelineRow> = {}): EvidenceTimelineRow => ({
+  definitionId: EDR_DEFINITION,
   supportingAssetId: 'asset-1',
   mitreTechniqueId: T1078,
   parentTechniqueId: null,
@@ -126,7 +129,7 @@ describe('countProvenPosture', () => {
       ...others.flatMap((techniqueId, index) => hostResults(techniqueId, null, 0, index < 10 ? 2 : 1)),
     ];
     const derived = deriveControlValidation(
-      { rows: evidenceAsOf(timeline, NOW), edges, platformControls: [{ platformTypeKey: 'EDR', capabilityId: CAP_EDR }], techniqueExternalIds: new Map() },
+      { rows: evidenceAsOf(timeline, NOW), edges, definitionControls: [{ definitionId: EDR_DEFINITION, capabilityId: CAP_EDR }], techniqueExternalIds: new Map() },
       { policy: { measuredValidityDays: null }, now: NOW },
     );
 
@@ -232,7 +235,7 @@ describe('evidenceAsOf', () => {
       {
         rows: evidenceAsOf([row], at),
         edges: [edge(CAP_EDR, T1078)],
-        platformControls: [{ platformTypeKey: 'EDR', capabilityId: CAP_EDR }],
+        definitionControls: [{ definitionId: EDR_DEFINITION, capabilityId: CAP_EDR }],
         techniqueExternalIds: new Map(),
       },
       { policy: { measuredValidityDays: 30 }, now: at },

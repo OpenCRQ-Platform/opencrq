@@ -36,6 +36,49 @@ const decidesAlone = (views: ReadContext['views']): SQL =>
 /** A mapping row, with its definition joined, that decides the control it names. */
 export const decidingMappingRow = (views: ReadContext['views']): SQL => sql`(${decidesAlone(views)} and ${standingMapping(views)})`;
 
+/**
+ * A mapping row, with its definition joined, through which an expectation testing a defence votes on
+ * the tested efficacy of the control it names: `effectOf`'s `votes`.
+ */
+const votingMappingRow = (views: ReadContext['views']): SQL => sql`(
+  not ${decidesAlone(views)}
+  and not ${views.findingDefinitionMappings.measures}
+  and ${standingMapping(views)}
+)`;
+
+/** Each (definition, control) pair a vote goes to, whatever wrote the mapping row. */
+export const votingDefinitionControls = ({ db, views }: ReadContext) => db
+  .selectDistinct({ definitionId: views.findingDefinitionMappings.definitionId, capabilityId: views.findingDefinitionMappings.capabilityId })
+  .from(views.findingDefinitionMappings)
+  .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.findingDefinitionMappings.definitionId))
+  .where(votingMappingRow(views));
+
+/** The definitions whose findings vote on `capabilityId`. */
+export const definitionsVotingFor = ({ db, views }: ReadContext, capabilityId: string) => db
+  .select({ id: views.findingDefinitionMappings.definitionId })
+  .from(views.findingDefinitionMappings)
+  .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.findingDefinitionMappings.definitionId))
+  .where(and(eq(views.findingDefinitionMappings.capabilityId, capabilityId), votingMappingRow(views)));
+
+/**
+ * The controls a vote can reach: those a mapping row votes for, and those an enabled rule would map
+ * a defence-testing expectation to before any such definition was filed.
+ */
+export const findVotableControlIds = async ({ db, views }: ReadContext): Promise<Array<string>> => {
+  const rules = views.measurementRules;
+  // bounded-by: the controls of the catalogue, one row each
+  const rows = await db
+    .selectDistinct({ capabilityId: views.findingDefinitionMappings.capabilityId })
+    .from(views.findingDefinitionMappings)
+    .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.findingDefinitionMappings.definitionId))
+    .where(votingMappingRow(views))
+    .union(db
+      .selectDistinct({ capabilityId: rules.capabilityId })
+      .from(rules)
+      .where(and(eq(rules.enabled, true), eq(rules.measures, false), isNotNull(rules.testsFamily))));
+  return rows.map((row) => row.capabilityId);
+};
+
 /** The definition a misconfiguration of this check, kind and detail is filed under, null while none was filed. */
 export const misconfigurationDefinitionId = (
   views: ReadContext['views'],

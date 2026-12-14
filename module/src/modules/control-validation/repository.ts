@@ -9,14 +9,14 @@ import type { FleetCoverage, FleetTally } from './asset-protection';
 import type { FoldedValidationResults, ProvenVerdict } from './engine';
 import type { TimelineVerdict } from './proven-posture-history';
 import type { TechniqueTestCount, TechniqueTestGrain } from './technique-test-results';
-import { findAssetControlObservations } from '../control-points/check-runs';
+import { definitionsVotingFor, findAssetControlObservations, findVotableControlIds, isOneOfDefinitions, votingDefinitionControls } from '../control-points/check-runs';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
-import { storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
+import { findingListState, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
@@ -28,6 +28,7 @@ const isHost = ({ views }: Pick<RepositoryContext, 'views'>): SQL => eq(views.su
 
 /** What the derivation reads of a technique result, apart from its verdict. The read joins `views.supportingAssets`. */
 const validationEvidenceColumns = ({ views }: Pick<RepositoryContext, 'views'>) => ({
+  definitionId: views.assetEvidence.definitionId,
   supportingAssetId: views.assetEvidence.supportingAssetId,
   mitreTechniqueId: views.mitreTechniques.id,
   parentTechniqueId: views.mitreTechniques.parentTechniqueId,
@@ -43,7 +44,12 @@ const validationEvidenceColumns = ({ views }: Pick<RepositoryContext, 'views'>) 
 export interface ValidationEvidenceNarrowing {
   mitreTechniqueIds?: Array<string>,
   securityPlatformTypes?: Array<string>,
-  /** Keeps a result measured since then, on the date `isFreshMeasurement` ages. */
+  /** Keeps the results whose definition the mapping makes vote on this control. */
+  votingFor?: string,
+  /**
+   * Keeps a result measured since then, on the date `isFreshMeasurement` ages, and still observed
+   * since then.
+   */
   measuredSince?: Date,
 }
 
@@ -57,7 +63,7 @@ const keepsNothing = ({ mitreTechniqueIds, securityPlatformTypes }: ValidationEv
 const estateResults = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   estate: ResolvedEstate,
-  { mitreTechniqueIds, securityPlatformTypes }: ValidationEvidenceNarrowing,
+  { mitreTechniqueIds, securityPlatformTypes, votingFor }: ValidationEvidenceNarrowing,
 ): SQL => and(
   // A technique list already excludes null: an `is not null` beside it multiplies its selectivity into
   // the planner's estimate, enough to plan the coverage fold serial and spilling.
@@ -66,6 +72,7 @@ const estateResults = (
     : inUuids(views.assetEvidence.mitreTechniqueId, mitreTechniqueIds),
   estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
   securityPlatformTypes === undefined ? undefined : inArray(views.assetEvidence.securityPlatformType, securityPlatformTypes),
+  votingFor === undefined ? undefined : isOneOfDefinitions(views.assetEvidence.definitionId, definitionsVotingFor({ db, views }, votingFor)),
 )!;
 
 /** `resolveMeasuredResult`'s date: `greatest` skips a null evaluation, and a result with a verdict carries its own. */
@@ -75,7 +82,23 @@ const measuredAt = ({ views }: Pick<RepositoryContext, 'views'>) =>
 const measuredSince = (ctx: Pick<RepositoryContext, 'views'>, since: Date | undefined) =>
   (since === undefined ? undefined : sql`${measuredAt(ctx)} >= ${since.toISOString()}::timestamptz`);
 
-/** The results the folds read: of a family and an expectation type, fresh, each with its stored latest verdict. */
+/**
+ * A technique result still standing in its scenario, the one a vote is cast by: a finding neither
+ * resolved nor set aside, with an open observation reporting a result, seen since `since` when the
+ * tenant has a window.
+ */
+const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => {
+  const sources = views.assetEvidenceSources;
+  return sql`(${findingListState(views, sql`'expectation'`)} in ('applicable', 'passed') and exists (
+    select 1 from ${sources}
+    where ${sources.assetEvidenceId} = ${views.assetEvidence.id}
+      and ${sources.status} = 'open'
+      and ${sources.result} is not null
+      ${since === undefined ? sql`` : sql`and coalesce(${sources.lastSeenAt}, ${sources.observedAt}) >= ${since.toISOString()}::timestamptz`}
+  ))`;
+};
+
+/** The results the folds read: standing votes of a family and an expectation type, fresh, each with its stored latest verdict. */
 const freshResults = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   estate: ResolvedEstate,
@@ -91,6 +114,7 @@ const freshResults = (
       isNotNull(views.assetEvidence.securityPlatformType),
       isNotNull(views.assetEvidence.expectationType),
       measuredSince({ views }, narrowing.measuredSince),
+      standingVote({ views }, narrowing.measuredSince),
     ),
   };
 };
@@ -345,7 +369,7 @@ export const controlValidationRepository = defineRepository({
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
       .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
-      .where(and(results, latestRun.spoken, measuredSince({ views }, narrowing.measuredSince)));
+      .where(and(results, latestRun.spoken, measuredSince({ views }, narrowing.measuredSince), standingVote({ views }, narrowing.measuredSince)));
   },
 
   /**
@@ -364,6 +388,7 @@ export const controlValidationRepository = defineRepository({
     const { latestRun, where } = freshResults({ db, views }, estate, narrowing);
     const rows = await db
       .select({
+        definitionId: views.assetEvidence.definitionId,
         mitreTechniqueId: views.mitreTechniques.id,
         parentTechniqueId: views.mitreTechniques.parentTechniqueId,
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
@@ -381,6 +406,7 @@ export const controlValidationRepository = defineRepository({
       .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
       .where(where)
       .groupBy(
+        views.assetEvidence.definitionId,
         views.mitreTechniques.id,
         views.mitreTechniques.parentTechniqueId,
         views.assetEvidence.expectationType,
@@ -533,6 +559,7 @@ export const controlValidationRepository = defineRepository({
     return db
       .select({
         techniqueId: sql<string>`${views.assetEvidence.mitreTechniqueId}`,
+        definitionId: views.assetEvidence.definitionId,
         platformTypeKey: sql<string>`${views.assetEvidence.securityPlatformType}`,
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
         // `resolveMeasuredResult`'s rule: any verdict but `applicable` held.
@@ -542,7 +569,7 @@ export const controlValidationRepository = defineRepository({
       })
       .from(views.assetEvidence)
       .where(where)
-      .groupBy(views.assetEvidence.mitreTechniqueId, views.assetEvidence.securityPlatformType, views.assetEvidence.expectationType);
+      .groupBy(views.assetEvidence.mitreTechniqueId, views.assetEvidence.definitionId, views.assetEvidence.securityPlatformType, views.assetEvidence.expectationType);
   },
 
   /**
@@ -578,15 +605,15 @@ export const controlValidationRepository = defineRepository({
 
   /**
    * The fresh tests of the estate's hosts, counted per control, expectation type, technique and grain.
-   * A test is one finding: a scenario on a host, technique, expectation type and platform type. It
-   * counts whole for every control its platform type implements, under its parent technique, and a
+   * A test is one finding standing in its scenario: a scenario on a host, technique, expectation type
+   * and platform type. It counts whole for every control its definition votes for, under its parent technique, and a
    * test on a sub-technique counts in that sub-technique's own row too. A host counts once per row,
    * however many scenarios or platform types reached it.
    */
   countTechniqueTests: async (
     { db, views },
     estate: ResolvedEstate,
-    narrowing: FleetNarrowing,
+    narrowing: ValidationEvidenceNarrowing,
   ): Promise<Array<TechniqueTestCount>> => {
     if (keepsNothing(narrowing)) {
       return [];
@@ -595,10 +622,10 @@ export const controlValidationRepository = defineRepository({
     const tests = db
       .select({
         supportingAssetId: sql<string>`${views.assetEvidence.supportingAssetId}`.as('supporting_asset_id'),
+        definitionId: sql<string>`${views.assetEvidence.definitionId}`.as('definition_id'),
         mitreTechniqueId: sql<string>`${views.mitreTechniques.id}`.as('mitre_technique_id'),
         parentTechniqueId: sql<string | null>`${views.mitreTechniques.parentTechniqueId}`.as('parent_technique_id'),
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`.as('expectation_type'),
-        securityPlatformType: sql<string>`${views.assetEvidence.securityPlatformType}`.as('security_platform_type'),
         held: sql<boolean>`${latestRun.state} <> 'applicable'`.as('held'),
       })
       .from(views.assetEvidence)
@@ -606,17 +633,10 @@ export const controlValidationRepository = defineRepository({
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
       .where(and(where, isHost({ views })))
       .as('tests');
-    const platformControls = db
-      .selectDistinct({
-        platformTypeKey: sql<string>`${views.securityPlatformFamilies.platformTypeKey}`.as('platform_type_key'),
-        capabilityId: sql<string>`${views.securityPlatformFamilyControls.capabilityId}`.as('capability_id'),
-      })
-      .from(views.securityPlatformFamilyControls)
-      .innerJoin(views.securityPlatformFamilies, eq(views.securityPlatformFamilies.id, views.securityPlatformFamilyControls.familyId))
-      .as('platform_controls');
+    const votes = votingDefinitionControls({ db, views }).as('votes');
     return db
       .select({
-        capabilityId: sql<string>`platform_controls.capability_id`,
+        capabilityId: sql<string>`votes.capability_id`,
         expectationType: sql<ExpectationType>`tests.expectation_type`,
         mitreTechniqueId: sql<string>`grains.technique_id`,
         grain: sql<TechniqueTestGrain>`grains.grain`,
@@ -625,13 +645,13 @@ export const controlValidationRepository = defineRepository({
         hostsTested: sql<number>`count(distinct tests.supporting_asset_id)`.mapWith(Number),
       })
       .from(sql`${tests}
-        join ${platformControls} on platform_controls.platform_type_key = tests.security_platform_type
+        join ${votes} on votes.definition_id = tests.definition_id
         cross join lateral (values
           (coalesce(tests.parent_technique_id, tests.mitre_technique_id), 'technique'),
           (case when tests.parent_technique_id is not null then tests.mitre_technique_id end, 'sub_technique')
         ) as grains (technique_id, grain)`)
       .where(sql`grains.technique_id is not null`)
-      .groupBy(sql`platform_controls.capability_id, tests.expectation_type, grains.technique_id, grains.grain`);
+      .groupBy(sql`votes.capability_id, tests.expectation_type, grains.technique_id, grains.grain`);
   },
 
   /** `N`: the estate's hosts. */
@@ -779,6 +799,7 @@ export const controlValidationRepository = defineRepository({
   findExpectationFinding: async ({ db, views }, evidenceId: string) => (await db
     .select({
       evidenceId: views.assetEvidence.id,
+      definitionId: views.assetEvidence.definitionId,
       supportingAssetId: views.assetEvidence.supportingAssetId,
       mitreTechniqueId: views.mitreTechniques.id,
       parentTechniqueId: views.mitreTechniques.parentTechniqueId,
@@ -890,6 +911,7 @@ export const controlValidationRepository = defineRepository({
     return db
       .select({
         securityPlatformType: views.assetEvidence.securityPlatformType,
+        definitionId: views.assetEvidence.definitionId,
         findings: count(),
         gotThrough: count(sql`case when ${gotThrough} then 1 end`),
         freshGotThrough: count(sql`case when ${gotThrough} and ${fresh} then 1 end`),
@@ -901,7 +923,7 @@ export const controlValidationRepository = defineRepository({
         eq(views.assetEvidence.currentState, 'applicable'),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
-      .groupBy(views.assetEvidence.securityPlatformType);
+      .groupBy(views.assetEvidence.securityPlatformType, views.assetEvidence.definitionId);
   },
 
   /**
@@ -1001,23 +1023,13 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * Which controls each security-platform family implements, one row per pair.
-   *
-   * The junction is a platform reference table with no tenant column, so every tenant reads the
-   * same mapping. It is what attributes a result: a platform's verdict speaks for the controls it
-   * implements and stays silent on the others.
+   * The controls each definition's technique results vote for, one row per pair: a result speaks for
+   * the controls the mapping of its definition names and stays silent on the others.
    */
-  findControlsByPlatformType: async ({ db, views }) =>
-    db
-      .select({
-        platformTypeKey: views.securityPlatformFamilies.platformTypeKey,
-        capabilityId: views.securityPlatformFamilyControls.capabilityId,
-      })
-      .from(views.securityPlatformFamilyControls)
-      .innerJoin(
-        views.securityPlatformFamilies,
-        eq(views.securityPlatformFamilies.id, views.securityPlatformFamilyControls.familyId),
-      ),
+  findDefinitionControls: async (ctx) => votingDefinitionControls(ctx),
+
+  /** The controls a technique result can vote for, a definition filed or not. */
+  findVotableControlIds: async (ctx) => findVotableControlIds(ctx),
 
   /**
    * The catalogue coverage and the tenant's overlay on the given techniques, plus the external id

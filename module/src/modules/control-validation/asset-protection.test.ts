@@ -9,6 +9,10 @@ const CAP_IDP = 'capability-idp';
 const CAP_PAM = 'capability-pam';
 const T1110 = 'technique-t1110';
 const T1110_001 = 'technique-t1110-001';
+const ISPM_PREVENTION = 'definition-ispm-prevention';
+const ISPM_DETECTION = 'definition-ispm-detection';
+const XDR_PREVENTION = 'definition-xdr-prevention';
+const EDR_PREVENTION = 'definition-edr-prevention';
 
 const NOW = new Date('2026-09-30T12:00:00Z');
 const CONTEXT = { policy: { measuredValidityDays: null }, now: NOW };
@@ -23,6 +27,7 @@ const edge = (capabilityId: string, techniqueId: string, state: EffectiveEdge['s
 
 const row = (overrides: Partial<ValidationEvidenceRow & { evidenceId: string }>): ValidationEvidenceRow & { evidenceId: string } => ({
   evidenceId: 'evidence-1',
+  definitionId: ISPM_PREVENTION,
   supportingAssetId: ASSET,
   mitreTechniqueId: T1110,
   parentTechniqueId: null,
@@ -46,7 +51,8 @@ const input = (overrides: Partial<AssetProtectionInput>): AssetProtectionInput =
   ]),
   edges: [edge(CAP_IDP, T1110), edge(CAP_PAM, T1110)],
   protectedFamilies: [{ capabilityId: CAP_IDP, categoryId: 'web_application' }, { capabilityId: CAP_PAM, categoryId: 'identity' }],
-  platformControls: [{ platformTypeKey: 'ISPM', capabilityId: CAP_IDP }],
+  definitionControls: [{ definitionId: ISPM_PREVENTION, capabilityId: CAP_IDP }, { definitionId: ISPM_DETECTION, capabilityId: CAP_IDP }],
+  votableIds: new Set([CAP_IDP]),
   postures: [],
   capabilities: [{ id: CAP_IDP, externalId: 'IDP', name: 'Identity Platform' }, { id: CAP_PAM, externalId: 'PAM', name: 'Privileged Access Management' }],
   rows: [],
@@ -59,6 +65,7 @@ const input = (overrides: Partial<AssetProtectionInput>): AssetProtectionInput =
 
 const tally = (overrides: Partial<FleetTally>): FleetTally => ({
   techniqueId: T1110,
+  definitionId: ISPM_PREVENTION,
   platformTypeKey: 'ISPM',
   expectationType: 'prevention',
   held: 1,
@@ -92,19 +99,19 @@ describe('deriveAssetProtection', () => {
   });
 
   describe('fleet', () => {
-    it('sums the tallies of the families implementing the control, dated by the latest', () => {
+    it('sums the tallies of the definitions voting for the control, dated by the latest', () => {
       const latest = new Date('2026-09-29T12:00:00Z');
       const fleet = fleetOf({
-        tallies: [tally({ held: 3, total: 4 }), tally({ platformTypeKey: 'XDR', held: 0, total: 2, lastRunAt: latest })],
+        tallies: [tally({ held: 3, total: 4 }), tally({ definitionId: XDR_PREVENTION, platformTypeKey: 'XDR', held: 0, total: 2, lastRunAt: latest })],
         coverage: [{ techniqueId: T1110, pairs: [{ platformTypeKey: 'ISPM', expectationType: 'prevention' }], assetCount: 5 }],
-      }, T1110, { platformControls: [{ platformTypeKey: 'ISPM', capabilityId: CAP_IDP }, { platformTypeKey: 'XDR', capabilityId: CAP_IDP }] });
+      }, T1110, { definitionControls: [{ definitionId: ISPM_PREVENTION, capabilityId: CAP_IDP }, { definitionId: XDR_PREVENTION, capabilityId: CAP_IDP }] });
 
       expect(fleet).toEqual({ prevention: { held: 3, total: 6 }, detection: null, lastRunAt: latest, assetCount: 5 });
     });
 
-    it('ignores a family that does not implement the control, and a function its edge does not cover', () => {
+    it('ignores a definition that does not vote for the control, and a function its edge does not cover', () => {
       const fleet = fleetOf({
-        tallies: [tally({ platformTypeKey: 'EDR' }), tally({ expectationType: 'detection' })],
+        tallies: [tally({ definitionId: EDR_PREVENTION, platformTypeKey: 'EDR' }), tally({ definitionId: ISPM_DETECTION, expectationType: 'detection' })],
         coverage: [
           { techniqueId: T1110, pairs: [{ platformTypeKey: 'EDR', expectationType: 'prevention' }], assetCount: 3 },
           { techniqueId: T1110, pairs: [{ platformTypeKey: 'ISPM', expectationType: 'detection' }], assetCount: 4 },
@@ -116,14 +123,24 @@ describe('deriveAssetProtection', () => {
 
     it('counts an asset once whichever of its pairs the control counts', () => {
       const fleet = fleetOf({
+        tallies: [tally({ total: 2 }), tally({ definitionId: XDR_PREVENTION, platformTypeKey: 'XDR', total: 2 })],
         coverage: [{
           techniqueId: T1110,
           pairs: [{ platformTypeKey: 'ISPM', expectationType: 'prevention' }, { platformTypeKey: 'XDR', expectationType: 'prevention' }],
           assetCount: 2,
         }],
-      }, T1110, { platformControls: [{ platformTypeKey: 'ISPM', capabilityId: CAP_IDP }, { platformTypeKey: 'XDR', capabilityId: CAP_IDP }] });
+      }, T1110, { definitionControls: [{ definitionId: ISPM_PREVENTION, capabilityId: CAP_IDP }, { definitionId: XDR_PREVENTION, capabilityId: CAP_IDP }] });
 
       expect(fleet?.assetCount).toBe(2);
+    });
+
+    it('counts a coverage pair through the definition its tally names on that technique', () => {
+      const fleet = fleetOf({
+        tallies: [tally({ definitionId: XDR_PREVENTION, platformTypeKey: 'ISPM', total: 3 })],
+        coverage: [{ techniqueId: T1110, pairs: [{ platformTypeKey: 'ISPM', expectationType: 'prevention' }], assetCount: 3 }],
+      });
+
+      expect(fleet).toEqual({ prevention: null, detection: null, lastRunAt: null, assetCount: 0 });
     });
 
     it('lets the edge on the parent count the sub-technique results, kept under the sub-technique', () => {

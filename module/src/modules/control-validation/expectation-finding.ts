@@ -1,12 +1,12 @@
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
 import type { MeasuredValidityPolicy, MeasuredVerdict } from '../finding-score/engine';
 import type { EvidenceState, ExpectationType } from '../supporting-assets/constants';
-import type { PlatformFamilyControl } from './engine';
+import type { DefinitionControl } from './engine';
 import { compareCodePoints } from '@app/utils';
 import { isFreshMeasurement, resolveMeasuredResult } from '../finding-score/engine';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
-import { indexPlatformControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
+import { indexDefinitionControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
 
 /** One expectation result of a test, as the finding row stores it. */
 export interface TestExpectationRow {
@@ -29,6 +29,7 @@ export interface ExpectationFleetTally {
 export interface ExpectationFindingInput {
   finding: {
     evidenceId: string,
+    definitionId: string,
     mitreTechniqueId: string,
     parentTechniqueId: string | null,
   },
@@ -36,7 +37,7 @@ export interface ExpectationFindingInput {
   expectations: ReadonlyArray<TestExpectationRow>,
   fleet: ReadonlyArray<ExpectationFleetTally>,
   edges: ReadonlyArray<EffectiveEdge>,
-  platformControls: ReadonlyArray<PlatformFamilyControl>,
+  definitionControls: ReadonlyArray<DefinitionControl>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
 }
 
@@ -52,7 +53,7 @@ export interface TestExpectation {
 }
 
 /**
- * What the finding's result does to a control its family implements, as the validation engine reads
+ * What the finding's result does to a control its definition votes for, as the validation engine reads
  * it: only a fresh verdict, on a technique the control covers for the expectation's function, votes.
  */
 export const EXPECTATION_EFFECTS = ['lowers', 'upholds', 'expired', 'untested', 'not_covered'] as const;
@@ -67,7 +68,7 @@ export interface ExpectationControl {
 
 export interface ExpectationFindingReading {
   expectations: Array<TestExpectation>,
-  /** Every control the finding's family implements, the ones it votes on first; empty when the family maps to none. */
+  /** Every control the finding's definition votes for, the ones whose cell it reaches first; empty when it votes for none. */
   controls: Array<ExpectationControl>,
 }
 
@@ -118,10 +119,9 @@ export const readExpectationFinding = (
   }).toSorted(byExpectationThenFamily);
 
   const own = input.expectations.find((row) => row.evidenceId === input.finding.evidenceId);
-  const platformType = own?.securityPlatformType ?? null;
-  const capabilityIds = own === undefined || platformType === null
+  const capabilityIds = own === undefined || own.securityPlatformType === null
     ? []
-    : indexPlatformControls(input.platformControls).get(platformType) ?? [];
+    : indexDefinitionControls(input.definitionControls).get(input.finding.definitionId) ?? [];
   const scoredEdges = indexScoredEdges(input.edges);
   const capabilityById = new Map(input.capabilities.map((capability) => [capability.id, capability]));
 
@@ -179,6 +179,7 @@ export interface ExpectationEstateTally extends ExpectationFleetTally {
 /** The estate's findings still missing the expectation from one security platform, by what their latest test said. */
 export interface MissingExpectationPlatform {
   securityPlatformType: string | null,
+  definitionId: string,
   findings: number,
   gotThrough: number,
   /** Those of `gotThrough` within the validity window, the ones the validation engine reads. */
@@ -193,7 +194,7 @@ export interface UniqueTechniqueFindingInput {
   /** The current expectation's missing findings. */
   platforms: ReadonlyArray<MissingExpectationPlatform>,
   edges: ReadonlyArray<EffectiveEdge>,
-  platformControls: ReadonlyArray<PlatformFamilyControl>,
+  definitionControls: ReadonlyArray<DefinitionControl>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
 }
 
@@ -216,7 +217,7 @@ export interface UniqueTechniqueControl extends ExpectationControl {
 export interface UniqueTechniqueFindingReading {
   /** Prevention then detection, both always. */
   expectations: Array<EstateExpectation>,
-  /** The controls the missing findings' platforms implement, the ones they vote on first. */
+  /** The controls the missing findings' definitions vote for, the ones whose cell they reach first. */
   controls: Array<UniqueTechniqueControl>,
 }
 
@@ -247,12 +248,12 @@ export const readUniqueTechniqueFinding = (input: UniqueTechniqueFindingInput): 
     };
   }).toSorted((a, b) => EXPECTATION_ORDER[a.expectationType] - EXPECTATION_ORDER[b.expectationType]);
 
-  const controlsByPlatform = indexPlatformControls(input.platformControls);
+  const controlsByDefinition = indexDefinitionControls(input.definitionControls);
   const scoredEdges = indexScoredEdges(input.edges);
   const capabilityById = new Map(input.capabilities.map((capability) => [capability.id, capability]));
   const platformsByCapability = new Map<string, Array<MissingExpectationPlatform>>();
   for (const platform of input.platforms) {
-    const capabilityIds = platform.securityPlatformType === null ? [] : controlsByPlatform.get(platform.securityPlatformType) ?? [];
+    const capabilityIds = platform.securityPlatformType === null ? [] : controlsByDefinition.get(platform.definitionId) ?? [];
     for (const capabilityId of new Set(capabilityIds)) {
       platformsByCapability.set(capabilityId, [...platformsByCapability.get(capabilityId) ?? [], platform]);
     }
@@ -269,8 +270,7 @@ export const readUniqueTechniqueFinding = (input: UniqueTechniqueFindingInput): 
       externalId: capability.externalId,
       name: capability.name,
       effect: missingEffectOf(platforms, covered),
-      securityPlatformTypes: platforms
-        .flatMap((platform) => (platform.securityPlatformType === null ? [] : [platform.securityPlatformType]))
+      securityPlatformTypes: [...new Set(platforms.flatMap((platform) => (platform.securityPlatformType === null ? [] : [platform.securityPlatformType])))]
         .toSorted(compareCodePoints),
     };
     return [{ control, findings: platforms.reduce((sum, platform) => sum + platform.findings, 0) }];
