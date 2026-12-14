@@ -1,4 +1,4 @@
-import type { AssetCategory, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
+import type { AssetCategory, SecurityCriterion, SecurityNeedLevel, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { Chip, Icon, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -24,7 +24,8 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
-import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips } from './link-role-display';
+import { AssetCriticalityChip } from '../../supporting-assets/components/asset-chips';
+import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips, PassedLevels } from './link-role-display';
 import { SupportToPrimaryLinkEditSheet } from './support-to-primary-link-edit-sheet';
 
 interface LinkRow {
@@ -39,6 +40,7 @@ interface LinkRow {
   primaryAssetId?: string,
   primaryAssetName?: string | null,
   organizationName?: string | null,
+  passes?: Record<SecurityCriterion, SecurityNeedLevel | null>,
 }
 
 interface SupportToPrimaryLinksCardProps {
@@ -67,6 +69,12 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     { supportingAssetId: supportingAssetId! },
     { enabled: !!supportingAssetId },
   ));
+
+  const { data: criticalityDetails } = useQuery(trpc.supportingAssets.getCriticalityDetails.queryOptions(
+    { id: supportingAssetId! },
+    { enabled: !!supportingAssetId },
+  ));
+  const derivedLevel = criticalityDetails?.businessContext.level ?? null;
 
   const deleteLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -151,6 +159,12 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     },
     ...(supportingAssetId
       ? [{
+        id: 'passes',
+        header: t`Passes`,
+        size: 220,
+        enableSorting: false,
+        cell: ({ row }: { row: { original: LinkRow } }): ReactElement => (row.original.passes ? <PassedLevels passes={row.original.passes} /> : <EmptyValue />),
+      }, {
         id: 'organization',
         header: t`Risk scope`,
         cell: ({ row }: { row: { original: LinkRow } }): ReactElement => (
@@ -203,7 +217,15 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
 
   return (
     <>
-      <SectionCard title={t`Support-to-Primary Dependencies`}>
+      <SectionCard
+        title={t`Support-to-Primary Dependencies`}
+        headerAction={derivedLevel === null ? undefined : (
+          <span className="flex items-center gap-1.5">
+            <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Derived criticality</Trans></Text>
+            <AssetCriticalityChip criticality={derivedLevel} />
+          </span>
+        )}
+      >
         <DataTable
           i18nKey={getDataTableI18nKey()}
           data={links ?? []}

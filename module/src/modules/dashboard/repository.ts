@@ -11,6 +11,9 @@ import { cisaListedSql } from '../cve/cisa-listing';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { familyRunsQuery } from '../crq-indicators/family-runs';
 import { latestRunOf } from '../crq-indicators/latest-run';
+import { derivedCriticalityRanks, retainedCriticalityRank } from '../asset-dependencies/derived-criticality-sql';
+import { derivedCriticalityOfRank } from '../finding-score/retained-criticality';
+import { ASSET_CRITICALITY_SEVERITY } from '../supporting-assets/constants';
 import { findingAsset } from '../supporting-assets/finding-asset';
 import { orderByFolded } from '../../db/fold-text';
 
@@ -89,10 +92,11 @@ const severityWeight = (severity: SQLWrapper) => sql`case ${severity}
   else 0
 end`;
 
-const criticalityWeight = (criticality: SQLWrapper) => sql`case ${criticality}
-  when 'very_high' then 4
-  when 'high' then 3
-  when 'medium' then 2
+/** Weighs the rank of the criticality the asset reads as, `retainedCriticalityRank`. */
+const criticalityWeight = (criticalityRank: SQLWrapper) => sql`case ${criticalityRank}
+  when ${ASSET_CRITICALITY_SEVERITY.very_high} then 4
+  when ${ASSET_CRITICALITY_SEVERITY.high} then 3
+  when ${ASSET_CRITICALITY_SEVERITY.medium} then 2
   else 1
 end`;
 
@@ -227,8 +231,10 @@ const emptyFindingsOverview = () => ({
   topCves: [] as Array<DashboardTopCve>,
 });
 
+type TopAssetRow = Omit<AssetsOverview['topAssets'][number], 'derivedCriticality'> & { derivedCriticalityRank: number | null };
+
 const emptyAssetsOverview = () => ({
-  topAssets: [] as AssetsOverview['topAssets'],
+  topAssets: [] as Array<TopAssetRow>,
   distributionCells: [] as Array<AssetDistributionCell>,
 });
 
@@ -705,6 +711,7 @@ export const dashboardRepository = defineRepository({
       .groupBy(deduped.supportingAssetId)
       .as('per_asset');
 
+    const derivedRanks = derivedCriticalityRanks({ db, views });
     const scored = db
       .select({
         id: views.supportingAssets.id,
@@ -713,15 +720,17 @@ export const dashboardRepository = defineRepository({
         displayName: views.supportingAssets.displayName,
         displayNameFolded: views.supportingAssets.displayNameFolded,
         criticality: views.supportingAssets.criticality,
+        derivedCriticalityRank: sql<number | null>`${derivedRanks.rank}`.as('derived_criticality_rank'),
         categoryId: views.supportingAssets.categoryId,
         exposure: views.supportingAssets.exposure,
-        score: sql<number>`(${criticalityWeight(views.supportingAssets.criticality)} * coalesce(${perAsset.findingsWeight}, 0))::double precision`.as('score'),
+        score: sql<number>`(${criticalityWeight(retainedCriticalityRank(views.supportingAssets.criticality, derivedRanks.rank))} * coalesce(${perAsset.findingsWeight}, 0))::double precision`.as('score'),
         applicableCount: sql<number>`coalesce(${perAsset.applicableCount}, 0)`.as('applicable_count'),
         criticalOrHighCount: sql<number>`coalesce(${perAsset.criticalOrHighCount}, 0)`.as('critical_or_high_count'),
         impacted: sql<boolean>`${perAsset.supportingAssetId} is not null`.as('impacted'),
       })
       .from(views.supportingAssets)
       .leftJoin(perAsset, eq(perAsset.supportingAssetId, views.supportingAssets.id))
+      .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.supportingAssets.id))
       .where(organizationId ? inOrganizationReach({ db, views }, views.supportingAssets.id, organizationId) : undefined)
       .as('scored_assets');
 
@@ -732,6 +741,7 @@ export const dashboardRepository = defineRepository({
         name: scored.name,
         derivedName: scored.derivedName,
         criticality: scored.criticality,
+        derivedCriticalityRank: scored.derivedCriticalityRank,
         categoryId: scored.categoryId,
         exposure: scored.exposure,
         score: scored.score,
@@ -754,11 +764,12 @@ export const dashboardRepository = defineRepository({
     // that a positive-scored one deserves.
     const [row] = await db
       .select({
-        topAssets: sql<AssetsOverview['topAssets']>`coalesce(json_agg(json_build_object(
+        topAssets: sql<Array<TopAssetRow>>`coalesce(json_agg(json_build_object(
           'id', ${ranked.id},
           'name', ${ranked.name},
           'derivedName', ${ranked.derivedName},
           'criticality', ${ranked.criticality},
+          'derivedCriticalityRank', ${ranked.derivedCriticalityRank},
           'score', ${ranked.score},
           'applicableCount', ${ranked.applicableCount},
           'criticalOrHighCount', ${ranked.criticalOrHighCount}
@@ -772,7 +783,11 @@ export const dashboardRepository = defineRepository({
       })
       .from(ranked);
 
-    return row ?? emptyAssetsOverview();
+    const { topAssets, distributionCells } = row ?? emptyAssetsOverview();
+    return {
+      topAssets: topAssets.map(({ derivedCriticalityRank, ...asset }) => ({ ...asset, derivedCriticality: derivedCriticalityOfRank(derivedCriticalityRank) })),
+      distributionCells,
+    };
   },
 
   /**

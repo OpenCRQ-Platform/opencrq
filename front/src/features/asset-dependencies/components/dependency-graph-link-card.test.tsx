@@ -61,6 +61,7 @@ const assetNode = (id: string, level: number): DependencyGraphNode => ({
     postureScore: null,
     criticalFindingCount: 0,
     highFindingCount: 0,
+    derivedCriticality: null,
   },
   hiddenProviderCount: 0,
 });

@@ -497,6 +497,9 @@ msgstr "{control} does not cover this technique, so the engine does not count th
 msgid "{control} does not cover this technique, so the engine reads no declaration of it here."
 msgstr "{control} does not cover this technique, so the engine reads no declaration of it here."
 
+msgid "{count, plural, one {{named} and # other} other {{named} and # others}}"
+msgstr "{count, plural, one {{named} and # other} other {{named} and # others}}"
+
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# active filter} other {# active filters}}"
 
@@ -1084,6 +1087,9 @@ msgstr "{more, plural, one {# more} other {# more}}"
 msgid "{name} · {count} imported"
 msgstr "{name} · {count} imported"
 
+msgid "{name} ({band}), one level lower"
+msgstr "{name} ({band}), one level lower"
+
 msgid "{name} ({identityBand}), which gives {band}"
 msgstr "{name} ({identityBand}), which gives {band}"
 
@@ -1278,6 +1284,9 @@ msgstr "{pricedCount} of {totalCount} priced."
 
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
+
+msgid "{primaryAsset} ({roles})"
+msgstr "{primaryAsset} ({roles})"
 
 msgid "{primaryAssetName}, role unknown"
 msgstr "{primaryAssetName}, role unknown"
@@ -1488,6 +1497,9 @@ msgstr "{suppressed, plural, one {# more a person unlinked is never linked again
 
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
+
+msgid "{technicalSource}, not counted: the criticality is set by hand"
+msgstr "{technicalSource}, not counted: the criticality is set by hand"
 
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} on {family} assets can now be contested by a capability of the catalogue"
@@ -2690,6 +2702,9 @@ msgstr "An error occurred while reading the access relations. Please try again."
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
+msgid "An identity you cannot see or that is no longer in the inventory"
+msgstr "An identity you cannot see or that is no longer in the inventory"
+
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 
@@ -3628,6 +3643,9 @@ msgstr "Bundle analysis failed. Please check the file and try again."
 
 msgid "Bundle analyzed successfully."
 msgstr "Bundle analyzed successfully."
+
+msgid "Business context, higher than the declared one"
+msgstr "Business context, higher than the declared one"
 
 msgid "Business dependencies"
 msgstr "Business dependencies"
@@ -4657,14 +4675,14 @@ msgstr "Critical: {critical}"
 msgid "Criticality"
 msgstr "Criticality"
 
-msgid "Criticality {criticality}, as declared on the asset, times the vector impact."
-msgstr "Criticality {criticality}, as declared on the asset, times the vector impact."
+msgid "Criticality {criticality}, times the vector impact."
+msgstr "Criticality {criticality}, times the vector impact."
 
-msgid "Criticality {criticality}, as declared on the asset; no vector was published."
-msgstr "Criticality {criticality}, as declared on the asset; no vector was published."
+msgid "Criticality {criticality}; no vector was published."
+msgstr "Criticality {criticality}; no vector was published."
 
-msgid "Criticality {criticality}, as declared on the asset."
-msgstr "Criticality {criticality}, as declared on the asset."
+msgid "Criticality {criticality}."
+msgstr "Criticality {criticality}."
 
 msgid "criticality factor"
 msgstr "criticality factor"
@@ -5106,14 +5124,27 @@ msgstr "derived"
 msgid "Derived"
 msgstr "Derived"
 
+msgctxt "a criticality derived from the asset's business context or technical relations"
+msgid "Derived"
+msgstr "Derived"
+
 msgid "Derived {when}"
 msgstr "Derived {when}"
+
+msgid "Derived criticality"
+msgstr "Derived criticality"
 
 msgid "Derived from {connectorName} {when}"
 msgstr "Derived from {connectorName} {when}"
 
 msgid "Derived from {names}"
 msgstr "Derived from {names}"
+
+msgid "Derived from its business context"
+msgstr "Derived from its business context"
+
+msgid "Derived from its technical relations"
+msgstr "Derived from its technical relations"
 
 msgid "Derived from the annual revenue you can set in the Finances step."
 msgstr "Derived from the annual revenue you can set in the Finances step."
@@ -7513,6 +7544,9 @@ msgstr "Legal Entity Name"
 msgid "Less"
 msgstr "Less"
 
+msgid "Level"
+msgstr "Level"
+
 msgid "Levels"
 msgstr "Levels"
 
@@ -7666,6 +7700,9 @@ msgstr "Loading tokens…"
 
 msgid "Loading..."
 msgstr "Loading..."
+
+msgid "Loading…"
+msgstr "Loading…"
 
 msgid "local"
 msgstr "local"
@@ -8732,6 +8769,9 @@ msgstr "No description has been ingested for this CVE."
 msgid "No description in the catalogue."
 msgstr "No description in the catalogue."
 
+msgid "No direct link to a primary asset with security needs."
+msgstr "No direct link to a primary asset with security needs."
+
 msgid "No Drata control of your account is mapped to this control."
 msgstr "No Drata control of your account is mapped to this control."
 
@@ -8839,6 +8879,9 @@ msgstr "No history yet. Changes will appear here after the first save."
 
 msgid "No hybrid post-quantum key exchange"
 msgstr "No hybrid post-quantum key exchange"
+
+msgid "No identity is assigned to it."
+msgstr "No identity is assigned to it."
 
 msgid "no impacted assets"
 msgstr "no impacted assets"
@@ -9136,6 +9179,9 @@ msgstr "No source feeds it any more"
 
 msgid "No source reports it."
 msgstr "No source reports it."
+
+msgid "No source states it"
+msgstr "No source states it"
 
 msgid "No state change has been recorded yet."
 msgstr "No state change has been recorded yet."
@@ -9573,6 +9619,10 @@ msgstr "Not used with the access to the traffic assumed: the capture is given wh
 msgid "Not used, the capture is given"
 msgstr "Not used, the capture is given"
 
+msgctxt "a dependency that passes no criticality"
+msgid "Nothing"
+msgstr "Nothing"
+
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Nothing has been imported yet. Press Sync now."
 
@@ -9596,6 +9646,9 @@ msgstr "Nothing read yet"
 
 msgid "Nothing stands on these"
 msgstr "Nothing stands on these"
+
+msgid "Nothing states it"
+msgstr "Nothing states it"
 
 msgid "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
 msgstr "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
@@ -10314,6 +10367,9 @@ msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
 msgstr "Passed"
 
+msgid "Passes"
+msgstr "Passes"
+
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 
@@ -10877,8 +10933,8 @@ msgctxt "a number of assets between two bounds"
 msgid "Range"
 msgstr "Range"
 
-msgid "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
-msgstr "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
+msgid "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, the higher of the declared one and the one derived from its primary assets, 4 for very high, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
+msgstr "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, the higher of the declared one and the one derived from its primary assets, 4 for very high, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
 
 msgid "Ransom payment posture"
 msgstr "Ransom payment posture"
@@ -11310,6 +11366,9 @@ msgstr "Reported by"
 msgid "Reported by {connector}"
 msgstr "Reported by {connector}"
 
+msgid "Reported by {connectors}"
+msgstr "Reported by {connectors}"
+
 msgid "Reported by the check for this asset"
 msgstr "Reported by the check for this asset"
 
@@ -11424,6 +11483,9 @@ msgstr "Resync with connector"
 
 msgid "Resync with connectors"
 msgstr "Resync with connectors"
+
+msgid "Retained"
+msgstr "Retained"
 
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Retrieval pipeline that feeds documents to an LLM"
@@ -12493,6 +12555,12 @@ msgstr "Set by an answer in the risk scope's financial questionnaire."
 msgid "Set by hand"
 msgstr "Set by hand"
 
+msgid "Set by hand by {name} on {date}"
+msgstr "Set by hand by {name} on {date}"
+
+msgid "Set by hand on {date}"
+msgstr "Set by hand on {date}"
+
 msgid "Set by user"
 msgstr "Set by user"
 
@@ -13288,6 +13356,9 @@ msgstr "Team"
 msgid "Technical debt or end of life"
 msgstr "Technical debt or end of life"
 
+msgid "Technical relations, higher than the declared one"
+msgstr "Technical relations, higher than the declared one"
+
 msgid "Technique"
 msgstr "Technique"
 
@@ -13754,6 +13825,9 @@ msgstr "The Filigran license installed on this instance does not entitle it"
 
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
+
+msgid "The finding scores use the retained criticality: the highest of the declared one and the ones derived from its business context and its technical relations."
+msgstr "The finding scores use the retained criticality: the highest of the declared one and the ones derived from its business context and its technical relations."
 
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "The findings for this scenario are unavailable, so this is not a clean scenario."
@@ -14400,6 +14474,9 @@ msgstr "This asset has been deleted or is no longer accessible."
 
 msgid "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
 msgstr "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
+
+msgid "This asset is no longer available."
+msgstr "This asset is no longer available."
 
 msgid "This asset was created by hand."
 msgstr "This asset was created by hand."
@@ -15863,6 +15940,9 @@ msgstr "Where the annual loss exposure sits: on which primary assets, through wh
 
 msgid "Where the asset stands, narrowed by what the flaw itself demands of an attacker. The two multiply because they are conditions in series: reaching the asset is worth nothing if the flaw needs a local session and administrative rights on top."
 msgstr "Where the asset stands, narrowed by what the flaw itself demands of an attacker. The two multiply because they are conditions in series: reaching the asset is worth nothing if the flaw needs a local session and administrative rights on top."
+
+msgid "Where the criticality of {name} comes from"
+msgstr "Where the criticality of {name} comes from"
 
 msgid "Where the figure of the technique letting the most through comes from"
 msgstr "Where the figure of the technique letting the most through comes from"

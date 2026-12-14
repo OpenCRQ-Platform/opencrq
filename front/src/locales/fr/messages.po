@@ -497,6 +497,9 @@ msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur ne comp
 msgid "{control} does not cover this technique, so the engine reads no declaration of it here."
 msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur n'en lit ici aucune déclaration."
 
+msgid "{count, plural, one {{named} and # other} other {{named} and # others}}"
+msgstr "{count, plural, one {{named} et # autre} other {{named} et # autres}}"
+
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# filtre actif} other {# filtres actifs}}"
 
@@ -1084,6 +1087,9 @@ msgstr "{more, plural, one {# autre} other {# autres}}"
 msgid "{name} · {count} imported"
 msgstr "{name} · déjà {count}"
 
+msgid "{name} ({band}), one level lower"
+msgstr "{name} ({band}), un cran en dessous"
+
 msgid "{name} ({identityBand}), which gives {band}"
 msgstr "{name} ({identityBand}), qui donne {band}"
 
@@ -1278,6 +1284,9 @@ msgstr "{pricedCount} sur {totalCount} chiffré(s)."
 
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Présente dans {scenarioCount} de vos scénarios de risque. Le seul qui a une perte annuelle attendue en porte {exposure}.} other {Présente dans {scenarioCount} de vos scénarios de risque. Les # qui ont une perte annuelle attendue totalisent {exposure}.}}"
+
+msgid "{primaryAsset} ({roles})"
+msgstr "{primaryAsset} ({roles})"
 
 msgid "{primaryAssetName}, role unknown"
 msgstr "{primaryAssetName}, rôle inconnu"
@@ -1488,6 +1497,9 @@ msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus 
 
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again} other {# more a person unlinked are never linked again}}, {hiddenSuppressed, plural, one {# hidden} other {# hidden}}."
 msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus jamais lié} other {# autres, déliés par une personne, ne sont plus jamais liés}}, dont {hiddenSuppressed, plural, one {# masqué} other {# masqués}}."
+
+msgid "{technicalSource}, not counted: the criticality is set by hand"
+msgstr "{technicalSource}, non comptée : la criticité est saisie à la main"
 
 msgid "{technique} on {family} assets can now be contested by a capability of the catalogue"
 msgstr "{technique} sur les actifs de type {family} peut désormais être contestée par une capacité du catalogue"
@@ -2690,6 +2702,9 @@ msgstr "Une erreur est survenue lors de la lecture des relations d'accès. Veuil
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
 
+msgid "An identity you cannot see or that is no longer in the inventory"
+msgstr "Une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire"
+
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire, qui a donné {band}"
 
@@ -3628,6 +3643,9 @@ msgstr "L'analyse du bundle a échoué. Veuillez vérifier le fichier et réessa
 
 msgid "Bundle analyzed successfully."
 msgstr "Bundle analysé avec succès."
+
+msgid "Business context, higher than the declared one"
+msgstr "Contexte métier, plus haut que la criticité déclarée"
 
 msgid "Business dependencies"
 msgstr "Dépendances métier"
@@ -4657,14 +4675,14 @@ msgstr "Critique : {critical}"
 msgid "Criticality"
 msgstr "Criticité"
 
-msgid "Criticality {criticality}, as declared on the asset, times the vector impact."
-msgstr "Criticité {criticality}, déclarée sur l'actif, multipliée par l'impact du vecteur."
+msgid "Criticality {criticality}, times the vector impact."
+msgstr "Criticité {criticality}, multipliée par l'impact du vecteur."
 
-msgid "Criticality {criticality}, as declared on the asset; no vector was published."
-msgstr "Criticité {criticality}, déclarée sur l'actif ; aucun vecteur n'a été publié."
+msgid "Criticality {criticality}; no vector was published."
+msgstr "Criticité {criticality} ; aucun vecteur n'a été publié."
 
-msgid "Criticality {criticality}, as declared on the asset."
-msgstr "Criticité {criticality}, telle que déclarée sur l'actif."
+msgid "Criticality {criticality}."
+msgstr "Criticité {criticality}."
 
 msgid "criticality factor"
 msgstr "facteur de criticité"
@@ -5106,14 +5124,27 @@ msgstr "dérivée"
 msgid "Derived"
 msgstr "Dérivée"
 
+msgctxt "a criticality derived from the asset's business context or technical relations"
+msgid "Derived"
+msgstr "Dérivée"
+
 msgid "Derived {when}"
 msgstr "Dérivée {when}"
+
+msgid "Derived criticality"
+msgstr "Criticité dérivée"
 
 msgid "Derived from {connectorName} {when}"
 msgstr "Dérivée de {connectorName} {when}"
 
 msgid "Derived from {names}"
 msgstr "Dérivée de {names}"
+
+msgid "Derived from its business context"
+msgstr "Dérivée de son contexte métier"
+
+msgid "Derived from its technical relations"
+msgstr "Dérivée de ses relations techniques"
 
 msgid "Derived from the annual revenue you can set in the Finances step."
 msgstr "Déduite du chiffre d'affaires annuel que vous pourrez préciser à l'étape Finances."
@@ -7513,6 +7544,9 @@ msgstr "Raison sociale"
 msgid "Less"
 msgstr "Moins"
 
+msgid "Level"
+msgstr "Niveau"
+
 msgid "Levels"
 msgstr "Niveaux"
 
@@ -7666,6 +7700,9 @@ msgstr "Chargement des jetons…"
 
 msgid "Loading..."
 msgstr "Chargement..."
+
+msgid "Loading…"
+msgstr "Chargement…"
 
 msgid "local"
 msgstr "local"
@@ -8732,6 +8769,9 @@ msgstr "Aucune description n'a été ingérée pour cette CVE."
 msgid "No description in the catalogue."
 msgstr "Aucune description dans le catalogue."
 
+msgid "No direct link to a primary asset with security needs."
+msgstr "Aucun lien direct vers un actif primaire ayant des besoins de sécurité."
+
 msgid "No Drata control of your account is mapped to this control."
 msgstr "Aucun contrôle Drata de votre compte n'est rattaché à ce contrôle."
 
@@ -8839,6 +8879,9 @@ msgstr "Aucun historique pour le moment. Les modifications apparaîtront ici apr
 
 msgid "No hybrid post-quantum key exchange"
 msgstr "Pas d'échange de clés hybride post-quantique"
+
+msgid "No identity is assigned to it."
+msgstr "Aucune identité ne lui est affectée."
 
 msgid "no impacted assets"
 msgstr "aucun actif impacté"
@@ -9136,6 +9179,9 @@ msgstr "Plus aucune source ne l'alimente"
 
 msgid "No source reports it."
 msgstr "Aucune source ne le rapporte."
+
+msgid "No source states it"
+msgstr "Aucune source ne l'indique"
 
 msgid "No state change has been recorded yet."
 msgstr "Aucun changement d'état n'a encore été enregistré."
@@ -9573,6 +9619,10 @@ msgstr "Inutilisé quand l’accès au trafic est supposé : la capture est acqu
 msgid "Not used, the capture is given"
 msgstr "Inutilisé, la capture est acquise"
 
+msgctxt "a dependency that passes no criticality"
+msgid "Nothing"
+msgstr "Rien"
+
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Rien n'a encore été importé. Lancez une synchronisation."
 
@@ -9596,6 +9646,9 @@ msgstr "Rien lu pour l'instant"
 
 msgid "Nothing stands on these"
 msgstr "Rien ne se dresse contre celles-ci"
+
+msgid "Nothing states it"
+msgstr "Rien ne l'indique"
 
 msgid "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
 msgstr "Rien n'a été daté sur cette CVE sur la fenêtre affichée. La citation la plus récente date du {latestLabel}."
@@ -10314,6 +10367,9 @@ msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
 msgstr "Réussi"
 
+msgid "Passes"
+msgstr "Transmet"
+
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Les simulations passées gardent le nom des menaces qu'elles ont utilisées. Réactiver le connecteur recharge les menaces."
 
@@ -10877,8 +10933,8 @@ msgctxt "a number of assets between two bounds"
 msgid "Range"
 msgstr "Fourchette"
 
-msgid "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
-msgstr "Classement par score de tri, que la barre représente : chaque finding sur l'actif est noté selon sa sévérité (critique 10, élevée 5, moyenne 2, faible 1, non scorée 1), doublé si la CVE est connue comme activement exploitée, le tout additionné puis multiplié par la criticité de l'actif, 3 pour élevée jusqu'à 1 pour faible ou inconnue. Le chiffre affiché sur la ligne est le simple décompte des findings critiques et élevés, sur le total de l'actif. Sélectionnez une ligne pour ouvrir ses findings."
+msgid "Ranked by a triage score, which the bar shows: each finding on the asset scores by severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is known to be exploited, summed, then multiplied by the asset's criticality, the higher of the declared one and the one derived from its primary assets, 4 for very high, 3 for high down to 1 for low or unknown. The figure on the row is the plain count of critical and high findings, out of the asset's total. Select a row to open its findings."
+msgstr "Classement par score de tri, que la barre représente : chaque finding sur l'actif est noté selon sa sévérité (critique 10, élevée 5, moyenne 2, faible 1, non scorée 1), doublé si la CVE est connue comme activement exploitée, le tout additionné puis multiplié par la criticité de l'actif, la plus haute de la criticité déclarée et de celle dérivée de ses actifs primaires, 4 pour très élevée, 3 pour élevée jusqu'à 1 pour faible ou inconnue. Le chiffre affiché sur la ligne est le simple décompte des findings critiques et élevés, sur le total de l'actif. Sélectionnez une ligne pour ouvrir ses findings."
 
 msgid "Ransom payment posture"
 msgstr "Posture de paiement de rançon"
@@ -11310,6 +11366,9 @@ msgstr "Signalé par"
 msgid "Reported by {connector}"
 msgstr "Remonté par {connector}"
 
+msgid "Reported by {connectors}"
+msgstr "Remontée par {connectors}"
+
 msgid "Reported by the check for this asset"
 msgstr "Indiqué par le contrôle pour cet actif"
 
@@ -11424,6 +11483,9 @@ msgstr "Resynchroniser avec le connecteur"
 
 msgid "Resync with connectors"
 msgstr "Resynchroniser avec les connecteurs"
+
+msgid "Retained"
+msgstr "Retenue"
 
 msgid "Retrieval pipeline that feeds documents to an LLM"
 msgstr "Pipeline de recherche qui fournit des documents à un LLM"
@@ -12493,6 +12555,12 @@ msgstr "Fixé par une réponse du questionnaire financier du périmètre de risq
 msgid "Set by hand"
 msgstr "Saisi à la main"
 
+msgid "Set by hand by {name} on {date}"
+msgstr "Saisie à la main par {name} le {date}"
+
+msgid "Set by hand on {date}"
+msgstr "Saisie à la main le {date}"
+
 msgid "Set by user"
 msgstr "Défini par l'utilisateur"
 
@@ -13288,6 +13356,9 @@ msgstr "Équipe"
 msgid "Technical debt or end of life"
 msgstr "Dette technique ou fin de vie"
 
+msgid "Technical relations, higher than the declared one"
+msgstr "Relations techniques, plus haut que la criticité déclarée"
+
 msgid "Technique"
 msgstr "Technique"
 
@@ -13754,6 +13825,9 @@ msgstr "La licence Filigran installée sur cette instance ne la couvre pas"
 
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "Le décompte de findings sur une technique est une corroboration, pas une entrée : le moteur modélise quelle part du parc une technique touche et dans quelle mesure les contrôles y résistent, jamais si un actif est réellement vulnérable. Un finding ne fait donc jamais bouger ces chiffres."
+
+msgid "The finding scores use the retained criticality: the highest of the declared one and the ones derived from its business context and its technical relations."
+msgstr "Les scores des findings utilisent la criticité retenue : la plus haute de la criticité déclarée et de celles dérivées de son contexte métier et de ses relations techniques."
 
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas pour autant sans finding."
@@ -14400,6 +14474,9 @@ msgstr "Cet actif a été supprimé ou n'est plus accessible."
 
 msgid "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
 msgstr "Cet actif est lié à {primaryAssetName} sans rôle : le scénario ne peut pas savoir s'il porte les données. Indiquez comment il les porte."
+
+msgid "This asset is no longer available."
+msgstr "Cet actif n'est plus disponible."
 
 msgid "This asset was created by hand."
 msgstr "Cet actif a été créé manuellement."
@@ -15863,6 +15940,9 @@ msgstr "Où se situe la perte annuelle attendue : sur quels actifs primaires, pa
 
 msgid "Where the asset stands, narrowed by what the flaw itself demands of an attacker. The two multiply because they are conditions in series: reaching the asset is worth nothing if the flaw needs a local session and administrative rights on top."
 msgstr "Où se tient l'actif, resserré par ce que la faille elle-même exige d'un attaquant. Les deux se multiplient parce que ce sont des conditions en série : atteindre l'actif ne vaut rien si la faille réclame en plus une session locale et des droits d'administration."
+
+msgid "Where the criticality of {name} comes from"
+msgstr "D'où vient la criticité de {name}"
 
 msgid "Where the figure of the technique letting the most through comes from"
 msgstr "D'où vient le chiffre de la technique qui laisse le plus passer"

@@ -70,8 +70,8 @@ describe('walkReach', () => {
 });
 
 describe('diffReach', () => {
-  const row = (primaryAssetId: string, supportingAssetId: string, depth: number, organizationId = 'org-1'): ReachRow =>
-    ({ organizationId, primaryAssetId, supportingAssetId, depth });
+  const row = (primaryAssetId: string, supportingAssetId: string, depth: number, organizationId = 'org-1', derivedConfidentiality: ReachRow['derivedConfidentiality'] = null): ReachRow =>
+    ({ organizationId, primaryAssetId, supportingAssetId, depth, derivedAvailability: null, derivedIntegrity: null, derivedConfidentiality, derivedTraceability: null });
 
   it('writes nothing for identical inputs', () => {
     const rows = [row('p1', 's1', 0), row('p1', 's2', 1), row('p2', 's1', 2)];
@@ -100,6 +100,13 @@ describe('diffReach', () => {
   it('upserts a held row whose organization changed, without deleting it', () => {
     expect(diffReach([row('p1', 's1', 1, 'org-1')], [row('p1', 's1', 1, 'org-2')])).toEqual({
       upserts: [row('p1', 's1', 1, 'org-2')],
+      stale: [],
+    });
+  });
+
+  it('upserts a held row whose derived level changed, without deleting it', () => {
+    expect(diffReach([row('p1', 's1', 0, 'org-1', 'high')], [row('p1', 's1', 0, 'org-1', 'low')])).toEqual({
+      upserts: [row('p1', 's1', 0, 'org-1', 'low')],
       stale: [],
     });
   });

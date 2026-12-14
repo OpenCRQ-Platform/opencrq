@@ -14,6 +14,7 @@ import {
   CVE_ID_MAX_LENGTH,
   CVE_ID_PATTERN,
   CveNotFoundError,
+  DECLARED_CRITICALITY_VALUES,
   DEPENDENCY_GRAPH_MAX_DEPTH,
   DISMISSAL_REASON_CODE_VALUES,
   DISMISSAL_TYPE_VALUES,
@@ -37,6 +38,7 @@ import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
 import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-router';
 import { requestFindingScoreRecompute } from '../../finding-score/finding-score-recompute-queue';
+import { DERIVED_CRITICALITY_SCHEMA } from '../derived-criticality';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
@@ -154,6 +156,7 @@ const SUPPORTING_ASSET_LIST_ROW_SCHEMA = z.object({
   /** Whether the row is mapped into the scope named by `membershipOrganizationId`, `false` without one. */
   mapped: z.boolean(),
   posture: z.number().int().nullable(),
+  derivedCriticality: DERIVED_CRITICALITY_SCHEMA,
 });
 
 /** One finding of a CVE or a technique, on the asset it is found on. */
@@ -164,6 +167,7 @@ const AFFECTED_ASSET_ROW_SCHEMA = z.object({
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),
   assetCriticality: z.enum(ASSET_CRITICALITY_VALUES),
+  assetDerivedCriticality: z.enum(DECLARED_CRITICALITY_VALUES).nullable(),
   /** Null when no history row was ever written, which reads as applicable. */
   currentState: z.enum(EVIDENCE_STATES).nullable(),
   stateChangedAt: z.date().nullable(),
@@ -415,6 +419,10 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     .input(z.object({ id: z.uuid() }))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .supportingAssets.getSupportingAsset(input.id)),
+  getCriticalityDetails: procedure
+    .input(z.object({ id: z.uuid() }))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .supportingAssets.getCriticalityDetails(input.id)),
   /**
    * The asset's OpenAEV test results as the OpenAEV sync stored them: the OpenAEV findings whose
    * latest test held (`success`) and whose latest test found the asset exposed (`failed`); `null`

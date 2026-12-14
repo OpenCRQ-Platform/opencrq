@@ -4,6 +4,7 @@ import { toUniqueTechniqueFindingAssetRow } from './unique-technique-finding-ass
 
 const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTechniqueFindingAssetSource => ({
   evidenceId: 'e1',
+  supportingAssetId: 'a1',
   cveId: null,
   cveTitle: null,
   mitreTechniqueExternalId: 'T1059',
@@ -23,6 +24,7 @@ const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTe
   assetDerivedName: null,
   assetCategoryId: 'host',
   assetCriticality: 'high',
+  assetDerivedCriticality: 'very_high',
   assetPlatforms: ['linux', 'windows'],
   sources: ['openaev'],
   lastEvaluatedAt: null,
@@ -31,11 +33,11 @@ const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTe
 });
 
 describe('toUniqueTechniqueFindingAssetRow', () => {
-  it('should keep the finding row and carry the asset criticality and platforms beside it', () => {
+  it('should keep the finding row and carry the asset criticality, its derived level and the platforms beside it', () => {
     const row = toUniqueTechniqueFindingAssetRow(source({}));
 
     expect(row).toMatchObject({
-      id: 'e1', name: 'T1059', kind: 'detection_response', assetName: 'ws-fin-014', assetCriticality: 'high', assetPlatforms: ['linux', 'windows'],
+      id: 'e1', name: 'T1059', kind: 'detection_response', assetName: 'ws-fin-014', assetCriticality: 'high', assetDerivedCriticality: 'very_high', assetPlatforms: ['linux', 'windows'],
     });
   });
 

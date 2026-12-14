@@ -1,4 +1,5 @@
 import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationSource, SupportingAssetExposure } from '../supporting-assets/schema';
+import type { DeclaredCriticality } from '../supporting-assets/constants';
 import type { SupportToPrimaryLinkRole } from './link-roles';
 
 /**
@@ -78,7 +79,10 @@ export interface DependencyGraphAssetFindings {
   highFindingCount: number,
 }
 
-export type DependencyGraphNodeAsset = DependencyGraphAsset & DependencyGraphAssetFindings;
+export type DependencyGraphNodeAsset = DependencyGraphAsset & DependencyGraphAssetFindings & {
+  /** The level the asset's direct links pass, which the node reads the highest of with `criticality`. */
+  derivedCriticality: DeclaredCriticality | null,
+};
 
 export interface DependencyGraphLink {
   id: string,

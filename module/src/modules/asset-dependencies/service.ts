@@ -12,7 +12,7 @@ import type {
   DependencyWriteOutcome,
 } from './constants';
 import type { InferRepository } from '../../registry';
-import type { AssetCriticality } from '../supporting-assets/constants';
+import type { AssetCriticality, DeclaredCriticality } from '../supporting-assets/constants';
 import type { AttackPathHopRow } from './attack-path-reach';
 import type { SupportToPrimaryLinkRole } from './link-roles';
 import type { PrimaryToPrimaryLinkStrength } from './link-strengths';
@@ -23,12 +23,14 @@ import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { ASSET_CRITICALITY_SEVERITY, ATTACK_PATH_STALE_AFTER_DAYS } from '../supporting-assets/constants';
 import { primaryAssetsService } from '../primary-assets/service';
+import { derivedCriticalityOfRank } from '../finding-score/retained-criticality';
 import { liftGivesBand } from '../supporting-assets/criticality-lift';
 import { SupportingAssetNotFoundError, supportingAssetsService } from '../supporting-assets/service';
 import { attackPathFreshSince, attackPathHops, primaryAssetsBehind, walkAttackPath } from './attack-path-reach';
 import { DEPENDENCY_GRAPH_MAX_ASSETS, DEPENDENCY_GRAPH_PROVIDERS_PER_ASSET } from './constants';
 import { canonicalLinkRoles, isStorableLinkRoleSet, UNKNOWN_LINK_ROLE } from './link-roles';
 import { UNKNOWN_LINK_STRENGTH } from './link-strengths';
+import { derivedLevelsOfLink, NO_DERIVED_LEVELS } from './derived-criticality';
 import { diffReach, walkReach } from './reach';
 import { assetDependenciesRepository } from './repository';
 import { DEPENDENCY_RULE_PREVIEW_LIMIT, hasCondition, pairKey, wantedRuleLinks } from './rule-matching';
@@ -233,6 +235,11 @@ const reachAsset = (draft: GraphDraft, row: DependencyGraphAsset, next: Array<st
   }
 };
 
+const derivedCriticalityLookup = (ranks: ReadonlyArray<{ supportingAssetId: string, rank: number }>): (assetId: string) => DeclaredCriticality | null => {
+  const rankOf = new Map(ranks.map((row) => [row.supportingAssetId, row.rank]));
+  return (assetId) => derivedCriticalityOfRank(rankOf.get(assetId) ?? null);
+};
+
 const displayNameOf = (asset: DependencyGraphAsset): string => asset.name ?? asset.derivedName ?? '';
 
 /**
@@ -390,11 +397,12 @@ const finishDraft = async (
   const unexpanded = [...unexpandedChain];
 
   const drawn = [...draft.assets.keys()];
-  const [hidden, hiddenOfUnexpanded, postures, findingCounts] = await Promise.all([
+  const [hidden, hiddenOfUnexpanded, postures, findingCounts, derivedRanks] = await Promise.all([
     repo.countProvidersOf(providerFrontier, drawn),
     repo.countProvidersOf(unexpanded, drawn),
     repo.findPosturesOf(drawn),
     repo.countCriticalAndHighFindingsOf(drawn),
+    repo.findDerivedCriticalityRanksOf(drawn),
   ]);
 
   const reached = new Set([...drawn, ...folded]);
@@ -421,6 +429,7 @@ const finishDraft = async (
 
   const postureOf = new Map(postures.map((row) => [row.supportingAssetId, row.score]));
   const countsOf = new Map(findingCounts.map((row) => [row.supportingAssetId, row]));
+  const derivedOf = derivedCriticalityLookup(derivedRanks);
 
   return {
     assets: [...draft.assets.values()].map((asset) => ({
@@ -428,6 +437,7 @@ const finishDraft = async (
       postureScore: postureOf.get(asset.id) ?? null,
       criticalFindingCount: countsOf.get(asset.id)?.critical ?? 0,
       highFindingCount: countsOf.get(asset.id)?.high ?? 0,
+      derivedCriticality: derivedOf(asset.id),
     })),
     links: [...draft.links.values()],
     truncated: [
@@ -550,11 +560,13 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
   }
 
   const drawn = [...assets.keys()];
-  const [postures, findingCounts, liftReads] = await Promise.all([
+  const [postures, findingCounts, liftReads, derivedRanks] = await Promise.all([
     repo.findPosturesOf(drawn),
     repo.countCriticalAndHighFindingsOf(drawn),
     repo.findCriticalityLiftsOf(drawn),
+    repo.findDerivedCriticalityRanksOf(drawn),
   ]);
+  const derivedOf = derivedCriticalityLookup(derivedRanks);
   const postureOf = new Map(postures.map((row) => [row.supportingAssetId, row.score]));
   const countsOf = new Map(findingCounts.map((row) => [row.supportingAssetId, row]));
   const setByHand = new Set(liftReads.setByHand.map((row) => row.supportingAssetId));
@@ -581,6 +593,7 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
       postureScore: postureOf.get(drawnAsset.id) ?? null,
       criticalFindingCount: countsOf.get(drawnAsset.id)?.critical ?? 0,
       highFindingCount: countsOf.get(drawnAsset.id)?.high ?? 0,
+      derivedCriticality: derivedOf(drawnAsset.id),
       criticalityLift: liftOf.get(drawnAsset.id) ?? null,
     })),
     links: [...links.values()],
@@ -660,7 +673,10 @@ export const assetDependenciesService = defineService(
       await repo.deleteSupportToPrimaryLinks(visible);
     }),
   getSupportToPrimaryLinksBySupportingAssetId: async ({ repo }, supportingAssetId: string) =>
-    (await repo.findSupportToPrimaryLinksBySupportingAssetId(supportingAssetId)).map(withLinkSource),
+    (await repo.findSupportToPrimaryLinksBySupportingAssetId(supportingAssetId)).map(({ passedAvailability, passedIntegrity, passedConfidentiality, passedTraceability, ...link }) => ({
+      ...withLinkSource(link),
+      passes: { availability: passedAvailability, integrity: passedIntegrity, confidentiality: passedConfidentiality, traceability: passedTraceability },
+    })),
   getSupportToPrimaryLinksByPrimaryAssetId: async ({ repo }, primaryAssetId: string) =>
     (await repo.findSupportToPrimaryLinksByPrimaryAssetId(primaryAssetId)).map(withLinkSource),
 
@@ -912,9 +928,10 @@ export const assetDependenciesService = defineService(
     ].sort((a, b) => a.relatedAssetName.localeCompare(b.relatedAssetName));
   },
   /**
-   * Brings the stored reach of every primary asset to the one its links give it, writing only the
-   * rows that differ so a run with nothing to change writes nothing. One primary asset at a time,
-   * so a run holds the widest reach in memory rather than the whole tenant's.
+   * Brings the stored reach of every primary asset to the one its links give it, with the levels each
+   * direct link passes from the primary asset's needs, writing only the rows that differ so a run with
+   * nothing to change writes nothing. One primary asset at a time, so a run holds the widest reach
+   * in memory rather than the whole tenant's.
    */
   recomputePrimaryAssetReach: async ({ atomic, eventOrigin }) => {
     if (eventOrigin.type !== 'job') {
@@ -925,10 +942,23 @@ export const assetDependenciesService = defineService(
       const primaryAssets = await repo.findPrimaryAssetsForReach();
       const directLinks = Map.groupBy(await repo.findDirectLinksForReach(primaryAssets.map((asset) => asset.id)), (link) => link.primaryAssetId);
       const outcome = { primaryAssets: primaryAssets.length, rows: 0, upserted: 0, deleted: 0 };
-      for (const { id, organizationId } of primaryAssets) {
-        const direct = (directLinks.get(id) ?? []).map((link) => link.supportingAssetId);
-        const reach = await walkReach(direct, (dependentIds) => repo.findProvidersForReach(dependentIds));
-        const wanted: Array<ReachRow> = [...reach].map(([supportingAssetId, depth]) => ({ organizationId, primaryAssetId: id, supportingAssetId, depth }));
+      for (const { id, organizationId, ...needs } of primaryAssets) {
+        const links = directLinks.get(id) ?? [];
+        const derivedOf = new Map(links.map((link) => [link.supportingAssetId, derivedLevelsOfLink(needs, link.roles)]));
+        const reach = await walkReach(links.map((link) => link.supportingAssetId), (dependentIds) => repo.findProvidersForReach(dependentIds));
+        const wanted: Array<ReachRow> = [...reach].map(([supportingAssetId, depth]) => {
+          const derived = (depth === 0 ? derivedOf.get(supportingAssetId) : undefined) ?? NO_DERIVED_LEVELS;
+          return {
+            organizationId,
+            primaryAssetId: id,
+            supportingAssetId,
+            depth,
+            derivedAvailability: derived.availability,
+            derivedIntegrity: derived.integrity,
+            derivedConfidentiality: derived.confidentiality,
+            derivedTraceability: derived.traceability,
+          };
+        });
         const { upserts, stale } = diffReach(await repo.findReachOf(id), wanted);
         await repo.deleteReach(id, stale.map((row) => row.supportingAssetId));
         for (let i = 0; i < upserts.length; i += BATCH_CHUNK_SIZE) {

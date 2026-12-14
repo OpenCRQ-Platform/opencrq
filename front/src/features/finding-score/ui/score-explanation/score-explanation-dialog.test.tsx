@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FindingScoreBreakdown } from '../finding-score-section';
 import type { ExplanationSubject } from './score-explanation-dialog';
-import { ExplanationDialogButton, ScoreInfoButton } from './score-explanation-dialog';
+import { ExplanationDialogButton } from './explanation-dialog';
+import { ScoreInfoButton } from './score-explanation-dialog';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
@@ -371,10 +372,11 @@ describe('the impact explanation', () => {
     expect(screen.getByRole('dialog').textContent).toContain('Criticality unknown on the asset, counted as Low by the CRQ indicators; no vector was published.');
   });
 
-  it('reads a declared criticality as declared, with no link to the setting', () => {
+  it('reads the criticality with the button opening where it comes from, and no link to the setting', () => {
     renderButton('impact', breakdown());
     fireEvent.click(screen.getByRole('button'));
-    expect(screen.getByRole('dialog').textContent).toContain('Criticality high, as declared on the asset, times the vector impact.');
+    expect(screen.getByRole('dialog').textContent).toContain('Criticality high, times the vector impact.');
+    expect(screen.getByRole('button', { name: /^Where the criticality of .* comes from$/ })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'CRQ indicators' })).toBeNull();
   });
 });

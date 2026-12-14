@@ -5,7 +5,7 @@ import { createFileRoute, stripSearchParams, useNavigate } from '@tanstack/react
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
-import type { AssetCriticality, SupportingAssetExposure } from '@app/module/client';
+import type { AssetCriticality, DeclaredCriticality, SupportingAssetExposure } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../../../../../components/ui/data-table-types';
 import type { FindingTableRow } from '../../../../../../../features/findings-home';
 import type { UniqueAttackWayInView } from '../../../../../../../features/unique-cve-finding';
@@ -18,9 +18,10 @@ import {
   uniqueCveFindingAssetsListSearchSchema,
 } from '../../../../../../../features/unique-cve-finding/unique-cve-finding-assets-list-search';
 import { FindingSourceSelect, findingsTableColumns, toFindingSort, toFindingTableRow } from '../../../../../../../features/findings-home';
+import { ShownCriticality } from '../../../../../../../features/supporting-assets';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../../../hooks';
 import { useTRPC } from '../../../../../../../lib';
-import { getAssetCriticalityLabel, getAssetExposureLabel, isEvidenceStateFilter, resolveOptionFilter } from '../../../../../../../utils';
+import { getAssetExposureLabel, isEvidenceStateFilter, resolveOptionFilter } from '../../../../../../../utils';
 
 const TABLE_ID = 'unique-cve-finding-assets';
 const PAGE_LIMIT = 50;
@@ -31,7 +32,9 @@ const DEFAULT_SORTING = [{ id: 'score', desc: true }];
 const FLAW_COLUMNS = new Set(['name', 'kind']);
 
 type AssetFindingRow = FindingTableRow & {
+  supportingAssetId: string,
   assetCriticality: AssetCriticality,
+  assetDerivedCriticality: DeclaredCriticality | null,
   assetExposure: SupportingAssetExposure,
   exploitation: Array<UniqueAttackWayInView>,
 };
@@ -46,7 +49,7 @@ const assetColumns = (showState: boolean): Array<ColumnDefWithOptionsHeader<Asse
       enableSorting: false,
       header: t`Criticality`,
       size: 120,
-      cell: ({ row }): ReactElement => <span>{getAssetCriticalityLabel(row.original.assetCriticality)}</span>,
+      cell: ({ row }): ReactElement => <ShownCriticality asset={{ id: row.original.supportingAssetId, name: row.original.assetName, derivedName: row.original.assetDerivedName }} criticality={row.original.assetCriticality} derived={{ level: row.original.assetDerivedCriticality }} />,
     },
     {
       id: 'assetExposure',
@@ -113,7 +116,9 @@ const UniqueCveFindingAssetsTab = () => {
 
   const rows = (data?.items ?? []).map((finding) => ({
     ...toFindingTableRow(finding),
+    supportingAssetId: finding.supportingAssetId,
     assetCriticality: finding.assetCriticality,
+    assetDerivedCriticality: finding.assetDerivedCriticality,
     assetExposure: finding.assetExposure,
     exploitation: exploitationTechniquesOf(waysIn, finding.assetExposure, finding.assetCategoryId),
   }));

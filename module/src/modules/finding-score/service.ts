@@ -1,7 +1,7 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetCategory, AssetCriticality, DeclaredCriticality, DismissalType, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
 import type { MappingRole } from '../technique-mapping/data/curated-technique-mappings';
@@ -64,6 +64,7 @@ import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHAN
 import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
 import { hiddenTechniqueVerdicts, listedTechniqueIds, withCarriedParents } from './technique-verdict';
+import { retainedCriticality } from './retained-criticality';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
 
@@ -150,6 +151,8 @@ export interface ScoredFindingPage {
     assetDerivedName: string | null,
     assetCategoryId: AssetCategory,
     assetCriticality: AssetCriticality,
+    /** The level the asset's direct links pass: the asset reads as the highest of it and `assetCriticality`. */
+    assetDerivedCriticality: DeclaredCriticality | null,
     assetPlatforms: Array<string>,
     assetExposure: SupportingAssetExposure,
     sources: Array<string>,
@@ -319,6 +322,7 @@ export interface ScoredFinding extends FindingScore {
   supportingAssetId: string,
   assetName: string | null,
   assetDerivedName: string | null,
+  /** The criticality the asset reads as: the highest of its declared one and the level its business context derives. */
   assetCriticality: AssetCriticality,
   assetExposure: SupportingAssetExposure,
   assetCategoryId: AssetCategory,
@@ -526,6 +530,7 @@ export interface FindingScoreColumns {
     }>,
   } | null,
   potentialImpact: {
+    /** The criticality the score retained: the highest of the declared one and the derived levels. */
     criticality: AssetCriticality,
     ownerName: string | null,
     /** The impact metrics as published, empty when no vector was. */
@@ -978,7 +983,7 @@ const scoreRow = (context: ScoringContext, row: ScoringInputRow) => {
   const cvss = parseCvssContributions(row.cvssVector, row.cvssV2UserInteractionRequired);
   const scored = computeFindingScore({
     exposure: row.assetExposure,
-    criticality: row.assetCriticality,
+    criticality: retainedCriticality(row.assetCriticality, row.assetDerivedCriticalityRank).criticality,
     threat: {
       exploitationProbability: row.epss,
       knownExploited: isCisaListed(row),
@@ -1119,7 +1124,7 @@ const scoreRows = (
   supportingAssetId: row.supportingAssetId,
   assetName: row.assetName,
   assetDerivedName: row.assetDerivedName,
-  assetCriticality: row.assetCriticality,
+  assetCriticality: retainedCriticality(row.assetCriticality, row.assetDerivedCriticalityRank).criticality,
   assetExposure: row.assetExposure,
   assetCategoryId: row.assetCategoryId,
   assetLastSeenAt: row.assetLastSeenAt,

@@ -11,7 +11,7 @@ import type {
 } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
+import { postureBandForScore, resolveSeverityBand, retainedCriticalityOfLevel, wholePercent } from '@app/module/client';
 import { assetNameText } from '../../utils/asset-name-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -183,6 +183,20 @@ const CRITICALITY_FEEDBACK_FAMILY: Record<AssetCriticality, string> = {
 export const criticalityRingProperty = (criticality: AssetCriticality): string =>
   `--color-feedback-${CRITICALITY_FEEDBACK_FAMILY[criticality]}-primary`;
 
+/**
+ * The band a node reads as, the one its findings are scored with, and whether its derived level gave
+ * it. A lift only ever gave the declared band, so it marks the node only when that band is the one shown.
+ */
+export const shownNodeCriticality = (asset: Pick<DependencyGraphPayloadAsset, 'criticality' | 'derivedCriticality' | 'criticalityLift'>): {
+  criticality: AssetCriticality,
+  derived: boolean,
+  lifted: boolean,
+} => {
+  const retained = retainedCriticalityOfLevel(asset.criticality, asset.derivedCriticality);
+  const derived = retained.source === 'derived';
+  return { criticality: retained.criticality, derived, lifted: !derived && asset.criticalityLift !== undefined && asset.criticalityLift !== null };
+};
+
 /** Which side of the selected asset something sits on: what it depends on, or what depends on it. */
 export type DependencyDirection = 'provider' | 'dependent';
 
@@ -296,8 +310,8 @@ export const dependencyHighlights = (model: DependencyGraphModel): DependencyHig
     if (node.kind !== 'asset' || asset === null) {
       continue;
     }
-    const entry = { id: asset.id, label: node.label, criticality: asset.criticality };
-    if (CRITICAL_BANDS.has(asset.criticality)) {
+    const entry = { id: asset.id, label: node.label, criticality: shownNodeCriticality(asset).criticality };
+    if (CRITICAL_BANDS.has(entry.criticality)) {
       critical.push(entry);
     }
     if (asset.exposure === 'internet_facing') {
@@ -523,15 +537,18 @@ export const isMutualEdge = (edge: DrawnEdge): boolean => edge.links.length > 1;
 export const isSelectableEdge = (edge: DrawnEdge): boolean => isStoredLinkKind(edge.kind);
 
 /**
- * The band a relation gives the asset it ends on, when that band is the asset's own: the lift came
+ * The band a relation gives the asset it ends on, when that band is the one the asset reads as: the lift came
  * from the identity at the arrow's end, and nothing of the asset's own reaches it.
  */
 export const edgeLift = (
   nodesById: ReadonlyMap<string, DependencyGraphNode>,
   link: Pick<DependencyGraphEdge, 'source' | 'target'>,
 ): AssetCriticality | null => {
-  const lift = nodesById.get(link.target)?.asset?.criticalityLift;
-  return lift !== undefined && lift !== null && lift.fromAssetId === link.source ? lift.criticality : null;
+  const target = nodesById.get(link.target)?.asset;
+  const lift = target?.criticalityLift;
+  return target !== undefined && target !== null && shownNodeCriticality(target).lifted && lift !== undefined && lift !== null && lift.fromAssetId === link.source
+    ? lift.criticality
+    : null;
 };
 
 /**

@@ -1,4 +1,5 @@
 import type { AssetCategory, AssetCriticality, SupportingAssetExposure } from '../supporting-assets/schema';
+import type { DeclaredCriticality } from '../supporting-assets/constants';
 import type { ActorClass } from '../threat-analyses/actor-classes';
 import type { ThreatEntityType } from '../threat-analyses/entity-types';
 
@@ -203,6 +204,8 @@ export interface AssetsOverview {
     name: string | null,
     derivedName: string | null,
     criticality: AssetCriticality,
+    /** The level the asset's direct links pass: the score weighs the highest of it and `criticality`. */
+    derivedCriticality: DeclaredCriticality | null,
     score: number,
     applicableCount: number,
     criticalOrHighCount: number,

@@ -7,6 +7,7 @@ export * from './ui/finding-score-section';
 export * from './ui/pending-vector';
 export * from './ui/red-duration';
 export * from './ui/score-explanation/explanation-blocks';
+export * from './ui/score-explanation/explanation-dialog';
 export * from './ui/score-explanation/score-explanation-dialog';
 export * from './ui/score-explanation/score-explanation-utils';
 export * from './ui/score-gauge';

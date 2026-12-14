@@ -8,6 +8,7 @@ import type {
   DependencyFocus,
   DependencyGraphModel,
   DependencyGraphNode,
+  DependencyGraphPayloadAsset,
   DependencyGraphSelection,
   DrawnEdge,
   GraphGrammar,
@@ -66,6 +67,7 @@ import {
   nodeNeighbours,
   nodePins,
   ringAlpha,
+  shownNodeCriticality,
 } from '../dependency-graph-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
@@ -144,7 +146,7 @@ interface DependencyGraphProps {
 const graphSignature = (model: DependencyGraphModel): string => [
   ...model.nodes.map((node) => [
     node.id, node.kind, node.label, node.hiddenProviderCount, node.foldedBy ?? '',
-    node.asset?.categoryId ?? '', node.asset?.criticality ?? '', node.asset?.postureScore ?? '',
+    node.asset?.categoryId ?? '', node.asset?.criticality ?? '', node.asset?.derivedCriticality ?? '', node.asset?.postureScore ?? '',
     node.asset?.criticalFindingCount ?? '', node.asset?.highFindingCount ?? '', node.asset?.criticalityLift?.fromAssetId ?? '',
   ].join(':')),
   ...model.links.map((link) => `${link.id}:${link.kind}`),
@@ -153,6 +155,8 @@ const graphSignature = (model: DependencyGraphModel): string => [
 /** Ids alone: what the simulation has to lay out again, as opposed to what it only has to repaint. */
 const shapeSignature = (model: DependencyGraphModel): string =>
   `${model.nodes.map((node) => node.id).sort().join()}|${model.links.map((link) => link.id).sort().join()}`;
+
+const nodeCriticalityLabel = (asset: DependencyGraphPayloadAsset): string => getAssetCriticalityLabel(shownNodeCriticality(asset).criticality);
 
 /** An aggregate node's name is the count it stands for, which no plural of the model can hold. */
 const nodeName = (node: DependencyGraphNode): string => (node.kind === 'aggregate'
@@ -170,7 +174,7 @@ const nodeSentence = (node: DependencyGraphNode, model: DependencyGraphModel, gr
   const said = [
     asset === null ? name : [
       name,
-      getAssetCriticalityLabel(asset.criticality),
+      nodeCriticalityLabel(asset),
       ...(asset.postureScore === null ? [] : [postureScoreLabel(asset.postureScore)]),
       ...findingPills(asset).map(findingCountLabel),
     ].join(', '),
@@ -368,8 +372,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       typeInk: node.kind === 'aggregate' && expandsOnClick(node) ? palette.accent : palette.glyph,
     });
     if (typeTop !== null && drawsCriticality && node.asset !== null) {
-      const lifted = node.asset.criticalityLift !== undefined && node.asset.criticalityLift !== null;
-      paintCriticalityPill(ctx, x, typeTop + (SUBLABEL_TEXT + CRITICALITY_PILL_GAP) * unit, unit, node.asset.criticality, lifted);
+      const { criticality, lifted } = shownNodeCriticality(node.asset);
+      paintCriticalityPill(ctx, x, typeTop + (SUBLABEL_TEXT + CRITICALITY_PILL_GAP) * unit, unit, criticality, nodeCriticalityLabel(node.asset), lifted);
     }
   };
 
@@ -379,10 +383,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     top: number,
     unit: number,
     criticality: AssetCriticality,
+    label: string,
     lifted: boolean,
   ): void => {
     const ink = palette.criticality[criticality];
-    const label = getAssetCriticalityLabel(criticality);
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
     ctx.font = `600 ${CRITICALITY_TEXT * unit}px sans-serif`;
     const padding = CRITICALITY_PILL_PADDING * unit;
