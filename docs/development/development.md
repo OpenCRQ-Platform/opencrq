@@ -326,7 +326,7 @@ worktree's metrics port, 14269 on slot 0 (see [Ports](#ports)), and needs no con
 
 ### Ports
 
-Each worktree gets a **slot**. Slot 0 is the set of ports the rest of the documentation names, and belongs to the main checkout. Every other worktree gets the next free slot, and each slot shifts every port by 100.
+Each worktree gets a **slot**. Slot 0 is the set of ports the rest of the documentation names, and belongs to the main checkout. Every other worktree gets the next free slot, and each slot shifts every port by 100. Two slots 60 apart would give the frontend of one the object storage port of the other (3000 + 6000 = 9000): a slot one of whose ports the main checkout or another worktree already holds is skipped, so from slot 60 on the numbers jump. An entry allocated before that rule keeps its ports: deleting it, as below, gives the worktree a fresh slot on its next run.
 
 | | slot 0 | slot 1 | slot 2 |
 | --- | --- | --- | --- |
@@ -341,7 +341,7 @@ Each worktree gets a **slot**. Slot 0 is the set of ports the rest of the docume
 
 The allocation is made once and recorded in `.git/devenv.json`. That file sits in the repository's shared git directory, so every worktree sees the same allocation, it is never committed, and it never shows up in `git status`. `yarn env:up` reads it, starts containers and servers, then records their pids: it re-reads the file right before that write and changes only its own worktree's entry, so a worktree allocated meanwhile keeps its own. The file is replaced whole, and a file that cannot be parsed stops the command rather than being written over. Removing a worktree frees its slot. Once git no longer knows it, after `git worktree remove`, or `git worktree prune` once its directory is gone, the next `yarn env:up` or `yarn env:ports`, in any worktree, stops the servers and containers it left running and hands its slot and suffix out again. A worktree git still knows is never touched, even when its path is out of sight, as every other worktree is from a dev container. Its volumes are left, and printed with the command that removes them: no new worktree takes a suffix whose volumes still exist, so none opens another's database. While that stack cannot be stopped, because no container runtime answers, `compose down` fails or a server outlives its stop, the worktree keeps its slot, each run says why, and the next one tries again. To release it by hand, stop what it left running, then delete its entry under `instances` in `.git/devenv.json` and `.git/devenv/<slot>`.
 
-A worktree that already has a `back/config/development.local.json` keeps every port it names, backend, frontend, healthcheck, Postgres and object storage alike: those values are adopted as they stand rather than recomputed from a slot, so adopting this tool never moves a stack that is already running. The exception is a config whose backend port another worktree already holds, which is stale by definition and gets a fresh slot.
+A worktree that already has a `back/config/development.local.json` keeps every port it names, backend, frontend, healthcheck, Postgres and object storage alike: those values are adopted as they stand rather than recomputed from a slot, so adopting this tool never moves a stack that is already running. The exception is a config one of whose ports the main checkout or another worktree already holds, which is stale, copied from that checkout or overlaps it, and gets a fresh slot.
 
 ### What it writes
 
