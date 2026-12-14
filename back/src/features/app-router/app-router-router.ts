@@ -61,7 +61,7 @@ import { suppliersRouter } from './suppliers';
 import { usersRouter } from './users';
 import { usageTelemetryRouter } from './usage-telemetry/usage-telemetry-router';
 
-import { isTenantReachableOnce } from './tenant-edition-utils';
+import { callerReachesTenantOnce, isTenantReachableOnce } from './tenant-edition-utils';
 import { readerMarkings, withReaderScope } from './xtm/reader-markings';
 
 const instantiateServices = (db: DrizzleDB) => createServices([...allServiceDefinitions], db);
@@ -88,6 +88,16 @@ export const createTenantProcedure = (services: ReturnType<typeof instantiateSer
       );
       if (!reachable) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Reaching more than one tenant requires an Enterprise Edition license' });
+      }
+      // Policies narrow what the tables return, but the deployment configuration read by tenant id
+      // (`config().connectors`) goes through none, so the tenant a client names is vetted here.
+      const reachesTenant = await callerReachesTenantOnce(
+        ctx.req,
+        tenantId,
+        (t) => services.withOrigin(origin).tenants.callerReachesTenant(t),
+      );
+      if (!reachesTenant) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this tenant' });
       }
       // The objects mirrored from OpenCTI a person reads are the ones OpenCTI lets them read
       // (opencrq #31, #35): their markings and identity there, asked as them, ride on the origin

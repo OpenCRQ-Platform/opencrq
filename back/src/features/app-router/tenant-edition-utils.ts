@@ -82,6 +82,29 @@ export const isTenantReachableOnce = (
   return pending;
 };
 
+const membershipPerRequest = new WeakMap<object, Map<string, Promise<boolean>>>();
+
+/**
+ * Whether the caller reaches `tenantId` (see `isOriginAuthorizedForItsTenant`), answered once per
+ * `request` for the same reason as `isTenantReachableOnce`: a batched request runs the tenant
+ * middleware once per call, and the answer cannot differ within it.
+ */
+export const callerReachesTenantOnce = (
+  request: object,
+  tenantId: string,
+  callerReachesTenant: (tenantId: string) => Promise<boolean>,
+): Promise<boolean> => {
+  const perTenant = membershipPerRequest.get(request) ?? new Map<string, Promise<boolean>>();
+  membershipPerRequest.set(request, perTenant);
+  const answered = perTenant.get(tenantId);
+  if (answered) {
+    return answered;
+  }
+  const pending = callerReachesTenant(tenantId);
+  perTenant.set(tenantId, pending);
+  return pending;
+};
+
 /**
  * Throws `FORBIDDEN` unless `origin` is a client authenticated for `tenantId` on a platform that
  * serves it: the request's own `x-tenant-id` (`origin.tenantId`) must match the tenant the input

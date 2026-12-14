@@ -104,19 +104,17 @@ describe('Authorization (HTTP/tRPC)', () => {
       expect(orgsB[0].name).toBe('Org in Tenant B');
     });
 
-    it('should return empty data when x-tenant-id is for a tenant user is not member of', async () => {
+    it('should refuse x-tenant-id for a tenant the user is not a member of', async () => {
       // Create a separate user not in any tenant
       const user = await createUser(db, 'outsider@test.com');
 
       client.clearCookies();
       await signInAs(client, user.userId);
 
-      // This user is not in Tenant A, so should see no orgs
       const res = await client.query('organizations.getOrganizations', undefined, {
         tenantId: tenantAId,
       });
-      expect(res.status).toBe(200);
-      expect(res.json.result.data).toHaveLength(0);
+      expect(res.json.error.data.code).toBe('FORBIDDEN');
     });
 
     it('should reject a tenant-scoped query sent without the header', async () => {
