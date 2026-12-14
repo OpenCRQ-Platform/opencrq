@@ -286,6 +286,13 @@
       "when": 1797248899624,
       "tag": "0040_hesitant_queen_noir",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797256209213,
+      "tag": "0041_derived_criticality",
+      "breakpoints": true
     }
   ],
   "version": "7",

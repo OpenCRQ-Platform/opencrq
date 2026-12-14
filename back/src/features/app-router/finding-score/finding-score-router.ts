@@ -425,6 +425,7 @@ const FindingListRowSchema = z.object({
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),
   assetCriticality: z.enum(ASSET_CRITICALITY_VALUES),
+  assetDerivedCriticality: z.enum(DECLARED_CRITICALITY_VALUES).nullable(),
   assetPlatforms: z.array(z.string()),
   assetExposure: z.enum(ASSET_EXPOSURE_VALUES),
   sources: z.array(z.string()),

@@ -5,6 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { holdWriteOpen, waitUntilBlockedByAnotherBackend } from '../../helpers/held-transaction';
+import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -85,6 +86,26 @@ describe('criticality lifts', () => {
     expect(await bandOf(deviceAssetId)).toBe('high');
     const device = await services.withOrigin(adminOrigin).supportingAssets.getSupportingAsset(deviceAssetId);
     expect(device?.criticalityLift).toEqual({ criticality: 'high', fromAsset: { id: identityAssetId, name: 'Domain Admin', derivedName: 'obj-admin', criticality: 'very_high' } });
+  });
+
+  it('should lift a device from the level its identity\'s business context derives, above the band the identity is declared with', async () => {
+    const admin = services.withOrigin(adminOrigin);
+    await admin.supportingAssets.updateSupportingAsset(identityAssetId, { criticality: 'low' });
+    const organizationId = uuidv7();
+    await admin.organizations.createOrganizations([{ id: organizationId, name: 'Org' }]);
+    const payrollId = uuidv7();
+    await admin.primaryAssets.createPrimaryAsset({
+      id: payrollId, organizationId, name: 'Payroll', description: null, ownerId: null, businessValueCategoryIds: [], confidentiality: 'very_high',
+    });
+    await admin.assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId: identityAssetId, primaryAssetId: payrollId, roles: ['administers'] }]);
+    await runJob();
+    expect(await bandOf(deviceAssetId)).toBe('unknown');
+
+    await recomputePrimaryAssetReach(services, tenantId);
+    await runJob();
+
+    expect(await bandOf(deviceAssetId)).toBe('high');
+    expect(await bandOf(identityAssetId)).toBe('low');
   });
 
   it('should write nothing on a run with nothing to change', async () => {

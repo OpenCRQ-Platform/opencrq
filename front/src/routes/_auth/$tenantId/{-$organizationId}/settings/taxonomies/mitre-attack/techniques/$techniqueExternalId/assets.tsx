@@ -5,16 +5,17 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { TECHNIQUE_AFFECTED_ASSET_SORT_KEYS } from '@app/module/client';
-import type { AssetCategory, AssetCriticality, DismissalType, EvidenceHistoryOrigin, ExpectationType } from '@app/module/client';
+import type { AssetCategory, AssetCriticality, DeclaredCriticality, DismissalType, EvidenceHistoryOrigin, ExpectationType } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../../../../../../../components/ui/data-table-types';
 import { SectionCard } from '../../../../../../../../../components/shared';
 import { AssetName } from '../../../../../../../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../../../../../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../../../../../../../components/ui/empty-value';
+import { ShownCriticality } from '../../../../../../../../../features/supporting-assets/components/criticality-details';
 import { TechniqueAssetsActivityChart } from '../../../../../../../../../features/supporting-assets/components/technique-assets-activity-chart';
 import { usePersistedPageSize, usePersistedSorting } from '../../../../../../../../../hooks';
 import { useTRPC } from '../../../../../../../../../lib';
-import { assetNameText, formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getExpectationTypeLabel } from '../../../../../../../../../utils';
+import { assetNameText, formatDate, getAssetCategoryLabel, getExpectationTypeLabel } from '../../../../../../../../../utils';
 import { dismissedStateLabel } from '../../../../../../../../../features/finding-detail';
 import { Route as TechniqueRoute } from './route';
 
@@ -32,6 +33,7 @@ interface AssetForTechniqueRow {
   assetDerivedName: string | null,
   assetCategoryId: AssetCategory | null,
   assetCriticality: AssetCriticality | null,
+  assetDerivedCriticality: DeclaredCriticality | null,
   expectationType: ExpectationType | null,
   securityPlatformType: string | null,
   currentState: 'applicable' | 'dismissed' | null,
@@ -91,9 +93,9 @@ const TechniqueAssets = () => {
       header: t`Criticality`,
       size: 110,
       cell: ({ row }): ReactElement => (
-        <span className="text-default-secondary">
-          {row.original.assetCriticality ? getAssetCriticalityLabel(row.original.assetCriticality) : <EmptyValue />}
-        </span>
+        row.original.assetCriticality === null
+          ? <EmptyValue />
+          : <ShownCriticality asset={{ id: row.original.supportingAssetId, name: row.original.assetName, derivedName: row.original.assetDerivedName }} criticality={row.original.assetCriticality} derived={{ level: row.original.assetDerivedCriticality }} />
       ),
     },
     {

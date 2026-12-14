@@ -1,5 +1,5 @@
 import type { SupportingAssetExposure } from '@app/module';
-import { ACTOR_CLASS_VALUES, ASSET_CATEGORY_VALUES, ASSET_CRITICALITY_VALUES, COVERAGE_BUCKETS, dashboardIdSchema, SEVERITY_BANDS, STRENGTH_RUNGS, THREAT_ENTITY_TYPES } from '@app/module';
+import { ACTOR_CLASS_VALUES, ASSET_CATEGORY_VALUES, ASSET_CRITICALITY_VALUES, COVERAGE_BUCKETS, dashboardIdSchema, DECLARED_CRITICALITY_VALUES, SEVERITY_BANDS, STRENGTH_RUNGS, THREAT_ENTITY_TYPES } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -321,6 +321,7 @@ const AssetsOverviewSchema = z.object({
     name: z.string().nullable(),
     derivedName: z.string().nullable(),
     criticality: z.enum(ASSET_CRITICALITY_VALUES),
+    derivedCriticality: z.enum(DECLARED_CRITICALITY_VALUES).nullable(),
     score: z.number(),
     applicableCount: z.number().int(),
     criticalOrHighCount: z.number().int(),

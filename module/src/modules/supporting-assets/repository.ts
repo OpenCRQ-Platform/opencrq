@@ -15,16 +15,18 @@ import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
+import { derivedCriticalityRank, derivedCriticalityRanks, retainedCriticalityRank, selectDerivedLevels } from '../asset-dependencies/derived-criticality-sql';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
+import { derivedCriticalityOfRank } from '../finding-score/retained-criticality';
 import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
 import { findingAsset } from './finding-asset';
 import { findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
-import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
+import { DEFAULT_EVIDENCE_STATE } from './constants';
 import {
   ASSET_EVIDENCE_KEY,
   assetEnumerations,
@@ -478,12 +480,14 @@ export const supportingAssetsRepository = defineRepository({
       sortDesc: boolean,
     },
   ) => {
+    // Joined once and grouped rather than correlated per row: a sort reads every asset of the park.
+    const derivedRanks = derivedCriticalityRanks({ db, views });
     const sortColumns: Record<Exclude<AssetSortKey, 'mapped'>, PgColumn | SQL> = {
       name: views.supportingAssets.displayName,
       categoryId: views.supportingAssets.categoryId,
       subcategoryId: views.supportingAssets.subcategoryId,
       exposure: rankOf(views.supportingAssets.exposure, EXPOSURE_RANK),
-      criticality: rankOf(views.supportingAssets.criticality, ASSET_CRITICALITY_SEVERITY),
+      criticality: retainedCriticalityRank(views.supportingAssets.criticality, derivedRanks.rank),
       lastSeenAt: views.supportingAssets.lastSeenAt,
       posture: views.assetPostures.score,
     };
@@ -515,16 +519,19 @@ export const supportingAssetsRepository = defineRepository({
      * serve one page of it.
      */
     const ids = db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).$dynamic();
-    const pageIds = (params.sortBy === 'posture'
+    const sortJoined = params.sortBy === 'posture'
       ? ids.leftJoin(views.assetPostures, eq(views.assetPostures.supportingAssetId, views.supportingAssets.id))
-      : ids)
+      : ids;
+    const pageIds = (params.sortBy === 'criticality'
+      ? sortJoined.leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.supportingAssets.id))
+      : sortJoined)
       .where(whereClauses.length > 0 ? and(...whereClauses) : undefined)
       .orderBy(...ordering)
       .limit(params.limit)
       .offset(params.offset)
       .as('page');
 
-    return db
+    const page = db
       .select({
         id: views.supportingAssets.id,
         tenantId: views.supportingAssets.tenantId,
@@ -554,6 +561,10 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(pageIds, eq(pageIds.id, views.supportingAssets.id))
       .leftJoin(views.users, eq(views.supportingAssets.ownerId, views.users.id))
       .leftJoin(views.assetPostures, eq(views.assetPostures.supportingAssetId, views.supportingAssets.id))
+      .$dynamic();
+    return (params.sortBy === 'criticality'
+      ? page.leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.supportingAssets.id))
+      : page)
       .orderBy(...ordering);
   },
   /**
@@ -1585,12 +1596,16 @@ export const supportingAssetsRepository = defineRepository({
     const [outgoing, incoming] = await Promise.all([read('outgoing'), read('incoming')]);
     return [...outgoing, ...incoming];
   },
-  /** Every device an identity is the primary user of, with that identity's band in effect, whichever connector saw it. */
+  /**
+   * Every device an identity is the primary user of, with that identity's band in effect, whichever
+   * connector saw it, and the rank of the level its business context derives, for the lift to read its retained criticality.
+   */
   findCriticalityLiftAssignments: ({ db, views }) => db
     .select({
       deviceId: views.supportingAssetRelations.toAssetId,
       identityId: views.supportingAssetRelations.fromAssetId,
       identityCriticality: views.supportingAssets.criticality,
+      identityDerivedRank: derivedCriticalityRank(views, views.supportingAssetRelations.fromAssetId),
     })
     .from(views.supportingAssetRelations)
     .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetRelations.fromAssetId))
@@ -1640,6 +1655,8 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetCriticalityLifts)
       .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds));
   },
+  findDerivedLevelsByAssetIds: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) =>
+    (supportingAssetIds.length === 0 ? [] : selectDerivedLevels({ db, views }, supportingAssetIds)),
   /**
    * An asset's lift with the identity it comes from, for the detail; null when it carries none. An
    * identity the caller cannot read gives no id, as a deleted one does.
@@ -1651,6 +1668,7 @@ export const supportingAssetsRepository = defineRepository({
       fromAssetName: views.supportingAssets.name,
       fromAssetDerivedName: views.supportingAssets.derivedName,
       fromAssetCriticality: views.supportingAssets.criticality,
+      fromAssetDerivedRank: derivedCriticalityRank(views, views.supportingAssets.id),
     })
     .from(views.supportingAssetCriticalityLifts)
     .leftJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetCriticalityLifts.fromAssetId))
@@ -2167,10 +2185,11 @@ export const supportingAssetsRepository = defineRepository({
   ) => {
     const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
     const { asset, join } = findingAsset(views);
+    const derivedRanks = derivedCriticalityRanks({ db, views });
     const sortColumns: Record<AffectedAssetSortKey, PgColumn | SQL> = {
       assetName: asset.displayName,
       assetCategoryId: asset.categoryId,
-      assetCriticality: rankOf(asset.criticality, ASSET_CRITICALITY_SEVERITY),
+      assetCriticality: retainedCriticalityRank(asset.criticality, derivedRanks.rank),
       currentState: views.assetEvidence.currentState,
       stateChangedAt: views.assetEvidence.currentStateChangedAt,
       expectationType: views.assetEvidence.expectationType,
@@ -2193,14 +2212,17 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.assetEvidence)
       .$dynamic();
     const sortsOnAsset = params.sortBy === 'assetName' || params.sortBy === 'assetCategoryId' || params.sortBy === 'assetCriticality';
-    const page = (sortsOnAsset ? narrowed.innerJoin(...findingAsset(views, { sortsOnAsset }).join) : narrowed)
+    const onAsset = sortsOnAsset ? narrowed.innerJoin(...findingAsset(views, { sortsOnAsset }).join) : narrowed;
+    const page = (params.sortBy === 'assetCriticality'
+      ? onAsset.leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
+      : onAsset)
       .where(affectedAssetsOfFlaw({ db, views }, params.flaw))
       .orderBy(...ordering)
       .limit(params.limit)
       .offset(params.offset)
       .as('affected_page');
 
-    return db
+    const rows = await db
       .select({
         evidenceId: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
@@ -2208,6 +2230,7 @@ export const supportingAssetsRepository = defineRepository({
         assetDerivedName: asset.derivedName,
         assetCategoryId: asset.categoryId,
         assetCriticality: asset.criticality,
+        assetDerivedCriticalityRank: derivedRanks.rank,
         expectationType: views.assetEvidence.expectationType,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         currentState: views.assetEvidence.currentState,
@@ -2219,8 +2242,10 @@ export const supportingAssetsRepository = defineRepository({
       .from(page)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, page.assetEvidenceId))
       .innerJoin(...join)
+      .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
       .leftJoinLateral(latest, LATERAL_ON)
       .orderBy(...ordering);
+    return rows.map(({ assetDerivedCriticalityRank, ...row }) => ({ ...row, assetDerivedCriticality: derivedCriticalityOfRank(assetDerivedCriticalityRank) }));
   },
   countAffectedAssets: async ({ db, views }, flaw: AffectedAssetsFlaw) => {
     const rows = await db

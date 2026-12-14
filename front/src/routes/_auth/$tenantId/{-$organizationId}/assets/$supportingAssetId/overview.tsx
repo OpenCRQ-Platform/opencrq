@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import type { AssetRuleResolvedAttribute } from '../../../../../../features/supporting-assets';
 import { CardField, DescriptionField, InfoField, MetricInfo, SectionCard } from '../../../../../../components/shared';
 import {
-  AssetCriticalityChip,
   AssetExposureChip,
+  AssetPageCriticality,
   AssetPostureLifelineCard,
   AssetPropertyCards,
   AssetRelationsCard,
@@ -98,7 +98,7 @@ const SupportingAssetOverviewPage = () => {
             value={supportingAsset.subcategoryId === null ? null : getAssetSubcategoryLabel(supportingAsset.subcategoryId)}
           />
           <CardField title={fieldTitle('criticality')}>
-            <AssetCriticalityChip criticality={supportingAsset.criticality} />
+            <AssetPageCriticality asset={supportingAsset} criticality={supportingAsset.criticality} derived={supportingAsset.derivedCriticality} />
           </CardField>
           {supportingAsset.url !== null && <InfoField title={fieldTitle('url')} value={supportingAsset.url} />}
           {supportingAsset.linkedPerson !== null && <InfoField title={fieldTitle('linkedPerson')} value={supportingAsset.linkedPerson} />}

@@ -705,6 +705,27 @@ describe('Dashboard Findings Service', () => {
       expect(overview.topAssets.map((asset) => asset.score)).toEqual([20, 15]);
     });
 
+    it('should weigh and carry the derived level of an asset whose declared criticality it outranks', async () => {
+      const payroll = uuidv7();
+      await services.withOrigin(adminOrigin).primaryAssets.createPrimaryAsset({
+        id: payroll, organizationId: orgAId, name: 'Payroll', description: null, ownerId: null, businessValueCategoryIds: [], confidentiality: 'very_high',
+      });
+      const derived = await createSupportingAsset('Alpha derived very high', { criticality: 'low' });
+      const declared = await createSupportingAsset('Beta declared high', { criticality: 'high' });
+      await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId: derived, primaryAssetId: payroll, roles: ['stores'] }]);
+      await recomputeReach();
+      const high = await insertCve('CVE-DERIVED', { cvss: 7.0 });
+      await attachEvidence(derived, high);
+      await attachEvidence(declared, high);
+
+      const overview = await services.withOrigin(adminOrigin).dashboard.getAssetsOverview();
+
+      expect(overview.topAssets.map((asset) => [asset.id, asset.criticality, asset.derivedCriticality, asset.score])).toEqual([
+        [derived, 'low', 'very_high', 20],
+        [declared, 'high', null, 15],
+      ]);
+    });
+
     it('should break a full score tie by name, nameless assets last, then by id', async () => {
       const zulu = await createSupportingAsset('Zulu', { criticality: 'low' });
       const firstNameless = await createNamelessAsset();

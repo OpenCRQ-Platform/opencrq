@@ -1,5 +1,5 @@
 import { Chip, Text } from '@filigran/design-system';
-import type { DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
+import type { AssetCriticality, DeclaredCriticality, DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
 import { CVE_AFFECTED_ASSET_SORT_KEYS } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../../../../../components/ui/data-table-types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -14,6 +14,7 @@ import { EmptyValue } from '../../../../../../../components/ui/empty-value';
 import { HiddenThreatsAlert, HiddenThreatsHint } from '../../../../../../../features/threats/components/hidden-threats-notice';
 import { ThreatListTable } from '../../../../../../../features/threats/components/threat-list-table';
 import { ThreatsCveActivityChart } from '../../../../../../../features/threats/components/threats-cve-activity-chart';
+import { ShownCriticality } from '../../../../../../../features/supporting-assets/components/criticality-details';
 import { CveAssetsActivityChart } from '../../../../../../../features/supporting-assets/components/cve-assets-activity-chart';
 import { usePersistedPageSize, usePersistedSorting } from '../../../../../../../hooks';
 import { useTRPC } from '../../../../../../../lib';
@@ -35,7 +36,8 @@ interface AssetForCveRow {
   assetName: string | null,
   assetDerivedName: string | null,
   assetCategoryId: string | null,
-  assetCriticality: string | null,
+  assetCriticality: AssetCriticality | null,
+  assetDerivedCriticality: DeclaredCriticality | null,
   currentState: 'applicable' | 'dismissed' | null,
   stateChangedAt: Date | string | null,
   stateOrigin: EvidenceHistoryOrigin | null,
@@ -100,9 +102,9 @@ const CveDetailPage = () => {
       header: t`Criticality`,
       size: 120,
       cell: ({ row }): ReactElement => (
-        <span className="text-default-secondary">
-          {row.original.assetCriticality ?? <EmptyValue />}
-        </span>
+        row.original.assetCriticality === null
+          ? <EmptyValue />
+          : <ShownCriticality asset={{ id: row.original.supportingAssetId, name: row.original.assetName, derivedName: row.original.assetDerivedName }} criticality={row.original.assetCriticality} derived={{ level: row.original.assetDerivedCriticality }} />
       ),
     },
     {

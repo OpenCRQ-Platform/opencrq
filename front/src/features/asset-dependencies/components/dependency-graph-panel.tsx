@@ -15,28 +15,27 @@ import type {
   GraphGrammar,
 } from '../dependency-graph-utils';
 import {
-  criticalityRingProperty,
   drawnEdgeBetween,
   findingPills,
   INTERNET_NODE_ID,
   isStoredLinkKind,
   nodeNeighbours,
+  shownNodeCriticality,
 } from '../dependency-graph-utils';
-import { LINK_INK, TINT_ALPHA } from '../../../components/shared/column-graph-paint';
+import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { TooltipHintProvider } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
-import { useTheme } from '../../../providers/theme-provider';
 import { useTenant } from '../../../providers/tenant-provider';
 import {
   EMPTY_VALUE,
   formatDate,
   getAssetCategoryLabel,
-  getAssetCriticalityLabel,
   getAssetExposureLabel,
 } from '../../../utils';
 import { ExplanationDialogButton, ScoreGaugeMark, severityBandLabel } from '../../finding-score';
+import { ShownCriticality } from '../../supporting-assets/components/criticality-details';
 import { CrqPostureExplanation } from '../../supporting-assets/components/crq-posture-explanation';
 import { assetRelationGroupLabel, assetRelationSourceLabel } from '../../supporting-assets/asset-relation-labels';
 import { usePrimaryAssetScope } from '../hooks/use-primary-asset-scope';
@@ -207,7 +206,7 @@ const RelationList: FunctionComponent<{
             </span>
             {otherAsset !== null && (
               <Text as="span" variant="content-compact" className="shrink-0">
-                <CriticalityBandPill criticality={otherAsset.criticality} lifted={otherAsset.criticalityLift !== undefined && otherAsset.criticalityLift !== null} />
+                <CriticalityBandPill {...shownNodeCriticality(otherAsset)} />
               </Text>
             )}
             {edge !== undefined && (
@@ -315,11 +314,8 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
 }) => {
   const { tenantId } = useTenant();
   const primaryScope = usePrimaryAssetScope(node.kind === 'primary' && opensItsPage ? node.id : undefined);
-  const { effectiveTheme } = useTheme();
   const { asset } = node;
 
-  const ring = `var(${criticalityRingProperty(asset?.criticality ?? 'unknown')})`;
-  const tintPercent = TINT_ALPHA[effectiveTheme] * 100;
   const typeLabel = node.kind === 'primary'
     ? t`Primary asset`
     : asset === null ? t`Not inventoried` : getAssetCategoryLabel(asset.categoryId);
@@ -421,18 +417,9 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
               )}
             </PropertyRow>
             <PropertyRow label={t`Criticality`}>
-              {grammar === 'access_relations' ? (
-                <CriticalityBandPill criticality={asset.criticality} lifted={asset.criticalityLift !== undefined && asset.criticalityLift !== null} />
-              ) : (
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className="size-2.5 rounded-full border-2"
-                    style={{ borderColor: ring, backgroundColor: `color-mix(in srgb, ${ring} ${tintPercent}%, transparent)` }}
-                  />
-                  {getAssetCriticalityLabel(asset.criticality)}
-                </span>
-              )}
+              {grammar === 'access_relations'
+                ? <CriticalityBandPill {...shownNodeCriticality(asset)} />
+                : <ShownCriticality asset={asset} criticality={asset.criticality} derived={{ level: asset.derivedCriticality }} />}
             </PropertyRow>
             <PropertyRow label={t`Exposure`}>{getAssetExposureLabel(asset.exposure)}</PropertyRow>
             <PropertyRow label={t`Owner`}>{asset.ownerName ?? EMPTY_VALUE}</PropertyRow>

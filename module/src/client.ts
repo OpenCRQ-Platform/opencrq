@@ -27,6 +27,9 @@ export {
   DEPENDENCY_RULE_PREVIEW_LIMIT,
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
+export type { DerivedCriterion, DerivedCriterionOrigin, DerivedCriticality } from './modules/asset-dependencies/derived-criticality';
+export type { CriticalityDetails, CriticalityLiftIdentity, DeclaredCriticalityOrigin, RetainedCriticalityOrigin } from './modules/supporting-assets/criticality-details';
+export { XTM_ONE_REPORTING_SOURCE } from './modules/supporting-assets/criticality-details';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
 export { DATA_SENSITIVITY_MAX_YEARS, HARVEST_NOW_DECRYPT_LATER_TEMPLATE, RISK_SCENARIO_TEMPLATES, stillSensitiveShare } from './modules/risk-scenarios/data-sensitivity-lifetime';
 export type { DataSensitivityLifetime, RiskScenarioTemplate } from './modules/risk-scenarios/data-sensitivity-lifetime';
@@ -236,6 +239,8 @@ export { explainAssetPosture, POSTURE_POINTS_PER_FINDING } from './modules/findi
 export { POSTURE_BANDS, postureBandForScore, postureBandRange, postureSeverityBand, resolveSeverityBand, SEVERITY_BAND_MINIMUMS, SEVERITY_BANDS } from './modules/finding-score/bands';
 export type { PostureBand, SeverityBand } from './modules/finding-score/bands';
 export { partFigure } from './modules/finding-score/engine';
+export { retainedCriticalityOfLevel } from './modules/finding-score/retained-criticality';
+export type { RetainedCriticalitySource } from './modules/finding-score/retained-criticality';
 export type { ScorePart, ScoreTermKey } from './modules/finding-score/engine';
 export { isCarriedByCategory, isFullyHeld, isTested, listedTechniqueIds, TECHNIQUE_VERDICTS, techniqueVerdict, withCarriedParents } from './modules/finding-score/technique-verdict';
 export type { HiddenTechniqueVerdict, TechniqueReadings, TechniqueVerdict, VerdictTestTally } from './modules/finding-score/technique-verdict';

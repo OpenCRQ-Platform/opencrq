@@ -12,6 +12,7 @@ import { inUuids, notInUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { assetReadable } from '../supporting-assets/asset-readable';
 import { supportingAssets } from '../supporting-assets/schema';
+import { derivedCriticalityRanks } from './derived-criticality-sql';
 import { namePatternRegex } from './rule-matching';
 import { dependencyRules, dependencyRuleSuppressions, primaryAssetReach, primaryToPrimaryLinks, supportToPrimaryLinks, supportToSupportLinks } from './schema';
 
@@ -152,11 +153,21 @@ export const assetDependenciesRepository = defineRepository({
       ruleName: views.dependencyRules.name,
       primaryAssetName: views.primaryAssets.name,
       organizationName: views.organizations.name,
+      passedAvailability: views.primaryAssetReach.derivedAvailability,
+      passedIntegrity: views.primaryAssetReach.derivedIntegrity,
+      passedConfidentiality: views.primaryAssetReach.derivedConfidentiality,
+      passedTraceability: views.primaryAssetReach.derivedTraceability,
     }).from(views.supportToPrimaryLinks)
       .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .leftJoin(views.primaryAssets, eq(views.supportToPrimaryLinks.primaryAssetId, views.primaryAssets.id))
       .leftJoin(views.organizations, eq(views.primaryAssets.organizationId, views.organizations.id))
       .leftJoin(views.dependencyRules, eq(views.supportToPrimaryLinks.ruleId, views.dependencyRules.id))
+      // The reach job writes what a direct link passes; until it runs on a new link, the link passes nothing yet.
+      .leftJoin(views.primaryAssetReach, and(
+        eq(views.primaryAssetReach.supportingAssetId, views.supportToPrimaryLinks.supportingAssetId),
+        eq(views.primaryAssetReach.primaryAssetId, views.supportToPrimaryLinks.primaryAssetId),
+        eq(views.primaryAssetReach.depth, 0),
+      ))
       .where(eq(views.supportToPrimaryLinks.supportingAssetId, supportingAssetId)),
   findSupportToPrimaryLinksByPrimaryAssetId: async ({ db, views }, primaryAssetId: string) =>
     db.select({
@@ -467,6 +478,15 @@ export const assetDependenciesRepository = defineRepository({
       .from(views.assetPostures)
       .where(inUuids(views.assetPostures.supportingAssetId, assetIds));
   },
+  findDerivedCriticalityRanksOf: async ({ db, views }, assetIds: Array<string>) => {
+    if (assetIds.length === 0) {
+      return [];
+    }
+    const derivedRanks = derivedCriticalityRanks({ db, views });
+    return db.select({ supportingAssetId: derivedRanks.supportingAssetId, rank: derivedRanks.rank })
+      .from(derivedRanks)
+      .where(inUuids(derivedRanks.supportingAssetId, assetIds));
+  },
   /**
    * Counted on the score's band, the one the Findings lists show, so a node and the asset's Findings
    * tab agree. Not the posture's own counts, which bucket on likelihood.
@@ -665,7 +685,14 @@ export const assetDependenciesRepository = defineRepository({
   },
 
   findPrimaryAssetsForReach: ({ db, views }) =>
-    db.select({ id: views.primaryAssets.id, organizationId: views.primaryAssets.organizationId }).from(views.primaryAssets),
+    db.select({
+      id: views.primaryAssets.id,
+      organizationId: views.primaryAssets.organizationId,
+      availability: views.primaryAssets.availability,
+      integrity: views.primaryAssets.integrity,
+      confidentiality: views.primaryAssets.confidentiality,
+      traceability: views.primaryAssets.traceability,
+    }).from(views.primaryAssets),
   findDirectLinksForReach: async ({ db, views }, primaryAssetIds: ReadonlyArray<string>) => {
     if (primaryAssetIds.length === 0) {
       return [];
@@ -673,6 +700,7 @@ export const assetDependenciesRepository = defineRepository({
     return db.select({
       primaryAssetId: views.supportToPrimaryLinks.primaryAssetId,
       supportingAssetId: views.supportToPrimaryLinks.supportingAssetId,
+      roles: views.supportToPrimaryLinks.roles,
     }).from(views.supportToPrimaryLinks)
       .where(inUuids(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds));
   },
@@ -727,6 +755,10 @@ export const assetDependenciesRepository = defineRepository({
       primaryAssetId: views.primaryAssetReach.primaryAssetId,
       supportingAssetId: views.primaryAssetReach.supportingAssetId,
       depth: views.primaryAssetReach.depth,
+      derivedAvailability: views.primaryAssetReach.derivedAvailability,
+      derivedIntegrity: views.primaryAssetReach.derivedIntegrity,
+      derivedConfidentiality: views.primaryAssetReach.derivedConfidentiality,
+      derivedTraceability: views.primaryAssetReach.derivedTraceability,
     }).from(views.primaryAssetReach)
       .where(eq(views.primaryAssetReach.primaryAssetId, primaryAssetId)),
   upsertReach: async ({ db }, rows: Array<typeof primaryAssetReach.$inferInsert>) => {
@@ -735,7 +767,7 @@ export const assetDependenciesRepository = defineRepository({
     }
     await db.insert(primaryAssetReach).values(rows).onConflictDoOverwrite({
       target: [primaryAssetReach.tenantId, primaryAssetReach.primaryAssetId, primaryAssetReach.supportingAssetId],
-      columns: ['organizationId', 'depth'],
+      columns: ['organizationId', 'depth', 'derivedAvailability', 'derivedIntegrity', 'derivedConfidentiality', 'derivedTraceability'],
     });
   },
   deleteReach: async ({ db }, primaryAssetId: string, supportingAssetIds: ReadonlyArray<string>) => {

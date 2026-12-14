@@ -7,7 +7,8 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { EvidenceStateChip } from '../../finding-detail';
-import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getEndpointPlatformLabel } from '../../../utils';
+import { ShownCriticality } from '../../supporting-assets/components/criticality-details';
+import { formatDate, getAssetCategoryLabel, getEndpointPlatformLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 
 type Column = ColumnDefWithOptionsHeader<UniqueTechniqueFindingAssetRow, unknown>;
@@ -58,7 +59,7 @@ export const uniqueTechniqueFindingAssetsColumns = ({ showState }: { showState: 
       enableSorting: false,
       header: t`Criticality`,
       size: 120,
-      cell: ({ row }): ReactElement => <span>{getAssetCriticalityLabel(row.original.assetCriticality)}</span>,
+      cell: ({ row }): ReactElement => <ShownCriticality asset={{ id: row.original.supportingAssetId, name: row.original.assetName, derivedName: row.original.assetDerivedName }} criticality={row.original.assetCriticality} derived={{ level: row.original.assetDerivedCriticality }} />,
     },
     {
       id: 'assetPlatforms',

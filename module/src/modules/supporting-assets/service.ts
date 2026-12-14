@@ -32,16 +32,20 @@ import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { DedupeAsset } from './dedupe-plan';
 import type { EventOrigin } from '../../security';
+import type { DerivedCriticality } from '../asset-dependencies/derived-criticality';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
+import { summarizeDerivedCriticality } from '../asset-dependencies/derived-criticality';
+import { retainedCriticality } from '../finding-score/retained-criticality';
 import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
+import { ASSET_CRITICALITY_VALUES, DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
+import { criticalityDetailsOf, XTM_ONE_REPORTING_SOURCE } from './criticality-details';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -839,6 +843,23 @@ const groupBy = <T, K>(rows: Array<T>, keyOf: (row: T) => K): Map<K, Array<T>> =
     map.set(key, group);
   }
   return map;
+};
+
+/** The identity a lift comes from, read at its retained criticality; null once it is gone or hidden from the reader. */
+const liftIdentityOf = (lift: { fromAssetId: string | null, fromAssetName: string | null, fromAssetDerivedName: string | null, fromAssetCriticality: AssetCriticality | null, fromAssetDerivedRank: number | null }) =>
+  (lift.fromAssetId === null || lift.fromAssetCriticality === null
+    ? null
+    : { id: lift.fromAssetId, name: lift.fromAssetName, derivedName: lift.fromAssetDerivedName, criticality: retainedCriticality(lift.fromAssetCriticality, lift.fromAssetDerivedRank).criticality });
+
+/** Each asset's derived criticality, an asset no direct link reaches carrying no level. */
+const derivedCriticalityOf = async (repo: SupportingAssetsRepo, assetIds: Array<string>): Promise<(assetId: string) => DerivedCriticality> => {
+  const rowsByAsset = groupBy(await repo.findDerivedLevelsByAssetIds(assetIds), (row) => row.supportingAssetId);
+  return (assetId) => summarizeDerivedCriticality((rowsByAsset.get(assetId) ?? []).map((row) => ({
+    primaryAssetId: row.primaryAssetId,
+    primaryAssetName: row.primaryAssetName,
+    roles: row.roles,
+    levels: { availability: row.availability, integrity: row.integrity, confidentiality: row.confidentiality, traceability: row.traceability },
+  })));
 };
 
 /** What a generic asset's overview call carries beyond its identity, as a connector's source reports it. */
@@ -1854,7 +1875,7 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       return null;
     }
-    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift] = await Promise.all([
+    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift, derived] = await Promise.all([
       repo.findSourcesByAssetIds([id]),
       repo.findManualValuesByAssetIds([id]),
       repo.findTagsByAssetIds([id]),
@@ -1862,7 +1883,9 @@ export const supportingAssetsService = defineService(
       repo.findMergedTagPointers(),
       repo.findRelationsByAssetId(id),
       repo.findCriticalityLiftByAssetId(id),
+      derivedCriticalityOf(repo, [id]),
     ]);
+    const relatedDerived = await derivedCriticalityOf(repo, relations.map((relation) => relation.otherAsset.id));
     const manualSource = sources.find((s) => s.origin === 'user');
     const manualTagIds = new Set(manualTagLinks.map((link) => link.tagId));
     const rootsById = new Map<string, DisplayedTag>(linkedTags.filter((tag) => !pointers.has(tag.id)).map((tag) => [tag.id, tag]));
@@ -1892,13 +1915,40 @@ export const supportingAssetsService = defineService(
       // `isManual` marks the asset's own link to that tag, not the tag's own name origin: a tag a
       // connector also asserts here still reads manual, since the two links are separate rows.
       tags: displayAssetTags(linkedTags, manualTagIds, pointers, rootsById),
-      relations,
+      relations: relations.map((relation) => ({ ...relation, otherAsset: { ...relation.otherAsset, derivedCriticality: relatedDerived(relation.otherAsset.id) } })),
       criticalityLift: lift === null ? null : {
         criticality: lift.criticality,
-        fromAsset: lift.fromAssetId === null || lift.fromAssetCriticality === null
-          ? null
-          : { id: lift.fromAssetId, name: lift.fromAssetName, derivedName: lift.fromAssetDerivedName, criticality: lift.fromAssetCriticality },
+        fromAsset: liftIdentityOf(lift),
       },
+      derivedCriticality: derived(id),
+    };
+  },
+  /** What the criticality details of one asset show: its declared, business context and technical relations criticalities, and which one it retains. */
+  getCriticalityDetails: async ({ repo }, id: string) => {
+    const asset = await repo.findSupportingAssetById(id);
+    if (!asset) {
+      return null;
+    }
+    const [sources, manualValues, lift, derived] = await Promise.all([
+      repo.findSourcesByAssetIds([id]),
+      repo.findManualValuesByAssetIds([id]),
+      repo.findCriticalityLiftByAssetId(id),
+      derivedCriticalityOf(repo, [id]),
+    ]);
+    const manual = manualValues.find((value) => value.attribute === 'criticality');
+    const manualCriticality = ASSET_CRITICALITY_VALUES.find((value) => value === manual?.value);
+    return {
+      id: asset.id,
+      name: asset.name,
+      derivedName: asset.derivedName,
+      categoryId: asset.categoryId,
+      ...criticalityDetailsOf({
+        stored: asset.criticality,
+        manual: manual === undefined || manualCriticality === undefined ? null : { criticality: manualCriticality, setByUserName: manual.setByUserName, setAt: manual.setAt },
+        reports: sources.filter((source) => source.origin !== 'user').map((source) => ({ source: source.origin === 'xtm_one' ? XTM_ONE_REPORTING_SOURCE : source.source, reportedCriticality: source.reportedCriticality })),
+        lift: lift === null ? null : { criticality: lift.criticality, identity: liftIdentityOf(lift) },
+        businessContext: derived(id),
+      }),
     };
   },
   /**
@@ -1944,9 +1994,10 @@ export const supportingAssetsService = defineService(
     ]);
     const estateTotal = narrowedEstateTotal ?? total;
     const pageIds = items.map((a) => a.id);
-    const [sources, groupRows] = await Promise.all([
+    const [sources, groupRows, derived] = await Promise.all([
       repo.findSourceSummariesByAssetIds(pageIds),
       repo.findGroupsByAssetIds(pageIds),
+      derivedCriticalityOf(repo, pageIds),
     ]);
     const sourcesByAssetId = groupBy(sources, (s) => s.supportingAssetId);
     const groupsByAssetId = groupBy(groupRows, (g) => g.supportingAssetId);
@@ -1958,6 +2009,7 @@ export const supportingAssetsService = defineService(
         ...asset,
         sources: sourcesByAssetId.get(asset.id) ?? [],
         groups: (groupsByAssetId.get(asset.id) ?? []).map(({ id, name }) => ({ id, name })),
+        derivedCriticality: derived(asset.id),
       })),
       total,
       estateTotal,
@@ -1998,10 +2050,13 @@ export const supportingAssetsService = defineService(
       }),
       repo.countSupportingAssets(filters),
     ]);
-    const sources = await repo.findSourceSummariesByAssetIds(items.map((a) => a.id));
+    const [sources, derived] = await Promise.all([
+      repo.findSourceSummariesByAssetIds(items.map((a) => a.id)),
+      derivedCriticalityOf(repo, items.map((a) => a.id)),
+    ]);
     const sourcesByAssetId = groupBy(sources, (s) => s.supportingAssetId);
     return {
-      items: items.map((asset) => ({ ...asset, sources: sourcesByAssetId.get(asset.id) ?? [] })),
+      items: items.map((asset) => ({ ...asset, sources: sourcesByAssetId.get(asset.id) ?? [], derivedCriticality: derived(asset.id) })),
       total,
       page: params.page,
       limit: params.limit,
@@ -2619,7 +2674,7 @@ export const supportingAssetsService = defineService(
     }),
 
   /**
-   * Brings every device's lift to the band its assigned identities give it, then reprojects the
+   * Brings every device's lift to the band its assigned identities give it, from their retained criticality, then reprojects the
    * devices whose lift changed and those alone: a reprojection is a write on the asset, so a run
    * with nothing to change has to write nothing.
    */
@@ -2629,7 +2684,10 @@ export const supportingAssetsService = defineService(
     }
     const { tenantId } = eventOrigin;
     return await atomic(async ({ repo: atomicRepo }) => {
-      const assignments = await atomicRepo.findCriticalityLiftAssignments();
+      const assignments = (await atomicRepo.findCriticalityLiftAssignments()).map(({ identityDerivedRank, ...assignment }) => ({
+        ...assignment,
+        identityCriticality: retainedCriticality(assignment.identityCriticality, identityDerivedRank).criticality,
+      }));
       const stored = await atomicRepo.findAllCriticalityLifts();
       const computed = computeCriticalityLifts(assignments);
       const { upserts, deletedAssetIds, changedAssetIds } = diffCriticalityLifts(stored, computed);
