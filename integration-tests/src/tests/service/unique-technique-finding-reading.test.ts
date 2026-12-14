@@ -1,5 +1,6 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, mitreTechniquesData } from '@app/module';
+import { assetEvidence, assetEvidenceSources, mitreTechniquesData } from '@app/module';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
@@ -131,6 +132,26 @@ describe('Unique technique finding reading', () => {
   it('should say a failure older than the validity window has expired rather than lowering the control', async () => {
     await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
     await insertResult(await createAsset('Payments portal'), 'applicable', { at: daysAgo(60) });
+
+    const idp = (await read())?.controls.find((control) => control.externalId === 'IDP');
+    expect(idp?.effect).toBe('expired');
+  });
+
+  it('should count a finding whose only observation is retired neither in the estate nor as one that got through', async () => {
+    const retired = await insertResult(await createAsset('Payments portal'), 'applicable');
+    await insertResult(await createAsset('Treasury portal'), 'dismissed');
+    await db.update(assetEvidenceSources).set({ status: 'retired' }).where(eq(assetEvidenceSources.assetEvidenceId, retired));
+
+    const reading = await read();
+
+    expect(reading?.expectations.find((expectation) => expectation.expectationType === 'prevention')?.estate).toEqual({ held: 1, total: 1 });
+    expect(reading?.controls).toEqual([]);
+  });
+
+  it('should say a failure whose observation was last seen before the validity window has expired', async () => {
+    await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
+    const unseen = await insertResult(await createAsset('Payments portal'), 'applicable');
+    await db.update(assetEvidenceSources).set({ lastSeenAt: daysAgo(60) }).where(eq(assetEvidenceSources.assetEvidenceId, unseen));
 
     const idp = (await read())?.controls.find((control) => control.externalId === 'IDP');
     expect(idp?.effect).toBe('expired');

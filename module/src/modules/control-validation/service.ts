@@ -13,7 +13,7 @@ import type {
 import type { AssetCheckResult, AssetDefect, ProtectingControl } from './asset-protection';
 import type { ExpectationFindingReading, TestExpectationResults, UniqueTechniqueFindingReading } from './expectation-finding';
 import type { ProvenPostureCounts } from './proven-posture-history';
-import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, FleetNarrowing, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
+import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
 import type { controlProvenPostureHistory } from './schema';
 import type { CapabilityFunction } from '../controls/capability/constants';
 import type { PostureCrossing } from '../controls/capability/service';
@@ -143,24 +143,24 @@ const freshSince = (policy: MeasuredValidityPolicy, now: Date): Date | undefined
 };
 
 /**
- * What one control's derivation reads: the results that can vote for it alone, from a family
- * implementing it, on a technique it scores or a sub-technique of one, and fresh.
+ * What one control's derivation reads: the results that can vote for it alone, of a definition the
+ * mapping makes vote for it, on a technique it scores or a sub-technique of one, and fresh.
  *
- * The family and technique conditions only narrow the derivation's read, since it applies them
- * again; the evidence lines, read in SQL, take the families as their filter and `scored` as their
+ * The definition and technique conditions only narrow the derivation's read, since it applies them
+ * again; the evidence lines, read in SQL, take the definitions as their filter and `scored` as their
  * cell rule. Freshness is decided by the read: a folded group carries only its latest date, so a
  * stale result folded beside a fresh one would vote. `freshSince`, with the repository's
  * `measuredSince`, must keep the rule of `isFreshMeasurement`.
  */
 const readControl = async ({ repo, deps }: { repo: Repo, deps: Deps }, capabilityId: string) => {
-  const [settings, platformControls, credited] = await Promise.all([
+  const [settings, definitionControls, credited] = await Promise.all([
     deps.crqIndicatorSettings.getCrqIndicatorSettings(),
-    repo.findControlsByPlatformType(),
+    repo.findDefinitionControls(),
     repo.findCreditedEdges([capabilityId]),
   ]);
   const policy: MeasuredValidityPolicy = { measuredValidityDays: settings.measuredValidityDays };
   const now = new Date();
-  const ownPlatforms = platformControls.filter((pair) => pair.capabilityId === capabilityId);
+  const ownDefinitions = definitionControls.filter((pair) => pair.capabilityId === capabilityId);
   const edges = resolveEffectiveEdges(credited.catalogueEdges, credited.overrides);
   const scoredEdges = edges.filter(isScoredEdge);
   const scoredFor = (type: ExpectationType) => [...new Set(scoredEdges
@@ -168,11 +168,11 @@ const readControl = async ({ repo, deps }: { repo: Repo, deps: Deps }, capabilit
     .map((edge) => edge.techniqueId))];
   const scored: ScoredTechniques = { detection: scoredFor('detection'), prevention: scoredFor('prevention') };
   const narrowing: ValidationEvidenceNarrowing = {
-    securityPlatformTypes: ownPlatforms.map((pair) => pair.platformTypeKey),
+    votingFor: capabilityId,
     mitreTechniqueIds: await repo.findTechniquesWithSubTechniques([...new Set(scoredEdges.map((edge) => edge.techniqueId))]),
     measuredSince: freshSince(policy, now),
   };
-  return { policy, now, edges, ownPlatforms, narrowing, scored };
+  return { policy, now, edges, ownDefinitions, narrowing, scored };
 };
 
 /**
@@ -201,7 +201,7 @@ const deriveControl = async (
     {
       rows: evidence,
       edges: read.edges,
-      platformControls: read.ownPlatforms,
+      definitionControls: read.ownDefinitions,
       techniqueExternalIds: new Map(techniques.map((technique) => [technique.id, technique.externalId])),
     },
     { policy: read.policy, now: read.now },
@@ -449,7 +449,7 @@ export interface ProvenPostureRecording {
 interface ReplayInput {
   repo: Repo,
   policy: MeasuredValidityPolicy,
-  platformControls: Awaited<ReturnType<Repo['findControlsByPlatformType']>>,
+  definitionControls: Awaited<ReturnType<Repo['findDefinitionControls']>>,
   edges: Array<EffectiveEdge>,
   credited: ReadonlyMap<string, number>,
   reachableIds: ReadonlySet<string>,
@@ -464,7 +464,7 @@ interface ReplayedPast {
 
 /** One derivation per UTC day over the stored changes of state, with today's coverage and window. */
 const replayProvenPosture = async (
-  { repo, policy, platformControls, edges, credited, reachableIds, signal }: ReplayInput,
+  { repo, policy, definitionControls, edges, credited, reachableIds, signal }: ReplayInput,
   estate: ResolvedEstate,
   now: Date,
 ): Promise<ReplayedPast> => {
@@ -480,7 +480,7 @@ const replayProvenPosture = async (
   for (const day of days) {
     signal?.throwIfAborted();
     const derived = deriveControlValidation(
-      { rows: evidenceAsOf(timeline, day), edges, platformControls, techniqueExternalIds: new Map() },
+      { rows: evidenceAsOf(timeline, day, freshSince(policy, day)), edges, definitionControls, techniqueExternalIds: new Map() },
       { policy, now: day },
     );
     for (const counts of linesOwed(countProvenPosture(derived, credited, reachableIds), replayed.last)) {
@@ -550,9 +550,12 @@ const readAssetProtection = async (
   const techniques = await repo.findTechniques(readTechniqueIds);
   const parentIds = techniques.flatMap((technique) => (technique.parentTechniqueId === null ? [] : [technique.parentTechniqueId]));
 
-  const [coverage, platformControls, postures, evidenceSources] = await Promise.all([
+  const fleetNarrowing: ValidationEvidenceNarrowing = { mitreTechniqueIds: readTechniqueIds, measuredSince: freshSince(policy, now) };
+  const [coverage, definitionControls, votableIds, fleetTallies, postures, evidenceSources] = await Promise.all([
     repo.findEdgesForTechniques([...new Set([...readTechniqueIds, ...parentIds])]),
-    repo.findControlsByPlatformType(),
+    repo.findDefinitionControls(),
+    repo.findVotableControlIds(),
+    repo.findFleetTallies(estate, fleetNarrowing),
     deps.controlCapabilities.getResolvedPosture(organizationId ?? null),
     repo.findEvidenceSources([...new Set([
       ...hereRows.map((row) => row.evidenceId),
@@ -563,21 +566,15 @@ const readAssetProtection = async (
   const edges = resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides);
   const candidateIds = [...new Set([
     ...edges.map((edge) => edge.capabilityId),
-    ...platformControls.map((pair) => pair.capabilityId),
+    ...votableIds,
     ...checks.map((check) => check.capabilityId),
     ...defects.map((defect) => defect.capabilityId),
     ...requiredIds,
   ])];
-  const fleetNarrowing: FleetNarrowing = {
-    mitreTechniqueIds: readTechniqueIds,
-    securityPlatformTypes: [...new Set(platformControls.map((pair) => pair.platformTypeKey))],
-    measuredSince: freshSince(policy, now),
-  };
-  const [protectedFamilies, capabilities, fleetTallies, fleetCoverage] = await Promise.all([
+  const [protectedFamilies, capabilities, fleetCoverage] = await Promise.all([
     deps.controlCapabilities.getProtectedFamilies(candidateIds),
     repo.findCapabilities(candidateIds),
-    repo.findFleetTallies(estate, fleetNarrowing),
-    repo.findFleetCoverage(estate, fleetNarrowing),
+    repo.findFleetCoverage(estate, fleetNarrowing, fleetTallies),
   ]);
 
   const controls = deriveAssetProtection(
@@ -587,7 +584,8 @@ const readAssetProtection = async (
       techniques: new Map(techniques.map((technique) => [technique.id, technique])),
       edges,
       protectedFamilies,
-      platformControls,
+      definitionControls,
+      votableIds: new Set(votableIds),
       postures,
       capabilities,
       rows: hereRows.flatMap((row) => (
@@ -727,8 +725,8 @@ export const controlValidationService = defineService(
     const tenantId = requireTenantId(eventOrigin);
     // One transaction, or a reader between two scopes sees a run half recorded.
     return atomic(async ({ repo, deps }) => {
-      const platformControls = await repo.findControlsByPlatformType();
-      const reachableIds = new Set(platformControls.map((pair) => pair.capabilityId));
+      const definitionControls = await repo.findDefinitionControls();
+      const reachableIds = new Set(await repo.findVotableControlIds());
       const coverage = await repo.findCreditedEdges([...reachableIds]);
       const edges = resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides);
       const credited = countCredited(edges);
@@ -764,7 +762,7 @@ export const controlValidationService = defineService(
       for (const { estate, scopeKeys } of scopesByEstate) {
         const unrecorded = scopeKeys.filter((scopeKey) => !lastByScope.has(scopeKey));
         if (unrecorded.length > 0) {
-          const replay = await replayProvenPosture({ repo, policy, platformControls, edges, credited, reachableIds, signal }, estate, now);
+          const replay = await replayProvenPosture({ repo, policy, definitionControls, edges, credited, reachableIds, signal }, estate, now);
           replayedDays += replay.days;
           for (const scopeKey of unrecorded) {
             rows.push(...replay.lines.map((line) => toRow(scopeKey, line.counts, line.changedAt, true)));
@@ -776,7 +774,7 @@ export const controlValidationService = defineService(
           {
             rows: await readEvidence(repo, estate, { measuredSince: freshSince(policy, now) }),
             edges,
-            platformControls,
+            definitionControls,
             techniqueExternalIds: new Map(),
           },
           { policy, now },
@@ -810,18 +808,15 @@ export const controlValidationService = defineService(
     const tenantId = requireTenantId(eventOrigin);
     // Counted before the transaction, which only diffs and writes: the reads walk every fresh result
     // of the estate, and resolving a posture reads in parallel, which one connection cannot.
-    const [settings, platformControls] = await Promise.all([
+    const [settings, votableIds] = await Promise.all([
       deps.crqIndicatorSettings.getCrqIndicatorSettings(),
-      repo.findControlsByPlatformType(),
+      repo.findVotableControlIds(),
     ]);
     const policy: MeasuredValidityPolicy = { measuredValidityDays: settings.measuredValidityDays };
-    const coverage = await repo.findCreditedEdges([...new Set(platformControls.map((pair) => pair.capabilityId))]);
+    const coverage = await repo.findCreditedEdges(votableIds);
     const edges = resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides);
     const readers = await findEngineReaders(repo, edges);
-    const narrowing: FleetNarrowing = {
-      securityPlatformTypes: [...new Set(platformControls.map((pair) => pair.platformTypeKey))],
-      measuredSince: freshSince(policy, now),
-    };
+    const narrowing: ValidationEvidenceNarrowing = { measuredSince: freshSince(policy, now) };
 
     const wantedByScope = new Map<string, Array<TechniqueTestResult>>();
     const declarationByScope = new Map<string, ScopeDeclaration>();
@@ -1082,21 +1077,21 @@ export const controlValidationService = defineService(
     const techniqueIds = finding.parentTechniqueId === null
       ? [finding.mitreTechniqueId]
       : [finding.mitreTechniqueId, finding.parentTechniqueId];
-    const [expectations, fleet, coverage, platformControls] = await Promise.all([
+    const [expectations, fleet, coverage, definitionControls] = await Promise.all([
       repo.findTestExpectations(finding),
       repo.findExpectationEstateTallies(estate, finding.mitreTechniqueId),
       repo.findEdgesForTechniques(techniqueIds),
-      repo.findControlsByPlatformType(),
+      repo.findDefinitionControls(),
     ]);
-    const ownPlatformControls = platformControls.filter((pair) => pair.platformTypeKey === finding.securityPlatformType);
-    const capabilities = await repo.findCapabilities(ownPlatformControls.map((pair) => pair.capabilityId));
+    const ownDefinitionControls = definitionControls.filter((pair) => pair.definitionId === finding.definitionId);
+    const capabilities = await repo.findCapabilities(ownDefinitionControls.map((pair) => pair.capabilityId));
     return readExpectationFinding(
       {
         finding,
         expectations,
         fleet,
         edges: resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides),
-        platformControls: ownPlatformControls,
+        definitionControls: ownDefinitionControls,
         capabilities,
       },
       { policy, now },
@@ -1106,7 +1101,7 @@ export const controlValidationService = defineService(
   /**
    * A unique technique finding's expectations across the scope's estate, prevention and detection,
    * each read as `getExpectationFindingReading` reads the estate, and what its missing findings do to
-   * the controls their security platforms implement. None for a technique the catalogue does not know.
+   * the controls their definitions vote for. None for a technique the catalogue does not know.
    */
   getUniqueTechniqueFindingReading: async (
     { repo, deps, eventOrigin },
@@ -1125,16 +1120,16 @@ export const controlValidationService = defineService(
     const techniqueIds = technique.parentTechniqueId === null
       ? [technique.mitreTechniqueId]
       : [technique.mitreTechniqueId, technique.parentTechniqueId];
-    const [tallies, missingAssets, platforms, coverage, platformControls] = await Promise.all([
+    const [tallies, missingAssets, platforms, coverage, definitionControls] = await Promise.all([
       repo.findExpectationEstateTallies(estate, technique.mitreTechniqueId),
       repo.countAssetsMissingExpectations(estate, technique.mitreTechniqueId),
       repo.findMissingExpectationPlatforms(estate, { ...technique, expectationType: params.expectationType, since }),
       repo.findEdgesForTechniques(techniqueIds),
-      repo.findControlsByPlatformType(),
+      repo.findDefinitionControls(),
     ]);
-    const missingPlatformTypes = new Set(platforms.map((platform) => platform.securityPlatformType));
-    const ownPlatformControls = platformControls.filter((pair) => missingPlatformTypes.has(pair.platformTypeKey));
-    const capabilities = await repo.findCapabilities([...new Set(ownPlatformControls.map((pair) => pair.capabilityId))]);
+    const missingDefinitionIds = new Set(platforms.map((platform) => platform.definitionId));
+    const ownDefinitionControls = definitionControls.filter((pair) => missingDefinitionIds.has(pair.definitionId));
+    const capabilities = await repo.findCapabilities([...new Set(ownDefinitionControls.map((pair) => pair.capabilityId))]);
     return readUniqueTechniqueFinding({
       technique,
       expectationType: params.expectationType,
@@ -1142,7 +1137,7 @@ export const controlValidationService = defineService(
       missingAssets,
       platforms,
       edges: resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides),
-      platformControls: ownPlatformControls,
+      definitionControls: ownDefinitionControls,
       capabilities,
     });
   },

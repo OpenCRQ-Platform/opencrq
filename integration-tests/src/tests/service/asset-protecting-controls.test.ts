@@ -293,6 +293,18 @@ describe('Asset protecting controls', () => {
       expect(t1110?.fleet).toMatchObject({ prevention: { held: 1, total: 2 }, assetCount: 1 });
     });
 
+    it('should count the fleet of a technique tested under far more pairs than a bigint holds bits', async () => {
+      const other = await createAsset('Customer portal');
+      await insertMeasuredResult('dismissed', { technique: 'T1110' });
+      await insertMeasuredResult('applicable', { technique: 'T1110', supportingAssetId: other });
+      for (let family = 0; family < 70; family++) {
+        await insertMeasuredResult('applicable', { technique: 'T1110', supportingAssetId: other, securityPlatformType: `FAMILY-${family}`, scenarioId: `scenario-${family}` });
+      }
+
+      const t1110 = (await control('IDP'))?.standsOn.find((entry) => entry.externalId === 'T1110');
+      expect(t1110?.fleet).toMatchObject({ prevention: { held: 1, total: 2 }, assetCount: 2 });
+    });
+
     it('should drop a result older than the validity window from the fleet', async () => {
       await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
       const other = await createAsset('Customer portal');

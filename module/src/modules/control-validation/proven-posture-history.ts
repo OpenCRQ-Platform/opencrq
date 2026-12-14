@@ -87,24 +87,49 @@ export interface TimelineVerdict {
   recordedAt: Date,
 }
 
-/** `verdicts` holds the test verdicts only, in the order they were delivered. */
-export interface EvidenceTimelineRow extends Omit<ValidationEvidenceRow, 'runVerdict' | 'runAt'> {
-  verdicts: ReadonlyArray<TimelineVerdict>,
+/** A change of a finding's state: whether it still stands in its scenario from `at` on. */
+export interface TimelineStanding {
+  at: Date,
+  standing: boolean,
 }
 
+/** An observation reporting a result: when it was last seen, and when it closed, none while it is open. */
+export interface TimelineObservation {
+  seenAt: Date,
+  closedAt: Date | null,
+}
+
+/** `verdicts` holds the test verdicts only, in the order they were delivered, and `standing` the changes of state in theirs. */
+export interface EvidenceTimelineRow extends Omit<ValidationEvidenceRow, 'runVerdict' | 'runAt'> {
+  verdicts: ReadonlyArray<TimelineVerdict>,
+  standing: ReadonlyArray<TimelineStanding>,
+  observations: ReadonlyArray<TimelineObservation>,
+}
+
+/** A finding no change of state has spoken for yet is applicable. */
+const standsAt = (changes: ReadonlyArray<TimelineStanding>, at: Date): boolean =>
+  changes.findLast((change) => change.at.getTime() <= at.getTime())?.standing ?? true;
+
+/** As the live read's standing vote: an observation open at `at`, seen since `since` when there is a window. */
+const observedOpenAt = (observations: ReadonlyArray<TimelineObservation>, at: Date, since: Date | undefined): boolean =>
+  observations.some(({ seenAt, closedAt }) => (closedAt === null || closedAt.getTime() > at.getTime())
+    && (since === undefined || Math.min(seenAt.getTime(), at.getTime()) >= since.getTime()));
+
 /**
- * The evidence the live read would have returned at `at`, as far as the stored rows can tell.
+ * The evidence the live read would have returned at `at`, as far as the stored rows can tell: the
+ * results still standing then, with an observation open then and seen since `since`.
  *
- * Only today's `evaluated_at` is stored, and replays move it forward without writing history. A
- * later value is therefore read as `at` itself: the scenario kept being replayed, and falling back
- * on the verdict's date would expire cells that were re-proven all along.
+ * Only today's `evaluated_at` and `last_seen_at` are stored, and replays move them forward without
+ * writing history. A later value is therefore read as `at` itself: the scenario kept being replayed,
+ * and falling back on the verdict's date would expire cells that were re-proven all along.
  */
 export const evidenceAsOf = (
   timeline: ReadonlyArray<EvidenceTimelineRow>,
   at: Date,
-): Array<ValidationEvidenceRow> => timeline.flatMap(({ verdicts, ...row }): Array<ValidationEvidenceRow> => {
+  since?: Date,
+): Array<ValidationEvidenceRow> => timeline.flatMap(({ verdicts, standing, observations, ...row }): Array<ValidationEvidenceRow> => {
   const verdict = verdicts.findLast((candidate) => candidate.recordedAt.getTime() <= at.getTime());
-  if (verdict === undefined) {
+  if (verdict === undefined || !standsAt(standing, at) || !observedOpenAt(observations, at, since)) {
     return [];
   }
   return [{

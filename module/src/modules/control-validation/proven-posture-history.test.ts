@@ -54,7 +54,10 @@ const control = (capabilityId: string, cells: Array<ValidationCell>): ControlVal
   cells,
 });
 
+const EDR_DEFINITION = 'definition-edr';
+
 const timelineRow = (overrides: Partial<EvidenceTimelineRow> = {}): EvidenceTimelineRow => ({
+  definitionId: EDR_DEFINITION,
   supportingAssetId: 'asset-1',
   mitreTechniqueId: T1078,
   parentTechniqueId: null,
@@ -65,6 +68,8 @@ const timelineRow = (overrides: Partial<EvidenceTimelineRow> = {}): EvidenceTime
   evaluatedAt: daysAgo(10),
   onHost: true,
   verdicts: [{ id: 'history-1', state: 'dismissed', observedAt: daysAgo(10), recordedAt: daysAgo(10) }],
+  standing: [],
+  observations: [{ seenAt: daysAgo(10), closedAt: null }],
   ...overrides,
 });
 
@@ -126,7 +131,7 @@ describe('countProvenPosture', () => {
       ...others.flatMap((techniqueId, index) => hostResults(techniqueId, null, 0, index < 10 ? 2 : 1)),
     ];
     const derived = deriveControlValidation(
-      { rows: evidenceAsOf(timeline, NOW), edges, platformControls: [{ platformTypeKey: 'EDR', capabilityId: CAP_EDR }], techniqueExternalIds: new Map() },
+      { rows: evidenceAsOf(timeline, NOW), edges, definitionControls: [{ definitionId: EDR_DEFINITION, capabilityId: CAP_EDR }], techniqueExternalIds: new Map() },
       { policy: { measuredValidityDays: null }, now: NOW },
     );
 
@@ -226,13 +231,51 @@ describe('evidenceAsOf', () => {
     expect(evidenceAsOf([row], daysAgo(5))[0]?.evaluatedAt).toEqual(daysAgo(5));
   });
 
+  it('drops a result from the day its finding stopped standing, and takes it back when it stands again', () => {
+    const row = timelineRow({
+      standing: [
+        { at: daysAgo(10), standing: true },
+        { at: daysAgo(6), standing: false },
+        { at: daysAgo(2), standing: true },
+      ],
+    });
+
+    expect(evidenceAsOf([row], daysAgo(7))).toHaveLength(1);
+    expect(evidenceAsOf([row], daysAgo(6))).toEqual([]);
+    expect(evidenceAsOf([row], daysAgo(3))).toEqual([]);
+    expect(evidenceAsOf([row], daysAgo(1))).toHaveLength(1);
+  });
+
+  it('drops a result from the day its last observation closed, and one with no observation at all', () => {
+    const row = timelineRow({ observations: [{ seenAt: daysAgo(8), closedAt: daysAgo(4) }] });
+
+    expect(evidenceAsOf([row], daysAgo(5))).toHaveLength(1);
+    expect(evidenceAsOf([row], daysAgo(4))).toEqual([]);
+    expect(evidenceAsOf([timelineRow({ observations: [] })], daysAgo(5))).toEqual([]);
+  });
+
+  it('keeps a result while one of its observations is still open', () => {
+    const row = timelineRow({ observations: [{ seenAt: daysAgo(8), closedAt: daysAgo(4) }, { seenAt: daysAgo(9), closedAt: null }] });
+
+    expect(evidenceAsOf([row], daysAgo(1))).toHaveLength(1);
+  });
+
+  it('drops a result whose observations were all last seen before the window, reading a later sighting as the day itself', () => {
+    const old = timelineRow({ observations: [{ seenAt: daysAgo(10), closedAt: null }] });
+    const seenSince = timelineRow({ observations: [{ seenAt: daysAgo(1), closedAt: null }] });
+
+    expect(evidenceAsOf([old], daysAgo(1), daysAgo(9))).toEqual([]);
+    expect(evidenceAsOf([old], daysAgo(1), daysAgo(10))).toHaveLength(1);
+    expect(evidenceAsOf([seenSince], daysAgo(5), daysAgo(5))).toHaveLength(1);
+  });
+
   it('lets a result unreplayed for longer than the validity window expire', () => {
     const row = timelineRow({ evaluatedAt: daysAgo(60), verdicts: [{ id: 'history-1', state: 'dismissed', observedAt: daysAgo(60), recordedAt: daysAgo(60) }] });
     const derive = (at: Date) => deriveControlValidation(
       {
         rows: evidenceAsOf([row], at),
         edges: [edge(CAP_EDR, T1078)],
-        platformControls: [{ platformTypeKey: 'EDR', capabilityId: CAP_EDR }],
+        definitionControls: [{ definitionId: EDR_DEFINITION, capabilityId: CAP_EDR }],
         techniqueExternalIds: new Map(),
       },
       { policy: { measuredValidityDays: 30 }, now: at },

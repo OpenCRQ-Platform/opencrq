@@ -347,7 +347,7 @@ describe('Finding Score Service', () => {
         [detectionId, true, 'dismissed'],
         [preventionId, true, 'applicable'],
       ]);
-      expect(page.items.map((finding) => finding.sourceCount)).toEqual([0, 0, 0, 1]);
+      expect(page.items.map((finding) => finding.sourceCount)).toEqual([0, 0, 1, 1]);
     });
 
     it('should narrow on the state, the technique and its expectation, and the search', async () => {

@@ -1,6 +1,8 @@
 import type { EventOrigin } from '@app/module';
 import {
   assetEvidence,
+  assetEvidenceHistory,
+  assetEvidenceSources,
   controlCapabilityEdges,
   controlCapabilityTechniqueOverrides,
   controlProvenPostureHistory,
@@ -66,7 +68,7 @@ describe('Proven posture history', () => {
     supportingAssetId: string,
     verdicts: Array<{ state: 'applicable' | 'dismissed', at: Date }>,
     options: { scenarioId?: string, evaluatedAt?: Date } = {},
-  ): Promise<void> => {
+  ): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values([{
       id,
@@ -83,6 +85,7 @@ describe('Proven posture history', () => {
     for (const verdict of verdicts) {
       await insertSyncedVerdict(id, verdict.state, verdict.at);
     }
+    return id;
   };
 
   const reachableCapabilityIds = async (): Promise<Set<string>> => new Set((await db
@@ -272,6 +275,34 @@ describe('Proven posture history', () => {
       { tested: 1, tests: 1, heldTests: 1, changedAt: NOW, replayed: false },
     ]);
     expect(outcome.replayedDays).toBe(30);
+  });
+
+  it('replays a finding’s vote only up to the day a person set it aside', async () => {
+    const assetId = await createAsset('Workstation');
+    const evidenceId = await insertResult(assetId, [{ state: 'dismissed', at: daysAgo(30) }]);
+    await db.insert(assetEvidenceHistory).values([{
+      id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, state: 'dismissed', stateChangedAt: daysAgo(10), origin: 'user', reason: 'Accepted',
+    }]);
+
+    await record();
+
+    expect((await edrPreventionLines()).map(({ tested, tests, changedAt, replayed }) => ({ tested, tests, changedAt, replayed }))).toEqual([
+      { tested: 1, tests: 1, changedAt: midnightOf(daysAgo(29)), replayed: true },
+      { tested: 0, tests: 0, changedAt: midnightOf(daysAgo(9)), replayed: true },
+    ]);
+  });
+
+  it('replays a finding’s vote only up to the day its observation was retired', async () => {
+    const assetId = await createAsset('Workstation');
+    const evidenceId = await insertResult(assetId, [{ state: 'dismissed', at: daysAgo(30) }]);
+    await db.update(assetEvidenceSources).set({ status: 'retired', observedAt: daysAgo(10) }).where(eq(assetEvidenceSources.assetEvidenceId, evidenceId));
+
+    await record();
+
+    expect((await edrPreventionLines()).map(({ tested, tests, changedAt, replayed }) => ({ tested, tests, changedAt, replayed }))).toEqual([
+      { tested: 1, tests: 1, changedAt: midnightOf(daysAgo(29)), replayed: true },
+      { tested: 0, tests: 0, changedAt: midnightOf(daysAgo(9)), replayed: true },
+    ]);
   });
 
   it('never reads nor touches another tenant’s lines', async () => {

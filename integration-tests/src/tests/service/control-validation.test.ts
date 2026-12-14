@@ -2,6 +2,7 @@ import type { EventOrigin, EvidenceLineSortKey } from '@app/module';
 import {
   assetEvidence,
   assetEvidenceHistory,
+  assetEvidenceSources,
   assetEvidenceVerdicts,
   controlTechniqueTestResults,
   controlValidationRepository,
@@ -249,7 +250,7 @@ describe('Control Validation Service', () => {
       expect(await stateOf(edrCapabilityId)).toBe('never_tested');
     });
 
-    it('keeps a person dismissing a finding from validating the control', async () => {
+    it('casts no vote from a finding a person set aside', async () => {
       const assetId = await createAsset('Workstation');
       const evidenceId = await insertMeasuredResult('applicable', { supportingAssetId: assetId });
       await db.insert(assetEvidenceHistory).values([{
@@ -262,7 +263,7 @@ describe('Control Validation Service', () => {
         origin: 'user',
       }]);
 
-      expect(await stateOf(edrCapabilityId)).toBe('contradicted');
+      expect(await stateOf(edrCapabilityId)).toBe('never_tested');
     });
   });
 
@@ -366,8 +367,8 @@ describe('Control Validation Service', () => {
       }
 
       const context = repositoryContextOf(db, adminOrigin);
-      const platformControls = await controlValidationRepository.findControlsByPlatformType(context);
-      const credited = await controlValidationRepository.findCreditedEdges(context, [...new Set(platformControls.map((pair) => pair.capabilityId))]);
+      const definitionControls = await controlValidationRepository.findDefinitionControls(context);
+      const credited = await controlValidationRepository.findCreditedEdges(context, await controlValidationRepository.findVotableControlIds(context));
       const edges = resolveEffectiveEdges(credited.catalogueEdges, credited.overrides);
       const everyResult = await controlValidationRepository.findValidationEvidence(context, OPEN_ESTATE);
       const rawResults = await db
@@ -377,6 +378,7 @@ describe('Control Validation Service', () => {
           parentTechniqueId: mitreTechniques.parentTechniqueId,
           expectationType: assetEvidence.expectationType,
           securityPlatformType: assetEvidence.securityPlatformType,
+          definitionId: assetEvidence.definitionId,
           scenarioId: assetEvidence.sourceScenarioId,
           scenarioName: assetEvidence.sourceScenarioName,
           simulationId: assetEvidence.sourceSimulationId,
@@ -405,7 +407,7 @@ describe('Control Validation Service', () => {
           ...edges.filter((edge) => edge.capabilityId === capabilityId && edge.state !== 'removed').map((edge) => edge.techniqueId),
           ...stored,
         ]);
-        const families = new Set(platformControls.filter((pair) => pair.capabilityId === capabilityId).map((pair) => pair.platformTypeKey));
+        const definitions = new Set(definitionControls.filter((pair) => pair.capabilityId === capabilityId).map((pair) => pair.definitionId));
         const lines = new Map<string, {
           techniqueId: string, function: 'detect' | 'prevent', securityPlatformType: string, scenarioId: string | null,
           latest: { at: Date, simulationId: string | null, scenarioName: string | null } | null,
@@ -418,7 +420,7 @@ describe('Control Validation Service', () => {
             runAt: result.observedAt,
           });
           if (measured === null || measured.measuredAt === null || !isFreshMeasurement(measured, { measuredValidityDays }, now)
-            || result.expectationType === null || result.securityPlatformType === null || !families.has(result.securityPlatformType)) {
+            || result.expectationType === null || result.securityPlatformType === null || !definitions.has(result.definitionId)) {
             continue;
           }
           const fn = EXPECTATION_TYPE_TO_FUNCTION[result.expectationType];
@@ -471,7 +473,7 @@ describe('Control Validation Service', () => {
           {
             rows: everyResult.flatMap((row) => (row.expectationType === null ? [] : [{ ...row, expectationType: row.expectationType }])),
             edges,
-            platformControls,
+            definitionControls,
             techniqueExternalIds: externalIds,
           },
           { policy: { measuredValidityDays }, now },
@@ -757,6 +759,16 @@ describe('Control Validation Service', () => {
         isExposed: false,
         observedAt: new Date(daysAgo(10).getTime() + index * 60_000),
         recordedAt: new Date(daysAgo(10).getTime() + index * 60_000),
+      })));
+      await db.insert(assetEvidenceSources).values(ids.map((id, index) => ({
+        id: uuidv7(),
+        tenantId: adminTenantId,
+        assetEvidenceId: id,
+        source: 'openaev' as const,
+        sourceFindingId: `openaev:${id}`,
+        result: 'pass' as const,
+        isExposed: false,
+        observedAt: new Date(daysAgo(10).getTime() + index * 60_000),
       })));
 
       const lines = await services.withOrigin(adminOrigin).controlValidation.getControlValidationEvidence(edrCapabilityId);
