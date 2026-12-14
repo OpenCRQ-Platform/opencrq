@@ -1090,10 +1090,9 @@ export const controlValidationService = defineService(
     const techniqueIds = finding.parentTechniqueId === null
       ? [finding.mitreTechniqueId]
       : [finding.mitreTechniqueId, finding.parentTechniqueId];
-    const [expectations, fleet, otherAffectedAssetCount, coverage, platformControls] = await Promise.all([
+    const [expectations, fleet, coverage, platformControls] = await Promise.all([
       repo.findTestExpectations(finding),
       repo.findExpectationEstateTallies(estate, finding.mitreTechniqueId),
-      repo.countOtherAssetsMissingExpectation(estate, finding),
       repo.findEdgesForTechniques(techniqueIds),
       repo.findControlsByPlatformType(),
     ]);
@@ -1107,7 +1106,6 @@ export const controlValidationService = defineService(
         edges: resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides),
         platformControls: ownPlatformControls,
         capabilities,
-        otherAffectedAssetCount,
       },
       { policy, now },
     );

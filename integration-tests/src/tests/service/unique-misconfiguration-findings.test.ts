@@ -236,6 +236,17 @@ describe('Misconfigurations as unique findings', () => {
       ]));
       expect(assets.total).toBe(2);
     });
+
+    it.each([null, '', ' ', '\t\n '])('should answer a weakness with no wording (%j) as one with no finding, never as an error', async (detail) => {
+      const unworded = { check: 'openaev-weakness', kind: 'openaev_weakness', detail, mappedToOrganizationId: null } as const;
+      const service = scoped().findingScore;
+
+      expect(await service.getUniqueMisconfigurationFinding(unworded)).toMatchObject({ affectedAssetCount: 0, passedAssetCount: 0 });
+      expect(await service.getUniqueMisconfigurationAssetIds(unworded)).toEqual([]);
+      expect((await service.listUniqueMisconfigurationAssets({ ...unworded, state: null, operatedBy: 'all', page: 1, limit: 50 })).total).toBe(0);
+      expect(await service.getUniqueMisconfigurationMonthlyTests({ ...unworded, timeZone: 'UTC' })).toEqual([]);
+      expect((await service.listUniqueMisconfigurationEvents({ ...unworded, page: 1, limit: 50 })).total).toBe(0);
+    });
   });
 
   describe('the misconfiguration unique finding page', () => {

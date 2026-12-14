@@ -635,13 +635,13 @@ describe('Finding Score Service', () => {
       // A finding no history row records stands in the state it was created in, so it still counts.
       await attachCve(await createAsset('Imported elsewhere', { exposure: 'internet_facing' }), log4shell);
 
-      const breakdown = await breakdownOf(evidenceId);
+      const counts = await services.withOrigin(adminOrigin).findingScore.getOtherAssetsOfFinding({ evidenceId, mappedToOrganizationId: null });
 
       // The asset the finding sits on never counts, and of the six others only the four still
       // carrying the flaw do: a false positive says it was never there, a connector's dismissal
       // says it is no longer seen. Two accepted risks against one false positive, so that counting
       // the wrong kind of dismissal gives another total.
-      expect(breakdown?.otherImpactedAssetCount).toBe(4);
+      expect(counts?.impactedAssetCount).toBe(4);
     });
   });
 });

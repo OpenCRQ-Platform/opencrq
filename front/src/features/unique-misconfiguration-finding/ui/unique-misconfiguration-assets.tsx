@@ -116,7 +116,7 @@ interface UniqueMisconfigurationAssetsProps {
 export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurationAssetsProps> = ({
   check, kind, detail, organizationId, state, operatedBy, protectedBy, onFiltersChange,
 }) => {
-  const flawKind = misconfigurationFlawKind(check);
+  const flawKind = misconfigurationFlawKind(check, kind);
   const protectingControls = protectedBy === undefined ? null : controlFilterIds(protectedBy);
   const protectingLabel = protectingControls?.join(', ') ?? '';
   const trpc = useTRPC();

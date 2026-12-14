@@ -145,17 +145,6 @@ describe('Expectation finding reading', () => {
     expect(reading?.controls).toEqual([]);
   });
 
-  it('should count the other assets still missing the same expectation of the technique', async () => {
-    const finding = await insertResult('applicable');
-    for (const name of ['Payments portal', 'Mobile banking API']) {
-      await insertResult('applicable', { supportingAssetId: await createAsset(name), scenarioId: `scenario-${name}` });
-    }
-    await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal') });
-    await insertResult('applicable', { supportingAssetId: await createAsset('Branch portal'), expectationType: 'detection' });
-
-    expect((await read(finding))?.otherAffectedAssetCount).toBe(2);
-  });
-
   it('should group the results of a test naming no inject by their scenario', async () => {
     const prevention = await insertResult('applicable', { injectId: null });
     const detection = await insertResult('applicable', { injectId: null, expectationType: 'detection' });

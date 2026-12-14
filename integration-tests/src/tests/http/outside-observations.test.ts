@@ -207,4 +207,18 @@ describe('Observations posted by an outside source (HTTP)', () => {
       .from(findingSourceRegistrations).where(eq(findingSourceRegistrations.tenantId, tenantId));
     expect(rows).toEqual([{ source: 'acme', closesItself: true }]);
   });
+
+  it('lists the unique finding of a CVE only an outside source reports under that source, and under its filter', async () => {
+    const { plainToken } = await register('acme');
+    expect((await post(plainToken, { messages: [cve('m-1')] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    const scoped = services.withOrigin(adminOrigin).findingScore;
+    await scoped.recomputeFindingScores();
+    const list = (source: string | null) => scoped.listUniqueFindings({
+      page: 1, limit: 50, source, mappedToOrganizationId: null, search: null, type: null, sortBy: 'score', sortDesc: true,
+    });
+
+    expect((await list(null)).items.map((row) => ({ cveId: row.cveId, sources: row.sources }))).toEqual([{ cveId: CVE_ID, sources: ['acme'] }]);
+    expect((await list('acme')).items.map((row) => row.cveId)).toEqual([CVE_ID]);
+    expect((await list('microsoft_graph')).items).toEqual([]);
+  });
 });
