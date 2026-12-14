@@ -87,7 +87,7 @@ const unappliedColumns = (): Array<ColumnDefWithOptionsHeader<UnappliedRow, unkn
     accessorKey: 'reason',
     header: t`Reason`,
     size: 300,
-    cell: ({ row }): ReactElement => <span className="truncate">{unappliedReason(row.original)}</span>,
+    cell: ({ row }): ReactElement => <CutText value={unappliedReason(row.original)} />,
   },
   {
     id: 'sourceAssetId',
