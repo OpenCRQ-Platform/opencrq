@@ -541,8 +541,6 @@ export const supportingAssetCriticalityLifts = pgTable('supporting_asset_critica
     columns: [table.supportingAssetId, table.tenantId],
     foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
   }).onDelete('cascade'),
-  // The migration writes `ON DELETE SET NULL ("from_asset_id")`, which Drizzle cannot express: a plain
-  // `set null` here would also null `tenant_id`.
   foreignKey({
     name: 'supporting_asset_criticality_lifts_from_fk',
     columns: [table.fromAssetId, table.tenantId],

@@ -128,8 +128,8 @@ describe('service account references', () => {
       await services.withOrigin(other.origin).serviceAccounts.createServiceAccount({ id: otherAccountId, name: 'Other bot' });
     });
 
-    it('should be refused by the database on a nullable actor column', async () => {
-      await expect(db.execute(ACTOR_COLUMNS[2].insert({ ...ids, accountId: otherAccountId })))
+    it.each(ACTOR_COLUMNS)('should be refused by the database on $table.$column', async ({ insert }) => {
+      await expect(db.execute(insert({ ...ids, accountId: otherAccountId })))
         .rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION } });
     });
 
