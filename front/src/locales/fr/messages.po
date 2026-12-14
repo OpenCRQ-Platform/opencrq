@@ -2027,6 +2027,9 @@ msgstr "Une lacune du modèle, pas la vôtre : elle ne dit rien de votre posture
 msgid "A name is required"
 msgstr "Un nom est requis"
 
+msgid "A need left unrated takes the default of the asset's business resources. A default is a starting point: rating the need replaces it."
+msgstr "Un besoin non renseigné prend la valeur par défaut des ressources métier de l'actif. Une valeur par défaut est un point de départ : renseigner le besoin la remplace."
+
 msgid "A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else."
 msgstr "Un nouvel OpenCRQ ne s'ouvre qu'à un seul compte : l'administrateur de la plateforme XTM One, le compte avec lequel XTM One a été installé. C'est ce compte qui ajoute tous les autres."
 
@@ -4950,6 +4953,12 @@ msgstr "Déchiffrées pendant leur sensibilité"
 
 msgid "Deduced from the check's targets and findings"
 msgstr "Déduit des cibles et des findings du contrôle"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgid "Default from {sources}"
+msgstr "Par défaut, d'après {sources}"
 
 msgid "Default language"
 msgstr "Langue par défaut"

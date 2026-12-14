@@ -10,6 +10,7 @@ import {
   primaryAssets,
   SECURITY_NEED_LEVELS,
 } from '@app/module';
+import type { EffectiveSecurityNeed } from '@app/module';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -22,6 +23,12 @@ const sensitivityLifetimeSchema = z.number().int()
   .min(PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS)
   .max(PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS)
   .nullable();
+
+const effectiveNeedSchema = z.object({
+  level: z.enum(SECURITY_NEED_LEVELS),
+  origin: z.enum(['rated', 'defaulted']),
+  categoryCodes: z.array(z.string()),
+}).nullable() satisfies z.ZodType<EffectiveSecurityNeed | null>;
 
 /** Each optional on an update, where an absent field is left as it is and `null` clears it. */
 const NativeFieldsSchema = z.object({
@@ -62,6 +69,12 @@ const PrimaryAssetListRowSchema = createSelectSchema(primaryAssets)
     onboardingTemplate: z.enum(PRIMARY_ASSET_ONBOARDING_TEMPLATES).nullable(),
     owner: z.object({ name: z.string().nullable() }).nullable(),
     businessValueCategories: z.array(z.object({ id: z.string(), code: z.string(), name: z.string() })),
+    effectiveNeeds: z.object({
+      availability: effectiveNeedSchema,
+      integrity: effectiveNeedSchema,
+      confidentiality: effectiveNeedSchema,
+      traceability: effectiveNeedSchema,
+    }),
   });
 
 export const primaryAssetsRouter = (procedure: TenantProcedure) => router({

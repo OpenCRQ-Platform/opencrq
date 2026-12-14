@@ -1,4 +1,4 @@
-import type { SecurityNeedCriterion, SecurityNeedLevel } from '@app/module/client';
+import type { EffectiveSecurityNeeds, SecurityNeedCriterion, SecurityNeedLevel } from '@app/module/client';
 import {
   PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS,
   PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS,
@@ -27,6 +27,31 @@ export const overallSecurityNeed = (needs: Record<SecurityNeedCriterion, Securit
     (highest, criterion) => (securityNeedRank(needs[criterion]) > securityNeedRank(highest) ? needs[criterion] : highest),
     null,
   );
+
+export const effectiveLevels = (needs: EffectiveSecurityNeeds): Record<SecurityNeedCriterion, SecurityNeedLevel | null> => ({
+  availability: needs.availability?.level ?? null,
+  integrity: needs.integrity?.level ?? null,
+  confidentiality: needs.confidentiality?.level ?? null,
+  traceability: needs.traceability?.level ?? null,
+});
+
+export interface OverallEffectiveNeed {
+  level: SecurityNeedLevel,
+  /** No rated criterion reaches the level: only a business resource default gives it. */
+  defaulted: boolean,
+}
+
+export const overallEffectiveNeed = (needs: EffectiveSecurityNeeds): OverallEffectiveNeed | null => {
+  const level = overallSecurityNeed(effectiveLevels(needs));
+  if (level === null) {
+    return null;
+  }
+  const rated = SECURITY_NEED_CRITERIA.some((criterion) => {
+    const need = needs[criterion];
+    return need?.level === level && need.origin === 'rated';
+  });
+  return { level, defaulted: !rated };
+};
 
 /** The largest unit the minutes divide into evenly: only minutes are stored, so 24 hours reopens as 1 day. */
 export const splitDuration = (minutes: number | null): DurationParts => {
@@ -87,8 +112,8 @@ export const isReferenceTaken = (
 
 export type OverallLevelFilter = 'all' | 'not_set' | SecurityNeedLevel;
 
-/** `''` is every business function, compared like the suggestions are: case and accents ignored. */
-export const filterByNativeFields = <T extends Record<SecurityNeedCriterion, SecurityNeedLevel | null> & { businessFunction: string | null }>(
+/** `''` is every business function, compared like the suggestions are: case and accents ignored. The level is the effective one, defaults included. */
+export const filterByNativeFields = <T extends { effectiveNeeds: EffectiveSecurityNeeds, businessFunction: string | null }>(
   rows: ReadonlyArray<T>,
   { businessFunction, level }: { businessFunction: string, level: OverallLevelFilter },
 ): Array<T> => rows.filter((row) => {
@@ -98,6 +123,6 @@ export const filterByNativeFields = <T extends Record<SecurityNeedCriterion, Sec
   if (level === 'all') {
     return true;
   }
-  const overall = overallSecurityNeed(row);
+  const overall = overallSecurityNeed(effectiveLevels(row.effectiveNeeds));
   return level === 'not_set' ? overall === null : overall === level;
 });

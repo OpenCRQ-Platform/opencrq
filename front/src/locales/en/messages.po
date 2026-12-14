@@ -2027,6 +2027,9 @@ msgstr "A modelling gap, not yours: it says nothing about your posture. These at
 msgid "A name is required"
 msgstr "A name is required"
 
+msgid "A need left unrated takes the default of the asset's business resources. A default is a starting point: rating the need replaces it."
+msgstr "A need left unrated takes the default of the asset's business resources. A default is a starting point: rating the need replaces it."
+
 msgid "A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else."
 msgstr "A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else."
 
@@ -4950,6 +4953,12 @@ msgstr "Decrypted while still sensitive"
 
 msgid "Deduced from the check's targets and findings"
 msgstr "Deduced from the check's targets and findings"
+
+msgid "Default"
+msgstr "Default"
+
+msgid "Default from {sources}"
+msgstr "Default from {sources}"
 
 msgid "Default language"
 msgstr "Default language"
