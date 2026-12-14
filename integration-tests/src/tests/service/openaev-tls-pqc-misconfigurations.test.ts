@@ -220,7 +220,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect(await countedOf()).toEqual({ weak_certificate: true });
 
     const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((candidate) => candidate.isDefault && candidate.misconfigurationKind === 'weak_certificate')!;
-    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(rule.id, false);
+    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(rule.ruleGroupId, false);
 
     expect(await countedOf()).toEqual({ weak_certificate: false });
     expect(await misconfiguredAssetCounts()).toEqual([]);

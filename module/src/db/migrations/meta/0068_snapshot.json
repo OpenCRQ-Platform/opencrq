@@ -1,5 +1,5 @@
 {
-  "id": "f295bbb3-02a9-4642-891a-10b8870e97a3",
+  "id": "2f696f7c-b852-4698-aa57-66a076eaed57",
   "prevId": "56fc0d21-a0d4-4b12-b6b4-814461c9ae4c",
   "version": "7",
   "dialect": "postgresql",
@@ -8505,137 +8505,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.finding_source_asset_pairings": {
-      "name": "finding_source_asset_pairings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "registration_id": {
-          "name": "registration_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_asset_id": {
-          "name": "source_asset_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supporting_asset_id": {
-          "name": "supporting_asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "finding_source_asset_pairings_asset_idx": {
-          "name": "finding_source_asset_pairings_asset_idx",
-          "columns": [
-            {
-              "expression": "supporting_asset_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "finding_source_asset_pairings_tenant_id_tenants_id_fk": {
-          "name": "finding_source_asset_pairings_tenant_id_tenants_id_fk",
-          "tableFrom": "finding_source_asset_pairings",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "finding_source_asset_pairings_registration_tenant_fk": {
-          "name": "finding_source_asset_pairings_registration_tenant_fk",
-          "tableFrom": "finding_source_asset_pairings",
-          "tableTo": "finding_source_registrations",
-          "columnsFrom": [
-            "registration_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "finding_source_asset_pairings_asset_tenant_fk": {
-          "name": "finding_source_asset_pairings_asset_tenant_fk",
-          "tableFrom": "finding_source_asset_pairings",
-          "tableTo": "supporting_assets",
-          "columnsFrom": [
-            "supporting_asset_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "finding_source_asset_pairings_source_asset_uq": {
-          "name": "finding_source_asset_pairings_source_asset_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "registration_id",
-            "source_asset_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "finding_source_asset_pairings_source_asset_id_ck": {
-          "name": "finding_source_asset_pairings_source_asset_id_ck",
-          "value": "octet_length(\"finding_source_asset_pairings\".\"source_asset_id\") <= 2048"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.finding_source_registrations": {
       "name": "finding_source_registrations",
       "schema": "",
@@ -9469,84 +9338,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "supporting_asset_machine_properties_tenant_directory_device_idx": {
-          "name": "supporting_asset_machine_properties_tenant_directory_device_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "directory_device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "supporting_asset_machine_properties_tenant_cloud_vm_idx": {
-          "name": "supporting_asset_machine_properties_tenant_cloud_vm_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cloud_vm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "supporting_asset_machine_properties_tenant_cloud_resource_idx": {
-          "name": "supporting_asset_machine_properties_tenant_cloud_resource_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cloud_resource_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "supporting_asset_machine_properties_macs_idx": {
-          "name": "supporting_asset_machine_properties_macs_idx",
-          "columns": [
-            {
-              "expression": "mac_addresses",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },
@@ -10872,7 +10663,7 @@
       "checkConstraints": {
         "finding_source_calls_call_refusal_ck": {
           "name": "finding_source_calls_call_refusal_ck",
-          "value": "\"finding_source_calls\".\"call_refusal\" IN ('rate_limited', 'too_many_at_once', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request')"
+          "value": "\"finding_source_calls\".\"call_refusal\" IN ('rate_limited', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request')"
         }
       },
       "isRLSEnabled": false
@@ -10920,18 +10711,6 @@
         },
         "reason": {
           "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_asset_id": {
-          "name": "source_asset_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hints": {
-          "name": "hints",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -20209,7 +19988,7 @@
         },
         "finding_definition_mapping_changes_cause_ck": {
           "name": "finding_definition_mapping_changes_cause_ck",
-          "value": "\"finding_definition_mapping_changes\".\"cause\" IN ('carried_over', 'definition_filed', 'rule_created', 'rule_edited', 'rule_enabled', 'rule_disabled', 'rule_deleted', 'removed_by_user', 'restored_by_user', 'source_asserted', 'source_closed', 'source_changed')"
+          "value": "\"finding_definition_mapping_changes\".\"cause\" IN ('carried_over', 'definition_filed', 'rule_created', 'rule_edited', 'rule_enabled', 'rule_disabled', 'rule_deleted', 'removed_by_user', 'restored_by_user', 'source_asserted', 'source_closed', 'source_changed', 'rule_replaces_sources')"
         },
         "finding_definition_mapping_changes_origin_ck": {
           "name": "finding_definition_mapping_changes_origin_ck",
@@ -20727,6 +20506,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "rule_group_id": {
+          "name": "rule_group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -20771,14 +20556,44 @@
           "primaryKey": false,
           "notNull": false
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sub_source": {
+          "name": "sub_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "code_pattern": {
-          "name": "code_pattern",
+        "code_match": {
+          "name": "code_match",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_value": {
+          "name": "code_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_match": {
+          "name": "name_match",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_value": {
+          "name": "name_value",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -20794,6 +20609,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'add'"
         },
         "measures": {
           "name": "measures",
@@ -20873,6 +20695,21 @@
           "method": "btree",
           "with": {}
         },
+        "measurement_rules_group_idx": {
+          "name": "measurement_rules_group_idx",
+          "columns": [
+            {
+              "expression": "rule_group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "measurement_rules_definition_idx": {
           "name": "measurement_rules_definition_idx",
           "columns": [
@@ -20938,7 +20775,8 @@
           "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
-            "name"
+            "name",
+            "capability_id"
           ]
         }
       },
@@ -20950,11 +20788,11 @@
         },
         "measurement_rules_misconfiguration_check_ck": {
           "name": "measurement_rules_misconfiguration_check_ck",
-          "value": "\"measurement_rules\".\"misconfiguration_check\" IN ('tls-pqc', 'openaev-weakness', 'xtm-one-weakness', 'outside-weakness')"
+          "value": "\"measurement_rules\".\"misconfiguration_check\" IN ('tls-pqc', 'openaev-weakness', 'xtm-one-weakness')"
         },
         "measurement_rules_misconfiguration_kind_ck": {
           "name": "measurement_rules_misconfiguration_kind_ck",
-          "value": "\"measurement_rules\".\"misconfiguration_kind\" IN ('handshake_failed', 'no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'ca_on_p256', 'key_below_transition_floor', 'weak_certificate', 'not_checked', 'openaev_weakness', 'xtm_one_weakness', 'outside_weakness')"
+          "value": "\"measurement_rules\".\"misconfiguration_kind\" IN ('handshake_failed', 'no_hybrid_key_exchange', 'legacy_protocol', 'no_tls13', 'ca_on_p256', 'key_below_transition_floor', 'weak_certificate', 'not_checked', 'openaev_weakness', 'xtm_one_weakness')"
         },
         "measurement_rules_kind_ck": {
           "name": "measurement_rules_kind_ck",
@@ -20964,9 +20802,25 @@
           "name": "measurement_rules_tests_function_ck",
           "value": "\"measurement_rules\".\"tests_function\" IN ('prevent', 'detect')"
         },
-        "measurement_rules_code_pattern_ck": {
-          "name": "measurement_rules_code_pattern_ck",
-          "value": "char_length(\"measurement_rules\".\"code_pattern\") BETWEEN 1 AND 200"
+        "measurement_rules_source_ck": {
+          "name": "measurement_rules_source_ck",
+          "value": "char_length(\"measurement_rules\".\"source\") BETWEEN 1 AND 200"
+        },
+        "measurement_rules_sub_source_ck": {
+          "name": "measurement_rules_sub_source_ck",
+          "value": "char_length(\"measurement_rules\".\"sub_source\") BETWEEN 1 AND 200"
+        },
+        "measurement_rules_code_ck": {
+          "name": "measurement_rules_code_ck",
+          "value": "(\"measurement_rules\".\"code_match\" IS NULL) = (\"measurement_rules\".\"code_value\" IS NULL)\n    AND \"measurement_rules\".\"code_match\" IN ('exact', 'regex')\n    AND char_length(\"measurement_rules\".\"code_value\") BETWEEN 1 AND 200"
+        },
+        "measurement_rules_name_ck": {
+          "name": "measurement_rules_name_ck",
+          "value": "(\"measurement_rules\".\"name_match\" IS NULL) = (\"measurement_rules\".\"name_value\" IS NULL)\n    AND \"measurement_rules\".\"name_match\" IN ('exact', 'regex')\n    AND char_length(\"measurement_rules\".\"name_value\") BETWEEN 1 AND 200"
+        },
+        "measurement_rules_mode_ck": {
+          "name": "measurement_rules_mode_ck",
+          "value": "\"measurement_rules\".\"mode\" IN ('add', 'replace')"
         },
         "measurement_rules_tests_ck": {
           "name": "measurement_rules_tests_ck",
@@ -20978,7 +20832,7 @@
         },
         "measurement_rules_condition_ck": {
           "name": "measurement_rules_condition_ck",
-          "value": "\"measurement_rules\".\"kind\" IS NOT NULL\n    AND num_nonnulls(\"measurement_rules\".\"misconfiguration_check\", \"measurement_rules\".\"misconfiguration_kind\") = CASE \"measurement_rules\".\"type\" WHEN 'misconfiguration' THEN 2 ELSE 0 END"
+          "value": "num_nonnulls(\"measurement_rules\".\"source\", \"measurement_rules\".\"sub_source\", \"measurement_rules\".\"kind\", \"measurement_rules\".\"code_value\", \"measurement_rules\".\"name_value\", \"measurement_rules\".\"tests_family\", \"measurement_rules\".\"tests_function\") > 0\n    AND num_nonnulls(\"measurement_rules\".\"misconfiguration_check\", \"measurement_rules\".\"misconfiguration_kind\") = CASE \"measurement_rules\".\"type\" WHEN 'misconfiguration' THEN 2 ELSE 0 END"
         }
       },
       "isRLSEnabled": false

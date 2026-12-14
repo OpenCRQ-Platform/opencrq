@@ -479,8 +479,15 @@
     {
       "idx": 68,
       "version": "7",
-      "when": 1797199520153,
-      "tag": "0068_outside_source_asset_pairings",
+      "when": 1797198567372,
+      "tag": "0068_mapping_rules_on_the_message",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797206995230,
+      "tag": "0069_outside_source_asset_pairings",
       "breakpoints": true
     }
   ],
