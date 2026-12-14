@@ -109,7 +109,7 @@ describe('Expectation finding reading', () => {
     expect(own?.estate).toEqual({ held: 2, total: 3 });
   });
 
-  it('should count a result as held on its verdict, whatever state a person set its finding to', async () => {
+  it('should count a result as held on its verdict, and leave out a finding a person set aside', async () => {
     const finding = await insertResult('applicable');
     const setAside = await insertResult('applicable', { supportingAssetId: await createAsset('Payments portal') });
     await db.insert(assetEvidenceHistory).values([{
@@ -127,7 +127,7 @@ describe('Expectation finding reading', () => {
     await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal') });
 
     const own = (await read(finding))?.expectations.find((expectation) => expectation.current);
-    expect(own?.estate).toEqual({ held: 1, total: 3 });
+    expect(own?.estate).toEqual({ held: 1, total: 2 });
   });
 
   it('should say the result lowers the tested efficacy of the control its family implements, and not of one off the technique', async () => {
