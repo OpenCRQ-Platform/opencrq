@@ -1,5 +1,5 @@
 import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
@@ -10,6 +10,7 @@ import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
 import { findingDefinitionKind } from '../supporting-assets/finding-kind';
+import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT } from './constants';
 import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
@@ -88,6 +89,18 @@ const definitionMatches = (
   AND (${condition.testsFamily}::text IS NULL OR ${definition.testsFamily} = ${condition.testsFamily})
   AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})
   AND ((${condition.source}::text IS NULL AND ${condition.subSource}::text IS NULL) OR ${observedBy})`;
+
+const ruleOperands = (rules: Record<'source' | 'subSource' | 'definitionKind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFamily' | 'testsFunction', SQLWrapper>): ConditionOperands => ({
+  source: rules.source,
+  subSource: rules.subSource,
+  kind: rules.definitionKind,
+  codeMatch: rules.codeMatch,
+  codeValue: rules.codeValue,
+  nameMatch: rules.nameMatch,
+  nameValue: rules.nameValue,
+  testsFamily: rules.testsFamily,
+  testsFunction: rules.testsFunction,
+});
 
 export const controlPointsRepository = defineRepository({
   findCapabilityExternalId: async ({ db, views }, capabilityId: string): Promise<string | null> => {
@@ -216,17 +229,7 @@ export const controlPointsRepository = defineRepository({
     const rules = views.measurementRules;
     const definitions = views.findingDefinitions;
     const evidence = views.assetEvidence;
-    const condition: ConditionOperands = {
-      source: rules.source,
-      subSource: rules.subSource,
-      kind: rules.definitionKind,
-      codeMatch: rules.codeMatch,
-      codeValue: rules.codeValue,
-      nameMatch: rules.nameMatch,
-      nameValue: rules.nameValue,
-      testsFamily: rules.testsFamily,
-      testsFunction: rules.testsFunction,
-    };
+    const condition = ruleOperands(rules);
     const observed = db.select({ id: evidence.id, definitionId: evidence.definitionId }).from(evidence).as('observed_evidence');
     const sources = views.assetEvidenceSources;
     const observedBy = exists(db.select({ one: sql`1` }).from(sources).innerJoin(observed, eq(observed.id, sources.assetEvidenceId)).where(and(
@@ -243,13 +246,13 @@ export const controlPointsRepository = defineRepository({
   },
 
   /**
-   * The applicable findings a condition targets, the first `limit` by asset, how many there are and
-   * under how many definitions.
+   * The unique findings a condition targets among those with an applicable finding, the first `limit`
+   * by assets, how many there are and on how many assets. With `withReplaced`, how many of them carry
+   * values their sources assert on an open observation, which a `replace` rule drops, with one of them.
    */
-  previewMappingRule: async ({ db, views }, condition: MappingRuleCondition, limit: number) => {
+  previewMappingRule: async ({ db, views }, condition: MappingRuleCondition, limit: number, withReplaced: boolean) => {
     const definitions = views.findingDefinitions;
     const evidence = views.assetEvidence;
-    const assets = views.supportingAssets;
     const operands = conditionOperands(condition);
     const observed = db.select({ id: evidence.id, definitionId: evidence.definitionId }).from(evidence).as('observed_evidence');
     const sources = views.assetEvidenceSources;
@@ -263,22 +266,167 @@ export const controlPointsRepository = defineRepository({
       eq(evidence.definitionId, definitions.id),
       eq(evidence.currentState, 'applicable'),
     );
-    const [total] = await db.select({ findings: count(), definitions: countDistinct(definitions.id) }).from(evidence).innerJoin(definitions, matching);
-    const findings = await db
+    const [total] = await db
+      .select({ definitions: countDistinct(definitions.id), assets: countDistinct(evidence.supportingAssetId) })
+      .from(evidence)
+      .innerJoin(definitions, matching);
+    const assetCount = countDistinct(evidence.supportingAssetId);
+    const rows = await db
       .select({
-        id: evidence.id,
-        supportingAssetId: evidence.supportingAssetId,
-        assetName: assets.name,
-        assetDerivedName: assets.derivedName,
-        port: evidence.misconfigurationPort,
-        definitionName: definitions.name,
+        id: definitions.id,
+        kind: definitions.kind,
+        identifier: definitions.identifier,
+        code: definitions.code,
+        name: definitions.name,
+        testsTechniques: definitions.testsTechniques,
+        testsFunction: definitions.testsFunction,
+        check: min(evidence.misconfigurationCheck),
+        misconfigurationKind: min(evidence.misconfigurationKind),
+        detail: min(evidence.misconfigurationDetail),
+        assets: assetCount,
       })
       .from(evidence)
       .innerJoin(definitions, matching)
-      .innerJoin(assets, eq(assets.id, evidence.supportingAssetId))
-      .orderBy(asc(sql`coalesce(${assets.name}, ${assets.derivedName})`), asc(definitions.name), asc(evidence.misconfigurationPort), asc(evidence.id))
+      .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name, definitions.testsTechniques, definitions.testsFunction)
+      .orderBy(desc(assetCount), asc(definitions.name), asc(definitions.id))
       .limit(limit);
-    return { total: total?.findings ?? 0, definitions: total?.definitions ?? 0, findings };
+    const reporters = rows.length === 0
+      ? []
+      : await db
+        .selectDistinct({ definitionId: observed.definitionId, source: sources.source, subSource: sources.subSource })
+        .from(sources)
+        .innerJoin(observed, eq(observed.id, sources.assetEvidenceId))
+        .where(inArray(observed.definitionId, rows.map((row) => row.id)))
+        .orderBy(asc(observed.definitionId), asc(sources.source), asc(sources.subSource));
+    const definitionsFound = total?.definitions ?? 0;
+    const replaced = withReplaced && definitionsFound > 0 ? await (async () => {
+      const effects = views.assetEvidenceSourceEffects;
+      const carried = db
+        .select({ definitionId: evidence.definitionId, source: sources.source, capabilityId: effects.capabilityId })
+        .from(effects)
+        .innerJoin(sources, eq(sources.id, effects.assetEvidenceSourceId))
+        .innerJoin(evidence, eq(evidence.id, sources.assetEvidenceId))
+        .where(eq(sources.status, 'open'))
+        .as('carried_effects');
+      const applicable = db.select({ definitionId: evidence.definitionId }).from(evidence).where(eq(evidence.currentState, 'applicable')).as('applicable_evidence');
+      const targeted = and(
+        definitionMatches(definitions, operands, observedBy),
+        exists(db.select({ one: sql`1` }).from(applicable).where(eq(applicable.definitionId, definitions.id))),
+      );
+      const [counted] = await db.select({ definitions: countDistinct(definitions.id) }).from(definitions)
+        .innerJoin(carried, eq(carried.definitionId, definitions.id)).where(targeted);
+      const [example] = await db
+        .select({ definitionName: definitions.name, source: carried.source, capabilityExternalId: views.controlCapabilities.externalId, capabilityName: views.controlCapabilities.name })
+        .from(definitions)
+        .innerJoin(carried, eq(carried.definitionId, definitions.id))
+        .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, carried.capabilityId))
+        .where(targeted)
+        .orderBy(asc(definitions.name), asc(views.controlCapabilities.externalId), asc(carried.source))
+        .limit(1);
+      const carriedBy = await db.selectDistinct({ source: carried.source }).from(definitions)
+        .innerJoin(carried, eq(carried.definitionId, definitions.id)).where(targeted)
+        .orderBy(asc(carried.source)).limit(MAPPING_RULE_REPLACED_SOURCE_LIMIT);
+      return { definitions: counted?.definitions ?? 0, sources: carriedBy.map((row) => row.source), example: example ?? null };
+    })() : null;
+    const reportersOf = Map.groupBy(reporters, (row) => row.definitionId);
+    return {
+      definitions: definitionsFound,
+      assets: total?.assets ?? 0,
+      uniqueFindings: rows.map((row) => {
+        const reported = reportersOf.get(row.id) ?? [];
+        return {
+          ...row,
+          sources: [...new Set(reported.map((reporter) => reporter.source))],
+          subSources: [...new Set(reported.flatMap((reporter) => (reporter.subSource === null ? [] : [reporter.subSource])))],
+        };
+      }),
+      replaced,
+    };
+  },
+
+  /**
+   * The source types and sub-sources the tenant's observations name, closed or not, and the types of
+   * the outside sources registered, which may not have sent anything yet.
+   */
+  findMappingRuleSources: async ({ db, views }) => {
+    const evidence = views.assetEvidence;
+    const sources = views.assetEvidenceSources;
+    const observed = db.select({ id: evidence.id }).from(evidence).as('observed_evidence');
+    const [reported, registered] = await Promise.all([
+      db.selectDistinct({ source: sources.source, subSource: sources.subSource })
+        .from(sources)
+        .innerJoin(observed, eq(observed.id, sources.assetEvidenceId))
+        .orderBy(asc(sources.source), asc(sources.subSource))
+        .limit(MAPPING_RULE_SOURCE_OPTION_LIMIT),
+      db.selectDistinct({ source: views.findingSourceRegistrations.source })
+        .from(views.findingSourceRegistrations)
+        .orderBy(asc(views.findingSourceRegistrations.source))
+        .limit(MAPPING_RULE_SOURCE_OPTION_LIMIT),
+    ]);
+    return { reported, registered: registered.map((row) => row.source) };
+  },
+
+  /** The enabled `replace` rules whose condition targets one of the definitions, once per rule and definition. */
+  findReplacingRules: async ({ db, views }, definitionIds: ReadonlyArray<string>): Promise<Array<{ definitionId: string, ruleId: string, ruleName: string }>> => {
+    if (definitionIds.length === 0) {
+      return [];
+    }
+    const rules = views.measurementRules;
+    const definitions = views.findingDefinitions;
+    const evidence = views.assetEvidence;
+    const sources = views.assetEvidenceSources;
+    const observed = db.select({ id: evidence.id, definitionId: evidence.definitionId }).from(evidence).as('observed_evidence');
+    const observedBy = exists(db.select({ one: sql`1` }).from(sources).innerJoin(observed, eq(observed.id, sources.assetEvidenceId)).where(and(
+      eq(observed.definitionId, definitions.id),
+      sql`(${rules.source} IS NULL OR ${sources.source} = ${rules.source})`,
+      sql`(${rules.subSource} IS NULL OR ${sources.subSource} = ${rules.subSource})`,
+    )));
+    return db
+      .selectDistinct({ definitionId: definitions.id, ruleId: rules.ruleGroupId, ruleName: rules.name })
+      .from(rules)
+      .innerJoin(definitions, and(eq(definitions.tenantId, rules.tenantId), definitionMatches(definitions, ruleOperands(rules), observedBy)))
+      .where(and(inArray(definitions.id, [...definitionIds]), eq(rules.enabled, true), eq(rules.mode, 'replace')))
+      .orderBy(asc(rules.name), asc(rules.ruleGroupId), asc(definitions.id));
+  },
+
+  /**
+   * What the open observations of the definitions say they touch, once per source and value: the
+   * values a `replace` rule targeting the definition keeps out of its mapping.
+   */
+  findSourceEffectValues: async ({ db, views }, definitionIds: ReadonlyArray<string>) => {
+    if (definitionIds.length === 0) {
+      return [];
+    }
+    const effects = views.assetEvidenceSourceEffects;
+    const sources = views.assetEvidenceSources;
+    const evidence = views.assetEvidence;
+    const capability = views.controlCapabilities;
+    const parent = alias(controlCapabilities, 'parent_capability');
+    return db
+      .select({
+        definitionId: evidence.definitionId,
+        capabilityId: effects.capabilityId,
+        capabilityExternalId: capability.externalId,
+        capabilityName: capability.name,
+        layerOf: parent.externalId,
+        techniqueExternalId: effects.techniqueExternalId,
+        techniqueName: views.mitreTechniques.name,
+        function: effects.function,
+        measures: sql<boolean>`bool_or(${effects.measures})`,
+        reach: min(effects.reach),
+        source: sources.source,
+        lastAssertedAt: max(sources.lastReportedAt),
+      })
+      .from(effects)
+      .innerJoin(sources, eq(sources.id, effects.assetEvidenceSourceId))
+      .innerJoin(evidence, eq(evidence.id, sources.assetEvidenceId))
+      .innerJoin(capability, eq(capability.id, effects.capabilityId))
+      .leftJoin(parent, eq(parent.id, capability.parentId))
+      .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, effects.techniqueExternalId))
+      .where(and(inArray(evidence.definitionId, [...definitionIds]), eq(sources.status, 'open')))
+      .groupBy(evidence.definitionId, effects.capabilityId, capability.externalId, capability.name, capability.position, parent.externalId,
+        effects.techniqueExternalId, views.mitreTechniques.name, effects.function, sources.source)
+      .orderBy(asc(capability.position), asc(capability.externalId), asc(effects.techniqueExternalId), asc(sources.source));
   },
 
   findMisconfigurationDefinitionIds: async (
@@ -347,6 +495,7 @@ export const controlPointsRepository = defineRepository({
         origin: mappings.origin,
         ruleId: mappings.ruleId,
         ruleName: views.measurementRules.name,
+        ruleMode: views.measurementRules.mode,
         source: mappings.source,
         lastAssertedAt: mappings.lastAssertedAt,
       })

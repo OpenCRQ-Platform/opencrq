@@ -394,7 +394,10 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     expect(answers).toEqual([{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: ['T9999'] } }]);
     const mapping = await admin().controlPoints.getFindingMapping({ type: 'misconfiguration', check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF' });
     expect(mapping.controls.map((control) => [control.externalId, control.origins])).toEqual([
-      ['OSH', [{ kind: 'source', ruleId: null, ruleName: null, source: 'acme' }]],
+      ['OSH', [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'acme' }]],
+    ]);
+    expect(mapping.techniques.map((technique) => [technique.throughExternalId, technique.techniqueExternalId, technique.function, technique.origins])).toEqual([
+      ['OSH', 'T1021.002', 'prevent', [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'acme' }]],
     ]);
   });
 

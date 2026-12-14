@@ -1,3 +1,5 @@
+import type { EventOrigin } from '@app/module';
+import { uuidv7 } from 'uuidv7';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { callWithoutInput, proceduresOf } from '../../helpers/router-procedures';
@@ -79,12 +81,31 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
       return res.json.result.data;
     };
 
+    let adminOrigin: EventOrigin;
+
     beforeEach(async () => {
       await truncateAllTables(db);
       const admin = await createTenantWithAdmin(services);
       tenantId = admin.tenantId;
+      adminOrigin = admin.origin;
       adminClient = await loginAs(admin);
       memberClient = await loginAs(await createTenantUser(services, db, admin.origin));
+    });
+
+    it('should offer a member the sources and sub-sources the observations name, and an outside source registered that sent nothing yet', async () => {
+      const supportingAssetId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
+        id: supportingAssetId, name: 'Host', description: null, ownerId: null, exposure: 'internal', categoryId: 'host',
+      });
+      await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
+        { source: 'scanner', externalId: 'push-1', asset: { supportingAssetId }, weakness: 'SMB v1 enabled', status: 'open', observedAt: new Date() },
+      ]);
+      await services.withOrigin(adminOrigin).findingSources.registerOutsideSource({ sourceType: 'acme', closesItself: true });
+
+      const res = await memberClient.query('measurementRules.getMappingRuleSources', undefined, { tenantId });
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toMatchObject({ reported: [{ source: 'xtm_one', subSource: 'scanner' }], registered: expect.arrayContaining(['acme']) });
     });
 
     it('should let a member without the capability read the rules and leave them as they are when he disables one', async () => {

@@ -289,7 +289,7 @@ describe('Definition mapping', () => {
       expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:', 'openaev:OSH:T1021.002']);
       const mapping = await scoped().getFindingMapping(smbAddress);
       expect(mapping.controls.map((control) => [control.externalId, control.origins])).toEqual([
-        ['OSH', [{ kind: 'source', ruleId: null, ruleName: null, source: 'openaev' }]],
+        ['OSH', [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'openaev' }]],
       ]);
       expect(mapping.changes.map((change) => [change.change, change.cause, change.origin, change.source])).toEqual([
         ['added', 'source_asserted', 'source', 'openaev'],
