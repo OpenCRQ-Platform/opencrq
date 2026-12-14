@@ -336,6 +336,7 @@ const DraggableTableHeader = <TData extends RowData, TValue>({
       style={thStyles}>
       {!header.column.getIsPinned() && (
         <button
+          type="button"
           className={cn(
             'cursor-grab opacity-0 focus:opacity-100 group-hover:opacity-100 absolute left-0 top-0 bottom-0 w-4 text-default-secondary',
             isDragging && 'cursor-grabbing',
