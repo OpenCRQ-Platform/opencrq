@@ -1217,13 +1217,15 @@ export const findingScoreRepository = defineRepository({
    * through every declaration standing on the technique, including those it never exercised.
    */
   findLetThroughPlatformsByTechnique: async (
-    { db, views },
+    findings,
     techniqueIds: Array<string>,
     supportingAssetId: string,
   ) => {
     if (techniqueIds.length === 0) {
       return [];
     }
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestVerdict = storedFindingVerdict({ views });
 
     return db
@@ -3143,7 +3145,10 @@ export const findingScoreRepository = defineRepository({
     };
   },
 
-  /** Counted as `findTechniqueTestRecords` counts them: a dismissed verdict is the expectation holding. */
+  /**
+   * Counted as `findTechniqueTestRecords` counts them, one per test: a dismissed verdict is the
+   * expectation holding. A finding whose verdicts no observation reports counts once.
+   */
   findTechniqueTestTallies: async (
     { db, views },
     params: { mappedToOrganizationId: string | null, upTo?: Date },
@@ -3153,16 +3158,36 @@ export const findingScoreRepository = defineRepository({
       findingsOnEstate({ db, views }, params.mappedToOrganizationId),
     );
     if (params.upTo === undefined) {
-      const stored = storedFindingVerdict({ views });
-      return db
-        .select({
-          expectationType: views.assetEvidence.expectationType,
-          held: count(sql`case when ${stored.state} = 'dismissed' then 1 end`),
-          total: count(),
-        })
-        .from(views.assetEvidence)
-        .where(and(stored.spoken, onEstate))
-        .groupBy(views.assetEvidence.expectationType);
+      const tally = (read: typeof views, unreported?: SQL) => {
+        const stored = storedFindingVerdict({ views: read });
+        return db
+          .select({
+            expectationType: read.assetEvidence.expectationType,
+            held: count(sql`case when ${stored.state} = 'dismissed' then 1 end`),
+            total: count(),
+          })
+          .from(read.assetEvidence)
+          .where(and(
+            stored.spoken,
+            isNotNull(read.assetEvidence.mitreTechniqueId),
+            findingsOnEstate({ db, views: read }, params.mappedToOrganizationId),
+            unreported,
+          ))
+          .groupBy(read.assetEvidence.expectationType);
+      };
+      const [byTest, unreported] = await Promise.all([
+        tally(viewsByTestRun({ db, views })),
+        tally(views, notExists(db.select({ one: sql`1` }).from(views.assetEvidenceSources).where(and(
+          eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id),
+          isNotNull(views.assetEvidenceSources.result),
+        )))),
+      ]);
+      return Object.values(Object.groupBy([...byTest, ...unreported], (row) => String(row.expectationType)))
+        .flatMap((rows) => (rows === undefined ? [] : [{
+          expectationType: rows[0].expectationType,
+          held: rows.reduce((sum, row) => sum + Number(row.held), 0),
+          total: rows.reduce((sum, row) => sum + Number(row.total), 0),
+        }]));
     }
     const latestVerdict = estateRunVerdictsUpTo({ db, views }, params.mappedToOrganizationId, params.upTo);
     return db
