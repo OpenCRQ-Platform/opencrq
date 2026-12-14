@@ -1,20 +1,44 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markRowsPageChange } from './rows-page-change';
 import { ScrollAwayHeaderLayout } from './scroll-away-header-layout';
 
 let now = 0;
+let resized: Array<{ target: Element, notify: () => void }> = [];
 
 beforeEach(() => {
   now = 10_000;
+  resized = [];
   vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.stubGlobal('ResizeObserver', class {
+    private readonly notify: () => void;
+
+    constructor(callback: () => void) {
+      this.notify = callback;
+    }
+
+    observe(target: Element): void {
+      resized.push({ target, notify: this.notify });
+    }
+
+    unobserve(): void {}
+
+    disconnect(): void {}
+  });
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
+
+/** A child added to the rows, as a table does when its rows are replaced. */
+const replaceRows = (rows: HTMLElement): void => {
+  rows.append(document.createElement('span'));
+};
 
 const wait = (ms: number): void => {
   now += ms;
@@ -218,6 +242,56 @@ describe('ScrollAwayHeaderLayout', () => {
     fireEvent.wheel(rows, { deltaY: 100 });
 
     expect(rows.scrollTop).toBe(0);
+  });
+
+  it('should bring the header back when the rows are narrowed until they fit', async () => {
+    const rows = renderLayout();
+    scrollTo(rows, 300);
+
+    shape(rows, { scrollHeight: 120, clientHeight: 400 });
+    replaceRows(rows);
+
+    await waitFor(() => expect(isAway()).toBe(false));
+  });
+
+  it('should keep the header folded on another page of the rows too short to scroll', async () => {
+    const rows = renderLayout();
+    scrollTo(rows, 300);
+
+    markRowsPageChange(rows);
+    shape(rows, { scrollHeight: 40, clientHeight: 400 });
+    replaceRows(rows);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(isAway()).toBe(true);
+  });
+
+  it('should bring the header back once the reader, past a page change, narrows the rows', async () => {
+    const rows = renderLayout();
+    scrollTo(rows, 300);
+    markRowsPageChange(rows);
+    shape(rows, { scrollHeight: 2000, clientHeight: 400 });
+
+    fireEvent.pointerDown(screen.getByTestId('rows'));
+    shape(rows, { scrollHeight: 40, clientHeight: 400 });
+    replaceRows(rows);
+
+    await waitFor(() => expect(isAway()).toBe(false));
+  });
+
+  it('should bring the header back when a taller viewport leaves the rows nothing to scroll', () => {
+    const rows = renderLayout();
+    scrollTo(rows, 300);
+    expect(isAway()).toBe(true);
+
+    shape(rows, { scrollHeight: 400, clientHeight: 900 });
+    act(() => {
+      resized.filter(({ target }) => target.contains(rows)).forEach(({ notify }) => notify());
+    });
+
+    expect(isAway()).toBe(false);
   });
 
   it('should render the list alone when there is no header', () => {

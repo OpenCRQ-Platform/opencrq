@@ -23,6 +23,7 @@ import { DataPageToolbar } from './data-page-toolbar';
 import { useDataPageFilters } from './data-page-filters';
 import { HighlightFilterToggle } from './highlight-filter-toggle';
 import { ListNoResults } from './list-no-results';
+import { markRowsPageChange } from './rows-page-change';
 import { SegmentedCounts } from './segmented-counts';
 import { IconButtonGroup } from './icon-button-group';
 import { getDataTableI18nKey } from './data-table-i18n';
@@ -475,6 +476,7 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
     const rows = fillHeight === true ? pendingHostRef.current?.querySelector('table')?.parentElement : null;
     if (rows && (next.pageIndex !== pagination.pageIndex || next.pageSize !== pagination.pageSize)) {
       rows.scrollTop = 0;
+      markRowsPageChange(rows);
     }
   };
 

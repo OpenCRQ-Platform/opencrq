@@ -1,6 +1,7 @@
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../utils/cn';
+import { endRowsPageChange, isRowsPageChange } from './rows-page-change';
 
 /**
  * Scroll range the rows must keep once the header is gone. The height the header frees goes to the
@@ -192,27 +193,50 @@ export const ScrollAwayHeaderLayout: FunctionComponent<ScrollAwayHeaderLayoutPro
       }
     };
 
-    // Rows remounted, or narrowed until they fit, fire no scroll event to say they are at their top.
-    const observer = new MutationObserver(() => {
-      if (isAway && (scroller === null || !scroller.isConnected || scroller.scrollHeight <= scroller.clientHeight)) {
+    // Rows remounted, narrowed until they fit, or given a taller viewport fire no scroll event to
+    // say there is nothing left to scroll. Another page of the same list is the exception: the
+    // header returning over a short last page would move the pager from under the pointer.
+    const returnIfRowsFit = (): void => {
+      if (!isAway) {
+        return;
+      }
+      if (scroller === null || !scroller.isConnected) {
         scroller = null;
         set(false);
+      } else if (scroller.scrollHeight <= scroller.clientHeight && !isRowsPageChange(scroller)) {
+        set(false);
       }
-    });
+    };
+    const mutations = new MutationObserver(returnIfRowsFit);
+    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(returnIfRowsFit);
+
+    // The pager's own press comes before its page change, so any press seen here is the reader
+    // moving on to something else.
+    const onPress = (): void => {
+      if (scroller !== null) {
+        endRowsPageChange(scroller);
+      }
+    };
 
     list.addEventListener('scroll', onScroll, { capture: true, passive: true });
     root.addEventListener('wheel', onWheel, { passive: true });
     root.addEventListener('touchstart', onTouchStart, { passive: true });
     root.addEventListener('touchmove', onTouchMove, { passive: true });
+    root.addEventListener('pointerdown', onPress, { capture: true, passive: true });
+    root.addEventListener('keydown', onPress, { capture: true });
     document.addEventListener('keydown', onKeyDown);
-    observer.observe(list, { childList: true, subtree: true });
+    mutations.observe(list, { childList: true, subtree: true });
+    resizes?.observe(list);
     return () => {
       list.removeEventListener('scroll', onScroll, { capture: true });
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('touchstart', onTouchStart);
       root.removeEventListener('touchmove', onTouchMove);
+      root.removeEventListener('pointerdown', onPress, { capture: true });
+      root.removeEventListener('keydown', onPress, { capture: true });
       document.removeEventListener('keydown', onKeyDown);
-      observer.disconnect();
+      mutations.disconnect();
+      resizes?.disconnect();
     };
   }, []);
 
