@@ -738,7 +738,7 @@ describe('Supporting Assets Service', () => {
           mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'SIEM',
         });
         if (priorState !== null) {
-          await insertSyncedVerdict(evidenceId, priorState, new Date('2026-01-01T00:00:00Z'), { connectorId });
+          await insertSyncedVerdict(evidenceId, priorState, new Date('2026-01-01T00:00:00Z'), { connectorId, observed: false });
         }
         const smallerId = uuidv7();
         const largerId = uuidv7();
