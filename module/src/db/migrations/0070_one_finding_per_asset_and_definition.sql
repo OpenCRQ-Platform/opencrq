@@ -2,9 +2,6 @@ ALTER TABLE "asset_evidence" DROP CONSTRAINT "asset_evidence_uq";--> statement-b
 ALTER TABLE "asset_evidence_history" ADD COLUMN "asset_evidence_source_id" uuid;--> statement-breakpoint
 ALTER TABLE "asset_evidence_history" ADD CONSTRAINT "asset_evidence_history_source_tenant_fk" FOREIGN KEY ("asset_evidence_source_id","tenant_id") REFERENCES "public"."asset_evidence_sources"("id","tenant_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "asset_evidence_history_tenant_source_idx" ON "asset_evidence_history" USING btree ("tenant_id","asset_evidence_source_id") WHERE "asset_evidence_history"."asset_evidence_source_id" IS NOT NULL;--> statement-breakpoint
--- A row a merge marked with its observation counts a reappearance against that observation's previous
--- row: the merged findings' histories interleave, and one finding closing between another's two
--- exposures is no reappearance of either.
 CREATE OR REPLACE FUNCTION public.asset_evidence_derived_state(history public.asset_evidence_history[])
  RETURNS TABLE(state text, state_changed_at timestamp with time zone, entered_at timestamp with time zone, origin text, reappearances integer)
  LANGUAGE plpgsql
@@ -49,6 +46,7 @@ DECLARE
   handed_back uuid[];
   folded_ids uuid[];
   keeper_ids uuid[];
+  differing integer := 0;
 BEGIN
   SELECT coalesce(array_agg(g.id), '{}'), coalesce(array_agg(g.survivor_id), '{}') INTO merged, survivor_of
   FROM (
@@ -58,6 +56,7 @@ BEGIN
   ) g
   WHERE g.rank > 1;
   IF cardinality(merged) = 0 THEN
+    RAISE NOTICE 'one finding per asset and definition: 0 observations folded, 0 of them differing from the one kept';
     RETURN;
   END IF;
   survivors := ARRAY(SELECT DISTINCT s FROM unnest(survivor_of) s);
@@ -112,6 +111,26 @@ BEGIN
   ) r
   WHERE r.rank > 1;
   IF cardinality(folded_ids) > 0 THEN
+    SELECT count(*) INTO differing
+    FROM unnest(folded_ids, keeper_ids) f(folded_id, keeper_id)
+    JOIN asset_evidence_sources fo ON fo.id = f.folded_id
+    JOIN asset_evidence ff ON ff.id = fo.asset_evidence_id
+    JOIN asset_evidence_sources k ON k.id = f.keeper_id
+    JOIN asset_evidence kf ON kf.id = k.asset_evidence_id
+    WHERE (coalesce(fo.location_port, ff.misconfiguration_port), fo.location_protocol, fo.location_path, fo.location_url, fo.scope,
+        fo.result, fo.status, fo.is_exposed, fo.installed_version, fo.fixed_version)
+      IS DISTINCT FROM (coalesce(k.location_port, kf.misconfiguration_port), k.location_protocol, k.location_path, k.location_url, k.scope,
+        k.result, k.status, k.is_exposed, k.installed_version, k.fixed_version)
+      OR EXISTS (
+        SELECT e.capability_id, e.technique_external_id, e.function FROM asset_evidence_source_effects e WHERE e.asset_evidence_source_id = fo.id
+        EXCEPT
+        SELECT e.capability_id, e.technique_external_id, e.function FROM asset_evidence_source_effects e WHERE e.asset_evidence_source_id = k.id
+      )
+      OR EXISTS (
+        SELECT w.vendor, w.name, w.version FROM asset_evidence_source_software w WHERE w.asset_evidence_source_id = fo.id
+        EXCEPT
+        SELECT w.vendor, w.name, w.version FROM asset_evidence_source_software w WHERE w.asset_evidence_source_id = k.id
+      );
     UPDATE asset_evidence_history h SET asset_evidence_source_id = f.keeper_id
     FROM unnest(folded_ids, keeper_ids) f(folded_id, keeper_id)
     WHERE h.asset_evidence_source_id = f.folded_id;
@@ -127,6 +146,11 @@ BEGIN
     ) w
     WHERE k.id = w.keeper_id;
     DELETE FROM asset_evidence_sources WHERE id = ANY(folded_ids);
+  END IF;
+  IF differing > 0 THEN
+    RAISE WARNING 'one finding per asset and definition: % observations folded, % of them differing from the one kept', cardinality(folded_ids), differing;
+  ELSE
+    RAISE NOTICE 'one finding per asset and definition: % observations folded, 0 of them differing from the one kept', cardinality(folded_ids);
   END IF;
 
   UPDATE asset_evidence_sources src SET
@@ -216,7 +240,13 @@ BEGIN
 
   IF cardinality(handed_back) > 0 THEN
     INSERT INTO asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
-    SELECT gen_random_uuid(), e.tenant_id, e.id, now(), NULL, e.current_state, NULL, 'reset'
+    SELECT gen_random_uuid(), e.tenant_id, e.id, now(), NULL, CASE
+      WHEN EXISTS (
+        SELECT 1 FROM asset_evidence_sources src
+        WHERE src.tenant_id = e.tenant_id AND src.asset_evidence_id = e.id AND src.origin <> 'manual'
+      ) THEN e.current_state
+      ELSE 'applicable'
+    END, NULL, 'reset'
     FROM asset_evidence e
     WHERE e.id = ANY(handed_back);
     INSERT INTO asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)

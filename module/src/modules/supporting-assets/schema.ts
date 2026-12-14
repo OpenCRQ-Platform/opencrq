@@ -981,7 +981,8 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
   origin: text('origin').notNull().$type<EvidenceHistoryOrigin>(),
   /**
    * The observation a row came from when its finding was merged into another: a finding's rows read
-   * apart from the other merged findings' when counting its reappearances. Null on every other row.
+   * apart from the other merged findings' when counting its reappearances and replaying its past. Null
+   * on every other row.
    */
   assetEvidenceSourceId: uuid('asset_evidence_source_id'),
 }, (table) => [
@@ -990,8 +991,6 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
     columns: [table.assetEvidenceId, table.tenantId],
     foreignColumns: [assetEvidence.id, assetEvidence.tenantId],
   }).onDelete('cascade'),
-  // No action: an observation leaves with its finding, whose rows cascade in the same statement, or
-  // folded into another by a merge, which points its rows at that other first.
   foreignKey({
     name: 'asset_evidence_history_source_tenant_fk',
     columns: [table.assetEvidenceSourceId, table.tenantId],

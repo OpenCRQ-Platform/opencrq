@@ -397,6 +397,9 @@ const buildAssetListFilters = (
 
 type Executor = Pick<DrizzleDB, 'execute'>;
 
+/** What a merge folded: the observations it dropped, and those of them the one kept does not repeat. */
+export interface FoldCount { folded: number, differing: number }
+
 const uuidArray = (ids: ReadonlyArray<string>): SQL => sql`${sql.param(ids)}::uuid[]`;
 
 const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
@@ -408,8 +411,11 @@ const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
  * `asset_evidence_sources_uq` (finding, connector, source finding id, nulls not distinct). The latest
  * observed stands, widened to the dates of the others, which go with their software and effects.
  * `groups` pairs each finding of the merge with its survivor, the survivor with itself.
+ *
+ * Returns how many observations it folded, and how many of them said something the one kept does
+ * not: another location, scope, result, status, exposure or version, or software or an effect it lacks.
  */
-const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<void> => {
+const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<FoldCount> => {
   const folds = (await raw.execute<{ folded_id: string, keeper_id: string }>(sql`
     select r.id as folded_id, r.keeper_id
     from (
@@ -425,28 +431,52 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<vo
     ) r
     where r.rank > 1
   `)).rows;
-  if (folds.length > 0) {
-    const foldPairs = sql`unnest(${uuidArray(folds.map(({ folded_id: id }) => id))}, ${uuidArray(folds.map(({ keeper_id: id }) => id))}) f(folded_id, keeper_id)`;
-    await raw.execute(sql`
-      update asset_evidence_history h set asset_evidence_source_id = f.keeper_id
-      from ${foldPairs}
-      where h.asset_evidence_source_id = f.folded_id
-    `);
-    await raw.execute(sql`
-      update asset_evidence_sources k set
-        first_seen_at = least(k.first_seen_at, w.first_seen_at),
-        last_seen_at = greatest(k.last_seen_at, w.last_seen_at),
-        last_reported_at = greatest(k.last_reported_at, w.last_reported_at)
-      from (
-        select f.keeper_id, min(src.first_seen_at) as first_seen_at, max(src.last_seen_at) as last_seen_at, max(src.last_reported_at) as last_reported_at
-        from ${foldPairs}
-        join asset_evidence_sources src on src.id = f.folded_id
-        group by f.keeper_id
-      ) w
-      where k.id = w.keeper_id
-    `);
-    await raw.execute(sql`delete from asset_evidence_sources src using ${foldPairs} where src.id = f.folded_id`);
+  if (folds.length === 0) {
+    return { folded: 0, differing: 0 };
   }
+  const foldPairs = sql`unnest(${uuidArray(folds.map(({ folded_id: id }) => id))}, ${uuidArray(folds.map(({ keeper_id: id }) => id))}) f(folded_id, keeper_id)`;
+  const [differing] = (await raw.execute<{ differing: number }>(sql`
+    select count(*)::int as differing
+    from ${foldPairs}
+    join asset_evidence_sources fo on fo.id = f.folded_id
+    join asset_evidence ff on ff.id = fo.asset_evidence_id
+    join asset_evidence_sources k on k.id = f.keeper_id
+    join asset_evidence kf on kf.id = k.asset_evidence_id
+    where (coalesce(fo.location_port, ff.misconfiguration_port), fo.location_protocol, fo.location_path, fo.location_url, fo.scope,
+        fo.result, fo.status, fo.is_exposed, fo.installed_version, fo.fixed_version)
+      is distinct from (coalesce(k.location_port, kf.misconfiguration_port), k.location_protocol, k.location_path, k.location_url, k.scope,
+        k.result, k.status, k.is_exposed, k.installed_version, k.fixed_version)
+      or exists (
+        select e.capability_id, e.technique_external_id, e.function from asset_evidence_source_effects e where e.asset_evidence_source_id = fo.id
+        except
+        select e.capability_id, e.technique_external_id, e.function from asset_evidence_source_effects e where e.asset_evidence_source_id = k.id
+      )
+      or exists (
+        select w.vendor, w.name, w.version from asset_evidence_source_software w where w.asset_evidence_source_id = fo.id
+        except
+        select w.vendor, w.name, w.version from asset_evidence_source_software w where w.asset_evidence_source_id = k.id
+      )
+  `)).rows;
+  await raw.execute(sql`
+    update asset_evidence_history h set asset_evidence_source_id = f.keeper_id
+    from ${foldPairs}
+    where h.asset_evidence_source_id = f.folded_id
+  `);
+  await raw.execute(sql`
+    update asset_evidence_sources k set
+      first_seen_at = least(k.first_seen_at, w.first_seen_at),
+      last_seen_at = greatest(k.last_seen_at, w.last_seen_at),
+      last_reported_at = greatest(k.last_reported_at, w.last_reported_at)
+    from (
+      select f.keeper_id, min(src.first_seen_at) as first_seen_at, max(src.last_seen_at) as last_seen_at, max(src.last_reported_at) as last_reported_at
+      from ${foldPairs}
+      join asset_evidence_sources src on src.id = f.folded_id
+      group by f.keeper_id
+    ) w
+    where k.id = w.keeper_id
+  `);
+  await raw.execute(sql`delete from asset_evidence_sources src using ${foldPairs} where src.id = f.folded_id`);
+  return { folded: folds.length, differing: differing?.differing ?? 0 };
 };
 
 /**
@@ -467,12 +497,12 @@ export const mergeFindings = async (
   mergedIds: ReadonlyArray<string>,
   survivorIds: ReadonlyArray<string>,
   { definitionId }: { definitionId?: string } = {},
-): Promise<void> => {
+): Promise<FoldCount> => {
   if (mergedIds.length !== survivorIds.length) {
     throw newError('mergeFindings: every merged finding names the finding it merges into');
   }
   if (mergedIds.length === 0) {
-    return;
+    return { folded: 0, differing: 0 };
   }
   const merged = uuidArray(mergedIds);
   const survivors = uuidArray([...new Set(survivorIds)]);
@@ -520,7 +550,6 @@ export const mergeFindings = async (
     for update
   `);
 
-  // Read before anything moves: the state and the decision each finding stood in.
   const handedBack = await idsOf(raw, sql`
     select g.survivor_id as id
     from ${groups}
@@ -548,7 +577,7 @@ export const mergeFindings = async (
     where h.tenant_id = o.tenant_id and h.asset_evidence_id = o.asset_evidence_id and h.asset_evidence_source_id is null
   `);
 
-  await foldCollidingObservations(raw, groups);
+  const foldCount = await foldCollidingObservations(raw, groups);
 
   // An observation stored without a location was made on its finding's port.
   await raw.execute(sql`
@@ -608,7 +637,6 @@ export const mergeFindings = async (
     on conflict do nothing
   `);
 
-  // The deletion first: a merged finding may hold the definition its survivor takes on the asset.
   await raw.execute(sql`delete from asset_evidence where id = any(${merged})`);
   if (definitionId !== undefined) {
     await raw.execute(sql`update asset_evidence set definition_id = ${definitionId} where id = any(${survivors}) and definition_id <> ${definitionId}`);
@@ -647,9 +675,16 @@ export const mergeFindings = async (
 
   if (handedBack.length > 0) {
     const handed = uuidArray(handedBack);
+    // A source's state is handed back, never a person's decision.
     await raw.execute(sql`
       insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
-      select gen_random_uuid(), e.tenant_id, e.id, now(), null, e.current_state, null, 'reset'
+      select gen_random_uuid(), e.tenant_id, e.id, now(), null, case
+        when exists (
+          select 1 from asset_evidence_sources src
+          where src.tenant_id = e.tenant_id and src.asset_evidence_id = e.id and src.origin <> 'manual'
+        ) then e.current_state
+        else ${DEFAULT_EVIDENCE_STATE}
+      end, null, 'reset'
       from asset_evidence e
       where e.id = any(${handed})
     `);
@@ -685,6 +720,7 @@ export const mergeFindings = async (
       where e.id = any(${handed})
     `);
   }
+  return foldCount;
 };
 
 export const supportingAssetsRepository = defineRepository({
