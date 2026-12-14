@@ -55,6 +55,7 @@ const FINDING = {
 };
 
 const READING = {
+  resultsDisagree: false,
   expectations: [
     {
       evidenceId: EVIDENCE_ID,
@@ -129,6 +130,14 @@ describe('ExpectationFindingDossier', () => {
     expect(await screen.findByText('Nothing')).toBeTruthy();
     expect(screen.getByText('Nothing').closest('a')).toBeNull();
     expect(screen.getByText('other failed assets · 0 passed').closest('a')).toBeNull();
+  });
+
+  it('should show no single result when the scenarios of the finding disagree', async () => {
+    renderDossier({ 'controlValidation.getExpectationFindingReading': { ...READING, resultsDisagree: true } });
+
+    expect(await screen.findByText('Failed')).toBeTruthy();
+    expect(screen.queryByText('Not prevented')).toBeNull();
+    expect(screen.queryByText(/^Prevention expected/)).toBeNull();
   });
 
   it('should offer to rerun the test in OpenAEV beside the state actions', async () => {

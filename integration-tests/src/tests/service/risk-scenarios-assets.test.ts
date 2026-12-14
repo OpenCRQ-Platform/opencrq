@@ -784,13 +784,13 @@ describe('Risk Scenarios Service', () => {
       await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([{
         id: uuidv7(), supportingAssetId: saId, primaryAssetId: paId,
       }]);
-      const cveUuid = await insertCve('CVE-2021-34527', { cvss: 8.8 });
-      await attachEvidence(saId, cveUuid);
+      await attachEvidence(saId, await insertCve('CVE-2021-34527', { cvss: 8.8 }));
+      // One finding per asset and CVE record: two sources meet on one asset through two spellings of the id.
       await db.insert(assetEvidence).values([{
         id: uuidv7(),
         tenantId: adminTenantId,
         supportingAssetId: saId,
-        cveId: cveUuid,
+        cveId: await insertCve('cve-2021-34527', { cvss: 8.8 }),
         userId: adminUserId,
         sourceScenarioId: 'scenario-duplicate-2',
       }]);
@@ -798,7 +798,7 @@ describe('Risk Scenarios Service', () => {
 
       const findings = await findingsOf(adminOrigin, scenarioId);
       expect(findings).toHaveLength(1);
-      expect(findings[0].cveId).toBe('CVE-2021-34527');
+      expect(findings[0].cveId?.toUpperCase()).toBe('CVE-2021-34527');
 
       await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
         evidenceId: findings[0].id,
@@ -820,13 +820,12 @@ describe('Risk Scenarios Service', () => {
       await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([{
         id: uuidv7(), supportingAssetId: saId, primaryAssetId: paId,
       }]);
-      const cveUuid = await insertCve('CVE-2021-40444', { cvss: 8.8 });
       const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
       const dismissedLater = uuidv7();
       await db.insert(assetEvidence).values([
-        { id: dismissedLater, tenantId: adminTenantId, supportingAssetId: saId, cveId: cveUuid, userId: adminUserId, createdAt: daysAgo(10) },
+        { id: dismissedLater, tenantId: adminTenantId, supportingAssetId: saId, cveId: await insertCve('CVE-2021-40444', { cvss: 8.8 }), userId: adminUserId, createdAt: daysAgo(10) },
         {
-          id: uuidv7(), tenantId: adminTenantId, supportingAssetId: saId, cveId: cveUuid, userId: adminUserId,
+          id: uuidv7(), tenantId: adminTenantId, supportingAssetId: saId, cveId: await insertCve('cve-2021-40444', { cvss: 8.8 }), userId: adminUserId,
           sourceScenarioId: 'scenario-recency-2', createdAt: daysAgo(5),
         },
       ]);

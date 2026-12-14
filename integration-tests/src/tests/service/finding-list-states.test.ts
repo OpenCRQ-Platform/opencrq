@@ -46,7 +46,7 @@ describe('The findings lists by list state', () => {
     return id;
   };
 
-  const checkFinding = async (port: number, kind: 'no_tls13' | 'unrecognised_line' = 'no_tls13'): Promise<string> => {
+  const checkFinding = async (port: number, kind: 'no_tls13' | 'no_hybrid_key_exchange' | 'unrecognised_line' = 'no_tls13'): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values([{
       id, supportingAssetId: assetId, tenantId: adminTenantId,
@@ -191,7 +191,7 @@ describe('The findings lists by list state', () => {
     });
 
     it('should give the applicable findings tile the list\'s Applicable count under the same type, misconfigurations included', async () => {
-      const failedCheck = await checkFinding(8443);
+      const failedCheck = await checkFinding(8443, 'no_hybrid_key_exchange');
       await recordCauses(failedCheck, 'exposed');
       const failedTechnique = uuidv7();
       await db.insert(assetEvidence).values([{

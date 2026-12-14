@@ -5,7 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
 import { recordCheckRuns } from '../../helpers/check-runs';
-import { insertSyncedVerdict } from '../../helpers/evidence-rows';
+import { fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
@@ -57,10 +57,9 @@ describe('Asset protecting controls', () => {
       evaluatedAt?: Date,
     },
   ): Promise<string> => {
-    const evidenceId = uuidv7();
     const evaluatedAt = options.evaluatedAt ?? daysAgo(2);
-    await db.insert(assetEvidence).values([{
-      id: evidenceId,
+    const { id, scope } = await fileTechniqueResult({
+      id: uuidv7(),
       supportingAssetId: options.supportingAssetId ?? assetId,
       tenantId,
       mitreTechniqueId: techniqueId(options.technique),
@@ -70,9 +69,9 @@ describe('Asset protecting controls', () => {
       sourceScenarioName: 'Credential attack drill',
       sourceSimulationId: 'simulation-1',
       evaluatedAt,
-    }]);
-    await insertSyncedVerdict(evidenceId, state, evaluatedAt);
-    return evidenceId;
+    });
+    await insertSyncedVerdict(id, state, evaluatedAt, { scope });
+    return id;
   };
 
   const dismissByPerson = async (evidenceId: string, at: Date): Promise<void> => {
@@ -405,7 +404,8 @@ describe('Asset protecting controls', () => {
       const dit = await control('DIT');
       expect(dit).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 }, defectCount: 0, sources: ['openaev'], findingCount: 1 });
       expect(dit?.results).toEqual([expect.objectContaining({ type: 'check', misconfigurationKind: 'legacy_protocol', failing: 1, passed: 0 })]);
-      expect(await control('DIT-PQC')).toMatchObject({ result: 'failed', compliance: { held: 2, total: 3 }, findingCount: 3 });
+      // One finding per check for both ports, beside the misconfiguration.
+      expect(await control('DIT-PQC')).toMatchObject({ result: 'failed', compliance: { held: 1, total: 2 }, findingCount: 2 });
       expect((await control('PKI'))?.compliance ?? null).toBeNull();
     });
 

@@ -15,32 +15,19 @@ describe('ASSET_EVIDENCE_KEY', () => {
 });
 
 describe('compareFindingKeys', () => {
-  const finding = (securityPlatformType: string | null) => ({
-    supportingAssetId: '019edb28-0018-7000-8000-9d0a425e6329',
-    cveId: null,
-    mitreTechniqueId: '019edb28-0004-7000-8000-000000000001',
-    expectationType: 'detection',
-    securityPlatformType,
-    sourceScenarioId: 'scenario-a',
+  const finding = (supportingAssetId: string, definitionId: string) => ({ supportingAssetId, definitionId });
+
+  it('orders on the asset before the definition', () => {
+    expect(compareFindingKeys(
+      finding('019edb28-0018-7000-8000-9d0a425e6329', '019edb28-0004-7000-8000-000000000001'),
+      finding('019edb28-0019-7000-8000-9d0a425e6329', '019edb28-0003-7000-8000-000000000001'),
+    )).toBeLessThan(0);
   });
 
-  it('orders a text by its UTF-8 bytes, a character past U+FFFF after one below it', () => {
-    expect(compareFindingKeys(finding('EDR-🛡'), finding('EDR-Ａ'))).toBeGreaterThan(0);
-  });
-
-  it('orders a null after any value', () => {
-    expect(compareFindingKeys(finding(null), finding('EDR'))).toBeGreaterThan(0);
-  });
-
-  it('orders a port by its value, not by its digits', () => {
-    const misconfiguration = (misconfigurationPort: number) => ({
-      supportingAssetId: '019edb28-0018-7000-8000-9d0a425e6329',
-      misconfigurationCheck: 'tls-pqc',
-      misconfigurationKind: 'no_tls13',
-      misconfigurationPort,
-    });
-    expect(compareFindingKeys(misconfiguration(443), misconfiguration(8443))).toBeLessThan(0);
-    expect(compareFindingKeys(misconfiguration(8443), misconfiguration(10443))).toBeLessThan(0);
+  it('orders a uuid as Postgres does, by its hex digits', () => {
+    const asset = '019edb28-0018-7000-8000-9d0a425e6329';
+    expect(compareFindingKeys(finding(asset, '019edb28-0004-7000-8000-00000000000a'), finding(asset, '019edb28-0004-7000-8000-000000000009'))).toBeGreaterThan(0);
+    expect(compareFindingKeys(finding(asset, '019edb28-0004-7000-8000-000000000009'), finding(asset, '019edb28-0004-7000-8000-000000000009'))).toBe(0);
   });
 });
 

@@ -99,6 +99,16 @@ describe('Expectation finding reading', () => {
     ]);
   });
 
+  it('should say when the scenarios observing the finding disagree, a pass beside a fail', async () => {
+    const finding = await insertResult('applicable');
+    await insertSyncedVerdict(finding, 'applicable', daysAgo(1), { scope: 'scenario-2' });
+    const agreeing = await read(finding);
+    await insertSyncedVerdict(finding, 'dismissed', daysAgo(1), { scope: 'scenario-3' });
+
+    expect(agreeing?.resultsDisagree).toBe(false);
+    expect((await read(finding))?.resultsDisagree).toBe(true);
+  });
+
   it('should tally across the estate every result of the expectation, whatever its age and its platform, as the CVE controls tab does', async () => {
     await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
     const finding = await insertResult('applicable');

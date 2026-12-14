@@ -88,6 +88,7 @@ const FINDING = {
 const CONTROL = { capabilityId: CONTROL_ID, externalId: 'EDR', name: 'Endpoint Detection and Response', effect: 'lowers' };
 
 const READING = {
+  resultsDisagree: false,
   expectations: [
     {
       evidenceId: EVIDENCE_ID,

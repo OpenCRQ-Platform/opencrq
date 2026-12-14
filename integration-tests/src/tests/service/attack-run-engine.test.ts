@@ -1,11 +1,12 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, crqIndicatorRuns, crqIndicatorsRepository, cve, mitreTechniquesData, PRICE_RUN_PROFILE } from '@app/module';
+import { crqIndicatorRuns, crqIndicatorsRepository, cve, mitreTechniquesData, PRICE_RUN_PROFILE } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
 import { EXPOSED_ESTATE, LOG4SHELL, recomputeFindingScores, runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -248,58 +249,6 @@ describe('the attack run door, read from the estate', () => {
     expect(Math.abs(observed - announced)).toBeLessThan(1e-6 * before.ale.mean);
   }, 600_000);
 
-  describe('an asset carrying one cited CVE through two findings', () => {
-    const seedTwoFindings = async () => {
-      const scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, {
-        cves: [{ cveId: PRIVILEGE_ESCALATION_CVE, vector: 'CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H', epss: 0.9, onAssets: ['Crown jewel 1'] }],
-        actorCves: [PRIVILEGE_ESCALATION_CVE],
-      });
-      // The unique key of a finding includes the platform type, which no helper sets: a second report of the CVE needs its own row.
-      const secondId = uuidv7();
-      const first = scenario.findingIdByKey.get(`${PRIVILEGE_ESCALATION_CVE}@Crown jewel 1`)!;
-      const [{ cveId, supportingAssetId }] = await db.select({ cveId: assetEvidence.cveId, supportingAssetId: assetEvidence.supportingAssetId })
-        .from(assetEvidence).where(eq(assetEvidence.id, first));
-      await db.insert(assetEvidence).values([{ id: secondId, supportingAssetId, tenantId, cveId, securityPlatformType: 'second-scanner', userId: adminUserId }]);
-      await db.insert(assetEvidenceHistory).values([{
-        id: uuidv7(), tenantId, assetEvidenceId: secondId, stateChangedAt: new Date(), state: 'applicable', origin: 'user', changedByUserId: adminUserId,
-      }]);
-      await recomputeFindingScores(services, adminOrigin);
-      return { scenario, first, second: secondId };
-    };
-
-    const dismiss = async (evidenceId: string) => {
-      await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
-        evidenceId,
-        dismissalType: 'risk_accepted',
-        reasonCode: 'wont_fix',
-        reason: 'Fixed',
-        changedByUserId: adminUserId,
-      });
-      await recomputeFindingScores(services, adminOrigin);
-    };
-
-    it('should keep the floor of the CVE while one of the two findings stays applicable', async () => {
-      const { scenario, second } = await seedTwoFindings();
-      const before = await priced(scenario);
-
-      await dismiss(second);
-      const after = await priced(scenario);
-
-      expect(after.ale).toBe(before.ale);
-    }, 600_000);
-
-    it('should drop the floor of the CVE once both findings are dismissed', async () => {
-      const { scenario, first, second } = await seedTwoFindings();
-      const before = await priced(scenario);
-
-      await dismiss(second);
-      await dismiss(first);
-      const after = await priced(scenario);
-
-      expect(after.ale).toBeLessThan(before.ale);
-    }, 600_000);
-  });
-
   it('should open T1190 on the assets of unknown exposure once the tenant counts them as internet-facing', async () => {
     const scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, {
       assets: [{ name: 'Legacy host', categoryId: 'host', exposure: 'unknown', criticality: 'medium', count: 3 }],
@@ -472,6 +421,39 @@ describe('the actors\' CVE floors, read from the findings', () => {
     expect(dismissed.stoppedAtInitialAccess).toBe(applicable.stoppedAtInitialAccess);
     expect(dismissed.ale).toBeLessThan(applicable.ale);
     expect(reopened).toEqual(applicable);
+  }, 600_000);
+
+  it('should keep the floor while one source still reports the CVE, and drop it once none does', async () => {
+    const scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, {
+      cves: [{ ...privilegeEscalation, epss: 0.9, onAssets: [] }],
+      actorCves: [privilegeEscalation.cveId],
+    });
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'scanner bot' });
+    await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const scanner = services.withOrigin({ type: 'connector', serviceAccountId, tenantId });
+    const scannerId = (await scanner.integrationSettings.getConnectorId('openaev'))!;
+    const assetId = scenario.assetIdByName.get('Crown jewel 1')!;
+    const report = async (scope: string, at: number, fixed: boolean) => {
+      await fileObservations(scanner, scannerId, [cveMessage({
+        id: `${scope}:${privilegeEscalation.cveId}`, assetId, scope, observedAt: new Date(Date.UTC(2026, 0, at)), cve: privilegeEscalation.cveId, fixed,
+      })]);
+      await recomputeFindingScores(services, adminOrigin);
+    };
+
+    const unknown = await priced(scenario);
+    await report('port-443', 1, false);
+    await report('port-8443', 1, false);
+    const exposed = await priced(scenario);
+    await report('port-8443', 2, true);
+    const oneStillOpen = await priced(scenario);
+    await report('port-443', 3, true);
+    const bothFixed = await priced(scenario);
+
+    process.stdout.write(`actor CVE floor, two observations closing one after the other: ALE ${exposed.ale} -> ${oneStillOpen.ale} -> ${bothFixed.ale}\n`);
+    expect(exposed.ale).toBeGreaterThan(unknown.ale);
+    expect(oneStillOpen).toEqual(exposed);
+    expect(bothFixed.ale).toBeLessThan(exposed.ale);
   }, 600_000);
 });
 

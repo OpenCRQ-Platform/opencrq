@@ -32,6 +32,8 @@ export interface ExpectationFindingInput {
     definitionId: string,
     mitreTechniqueId: string,
     parentTechniqueId: string | null,
+    /** Its open observations report both a pass and a fail, one per scenario that tested it. */
+    resultsDisagree: boolean,
   },
   /** The finding's own row among them. */
   expectations: ReadonlyArray<TestExpectationRow>,
@@ -68,6 +70,8 @@ export interface ExpectationControl {
 
 export interface ExpectationFindingReading {
   expectations: Array<TestExpectation>,
+  /** The current row's result is then one scenario's, which the finding's state does not follow. */
+  resultsDisagree: boolean,
   /** Every control the finding's definition votes for, the ones whose cell it reaches first; empty when it votes for none. */
   controls: Array<ExpectationControl>,
 }
@@ -134,7 +138,7 @@ export const readExpectationFinding = (
     return [{ capabilityId, externalId: capability.externalId, name: capability.name, effect: effectOf(own, covered, context) }];
   }).toSorted(byVoteThenCatalogue);
 
-  return { expectations, controls };
+  return { expectations, resultsDisagree: input.finding.resultsDisagree, controls };
 };
 
 /** A result of the test a finding belongs to, beside that finding. */

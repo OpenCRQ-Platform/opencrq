@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetPostures, findingScoreHistory, findingScores, TECHNIQUE_T1190, THREAT_FLOORS } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetPostures, findingScoreHistory, findingScores, TECHNIQUE_T1190, THREAT_FLOORS } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -206,6 +206,7 @@ describe('Finding Score Service', () => {
       const run = await attachTechnique(assetId, daysAgo(9), undefined, { mitreTechniqueId: TECHNIQUE_T1190 });
       await insertSyncedVerdict(run, 'dismissed', daysAgo(9));
       await db.update(assetEvidence).set({ evaluatedAt: lastRunAt }).where(eq(assetEvidence.id, run));
+      await db.update(assetEvidenceSources).set({ evaluatedAt: lastRunAt, lastSeenAt: lastRunAt }).where(eq(assetEvidenceSources.assetEvidenceId, run));
 
       const breakdown = await breakdownOf(evidenceId);
 

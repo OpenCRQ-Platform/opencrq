@@ -19,11 +19,10 @@ import { useTRPC } from '../../../lib';
 import { cn, formatAtMost, formatDate, formatFindingListStates, formatFixed } from '../../../utils';
 import { EmptyScoreGauge, feedbackFillColor, ScoreGauge, ScoreGaugeMark, severityBandFamily } from '../../finding-score';
 import { edgeFunctionLabel } from '../../controls/capability/ui/function-badge';
-import { configurationCheckName, misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { findingTypeLabel } from '../../findings-home/ui/finding-type-filter';
 import { SourcesCell } from './protecting-control-cells';
 import { ofFindingKind } from './technique-function-utils';
-import { misconfigurationsValue } from './technique-misconfiguration-labels';
+import { misconfigurationsValue, openingFindingLabel } from './technique-misconfiguration-labels';
 import { gaugeLabel } from './technique-score-labels';
 import { fleetTallyText, tallyHereLabel, testTypeLabel, viewResultsText } from './technique-test-labels';
 import { holdingFindingOf, openingEvidence, ratePercent } from './technique-scores-utils';
@@ -155,10 +154,7 @@ const misconfigurationColumns = (): Array<ColumnDefWithOptionsHeader<Misconfigur
     size: 220,
     cell: ({ row }): ReactElement => (
       <FindingLink evidenceId={row.original.evidenceId} className="min-w-0">
-        <CutText value={row.original.findingKind === 'expectation'
-          ? configurationCheckName(row.original.kind)
-          : misconfigurationDefectLabel(row.original.kind, row.original.port)}
-        />
+        <CutText value={openingFindingLabel(row.original)} />
       </FindingLink>
     ),
   },

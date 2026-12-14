@@ -49,15 +49,7 @@ export const ASSET_EVIDENCE_UNIQUE = 'asset_evidence_uq';
  */
 export const ASSET_EVIDENCE_KEY = [
   { column: 'supportingAssetId', type: 'uuid' },
-  { column: 'cveId', type: 'uuid' },
-  { column: 'mitreTechniqueId', type: 'uuid' },
-  { column: 'expectationType', type: 'text' },
-  { column: 'securityPlatformType', type: 'text' },
-  { column: 'sourceScenarioId', type: 'text' },
-  { column: 'misconfigurationCheck', type: 'text' },
-  { column: 'misconfigurationKind', type: 'text' },
-  { column: 'misconfigurationPort', type: 'integer' },
-  { column: 'misconfigurationDetail', type: 'text' },
+  { column: 'definitionId', type: 'uuid' },
 ] as const;
 export const TAG_NAME_UNIQUE = 'tags_tenant_name_uq';
 const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
@@ -675,21 +667,8 @@ export const assetEvidence = pgTable('asset_evidence', {
     'asset_evidence_fk_exclusive_chk',
     sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NOT NULL AND ${table.misconfigurationKind} IS NOT NULL)`,
   ),
-  // connectorId left the identity: the same CVE or technique on the same asset is one finding
-  // whatever number of connectors report it (CAP-3). Per-connector provenance now lives on
-  // assetEvidenceSources.
-  unique(ASSET_EVIDENCE_UNIQUE).on(
-    table.supportingAssetId,
-    table.cveId,
-    table.mitreTechniqueId,
-    table.expectationType,
-    table.securityPlatformType,
-    table.sourceScenarioId,
-    table.misconfigurationCheck,
-    table.misconfigurationKind,
-    table.misconfigurationPort,
-    table.misconfigurationDetail,
-  ).nullsNotDistinct(),
+  // A port, a scenario or a connector is an observation of the finding, never a finding of its own.
+  unique(ASSET_EVIDENCE_UNIQUE).on(table.supportingAssetId, table.definitionId),
   // The CVE and technique pages read the findings of one flaw. A CVE row belongs to one tenant; a
   // technique is shared by every tenant, hence the tenant beside it. They prefix the state indexes
   // below and stay: a count of one flaw's findings reads them, and is dearer on the wider ones.
@@ -1000,12 +979,24 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
   dismissalReasonCode: text('dismissal_reason_code').$type<DismissalReasonCode>(),
   changedByUserId: uuid('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   origin: text('origin').notNull().$type<EvidenceHistoryOrigin>(),
+  /**
+   * The observation a row came from when its finding was merged into another: a finding's rows read
+   * apart from the other merged findings' when counting its reappearances and replaying its past. Null
+   * on every other row.
+   */
+  assetEvidenceSourceId: uuid('asset_evidence_source_id'),
 }, (table) => [
   foreignKey({
     name: EVIDENCE_HISTORY_TENANT_FK,
     columns: [table.assetEvidenceId, table.tenantId],
     foreignColumns: [assetEvidence.id, assetEvidence.tenantId],
   }).onDelete('cascade'),
+  foreignKey({
+    name: 'asset_evidence_history_source_tenant_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }),
+  index('asset_evidence_history_tenant_source_idx').on(table.tenantId, table.assetEvidenceSourceId).where(sql`${table.assetEvidenceSourceId} IS NOT NULL`),
   // Leads with the tenant the views filter on, and holds every column the tenant-wide reads take, so
   // they read the index alone rather than a finding's rows scattered across the heap.
   index('asset_evidence_history_tenant_evidence_idx')

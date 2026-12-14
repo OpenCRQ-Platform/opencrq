@@ -13,5 +13,6 @@ export type ExpectationControl = ExpectationFindingReading['controls'][number];
 export const countedControlOf = <Control extends ExpectationControl>(controls: ReadonlyArray<Control>): Control | null =>
   controls.find((control) => control.effect !== 'not_covered') ?? null;
 
-export const currentExpectationOf = (reading: ExpectationFindingReading): TestExpectation | null =>
-  reading.expectations.find((expectation) => expectation.current) ?? null;
+/** The finding's own result, none when its scenarios disagree: one alone would contradict its state. */
+export const ownResultOf = (reading: ExpectationFindingReading): { result: TestExpectation['result'] } | null =>
+  (reading.resultsDisagree ? null : { result: reading.expectations.find((expectation) => expectation.current)?.result ?? null });

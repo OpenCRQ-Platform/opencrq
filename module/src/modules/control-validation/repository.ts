@@ -17,6 +17,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
+import { observationScenario, testRunSeenAt, verdictScenario, viewsByTestRun } from '../supporting-assets/test-runs';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
@@ -81,19 +82,16 @@ const measuredSince = (ctx: Pick<RepositoryContext, 'views'>, since: Date | unde
 
 /**
  * A technique result still standing in its scenario, the one a vote is cast by: a finding neither
- * resolved nor set aside, with an open observation reporting a result, seen since `since` when the
- * tenant has a window.
+ * resolved nor set aside, read through its open observation reporting a result (`standingRuns`),
+ * seen since `since` when the tenant has a window.
  */
-const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => {
-  const sources = views.assetEvidenceSources;
-  return sql`(${findingListState(views, sql`'expectation'`)} in ('applicable', 'passed') and exists (
-    select 1 from ${sources}
-    where ${sources.assetEvidenceId} = ${views.assetEvidence.id}
-      and ${sources.status} = 'open'
-      and ${sources.result} is not null
-      ${since === undefined ? sql`` : sql`and coalesce(${sources.lastSeenAt}, ${sources.observedAt}) >= ${since.toISOString()}::timestamptz`}
-  ))`;
-};
+const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => and(
+  sql`${findingListState(views, sql`'expectation'`)} in ('applicable', 'passed')`,
+  since === undefined ? undefined : sql`${testRunSeenAt} >= ${since.toISOString()}::timestamptz`,
+)!;
+
+/** The views a vote is read through: one row per scenario's open observation reporting a result. */
+const standingRuns = (ctx: Pick<RepositoryContext, 'db' | 'views'>) => ({ db: ctx.db, views: viewsByTestRun(ctx, { openOnly: true }) });
 
 /** The results the folds read: standing votes of a family and an expectation type, fresh, each with its stored latest verdict. */
 const freshResults = (
@@ -354,7 +352,8 @@ export const controlValidationRepository = defineRepository({
    * and reading the finding's state instead of its latest verdict would launder that opinion into a
    * measurement.
    */
-  findValidationEvidence: async ({ db, views }, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing = {}) => {
+  findValidationEvidence: async (findings, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing = {}) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -375,10 +374,11 @@ export const controlValidationRepository = defineRepository({
    * thousand groups instead of one row per result.
    */
   findFoldedValidationResults: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
   ): Promise<Array<FoldedValidationResults>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -393,7 +393,7 @@ export const controlValidationRepository = defineRepository({
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
         sourceSimulationId: views.assetEvidence.sourceSimulationId,
         runVerdict: verdictState(sql`bool_or(${views.assetEvidence.latestVerdictExposed})`),
-        evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
         tests: sql<number>`count(*) filter (where ${isHost({ views })})`.mapWith(Number),
         // The rule `countTechniqueTests` counts held tests on.
         heldTests: sql<number>`count(*) filter (where ${isHost({ views })} and ${latestRun.state} <> 'applicable')`.mapWith(Number),
@@ -419,12 +419,13 @@ export const controlValidationRepository = defineRepository({
    * `query`'s filters keep and the number of lines there are: none comes back past the last page.
    */
   findEvidenceLinePage: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     { filing, sortBy, sortDesc, offset, limit, ...filters }: EvidenceLinePageQuery,
   ) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -440,7 +441,7 @@ export const controlValidationRepository = defineRepository({
         scenarioName: lines.scenarioName,
         simulationId: lines.simulationId,
         openaevTenantId: openaevTenantOfAsset({ db, views }, lines.latestSupportingAssetId),
-        evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidence.evaluatedAt),
+        evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidenceSources.evaluatedAt),
         validated: sql<number>`${lines.validated}`.mapWith(Number),
         contradicted: sql<number>`${lines.contradicted}`.mapWith(Number),
         total: sql<number>`count(*) over ()`.mapWith(Number),
@@ -461,13 +462,14 @@ export const controlValidationRepository = defineRepository({
 
   /** {@link findEvidenceLinePage}'s two counts, for a page that came back empty. */
   countEvidenceLines: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     filing: LineFiling,
     filters: EvidenceLineFilters,
   ) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return { total: 0, unfilteredTotal: 0 };
     }
@@ -483,12 +485,13 @@ export const controlValidationRepository = defineRepository({
 
   /** The techniques the control's evidence lines are filed on. */
   findEvidenceLineTechniqueIds: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     filing: LineFiling,
   ): Promise<Array<string>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -498,13 +501,14 @@ export const controlValidationRepository = defineRepository({
 
   /** The first `perLine` assets of each of `lines`, the ones that gave way first, then by name. */
   findFirstEvidenceLineAssets: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     lines: ReadonlyArray<EvidenceLineKey>,
     perLine: number,
   ) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing) || lines.length === 0) {
       return [];
     }
@@ -548,7 +552,8 @@ export const controlValidationRepository = defineRepository({
    * The fresh results of the estate the narrowing keeps, per technique, family and expectation type:
    * the fleet's tallies, which add up across whichever of them a control counts.
    */
-  findFleetTallies: async ({ db, views }, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing): Promise<Array<FleetTally>> => {
+  findFleetTallies: async (findings, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing): Promise<Array<FleetTally>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -562,7 +567,7 @@ export const controlValidationRepository = defineRepository({
         // `resolveMeasuredResult`'s rule: any verdict but `applicable` held.
         held: sql<number>`count(*) filter (where ${latestRun.state} <> 'applicable')`.mapWith(Number),
         total: count(),
-        lastRunAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        lastRunAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(where)
@@ -575,11 +580,12 @@ export const controlValidationRepository = defineRepository({
    * control counts through two of them still counts once.
    */
   findFleetCoverage: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     tallies: ReadonlyArray<FleetTally>,
   ): Promise<Array<FleetCoverage>> => {
+    const { db, views } = standingRuns(findings);
     // A result of a family no tally saw has no tally to count in.
     const fleetNarrowing = { ...narrowing, securityPlatformTypes: [...new Set(tallies.map((tally) => tally.platformTypeKey))] };
     if (keepsNothing(fleetNarrowing)) {
@@ -616,10 +622,11 @@ export const controlValidationRepository = defineRepository({
    * however many scenarios or platform types reached it.
    */
   countTechniqueTests: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
   ): Promise<Array<TechniqueTestCount>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -767,7 +774,9 @@ export const controlValidationRepository = defineRepository({
   },
 
   /** {@link findValidationEvidence} for one asset, kept to the expectations whose definition tests a defence. */
-  findAssetValidationEvidence: async ({ db, views }, estate: ResolvedEstate, supportingAssetId: string) => {
+  findAssetValidationEvidence: async (findings, estate: ResolvedEstate, supportingAssetId: string) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({ evidenceId: views.assetEvidence.id, ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
@@ -812,6 +821,10 @@ export const controlValidationRepository = defineRepository({
       securityPlatformType: views.assetEvidence.securityPlatformType,
       sourceScenarioId: views.assetEvidence.sourceScenarioId,
       sourceInjectId: views.assetEvidence.sourceInjectId,
+      resultsDisagree: sql<boolean>`(
+        select count(distinct ${views.assetEvidenceSources.result}) > 1 from ${views.assetEvidenceSources}
+        where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id} and ${views.assetEvidenceSources.status} = 'open'
+      )`,
     })
     .from(views.assetEvidence)
     .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
@@ -822,12 +835,14 @@ export const controlValidationRepository = defineRepository({
    * The expectation results one test left on one asset for one technique: those of its inject, else,
    * for a result naming no inject, those of its scenario that name none either.
    */
-  findTestExpectations: async ({ db, views }, test: {
+  findTestExpectations: async (findings, test: {
     supportingAssetId: string,
     mitreTechniqueId: string,
     sourceInjectId: string | null,
     sourceScenarioId: string | null,
   }) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({
@@ -858,7 +873,8 @@ export const controlValidationRepository = defineRepository({
    * How the estate fared with each expectation of one technique: every spoken result still standing,
    * of every security platform, whatever its age, held when its latest verdict held.
    */
-  findExpectationEstateTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => {
+  findExpectationEstateTallies: async (findings, estate: ResolvedEstate, mitreTechniqueId: string) => {
+    const { db, views } = standingRuns(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({
@@ -867,7 +883,7 @@ export const controlValidationRepository = defineRepository({
         total: count(),
         securityPlatformTypes: sql<Array<string>>`coalesce(array_agg(distinct ${views.assetEvidence.securityPlatformType} order by ${views.assetEvidence.securityPlatformType}) filter (where ${views.assetEvidence.securityPlatformType} is not null), array[]::text[])`,
         // The driver hands an aggregate back as a raw string, which the column's own mapper turns into a Date.
-        lastTestAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidence.evaluatedAt),
+        lastTestAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(
@@ -906,11 +922,12 @@ export const controlValidationRepository = defineRepository({
    * platform: how many, how many a test let through, and how many of those the count reads, within
    * the validity window from `since`.
    */
-  findMissingExpectationPlatforms: async ({ db, views }, estate: ResolvedEstate, missing: {
+  findMissingExpectationPlatforms: async (findings, estate: ResolvedEstate, missing: {
     mitreTechniqueId: string,
     expectationType: ExpectationType,
     since: Date | undefined,
   }) => {
+    const { db, views } = standingRuns(findings);
     const latestRun = storedFindingVerdict({ views });
     const gotThrough = sql`${latestRun.state} = 'applicable'`;
     const fresh = and(measuredSince({ views }, missing.since), standingVote({ views }, missing.since))!;
@@ -1179,59 +1196,65 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * The technique results {@link findValidationEvidence} selects, each with every test verdict logged
-   * on it, in the order the live read breaks them, its changes of state in order, and its
-   * observations reporting a result.
+   * The technique results {@link findValidationEvidence} selects, one per finding and scenario, each
+   * with every test verdict logged on it, in the order the live read breaks them, its changes of state
+   * in order, and its observations reporting a result.
+   *
+   * A verdict and a change of state belong to the scenario of the observation they came from: a
+   * finding merged from several holds each one's past apart. A change of state no observation marks
+   * is the whole finding's.
    */
   findValidationEvidenceTimeline: async ({ db, views }, estate: ResolvedEstate) => {
+    const runs = viewsByTestRun({ db, views });
     const rows = await db
-      .select({ id: views.assetEvidence.id, ...validationEvidenceColumns({ views }) })
-      .from(views.assetEvidence)
-      .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
-      .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
+      .select({ id: runs.assetEvidence.id, ...validationEvidenceColumns({ views: runs }) })
+      .from(runs.assetEvidence)
+      .innerJoin(runs.mitreTechniques, eq(runs.assetEvidence.mitreTechniqueId, runs.mitreTechniques.id))
+      .innerJoin(runs.supportingAssets, eq(runs.assetEvidence.supportingAssetId, runs.supportingAssets.id))
       .where(and(
-        isNotNull(views.assetEvidence.mitreTechniqueId),
-        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+        isNotNull(runs.assetEvidence.mitreTechniqueId),
+        estateFilter({ db, views }, estate, runs.assetEvidence.supportingAssetId),
       ));
+    const sources = views.assetEvidenceSources;
+    const verdict = views.assetEvidenceVerdicts;
     const verdicts = await db
       .select({
-        assetEvidenceId: views.assetEvidenceVerdicts.assetEvidenceId,
-        id: views.assetEvidenceVerdicts.id,
-        state: verdictState(views.assetEvidenceVerdicts.isExposed),
-        observedAt: views.assetEvidenceVerdicts.observedAt,
-        recordedAt: views.assetEvidenceVerdicts.recordedAt,
+        assetEvidenceId: verdict.assetEvidenceId,
+        scenario: verdictScenario({ views }),
+        id: verdict.id,
+        state: verdictState(verdict.isExposed),
+        observedAt: verdict.observedAt,
+        recordedAt: verdict.recordedAt,
       })
-      .from(views.assetEvidenceVerdicts)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceVerdicts.assetEvidenceId))
+      .from(verdict)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, verdict.assetEvidenceId))
       .where(and(
         isNotNull(views.assetEvidence.mitreTechniqueId),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
-      .orderBy(
-        views.assetEvidenceVerdicts.assetEvidenceId,
-        asc(views.assetEvidenceVerdicts.recordedAt),
-        asc(views.assetEvidenceVerdicts.observedAt),
-        asc(views.assetEvidenceVerdicts.id),
-      );
+      .orderBy(verdict.assetEvidenceId, asc(verdict.recordedAt), asc(verdict.observedAt), asc(verdict.id));
 
     const history = views.assetEvidenceHistory;
     const standing = await db
       .select({
         assetEvidenceId: history.assetEvidenceId,
+        marked: sql<boolean>`${sources.id} is not null`,
+        scenario: observationScenario({ views }),
         at: history.stateChangedAt,
         standing: sql<boolean>`${listStateOf(history.state, history.origin, sql`'expectation'`)} in ('applicable', 'passed')`,
       })
       .from(history)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
+      .leftJoin(sources, eq(sources.id, history.assetEvidenceSourceId))
       .where(and(
         isNotNull(views.assetEvidence.mitreTechniqueId),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
       .orderBy(history.assetEvidenceId, asc(history.stateChangedAt), asc(history.id));
-    const sources = views.assetEvidenceSources;
     const observations = await db
       .select({
         assetEvidenceId: sources.assetEvidenceId,
+        scenario: observationScenario({ views }),
         seenAt: sql<Date>`coalesce(${sources.lastSeenAt}, ${sources.observedAt})`.mapWith(sources.observedAt),
         // Closing an observation stamps its `observedAt`, a withdrawal its `withdrawnAt`.
         closedAt: sql<Date | null>`case when ${sources.status} = 'open' then null else coalesce(${sources.withdrawnAt}, ${sources.observedAt}) end`.mapWith(sources.observedAt),
@@ -1244,23 +1267,36 @@ export const controlValidationRepository = defineRepository({
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
 
-    const byEvidence = <R extends { assetEvidenceId: string }, T>(list: ReadonlyArray<R>, entryOf: (row: R) => T): Map<string, Array<T>> => {
+    const testOf = (assetEvidenceId: string, scenario: string | null): string => JSON.stringify([assetEvidenceId, scenario]);
+    const testsOfFinding = Map.groupBy(rows, (row) => row.id);
+    const byTest = <R extends { assetEvidenceId: string, scenario: string | null, marked?: boolean }, T>(
+      list: ReadonlyArray<R>,
+      entryOf: (row: R) => T,
+    ): Map<string, Array<T>> => {
       const grouped = new Map<string, Array<T>>();
       for (const row of list) {
-        const group = grouped.get(row.assetEvidenceId) ?? [];
-        group.push(entryOf(row));
-        grouped.set(row.assetEvidenceId, group);
+        const tests = row.marked === false
+          ? (testsOfFinding.get(row.assetEvidenceId) ?? []).map((test) => testOf(test.id, test.sourceScenarioId))
+          : [testOf(row.assetEvidenceId, row.scenario)];
+        for (const test of tests) {
+          const group = grouped.get(test) ?? [];
+          group.push(entryOf(row));
+          grouped.set(test, group);
+        }
       }
       return grouped;
     };
-    const verdictsByEvidence = byEvidence(verdicts, ({ id, state, observedAt, recordedAt }): TimelineVerdict => ({ id, state, observedAt, recordedAt }));
-    const standingByEvidence = byEvidence(standing, ({ at, standing: stands }): TimelineStanding => ({ at, standing: stands }));
-    const observationsByEvidence = byEvidence(observations, ({ seenAt, closedAt }): TimelineObservation => ({ seenAt, closedAt }));
-    return rows.map(({ id, ...row }) => ({
-      ...row,
-      verdicts: verdictsByEvidence.get(id) ?? [],
-      standing: standingByEvidence.get(id) ?? [],
-      observations: observationsByEvidence.get(id) ?? [],
-    }));
+    const verdictsByTest = byTest(verdicts, ({ id, state, observedAt, recordedAt }): TimelineVerdict => ({ id, state, observedAt, recordedAt }));
+    const standingByTest = byTest(standing, ({ at, standing: stands }): TimelineStanding => ({ at, standing: stands }));
+    const observationsByTest = byTest(observations, ({ seenAt, closedAt }): TimelineObservation => ({ seenAt, closedAt }));
+    return rows.map(({ id, ...row }) => {
+      const test = testOf(id, row.sourceScenarioId);
+      return {
+        ...row,
+        verdicts: verdictsByTest.get(test) ?? [],
+        standing: standingByTest.get(test) ?? [],
+        observations: observationsByTest.get(test) ?? [],
+      };
+    });
   },
 });

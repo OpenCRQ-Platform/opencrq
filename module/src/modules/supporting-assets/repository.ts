@@ -1,3 +1,4 @@
+import { newError } from '@app/utils';
 import { and, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
@@ -12,6 +13,7 @@ import type { OwnerCandidate } from './owner-resolution';
 import type { DefinitionTests, FiledDefinition } from './finding-definition';
 import type { AssetSortKey, SupportingAssetExposure } from './schema';
 import type { RepositoryContext } from '../../registry';
+import type { DrizzleDB } from '../../db';
 import { LATERAL_ON } from '../../db/lateral';
 import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
@@ -392,6 +394,334 @@ const buildAssetListFilters = (
   buildEstateFilter({ db, views }, params.mappedToOrganizationId ?? null),
   ...buildDependencyCandidateFilters({ db, views }, params.dependency ?? null),
 ].filter((c) => c !== undefined);
+
+type Executor = Pick<DrizzleDB, 'execute'>;
+
+/** What a merge folded: the observations it dropped, and those of them the one kept does not repeat. */
+export interface FoldCount { folded: number, differing: number }
+
+const uuidArray = (ids: ReadonlyArray<string>): SQL => sql`${sql.param(ids)}::uuid[]`;
+
+const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
+  (await raw.execute<{ id: string }>(query)).rows.map(({ id }) => id);
+
+/**
+ * The fold of colliding observations: of the observations a merge gathers on one finding, those of
+ * one connector and source finding id, or those a person made by hand, would break
+ * `asset_evidence_sources_uq` (finding, connector, source finding id, nulls not distinct). The latest
+ * observed stands, widened to the dates of the others, which go with their software and effects.
+ * `groups` pairs each finding of the merge with its survivor, the survivor with itself.
+ *
+ * Returns how many observations it folded, and how many of them said something the one kept does
+ * not: another location, scope, result, status, exposure or version, or software or an effect it lacks.
+ */
+const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<FoldCount> => {
+  const folds = (await raw.execute<{ folded_id: string, keeper_id: string }>(sql`
+    select r.id as folded_id, r.keeper_id
+    from (
+      select src.id, first_value(src.id) over w as keeper_id, row_number() over w as rank
+      from asset_evidence_sources src
+      join ${groups} on g.finding_id = src.asset_evidence_id
+      window w as (
+        partition by g.survivor_id, src.origin = 'manual',
+          case when src.origin <> 'manual' then src.connector_id end,
+          case when src.origin <> 'manual' then src.source_finding_id end
+        order by src.observed_at desc, src.id desc
+      )
+    ) r
+    where r.rank > 1
+  `)).rows;
+  if (folds.length === 0) {
+    return { folded: 0, differing: 0 };
+  }
+  const foldPairs = sql`unnest(${uuidArray(folds.map(({ folded_id: id }) => id))}, ${uuidArray(folds.map(({ keeper_id: id }) => id))}) f(folded_id, keeper_id)`;
+  const [differing] = (await raw.execute<{ differing: number }>(sql`
+    select count(*)::int as differing
+    from ${foldPairs}
+    join asset_evidence_sources fo on fo.id = f.folded_id
+    join asset_evidence ff on ff.id = fo.asset_evidence_id
+    join asset_evidence_sources k on k.id = f.keeper_id
+    join asset_evidence kf on kf.id = k.asset_evidence_id
+    where (coalesce(fo.location_port, ff.misconfiguration_port), fo.location_protocol, fo.location_path, fo.location_url, fo.scope,
+        fo.result, fo.status, fo.is_exposed, fo.installed_version, fo.fixed_version)
+      is distinct from (coalesce(k.location_port, kf.misconfiguration_port), k.location_protocol, k.location_path, k.location_url, k.scope,
+        k.result, k.status, k.is_exposed, k.installed_version, k.fixed_version)
+      or exists (
+        select e.capability_id, e.technique_external_id, e.function from asset_evidence_source_effects e where e.asset_evidence_source_id = fo.id
+        except
+        select e.capability_id, e.technique_external_id, e.function from asset_evidence_source_effects e where e.asset_evidence_source_id = k.id
+      )
+      or exists (
+        select w.vendor, w.name, w.version from asset_evidence_source_software w where w.asset_evidence_source_id = fo.id
+        except
+        select w.vendor, w.name, w.version from asset_evidence_source_software w where w.asset_evidence_source_id = k.id
+      )
+  `)).rows;
+  await raw.execute(sql`
+    update asset_evidence_history h set asset_evidence_source_id = f.keeper_id
+    from ${foldPairs}
+    where h.asset_evidence_source_id = f.folded_id
+  `);
+  await raw.execute(sql`
+    update asset_evidence_sources k set
+      first_seen_at = least(k.first_seen_at, w.first_seen_at),
+      last_seen_at = greatest(k.last_seen_at, w.last_seen_at),
+      last_reported_at = greatest(k.last_reported_at, w.last_reported_at)
+    from (
+      select f.keeper_id, min(src.first_seen_at) as first_seen_at, max(src.last_seen_at) as last_seen_at, max(src.last_reported_at) as last_reported_at
+      from ${foldPairs}
+      join asset_evidence_sources src on src.id = f.folded_id
+      group by f.keeper_id
+    ) w
+    where k.id = w.keeper_id
+  `);
+  await raw.execute(sql`delete from asset_evidence_sources src using ${foldPairs} where src.id = f.folded_id`);
+  return { folded: folds.length, differing: differing?.differing ?? 0 };
+};
+
+/**
+ * Merges each finding of `mergedIds` into the finding at the same position of `survivorIds`, one of
+ * its tenant and its definition: its observations, runs, history, markings and every record naming it
+ * move to the survivor, and it is deleted. A survivor whose findings stood in different states or
+ * decisions is handed back to its sources, which then give its state as `deriveFindingState` does.
+ *
+ * With `definitionId`, a definition of their tenant, a finding merges into an older one of its asset
+ * whatever their definitions, and the one survivor of each asset is filed under `definitionId`.
+ * The call is refused when a finding left out of the merge already holds that definition there.
+ *
+ * The upgrade to one finding per asset and definition runs these statements in its own SQL: a change
+ * here is a change there, and the merge tests run both.
+ */
+export const mergeFindings = async (
+  raw: Executor,
+  mergedIds: ReadonlyArray<string>,
+  survivorIds: ReadonlyArray<string>,
+  { definitionId }: { definitionId?: string } = {},
+): Promise<FoldCount> => {
+  if (mergedIds.length !== survivorIds.length) {
+    throw newError('mergeFindings: every merged finding names the finding it merges into');
+  }
+  if (mergedIds.length === 0) {
+    return { folded: 0, differing: 0 };
+  }
+  const merged = uuidArray(mergedIds);
+  const survivors = uuidArray([...new Set(survivorIds)]);
+  const pairs = sql`unnest(${merged}, ${uuidArray(survivorIds)}) p(merged_id, survivor_id)`;
+  const groups = sql`(select p.merged_id as finding_id, p.survivor_id from ${pairs} union select x, x from unnest(${survivors}) x) g`;
+
+  const misfiled = await raw.execute(sql`
+    select 1 from ${pairs}
+    left join asset_evidence m on m.id = p.merged_id
+    left join asset_evidence s on s.id = p.survivor_id
+    where m.id is null or s.id is null or m.tenant_id <> s.tenant_id or p.merged_id = any(${survivors})
+      or ${definitionId === undefined ? sql`m.definition_id <> s.definition_id` : sql`m.supporting_asset_id <> s.supporting_asset_id or (m.created_at, m.id) < (s.created_at, s.id)`}
+    union all
+    select 1 from unnest(${merged}) x group by x having count(*) > 1
+    limit 1
+  `);
+  if (misfiled.rows.length > 0) {
+    throw newError(definitionId === undefined
+      ? 'mergeFindings: a finding merges once, into a finding of its tenant and its definition that is not merged itself'
+      : 'mergeFindings: a finding merges once, into an older finding of its tenant and its asset that is not merged itself');
+  }
+  if (definitionId !== undefined) {
+    const unfileable = await raw.execute(sql`
+      select 1 from asset_evidence s
+      left join finding_definitions d on d.id = ${definitionId} and d.tenant_id = s.tenant_id
+      where s.id = any(${survivors}) and (
+        d.id is null
+        or exists (
+          select 1 from asset_evidence o
+          where o.tenant_id = s.tenant_id and o.supporting_asset_id = s.supporting_asset_id and o.id <> s.id and not o.id = any(${merged})
+            and (o.definition_id = d.id or o.id = any(${survivors}))
+        )
+      )
+      limit 1
+    `);
+    if (unfileable.rows.length > 0) {
+      throw newError('mergeFindings: the definition is not of the findings\' tenant, or another finding of the asset holds it or survives beside them');
+    }
+  }
+
+  await raw.execute(sql`
+    select 1 from asset_evidence
+    where id = any(${merged}) or id = any(${survivors})
+    order by supporting_asset_id, definition_id, id
+    for update
+  `);
+
+  const handedBack = await idsOf(raw, sql`
+    select g.survivor_id as id
+    from ${groups}
+    join asset_evidence f on f.id = g.finding_id
+    left join lateral (
+      select h.dismissal_type, h.dismissal_reason_code
+      from asset_evidence_history h
+      where h.tenant_id = f.tenant_id and h.asset_evidence_id = f.id
+      order by h.state_changed_at desc, h.id desc
+      limit 1
+    ) l on true
+    group by g.survivor_id
+    having count(distinct (f.current_state, f.current_state_origin, l.dismissal_type, l.dismissal_reason_code)) > 1
+  `);
+
+  // Each finding's history marked with its first observation, which its reappearances are counted on.
+  await raw.execute(sql`
+    update asset_evidence_history h set asset_evidence_source_id = o.id
+    from (
+      select distinct on (src.asset_evidence_id) src.asset_evidence_id, src.id, src.tenant_id
+      from asset_evidence_sources src
+      where src.asset_evidence_id = any(${merged}) or src.asset_evidence_id = any(${survivors})
+      order by src.asset_evidence_id, src.created_at, src.id
+    ) o
+    where h.tenant_id = o.tenant_id and h.asset_evidence_id = o.asset_evidence_id and h.asset_evidence_source_id is null
+  `);
+
+  const foldCount = await foldCollidingObservations(raw, groups);
+
+  // An observation stored without a location was made on its finding's port.
+  await raw.execute(sql`
+    update asset_evidence_sources src set
+      asset_evidence_id = p.survivor_id,
+      location_port = coalesce(src.location_port, m.misconfiguration_port)
+    from ${pairs}
+    join asset_evidence m on m.id = p.merged_id
+    where src.asset_evidence_id = p.merged_id
+  `);
+  await raw.execute(sql`
+    update asset_evidence_history h set asset_evidence_id = p.survivor_id
+    from ${pairs}
+    join asset_evidence m on m.id = p.merged_id
+    where h.tenant_id = m.tenant_id and h.asset_evidence_id = p.merged_id
+  `);
+  await raw.execute(sql`update asset_evidence_verdicts v set asset_evidence_id = p.survivor_id from ${pairs} where v.asset_evidence_id = p.merged_id`);
+
+  await raw.execute(sql`
+    update asset_evidence s set
+      marking_refs = case when s.marking_refs @> u.refs then s.marking_refs else u.refs end,
+      evaluated_at = greatest(s.evaluated_at, u.evaluated_at)
+    from (
+      select g.survivor_id,
+        coalesce(array_agg(distinct r.ref) filter (where r.ref is not null), '{}') as refs,
+        max(f.evaluated_at) as evaluated_at
+      from ${groups}
+      join asset_evidence f on f.id = g.finding_id
+      left join lateral unnest(f.marking_refs) r(ref) on true
+      group by g.survivor_id
+    ) u
+    where s.id = u.survivor_id
+      and (not s.marking_refs @> u.refs or s.evaluated_at is distinct from greatest(s.evaluated_at, u.evaluated_at))
+  `);
+
+  // A survivor no recompute scored yet takes a merged finding's score until the next one.
+  await raw.execute(sql`
+    update finding_scores x set asset_evidence_id = c.survivor_id
+    from (
+      select distinct on (p.survivor_id) p.survivor_id, p.merged_id
+      from ${pairs}
+      join finding_scores f on f.asset_evidence_id = p.merged_id
+      where not exists (select 1 from finding_scores k where k.asset_evidence_id = p.survivor_id)
+      order by p.survivor_id, p.merged_id
+    ) c
+    where x.asset_evidence_id = c.merged_id
+  `);
+  await raw.execute(sql`update finding_score_history x set asset_evidence_id = p.survivor_id from ${pairs} where x.asset_evidence_id = p.merged_id`);
+  await raw.execute(sql`update asset_technique_scores x set asset_evidence_id = p.survivor_id from ${pairs} where x.asset_evidence_id = p.merged_id`);
+  await raw.execute(sql`update asset_posture_history x set worst_asset_evidence_id = p.survivor_id from ${pairs} where x.worst_asset_evidence_id = p.merged_id`);
+  await raw.execute(sql`
+    insert into entry_openings (tenant_id, asset_evidence_id, supporting_asset_id, mitre_technique_id, cve_id, opening, threat)
+    select x.tenant_id, p.survivor_id, s.supporting_asset_id, x.mitre_technique_id, x.cve_id, x.opening, x.threat
+    from ${pairs}
+    join entry_openings x on x.asset_evidence_id = p.merged_id
+    join asset_evidence s on s.id = p.survivor_id
+    on conflict do nothing
+  `);
+
+  await raw.execute(sql`delete from asset_evidence where id = any(${merged})`);
+  if (definitionId !== undefined) {
+    await raw.execute(sql`update asset_evidence set definition_id = ${definitionId} where id = any(${survivors}) and definition_id <> ${definitionId}`);
+  }
+
+  // The history and the runs moved by update, which their refresh triggers do not follow.
+  await raw.execute(sql`
+    update asset_evidence e set
+      current_state = coalesce(d.state, 'applicable'),
+      current_state_changed_at = coalesce(d.state_changed_at, e.created_at),
+      current_state_since = coalesce(d.entered_at, e.created_at),
+      current_state_origin = d.origin,
+      reappearance_count = coalesce(d.reappearances, 0)
+    from asset_evidence t
+    cross join lateral asset_evidence_derived_state((
+      select array_agg(h order by h.state_changed_at, h.id)
+      from asset_evidence_history h
+      where h.tenant_id = t.tenant_id and h.asset_evidence_id = t.id
+    )) d
+    where t.id = any(${survivors}) and e.id = t.id
+  `);
+  await raw.execute(sql`
+    update asset_evidence e set
+      latest_verdict_exposed = r.is_exposed,
+      latest_verdict_observed_at = r.observed_at
+    from asset_evidence t
+    cross join lateral (
+      select v.is_exposed, v.observed_at
+      from asset_evidence_verdicts v
+      where v.tenant_id = t.tenant_id and v.asset_evidence_id = t.id
+      order by v.recorded_at desc, v.observed_at desc, v.id desc
+      limit 1
+    ) r
+    where t.id = any(${survivors}) and e.id = t.id
+  `);
+
+  if (handedBack.length > 0) {
+    const handed = uuidArray(handedBack);
+    // A source's state is handed back, never a person's decision.
+    await raw.execute(sql`
+      insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
+      select gen_random_uuid(), e.tenant_id, e.id, now(), null, case
+        when exists (
+          select 1 from asset_evidence_sources src
+          where src.tenant_id = e.tenant_id and src.asset_evidence_id = e.id and src.origin <> 'manual'
+        ) then e.current_state
+        else ${DEFAULT_EVIDENCE_STATE}
+      end, null, 'reset'
+      from asset_evidence e
+      where e.id = any(${handed})
+    `);
+    // `deriveFindingState` over every observation but a person's, after the handover above.
+    await raw.execute(sql`
+      insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
+      select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', d.observed_at, d.state, d.reason, d.origin
+      from asset_evidence e
+      cross join lateral (
+        select
+          case when o.opened_at is not null then 'applicable' else 'dismissed' end as state,
+          case when o.opened_at is not null then 'exposed' when o.reporting then 'not_exposed' else 'no_longer_reported' end as origin,
+          case when o.opened_at is not null then o.opened_at when o.reporting then o.closed_at else o.silent_at end as observed_at,
+          case when o.opened_at is not null then o.opening_reason when o.reporting then o.closing_reason end as reason
+        from (
+          select
+            (array_agg(s.observed_at order by s.observed_at, s.id) filter (where s.reporting and s.exposed))[1] as opened_at,
+            (array_agg(s.reason order by s.observed_at, s.id) filter (where s.reporting and s.exposed))[1] as opening_reason,
+            bool_or(s.reporting) as reporting,
+            max(s.observed_at) filter (where s.reporting or s.exposed) as closed_at,
+            (array_agg(s.reason order by s.observed_at desc, s.id desc) filter (where s.reporting))[1] as closing_reason,
+            max(s.observed_at) as silent_at
+          from (
+            select src.id, src.observed_at, src.reason,
+              src.status in ('open', 'fixed') as reporting,
+              case when src.status in ('open', 'fixed') then src.status = 'open' and src.result is distinct from 'pass' else src.is_exposed end as exposed
+            from asset_evidence_sources src
+            where src.tenant_id = e.tenant_id and src.asset_evidence_id = e.id and src.origin <> 'manual'
+          ) s
+          having count(*) > 0
+        ) o
+      ) d
+      where e.id = any(${handed})
+    `);
+  }
+  return foldCount;
+};
 
 export const supportingAssetsRepository = defineRepository({
   insertSupportingAsset: ({ db }, values: typeof supportingAssets.$inferInsert) =>
@@ -1135,8 +1465,8 @@ export const supportingAssetsRepository = defineRepository({
   /**
    * Folds `duplicateIds` into `survivorId` (opencrq #767): every row keyed on a duplicate moves to
    * the survivor, unless the survivor already holds a row with the same key, in which case the
-   * duplicate's row is dropped with the duplicate (a finding the two shared keeps the survivor's
-   * finding, and the duplicate's sources move onto it first). The duplicates are then deleted.
+   * duplicate's row is dropped with the duplicate, and the findings of one definition merge into one.
+   * The duplicates are then deleted.
    * Runs on the caller's transaction, after both sides are locked for deletion.
    */
   mergeSupportingAssetsInto: async ({ rawDb }, tenantId: string, survivorId: string, duplicateIds: Array<string>) => {
@@ -1148,50 +1478,20 @@ export const supportingAssetsRepository = defineRepository({
     const t = sql`${tenantId}::uuid`;
     // eslint-disable-next-line no-restricted-syntax -- a merge rewrites the asset key of rows across tables no view writes; every statement is scoped on the tenant and on assets the caller locked
     const tx = rawDb();
-    // Findings first: a duplicate's finding the survivor also holds folds its sources onto the survivor's.
-    await tx.execute(sql`
-      with pairs as (
-        select d.id as dup_id, k.id as keep_id
-        from asset_evidence d
-        join asset_evidence k on k.tenant_id = d.tenant_id and k.supporting_asset_id = ${s}
-          and k.cve_id is not distinct from d.cve_id
-          and k.mitre_technique_id is not distinct from d.mitre_technique_id
-          and k.expectation_type is not distinct from d.expectation_type
-          and k.security_platform_type is not distinct from d.security_platform_type
-          and k.source_scenario_id is not distinct from d.source_scenario_id
-          and k.misconfiguration_check is not distinct from d.misconfiguration_check
-          and k.misconfiguration_kind is not distinct from d.misconfiguration_kind
-          and k.misconfiguration_port is not distinct from d.misconfiguration_port
-          and k.misconfiguration_detail is not distinct from d.misconfiguration_detail
-        where d.tenant_id = ${t} and d.supporting_asset_id = any(${dups})
-      )
-      update asset_evidence_sources src set asset_evidence_id = pairs.keep_id
-      from pairs
-      where src.asset_evidence_id = pairs.dup_id
-        and not exists (
-          select 1 from asset_evidence_sources o
-          where o.asset_evidence_id = pairs.keep_id
-            and ((o.connector_id is not distinct from src.connector_id and o.source_finding_id = src.source_finding_id)
-              or (o.origin = 'manual' and src.origin = 'manual'))
-        )
-    `);
-    await tx.execute(sql`
-      update asset_evidence d set supporting_asset_id = ${s}
-      where d.tenant_id = ${t} and d.supporting_asset_id = any(${dups})
-        and not exists (
-          select 1 from asset_evidence k
-          where k.tenant_id = d.tenant_id and k.supporting_asset_id = ${s}
-            and k.cve_id is not distinct from d.cve_id
-            and k.mitre_technique_id is not distinct from d.mitre_technique_id
-            and k.expectation_type is not distinct from d.expectation_type
-            and k.security_platform_type is not distinct from d.security_platform_type
-            and k.source_scenario_id is not distinct from d.source_scenario_id
-            and k.misconfiguration_check is not distinct from d.misconfiguration_check
-            and k.misconfiguration_kind is not distinct from d.misconfiguration_kind
-            and k.misconfiguration_port is not distinct from d.misconfiguration_port
-            and k.misconfiguration_detail is not distinct from d.misconfiguration_detail
-        )
-    `);
+    // Findings first: of each definition the assets hold, the survivor's finding stands, else the oldest,
+    // and the others merge into it before it moves onto the survivor.
+    const findingMerges = (await tx.execute<{ id: string, keep_id: string }>(sql`
+      select g.id, g.keep_id
+      from (
+        select e.id, first_value(e.id) over w as keep_id, row_number() over w as rank
+        from asset_evidence e
+        where e.tenant_id = ${t} and (e.supporting_asset_id = ${s} or e.supporting_asset_id = any(${dups}))
+        window w as (partition by e.definition_id order by e.supporting_asset_id = ${s} desc, e.created_at, e.id)
+      ) g
+      where g.rank > 1
+    `)).rows;
+    await mergeFindings(tx, findingMerges.map(({ id }) => id), findingMerges.map(({ keep_id: keepId }) => keepId));
+    await tx.execute(sql`update asset_evidence d set supporting_asset_id = ${s} where d.tenant_id = ${t} and d.supporting_asset_id = any(${dups})`);
     await tx.execute(sql`update entry_openings e set supporting_asset_id = ae.supporting_asset_id from asset_evidence ae where e.asset_evidence_id = ae.id and e.tenant_id = ${t} and e.supporting_asset_id = any(${dups}) and ae.supporting_asset_id = ${s}`);
     // Rows keyed on the asset alone or with other columns: moved where the survivor holds no twin.
     const moves: Array<[string, string, Array<string>]> = [
@@ -2581,15 +2881,8 @@ export const supportingAssetsRepository = defineRepository({
       id: row.id,
       isNew: attemptedIds.has(row.id),
       supportingAssetId: row.supportingAssetId,
+      definitionId: row.definitionId,
       cveId: row.cveId,
-      mitreTechniqueId: row.mitreTechniqueId,
-      expectationType: row.expectationType,
-      securityPlatformType: row.securityPlatformType,
-      sourceScenarioId: row.sourceScenarioId,
-      misconfigurationCheck: row.misconfigurationCheck,
-      misconfigurationKind: row.misconfigurationKind,
-      misconfigurationPort: row.misconfigurationPort,
-      misconfigurationDetail: row.misconfigurationDetail,
     }));
   },
   upsertAssetEvidenceSourceBatch: async ({ db }, rows: Array<typeof assetEvidenceSources.$inferInsert>) => {
@@ -2661,6 +2954,8 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        definitionKind: views.findingDefinitions.kind,
+        definitionIdentifier: views.findingDefinitions.identifier,
         origin: views.assetEvidenceSources.origin,
         status: views.assetEvidenceSources.status,
         result: views.assetEvidenceSources.result,
@@ -2668,6 +2963,7 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .where(and(
         eq(views.assetEvidenceSources.source, source),
@@ -2789,6 +3085,7 @@ export const supportingAssetsRepository = defineRepository({
     { db },
     rows: Array<{
       id: string,
+      sourceScenarioId: string | null,
       sourceScenarioName: string | null,
       sourceSimulationId: string | null,
       sourceInjectId: string | null,
@@ -2799,6 +3096,7 @@ export const supportingAssetsRepository = defineRepository({
     }
     const buildCaseExpression = (
       fallbackColumn:
+        | typeof assetEvidence.sourceScenarioId
         | typeof assetEvidence.sourceScenarioName
         | typeof assetEvidence.sourceSimulationId
         | typeof assetEvidence.sourceInjectId,
@@ -2816,7 +3114,7 @@ export const supportingAssetsRepository = defineRepository({
     await db
       .update(assetEvidence)
       .set({
-        // sourceScenarioId is part of asset_evidence_uq, so it never changes for an existing row.
+        sourceScenarioId: buildCaseExpression(assetEvidence.sourceScenarioId, (row) => row.sourceScenarioId),
         sourceScenarioName: buildCaseExpression(assetEvidence.sourceScenarioName, (row) => row.sourceScenarioName),
         sourceSimulationId: buildCaseExpression(assetEvidence.sourceSimulationId, (row) => row.sourceSimulationId),
         sourceInjectId: buildCaseExpression(assetEvidence.sourceInjectId, (row) => row.sourceInjectId),

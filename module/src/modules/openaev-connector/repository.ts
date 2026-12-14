@@ -6,6 +6,7 @@ import type { OpenaevStream, OpenaevSyncStreamName, ScanResult } from './schema'
 import type { RepositoryContext } from '../../registry';
 import { defineRepository } from '../../registry';
 import { VULNERABILITY_SCANNER_PLATFORM_TYPE } from '../controls/capability/scan-reading';
+import { viewsByTestRun } from '../supporting-assets/test-runs';
 import {
   isOpenaevSnapshotStream,
   OPENAEV_STREAMS,
@@ -561,28 +562,40 @@ export const openaevConnectorRepository = defineRepository({
     };
   },
 
+  /** A test counts once per scenario it ran in, a finding no test reported on once. */
   findStoredPosture: async (
-    { db, views }, supportingAssetId: string,
+    findings, supportingAssetId: string,
   ): Promise<StoredPostureCounts | null> => {
-    const exposed = views.assetEvidence.latestVerdictExposed;
+    const { db, views } = findings;
     const fromOpenaev = db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
       .from(views.assetEvidenceSources)
       .innerJoin(views.integrationSettings, and(
         eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId),
         eq(views.integrationSettings.source, 'openaev'),
       ));
-    const [row] = await db
-      .select({
-        success: sql<number>`count(*) filter (where ${exposed} = false)`.mapWith(Number),
-        failed: sql<number>`count(*) filter (where ${exposed} = true)`.mapWith(Number),
-      })
-      .from(views.assetEvidence)
-      .where(and(
-        eq(views.assetEvidence.supportingAssetId, supportingAssetId),
-        isNotNull(exposed),
-        inArray(views.assetEvidence.id, fromOpenaev),
-      ));
-    return row && row.success + row.failed > 0 ? row : null;
+    const tally = async (counted: RepositoryContext['views'], untested?: SQL) => {
+      const exposed = counted.assetEvidence.latestVerdictExposed;
+      const [row] = await db
+        .select({
+          success: sql<number>`count(*) filter (where ${exposed} = false)`.mapWith(Number),
+          failed: sql<number>`count(*) filter (where ${exposed} = true)`.mapWith(Number),
+        })
+        .from(counted.assetEvidence)
+        .where(and(
+          eq(counted.assetEvidence.supportingAssetId, supportingAssetId),
+          isNotNull(exposed),
+          inArray(counted.assetEvidence.id, fromOpenaev),
+          untested,
+        ));
+      return { success: row?.success ?? 0, failed: row?.failed ?? 0 };
+    };
+    const tested = await tally(viewsByTestRun(findings));
+    const untested = await tally(views, notExists(db.select({ id: views.assetEvidenceSources.id }).from(views.assetEvidenceSources).where(and(
+      eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id),
+      isNotNull(views.assetEvidenceSources.result),
+    ))));
+    const row = { success: tested.success + untested.success, failed: tested.failed + untested.failed };
+    return row.success + row.failed > 0 ? row : null;
   },
 
   stampDescriptionsFetched: async (

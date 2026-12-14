@@ -105,6 +105,7 @@ const opened = (mitreTechniqueId: string, techniqueExternalId: string, fn: strin
   evidenceId,
   check: 'tls-pqc',
   kind: 'legacy_protocol',
+  findingName: 'Legacy TLS protocol accepted',
   findingKind: 'misconfiguration',
   port: 443,
   sources: ['openaev'],

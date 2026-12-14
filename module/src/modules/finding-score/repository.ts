@@ -29,6 +29,8 @@ import { findingAsset } from '../supporting-assets/finding-asset';
 import { reportedObservation } from '../supporting-assets/reported-observation';
 import { findingKindOfColumns } from '../supporting-assets/finding-kind';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
+import { viewsByTestRun } from '../supporting-assets/test-runs';
+import { findingPort } from '../supporting-assets/finding-port';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
 import {
   assetPostureHistory,
@@ -631,12 +633,20 @@ const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext
   );
 };
 
-/** A check's finding, worst first: applicable, then set aside or closed, then passed, which only a check that tests can read. */
+/**
+ * A check's finding, worst first: applicable, then set aside or closed, then passed, which only a check
+ * that tests can read, and only when none of its ports still fails under a person's decision.
+ */
 const MISCONFIGURATION_PASSED_RANK = 2;
 const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<number>`(case
   when ${views.assetEvidence.currentState} = ${'applicable' satisfies EvidenceState} then 0
   when ${views.assetEvidence.latestVerdictExposed} = false
-    and ${views.assetEvidence.misconfigurationCheck} = ${TESTED_MISCONFIGURATION_CHECK} then ${MISCONFIGURATION_PASSED_RANK}
+    and ${views.assetEvidence.misconfigurationCheck} = ${TESTED_MISCONFIGURATION_CHECK}
+    and not exists (
+      select 1 from ${views.assetEvidenceSources}
+      where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
+        and ${views.assetEvidenceSources.status} = 'open' and ${views.assetEvidenceSources.isExposed}
+    ) then ${MISCONFIGURATION_PASSED_RANK}
   else 1 end)`;
 
 /** Each asset carrying a finding of the kind in the estate, in the state of its worst port. */
@@ -935,6 +945,7 @@ const memberEventsPage = async (
       dismissalReasonCode: history.dismissalReasonCode,
       changedByUserId: history.changedByUserId,
       origin: history.origin,
+      sourceId: history.assetEvidenceSourceId,
     })
     .from(history)
     .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
@@ -952,7 +963,11 @@ const memberEventsPage = async (
         assetName: views.supportingAssets.name,
         assetDerivedName: views.supportingAssets.derivedName,
         securityPlatformType: views.assetEvidence.securityPlatformType,
-        port: views.assetEvidence.misconfigurationPort,
+        // A row a merge marked was made on its observation's port.
+        port: sql<number | null>`coalesce((
+          select ${views.assetEvidenceSources.locationPort} from ${views.assetEvidenceSources}
+          where ${views.assetEvidenceSources.id} = ${changesPage.sourceId}
+        ), ${views.assetEvidence.misconfigurationPort})`,
         stateChangedAt: changesPage.stateChangedAt,
         observedAt: changesPage.observedAt,
         state: changesPage.state,
@@ -1139,10 +1154,12 @@ export const findingScoreRepository = defineRepository({
    * Passing `supportingAssetId` narrows the reading to one asset; omitting it reads the estate.
    */
   findTechniqueTestRecords: async (
-    { db, views },
+    findings,
     techniqueIds: Array<string>,
     supportingAssetId?: string,
   ) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     if (techniqueIds.length === 0) {
       return [];
     }
@@ -1158,7 +1175,7 @@ export const findingScoreRepository = defineRepository({
         // The driver hands an aggregate back as a raw string, so the column's own mapper is what
         // makes this a Date rather than something that merely types as one.
         lastRunAt: sql<Date | null>`max(greatest(${views.assetEvidence.evaluatedAt}, ${latestVerdict.observedAt}))`
-          .mapWith(views.assetEvidence.evaluatedAt),
+          .mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(
@@ -1200,13 +1217,15 @@ export const findingScoreRepository = defineRepository({
    * through every declaration standing on the technique, including those it never exercised.
    */
   findLetThroughPlatformsByTechnique: async (
-    { db, views },
+    findings,
     techniqueIds: Array<string>,
     supportingAssetId: string,
   ) => {
     if (techniqueIds.length === 0) {
       return [];
     }
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestVerdict = storedFindingVerdict({ views });
 
     return db
@@ -1231,7 +1250,9 @@ export const findingScoreRepository = defineRepository({
   },
 
   /** Over every technique the asset was tested on, counted as `findTechniqueTestRecords` counts them. */
-  findAssetTechniqueTestRecords: async ({ db, views }, supportingAssetId: string) => {
+  findAssetTechniqueTestRecords: async (findings, supportingAssetId: string) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestVerdict = storedFindingVerdict({ views });
     return db
       .select({
@@ -1249,7 +1270,9 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.assetEvidence.mitreTechniqueId, views.assetEvidence.expectationType);
   },
 
-  findTechniqueTestPlatforms: async ({ db, views }, mitreTechniqueId: string, supportingAssetId: string) => {
+  findTechniqueTestPlatforms: async (findings, mitreTechniqueId: string, supportingAssetId: string) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestVerdict = storedFindingVerdict({ views });
     return db
       .select({
@@ -1258,7 +1281,7 @@ export const findingScoreRepository = defineRepository({
         held: count(sql`case when ${latestVerdict.state} = 'dismissed' then 1 end`),
         total: count(),
         lastRunAt: sql<Date | null>`max(greatest(${views.assetEvidence.evaluatedAt}, ${latestVerdict.observedAt}))`
-          .mapWith(views.assetEvidence.evaluatedAt),
+          .mapWith(views.assetEvidenceSources.evaluatedAt),
       })
       .from(views.assetEvidence)
       .where(and(
@@ -2062,7 +2085,7 @@ export const findingScoreRepository = defineRepository({
         expectationType: views.assetEvidence.expectationType,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
-        misconfigurationPort: views.assetEvidence.misconfigurationPort,
+        misconfigurationPort: findingPort(views),
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
         definitionId: views.assetEvidence.definitionId,
         misconfigurationCounted: sql<boolean | null>`case when ${views.assetEvidence.misconfigurationKind} is null then null else exists (
@@ -2653,12 +2676,13 @@ export const findingScoreRepository = defineRepository({
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
         .where(memberWhere),
       db
-        .selectDistinct({ port: views.assetEvidence.misconfigurationPort })
+        .selectDistinct({ port: sql<number>`coalesce(${views.assetEvidenceSources.locationPort}, ${views.assetEvidence.misconfigurationPort})` })
         .from(views.assetEvidence)
         .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-        .where(and(memberWhere, isNotNull(views.assetEvidence.misconfigurationPort)))
-        .orderBy(asc(views.assetEvidence.misconfigurationPort)),
+        .leftJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
+        .where(and(memberWhere, sql`coalesce(${views.assetEvidenceSources.locationPort}, ${views.assetEvidence.misconfigurationPort}) is not null`))
+        .orderBy(sql`1`),
       reportedSourcesWhere({ db, views }, and(memberWhere, exists(db.select({ one: sql`1` })
         .from(views.supportingAssets)
         .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
@@ -3121,7 +3145,10 @@ export const findingScoreRepository = defineRepository({
     };
   },
 
-  /** Counted as `findTechniqueTestRecords` counts them: a dismissed verdict is the expectation holding. */
+  /**
+   * Counted as `findTechniqueTestRecords` counts them, one per test: a dismissed verdict is the
+   * expectation holding. A finding whose verdicts no observation reports counts once.
+   */
   findTechniqueTestTallies: async (
     { db, views },
     params: { mappedToOrganizationId: string | null, upTo?: Date },
@@ -3131,16 +3158,36 @@ export const findingScoreRepository = defineRepository({
       findingsOnEstate({ db, views }, params.mappedToOrganizationId),
     );
     if (params.upTo === undefined) {
-      const stored = storedFindingVerdict({ views });
-      return db
-        .select({
-          expectationType: views.assetEvidence.expectationType,
-          held: count(sql`case when ${stored.state} = 'dismissed' then 1 end`),
-          total: count(),
-        })
-        .from(views.assetEvidence)
-        .where(and(stored.spoken, onEstate))
-        .groupBy(views.assetEvidence.expectationType);
+      const tally = (read: typeof views, unreported?: SQL) => {
+        const stored = storedFindingVerdict({ views: read });
+        return db
+          .select({
+            expectationType: read.assetEvidence.expectationType,
+            held: count(sql`case when ${stored.state} = 'dismissed' then 1 end`),
+            total: count(),
+          })
+          .from(read.assetEvidence)
+          .where(and(
+            stored.spoken,
+            isNotNull(read.assetEvidence.mitreTechniqueId),
+            findingsOnEstate({ db, views: read }, params.mappedToOrganizationId),
+            unreported,
+          ))
+          .groupBy(read.assetEvidence.expectationType);
+      };
+      const [byTest, unreported] = await Promise.all([
+        tally(viewsByTestRun({ db, views })),
+        tally(views, notExists(db.select({ one: sql`1` }).from(views.assetEvidenceSources).where(and(
+          eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id),
+          isNotNull(views.assetEvidenceSources.result),
+        )))),
+      ]);
+      return Object.values(Object.groupBy([...byTest, ...unreported], (row) => String(row.expectationType)))
+        .flatMap((rows) => (rows === undefined ? [] : [{
+          expectationType: rows[0].expectationType,
+          held: rows.reduce((sum, row) => sum + Number(row.held), 0),
+          total: rows.reduce((sum, row) => sum + Number(row.total), 0),
+        }]));
     }
     const latestVerdict = estateRunVerdictsUpTo({ db, views }, params.mappedToOrganizationId, params.upTo);
     return db

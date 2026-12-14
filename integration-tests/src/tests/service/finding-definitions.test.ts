@@ -17,7 +17,7 @@ import {
   TLS_PQC_CHECK_NAMES,
   UNRECOGNISED_LINE_KIND,
 } from '@app/module';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backendPid, untilBlockedOn } from '../../helpers/overlapping-writes';
@@ -180,12 +180,12 @@ describe('Finding definitions', () => {
       expectation(`${technique.externalId}:prevention:EDR`, 'prevent', 'EDR'),
     ]);
     const findings = await definitionsOfFindings(assetId);
-    expect(findings).toHaveLength(5);
+    expect(findings).toHaveLength(4);
     expect(new Set(findings.map((row) => row.definitionId)).size).toBe(4);
   });
 
   describe('a weakness no CVE names', () => {
-    it('should file two spellings of one OpenAEV weakness as two findings sharing one definition, named by the first', async () => {
+    it('should file two spellings of one OpenAEV weakness as one finding under one definition, named by the first', async () => {
       const assetId = await asset();
       await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } })]);
       await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: '  directory \t LISTING ' } })]);
@@ -193,9 +193,7 @@ describe('Finding definitions', () => {
       expect(await definitions()).toEqual([expect.objectContaining({
         kind: 'misconfiguration', identifier: 'directory listing', code: null, name: 'Directory listing', testsTechniques: null,
       })]);
-      const findings = await definitionsOfFindings(assetId);
-      expect(findings).toHaveLength(2);
-      expect(new Set(findings.map((row) => row.definitionId)).size).toBe(1);
+      expect(await definitionsOfFindings(assetId)).toHaveLength(1);
     });
 
     it('should file the same weakness text from OpenAEV and from XTM One under one definition, its provider prefix kept', async () => {
@@ -319,7 +317,7 @@ describe('Finding definitions', () => {
   });
 
   it('should merge, as the migration that dropped the namespace did, three definitions folding to one key and the values a person removed from them', async () => {
-    const assetId = await asset();
+    const assetIds = [await asset(), await asset(), await asset()];
     const [dit, pki] = await Promise.all(['DIT', 'PKI'].map(async (externalId) =>
       (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id));
     const held = [
@@ -331,8 +329,9 @@ describe('Finding definitions', () => {
       await db.insert(findingDefinitions).values([{ ...definition, tenantId, kind: 'misconfiguration' }]);
     }
     const [survivor, second, third] = held.map((definition) => definition.id);
-    await db.insert(assetEvidence).values(held.map(({ id, name }) => ({
-      id: uuidv7(), supportingAssetId: assetId, tenantId, misconfigurationCheck: 'openaev-weakness' as const, misconfigurationKind: 'openaev_weakness' as const,
+    // One asset each: an asset holds one finding per definition, and the three become one.
+    await db.insert(assetEvidence).values(held.map(({ id, name }, index) => ({
+      id: uuidv7(), supportingAssetId: assetIds[index], tenantId, misconfigurationCheck: 'openaev-weakness' as const, misconfigurationKind: 'openaev_weakness' as const,
       misconfigurationDetail: name, definitionId: id,
     })));
     await db.insert(findingDefinitionMappingRemovals).values([
@@ -353,7 +352,7 @@ describe('Finding definitions', () => {
     });
 
     expect((await definitions()).map(({ id, identifier }) => ({ id, identifier }))).toEqual([{ id: survivor, identifier: 'directory listing' }]);
-    expect((await definitionsOfFindings(assetId)).map((row) => row.definitionId)).toEqual([survivor, survivor, survivor]);
+    expect((await Promise.all(assetIds.map(definitionsOfFindings))).flat().map((row) => row.definitionId)).toEqual([survivor, survivor, survivor]);
     expect((await db.select({ definitionId: findingDefinitionMappingRemovals.definitionId, capabilityId: findingDefinitionMappingRemovals.capabilityId, technique: findingDefinitionMappingRemovals.techniqueExternalId })
       .from(findingDefinitionMappingRemovals)).toSorted((a, b) => `${a.capabilityId}${a.technique}`.localeCompare(`${b.capabilityId}${b.technique}`)))
       .toEqual([
@@ -396,14 +395,15 @@ describe('Finding definitions', () => {
     await sync(filed.map((kind) => observed(assetId, { misconfiguration: { check: 'tls-pqc', kind, port: 443 } })));
     const [{ id: definitionId }] = await definitions();
     const rollback = new Error('rollback');
+    const unfiledAssetIds = [await asset(), await asset()];
 
     await expect(db.transaction(async (tx) => {
       await tx.execute(sql`ALTER TABLE asset_evidence DISABLE TRIGGER asset_evidence_file_definition`);
-      await tx.insert(assetEvidence).values((['handshake_failed', 'not_checked'] as const).map((kind) => ({
-        id: uuidv7(), supportingAssetId: assetId, tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, misconfigurationPort: 443, definitionId,
+      await tx.insert(assetEvidence).values((['handshake_failed', 'not_checked'] as const).map((kind, index) => ({
+        id: uuidv7(), supportingAssetId: unfiledAssetIds[index], tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, misconfigurationPort: 443, definitionId,
       })));
       await tx.execute(sql.raw(legacyTlsPqcDelete()));
-      const kept = await tx.select({ kind: assetEvidence.misconfigurationKind }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+      const kept = await tx.select({ kind: assetEvidence.misconfigurationKind }).from(assetEvidence).where(inArray(assetEvidence.supportingAssetId, [assetId, ...unfiledAssetIds]));
       expect(kept.map((row) => row.kind).toSorted()).toEqual(filed.toSorted());
       throw rollback;
     })).rejects.toBe(rollback);

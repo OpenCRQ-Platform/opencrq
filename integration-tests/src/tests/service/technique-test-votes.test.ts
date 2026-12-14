@@ -118,10 +118,9 @@ describe('the votes a technique test casts on tested efficacy', () => {
   });
 
   it('should cast no vote from a Resolved finding nor from a Set aside one, their observation still open', async () => {
-    const assetId = await host();
-    const resolved = await tested(assetId, { scenario: 'scenario-a' });
-    const setAside = await tested(assetId, { scenario: 'scenario-b' });
-    await tested(assetId, { scenario: 'scenario-c', passed: true });
+    const resolved = await tested(await host(), { scenario: 'scenario-a' });
+    const setAside = await tested(await host(), { scenario: 'scenario-b' });
+    await tested(await host(), { scenario: 'scenario-c', passed: true });
     await db.insert(assetEvidenceHistory).values([{
       id: uuidv7(), tenantId: tenant.tenantId, assetEvidenceId: resolved, state: 'dismissed', stateChangedAt: new Date(), observedAt: new Date(), origin: 'no_longer_reported',
     }]);
@@ -133,9 +132,8 @@ describe('the votes a technique test casts on tested efficacy', () => {
   });
 
   it('should cast no vote from a finding whose only observation is retired, its state left as it was', async () => {
-    const assetId = await host();
-    const retired = await tested(assetId, { scenario: 'scenario-a' });
-    await tested(assetId, { scenario: 'scenario-b', passed: true });
+    const retired = await tested(await host(), { scenario: 'scenario-a' });
+    await tested(await host(), { scenario: 'scenario-b', passed: true });
     await db.update(assetEvidenceSources).set({ status: 'retired' }).where(eq(assetEvidenceSources.assetEvidenceId, retired));
 
     expect((await votes()).EDR).toEqual({ tests: 1, heldTests: 1, hostsTested: 1 });
@@ -155,7 +153,8 @@ describe('the votes a technique test casts on tested efficacy', () => {
     const assetId = await host();
     const silent = await tested(assetId, { scenario: 'scenario-a' });
     await tested(assetId, { scenario: 'scenario-b', passed: true });
-    await db.update(assetEvidenceSources).set({ result: null }).where(eq(assetEvidenceSources.assetEvidenceId, silent));
+    await db.update(assetEvidenceSources).set({ result: null })
+      .where(and(eq(assetEvidenceSources.assetEvidenceId, silent), eq(assetEvidenceSources.scope, 'scenario-a')));
 
     expect((await votes()).EDR).toEqual({ tests: 1, heldTests: 1, hostsTested: 1 });
   });

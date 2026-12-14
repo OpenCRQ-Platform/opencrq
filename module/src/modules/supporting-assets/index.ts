@@ -13,7 +13,7 @@ export { manualEntryMessages } from './manual-entry';
 export { fitDefenceFamily } from './message-bounds';
 export { OBSERVATION_MESSAGE_VERSION, OBSERVATION_TECHNIQUE_ID, observationMessageSchema, parseObservationMessage, tallyUnapplied } from './observation-message';
 export type { IgnoredEffects, ObservationAnswer, ObservationMessage, ObservationRefusal, ValidObservationMessage } from './observation-message';
-export { supportingAssetsRepository } from './repository';
+export { mergeFindings, supportingAssetsRepository } from './repository';
 export { xtmOnePushMessages, xtmOneWithdrawalMessages } from './xtm-one-adapter';
 export type { AppliedObservation, OutsideAnswer } from './service';
 export { ConnectorBackedEvidenceError, CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, StatementRefusedError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';

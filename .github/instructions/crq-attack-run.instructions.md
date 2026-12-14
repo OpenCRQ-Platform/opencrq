@@ -831,8 +831,8 @@ vote in tested efficacy and decides no asset alone. Every tenant gets enabled de
 (`DEFAULT_MISCONFIGURATION_RULES`, `DEFAULT_MEASURES_RULE`): no hybrid key exchange and no TLS 1.3
 (which rules out a hybrid key exchange) against `DIT-PQC`, legacy protocol and weak certificate against
 `DIT`, and every `tls-pqc` check measuring `DIT-PQC`, so the six checks all decide the layer. Each kind
-is a check of its own, one finding per asset and port, passed or failed (`buildTlsPqcMessages`); a
-failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
+is a check of its own, one finding per asset with one observation per port, passed or failed
+(`buildTlsPqcMessages`); a failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
 definition no row names moves no figure. The mapping is read at every reading
 (`findAssetFindingVerdicts`), so a rule change reaches the figures at once. For any control the
 mapping does not measure, the run counts the estate's assets of the families the control protects
@@ -992,11 +992,12 @@ daily and after each sync, outside its write transaction. The counting happens i
 (`countTechniqueTests`: tests, held tests and distinct hosts per control, expectation type, technique
 and grain), never on the tests loaded one by one, which on the large estate are some 400,000 rows.
 `N` is every `host` asset of the scope's estate, through `estateFilter`, whatever its `last_seen_at`
-and whichever sources report it, a lab VM only OpenAEV knows included. A test is one finding of a
-host of that population: its technique or sub-technique, expectation type, platform type and
-scenario, read at its latest verdict, so a replay of the scenario refreshes the test rather than
-adding one. Only a finding still standing votes (`standingVote`, `control-validation/repository.ts`):
-Applicable or Passed, with an open observation carrying a result. A Resolved or Set aside finding and
+and whichever sources report it, a lab VM only OpenAEV knows included. A test is one observation
+of a host of that population: the finding is the technique or sub-technique, expectation type and
+platform type, each scenario one of its observations (`viewsByTestRun`,
+`supporting-assets/test-runs.ts`), read at its latest result, so a replay of the scenario refreshes
+the test rather than adding one. Only an open observation carrying a result, of a finding still
+standing, votes (`standingVote`, `control-validation/repository.ts`): Applicable or Passed. A Resolved or Set aside finding and
 one whose observations are all retired, fixed or withdrawn cast none. Every vote counts in `T`, none
 deduplicated per host: a host tested on two sub-techniques, or by two scenarios, weighs two tests,
 and a failure on one is never hidden by a success on the other. `n` counts the distinct hosts among
@@ -1014,7 +1015,10 @@ tallies (`findExpectationEstateTallies`) and the findings missing an expectation
 (`findMissingExpectationPlatforms`). The proven posture's replay (`evidenceAsOf`,
 `proven-posture-history.ts`) counts a finding on a past day only if it stood then, by its history's
 `state_changed_at`, with an observation open that day, closed at its `observed_at` or `withdrawn_at`,
-and seen within the window ending that day. The replay cannot date an observation closed and reopened
+and seen within the window ending that day. It replays one test per scenario, as the present reads
+them: a verdict belongs to the scenario of the observation it came from, a change of state to the
+observation a merge marked it with (`asset_evidence_history.asset_evidence_source_id`), an unmarked one
+to every scenario of its finding. The replay cannot date an observation closed and reopened
 since, which it reads as open throughout. The engine reads a row only
 on a cell `testedCellReader` (`attack-run-law.ts`) names: a technique the control has an edge on for
 that function, and on prevent a technique of its phishing stage it has an edge under. Elsewhere the

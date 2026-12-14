@@ -147,6 +147,19 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     expect(new Set(rows.map((row) => row.evidenceId))).toEqual(new Set([legacy, hybrid]));
   });
 
+  it('reads a check found on two ports once, on the one finding holding both', async () => {
+    const assetId = await createAsset();
+    const legacy = await misconfiguration(assetId, 'legacy_protocol');
+    await db.insert(assetEvidenceSources).values({
+      source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: legacy, connectorId, sourceFindingId: `finding-${legacy}:8443`, locationPort: 8443, evaluatedAt: new Date(),
+    });
+
+    const rows = await scoped().getAssetMisconfigurationTechniques(assetId);
+
+    expect(rows.map((row) => `${row.techniqueExternalId} ${row.function} ${row.kind}`)).toEqual(['T1557 prevent legacy_protocol']);
+    expect(rows[0]).toMatchObject({ evidenceId: legacy, check: 'tls-pqc', port: null });
+  });
+
   it('gives a pair two rules name once, on the asset and on the finding', async () => {
     const assetId = await createAsset();
     await misconfiguration(assetId, 'legacy_protocol');

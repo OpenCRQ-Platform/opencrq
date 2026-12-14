@@ -12,27 +12,16 @@ const byBytes = (left: string, right: string): number => Buffer.compare(Buffer.f
  * `compareFindingKeys`) and by the retirement pass (`findingLockOrder`): two writers locking
  * overlapping findings in different orders can each hold a row the other waits for, and Postgres
  * then aborts one of them. Ordered on the columns of `asset_evidence_uq`, which a new finding is
- * also queued on, by their bytes with nulls last: a uuid's, which sort as its lowercase hex does,
- * a text's UTF-8 ones, which Postgres compares under collation `C`, and an integer's value. A text is not compared with
- * JavaScript's `<`, which reads UTF-16 code units and puts a character past U+FFFF before one in
- * U+E000–U+FFFF.
+ * also queued on, each a uuid, which sorts as its lowercase hex does.
  */
 export const compareFindingKeys = (
-  a: { [column in FindingKeyColumn]?: string | number | null },
-  b: { [column in FindingKeyColumn]?: string | number | null },
+  a: { [column in FindingKeyColumn]: string },
+  b: { [column in FindingKeyColumn]: string },
 ): number => {
-  for (const { column, type } of ASSET_EVIDENCE_KEY) {
-    const [left, right] = [a[column] ?? null, b[column] ?? null];
-    if (left === right) {
-      continue;
+  for (const { column } of ASSET_EVIDENCE_KEY) {
+    if (a[column] !== b[column]) {
+      return a[column] < b[column] ? -1 : 1;
     }
-    if (left === null || right === null) {
-      return left === null ? 1 : -1;
-    }
-    if (type !== 'text') {
-      return left < right ? -1 : 1;
-    }
-    return byBytes(String(left), String(right));
   }
   return 0;
 };
@@ -45,6 +34,4 @@ export const compareFindingDefinitionKeys = (
 
 /** The `ORDER BY` of `compareFindingKeys`, for a statement locking findings. */
 export const findingLockOrder = (table: { [column in FindingKeyColumn]: PgColumn }): Array<SQL> =>
-  ASSET_EVIDENCE_KEY.map(({ column, type }) => (type !== 'text'
-    ? sql`${table[column]} nulls last`
-    : sql`${table[column]} collate "C" nulls last`));
+  ASSET_EVIDENCE_KEY.map(({ column }) => sql`${table[column]}`);

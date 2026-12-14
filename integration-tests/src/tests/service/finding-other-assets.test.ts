@@ -104,8 +104,6 @@ describe('The other assets of a finding\'s definition', () => {
   it('should count the other assets a check fails or stands on as an accepted risk, and apart those it passes', async () => {
     const ownAsset = await createAsset('Customer API Gateway');
     const failing = await misconfiguration(ownAsset, 'applicable');
-    // The finding's own asset counts in neither figure, whatever its other ports read.
-    await misconfiguration(ownAsset, 'dismissed', { port: 8443 });
     await misconfiguration(await createAsset('Legacy Partner Portal'), 'applicable');
     await misconfiguration(await createAsset('files.partner.io'), 'dismissed');
     await setAside(await misconfiguration(await createAsset('Archive'), 'applicable'), 'risk_accepted');

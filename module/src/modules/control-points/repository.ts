@@ -1,5 +1,5 @@
 import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
@@ -10,7 +10,7 @@ import { inUuids } from '../../db/uuid-array';
 import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
-import { findingDefinitionKind } from '../supporting-assets/finding-kind';
+import { findingPort } from '../supporting-assets/finding-port';
 import { decidingMappingRow, misconfigurationDefinitionId } from './check-runs';
 import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT } from './constants';
 import { withMappingCause } from './mapping-cause';
@@ -630,25 +630,30 @@ export const controlPointsRepository = defineRepository({
   },
 
   /**
-   * The techniques the asset's applicable misconfigurations open through the enabled rules counting
-   * their kind, one row per finding, technique and function however many rules name the pair.
+   * The techniques the asset's applicable findings open through the rules mapping their definition,
+   * one row per finding, technique and function however many rules name the pair. A finding's check,
+   * kind and port are null when its source named none, its port also when its observations name
+   * several.
    */
   findAssetMisconfigurationTechniques: async ({ db, views }, supportingAssetId: string) => {
     const evidence = views.assetEvidence;
+    const definitions = views.findingDefinitions;
     const mappings = views.findingDefinitionMappings;
     const techniques = views.mitreTechniques;
+    const observations = views.assetEvidenceSources;
     return db
       .selectDistinct({
         evidenceId: evidence.id,
-        check: sql<MisconfigurationCheck>`${evidence.misconfigurationCheck}`,
-        kind: sql<MisconfigurationKind>`${evidence.misconfigurationKind}`,
-        port: evidence.misconfigurationPort,
-        findingKind: sql<Exclude<FindingDefinitionKind, 'vulnerability'>>`${findingDefinitionKind(views)}`,
+        check: sql<MisconfigurationCheck | null>`${evidence.misconfigurationCheck}`,
+        kind: sql<MisconfigurationKind | null>`${evidence.misconfigurationKind}`,
+        port: findingPort(views),
+        findingName: definitions.name,
+        findingKind: sql<Exclude<FindingDefinitionKind, 'vulnerability'>>`${definitions.kind}`,
         sources: sql<Array<string>>`(
           select coalesce(array_agg(distinct ${views.integrationSettings.source}) filter (where ${views.integrationSettings.source} is not null), array[]::text[])
-          from ${views.assetEvidenceSources}
-          left join ${views.integrationSettings} on ${views.integrationSettings.id} = ${views.assetEvidenceSources.connectorId}
-          where ${views.assetEvidenceSources.assetEvidenceId} = ${evidence.id}
+          from ${observations}
+          left join ${views.integrationSettings} on ${views.integrationSettings.id} = ${observations.connectorId}
+          where ${observations.assetEvidenceId} = ${evidence.id}
         )`,
         mitreTechniqueId: techniques.id,
         techniqueExternalId: sql<string>`${mappings.techniqueExternalId}`,
@@ -656,15 +661,15 @@ export const controlPointsRepository = defineRepository({
         function: sql<CatalogueEdgeFunction>`${mappings.function}`,
       })
       .from(evidence)
-      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, evidence.definitionId))
+      .innerJoin(definitions, eq(definitions.id, evidence.definitionId))
       .innerJoin(mappings, and(eq(mappings.definitionId, evidence.definitionId), isNotNull(mappings.function), decidingMappingRow(views)))
       .innerJoin(techniques, eq(techniques.externalId, mappings.techniqueExternalId))
       .where(and(
         eq(evidence.supportingAssetId, supportingAssetId),
-        isNotNull(evidence.misconfigurationKind),
+        ne(definitions.kind, 'vulnerability'),
         eq(evidence.currentState, 'applicable'),
       ))
-      .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function), asc(evidence.misconfigurationKind), asc(evidence.misconfigurationPort), asc(evidence.id));
+      .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function), asc(definitions.name), asc(evidence.id));
   },
 
   findKindTechniques: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationDefectKind) => {
