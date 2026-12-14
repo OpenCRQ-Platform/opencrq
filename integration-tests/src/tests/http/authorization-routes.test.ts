@@ -115,6 +115,7 @@ describe('Authorization (HTTP/tRPC)', () => {
         tenantId: tenantAId,
       });
       expect(res.json.error.data.code).toBe('FORBIDDEN');
+      expect(res.json.error.data.reason).toBe('TENANT_ACCESS_DENIED');
     });
 
     it('should reject a tenant-scoped query sent without the header', async () => {

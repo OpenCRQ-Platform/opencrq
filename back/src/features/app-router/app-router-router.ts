@@ -61,26 +61,40 @@ import { suppliersRouter } from './suppliers';
 import { usersRouter } from './users';
 import { usageTelemetryRouter } from './usage-telemetry/usage-telemetry-router';
 
-import { callerReachesTenantOnce, isTenantReachableOnce } from './tenant-edition-utils';
+import { callerReachesTenantOnce, TenantAccessDeniedError } from './tenant-access-utils';
+import { isTenantReachableOnce } from './tenant-edition-utils';
 import { readerMarkings, withReaderScope } from './xtm/reader-markings';
 
 const instantiateServices = (db: DrizzleDB) => createServices([...allServiceDefinitions], db);
 
 /**
- * Multi-tenancy is an Enterprise Edition feature, so a Community deployment
- * serves a user exactly one tenant. Filtering `getTenants` is not enough: the
- * tenant travels in a client-supplied `x-tenant-id`, so the refusal has to sit
- * on the path every tenant-scoped call takes.
+ * The tenant of a client origin travels in a client-supplied `x-tenant-id`, so every tenant-scoped
+ * call is refused here unless the caller reaches that tenant, then unless the edition does:
  *
- * Only client origins are narrowed. A connector's tenant is bound server-side
- * to its service account and it can see no other, so there is nothing here for
- * it to claim.
+ * - Membership, through the tenants policy (a `tenant_users` row, or the super administrator). The
+ *   policies narrow what the tables return, but the deployment configuration read by tenant id
+ *   (`config().connectors`) goes through none. Refused with the `TENANT_ACCESS_DENIED` reason.
+ * - Multi-tenancy is an Enterprise Edition feature, so a Community deployment serves a member
+ *   exactly one of their tenants: filtering `getTenants` is not enough. Asked second, so the
+ *   licence message only reaches a member the edition put out of reach.
+ *
+ * Only client origins are narrowed. A connector's tenant is bound server-side to its service
+ * account and it can see no other, so there is nothing here for it to claim.
  */
 export const createTenantProcedure = (services: ReturnType<typeof instantiateServices>, db: DrizzleDB) =>
   tenantScopedProcedure.use(async ({ ctx, next }) => {
     const { origin } = ctx;
     if (origin.type === 'client' && origin.tenantId !== undefined) {
       const { tenantId } = origin;
+      const reachesTenant = await callerReachesTenantOnce(
+        ctx.req,
+        tenantId,
+        (t) => services.withOrigin(origin).tenants.callerReachesTenant(t),
+      );
+      if (!reachesTenant) {
+        const denied = new TenantAccessDeniedError();
+        throw new TRPCError({ code: 'FORBIDDEN', message: denied.messageKey, cause: denied });
+      }
       const reachable = await isTenantReachableOnce(
         ctx.req,
         tenantId,
@@ -88,16 +102,6 @@ export const createTenantProcedure = (services: ReturnType<typeof instantiateSer
       );
       if (!reachable) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Reaching more than one tenant requires an Enterprise Edition license' });
-      }
-      // Policies narrow what the tables return, but the deployment configuration read by tenant id
-      // (`config().connectors`) goes through none, so the tenant a client names is vetted here.
-      const reachesTenant = await callerReachesTenantOnce(
-        ctx.req,
-        tenantId,
-        (t) => services.withOrigin(origin).tenants.callerReachesTenant(t),
-      );
-      if (!reachesTenant) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this tenant' });
       }
       // The objects mirrored from OpenCTI a person reads are the ones OpenCTI lets them read
       // (opencrq #31, #35): their markings and identity there, asked as them, ride on the origin

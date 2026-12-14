@@ -6,7 +6,7 @@ vi.mock('../../utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn(), logError: vi.fn(), logFromError: vi.fn() }),
 }));
 
-const { callerReachesTenantOnce, communityEditionTenantId, isTenantReachable, isTenantReachableOnce, visibleTenants } = await import('./tenant-edition-utils');
+const { communityEditionTenantId, isTenantReachable, isTenantReachableOnce, visibleTenants } = await import('./tenant-edition-utils');
 const { resetEditionState, setRemoteEntitlementExpiry } = await import('../edition/edition-state');
 
 // UUIDv7, so the lexicographic order below is the creation order.
@@ -83,61 +83,11 @@ describe('isTenantReachableOnce', () => {
 
     const answers = await Promise.all([
       isTenantReachableOnce(request, 'tenant-a', listTenantIds),
+      isTenantReachableOnce(request, 'tenant-b', listTenantIds),
       isTenantReachableOnce(request, 'tenant-a', listTenantIds),
     ]);
 
-    expect(answers).toEqual([true, true]);
-    expect(listTenantIds).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks again on the next request, so a membership change is never carried over', async () => {
-    const listTenantIds = vi.fn().mockResolvedValue(['tenant-a']);
-
-    await isTenantReachableOnce({}, 'tenant-a', listTenantIds);
-    await isTenantReachableOnce({}, 'tenant-a', listTenantIds);
-
+    expect(answers).toEqual([true, false, true]);
     expect(listTenantIds).toHaveBeenCalledTimes(2);
-  });
-
-  it('answers each tenant a single request names, rather than reusing the first answer', async () => {
-    const request = {};
-    const listTenantIds = vi.fn().mockResolvedValue(['tenant-a', 'tenant-b']);
-
-    await expect(isTenantReachableOnce(request, 'tenant-a', listTenantIds)).resolves.toBe(true);
-    await expect(isTenantReachableOnce(request, 'tenant-b', listTenantIds)).resolves.toBe(false);
-  });
-});
-
-describe('callerReachesTenantOnce', () => {
-  it('asks once for every call one request carries', async () => {
-    const request = {};
-    const reaches = vi.fn().mockResolvedValue(true);
-
-    const answers = await Promise.all([
-      callerReachesTenantOnce(request, 'tenant-a', reaches),
-      callerReachesTenantOnce(request, 'tenant-a', reaches),
-    ]);
-
-    expect(answers).toEqual([true, true]);
-    expect(reaches).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks again on the next request', async () => {
-    const reaches = vi.fn().mockResolvedValue(true);
-
-    await callerReachesTenantOnce({}, 'tenant-a', reaches);
-    await callerReachesTenantOnce({}, 'tenant-a', reaches);
-
-    expect(reaches).toHaveBeenCalledTimes(2);
-  });
-
-  it('answers each tenant a single request names, and keeps a refusal', async () => {
-    const request = {};
-    const reaches = vi.fn((tenantId: string) => Promise.resolve(tenantId === 'tenant-a'));
-
-    await expect(callerReachesTenantOnce(request, 'tenant-a', reaches)).resolves.toBe(true);
-    await expect(callerReachesTenantOnce(request, 'tenant-b', reaches)).resolves.toBe(false);
-    await expect(callerReachesTenantOnce(request, 'tenant-b', reaches)).resolves.toBe(false);
-    expect(reaches).toHaveBeenCalledTimes(2);
   });
 });

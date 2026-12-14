@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { getCommittedTenantId, i18n, runInTenant, trpcClient, TRPCProvider, useToast } from '../lib';
 import { clientReportQueue } from '../stores';
 import '../lib/mutation-meta';
+import { shouldToastQueryError } from './query-error-toast-utils';
 import { TenantQueryClient } from './tenant-query-client';
 
 const keys = createTRPCOptionsProxy<TRPCRouter>({
@@ -37,7 +38,7 @@ export const TrpcProvider: FunctionComponent<TrpcProviderProps> = ({ children })
     queryCache: new QueryCache({
       onError: (error, query) => {
         clientReportQueue.reportClientError(error, 'transport');
-        if (!query.meta?.skipErrorToast) {
+        if (shouldToastQueryError(error, query.meta)) {
           toast({
             title: t`Error`,
             description: error.message,
