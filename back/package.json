@@ -51,7 +51,7 @@
     "@trpc/server": "11.36.9",
     "drizzle-orm": "0.45.4",
     "drizzle-zod": "0.8.3",
-    "fastify": "5.12.8",
+    "fastify": "5.12.9",
     "jose": "6.3.1",
     "nconf": "0.13.0",
     "pg": "8.23.1",
