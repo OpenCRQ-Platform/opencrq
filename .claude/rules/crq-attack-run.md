@@ -1002,12 +1002,19 @@ and grain), never on the tests loaded one by one, which on the large estate are 
 and whichever sources report it, a lab VM only OpenAEV knows included. A test is one finding of a
 host of that population: its technique or sub-technique, expectation type, platform type and
 scenario, read at its latest verdict, so a replay of the scenario refreshes the test rather than
-adding one. Every fresh test counts in `T`, none deduplicated per host: a host tested on two
-sub-techniques, or by two scenarios, weighs two tests, and a failure on one is never hidden by a
-success on the other. `n` counts the distinct hosts among those tests. A test is attributed by
-platform type, counted for every control the platform type implements whatever the control covers,
-and filed under the parent technique, the only one the engine prices, fresh within the tenant's
-validation validity window (`measuredValidityDays`), with no age weight. The engine reads a row only
+adding one. Only a finding still standing votes (`standingVote`, `control-validation/repository.ts`):
+Applicable or Passed, with an open observation carrying a result. A Resolved or Set aside finding and
+one whose observations are all retired, fixed or withdrawn cast none. Every vote counts in `T`, none
+deduplicated per host: a host tested on two sub-techniques, or by two scenarios, weighs two tests,
+and a failure on one is never hidden by a success on the other. `n` counts the distinct hosts among
+those tests. A test votes for the controls its definition's mapping names as voting
+(`votingDefinitionControls`, `control-points/check-runs.ts`: a row testing a defence family, measuring
+nothing, no removal dropping it), whatever the control covers and whatever source reported it: the
+default family rules give the same controls the platform family table names, and a rule the tenant
+disables, adds or points at another control moves the vote at the next count. It is filed under the
+parent technique, the only one the engine prices. With a validation validity window
+(`measuredValidityDays`), an observation last seen before it casts no vote; without one, a scenario no
+longer run keeps its last result, with no age weight. The engine reads a row only
 on a cell `testedCellReader` (`attack-run-law.ts`) names: a technique the control has an edge on for
 that function, and on prevent a technique of its phishing stage it has an edge under. Elsewhere the
 control declares nothing, so the row is stored for the screens and never read: the law drops it when
@@ -1055,8 +1062,8 @@ L2 reads 67.9%, not 50.3%). IDP's T1078 is also read on the shared scale by the 
 
 Every other control with an edge there or a stored row of that grain reads `covered: false`, its
 result alone (`tested`, none for an untested edge) and no engine figure: an edge removed, an edge on
-the sub-technique alone, whose parent the engine does not read for it, and a control OpenAEV tested
-there through its platform type with no edge at all. The page lists them after the covered ones, an
+the sub-technique alone, whose parent the engine does not read for it, and a control a test there
+votes for through the mapping with no edge at all. The page lists them after the covered ones, an
 edge it does not read, then the removed ones, then the ones only tested, by catalogue id
 (`controlRowsForFunction`), with the control's own rungs in the declared posture column
 (`capabilityRungs`) and "Not covered" in place of the efficacy. The card's chip counts the controls
@@ -1503,7 +1510,7 @@ the door saturates under "at least one" (section 2).
 | CVSS access and entry impact | `cve/cvss-vector.ts` (`entryImpact`) |
 | topology rule (which techniques a flaw claims) | `technique-mapping/topology-rule.ts` |
 | a measured control's per-asset score, its reach, freshness and per-world draw | `control-points/check-runs.ts` (`findMeasuredControls`, `decidingChecks`, `allExpired`, `assetFindingVerdictsOf`), `controls/capability/measured-coverage.ts` (`countedCarriers`, `countMeasuredCarriers`, `measuredCoverage`, `measuredCoverageOfWorld`), `crq-indicators/measured-controls.ts` (`withMeasuredCoverage`, `readMeasuredCarriers`), `crq-indicators/engine/attack-run-worlds.ts` (`measuredDraw`), `crq-indicators/engine/binomial-quantile.ts` |
-| OpenAEV's results per technique, the audit, the counting | `controls/capability/tested-efficacy.ts` (`testedEfficacy`), `control-validation/technique-test-results.ts` (`techniqueTestResultsOf`), `control-validation/repository.ts` (`countTechniqueTests`, `countScopeHosts`), `control-validation/service.ts` (`measureTechniqueTestResults`, `getTechniqueTestReadings`, `getControlTechniqueTestReadings`), `control-validation/technique-test-readings.ts` (`readTechniqueTests`, `readUncoveredTests`) |
+| OpenAEV's results per technique, the audit, the counting | `controls/capability/tested-efficacy.ts` (`testedEfficacy`), `control-validation/technique-test-results.ts` (`techniqueTestResultsOf`), `control-validation/repository.ts` (`countTechniqueTests`, `standingVote`, `countScopeHosts`), `control-points/check-runs.ts` (`votingDefinitionControls`, `findVotableControlIds`), `control-validation/service.ts` (`measureTechniqueTestResults`, `getTechniqueTestReadings`, `getControlTechniqueTestReadings`), `control-validation/technique-test-readings.ts` (`readTechniqueTests`, `readUncoveredTests`) |
 | step weights | `crq-indicators/engine/asset-scalars.ts` (`stepWeight`), read by `compileAttackRunLaw` with `countedExposure` (`attack-surfaces/entry-applicability.ts`) and `countedCriticality` (`supporting-assets/constants.ts`) |
 | tenant settings | `crq-indicator-settings/` (`unknownExposureCountsAs`, `unknownCriticalityCountsAs`, `phishingFailureRate`, `phishingFailureMeasuredOn`) |
 | the paths' tests | `crq-indicators/engine/attack-run-paths.test.ts` |
