@@ -110,7 +110,7 @@ const statusLabel = (status: MappingStatus): string => {
   switch (status) {
     case 'removed': return t`Removed`;
     case 'replaced': return t`Replaced`;
-    default: return t`Applied`;
+    case 'applied': return t`Applied`;
   }
 };
 

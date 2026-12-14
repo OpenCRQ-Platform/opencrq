@@ -9,6 +9,7 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import type { PatternRefusal, PreviewedUniqueFinding, RuleCondition } from '../measurement-rules-utils';
 import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatNumber } from '../../../utils/format-number';
 import { OneLineChips } from '../../asset-dependencies/components/one-line-chips';
@@ -57,7 +58,10 @@ export const useMappingRulePreview = ({ condition, mode, limit, enabled }: Previ
 const UniqueFindingLink: FunctionComponent<{ row: PreviewedUniqueFinding }> = ({ row }) => {
   const address = uniqueFindingAddressOf(row);
   const name = <CutText value={row.name} />;
-  switch (address?.type) {
+  if (address === null) {
+    return name;
+  }
+  switch (address.type) {
     case 'cve':
       return (
         <Link from={RULES_ROUTE} to="/$tenantId/{-$organizationId}/findings/cve/$cveId" params={{ cveId: address.cveId }} className={cellLinkClassName} onClick={stopRowClick}>
@@ -89,15 +93,13 @@ const UniqueFindingLink: FunctionComponent<{ row: PreviewedUniqueFinding }> = ({
           {name}
         </Link>
       );
-    default:
-      return name;
   }
 };
 
 const columns = (): Array<ColumnDefWithOptionsHeader<PreviewedUniqueFinding, unknown>> => [
   { id: 'name', accessorKey: 'name', header: t`Unique finding`, size: 220, cell: ({ row }): ReactElement => <UniqueFindingLink row={row.original} /> },
   { id: 'kind', accessorFn: (row) => definitionKindLabel(row.kind), header: t`Type`, size: 130, cell: ({ row }): ReactElement => <CutText value={definitionKindLabel(row.original.kind)} /> },
-  { id: 'code', accessorFn: (row) => row.code ?? '', header: t`Code`, size: 170, cell: ({ row }): ReactElement => <CutText value={row.original.code ?? '-'} /> },
+  { id: 'code', accessorFn: (row) => row.code ?? '', header: t`Code`, size: 170, cell: ({ row }): ReactElement => (row.original.code === null ? <EmptyValue /> : <CutText value={row.original.code} />) },
   {
     id: 'sources',
     accessorFn: (row) => row.sources.join(' '),
@@ -114,7 +116,7 @@ const columns = (): Array<ColumnDefWithOptionsHeader<PreviewedUniqueFinding, unk
     cell: ({ row }): ReactElement => {
       const [only, ...more] = row.original.subSources;
       if (only === undefined) {
-        return <span className="text-default-secondary">-</span>;
+        return <EmptyValue />;
       }
       return more.length === 0
         ? <CutText value={only} />

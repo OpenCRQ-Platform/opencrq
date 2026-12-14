@@ -72,16 +72,9 @@ export const prefillOfDefinition = (definition: { kind: FindingDefinitionKind, c
 export const emptyControlDraft = (): MeasurementRuleControlDraft => ({ capabilityId: null, measures: false, reachPercent: null, techniques: [] });
 
 /** The condition rows a rule holds, in the order the When section offers them. */
-export const conditionKeysOf = (condition: MeasurementRule['condition']): Array<RuleConditionKey> => RULE_CONDITION_KEYS.filter((key) => {
-  switch (key) {
-    case 'tests':
-      return condition.testsFamily !== null || condition.testsFunction !== null;
-    case 'subSource':
-      return condition.subSource !== null;
-    default:
-      return condition[key] !== null;
-  }
-});
+export const conditionKeysOf = (condition: MeasurementRule['condition']): Array<RuleConditionKey> => RULE_CONDITION_KEYS.filter((key) => (key === 'tests'
+  ? condition.testsFamily !== null || condition.testsFunction !== null
+  : condition[key] !== null));
 
 const prefillDraft = (prefill: MeasurementRulePrefill): Partial<MeasurementRuleDraft> => (prefill.code === null
   ? { name: prefill.name, conditions: ['kind', 'name'], kind: prefill.kind, nameMatch: 'exact', nameValue: prefill.name }

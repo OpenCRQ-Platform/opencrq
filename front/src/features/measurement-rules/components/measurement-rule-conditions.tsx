@@ -24,7 +24,7 @@ export const conditionLabel = (key: RuleConditionKey): string => {
       return t`Code`;
     case 'name':
       return t`Finding name`;
-    default:
+    case 'tests':
       return t`What it tests`;
   }
 };
@@ -40,7 +40,7 @@ const conditionDescription = (key: RuleConditionKey): string => {
     case 'code':
     case 'name':
       return t`Exact, or a regular expression`;
-    default:
+    case 'tests':
       return t`For an expectation: the defence family and the function`;
   }
 };
@@ -50,16 +50,6 @@ const textMatchLabel = (match: MappingRuleTextMatch): string => (match === 'exac
 /** The member of `values` a select answered, or null: a select hands back a plain string. */
 const oneOf = <T extends string>(values: ReadonlyArray<T>, next: string | null): T | null =>
   values.find((value) => value === next) ?? null;
-
-/** The value a condition row resets to once removed, so a hidden value never lingers in the draft. */
-const CLEARED: { [K in RuleConditionKey]: Partial<RuleFormValues> } = {
-  source: { source: null },
-  subSource: { subSource: null },
-  kind: { kind: null },
-  code: { code: '', codeMatch: 'exact' },
-  name: { nameValue: '', nameMatch: 'exact' },
-  tests: { testsFamily: null, testsFunction: null },
-};
 
 interface ConditionRowProps {
   conditionKey: RuleConditionKey,
@@ -148,8 +138,30 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
     setConditions([...shown, key]);
   };
   const remove = (key: RuleConditionKey) => {
-    for (const [name, value] of Object.entries(CLEARED[key])) {
-      setValue(name as keyof RuleFormValues, value as never, { shouldDirty: true });
+    // A removed row's value is reset, so a hidden value never lingers in the draft.
+    const dirty = { shouldDirty: true };
+    switch (key) {
+      case 'source':
+        setValue('source', null, dirty);
+        break;
+      case 'subSource':
+        setValue('subSource', null, dirty);
+        break;
+      case 'kind':
+        setValue('kind', null, dirty);
+        break;
+      case 'code':
+        setValue('code', '', dirty);
+        setValue('codeMatch', 'exact', dirty);
+        break;
+      case 'name':
+        setValue('nameValue', '', dirty);
+        setValue('nameMatch', 'exact', dirty);
+        break;
+      case 'tests':
+        setValue('testsFamily', null, dirty);
+        setValue('testsFunction', null, dirty);
+        break;
     }
     setConditions(shown.filter((candidate) => candidate !== key));
   };
@@ -240,7 +252,7 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
         return <TextCondition control={control} matchName="codeMatch" valueName="code" label={t`Code`} locked={locked} />;
       case 'name':
         return <TextCondition control={control} matchName="nameMatch" valueName="nameValue" label={t`Finding name`} locked={locked} />;
-      default:
+      case 'tests':
         return (
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
             <Controller

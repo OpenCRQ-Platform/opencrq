@@ -52,7 +52,7 @@ const conditionHeader = (column: RuleConditionColumn): string => {
       return t`Finding name`;
     case 'testsFamily':
       return t`Family tested`;
-    default:
+    case 'testsFunction':
       return t`Function tested`;
   }
 };
@@ -88,7 +88,7 @@ const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, stor
         return condition.testsFamily === null ? null : familyName(condition.testsFamily);
       case 'testsFunction':
         return condition.testsFunction === null ? null : testsFunctionLabel(condition.testsFunction);
-      default:
+      case 'subSource':
         return condition.subSource;
     }
   };
