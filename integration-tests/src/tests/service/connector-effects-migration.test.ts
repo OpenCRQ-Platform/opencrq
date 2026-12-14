@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ObservationMessage } from '@app/module';
+import type { ObservationMessage, TlsPqcCheckKind } from '@app/module';
 import { DEFENCE_FAMILY_VALUES, defenceFamilyEffects, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, tlsPqcCheckEffects } from '@app/module';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
@@ -62,12 +62,20 @@ describe('the migration to the effects the connectors declare', () => {
     return id;
   };
 
-  /** One observation on its own asset, returning its id. */
-  const observation = async (tenantId: string, row: { identifier: string, testsFamily?: string, source?: string, subSource?: string, status?: string }): Promise<string> => {
+  let techniqueRowId = '';
+
+  /** One observation on its own asset, returning its id: a `tls-pqc` check when it names its kind, a technique test otherwise. */
+  const observation = async (tenantId: string, row: { identifier: string, kind?: TlsPqcCheckKind, testsFamily?: string, source?: string, subSource?: string, status?: string }): Promise<string> => {
     const definitionId = await definitionOf(tenantId, row.identifier, row.testsFamily ?? null);
     const [assetId, evidenceId, sourceId] = [uuidv7(), uuidv7(), uuidv7()];
     await query('INSERT INTO supporting_assets (id, tenant_id, category_id, name) VALUES ($1, $2, \'host\', $3)', [assetId, tenantId, `Host ${assetId}`]);
-    await query('INSERT INTO asset_evidence (id, tenant_id, supporting_asset_id, definition_id) VALUES ($1, $2, $3, $4)', [evidenceId, tenantId, assetId, definitionId]);
+    await query(
+      `INSERT INTO asset_evidence (id, tenant_id, supporting_asset_id, definition_id, misconfiguration_check, misconfiguration_kind, mitre_technique_id, expectation_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      row.kind === undefined
+        ? [evidenceId, tenantId, assetId, definitionId, null, null, techniqueRowId, 'prevention']
+        : [evidenceId, tenantId, assetId, definitionId, 'tls-pqc', row.kind, null, null],
+    );
     await query(
       'INSERT INTO asset_evidence_sources (id, tenant_id, asset_evidence_id, source, sub_source, status) VALUES ($1, $2, $3, $4, $5, $6)',
       [sourceId, tenantId, evidenceId, row.source ?? 'openaev', row.subSource ?? null, row.status ?? 'open'],
@@ -101,12 +109,12 @@ describe('the migration to the effects the connectors declare', () => {
 
   const effectsOf = async () => Map.groupBy(await query<{ source_id: string, line: string }>(`
     SELECT e.asset_evidence_source_id AS source_id,
-      concat_ws(' ', c.external_id, coalesce(e.technique_external_id, ''), coalesce(e.function, ''), e.measures, coalesce(e.reach::text, '')) AS line
+      concat_ws(' ', c.external_id, coalesce(e.technique_external_id, ''), coalesce(e.function, ''), e.measures::text, coalesce(e.reach::text, '')) AS line
     FROM asset_evidence_source_effects e JOIN control_capabilities c ON c.id = e.capability_id`), (row) => row.source_id);
 
   /** Each tenant's mapping, as `tenant identifier -> control technique function measures reach origin`. */
   const mapping = async (): Promise<Array<string>> => (await query<{ line: string }>(`
-    SELECT concat_ws(' ', t.name, d.identifier, '->', c.external_id, m.technique_external_id, m.function, m.measures, m.reach, m.origin) AS line
+    SELECT concat_ws(' ', t.name, d.identifier, '->', c.external_id, m.technique_external_id, m.function, m.measures::text, m.reach, m.origin) AS line
     FROM finding_definition_mappings m
     JOIN tenants t ON t.id = m.tenant_id
     JOIN finding_definitions d ON d.id = m.definition_id
@@ -131,6 +139,8 @@ describe('the migration to the effects the connectors declare', () => {
     for (const row of catalogue) {
       capability.set(String(row['external_id']), String(row['id']));
     }
+    techniqueRowId = uuidv7();
+    await query('INSERT INTO mitre_techniques (id, external_id, name) VALUES ($1, \'T1003\', \'OS Credential Dumping\')', [techniqueRowId]);
     for (const [key, tenantId] of Object.entries(TENANTS)) {
       await query('INSERT INTO tenants (id, name) VALUES ($1, $2)', [tenantId, key]);
     }
@@ -149,12 +159,12 @@ describe('the migration to the effects the connectors declare', () => {
     for (const key of TENANT_KEYS) {
       const tenantId = TENANTS[key];
       for (const kind of TLS_PQC_CHECK_KINDS) {
-        observed[key].checks.set(kind, await observation(tenantId, { identifier: TLS_PQC_CHECK_CODES[kind], subSource: 'tls-pqc' }));
+        observed[key].checks.set(kind, await observation(tenantId, { identifier: TLS_PQC_CHECK_CODES[kind], kind, subSource: 'tls-pqc' }));
       }
       for (const family of DEFENCE_FAMILY_VALUES) {
         observed[key].families.set(family, await observation(tenantId, { identifier: `T1003:prevention:${family}`, testsFamily: family }));
       }
-      observed[key].closed = await observation(tenantId, { identifier: 'certificate_not_weak_closed', subSource: 'tls-pqc', status: 'fixed' });
+      observed[key].closed = await observation(tenantId, { identifier: 'certificate_not_weak_closed', kind: 'weak_certificate', subSource: 'tls-pqc', status: 'fixed' });
       observed[key].outside = await observation(tenantId, { identifier: 'T1003:prevention:EDR', testsFamily: 'EDR', source: 'acme' });
       await query(
         'INSERT INTO finding_definition_mapping_removals (id, tenant_id, definition_id, capability_id) VALUES ($1, $2, $3, $4)',

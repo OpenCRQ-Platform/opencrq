@@ -360,7 +360,7 @@ describe('Definition mapping', () => {
       expect(control.origins.map((origin) => origin.kind).sort()).toEqual(['rule', 'source']);
     });
 
-    it('should let a rule in replace mode replace what the connector declares for a check', async () => {
+    it('should let a rule in replace mode replace what the connector declares for a check, which the mapping shows replaced', async () => {
       const assetId = await asset();
       await syncMisconfiguration(assetId, 'tls-pqc', 'weak_certificate');
       const address = { type: 'misconfiguration' as const, check: 'tls-pqc' as const, kind: 'weak_certificate' as const, detail: null };
@@ -369,8 +369,13 @@ describe('Definition mapping', () => {
       await scoped().createMappingRule(ruleInput('Certificates', await capabilityIdOf('PKI'), { kind: 'expectation', code: { match: 'exact', value: 'certificate_not_weak' } }, { mode: 'replace' }));
 
       const mapping = await scoped().getFindingMapping(address);
-      expect(mapping.controls.map((control) => [control.externalId, control.origins.map((origin) => origin.kind)])).toEqual([['PKI', ['rule']]]);
-      expect(mapping.techniques).toEqual([]);
+      expect(mapping.controls.map((control) => [control.externalId, control.origins.map((origin) => origin.kind), control.replaced])).toEqual([
+        ['PKI', ['rule'], false],
+        ['DIT', ['source'], true],
+        ['DIT-PQC', ['source'], true],
+      ]);
+      expect(mapping.techniques.filter((technique) => !technique.replaced)).toEqual([]);
+      expect(mapping.replacedBy.map((rule) => rule.ruleName)).toEqual(['Certificates']);
     });
   });
 });
