@@ -636,7 +636,7 @@ export const dashboardRepository = defineRepository({
       ${source.cveId},
       ${source.evidenceId}`;
 
-    const topFindingIds = db
+    const topFindings = db
       .select({
         evidenceId: current.evidenceId,
         supportingAssetId: current.supportingAssetId,
@@ -648,23 +648,25 @@ export const dashboardRepository = defineRepository({
       .from(current)
       .orderBy(findingOrder(current))
       .limit(topFindingsLimit)
-      .as('top_finding_ids');
+      .as('top_findings');
 
     // The asset's names are read for the rows kept only. A finding the reader sees has an asset the
-    // reader sees, so the inner join drops none.
+    // reader sees, so the inner joins drop none.
+    const { asset, join } = findingAsset(views);
     const topFindingRows = db
       .select({
-        evidenceId: topFindingIds.evidenceId,
-        supportingAssetId: topFindingIds.supportingAssetId,
-        assetName: views.supportingAssets.name,
-        assetDerivedName: views.supportingAssets.derivedName,
-        cveId: topFindingIds.cveId,
-        cvss: topFindingIds.cvss,
-        epss: topFindingIds.epss,
-        kev: topFindingIds.kev,
+        evidenceId: topFindings.evidenceId,
+        supportingAssetId: topFindings.supportingAssetId,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
+        cveId: topFindings.cveId,
+        cvss: topFindings.cvss,
+        epss: topFindings.epss,
+        kev: topFindings.kev,
       })
-      .from(topFindingIds)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, topFindingIds.supportingAssetId))
+      .from(topFindings)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, topFindings.evidenceId))
+      .innerJoin(...join)
       .as('top_finding_rows');
 
     const cveGroups = db
