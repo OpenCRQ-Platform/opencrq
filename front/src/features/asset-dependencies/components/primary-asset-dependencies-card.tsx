@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
 import type { FunctionComponent } from 'react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
@@ -15,12 +15,12 @@ import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-gr
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
 
-interface PrimaryAssetDependenciesTabProps {
+interface PrimaryAssetDependenciesCardProps {
   primaryAssetId: string,
   primaryAssetName: string,
 }
 
-export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependenciesTabProps> = ({
+export const PrimaryAssetDependenciesCard: FunctionComponent<PrimaryAssetDependenciesCardProps> = ({
   primaryAssetId,
   primaryAssetName,
 }) => {
@@ -28,6 +28,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const [manageOpen, setManageOpen] = useState(false);
+  const titleId = useId();
 
   const { data, isError } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
     { primaryAssetId, depth },
@@ -51,28 +52,36 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
+  const toolbar = (
+    <>
+      <IconButtonGroup items={viewItems} value={view} onChange={setView} />
+      {view === 'graph' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
+    </>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
-        <span className="flex-1" />
-        <Button priority="secondary" onClick={() => setManageOpen(true)}>
-          <Trans>Manage</Trans>
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <Text variant="content-compact" id={titleId}><Trans>Business dependencies</Trans></Text>
+        <Button priority="tertiary" size="sm" startIcon={<Icon name="pencil" size={16} />} onClick={() => setManageOpen(true)}>
+          <Trans>Edit</Trans>
         </Button>
       </div>
 
-      {view === 'list' && <SupportToPrimaryLinksCard primaryAssetId={primaryAssetId} assetName={primaryAssetName} />}
+      {view === 'list' && <SupportToPrimaryLinksCard primaryAssetId={primaryAssetId} assetName={primaryAssetName} toolbar={toolbar} />}
       {view === 'graph' && isError && (
-        <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <GapIcon name="server-off" size={24} className="text-default-secondary" />
-          <div className="text-center">
-            <Text as="p" variant="title-sm" className="font-medium">
-              <Trans>Failed to load the dependency graph</Trans>
-            </Text>
-            <Text variant="content-compact" className="text-default-secondary">
-              <Trans>An error occurred while computing the dependency chain. Please try again.</Trans>
-            </Text>
+        <Paper className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3">{toolbar}</div>
+          <div className="flex flex-col items-center gap-4 p-[48px_24px]">
+            <GapIcon name="server-off" size={24} className="text-default-secondary" />
+            <div className="text-center">
+              <Text as="p" variant="title-sm" className="font-medium">
+                <Trans>Failed to load the dependency graph</Trans>
+              </Text>
+              <Text variant="content-compact" className="text-default-secondary">
+                <Trans>An error occurred while computing the dependency chain. Please try again.</Trans>
+              </Text>
+            </div>
           </div>
         </Paper>
       )}
@@ -82,6 +91,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={primaryAssetId}
+          toolbar={toolbar}
           emptyState={(
             <>
               <p className="text-default-secondary">
@@ -101,6 +111,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         primaryAssetId={primaryAssetId}
         primaryAssetName={primaryAssetName}
       />
-    </div>
+    </section>
   );
 };

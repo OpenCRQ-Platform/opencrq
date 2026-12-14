@@ -3082,8 +3082,8 @@ msgctxt "OpenAEV source link"
 msgid "Asset"
 msgstr "Actif"
 
-msgid "Asset detail"
-msgstr "Détail de l'actif"
+msgid "Asset details"
+msgstr "Détails de l'actif"
 
 msgid "Asset linked to the scenario's data."
 msgstr "Actif lié aux données du scénario."
@@ -5452,9 +5452,6 @@ msgstr "Modifier"
 msgid "Edit {planName}"
 msgstr "Modifier {planName}"
 
-msgid "Edit {primaryAssetName}"
-msgstr "Modifier {primaryAssetName}"
-
 msgid "Edit {reviewName}"
 msgstr "Modifier {reviewName}"
 
@@ -5497,8 +5494,16 @@ msgstr "Modifier le coût"
 msgid "Edit the dependency rule"
 msgstr "Modifier la règle de dépendance"
 
+#. js-lingui-explicit-id
+msgid "Edit the details of {name}"
+msgstr "Modifier les détails de {name}"
+
 msgid "Edit the link with {name}"
 msgstr "Modifier le lien avec {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the recovery objectives of {name}"
+msgstr "Modifier la continuité d'activité de {name}"
 
 msgid "Edit the risk scope threshold"
 msgstr "Modifier le seuil du périmètre"
@@ -5509,6 +5514,10 @@ msgstr "Modifier la tolérance au risque"
 #. js-lingui-explicit-id
 msgid "Edit the risk tolerance of {name}"
 msgstr "Modifier la tolérance au risque de {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the security needs of {name}"
+msgstr "Modifier les besoins de sécurité de {name}"
 
 msgid "Edit the supplier"
 msgstr "Modifier le fournisseur"
@@ -12140,6 +12149,9 @@ msgstr "Sécurité"
 
 msgid "Security information and event management: log collection and alerting"
 msgstr "Gestion des informations et des événements de sécurité : collecte de journaux et alertes"
+
+msgid "Security need"
+msgstr "Besoin de sécurité"
 
 msgid "Security needs"
 msgstr "Besoins de sécurité"

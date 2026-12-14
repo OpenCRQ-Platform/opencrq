@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FAILED, NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
-import { PrimaryAssetDependenciesTab } from './primary-asset-dependencies-tab';
+import { PrimaryAssetDependenciesCard } from './primary-asset-dependencies-card';
 
 vi.mock('../../../hooks', () => ({
   usePersistedView: <T extends string>(_id: string, defaultView: T) => {
@@ -19,7 +19,7 @@ vi.mock('./dependency-graph-card', () => ({
 }));
 
 vi.mock('./manage-dependencies-drawer', () => ({
-  ManagePrimaryAssetDependenciesDrawer: () => null,
+  ManagePrimaryAssetDependenciesDrawer: ({ open }: { open: boolean }) => (open ? <div data-testid="manage-drawer" /> : null),
 }));
 
 vi.mock('./support-to-primary-links-card', () => ({
@@ -36,12 +36,12 @@ afterEach(() => {
 });
 
 const renderWith = (answer: typeof FAILED | typeof NEVER) => {
-  renderWithTrpc(<PrimaryAssetDependenciesTab primaryAssetId="00000000-0000-0000-0000-0000000000a1" primaryAssetName="Ledger" />, {
+  renderWithTrpc(<PrimaryAssetDependenciesCard primaryAssetId="00000000-0000-0000-0000-0000000000a1" primaryAssetName="Ledger" />, {
     answers: { 'assetDependencies.getPrimaryAssetDependencyGraph': answer },
   });
 };
 
-describe('PrimaryAssetDependenciesTab', () => {
+describe('PrimaryAssetDependenciesCard', () => {
   it('should say the graph failed to load instead of leaving the card loading', async () => {
     renderWith(FAILED);
 
@@ -54,5 +54,14 @@ describe('PrimaryAssetDependenciesTab', () => {
 
     expect(screen.getByTestId('graph-card')).toBeTruthy();
     expect(screen.queryByText('Failed to load the dependency graph')).toBeNull();
+  });
+
+  it('should open the drawer that manages the supporting assets from the Edit button of the card', () => {
+    renderWith(NEVER);
+
+    expect(screen.getByText('Business dependencies')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(screen.getByTestId('manage-drawer')).toBeTruthy();
   });
 });

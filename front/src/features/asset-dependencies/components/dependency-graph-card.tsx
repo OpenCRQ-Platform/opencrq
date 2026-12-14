@@ -68,6 +68,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   /** Haloes that asset and names the halo in the legend, for a graph it does not root. */
   marksCurrentAsset?: boolean,
   hidesCounters?: boolean,
+  /** The controls of the graph, held in its first row: beside the counters when they show, alone otherwise. */
+  toolbar?: ReactNode,
   /** The "i" of an asset's impact and of a link's share of the attack, on the Targets graph alone. */
   impactExplanations?: {
     asset: (assetId: string) => ReactNode,
@@ -297,6 +299,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   currentAssetId,
   marksCurrentAsset,
   hidesCounters,
+  toolbar,
   impactExplanations,
   grammar,
 }) => {
@@ -414,6 +417,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           selectedId={selectedId}
           onSelect={selectNode}
           countsAlone={grammar === 'access_relations'}
+          leading={toolbar}
         />
       )}
       <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
@@ -486,6 +490,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
+      {toolbar !== undefined && (model === null || isEmpty || hidesCounters === true) && (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3">{toolbar}</div>
+      )}
       {isEmpty ? (
         <div className="flex flex-col items-center justify-center gap-4 p-10" style={{ minHeight: GRAPH_HEIGHT }}>
           {emptyState}

@@ -1,13 +1,13 @@
 import type { AssetCategory, SecurityCriterion, SecurityNeedLevel, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table/legacy';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
@@ -47,12 +47,15 @@ interface SupportToPrimaryLinksCardProps {
   primaryAssetId?: string,
   supportingAssetId?: string,
   assetName: string,
+  /** Controls set above the table, in a card of its own with no caption, for a page whose own card titles it. */
+  toolbar?: ReactNode,
 }
 
 export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksCardProps> = ({
   primaryAssetId,
   supportingAssetId,
   assetName,
+  toolbar,
 }) => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -215,32 +218,45 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     }
   };
 
+  const table = (
+    <DataTable
+      i18nKey={getDataTableI18nKey()}
+      data={links ?? []}
+      columns={withTextAwareSorting(columns)}
+      toolbar={(
+        <div className="flex items-center justify-end gap-2">
+          <DataTableHeadBarOptions />
+        </div>
+      )}
+      tableOptions={{
+        getSortedRowModel: getSortedRowModel(),
+      }}
+      onClickRow={handleClickRow}
+    />
+  );
+
   return (
     <>
-      <SectionCard
-        title={t`Support-to-Primary Dependencies`}
-        headerAction={derivedLevel === null ? undefined : (
-          <span className="flex items-center gap-1.5">
-            <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Derived criticality</Trans></Text>
-            <AssetCriticalityChip criticality={derivedLevel} />
-          </span>
+      {toolbar === undefined
+        ? (
+          <SectionCard
+            title={t`Support-to-Primary Dependencies`}
+            headerAction={derivedLevel === null ? undefined : (
+              <span className="flex items-center gap-1.5">
+                <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Derived criticality</Trans></Text>
+                <AssetCriticalityChip criticality={derivedLevel} />
+              </span>
+            )}
+          >
+            {table}
+          </SectionCard>
+        )
+        : (
+          <Paper className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-3">{toolbar}</div>
+            {table}
+          </Paper>
         )}
-      >
-        <DataTable
-          i18nKey={getDataTableI18nKey()}
-          data={links ?? []}
-          columns={withTextAwareSorting(columns)}
-          toolbar={(
-            <div className="flex items-center justify-end gap-2">
-              <DataTableHeadBarOptions />
-            </div>
-          )}
-          tableOptions={{
-            getSortedRowModel: getSortedRowModel(),
-          }}
-          onClickRow={handleClickRow}
-        />
-      </SectionCard>
       <SupportToPrimaryLinkEditSheet link={editedLink} onClose={() => setEditedLink(null)} />
 
       <DeleteConfirmDialog
