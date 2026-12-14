@@ -48,6 +48,15 @@ class Refused extends Error {
   }
 }
 
+// The only version the endpoint accepts: every request declares it, with the client's
+// capabilities and identity, in `_meta`.
+const PROTOCOL_VERSION = '2026-07-28';
+const REQUEST_META = {
+  'io.modelcontextprotocol/protocolVersion': PROTOCOL_VERSION,
+  'io.modelcontextprotocol/clientCapabilities': {},
+  'io.modelcontextprotocol/clientInfo': { name: 'opencrq-docs-drift', version: '1.0.0' },
+};
+
 // One POST per call: the endpoint keeps no session and needs no handshake.
 // The key's own rate limit answers 429 before any agent runs, so a retry
 // repeats no work.
@@ -59,9 +68,18 @@ const post = async (method, params, timeoutSeconds) => {
         Authorization: `Bearer ${env('DOCS_DRIFT_AGENT_API_KEY')}`,
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
-        'MCP-Protocol-Version': '2025-06-18',
+        'MCP-Protocol-Version': PROTOCOL_VERSION,
+        // The transport mirrors the method, and the tool's name, into headers it checks against the
+        // body. The agent's name is plain ASCII, so it needs none of the spec's Base64 encoding.
+        'Mcp-Method': method,
+        ...(params.name ? { 'Mcp-Name': params.name } : {}),
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method,
+        params: { ...params, _meta: REQUEST_META },
+      }),
       signal: AbortSignal.timeout(timeoutSeconds * 1000),
     });
     const body = await response.text();
@@ -78,6 +96,12 @@ const post = async (method, params, timeoutSeconds) => {
     const reply = JSON.parse(streamed ? lastEvent(body) : body);
     if (reply.error) {
       throw new Error(`MCP error ${reply.error.code}: ${reply.error.message}`);
+    }
+    // `input_required` asks for a follow-up request this script never sends, and any other type is
+    // invalid to a client that does not know it.
+    const resultType = reply.result?.resultType ?? 'complete';
+    if (resultType !== 'complete') {
+      throw new Error(`MCP result of type ${resultType}, which this script does not handle`);
     }
     return reply.result;
   }
