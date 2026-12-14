@@ -38,6 +38,12 @@ export interface DataChangedHub {
   notifySessionRevoked: (sessionId: string) => void,
   // The distinct session ids with at least one live stream: the set to reconcile after a reconnect.
   watchedSessionIds: () => Array<string>,
+  // Register `recheck` to run when `userId`'s access to tenants may have shrunk; returns an unwatch fn.
+  watchUserAccess: (userId: string, recheck: () => void) => () => void,
+  // Run every recheck registered for `userId` (driven by the tenant_access_changed LISTEN).
+  notifyUserAccessChanged: (userId: string) => void,
+  // The distinct user ids with at least one live stream: the set to reconcile after a reconnect.
+  watchedUserIds: () => Array<string>,
   // Drop pending throttle timers and detach all subscribers (shutdown/tests).
   closeAll: () => void,
 }
@@ -49,6 +55,9 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
 
   const revocations = new EventEmitter();
   revocations.setMaxListeners(0);
+
+  const accessChanges = new EventEmitter();
+  accessChanges.setMaxListeners(0);
 
   // throttle key (writer class + scope) -> pending throttle timer, and the tables written meanwhile
   const throttleTimers = new Map<string, NodeJS.Timeout>();
@@ -132,6 +141,20 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
   const watchedSessionIds = (): Array<string> =>
     revocations.eventNames().filter((name): name is string => typeof name === 'string');
 
+  const watchUserAccess = (userId: string, recheck: () => void): (() => void) => {
+    accessChanges.on(userId, recheck);
+    return () => {
+      accessChanges.off(userId, recheck);
+    };
+  };
+
+  const notifyUserAccessChanged = (userId: string): void => {
+    accessChanges.emit(userId);
+  };
+
+  const watchedUserIds = (): Array<string> =>
+    accessChanges.eventNames().filter((name): name is string => typeof name === 'string');
+
   const closeAll = (): void => {
     for (const timer of throttleTimers.values()) {
       clearTimeout(timer);
@@ -140,8 +163,9 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
     pendingTables.clear();
     reservations.clear();
     revocations.removeAllListeners();
+    accessChanges.removeAllListeners();
     emitter.removeAllListeners();
   };
 
-  return { publish, subscribe, reserve, release, watchSession, notifySessionRevoked, watchedSessionIds, closeAll };
+  return { publish, subscribe, reserve, release, watchSession, notifySessionRevoked, watchedSessionIds, watchUserAccess, notifyUserAccessChanged, watchedUserIds, closeAll };
 };

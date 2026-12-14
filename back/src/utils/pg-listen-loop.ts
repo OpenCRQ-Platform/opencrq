@@ -6,7 +6,7 @@ import { sleep } from './utils';
 
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
-export type PgListenChannel = 'data_changed' | 'jobs_changed' | 'session_revoked' | 'opencti_config_changed';
+export type PgListenChannel = 'data_changed' | 'jobs_changed' | 'session_revoked' | 'tenant_access_changed' | 'opencti_config_changed';
 
 export interface PgListenLoopOptions<T> {
   channel: PgListenChannel,

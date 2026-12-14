@@ -133,6 +133,35 @@ describe('createDataChangedHub', () => {
     hub.closeAll();
   });
 
+  it('fires every recheck of a user whose tenant access changed and leaves other users untouched', () => {
+    const hub = newHub();
+    const rechecked: Array<string> = [];
+    hub.watchUserAccess('user-1', () => rechecked.push('1a'));
+    hub.watchUserAccess('user-1', () => rechecked.push('1b'));
+    hub.watchUserAccess('user-2', () => rechecked.push('2'));
+
+    hub.notifyUserAccessChanged('user-1');
+
+    expect(rechecked).toEqual(['1a', '1b']);
+    expect([...hub.watchedUserIds()].sort()).toEqual(['user-1', 'user-2']);
+    hub.closeAll();
+  });
+
+  it('stops firing a recheck after unwatch and drops the user from the watched set', () => {
+    const hub = newHub();
+    let rechecks = 0;
+    const unwatch = hub.watchUserAccess('user-1', () => {
+      rechecks += 1;
+    });
+    unwatch();
+
+    hub.notifyUserAccessChanged('user-1');
+
+    expect(rechecks).toBe(0);
+    expect(hub.watchedUserIds()).toEqual([]);
+    hub.closeAll();
+  });
+
   it('throttles a burst of publishes for the same scope into one signal', async () => {
     const hub = newHub();
     const controller = new AbortController();

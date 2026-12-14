@@ -34,10 +34,8 @@ export const eventsRouter = (
 
           // The stream's tenant is its input, not the request's header, so the tenants policy is asked
           // for that tenant from the user's tenant-less origin.
-          if (input.tenantId
-            && !(await services.withOrigin({ type: 'platform', userId }).tenants.callerReachesTenant(input.tenantId))) {
-            throw new TRPCError({ code: 'FORBIDDEN', message: 'Not a member of this tenant' });
-          }
+          const reachesTenant = (tenantId: string) =>
+            services.withOrigin({ type: 'platform', userId }).tenants.callerReachesTenant(tenantId);
 
           if (!hub.reserve(userId, MAX_CONNECTIONS_PER_USER)) {
             throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Too many event-stream connections' });
@@ -52,14 +50,42 @@ export const eventsRouter = (
           const { signal: expired, dispose: stopExpiryTimer } = sessionExpirySignal(ctx.session.expiresAt);
           const unwatch = hub.watchSession(ctx.session.id, () => sessionRevoked.abort());
 
+          // A stream bound to a tenant also ends once its user stops reaching it: the
+          // tenant_access_changed LISTEN names the user and the stream asks the tenants policy again,
+          // and the reconcile sweep in the events feature's onListening rings the same recheck for a
+          // NOTIFY dropped during a LISTEN reconnect.
+          const accessLost = new AbortController();
+          const unwatchAccess = input.tenantId
+            ? hub.watchUserAccess(userId, () => {
+              const { tenantId } = input;
+              if (tenantId === null || accessLost.signal.aborted) {
+                return;
+              }
+              reachesTenant(tenantId)
+                .then((reaches) => {
+                  if (!reaches) {
+                    accessLost.abort();
+                  }
+                })
+                // A failed check must not leave the stream open on a tenant it may have lost.
+                .catch(() => accessLost.abort());
+            })
+            : () => {};
+
           try {
+            // Asked only once the access watcher is registered: a revocation committed while this
+            // check runs would otherwise ring no watcher and leave the stream open on its stale answer.
+            if (input.tenantId && !(await reachesTenant(input.tenantId))) {
+              throw new TRPCError({ code: 'FORBIDDEN', message: 'Not a member of this tenant' });
+            }
+
             // A tenant-scoped stream still receives global doorbells; an empty set receives only those.
             const tenantIds = input.tenantId ? [input.tenantId] : [];
 
-            // Ends when the client disconnects, the server shuts down, the re-check fails, or the
-            // session is revoked, whichever comes first.
+            // Ends when the client disconnects, the server shuts down, the user stops reaching the
+            // tenant, or the session is revoked, whichever comes first.
             const lifetime = AbortSignal.any(
-              [signal, shutdownSignal, expired, sessionRevoked.signal].filter((s): s is AbortSignal => s !== undefined),
+              [signal, shutdownSignal, expired, sessionRevoked.signal, accessLost.signal].filter((s): s is AbortSignal => s !== undefined),
             );
             for await (const event of hub.subscribe({ tenantIds, signal: lifetime })) {
               // Built rather than forwarded: the subscription declares no output schema, so
@@ -70,6 +96,7 @@ export const eventsRouter = (
           } finally {
             stopExpiryTimer();
             unwatch();
+            unwatchAccess();
             hub.release(userId);
           }
         }),

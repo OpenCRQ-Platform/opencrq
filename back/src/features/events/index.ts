@@ -12,6 +12,7 @@ import { eventsRouter } from './events-router';
 import { installQueryDependencyIndex, QueryDependencyIndex } from './query-dependency-index';
 import { startDataChangedListener } from './data-changed-listener';
 import { startSessionRevokedListener } from './session-revoked-listener';
+import { startTenantAccessListener } from './tenant-access-listener';
 
 const { logTrace, logFromError } = createLogger({ feature: 'events' });
 
@@ -91,5 +92,13 @@ registerFeature({
         reconcileRevokedSessions().catch((err) => logFromError(err, 'session reconcile after reconnect failed'));
       },
     }).catch((err) => logFromError(err, 'session_revoked LISTEN listener stopped unexpectedly'));
+
+    // Inbound: PG tenant_access_changed LISTEN → the user's streams re-check their tenant. On any
+    // (re)connect every watched user is re-checked, since a NOTIFY may have been dropped.
+    startTenantAccessListener({
+      signal,
+      onAccessChanged: (userId) => hub.notifyUserAccessChanged(userId),
+      onListening: () => hub.watchedUserIds().forEach((userId) => hub.notifyUserAccessChanged(userId)),
+    }).catch((err) => logFromError(err, 'tenant_access_changed LISTEN listener stopped unexpectedly'));
   },
 });

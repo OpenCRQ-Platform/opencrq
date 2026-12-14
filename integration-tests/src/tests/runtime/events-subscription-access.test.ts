@@ -2,10 +2,12 @@ import { createDataChangedHub } from '@app/back/src/features/events/data-changed
 import { eventsRouter } from '@app/back/src/features/events/events-router';
 import { protectedProcedure } from '@app/back/src/trpc';
 import { sql } from 'drizzle-orm';
+import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createTenantWithAdmin, createUser } from '../../helpers/factories';
+import { createTenant, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
+import { getWorkerDbName, pgConfig } from '../../setup/pg-config';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
@@ -56,10 +58,30 @@ describe('events.onDataChanged tenant access', () => {
     strangerId = (await createUser(db)).userId;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     shutdown.abort();
     hub.closeAll();
+    await listener?.end();
+    listener = undefined;
   });
+
+  // The wiring the events feature installs between the tenant_access_changed LISTEN and the hub.
+  let listener: pg.Client | undefined;
+  const listenForAccessChanges = async () => {
+    listener = new pg.Client({ ...pgConfig, database: getWorkerDbName() });
+    await listener.connect();
+    listener.on('notification', (message) => hub.notifyUserAccessChanged(message.payload ?? ''));
+    await listener.query('LISTEN tenant_access_changed');
+  };
+
+  // The stream ends either by completing or by the abort tRPC reads as a normal close.
+  const endsWithin = async (stream: AsyncIterator<unknown>, ms = 2_000): Promise<boolean> => {
+    const outcome = await Promise.race([
+      stream.next().then((result) => result.done === true, () => true),
+      settle(ms).then(() => false),
+    ]);
+    return outcome;
+  };
 
   it('should stream a tenant\'s doorbells to a member', async () => {
     const stream = await streamOf(memberId);
@@ -86,5 +108,61 @@ describe('events.onDataChanged tenant access', () => {
     const stream = await streamOf(superAdminId);
 
     await expect(firstDoorbell(stream)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  describe('once the stream is open', () => {
+    beforeEach(listenForAccessChanges);
+
+    it('should end the stream when the member is removed from the tenant', async () => {
+      const stream = await streamOf(memberId);
+      await firstDoorbell(stream);
+
+      await db.execute(sql`DELETE FROM tenant_users WHERE tenant_id = ${tenantId} AND user_id = ${memberId}`);
+
+      await expect(endsWithin(stream)).resolves.toBe(true);
+    });
+
+    it('should end the stream when the super administrator flag is withdrawn', async () => {
+      const stream = await streamOf(superAdminId);
+      await firstDoorbell(stream);
+
+      await db.execute(sql`UPDATE users SET is_super_admin = false WHERE id = ${superAdminId}`);
+
+      await expect(endsWithin(stream)).resolves.toBe(true);
+    });
+
+    it('should keep the stream of a user who still reaches the tenant', async () => {
+      const otherTenantId = await createTenant(services, memberId);
+      const stream = await streamOf(memberId);
+      await firstDoorbell(stream);
+
+      await db.execute(sql`DELETE FROM tenant_users WHERE tenant_id = ${otherTenantId} AND user_id = ${memberId}`);
+
+      // return() would queue behind the next() still pending here; the afterEach shutdown ends it.
+      await expect(endsWithin(stream, 500)).resolves.toBe(false);
+    });
+
+    it('should keep the stream of a super administrator whose flag is untouched by another user losing a membership', async () => {
+      const stream = await streamOf(superAdminId);
+      await firstDoorbell(stream);
+
+      await db.execute(sql`DELETE FROM tenant_users WHERE tenant_id = ${tenantId} AND user_id = ${memberId}`);
+
+      // return() would queue behind the next() still pending here; the afterEach shutdown ends it.
+      await expect(endsWithin(stream, 500)).resolves.toBe(false);
+    });
+
+    it('should end the stream of a lost access whose notification was dropped, once every watched user is re-checked', async () => {
+      await listener?.end();
+      listener = undefined;
+      const stream = await streamOf(memberId);
+      await firstDoorbell(stream);
+
+      await db.execute(sql`DELETE FROM tenant_users WHERE tenant_id = ${tenantId} AND user_id = ${memberId}`);
+      expect(hub.watchedUserIds()).toEqual([memberId]);
+      hub.watchedUserIds().forEach((userId) => hub.notifyUserAccessChanged(userId));
+
+      await expect(endsWithin(stream)).resolves.toBe(true);
+    });
   });
 });
