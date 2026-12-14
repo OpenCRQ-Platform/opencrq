@@ -10,13 +10,13 @@ import {
   findingDefinitions,
   isTlsPqcCheckKind,
   MEASURED_CONTROLS,
-  TLS_PQC_REACH,
   measurementRules,
   measurementRuleTechniques,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
   securityPlatformFamilies,
   securityPlatformFamilyControls,
   TLS_PQC_CHECK_KINDS,
+  TLS_PQC_REACH,
 } from '@app/module';
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';

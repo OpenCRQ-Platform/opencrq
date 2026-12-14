@@ -822,37 +822,42 @@ at 0 reads the declaration exactly, and a control at no coverage stays absent. T
 training's back-out reads the audited delivery efficacy too, so the declared simulation rate still
 comes back at the declared posture.
 
-**A misconfiguration counts against a control through a rule.** A `misconfiguration` measurement
-rule (`control-points` module) says that one kind a source reports (`tls-pqc` today) counts against
-one control or layer; every tenant gets four enabled defaults (`DEFAULT_MISCONFIGURATION_RULES`), each
-against the protection the defect breaks: no hybrid key exchange and no TLS 1.3 (which rules out a
-hybrid key exchange) against `DIT-PQC`, legacy protocol and weak certificate against `DIT`. CA on P-256
-and key below the transition floor have no default rule: safe until a quantum computer exists, they
-stay findings with no effect on the engine. Each kind is a check of its own, one finding per
-asset and port, passed or failed (`buildTlsPqcMessages`); a failed handshake and a port not checked
-are no checks and leave the port's checks as they were, and a kind no rule names moves no figure. For
-the measured layer the rules are read at every reading (`findAssetFindingVerdicts`), so a rule change
-reaches the figures at once. For any other control, the run counts the estate's assets of the
-families the control protects carrying an applicable misconfiguration of a counted kind
-(`findMisconfiguredAssetCounts`, `withMisconfigurations`), and reads them as that many failed tests
-over all the estate's assets of those families, `misconfigured = { rate: 0, n, N }`: the same ceiling
-as a tested technique, `D x (1 - n / N)`, applied on every technique and function the control acts
-on, on its phishing stage and on its decrypt-later links, the weaker of the two where a technique's
+**A finding counts against a control through the mapping of its definition.** The controls a finding
+lowers or measures are the rows of `finding_definition_mappings` its definition carries
+(`decidingMappingRow`, `control-points/check-runs.ts`), read as `apply_mapping_rules()` wrote them from
+the tenant's mapping rules, in add or replace mode, and from the effects a source's message asserts;
+a row a removal drops counts for nothing. An expectation testing a technique for a defence family is a
+vote in tested efficacy and decides no asset alone. Every tenant gets enabled defaults
+(`DEFAULT_MISCONFIGURATION_RULES`, `DEFAULT_MEASURES_RULE`): no hybrid key exchange and no TLS 1.3
+(which rules out a hybrid key exchange) against `DIT-PQC`, legacy protocol and weak certificate against
+`DIT`, and every `tls-pqc` check measuring `DIT-PQC`, so the six checks all decide the layer. Each kind
+is a check of its own, one finding per asset and port, passed or failed (`buildTlsPqcMessages`); a
+failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
+definition no row names moves no figure. The mapping is read at every reading
+(`findAssetFindingVerdicts`), so a rule change reaches the figures at once. For any control the
+mapping does not measure, the run counts the estate's assets of the families the control protects
+whose result for it is failed (`findMisconfiguredAssetCounts`, `withMisconfigurations`), and reads them
+as that many failed tests over all the estate's assets of those families, `misconfigured = { rate: 0,
+n, N }`: the same ceiling as a tested technique, `D x (1 - n / N)`, applied on every technique and
+function the control acts on, on its phishing stage and on its decrypt-later links, the weaker of the
+two where a technique's
 own result also speaks (`auditedEfficacy`). It enters the input fingerprint; with none, every
 product reads the declaration to the bit.
 
-**A measured control reads its coverage on the scenario's own assets.** For the post-quantum key
-exchange layer (`DIT-PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
-now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
-assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at its result
-read from its findings (`findScenarioDataCarrierVerdicts`, `findAssetFindingVerdicts`), never stored:
-the rows the layer's Findings tab lists, the findings of a kind a rule counts against the layer on
-an asset of a family it protects (`findCountedFindings`). An applicable finding fails its asset, a
-passed one passes it, a resolved or set aside one does not count, and an asset of a family the layer
-does not protect is neither scored nor counted, so it leaves `assets`. Whatever produced a finding (an
-OpenAEV scenario, a simulation, an atomic testing, another source) decides nothing.
-The control's coverage is the mean of a score per asset; `MEASURED_CONTROLS` only says which injector
-reads which control, for its reach.
+**A measured control reads its coverage on the scenario's own assets.** A control or layer is
+measured where a row of the mapping measures it, with a reach and no technique (`findMeasuredControls`;
+`DIT-PQC` today), or an enabled rule measures it before any definition it targets was filed, then
+untested. A harvest now, decrypt later scenario counts the assets its harvest targets, those linked to
+its primary assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at
+its result read from its findings (`findScenarioDataCarrierVerdicts`, `findAssetFindingVerdicts`), never
+stored: the rows the layer's Findings tab lists, the findings whose definition the mapping counts
+against the layer, on an asset of a family it protects (`findCountedFindings`). Only an Applicable or
+Passed finding counts, through its open observations: an expectation's fails on a `fail` result and
+passes on a `pass`, a defect's always fails, and a Resolved or Set aside finding counts for nothing. An
+asset of a family the layer does not protect is neither scored nor counted, so it leaves `assets`.
+Whatever produced a finding (an OpenAEV scenario, a simulation, an atomic testing, another source)
+decides nothing.
+The control's coverage is the mean of a score per asset.
 Patch management (`PATCH`) reads OpenAEV's vulnerability scans, never asset by asset: a scan
 measurement counts for its coverage and its clean share when a vulnerability scanner reported it
 (`VULNERABILITY_SCANNER_PLATFORM_TYPE`), whatever scenario ran it, and no check wrote a verdict on its
@@ -860,24 +865,25 @@ asset in the same simulation (`countScanCoverage`): the post-quantum check regis
 scanner too, and its VULNERABILITY expectation never reads as a patch scan.
 
 **The per-asset score.** With `d = min(coefficient(bucket), cap)` the declared share of an asset and
-`r` the injector's reach, a catalogue constant per injector (`MEASURED_CONTROLS`, `TLS_PQC_REACH` =
-0.8: the check negotiates with the asset's TLS services and never sees its SSH or IKE flows):
+`r` the reach of a pass, read from the mapping: one definition's is the lowest a rule gives it, else the
+lowest a source gives, and the control's the largest of its definitions' (0.8 for the `tls-pqc`
+checks in the default rule, `TLS_PQC_REACH`: the check negotiates with the asset's TLS services and
+never sees its SSH or IKE flows):
 
 | The asset | Score |
 | --- | --- |
-| no fresh verdict: no counted finding, or all last seen longer ago than the tenant's `measuredValidityDays` (`isFreshVerdict`, null never expiring), which the Findings tab says on the row | `d` |
+| no fresh verdict: no counted observation, or every one an expectation's last seen longer ago than the tenant's `measuredValidityDays` (each ages on its own, `decidingChecks`, `allExpired`; a defect never ages; null never expiring), which the Findings tab says on the row | `d` |
 | passed | `r + (1 - r) x d` |
-| failed: a finding a rule counts against the layer is applicable | `0` |
+| failed: a fresh observation the mapping counts against the layer fails | `0` |
 
 ```
 c = (passed x (r + (1 - r) x d) + untested x d) / assets          0 when the scenario links no asset
 ```
 
-Several injectors on one layer each give their latest fresh verdict, and one failure among them fails
-the asset, since one harvestable flow is enough; a pass counts at the largest reach among those that
-passed (`carriersAcrossInjectors`), `r` being the mean over the passing assets
-(`countMeasuredCarriers`). With no test at all `c` is `d`, the declaration, exactly as an unmeasured
-control reads it.
+Every fresh observation counted for the layer on an asset decides it together, whatever check, port
+or injector sent it: the latest failing one fails the asset, since one harvestable flow is enough,
+else the latest passes it (`assetFindingVerdictsOf`, `countMeasuredCarriers`). With no test at all `c`
+is `d`, the declaration, exactly as an unmeasured control reads it.
 
 **What no test proved is drawn per world.** The untested assets and the share of each passing asset
 beyond its reach are not a fixed `d`: each world draws how many untested assets are protected,
@@ -1489,7 +1495,7 @@ the door saturates under "at least one" (section 2).
 | threat, listing | `finding-score/engine.ts` (`threatFactor`), `finding-score/constants.ts`, `cve/cisa-listing.ts`, `cve/silent-flaw-threat.ts` |
 | CVSS access and entry impact | `cve/cvss-vector.ts` (`entryImpact`) |
 | topology rule (which techniques a flaw claims) | `technique-mapping/topology-rule.ts` |
-| a measured control's per-asset score, its reach, freshness and per-world draw | `controls/capability/measured-coverage.ts` (`MEASURED_CONTROLS`, `TLS_PQC_REACH`, `isFreshVerdict`, `carriersAcrossInjectors`, `measuredCoverage`, `measuredCoverageOfWorld`), `crq-indicators/measured-controls.ts` (`withMeasuredCoverage`, `readMeasuredCarriers`), `crq-indicators/engine/attack-run-worlds.ts` (`measuredDraw`), `crq-indicators/engine/binomial-quantile.ts` |
+| a measured control's per-asset score, its reach, freshness and per-world draw | `control-points/check-runs.ts` (`findMeasuredControls`, `decidingChecks`, `allExpired`, `assetFindingVerdictsOf`), `controls/capability/measured-coverage.ts` (`countedCarriers`, `countMeasuredCarriers`, `measuredCoverage`, `measuredCoverageOfWorld`), `crq-indicators/measured-controls.ts` (`withMeasuredCoverage`, `readMeasuredCarriers`), `crq-indicators/engine/attack-run-worlds.ts` (`measuredDraw`), `crq-indicators/engine/binomial-quantile.ts` |
 | OpenAEV's results per technique, the audit, the counting | `controls/capability/tested-efficacy.ts` (`testedEfficacy`), `control-validation/technique-test-results.ts` (`techniqueTestResultsOf`), `control-validation/repository.ts` (`countTechniqueTests`, `countScopeHosts`), `control-validation/service.ts` (`measureTechniqueTestResults`, `getTechniqueTestReadings`, `getControlTechniqueTestReadings`), `control-validation/technique-test-readings.ts` (`readTechniqueTests`, `readUncoveredTests`) |
 | step weights | `crq-indicators/engine/asset-scalars.ts` (`stepWeight`), read by `compileAttackRunLaw` with `countedExposure` (`attack-surfaces/entry-applicability.ts`) and `countedCriticality` (`supporting-assets/constants.ts`) |
 | tenant settings | `crq-indicator-settings/` (`unknownExposureCountsAs`, `unknownCriticalityCountsAs`, `phishingFailureRate`, `phishingFailureMeasuredOn`) |

@@ -243,7 +243,6 @@ describe('the measured post-quantum coverage of a scenario', () => {
 
     it('should count the tenant\'s tested assets by their latest verdict, whatever scenario carries them', async () => {
       expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toEqual({
-        checkName: 'tls-pqc',
         tested: 3,
         passed: 2,
         failed: 1,

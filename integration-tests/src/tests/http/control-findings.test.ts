@@ -17,8 +17,8 @@ const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000)
 const ALL_STATES = ['applicable', 'passed', 'resolved', 'set_aside'];
 
 /**
- * A control's Findings tab: the findings a measurement rule counts against the control or one of its
- * layers, from every source and whatever produced them, each with what it counts against.
+ * A control's Findings tab: the findings the mapping of their definition counts against the control or
+ * one of its layers, from every source and whatever produced them, each with what it counts against.
  */
 describe('Control findings (HTTP/tRPC)', () => {
   let client: ReturnType<typeof createTrpcTestClient>;
@@ -83,15 +83,15 @@ describe('Control findings (HTTP/tRPC)', () => {
     });
   });
 
-  it('should list every finding a rule counts against the control or its layers, each with what it counts against', async () => {
+  it('should list every finding the mapping counts against the control or its layers, each with what it counts against', async () => {
     const res = await list({});
 
     expect(res.status).toBe(200);
     const rows = res.json.result.data.items.map((item: { supportingAssetId: string, misconfigurationKind: string, misconfigurationPort: number, listState: string, countsAgainst: Array<string> }) =>
-      [item.supportingAssetId === portal ? 'portal' : 'gateway', item.misconfigurationKind, item.misconfigurationPort, item.listState, item.countsAgainst]);
+      [item.supportingAssetId === portal ? 'portal' : 'gateway', item.misconfigurationKind, item.misconfigurationPort, item.listState, item.countsAgainst.toSorted()]);
     expect(rows.sort()).toEqual([
       ['gateway', 'no_hybrid_key_exchange', 443, 'passed', [layerId]],
-      ['portal', 'legacy_protocol', 443, 'applicable', [ditId]],
+      ['portal', 'legacy_protocol', 443, 'applicable', [ditId, layerId].toSorted()],
       ['portal', 'no_hybrid_key_exchange', 443, 'applicable', [layerId]],
       ['portal', 'no_hybrid_key_exchange', 8443, 'passed', [layerId]],
     ]);
@@ -101,11 +101,11 @@ describe('Control findings (HTTP/tRPC)', () => {
   it('should narrow to one layer and to the states checked', async () => {
     const res = await list({ countsAgainst: layerId, states: ['applicable'] });
 
-    expect(res.json.result.data.items.map((item: { misconfigurationKind: string }) => item.misconfigurationKind)).toEqual(['no_hybrid_key_exchange']);
-    expect(res.json.result.data.total).toBe(1);
+    expect(res.json.result.data.items.map((item: { misconfigurationKind: string }) => item.misconfigurationKind).toSorted()).toEqual(['legacy_protocol', 'no_hybrid_key_exchange']);
+    expect(res.json.result.data.total).toBe(2);
   });
 
-  it('should list nothing once the rule counting a kind is disabled', async () => {
+  it('should list nothing against the control once the rule mapping a kind to it is disabled', async () => {
     const rules = await scoped().controlPoints.listMeasurementRules();
     const legacy = rules.find((rule) => rule.misconfigurationKind === 'legacy_protocol')!;
     await scoped().controlPoints.setMeasurementRuleEnabled(legacy.ruleGroupId, false);
@@ -120,8 +120,8 @@ describe('Control findings (HTTP/tRPC)', () => {
 
     expect(res.status).toBe(200);
     expect(res.json.result.data.map((row: { kind: string, affectedAssetCount: number, passedAssetCount: number, sources: Array<string>, countsAgainst: Array<string> }) =>
-      [row.kind, row.affectedAssetCount, row.passedAssetCount, row.sources, row.countsAgainst])).toEqual([
-      ['legacy_protocol', 1, 0, ['openaev'], [ditId]],
+      [row.kind, row.affectedAssetCount, row.passedAssetCount, row.sources, row.countsAgainst.toSorted()])).toEqual([
+      ['legacy_protocol', 1, 0, ['openaev'], [ditId, layerId].toSorted()],
       ['no_hybrid_key_exchange', 1, 1, ['openaev'], [layerId]],
     ]);
   });
@@ -185,7 +185,8 @@ describe('Control findings (HTTP/tRPC)', () => {
   });
 
   it('should count and open as passed the assets every port of which passed, not those a person set aside', async () => {
-    const [applicable] = (await list({ states: ['applicable'], countsAgainst: layerId })).json.result.data.items;
+    const applicable = (await list({ states: ['applicable'], countsAgainst: layerId })).json.result.data.items
+      .find((item: { misconfigurationKind: string }) => item.misconfigurationKind === 'no_hybrid_key_exchange');
     await scoped().supportingAssets.dismissEvidence({
       evidenceId: applicable.evidenceId, dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
     });
@@ -197,7 +198,10 @@ describe('Control findings (HTTP/tRPC)', () => {
       }, { tenantId: DEFAULT_TENANT_ID }),
     ]);
 
-    expect(groups.json.result.data.map((row: { affectedAssetCount: number, passedAssetCount: number }) => [row.affectedAssetCount, row.passedAssetCount])).toEqual([[0, 1]]);
+    expect(groups.json.result.data.map((row: { kind: string, affectedAssetCount: number, passedAssetCount: number }) => [row.kind, row.affectedAssetCount, row.passedAssetCount])).toEqual([
+      ['legacy_protocol', 1, 0],
+      ['no_hybrid_key_exchange', 0, 1],
+    ]);
     expect(passed.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId)).toEqual([gateway]);
   });
 });

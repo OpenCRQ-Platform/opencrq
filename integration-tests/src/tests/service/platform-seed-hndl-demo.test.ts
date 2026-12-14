@@ -16,7 +16,6 @@ import {
   findingDefinitionMappings,
   findingDefinitions,
   MEASURED_CONTROLS,
-  TLS_PQC_REACH,
   measurementRules,
   measurementRuleTechniques,
   openctiStreamObjects,
@@ -37,6 +36,7 @@ import {
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
   TLS_PQC_CHECK_KINDS,
+  TLS_PQC_REACH,
   users,
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';

@@ -167,7 +167,7 @@ describe('OpenAEV tls-pqc checks', () => {
     });
   });
 
-  it('writes every check of a port the report proves tested, passed or failed, and no "post-quantum ready" finding', async () => {
+  it('writes every check of a port the report proves tested, passed or failed, and no "post-quantum ready" finding, the layer every check measures failing on any', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], LEGACY_TLS11)], undefined, [endpoint('oaev-portal', 443, { accepted_versions: ['TLSv1.1', 'TLSv1.3'] })])]));
 
     expect(await checksOf(portalId)).toEqual([
@@ -178,7 +178,7 @@ describe('OpenAEV tls-pqc checks', () => {
       'no_tls13:443 dismissed',
       'weak_certificate:443 dismissed',
     ]);
-    expect(await layerVerdict(portalId)).toBe('passed');
+    expect(await layerVerdict(portalId)).toBe('failed');
   });
 
   it('places a classical key exchange exposure on the port the report shows it on, and fails the layer there', async () => {

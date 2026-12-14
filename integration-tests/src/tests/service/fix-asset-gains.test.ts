@@ -43,10 +43,10 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
   let connectorOrigin: EventOrigin;
   let connectorId: string;
 
-  const recordVerdicts = async (verdicts: Array<[string, CheckRunInput['verdict']]>) => {
+  const recordVerdicts = async (verdicts: Array<[string, CheckRunInput['verdict'], CheckRunInput['misconfigurationKinds']?]>) => {
     await recordCheckRuns(services.withOrigin(connectorOrigin), {
       connectorId,
-      verdicts: verdicts.map(([supportingAssetId, verdict]) => ({
+      verdicts: verdicts.map(([supportingAssetId, verdict, misconfigurationKinds]) => ({
         supportingAssetId,
         openaevAssetId: `oaev-${supportingAssetId}`,
         checkName: 'tls-pqc',
@@ -54,6 +54,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
         simulationId: null,
         verdict,
         checkedAt: new Date(),
+        misconfigurationKinds,
       })),
     });
   };
@@ -138,7 +139,19 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
       });
     });
 
+    it('should price a kind on the layer its mapping measures, from the failing assets that layer counts', async () => {
+      await recordVerdicts([[crownJewel(1), 'failed', ['legacy_protocol']], [crownJewel(2), 'failed', ['legacy_protocol']]]);
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      expect(await leversOf([crownJewel(1), crownJewel(2)], 'legacy_protocol')).toEqual([
+        expect.objectContaining({ id: scenario.riskScenarioId, affectedAssets: 2, lever: expect.objectContaining({ state: 'amount', failingAssets: 2 }) }),
+      ]);
+    });
+
     it('should count against the control a kind counts against with no lever per asset, and say when no rule attaches it', async () => {
+      await recordVerdicts([[crownJewel(1), 'failed', ['legacy_protocol', 'weak_certificate']], [crownJewel(2), 'failed', ['legacy_protocol']]]);
+      const rules = await scoped().controlPoints.listMeasurementRules();
+      await scoped().controlPoints.setMeasurementRuleEnabled(rules.find((rule) => rule.isDefault && rule.measures)!.ruleGroupId, false);
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
       expect(await leversOf([crownJewel(1), crownJewel(2)], 'legacy_protocol')).toEqual([

@@ -1,6 +1,6 @@
 import type { SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, desc, eq, inArray, is, max, SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, is, isNotNull, max, SQL, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
@@ -92,7 +92,9 @@ export interface MeasuredControl {
 /**
  * The controls and layers the tenant's mapping says an expectation measures. One definition's reach
  * is the lowest a rule gives it, else the lowest a source gives, as its Mapping tab reads it; a
- * control's is the largest of its definitions', what a pass by its widest test proves.
+ * control's is the largest of its definitions', what a pass by its widest test proves. A control an
+ * enabled rule measures before any definition it targets was filed is measured too, with the rule's
+ * reach, and untested.
  */
 export const findMeasuredControls = async ({ db, views }: ReadContext): Promise<Array<MeasuredControl>> => {
   const mappings = views.findingDefinitionMappings;
@@ -118,7 +120,17 @@ export const findMeasuredControls = async ({ db, views }: ReadContext): Promise<
     .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, perDefinition.capabilityId))
     .groupBy(perDefinition.capabilityId, views.controlCapabilities.externalId)
     .orderBy(views.controlCapabilities.externalId);
-  return rows.flatMap(({ reach, ...row }) => (reach === null ? [] : [{ ...row, reach }]));
+  const rules = views.measurementRules;
+  // bounded-by: the tenant's rules, a few dozen
+  const declared = await db
+    .select({ capabilityId: rules.capabilityId, capabilityExternalId: views.controlCapabilities.externalId, reach: max(rules.reach).mapWith(Number) })
+    .from(rules)
+    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
+    .where(and(eq(rules.enabled, true), eq(rules.measures, true), isNotNull(rules.reach)))
+    .groupBy(rules.capabilityId, views.controlCapabilities.externalId);
+  const mapped = rows.flatMap(({ reach, ...row }) => (reach === null ? [] : [{ ...row, reach }]));
+  const unfiled = declared.filter((rule) => !mapped.some((row) => row.capabilityId === rule.capabilityId));
+  return [...mapped, ...unfiled].toSorted((a, b) => a.capabilityExternalId.localeCompare(b.capabilityExternalId));
 };
 
 /**

@@ -175,18 +175,22 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect((await list({ type: 'vulnerability' })).total).toBe(0);
   });
 
-  it('counts a weak certificate against data in transit encryption and a key below the transition floor against nothing, with no effect on the engine', async () => {
+  it('counts a key below the transition floor against the layer every check measures, and a weak certificate against data in transit encryption too', async () => {
     const [{ id: ditId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
+    const [{ id: layerId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT-PQC'));
     await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(SHORT_KEY, ['oaev-portal']), finding(CA_ON_P256, ['oaev-portal'])])]));
 
-    expect(await misconfiguredAssetCounts()).toEqual([]);
+    expect(await misconfiguredAssetCounts()).toEqual([{ capabilityId: layerId, categoryId: 'host', assets: 1 }]);
     expect(Object.fromEntries((await assetFindings()).map((item) => [item.misconfigurationKind, item.misconfigurationCounted])))
-      .toEqual({ ca_on_p256: false, key_below_transition_floor: false });
+      .toEqual({ ca_on_p256: true, key_below_transition_floor: true });
 
     await sync(fakeOpenaev([check('inject-2', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(WEAK_CERTIFICATE, ['oaev-portal'])])]));
 
     expect((await assetFindings()).filter((item) => item.currentState === 'applicable').map((item) => item.misconfigurationKind)).toEqual(['weak_certificate']);
-    expect(await misconfiguredAssetCounts()).toEqual([{ capabilityId: ditId, categoryId: 'host', assets: 1 }]);
+    expect(await misconfiguredAssetCounts()).toEqual(expect.arrayContaining([
+      { capabilityId: ditId, categoryId: 'host', assets: 1 },
+      { capabilityId: layerId, categoryId: 'host', assets: 1 },
+    ]));
   });
 
   it('counts no TLS 1.3 against the post-quantum key exchange layer, never against data in transit encryption', async () => {
@@ -212,7 +216,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect((await assetFindings()).find((item) => item.misconfigurationKind === 'unrecognised_line')).toMatchObject({ currentState: 'dismissed', stateOrigin: 'no_longer_reported' });
   });
 
-  it('says a misconfiguration no enabled rule counts against a control has no effect on the engine', async () => {
+  it('says a misconfiguration no enabled rule maps to a control has no effect on the engine', async () => {
     await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [
       finding(WEAK_CERTIFICATE, ['oaev-portal']),
       finding('portal.example:993: TLS handshake failed (no answer) [handshake failed]', ['oaev-portal']),
@@ -220,8 +224,12 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     const countedOf = async () => Object.fromEntries((await assetFindings()).map((item) => [item.misconfigurationKind, item.misconfigurationCounted]));
     expect(await countedOf()).toEqual({ weak_certificate: true });
 
-    const rule = (await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules()).find((candidate) => candidate.isDefault && candidate.misconfigurationKind === 'weak_certificate')!;
-    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(rule.ruleGroupId, false);
+    const rules = await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules();
+    const weakCertificate = rules.find((candidate) => candidate.isDefault && candidate.misconfigurationKind === 'weak_certificate')!;
+    const everyCheck = rules.find((candidate) => candidate.isDefault && candidate.measures)!;
+    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(weakCertificate.ruleGroupId, false);
+    expect(await countedOf()).toEqual({ weak_certificate: true });
+    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(everyCheck.ruleGroupId, false);
 
     expect(await countedOf()).toEqual({ weak_certificate: false });
     expect(await misconfiguredAssetCounts()).toEqual([]);
