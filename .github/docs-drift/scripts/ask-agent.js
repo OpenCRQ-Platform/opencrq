@@ -48,8 +48,8 @@ class Refused extends Error {
   }
 }
 
-// The endpoint refuses any other version. With no handshake in it, every request carries in `_meta`
-// what `initialize` used to declare, and the script asks for no optional capability.
+// The only version the endpoint accepts: every request declares it, with the client's
+// capabilities and identity, in `_meta`.
 const PROTOCOL_VERSION = '2026-07-28';
 const REQUEST_META = {
   'io.modelcontextprotocol/protocolVersion': PROTOCOL_VERSION,
@@ -96,6 +96,12 @@ const post = async (method, params, timeoutSeconds) => {
     const reply = JSON.parse(streamed ? lastEvent(body) : body);
     if (reply.error) {
       throw new Error(`MCP error ${reply.error.code}: ${reply.error.message}`);
+    }
+    // `input_required` asks for a follow-up request this script never sends, and any other type is
+    // invalid to a client that does not know it.
+    const resultType = reply.result?.resultType ?? 'complete';
+    if (resultType !== 'complete') {
+      throw new Error(`MCP result of type ${resultType}, which this script does not handle`);
     }
     return reply.result;
   }
