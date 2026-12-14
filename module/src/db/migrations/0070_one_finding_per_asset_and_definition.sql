@@ -94,6 +94,7 @@ BEGIN
   ) o
   WHERE h.tenant_id = o.tenant_id AND h.asset_evidence_id = o.asset_evidence_id AND h.asset_evidence_source_id IS NULL;
 
+  -- The fold of colliding observations, `foldCollidingObservations` there, to its END IF.
   SELECT coalesce(array_agg(r.id), '{}'), coalesce(array_agg(r.keeper_id), '{}') INTO folded_ids, keeper_ids
   FROM (
     SELECT src.id, first_value(src.id) OVER w AS keeper_id, row_number() OVER w AS rank

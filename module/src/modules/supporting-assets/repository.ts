@@ -403,6 +403,53 @@ const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
   (await raw.execute<{ id: string }>(query)).rows.map(({ id }) => id);
 
 /**
+ * The fold of colliding observations: of the observations a merge gathers on one finding, those of
+ * one connector and source finding id, or those a person made by hand, would break
+ * `asset_evidence_sources_uq` (finding, connector, source finding id, nulls not distinct). The latest
+ * observed stands, widened to the dates of the others, which go with their software and effects.
+ * `groups` pairs each finding of the merge with its survivor, the survivor with itself.
+ */
+const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<void> => {
+  const folds = (await raw.execute<{ folded_id: string, keeper_id: string }>(sql`
+    select r.id as folded_id, r.keeper_id
+    from (
+      select src.id, first_value(src.id) over w as keeper_id, row_number() over w as rank
+      from asset_evidence_sources src
+      join ${groups} on g.finding_id = src.asset_evidence_id
+      window w as (
+        partition by g.survivor_id, src.origin = 'manual',
+          case when src.origin <> 'manual' then src.connector_id end,
+          case when src.origin <> 'manual' then src.source_finding_id end
+        order by src.observed_at desc, src.id desc
+      )
+    ) r
+    where r.rank > 1
+  `)).rows;
+  if (folds.length > 0) {
+    const foldPairs = sql`unnest(${uuidArray(folds.map(({ folded_id: id }) => id))}, ${uuidArray(folds.map(({ keeper_id: id }) => id))}) f(folded_id, keeper_id)`;
+    await raw.execute(sql`
+      update asset_evidence_history h set asset_evidence_source_id = f.keeper_id
+      from ${foldPairs}
+      where h.asset_evidence_source_id = f.folded_id
+    `);
+    await raw.execute(sql`
+      update asset_evidence_sources k set
+        first_seen_at = least(k.first_seen_at, w.first_seen_at),
+        last_seen_at = greatest(k.last_seen_at, w.last_seen_at),
+        last_reported_at = greatest(k.last_reported_at, w.last_reported_at)
+      from (
+        select f.keeper_id, min(src.first_seen_at) as first_seen_at, max(src.last_seen_at) as last_seen_at, max(src.last_reported_at) as last_reported_at
+        from ${foldPairs}
+        join asset_evidence_sources src on src.id = f.folded_id
+        group by f.keeper_id
+      ) w
+      where k.id = w.keeper_id
+    `);
+    await raw.execute(sql`delete from asset_evidence_sources src using ${foldPairs} where src.id = f.folded_id`);
+  }
+};
+
+/**
  * Merges each finding of `mergedIds` into the finding at the same position of `survivorIds`, one of
  * its tenant and its definition: its observations, runs, history, markings and every record naming it
  * move to the survivor, and it is deleted. A survivor whose findings stood in different states or
@@ -501,45 +548,7 @@ export const mergeFindings = async (
     where h.tenant_id = o.tenant_id and h.asset_evidence_id = o.asset_evidence_id and h.asset_evidence_source_id is null
   `);
 
-  // Two observations of one source finding id, or two a person made by hand, would share the
-  // survivor's observation key: the latest observed stands, as an upsert of the same id leaves it.
-  const folds = (await raw.execute<{ folded_id: string, keeper_id: string }>(sql`
-    select r.id as folded_id, r.keeper_id
-    from (
-      select src.id, first_value(src.id) over w as keeper_id, row_number() over w as rank
-      from asset_evidence_sources src
-      join ${groups} on g.finding_id = src.asset_evidence_id
-      window w as (
-        partition by g.survivor_id, src.origin = 'manual',
-          case when src.origin <> 'manual' then src.connector_id end,
-          case when src.origin <> 'manual' then src.source_finding_id end
-        order by src.observed_at desc, src.id desc
-      )
-    ) r
-    where r.rank > 1
-  `)).rows;
-  if (folds.length > 0) {
-    const foldPairs = sql`unnest(${uuidArray(folds.map(({ folded_id: id }) => id))}, ${uuidArray(folds.map(({ keeper_id: id }) => id))}) f(folded_id, keeper_id)`;
-    await raw.execute(sql`
-      update asset_evidence_history h set asset_evidence_source_id = f.keeper_id
-      from ${foldPairs}
-      where h.asset_evidence_source_id = f.folded_id
-    `);
-    await raw.execute(sql`
-      update asset_evidence_sources k set
-        first_seen_at = least(k.first_seen_at, w.first_seen_at),
-        last_seen_at = greatest(k.last_seen_at, w.last_seen_at),
-        last_reported_at = greatest(k.last_reported_at, w.last_reported_at)
-      from (
-        select f.keeper_id, min(src.first_seen_at) as first_seen_at, max(src.last_seen_at) as last_seen_at, max(src.last_reported_at) as last_reported_at
-        from ${foldPairs}
-        join asset_evidence_sources src on src.id = f.folded_id
-        group by f.keeper_id
-      ) w
-      where k.id = w.keeper_id
-    `);
-    await raw.execute(sql`delete from asset_evidence_sources src using ${foldPairs} where src.id = f.folded_id`);
-  }
+  await foldCollidingObservations(raw, groups);
 
   // An observation stored without a location was made on its finding's port.
   await raw.execute(sql`
