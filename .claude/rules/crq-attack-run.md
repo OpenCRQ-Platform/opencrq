@@ -1022,7 +1022,10 @@ tallies (`findExpectationEstateTallies`) and the findings missing an expectation
 (`findMissingExpectationPlatforms`). The proven posture's replay (`evidenceAsOf`,
 `proven-posture-history.ts`) counts a finding on a past day only if it stood then, by its history's
 `state_changed_at`, with an observation open that day, closed at its `observed_at` or `withdrawn_at`,
-and seen within the window ending that day. The replay cannot date an observation closed and reopened
+and seen within the window ending that day. It replays one test per scenario, as the present reads
+them: a verdict belongs to the scenario of the observation it came from, a change of state to the
+observation a merge marked it with (`asset_evidence_history.asset_evidence_source_id`), an unmarked one
+to every scenario of its finding. The replay cannot date an observation closed and reopened
 since, which it reads as open throughout. The engine reads a row only
 on a cell `testedCellReader` (`attack-run-law.ts`) names: a technique the control has an edge on for
 that function, and on prevent a technique of its phishing stage it has an edge under. Elsewhere the
