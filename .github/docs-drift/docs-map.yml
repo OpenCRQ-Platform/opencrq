@@ -47,15 +47,6 @@
   watches:
     - back/src/features/opencti/**
 
-- doc: docs/deployment/usage-telemetry.md
-  watches:
-    - back/src/features/usage-telemetry-sender/**
-    - back/src/services/usage-telemetry/**
-    - back/src/features/app-router/usage-telemetry/**
-    - front/src/features/usage-telemetry/**
-    - utils/src/telemetry-pages.ts
-    - module/src/modules/onboarding-wizards/wizard-*.ts
-
 - doc: docs/development/README.md
   watches:
     - docs/development/*.md

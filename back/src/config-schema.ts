@@ -134,7 +134,7 @@ export const featureConfigs = {
   // Strict at every level: an unknown key fails the boot parse instead of being dropped, which
   // would silently turn its transport off.
   telemetry: z.strictObject({
-    // Anonymous usage statistics sent to Filigran (docs/deployment/usage-telemetry.md).
+    // Anonymous usage statistics sent to Filigran (https://filigran.io/docs/opencrq/administer/telemetry/).
     usage: z.strictObject({
       enabled: z.boolean().default(true),
       // Comma-separated deployment tags (e.g. "saas,eu-west"), normalized and exported as the
