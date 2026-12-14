@@ -201,7 +201,7 @@ services:
       - monitoring
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     container_name: app-dev-prometheus${INSTANCE_SUFFIX:-}
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
