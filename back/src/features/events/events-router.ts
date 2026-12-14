@@ -6,6 +6,9 @@ import type { ProtectedProcedure } from '../../trpc';
 import type { DataChangedHub } from './data-changed-hub';
 import type { DoorbellResolver } from './doorbell-resolver';
 import { router, sessionExpirySignal } from '../../trpc';
+import { createLogger } from '../../utils/logger';
+
+const { logFromError } = createLogger({ feature: 'events' });
 
 // Per-user cap on concurrent event streams - a product policy; the hub only counts - avoid ddos.
 const MAX_CONNECTIONS_PER_USER = 100;
@@ -31,11 +34,12 @@ export const eventsRouter = (
         .input(z.object({ tenantId: z.uuid().nullable() }))
         .subscription(async function* onDataChanged({ ctx, input, signal }) {
           const userId = ctx.user.id;
+          const { tenantId } = input;
 
           // The stream's tenant is its input, not the request's header, so the tenants policy is asked
           // for that tenant from the user's tenant-less origin.
-          const reachesTenant = (tenantId: string) =>
-            services.withOrigin({ type: 'platform', userId }).tenants.callerReachesTenant(tenantId);
+          const reachesTenant = (streamTenantId: string) =>
+            services.withOrigin({ type: 'platform', userId }).tenants.callerReachesTenant(streamTenantId);
 
           if (!hub.reserve(userId, MAX_CONNECTIONS_PER_USER)) {
             throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Too many event-stream connections' });
@@ -52,13 +56,12 @@ export const eventsRouter = (
 
           // A stream bound to a tenant also ends once its user stops reaching it: the
           // tenant_access_changed LISTEN names the user and the stream asks the tenants policy again,
-          // and the reconcile sweep in the events feature's onListening rings the same recheck for a
-          // NOTIFY dropped during a LISTEN reconnect.
+          // and `reconcileTenantAccess` rings the same recheck for a NOTIFY dropped during a LISTEN
+          // reconnect.
           const accessLost = new AbortController();
-          const unwatchAccess = input.tenantId
-            ? hub.watchUserAccess(userId, () => {
-              const { tenantId } = input;
-              if (tenantId === null || accessLost.signal.aborted) {
+          const unwatchAccess = tenantId
+            ? hub.watchUserAccess(userId, tenantId, () => {
+              if (accessLost.signal.aborted) {
                 return;
               }
               reachesTenant(tenantId)
@@ -68,19 +71,22 @@ export const eventsRouter = (
                   }
                 })
                 // A failed check must not leave the stream open on a tenant it may have lost.
-                .catch(() => accessLost.abort());
+                .catch((err: unknown) => {
+                  logFromError(err, 'Tenant access recheck failed: the event stream ends', { userId, tenantId });
+                  accessLost.abort();
+                });
             })
             : () => {};
 
           try {
             // Asked only once the access watcher is registered: a revocation committed while this
             // check runs would otherwise ring no watcher and leave the stream open on its stale answer.
-            if (input.tenantId && !(await reachesTenant(input.tenantId))) {
+            if (tenantId && !(await reachesTenant(tenantId))) {
               throw new TRPCError({ code: 'FORBIDDEN', message: 'Not a member of this tenant' });
             }
 
             // A tenant-scoped stream still receives global doorbells; an empty set receives only those.
-            const tenantIds = input.tenantId ? [input.tenantId] : [];
+            const tenantIds = tenantId ? [tenantId] : [];
 
             // Ends when the client disconnects, the server shuts down, the user stops reaching the
             // tenant, or the session is revoked, whichever comes first.

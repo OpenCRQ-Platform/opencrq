@@ -22,6 +22,12 @@ export interface DataChangedHubOptions {
   jobWindowMs: number,
 }
 
+/** A tenant a live stream is bound to, and the user it streams for. */
+export interface WatchedTenantAccess {
+  userId: string,
+  tenantId: string,
+}
+
 export interface DataChangedHub {
   // null reaches every subscriber (global tables); a tenant id reaches only subscribers that listed it.
   // `origin` is the job kind whose run produced the write, null when a user wrote. `interactive`
@@ -38,12 +44,13 @@ export interface DataChangedHub {
   notifySessionRevoked: (sessionId: string) => void,
   // The distinct session ids with at least one live stream: the set to reconcile after a reconnect.
   watchedSessionIds: () => Array<string>,
-  // Register `recheck` to run when `userId`'s access to tenants may have shrunk; returns an unwatch fn.
-  watchUserAccess: (userId: string, recheck: () => void) => () => void,
+  // Register `recheck`, for a stream of `userId` bound to `tenantId`, to run when the user's access to
+  // tenants may have shrunk; returns an unwatch fn.
+  watchUserAccess: (userId: string, tenantId: string, recheck: () => void) => () => void,
   // Run every recheck registered for `userId` (driven by the tenant_access_changed LISTEN).
   notifyUserAccessChanged: (userId: string) => void,
-  // The distinct user ids with at least one live stream: the set to reconcile after a reconnect.
-  watchedUserIds: () => Array<string>,
+  // The distinct (user, tenant) pairs with at least one live stream: the set to reconcile after a reconnect.
+  watchedTenantAccess: () => Array<WatchedTenantAccess>,
   // Drop pending throttle timers and detach all subscribers (shutdown/tests).
   closeAll: () => void,
 }
@@ -58,6 +65,8 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
 
   const accessChanges = new EventEmitter();
   accessChanges.setMaxListeners(0);
+  // `${userId}:${tenantId}` -> the pair and how many live streams watch it
+  const watchedAccess = new Map<string, WatchedTenantAccess & { streams: number }>();
 
   // throttle key (writer class + scope) -> pending throttle timer, and the tables written meanwhile
   const throttleTimers = new Map<string, NodeJS.Timeout>();
@@ -141,10 +150,24 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
   const watchedSessionIds = (): Array<string> =>
     revocations.eventNames().filter((name): name is string => typeof name === 'string');
 
-  const watchUserAccess = (userId: string, recheck: () => void): (() => void) => {
+  const watchUserAccess = (userId: string, tenantId: string, recheck: () => void): (() => void) => {
     accessChanges.on(userId, recheck);
+    const key = `${userId}:${tenantId}`;
+    const watched = watchedAccess.get(key) ?? { userId, tenantId, streams: 0 };
+    watched.streams += 1;
+    watchedAccess.set(key, watched);
+    let watching = true;
     return () => {
+      if (!watching) {
+        return;
+      }
+      watching = false;
       accessChanges.off(userId, recheck);
+      watched.streams -= 1;
+      // closeAll may have dropped this entry and a later stream registered a new one under the key.
+      if (watched.streams === 0 && watchedAccess.get(key) === watched) {
+        watchedAccess.delete(key);
+      }
     };
   };
 
@@ -152,8 +175,8 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
     accessChanges.emit(userId);
   };
 
-  const watchedUserIds = (): Array<string> =>
-    accessChanges.eventNames().filter((name): name is string => typeof name === 'string');
+  const watchedTenantAccess = (): Array<WatchedTenantAccess> =>
+    [...watchedAccess.values()].map(({ userId, tenantId }) => ({ userId, tenantId }));
 
   const closeAll = (): void => {
     for (const timer of throttleTimers.values()) {
@@ -164,8 +187,9 @@ export const createDataChangedHub = ({ windowMs, jobWindowMs }: DataChangedHubOp
     reservations.clear();
     revocations.removeAllListeners();
     accessChanges.removeAllListeners();
+    watchedAccess.clear();
     emitter.removeAllListeners();
   };
 
-  return { publish, subscribe, reserve, release, watchSession, notifySessionRevoked, watchedSessionIds, watchUserAccess, notifyUserAccessChanged, watchedUserIds, closeAll };
+  return { publish, subscribe, reserve, release, watchSession, notifySessionRevoked, watchedSessionIds, watchUserAccess, notifyUserAccessChanged, watchedTenantAccess, closeAll };
 };

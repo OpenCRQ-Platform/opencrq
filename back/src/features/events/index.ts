@@ -12,7 +12,7 @@ import { eventsRouter } from './events-router';
 import { installQueryDependencyIndex, QueryDependencyIndex } from './query-dependency-index';
 import { startDataChangedListener } from './data-changed-listener';
 import { startSessionRevokedListener } from './session-revoked-listener';
-import { startTenantAccessListener } from './tenant-access-listener';
+import { watchTenantAccess } from './tenant-access-reconcile';
 
 const { logTrace, logFromError } = createLogger({ feature: 'events' });
 
@@ -93,12 +93,11 @@ registerFeature({
       },
     }).catch((err) => logFromError(err, 'session_revoked LISTEN listener stopped unexpectedly'));
 
-    // Inbound: PG tenant_access_changed LISTEN → the user's streams re-check their tenant. On any
-    // (re)connect every watched user is re-checked, since a NOTIFY may have been dropped.
-    startTenantAccessListener({
+    // Inbound: PG tenant_access_changed LISTEN → the user's streams re-check their tenant.
+    watchTenantAccess({
       signal,
-      onAccessChanged: (userId) => hub.notifyUserAccessChanged(userId),
-      onListening: () => hub.watchedUserIds().forEach((userId) => hub.notifyUserAccessChanged(userId)),
+      hub,
+      listTenantReachingPairs: (pairs) => auth.listTenantReachingPairs(pairs),
     }).catch((err) => logFromError(err, 'tenant_access_changed LISTEN listener stopped unexpectedly'));
   },
 });

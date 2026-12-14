@@ -136,21 +136,49 @@ describe('createDataChangedHub', () => {
   it('fires every recheck of a user whose tenant access changed and leaves other users untouched', () => {
     const hub = newHub();
     const rechecked: Array<string> = [];
-    hub.watchUserAccess('user-1', () => rechecked.push('1a'));
-    hub.watchUserAccess('user-1', () => rechecked.push('1b'));
-    hub.watchUserAccess('user-2', () => rechecked.push('2'));
+    hub.watchUserAccess('user-1', 'tenant-a', () => rechecked.push('1a'));
+    hub.watchUserAccess('user-1', 'tenant-b', () => rechecked.push('1b'));
+    hub.watchUserAccess('user-2', 'tenant-a', () => rechecked.push('2'));
 
     hub.notifyUserAccessChanged('user-1');
 
     expect(rechecked).toEqual(['1a', '1b']);
-    expect([...hub.watchedUserIds()].sort()).toEqual(['user-1', 'user-2']);
     hub.closeAll();
   });
 
-  it('stops firing a recheck after unwatch and drops the user from the watched set', () => {
+  it('lists each watched (user, tenant) pair once, however many streams watch it', () => {
+    const hub = newHub();
+    hub.watchUserAccess('user-1', 'tenant-a', () => {});
+    hub.watchUserAccess('user-1', 'tenant-a', () => {});
+    hub.watchUserAccess('user-1', 'tenant-b', () => {});
+    hub.watchUserAccess('user-2', 'tenant-a', () => {});
+
+    expect(hub.watchedTenantAccess()).toEqual([
+      { userId: 'user-1', tenantId: 'tenant-a' },
+      { userId: 'user-1', tenantId: 'tenant-b' },
+      { userId: 'user-2', tenantId: 'tenant-a' },
+    ]);
+    hub.closeAll();
+  });
+
+  it('keeps a pair watched until its last stream unwatches, and unwatching twice counts once', () => {
+    const hub = newHub();
+    const first = hub.watchUserAccess('user-1', 'tenant-a', () => {});
+    const second = hub.watchUserAccess('user-1', 'tenant-a', () => {});
+
+    first();
+    first();
+    expect(hub.watchedTenantAccess()).toEqual([{ userId: 'user-1', tenantId: 'tenant-a' }]);
+
+    second();
+    expect(hub.watchedTenantAccess()).toEqual([]);
+    hub.closeAll();
+  });
+
+  it('stops firing a recheck after unwatch', () => {
     const hub = newHub();
     let rechecks = 0;
-    const unwatch = hub.watchUserAccess('user-1', () => {
+    const unwatch = hub.watchUserAccess('user-1', 'tenant-a', () => {
       rechecks += 1;
     });
     unwatch();
@@ -158,7 +186,18 @@ describe('createDataChangedHub', () => {
     hub.notifyUserAccessChanged('user-1');
 
     expect(rechecks).toBe(0);
-    expect(hub.watchedUserIds()).toEqual([]);
+    hub.closeAll();
+  });
+
+  it('keeps a pair a stream registered after closeAll when a stream from before it unwatches', () => {
+    const hub = newHub();
+    const before = hub.watchUserAccess('user-1', 'tenant-a', () => {});
+    hub.closeAll();
+    hub.watchUserAccess('user-1', 'tenant-a', () => {});
+
+    before();
+
+    expect(hub.watchedTenantAccess()).toEqual([{ userId: 'user-1', tenantId: 'tenant-a' }]);
     hub.closeAll();
   });
 
