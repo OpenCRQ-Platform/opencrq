@@ -408,10 +408,19 @@ const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
  * move to the survivor, and it is deleted. A survivor whose findings stood in different states or
  * decisions is handed back to its sources, which then give its state as `deriveFindingState` does.
  *
+ * With `definitionId`, a definition of their tenant, a finding merges into an older one of its asset
+ * whatever their definitions, and the one survivor of each asset is filed under `definitionId`.
+ * The call is refused when a finding left out of the merge already holds that definition there.
+ *
  * The upgrade to one finding per asset and definition runs these statements in its own SQL: a change
  * here is a change there, and the merge tests run both.
  */
-export const mergeFindings = async (raw: Executor, mergedIds: ReadonlyArray<string>, survivorIds: ReadonlyArray<string>): Promise<void> => {
+export const mergeFindings = async (
+  raw: Executor,
+  mergedIds: ReadonlyArray<string>,
+  survivorIds: ReadonlyArray<string>,
+  { definitionId }: { definitionId?: string } = {},
+): Promise<void> => {
   if (mergedIds.length !== survivorIds.length) {
     throw newError('mergeFindings: every merged finding names the finding it merges into');
   }
@@ -427,13 +436,34 @@ export const mergeFindings = async (raw: Executor, mergedIds: ReadonlyArray<stri
     select 1 from ${pairs}
     left join asset_evidence m on m.id = p.merged_id
     left join asset_evidence s on s.id = p.survivor_id
-    where m.id is null or s.id is null or m.tenant_id <> s.tenant_id or m.definition_id <> s.definition_id or p.merged_id = any(${survivors})
+    where m.id is null or s.id is null or m.tenant_id <> s.tenant_id or p.merged_id = any(${survivors})
+      or ${definitionId === undefined ? sql`m.definition_id <> s.definition_id` : sql`m.supporting_asset_id <> s.supporting_asset_id or (m.created_at, m.id) < (s.created_at, s.id)`}
     union all
     select 1 from unnest(${merged}) x group by x having count(*) > 1
     limit 1
   `);
   if (misfiled.rows.length > 0) {
-    throw newError('mergeFindings: a finding merges once, into a finding of its tenant and its definition that is not merged itself');
+    throw newError(definitionId === undefined
+      ? 'mergeFindings: a finding merges once, into a finding of its tenant and its definition that is not merged itself'
+      : 'mergeFindings: a finding merges once, into an older finding of its tenant and its asset that is not merged itself');
+  }
+  if (definitionId !== undefined) {
+    const unfileable = await raw.execute(sql`
+      select 1 from asset_evidence s
+      left join finding_definitions d on d.id = ${definitionId} and d.tenant_id = s.tenant_id
+      where s.id = any(${survivors}) and (
+        d.id is null
+        or exists (
+          select 1 from asset_evidence o
+          where o.tenant_id = s.tenant_id and o.supporting_asset_id = s.supporting_asset_id and o.id <> s.id and not o.id = any(${merged})
+            and (o.definition_id = d.id or o.id = any(${survivors}))
+        )
+      )
+      limit 1
+    `);
+    if (unfileable.rows.length > 0) {
+      throw newError('mergeFindings: the definition is not of the findings\' tenant, or another finding of the asset holds it or survives beside them');
+    }
   }
 
   await raw.execute(sql`
@@ -569,7 +599,11 @@ export const mergeFindings = async (raw: Executor, mergedIds: ReadonlyArray<stri
     on conflict do nothing
   `);
 
+  // The deletion first: a merged finding may hold the definition its survivor takes on the asset.
   await raw.execute(sql`delete from asset_evidence where id = any(${merged})`);
+  if (definitionId !== undefined) {
+    await raw.execute(sql`update asset_evidence set definition_id = ${definitionId} where id = any(${survivors}) and definition_id <> ${definitionId}`);
+  }
 
   // The history and the runs moved by update, which their refresh triggers do not follow.
   await raw.execute(sql`

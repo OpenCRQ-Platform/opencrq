@@ -323,6 +323,72 @@ describe.each([
   });
 });
 
+describe('a merge of findings filed under another definition', () => {
+  let tenantId: string;
+  let origin: EventOrigin;
+
+  const asset = async (assetOrigin: EventOrigin = origin) => {
+    const id = uuidv7();
+    await services.withOrigin(assetOrigin).supportingAssets.createSupportingAsset({
+      id, name: `Host ${id.slice(-6)}`, description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
+    });
+    return id;
+  };
+
+  const finding = async (supportingAssetId: string, kind: 'no_tls13' | 'no_hybrid_key_exchange', createdAt: Date, options: { tenantId?: string, markingRefs?: Array<string> } = {}) => {
+    const id = uuidv7();
+    const findingTenantId = options.tenantId ?? tenantId;
+    await db.insert(assetEvidence).values({
+      id, tenantId: findingTenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: 443, createdAt, markingRefs: options.markingRefs ?? [],
+    });
+    await db.insert(assetEvidenceSources).values({
+      id: uuidv7(), tenantId: findingTenantId, assetEvidenceId: id, sourceFindingId: `oaev-asset:tls-pqc:${kind}:443`, source: 'openaev',
+      result: 'fail', isExposed: true, observedAt: createdAt, firstSeenAt: createdAt, lastSeenAt: createdAt, evaluatedAt: createdAt,
+    });
+    await db.insert(assetEvidenceVerdicts).values({ id: uuidv7(), tenantId: findingTenantId, assetEvidenceId: id, isExposed: true, observedAt: createdAt, recordedAt: createdAt });
+    await db.insert(assetEvidenceHistory).values({ id: uuidv7(), tenantId: findingTenantId, assetEvidenceId: id, state: 'applicable', origin: 'exposed', stateChangedAt: createdAt, observedAt: createdAt });
+    const [{ definitionId }] = await db.select({ definitionId: assetEvidence.definitionId }).from(assetEvidence).where(eq(assetEvidence.id, id));
+    return { id, definitionId };
+  };
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    ({ tenantId, origin } = await createTenantWithAdmin(services));
+  });
+
+  it('merges the findings of an asset under two definitions into the oldest, filed under the definition given', async () => {
+    const assetId = await asset();
+    const older = await finding(assetId, 'no_tls13', at(1), { markingRefs: ['tlp:amber'] });
+    const newer = await finding(assetId, 'no_hybrid_key_exchange', at(2), { markingRefs: ['tlp:red'] });
+    const ids = [older.id, newer.id];
+    const before = await Promise.all([assetEvidenceSources, assetEvidenceVerdicts, assetEvidenceHistory].map(async (table) =>
+      (await db.select({ value: count() }).from(table).where(inArray(table.assetEvidenceId, ids)))[0].value));
+
+    await db.transaction(async (tx) => mergeFindings(tx, [newer.id], [older.id], { definitionId: newer.definitionId }));
+
+    const after = await Promise.all([assetEvidenceSources, assetEvidenceVerdicts, assetEvidenceHistory].map(async (table) =>
+      (await db.select({ value: count() }).from(table).where(eq(table.assetEvidenceId, older.id)))[0].value));
+    const findings = await db.select({ id: assetEvidence.id, definitionId: assetEvidence.definitionId, markingRefs: assetEvidence.markingRefs })
+      .from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    expect(findings.map(({ id, definitionId, markingRefs }) => [id, definitionId, [...markingRefs].sort()])).toEqual([[older.id, newer.definitionId, ['tlp:amber', 'tlp:red']]]);
+    expect(after).toEqual(before);
+    const marks = await db.select({ sourceId: assetEvidenceHistory.assetEvidenceSourceId }).from(assetEvidenceHistory).where(eq(assetEvidenceHistory.assetEvidenceId, older.id));
+    expect(new Set(marks.map(({ sourceId }) => sourceId)).size).toBe(2);
+  });
+
+  it('refuses to merge a finding into one of another tenant, or an older finding into a newer one, and leaves both', async () => {
+    const other = await createTenantWithAdmin(services);
+    const ours = await finding(await asset(), 'no_tls13', at(2));
+    const theirs = await finding(await asset(other.origin), 'no_hybrid_key_exchange', at(1), { tenantId: other.tenantId });
+    const sameAsset = await finding((await db.select({ id: assetEvidence.supportingAssetId }).from(assetEvidence).where(eq(assetEvidence.id, ours.id)))[0].id, 'no_hybrid_key_exchange', at(3));
+
+    await expect(mergeFindings(db, [ours.id], [theirs.id], { definitionId: theirs.definitionId })).rejects.toThrow();
+    await expect(mergeFindings(db, [ours.id], [theirs.id], { definitionId: ours.definitionId })).rejects.toThrow();
+    await expect(mergeFindings(db, [ours.id], [sameAsset.id], { definitionId: ours.definitionId })).rejects.toThrow();
+    expect((await db.select({ id: assetEvidence.id }).from(assetEvidence).where(inArray(assetEvidence.id, [ours.id, theirs.id, sameAsset.id]))).length).toBe(3);
+  });
+});
+
 describe('a port or a scenario reported after the upgrade', () => {
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
