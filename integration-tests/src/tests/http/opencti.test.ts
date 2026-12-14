@@ -499,7 +499,7 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
 
     const res = await outsiderClient.query('opencti.getBackfillProgress', undefined, { tenantId });
 
-    expect(res.json.result.data).toEqual({ mirroredObjectCount: null, isCatchingUp: false, progressPercent: null });
+    expect(res.json.result.data).toEqual({ isCatchingUp: false, progressPercent: null });
   });
 
   it('getBackfillProgress runs no count once the connector is not catching up', async () => {
@@ -507,7 +507,7 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
       .openctiConnector.upsertStreamObject(tenantId, 'intrusion-set--a', 'intrusion-set', { id: 'intrusion-set--a' });
 
     const res = await client.query('opencti.getBackfillProgress', undefined, { tenantId });
-    expect(res.json.result.data).toMatchObject({ mirroredObjectCount: null, isCatchingUp: false });
+    expect(res.json.result.data).toEqual({ isCatchingUp: false, progressPercent: null });
   });
 
   it('getBackfillProgress reports catching up immediately once enabled, before any cursor is persisted', async () => {
@@ -523,7 +523,8 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
       .openctiConnector.updateCursor(tenantId, '1', new Date(), new Date(), 0, 0);
 
     const res = await client.query('opencti.getBackfillProgress', undefined, { tenantId });
-    expect(res.json.result.data).toMatchObject({ isCatchingUp: false, mirroredObjectCount: null });
+    expect(res.json.result.data).not.toHaveProperty('mirroredObjectCount');
+    expect(res.json.result.data).toMatchObject({ isCatchingUp: false });
   });
 
   it('getBackfillProgress exposes progressPercent once a cursor is persisted', async () => {

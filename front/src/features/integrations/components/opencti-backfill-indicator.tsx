@@ -30,7 +30,7 @@ export const OpenctiBackfillIndicator: FunctionComponent = () => {
     <ImportProgressIndicator
       label={<Trans>Initial import from the OpenCTI Live Stream</Trans>}
       progressPercent={progressPercent}
-      detail={mirroredObjectCount === null ? undefined : <Trans>{mirroredObjectCount} objects imported so far</Trans>}
+      detail={<Trans>{mirroredObjectCount} objects imported so far</Trans>}
     />
   );
 };

@@ -4,7 +4,7 @@ import type { ParsedThreatInput } from '../threat-analyses';
 import type { PendingMark } from './pending-batch';
 import type { OpenctiThreatVisibility } from './threat-visibility';
 import { defineService } from '../../registry';
-import { originTenantId, requireClientTenantId } from '../../security';
+import { requireClientTenantId, requireTenantId } from '../../security';
 import { capabilitiesService } from '../capabilities/service';
 import { serviceAccountsService } from '../service-accounts/service';
 import { threatAnalysesService } from '../threat-analyses';
@@ -266,14 +266,7 @@ export const openctiConnectorService = defineService(
     return marked;
   },
 
-  /**
-   * The repository counts past the mirror's view, which would have kept the read to the origin's own
-   * tenant: that scope is restated here, the caller's membership in the repository.
-   */
-  countStreamObjects: async ({ repo, eventOrigin }, tenantId: string) => {
-    const sees = eventOrigin.type === 'system' || eventOrigin.type === 'auth' || originTenantId(eventOrigin) === tenantId;
-    return sees ? repo.countStreamObjects(tenantId) : 0;
-  },
+  countStreamObjects: async ({ repo, eventOrigin }) => repo.countStreamObjects(requireTenantId(eventOrigin)),
   isBoundServiceAccountActive: async ({ repo }, tenantId: string) => repo.isBoundServiceAccountActive(tenantId),
 
   /**
