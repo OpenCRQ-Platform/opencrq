@@ -20,10 +20,11 @@ import { readLabelledInventory } from './usage-labelled-gauges';
 import { runExportTick, seriesReader } from './usage-sender';
 
 /**
- * The one sender of the anonymous usage telemetry (https://filigran.io/docs/opencrq/administer/telemetry/), imported only
- * by the entry points of the processes that run jobs, like the job scheduler: the `http` process
- * counts and never sends. A lease keeps an install to one export per interval whatever the number of
- * senders. A timer, not a job: jobs belong to a tenant, and telemetry covers the platform.
+ * The one sender of the anonymous usage telemetry
+ * (https://filigran.io/docs/opencrq/administer/telemetry/), imported only by the entry points of
+ * the processes that run jobs, like the job scheduler: the `http` process counts and never sends.
+ * A lease keeps an install to one export per interval whatever the number of senders. A timer, not
+ * a job: jobs belong to a tenant, and telemetry covers the platform.
  *
  * It is fully separate from the operator-observability pipeline in `tracing.ts`, and sends aggregate
  * cross-tenant figures only: no names, no content, no per-tenant or per-user breakdown.
@@ -76,6 +77,9 @@ const tick = async (): Promise<void> => {
       try {
         return await sendMetrics(exporter, buildResourceMetrics({
           resource: resourceFromAttributes(attributes),
+          // This process's own edition: XTM One's grant reaches it only from the process manager
+          // that runs it beside the `http` process, so a `worker` started on its own reports
+          // Community Edition.
           isEnterpriseEdition: isEnterpriseEdition(),
           inventory,
           series,
