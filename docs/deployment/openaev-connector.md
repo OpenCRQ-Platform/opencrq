@@ -155,8 +155,9 @@ Both streams are read page by page (1 000 documents per page). Each page is writ
 order — a local copy of the attack documents, the evidence, then the cursor — so that a crash
 between two writes redelivers the page rather than losing it.
 
-- **Attack observations** become one finding evidence per asset, scenario, technique, expectation
-  type (prevention or detection) and security platform type. A platform type counts as exposed
+- **Attack observations** become one finding per asset, technique, expectation type (prevention or
+  detection) and security platform type, with one observation per scenario that tested it. A
+  platform type counts as exposed
   unless it is among those that succeeded; when OpenAEV names no reporting platform type, a
   `SUCCESS` verdict reads as not exposed and anything else, `PARTIAL` included, as exposed. The
   reason reads like `Not detected by EDR in simulation <name>`. A technique OpenCRQ's MITRE catalog
