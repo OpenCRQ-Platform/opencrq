@@ -562,7 +562,7 @@ export const openaevConnectorRepository = defineRepository({
     };
   },
 
-  /** A test counts once per scenario and port it ran in, a finding no test reported on once. */
+  /** A test counts once per scenario it ran in, a finding no test reported on once. */
   findStoredPosture: async (
     findings, supportingAssetId: string,
   ): Promise<StoredPostureCounts | null> => {
