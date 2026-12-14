@@ -106,6 +106,13 @@
       separateMajorMinor: false
     },
     {
+      // Each chatbot release requires the design system released with it as a peer, so updated
+      // apart, the chatbot pull request merged first leaves that peer unsatisfied.
+      matchPackageNames: ['@filigran/design-system', '@filigran/chatbot'],
+      groupName: 'filigran design system',
+      separateMajorMinor: false
+    },
+    {
       // Filigran Flow distributes these and its checker rejects a pull request that edits them: their
       // actions are raised in the central repository and arrive through its distribution pull request.
       matchFileNames: ['.github/workflows/flow-*.yml'],
