@@ -583,8 +583,6 @@ export interface WeakestPathResistance {
 
 export interface FindingScoreBreakdown extends ScoredFinding {
   columns: FindingScoreColumns,
-  /** Assets other than this one carrying the same CVE. */
-  otherImpactedAssetCount: number,
   /** The run behind each side's weakest technique, null on a side no technique stands on. */
   resistance: {
     exploitation: WeakestPathResistance | null,
@@ -600,7 +598,6 @@ export interface UnscoredFindingBreakdown extends Omit<ScoredFinding, keyof Find
   band: null,
   pendingVector: boolean,
   columns: FindingScoreColumns,
-  otherImpactedAssetCount: number,
 }
 
 /**
@@ -2557,32 +2554,37 @@ export const findingScoreService = defineService(
       return null;
     }
     const { read, stored, pendingVector } = assembled;
-    const [columns, otherImpactedAssetCount] = await Promise.all([
-      assembleColumns(ctx, read, context.resistance.estateOptions.familyShareByCapability ?? new Map()),
-      read.cveId === null
-        ? Promise.resolve(0)
-        : ctx.repo.countOtherImpactedAssets({
-          cveId: read.cveId,
-          supportingAssetId: read.supportingAssetId,
-        }),
-    ]);
+    const columns = await assembleColumns(ctx, read, context.resistance.estateOptions.familyShareByCapability ?? new Map());
     if (stored === null) {
       const {
         score: _score, band: _band, factors: _factors, reachabilityAndThreat: _reachabilityAndThreat,
         exploitability: _exploitability, impact: _impact, composition: _composition, limitingTerm: _limitingTerm,
         ...evidence
       } = read;
-      return { ...evidence, score: null, band: null, pendingVector, columns, otherImpactedAssetCount };
+      return { ...evidence, score: null, band: null, pendingVector, columns };
     }
     return {
       ...stored,
       columns,
-      otherImpactedAssetCount,
       resistance: {
         exploitation: explainExploitationResistance(context, stored),
         impact: explainImpactResistance(context, stored),
       },
       cvss: explainCvssContributions(stored.cvssVector, stored.cvssV2UserInteractionRequired),
     };
+  },
+
+  /**
+   * What a finding's header counts beside its asset, for every kind: the other assets of the estate
+   * holding its definition, applicable or an accepted risk, and for an expectation those it passes
+   * on. Null for a finding the caller cannot read.
+   */
+  getOtherAssetsOfFinding: async (
+    { repo, eventOrigin },
+    params: { evidenceId: string, mappedToOrganizationId: string | null },
+  ): Promise<{ impactedAssetCount: number, passedAssetCount: number | null } | null> => {
+    requireTenantId(eventOrigin);
+    const counts = await repo.countOtherAssetsOfDefinition(params);
+    return counts === undefined ? null : { impactedAssetCount: counts.impacted, passedAssetCount: counts.passed };
   },
 });

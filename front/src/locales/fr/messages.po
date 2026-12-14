@@ -731,9 +731,6 @@ msgstr "{count, plural, one {Masquer son contrôle} other {Masquer ses # contrô
 msgid "{count, plural, one {Misconfiguration: # opens it here} other {Misconfiguration: # open it here}}"
 msgstr "{count, plural, one {Mauvaise configuration : # l'ouvre ici} other {Mauvaise configuration : # l'ouvrent ici}}"
 
-msgid "{count, plural, one {other impacted asset} other {other impacted assets}}"
-msgstr "{count, plural, one {autre actif impacté} other {autres actifs impactés}}"
-
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Afficher son contrôle} other {Afficher ses # contrôles}}"
 
@@ -879,6 +876,9 @@ msgstr "{externalId} {name} : prévention {prevention}, détection {detection}, 
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# changement n'a pas pu être enregistré. Il reste en attente.} other {# changements n'ont pas pu être enregistrés. Ils restent en attente.}}"
 
+msgid "{failed, plural, one {other failed asset} other {other failed assets}} · {passed, plural, one {# passed} other {# passed}}"
+msgstr "{failed, plural, one {autre actif en échec} other {autres actifs en échec}} · {passed, plural, one {# réussi} other {# réussis}}"
+
 msgid "{familyCount} independent families"
 msgstr "{familyCount} familles indépendantes"
 
@@ -1014,6 +1014,9 @@ msgstr "{hoverChange} depuis la simulation précédente"
 
 msgid "{impacted} of {total}"
 msgstr "{impacted} sur {total}"
+
+msgid "{impactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
+msgstr "{impactedAssetCount, plural, one {autre actif impacté} other {autres actifs impactés}}"
 
 msgid "{inScopeCount, plural, one {{readyCount} of # in-scope requirement ready} other {{readyCount} of # in-scope requirements ready}}"
 msgstr "{inScopeCount, plural, one {{readyCount} prête sur # exigence dans le périmètre} other {{readyCount} prête(s) sur # exigences dans le périmètre}}"
@@ -1295,9 +1298,6 @@ msgstr "{oldestValue} le {oldestDate}"
 
 msgid "{option, plural, one {# level} other {# levels}}"
 msgstr "{option, plural, one {# niveau} other {# niveaux}}"
-
-msgid "{otherImpactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
-msgstr "{otherImpactedAssetCount, plural, one {autre actif impacté} other {autres actifs impactés}}"
 
 msgid "{otherThreats, plural, one {The # threat from your other sources stays.} other {The # threats from your other sources stay.}}"
 msgstr "{otherThreats, plural, one {La # menace de vos autres sources reste.} other {Les # menaces de vos autres sources restent.}}"

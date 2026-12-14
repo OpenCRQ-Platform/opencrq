@@ -68,7 +68,6 @@ const READING = {
   controls: [
     { capabilityId: CONTROL_ID, externalId: 'EDR', name: 'Endpoint Detection and Response', effect: 'lowers' },
   ],
-  otherAffectedAssetCount: 3,
 };
 
 const renderDossier = (answers: Record<string, unknown>) => {
@@ -88,6 +87,7 @@ const renderDossier = (answers: Record<string, unknown>) => {
       'supportingAssets.getEvidenceDetail': FINDING,
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       'controlValidation.getExpectationFindingReading': READING,
+      'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 3, passedAssetCount: 12 },
       ...answers,
     },
   });
@@ -113,7 +113,7 @@ describe('ExpectationFindingDossier', () => {
     expect(screen.getByText('Failed')).toBeTruthy();
     expect(hrefOf('Host asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
     expect(hrefOf('Counts against')).toBe(`/${TENANT_ID}/controls/${CONTROL_ID}`);
-    expect(hrefOf('other impacted assets')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
+    expect(hrefOf('other failed assets · 12 passed')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
     expect(screen.getByText('1 observation')).toBeTruthy();
   });
 
@@ -122,13 +122,13 @@ describe('ExpectationFindingDossier', () => {
       'controlValidation.getExpectationFindingReading': {
         ...READING,
         controls: [{ ...READING.controls[0], effect: 'not_covered' }],
-        otherAffectedAssetCount: 0,
       },
+      'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 0, passedAssetCount: 0 },
     });
 
     expect(await screen.findByText('Nothing')).toBeTruthy();
     expect(screen.getByText('Nothing').closest('a')).toBeNull();
-    expect(screen.getByText('other impacted assets').closest('a')).toBeNull();
+    expect(screen.getByText('other failed assets · 0 passed').closest('a')).toBeNull();
   });
 
   it('should offer to rerun the test in OpenAEV beside the state actions', async () => {

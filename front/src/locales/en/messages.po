@@ -731,9 +731,6 @@ msgstr "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgid "{count, plural, one {Misconfiguration: # opens it here} other {Misconfiguration: # open it here}}"
 msgstr "{count, plural, one {Misconfiguration: # opens it here} other {Misconfiguration: # open it here}}"
 
-msgid "{count, plural, one {other impacted asset} other {other impacted assets}}"
-msgstr "{count, plural, one {other impacted asset} other {other impacted assets}}"
-
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Show its control} other {Show its # controls}}"
 
@@ -879,6 +876,9 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
+msgid "{failed, plural, one {other failed asset} other {other failed assets}} · {passed, plural, one {# passed} other {# passed}}"
+msgstr "{failed, plural, one {other failed asset} other {other failed assets}} · {passed, plural, one {# passed} other {# passed}}"
+
 msgid "{familyCount} independent families"
 msgstr "{familyCount} independent families"
 
@@ -1014,6 +1014,9 @@ msgstr "{hoverChange} since the previous run"
 
 msgid "{impacted} of {total}"
 msgstr "{impacted} of {total}"
+
+msgid "{impactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
+msgstr "{impactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
 
 msgid "{inScopeCount, plural, one {{readyCount} of # in-scope requirement ready} other {{readyCount} of # in-scope requirements ready}}"
 msgstr "{inScopeCount, plural, one {{readyCount} of # in-scope requirement ready} other {{readyCount} of # in-scope requirements ready}}"
@@ -1295,9 +1298,6 @@ msgstr "{oldestValue} on {oldestDate}"
 
 msgid "{option, plural, one {# level} other {# levels}}"
 msgstr "{option, plural, one {# level} other {# levels}}"
-
-msgid "{otherImpactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
-msgstr "{otherImpactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
 
 msgid "{otherThreats, plural, one {The # threat from your other sources stays.} other {The # threats from your other sources stay.}}"
 msgstr "{otherThreats, plural, one {The # threat from your other sources stays.} other {The # threats from your other sources stay.}}"

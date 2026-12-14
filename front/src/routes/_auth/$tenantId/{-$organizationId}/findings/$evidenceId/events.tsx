@@ -15,7 +15,7 @@ const FindingEventsTab = () => {
   if (finding.cveId === null) {
     // Sources come back oldest-first, so the name shown does not change between two identical requests.
     const connectorName = finding.sources.at(0)?.source ?? (finding.sources.length === 0 ? t`Manual` : t`Connector`);
-    const kind = finding.misconfigurationCheck === null ? 'technique' : misconfigurationFlawKind(finding.misconfigurationCheck);
+    const kind = finding.misconfigurationCheck === null || finding.misconfigurationKind === null ? 'technique' : misconfigurationFlawKind(finding.misconfigurationCheck, finding.misconfigurationKind);
     return <FindingStateHistory history={finding.history} kind={kind} connectorName={connectorName} />;
   }
   return <ScoreHistoryEvents evidenceId={evidenceId} />;

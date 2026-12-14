@@ -599,7 +599,8 @@ export const crqIndicatorsRepository = defineRepository({
     return (await db
       .selectDistinct({ cveId: views.cve.id })
       .from(views.assetEvidence)
-      .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
+      // A vulnerability's definition takes the id of its `cve` row.
+      .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.definitionId))
       .where(and(
         eq(views.assetEvidence.tenantId, tenantId),
         eq(views.assetEvidence.currentState, 'applicable'),
@@ -684,10 +685,10 @@ export const crqIndicatorsRepository = defineRepository({
       ))
       .innerJoin(views.assetEvidence, and(
         eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id),
-        isNotNull(views.assetEvidence.cveId),
         eq(views.assetEvidence.currentState, 'applicable'),
       ))
-      .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
+      // A vulnerability's definition takes the id of its `cve` row, so the join keeps the CVE findings alone.
+      .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.definitionId))
       .leftJoin(views.cveTechniqueMapping, and(
         eq(views.cveTechniqueMapping.cveId, views.cve.id),
         eq(views.cveTechniqueMapping.role, 'exploitation_technique'),

@@ -46,7 +46,6 @@ const input = (overrides: Partial<ExpectationFindingInput>): ExpectationFindingI
     { id: CAP_EDR, externalId: 'EDR', name: 'Endpoint Detection and Response' },
     { id: CAP_AV, externalId: 'AV', name: 'Antivirus' },
   ],
-  otherAffectedAssetCount: 3,
   ...overrides,
 });
 
@@ -67,7 +66,6 @@ describe('readExpectationFinding', () => {
       { evidenceId: FINDING, current: true, verdict: 'got_through', estate: { held: 8, total: 12 } },
       { evidenceId: 'evidence-detection', current: false, verdict: 'held', estate: { held: 11, total: 12 } },
     ]);
-    expect(reading.otherAffectedAssetCount).toBe(3);
   });
 
   it('should read no result and no estate tally where no test has spoken', () => {
