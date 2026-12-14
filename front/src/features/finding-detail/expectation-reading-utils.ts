@@ -13,5 +13,15 @@ export type ExpectationControl = ExpectationFindingReading['controls'][number];
 export const countedControlOf = <Control extends ExpectationControl>(controls: ReadonlyArray<Control>): Control | null =>
   controls.find((control) => control.effect !== 'not_covered') ?? null;
 
-export const currentExpectationOf = (reading: ExpectationFindingReading): TestExpectation | null =>
-  reading.expectations.find((expectation) => expectation.current) ?? null;
+/**
+ * The finding's own result, the latest of its scenarios' when they all agree; none when they
+ * disagree, since one result alone would contradict the state the others gave it.
+ */
+export const ownResultOf = (reading: ExpectationFindingReading): { result: TestExpectation['result'] } | null => {
+  const results = reading.expectations.flatMap((expectation) => (expectation.current && expectation.result !== null ? [expectation.result] : []));
+  if (new Set(results.map((result) => result.verdict)).size > 1) {
+    return null;
+  }
+  const measuredAt = (result: NonNullable<TestExpectation['result']>): number => (result.measuredAt === null ? 0 : new Date(result.measuredAt).getTime());
+  return { result: results.toSorted((a, b) => measuredAt(b) - measuredAt(a)).at(0) ?? null };
+};

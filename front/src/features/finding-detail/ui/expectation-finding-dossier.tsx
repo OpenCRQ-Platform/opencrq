@@ -16,7 +16,7 @@ import { stateDurationLabel } from '../../finding-score';
 import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { causeFacts } from '../finding-cause-utils';
-import { countedControlOf, currentExpectationOf } from '../expectation-reading-utils';
+import { countedControlOf, ownResultOf } from '../expectation-reading-utils';
 import { findingTypeOverline } from '../finding-type-vocabulary';
 import { expectationOutcomeLabel, expectationResultLabel } from '../expectation-vocabulary';
 import { rerunLinkOf } from '../misconfiguration-reading-utils';
@@ -114,8 +114,8 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
     openaevUrl: connectorsStatus?.openaev.url ?? null,
     openaevTenantId: primarySource?.openaevTenantId ?? null,
   }));
-  const current = reading == null ? null : currentExpectationOf(reading);
-  const subtitle = reading === undefined ? null : expectationOutcomeLabel(expectationType, current?.result?.verdict ?? null);
+  const own = reading == null ? { result: null } : ownResultOf(reading);
+  const subtitle = reading === undefined || own === null ? null : expectationOutcomeLabel(expectationType, own.result?.verdict ?? null);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
   const techniqueExternalId = finding.mitreTechniqueExternalId;
   const technique = (
@@ -176,7 +176,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
           </div>
         )}
       >
-        {reading != null && <ResultTile expectationType={expectationType} result={current?.result ?? null} />}
+        {reading != null && own !== null && <ResultTile expectationType={expectationType} result={own.result} />}
         <KpiTile
           icon="activity"
           tone={state === 'applicable' ? 'critical' : 'neutral'}
