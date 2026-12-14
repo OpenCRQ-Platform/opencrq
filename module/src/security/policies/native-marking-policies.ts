@@ -45,6 +45,13 @@ const textArray = (values: ReadonlyArray<string>): SQL =>
 type TableWithNativeMarkings = PgTableWithColumns<any> & { markingRefs: PgColumn };
 
 /**
+ * Leads each read check: an empty array is the column's most common value, so its statistics price
+ * this case, where the bypass and the clearance, both computed inside the statement, are priced at
+ * half the rows whatever the data. It adds no row, an empty array being within every clearance.
+ */
+const unmarked = (markingRefs: SQL | PgColumn): SQL => sql`${markingRefs} = '{}'::text[]`;
+
+/**
  * A tenant object carrying OpenCRQ markings (`marking_refs`, STIX ids): a person reads it only when
  * every marking it carries is in their clearance (multi-marking is AND; an unmarked row is visible to
  * all; a marking the tenant does not define is never cleared, so its rows are hidden), as OpenAEV
@@ -57,7 +64,7 @@ export const nativeMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings> = 
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or ${table.markingRefs} <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
+      : sql`(${unmarked(table.markingRefs)} or ${userIsSuperAdmin(reader.userId)} or ${table.markingRefs} <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
   },
   create: (origin, values): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
@@ -91,7 +98,7 @@ export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportin
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where ${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
+      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where ${unmarked(sql`marked_asset.marking_refs`)} or ${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
   },
 };
 
@@ -107,7 +114,7 @@ export const storedFileMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or ${tenantDefinedMarkings(table.markingRefs, reader.tenantId)} <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
+      : sql`(${unmarked(table.markingRefs)} or ${userIsSuperAdmin(reader.userId)} or ${tenantDefinedMarkings(table.markingRefs, reader.tenantId)} <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
   },
 };
 

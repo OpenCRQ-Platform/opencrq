@@ -42,6 +42,7 @@ describe('nativeMarkingPolicy.read', () => {
     (table, columns) => {
       const { sql, params } = render(nativeMarkingPolicy.read?.(client, columns));
 
+      expect(sql).toMatch(new RegExp(`^\\("${table}"\\."marking_refs" = '\\{\\}'::text\\[\\] or `));
       expect(sql).toContain(`"${table}"."marking_refs" <@ array(select cleared.stix_id from marking_definitions as cleared`);
       expect(sql).toContain('held.id = cleared.id or (held.definition_type = cleared.definition_type and held."order" >= cleared."order")');
       expect(sql).toContain('member.user_id = $');
@@ -61,7 +62,7 @@ describe('supportingAssetMarkingPolicy.read', () => {
   it('should keep a finding only when its supporting asset is in the reader\'s clearance or the reader is super administrator', () => {
     const { sql, params } = render(supportingAssetMarkingPolicy.read?.(client, assetEvidence));
 
-    expect(sql).toContain('"asset_evidence"."supporting_asset_id" in (select marked_asset.id from supporting_assets as marked_asset where ');
+    expect(sql).toContain('"asset_evidence"."supporting_asset_id" in (select marked_asset.id from supporting_assets as marked_asset where marked_asset.marking_refs = \'{}\'::text[] or ');
     expect(sql).toContain('or marked_asset.marking_refs <@ array(select cleared.stix_id');
     expect(sql).not.toContain('marked_asset.tenant_id');
     expect(sql).toContain('is_super_admin');
@@ -104,6 +105,7 @@ describe('storedFileMarkingPolicy', () => {
   it('should keep a file only when all the recorded markings the tenant defines are in the reader\'s clearance or the reader is super administrator', () => {
     const { sql, params } = render(storedFileMarkingPolicy.read?.(client, storedFiles));
 
+    expect(sql).toMatch(/^\("stored_files"\."marking_refs" = '\{\}'::text\[\] or /);
     expect(sql).toContain('unnest(coalesce("stored_files"."marking_refs"');
     expect(sql).toContain('marking_definitions as defined_marking');
     expect(sql).toContain('<@ array(select cleared.stix_id');
