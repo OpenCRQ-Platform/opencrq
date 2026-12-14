@@ -5,6 +5,7 @@ import {
   controlCapabilities,
   crqFailingFixWhatIfResults,
   deriveSeedId,
+  findingDefinitions,
   PRICE_RUN_PROFILE,
   supportToPrimaryLinks,
   thirdPartyAssets,
@@ -148,10 +149,13 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
       ]);
     });
 
-    it('should count against the control a kind counts against with no lever per asset, and say when no rule attaches it', async () => {
+    it('should count against the control a kind counts against with no lever per asset, and say when nothing attaches it', async () => {
       await recordVerdicts([[crownJewel(1), 'failed', ['legacy_protocol', 'weak_certificate']], [crownJewel(2), 'failed', ['legacy_protocol']]]);
-      const rules = await scoped().controlPoints.listMeasurementRules();
-      await scoped().controlPoints.setMeasurementRuleEnabled(rules.find((rule) => rule.isDefault && rule.measures)!.ruleGroupId, false);
+      for (const code of ['legacy_protocol_refused', 'certificate_not_weak']) {
+        const [{ id: definitionId }] = await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
+          .where(and(eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.identifier, code)));
+        await scoped().controlPoints.removeMappingValue({ definitionId, capabilityId: pqcId, techniqueExternalId: null });
+      }
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
       expect(await leversOf([crownJewel(1), crownJewel(2)], 'legacy_protocol')).toEqual([

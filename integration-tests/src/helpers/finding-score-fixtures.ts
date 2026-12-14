@@ -2,7 +2,7 @@ import type { AssetCriticality, DrizzleDB, EventOrigin } from '@app/module';
 import { assetEvidence, assetEvidenceSources, cve, TECHNIQUE_T1003 } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
-import { insertSyncedVerdict } from './evidence-rows';
+import { declareFamilyEffects, insertSyncedVerdict } from './evidence-rows';
 
 /** Access, impact and complexity all at 1: the reading that holds no factor of the score back. */
 export const MAXIMAL_CVSS_VECTOR = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H';
@@ -92,8 +92,9 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
       createdAt: new Date(),
     }]);
     if (connectorId) {
+      const sourceId = uuidv7();
       await db.insert(assetEvidenceSources).values([{
-        id: uuidv7(),
+        id: sourceId,
         source: 'openaev',
         tenantId: options.tenantId ?? admin().tenantId,
         assetEvidenceId: id,
@@ -101,6 +102,7 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
         sourceFindingId: `finding-${id}`,
         evaluatedAt,
       }]);
+      await declareFamilyEffects(sourceId);
     }
     return id;
   };

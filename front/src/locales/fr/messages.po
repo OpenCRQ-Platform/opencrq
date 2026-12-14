@@ -203,11 +203,7 @@ msgstr "{0, plural, one {# question sans réponse} other {# questions sans répo
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
 msgstr "{0, plural, one {# scénario de risque} other {# scénarios de risque}}"
 
-#. placeholder {0}: builtInRules.length
-msgid "{0, plural, one {# rule, shipped with every tenant: only its techniques and whether it is enabled can change} other {# rules, shipped with every tenant: only their techniques and whether they are enabled can change}}"
-msgstr "{0, plural, one {# règle, livrée avec chaque tenant : seules ses techniques et son activation peuvent changer} other {# règles, livrées avec chaque tenant : seules leurs techniques et leur activation peuvent changer}}"
-
-#. placeholder {0}: yourRules.length
+#. placeholder {0}: shownRules.length
 msgid "{0, plural, one {# rule} other {# rules}}"
 msgstr "{0, plural, one {# règle} other {# règles}}"
 
@@ -2079,9 +2075,6 @@ msgstr "Un bilan budgétaire met en regard la dépense de sécurité d'un exerci
 
 msgid "A build line's work"
 msgstr "Travaux d'une ligne"
-
-msgid "A built-in rule: only whether it is enabled and the techniques it opens can change."
-msgstr "Une règle intégrée : seuls son activation et les techniques qu'elle ouvre peuvent changer."
 
 msgid "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 msgstr "Un plafond, pas une promesse : le calcul suppose un contrôle qui fonctionne à chaque fois, ce qu'aucun ne fait, donc il classe ce qui mérite d'être traité sans annoncer de gain. Les techniques se recouvrent, donc les montants ne s'additionnent pas d'une technique à l'autre."
@@ -3956,12 +3949,6 @@ msgstr "Travaux de l'exercice"
 
 msgid "Building management"
 msgstr "Gestion technique du bâtiment"
-
-msgid "Built-in rule"
-msgstr "Règle intégrée"
-
-msgid "Built-in rules"
-msgstr "Règles intégrées"
 
 msgid "Bundle analysis failed. Please check the file and try again."
 msgstr "L'analyse du bundle a échoué. Veuillez vérifier le fichier et réessayer."

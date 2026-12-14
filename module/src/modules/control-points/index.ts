@@ -1,5 +1,4 @@
 export * from './constants';
-export * from './default-rules';
 export * from './definition-mapping';
 export * from './errors';
 export * from './mapping-rules';

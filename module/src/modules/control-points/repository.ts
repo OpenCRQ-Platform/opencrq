@@ -33,7 +33,6 @@ export interface MeasurementRuleRow {
   capabilityId: string,
   capabilityExternalId: string,
   enabled: boolean,
-  isDefault: boolean,
   /** Set on a `misconfiguration` rule only, both or neither. */
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationDefectKind | null,
@@ -120,7 +119,6 @@ export const controlPointsRepository = defineRepository({
       capabilityId: views.measurementRules.capabilityId,
       capabilityExternalId: views.controlCapabilities.externalId,
       enabled: views.measurementRules.enabled,
-      isDefault: views.measurementRules.isDefault,
       misconfigurationCheck: views.measurementRules.misconfigurationCheck,
       misconfigurationKind: views.measurementRules.misconfigurationKind,
       source: views.measurementRules.source,
@@ -146,7 +144,6 @@ export const controlPointsRepository = defineRepository({
       id: views.measurementRules.id,
       type: views.measurementRules.type,
       enabled: views.measurementRules.enabled,
-      isDefault: views.measurementRules.isDefault,
       capabilityId: views.measurementRules.capabilityId,
     })
     .from(views.measurementRules)
@@ -201,7 +198,7 @@ export const controlPointsRepository = defineRepository({
 
   /** False when the rule is gone or out of the caller's reach. */
   updateMeasurementRule: async (
-    { db }, id: string, value: Omit<Partial<typeof measurementRules.$inferInsert>, 'id' | 'tenantId' | 'isDefault' | 'createdAt' | 'updatedAt'>,
+    { db }, id: string, value: Omit<Partial<typeof measurementRules.$inferInsert>, 'id' | 'tenantId' | 'createdAt' | 'updatedAt'>,
   ): Promise<boolean> =>
     (await db.update(measurementRules).set({ ...value, updatedAt: dbNow() }).where(eq(measurementRules.id, id)).returning()).length > 0,
 
@@ -213,13 +210,12 @@ export const controlPointsRepository = defineRepository({
     if (ids.length === 0) {
       return;
     }
-    await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
+    await db.delete(measurementRules).where(inUuids(measurementRules.id, ids));
   },
 
-  /** The ids of the rows of the rules, default ones included. */
-  findRuleGroupRowIds: async ({ db, views }, ruleGroupIds: ReadonlyArray<string>): Promise<Array<{ id: string, isDefault: boolean }>> => (ruleGroupIds.length === 0
+  findRuleGroupRowIds: async ({ db, views }, ruleGroupIds: ReadonlyArray<string>): Promise<Array<{ id: string }>> => (ruleGroupIds.length === 0
     ? []
-    : db.select({ id: views.measurementRules.id, isDefault: views.measurementRules.isDefault }).from(views.measurementRules)
+    : db.select({ id: views.measurementRules.id }).from(views.measurementRules)
       .where(inUuids(views.measurementRules.ruleGroupId, ruleGroupIds))),
 
   withMappingCause: async ({ rawDb }, cause: MappingChangeCause, write: () => Promise<void>): Promise<void> =>

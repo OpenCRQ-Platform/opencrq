@@ -1,5 +1,5 @@
 import { MEASUREMENT_RULE_NAME_MAX_LENGTH, MEASUREMENT_RULE_PREVIEW_LIMIT } from '@app/module/client';
-import { Alert, Input, Switch } from '@filigran/design-system';
+import { Input, Switch } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -28,7 +28,6 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
   const { closeDrawer } = useFormDrawerContext();
   const { data: options } = useQuery(trpc.measurementRules.getMeasurementRuleOptions.queryOptions());
   const { data: sources } = useQuery(trpc.measurementRules.getMappingRuleSources.queryOptions());
-  const locked = rule?.isDefault ?? false;
 
   const form = useForm<RuleFormValues>({ resolver: zodResolver(buildRuleFormSchema()), defaultValues: draftOf(rule, prefill) });
   const [conditions, source, subSource, kind, codeMatch, code, nameMatch, nameValue, testsFamily, testsFunction, mode] = useWatch({
@@ -97,18 +96,16 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
         />
       )}
     >
-      {locked && <Alert severity="info" title={t`A built-in rule: only whether it is enabled and the techniques it opens can change.`} />}
       <Controller
         control={form.control}
         name="name"
         render={({ field, fieldState }) => (
-          <Input {...field} label={t`Name`} required disabled={locked} maxLength={MEASUREMENT_RULE_NAME_MAX_LENGTH} error={fieldState.error?.message} />
+          <Input {...field} label={t`Name`} required maxLength={MEASUREMENT_RULE_NAME_MAX_LENGTH} error={fieldState.error?.message} />
         )}
       />
       <MeasurementRuleConditions
         control={form.control}
         setValue={form.setValue}
-        locked={locked}
         families={options?.families ?? []}
         sources={sources}
         error={errors.conditions?.message}
@@ -117,13 +114,12 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
       <Controller
         control={form.control}
         name="mode"
-        render={({ field }) => <MeasurementRuleMode value={field.value} onChange={field.onChange} locked={locked} replaced={preview.data?.replaced} />}
+        render={({ field }) => <MeasurementRuleMode value={field.value} onChange={field.onChange} replaced={preview.data?.replaced} />}
       />
       <MeasurementRuleControls
         control={form.control}
         setValue={form.setValue}
         targetOptions={targetOptions}
-        locked={locked}
         testable={targetsExpectations(condition)}
         error={errors.controls?.message ?? errors.controls?.root?.message}
       />

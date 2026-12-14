@@ -1,4 +1,6 @@
 import type { EventOrigin } from '@app/module';
+import { controlCapabilities } from '@app/module';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
@@ -8,6 +10,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAs } from '../../helpers/sign-in';
+import { ruleInput } from '../../helpers/mapping-rules';
 
 const services = createTestServices(db);
 
@@ -21,12 +24,9 @@ interface RuleRow {
   id: string,
   name: string,
   enabled: boolean,
-  isDefault: boolean,
   mode: string,
   controls: Array<{ capabilityId: string, type: string, misconfigurationKind: string | null }>,
 }
-
-const kindOf = (rule: RuleRow) => rule.controls[0]?.misconfigurationKind ?? null;
 
 describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (HTTP/tRPC)', () => {
   describe('every procedure', () => {
@@ -83,6 +83,11 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
 
     let adminOrigin: EventOrigin;
 
+    const ownRule = async (): Promise<string> => {
+      const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'OSH'));
+      return (await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('SMB', capabilityId, { kind: 'misconfiguration', code: { match: 'exact', value: 'smb-001' } }))).id;
+    };
+
     beforeEach(async () => {
       await truncateAllTables(db);
       const admin = await createTenantWithAdmin(services);
@@ -109,34 +114,28 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
     });
 
     it('should let a member without the capability read the rules and leave them as they are when he disables one', async () => {
-      const [rule] = await listAs(memberClient);
+      const id = await ownRule();
 
-      const refused = await memberClient.mutation('measurementRules.setMeasurementRuleEnabled', { id: rule.id, enabled: false }, { tenantId });
+      const refused = await memberClient.mutation('measurementRules.setMeasurementRuleEnabled', { id, enabled: false }, { tenantId });
 
       expect(refused.status).toBe(403);
-      expect((await listAs(adminClient)).find(({ id }) => id === rule.id)?.enabled).toBe(true);
+      expect((await listAs(memberClient)).find((rule) => rule.id === id)?.enabled).toBe(true);
     });
 
-    it('should let the tenant admin disable a built-in rule, and answer NOT_FOUND for a rule that does not exist', async () => {
-      const rule = (await listAs(adminClient)).find((candidate) => kindOf(candidate) === 'legacy_protocol')!;
+    it('should let the tenant admin disable a rule, and answer NOT_FOUND for a rule that does not exist', async () => {
+      const id = await ownRule();
 
-      const res = await adminClient.mutation('measurementRules.setMeasurementRuleEnabled', { id: rule.id, enabled: false }, { tenantId });
+      const res = await adminClient.mutation('measurementRules.setMeasurementRuleEnabled', { id, enabled: false }, { tenantId });
       expect(res.status).toBe(200);
-      expect((await listAs(memberClient)).find(({ id }) => id === rule.id)).toMatchObject({ enabled: false, isDefault: true });
+      expect((await listAs(memberClient)).find((rule) => rule.id === id)).toMatchObject({ enabled: false });
+      expect((await listAs(memberClient)).find((rule) => rule.id === id)).not.toHaveProperty('isDefault');
 
       const missing = await adminClient.mutation('measurementRules.setMeasurementRuleEnabled', { id: '0190f0a0-0000-7000-8000-000000000000', enabled: false }, { tenantId });
       expect(missing.status).toBe(404);
     });
 
-    it('should offer the built-in rules, one row per rule whatever its controls, the engine reading four by their kind, none naming an OpenAEV scenario', async () => {
-      const rules = await listAs(adminClient);
-      const controls = rules.flatMap((rule) => rule.controls);
-
-      expect(rules).toHaveLength(12);
-      expect(controls).toHaveLength(17);
-      expect(rules.find((rule) => rule.name === 'XDR family')?.controls).toHaveLength(3);
-      expect(controls.filter((control) => control.type === 'misconfiguration').every((control) => control.misconfigurationKind !== null)).toBe(true);
-      expect(controls.filter((control) => control.type === 'misconfiguration')).toHaveLength(4);
+    it('should give a new tenant no rule, and name no OpenAEV scenario in a procedure', async () => {
+      expect(await listAs(adminClient)).toEqual([]);
       expect(proceduresOf('measurementRules').map(({ path }) => path).filter((path) => /scenario/i.test(path))).toEqual([]);
     });
 

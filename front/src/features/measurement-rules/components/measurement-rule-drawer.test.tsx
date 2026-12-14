@@ -50,10 +50,9 @@ const PREVIEW: MappingRulePreview = {
   replaced: null,
 };
 
-const BUILT_IN: MeasurementRule = {
+const SAVED: MeasurementRule = {
   id: '00000000-0000-4000-8000-000000000001',
   name: 'Quantum-vulnerable key exchange',
-  isDefault: true,
   enabled: true,
   condition: { source: null, subSource: null, kind: 'misconfiguration', code: { match: 'exact', value: 'tls_classical_kex' }, name: null, testsFamily: null, testsFunction: null },
   mode: 'add',
@@ -205,13 +204,13 @@ describe('MeasurementRuleDrawer, its mode', () => {
   });
 });
 
-describe('MeasurementRuleDrawer, a built-in rule', () => {
-  it('opens read-only but for whether it is enabled and its techniques', async () => {
-    renderDrawer({ rule: BUILT_IN });
-    expect(await screen.findByText('A built-in rule: only whether it is enabled and the techniques it opens can change.')).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: /^Name/ }).disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Add a condition' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Remove the condition/ })).toBeNull();
+describe('MeasurementRuleDrawer, a saved rule', () => {
+  it('opens with every field editable', async () => {
+    renderDrawer({ rule: SAVED });
+    expect((await screen.findByRole<HTMLInputElement>('textbox', { name: /^Name/ })).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Add a condition' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove the condition Code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove the control' })).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('switch', { name: 'Enabled' }).disabled).toBe(false);
   });
 });

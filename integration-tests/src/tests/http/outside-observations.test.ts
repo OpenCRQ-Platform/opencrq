@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { ruleInput } from '../../helpers/mapping-rules';
 import { cveMessage, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -90,6 +91,24 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
     await post(plainToken, { messages: [{ ...cve('m-1'), effects: { controls: [] } }] });
     expect(await mapping()).toEqual([]);
+  });
+
+  it('maps no control for a technique test naming a family it declares nothing for, and the controls a rule of the tenant gives it', async () => {
+    const { plainToken } = await register('acme');
+    const message = { ...techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', family: 'EDR' }), effects: undefined };
+    const controls = async () => (await db
+      .select({ origin: findingDefinitionMappings.origin, control: controlCapabilities.externalId })
+      .from(findingDefinitionMappings)
+      .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappings.capabilityId))
+      .where(eq(findingDefinitionMappings.tenantId, tenantId)))
+      .map((row) => `${row.origin}:${row.control}`).sort();
+
+    expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    expect(await controls()).toEqual([]);
+
+    const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'EDR'));
+    await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('EDR family', capabilityId, { kind: 'expectation', testsFamily: 'EDR' }));
+    expect(await controls()).toEqual(['rule:EDR']);
   });
 
   it('changes nothing when a call is sent again', async () => {

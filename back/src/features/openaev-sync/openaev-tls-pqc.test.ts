@@ -315,6 +315,9 @@ describe('buildTlsPqcMessages', () => {
       kind: 'expectation',
       subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },
       result: 'fail',
+      effects: {
+        controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 }, techniques: [{ id: 'T1040', function: 'renders_unusable' }, { id: 'T1557', function: 'renders_unusable' }] }],
+      },
     }]);
     expect(parsed(messages[0])).toHaveProperty('message');
   });

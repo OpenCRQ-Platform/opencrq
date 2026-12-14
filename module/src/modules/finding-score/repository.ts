@@ -1869,29 +1869,22 @@ export const findingScoreRepository = defineRepository({
       assetReadable({ db, views }, supportingAssetId),
     )),
 
-  /** The techniques the asset's open findings name, as the TTP tab lists them. */
   /**
    * The techniques the asset's applicable misconfigurations the reader's markings hide open, through
-   * the enabled rules counting their kind: a marking hides a finding, never the verdict it moves. Only
-   * the technique and the function leave, never the finding.
+   * the mapping of their definition: a marking hides a finding, never the verdict it moves. Only the
+   * technique and the function leave, never the finding.
    */
   findAssetHiddenMisconfigurationTechniques: async ({ db, views, rawDb }, tenantId: string, supportingAssetId: string) => {
     const finding = alias(assetEvidence, 'hidden_finding');
-    const rules = views.measurementRules;
-    const named = views.measurementRuleTechniques;
+    const mappings = views.findingDefinitionMappings;
     // eslint-disable-next-line no-restricted-syntax -- the finding view drops the findings the reader's markings hide, which are the ones read here; the tenant is named on the finding and the asset view still gates the read
     const rows: Array<{ mitreTechniqueId: string, function: CatalogueEdgeFunction }> = await rawDb()
-      .selectDistinct({ mitreTechniqueId: views.mitreTechniques.id, function: named.function })
+      .selectDistinct({ mitreTechniqueId: views.mitreTechniques.id, function: sql<CatalogueEdgeFunction>`${mappings.function}` })
       .from(finding)
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.id, finding.id))
-      .innerJoin(rules, and(
-        eq(rules.type, 'misconfiguration'),
-        eq(rules.enabled, true),
-        eq(rules.misconfigurationCheck, finding.misconfigurationCheck),
-        eq(rules.misconfigurationKind, finding.misconfigurationKind),
-      ))
-      .innerJoin(named, eq(named.ruleId, rules.id))
-      .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, named.techniqueExternalId))
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, finding.definitionId))
+      .innerJoin(mappings, and(eq(mappings.definitionId, finding.definitionId), isNotNull(mappings.function), decidingMappingRow(views)))
+      .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, mappings.techniqueExternalId))
       .where(and(
         eq(finding.tenantId, tenantId),
         eq(finding.supportingAssetId, supportingAssetId),
@@ -1903,6 +1896,7 @@ export const findingScoreRepository = defineRepository({
     return rows;
   },
 
+  /** The techniques the asset's open findings name, as the TTP tab lists them. */
   findAssetFindingTechniqueIds: async ({ db, views }, supportingAssetId: string) => db
     .selectDistinct({ id: sql<string>`${views.assetEvidence.mitreTechniqueId}` })
     .from(views.assetEvidence)

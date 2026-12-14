@@ -44,7 +44,6 @@ const control = (overrides: Partial<MeasurementRule['controls'][number]> = {}): 
 const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   id: '00000000-0000-4000-8000-000000000001',
   name: 'No hybrid key exchange',
-  isDefault: false,
   enabled: true,
   condition: { ...NO_CONDITION, kind: 'expectation' },
   mode: 'add',

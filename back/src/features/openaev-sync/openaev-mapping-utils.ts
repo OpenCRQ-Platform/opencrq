@@ -18,6 +18,7 @@ import {
   ASSET_CATEGORY_VALUES,
   ASSET_SUBCATEGORY_VALUES,
   CLOUD_PROVIDER_VALUES,
+  defenceFamilyEffects,
   ENDPOINT_ARCH_VALUES,
   fitDefenceFamily,
   isMdeExecutor,
@@ -483,7 +484,8 @@ export const isAttackTechniqueId = (externalId: string): boolean => OBSERVATION_
 /**
  * The message of a technique test, scoped by its scenario, the unit a defence test is voted in. Its
  * code tells two tests of one technique apart by their expectation and security platform types, the
- * platform type cut as the message carries it so the code and the family agree.
+ * platform type cut as the message carries it so the code and the family agree. It votes on the
+ * controls the family implements.
  */
 export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage => {
   const defenceFamily = fitDefenceFamily(test.securityPlatformType);
@@ -500,6 +502,7 @@ export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage =>
     scope: test.scenarioId,
     provenance: { scenario: test.scenarioName, run: test.simulationId, inject: test.injectId, injectorContract: test.injectorContractId },
     evidence: test.reason,
+    effects: defenceFamilyEffects(defenceFamily),
   };
 };
 

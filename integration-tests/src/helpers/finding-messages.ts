@@ -1,5 +1,5 @@
 import type { MisconfigurationKind, ObservationMessage } from '@app/module';
-import { fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { defenceFamilyEffects, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import type { TestServices } from '../setup/test-context';
 
 /** What every fixture message names: its id at the source, the OpenCRQ asset it is on and when the source saw it. */
@@ -40,7 +40,10 @@ export const cveMessage = (fixture: Observed & {
   ...(fixture.software === undefined ? {} : { software: fixture.software }),
 });
 
-/** A defence tested on a technique within a scenario, failed unless it passed: the finding is keyed by all four and the defence family. */
+/**
+ * A defence tested on a technique within a scenario, failed unless it passed, with the controls OpenAEV
+ * declares for its family: the finding is keyed by all four and the defence family.
+ */
 export const techniqueMessage = (fixture: Observed & {
   technique: string,
   tested: 'detect' | 'prevent',
@@ -55,16 +58,20 @@ export const techniqueMessage = (fixture: Observed & {
   tests: { techniques: [fixture.technique], function: fixture.tested, defenceFamily: fitDefenceFamily(fixture.family) },
   result: fixture.passed ? 'pass' : 'fail',
   status: 'open',
+  effects: defenceFamilyEffects(fitDefenceFamily(fixture.family)),
 });
 
-/** A `tls-pqc` check on a port, failed or passed; the line the reader does not recognise is a misconfiguration, open. */
+/**
+ * A `tls-pqc` check on a port, failed or passed, with what OpenAEV declares it touches; the line the
+ * reader does not recognise is a misconfiguration, open, touching nothing.
+ */
 export const tlsPqcMessage = (fixture: Observed & { kind: MisconfigurationKind, port: number | null, failed: boolean }): ObservationMessage => ({
   ...observed(fixture),
   subSource: 'tls-pqc',
   ...(fixture.port === null ? {} : { location: { port: fixture.port } }),
   status: 'open',
   ...(isTlsPqcCheckKind(fixture.kind)
-    ? { kind: 'expectation' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const }
+    ? { kind: 'expectation' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const, effects: tlsPqcCheckEffects(fixture.kind) }
     : { kind: 'misconfiguration' as const, subject: { code: fixture.kind, name: fixture.kind === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_NAME : null } }),
 });
 

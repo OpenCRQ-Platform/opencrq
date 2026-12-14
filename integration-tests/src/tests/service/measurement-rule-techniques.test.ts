@@ -26,17 +26,35 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
 
   /** Each rule as its first control, which is its only one for every rule read here. */
   const listFlat = async (as: EventOrigin = origin) => (await scoped(as).listMeasurementRulesWithMatches())
-    .map((rule) => ({ ...rule.controls[0], id: rule.id, name: rule.name, enabled: rule.enabled, isDefault: rule.isDefault }));
+    .map((rule) => ({ ...rule.controls[0], id: rule.id, name: rule.name, enabled: rule.enabled }));
 
-  const defaultRule = async (kind: MisconfigurationDefectKind) =>
-    (await listFlat()).find((rule) => rule.isDefault && rule.misconfigurationKind === kind)!;
+  /** The rules a tenant writes to count each `tls-pqc` defect against the protection it breaks, with the techniques it opens. */
+  const RULES = {
+    no_hybrid_key_exchange: { control: 'DIT-PQC', techniques: ['T1040', 'T1557', 'T1020.001'].map((techniqueExternalId) => ({ techniqueExternalId, function: 'renders_unusable' as const })) },
+    no_tls13: { control: 'DIT-PQC', techniques: ['T1040', 'T1557'].map((techniqueExternalId) => ({ techniqueExternalId, function: 'renders_unusable' as const })) },
+    legacy_protocol: { control: 'DIT', techniques: [{ techniqueExternalId: 'T1557', function: 'prevent' as const }] },
+    weak_certificate: { control: 'DIT', techniques: [{ techniqueExternalId: 'T1557', function: 'prevent' as const }] },
+  } as const;
+  type RuledKind = keyof typeof RULES;
+  const RULED_KINDS: ReadonlyArray<RuledKind> = ['no_hybrid_key_exchange', 'no_tls13', 'legacy_protocol', 'weak_certificate'];
 
-  const ruleInput = (rule: Awaited<ReturnType<typeof defaultRule>>, techniques: Array<{ techniqueExternalId: string, function: 'prevent' | 'detect' | 'renders_unusable' }>) => ({
+  const writeRules = async (as: EventOrigin = origin): Promise<void> => {
+    for (const kind of RULED_KINDS) {
+      const rule = RULES[kind];
+      await scoped(as).createMappingRule(legacyRuleInput({
+        name: `tls-pqc: ${kind}`, capabilityId: await capabilityIdOf(rule.control), enabled: true, check: 'tls-pqc', kind, techniques: [...rule.techniques],
+      }));
+    }
+  };
+
+  const ruleOf = async (kind: RuledKind, as: EventOrigin = origin) => (await listFlat(as)).find((rule) => rule.name === `tls-pqc: ${kind}`)!;
+
+  const ruleInput = (rule: Awaited<ReturnType<typeof ruleOf>>, kind: RuledKind, techniques: Array<{ techniqueExternalId: string, function: 'prevent' | 'detect' | 'renders_unusable' }>) => ({
     name: rule.name,
     capabilityId: rule.capabilityId,
     enabled: rule.enabled,
     check: 'tls-pqc' as const,
-    kind: rule.misconfigurationKind!,
+    kind,
     techniques,
   });
 
@@ -72,17 +90,17 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     await services.withOrigin(origin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'openaev bot' });
     await services.withOrigin(origin).integrationSettings.configureIntegration('openaev', serviceAccountId);
     connectorId = (await services.withOrigin(origin).integrationSettings.getConnectorId('openaev'))!;
+    await writeRules();
   });
 
-  it('gives a new tenant the default techniques on its default rules', async () => {
-    const rules = await listFlat();
-    const byKind = Object.fromEntries(rules.filter((rule) => rule.type === 'misconfiguration').map((rule) => [rule.misconfigurationKind, pairs(rule.techniques)]));
+  it('keeps the techniques each rule names', async () => {
+    const byName = Object.fromEntries((await listFlat()).map((rule) => [rule.name, pairs(rule.techniques)]));
 
-    expect(byKind).toEqual({
-      legacy_protocol: ['T1557 prevent'],
-      weak_certificate: ['T1557 prevent'],
-      no_hybrid_key_exchange: ['T1020.001 renders_unusable', 'T1040 renders_unusable', 'T1557 renders_unusable'],
-      no_tls13: ['T1040 renders_unusable', 'T1557 renders_unusable'],
+    expect(byName).toEqual({
+      'tls-pqc: legacy_protocol': ['T1557 prevent'],
+      'tls-pqc: weak_certificate': ['T1557 prevent'],
+      'tls-pqc: no_hybrid_key_exchange': ['T1020.001 renders_unusable', 'T1040 renders_unusable', 'T1557 renders_unusable'],
+      'tls-pqc: no_tls13': ['T1040 renders_unusable', 'T1557 renders_unusable'],
     });
   });
 
@@ -93,30 +111,30 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     expect(edges.every((edge) => edge.function === 'renders_unusable' && edge.name.length > 0)).toBe(true);
   });
 
-  it('lets a built-in rule change its techniques and its switch only', async () => {
-    const rule = await defaultRule('legacy_protocol');
+  it('lets a rule change its name, its techniques and its switch', async () => {
+    const rule = await ruleOf('legacy_protocol');
     await scoped().updateMappingRule(rule.id, legacyRuleInput({
-      ...ruleInput(rule, [{ techniqueExternalId: 'T1557', function: 'prevent' }, { techniqueExternalId: 'T1040', function: 'renders_unusable' }]),
+      ...ruleInput(rule, 'legacy_protocol', [{ techniqueExternalId: 'T1557', function: 'prevent' }, { techniqueExternalId: 'T1040', function: 'renders_unusable' }]),
       name: 'Renamed',
       enabled: false,
     }));
 
-    const updated = await defaultRule('legacy_protocol');
-    expect(updated).toMatchObject({ name: rule.name, enabled: false, capabilityId: rule.capabilityId });
+    const updated = (await listFlat()).find((candidate) => candidate.id === rule.id)!;
+    expect(updated).toMatchObject({ name: 'Renamed', enabled: false, capabilityId: rule.capabilityId });
     expect(pairs(updated.techniques)).toEqual(['T1040 renders_unusable', 'T1557 prevent']);
   });
 
   it('refuses a technique its control or layer does not act on', async () => {
-    const rule = await defaultRule('no_hybrid_key_exchange');
+    const rule = await ruleOf('no_hybrid_key_exchange');
 
-    await expect(scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, [{ techniqueExternalId: 'T1557', function: 'prevent' }]))))
+    await expect(scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, 'no_hybrid_key_exchange', [{ techniqueExternalId: 'T1557', function: 'prevent' }]))))
       .rejects.toBeInstanceOf(MeasurementRuleRefusedError);
-    expect(pairs((await defaultRule('no_hybrid_key_exchange')).techniques)).toHaveLength(3);
+    expect(pairs((await ruleOf('no_hybrid_key_exchange')).techniques)).toHaveLength(3);
   });
 
-  it('lets a rule name no technique, and a tenant rule name its own on the control it chose', async () => {
-    const rule = await defaultRule('no_tls13');
-    await scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, [])));
+  it('lets a rule name no technique, and another rule name its own on the control it chose', async () => {
+    const rule = await ruleOf('no_tls13');
+    await scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, 'no_tls13', [])));
     const { id } = await scoped().createMappingRule(legacyRuleInput({
       name: 'Ours: no TLS 1.3 on DIT', capabilityId: await capabilityIdOf('DIT'), enabled: true, check: 'tls-pqc', kind: 'no_tls13',
       techniques: [{ techniqueExternalId: 'T1600', function: 'prevent' }],
@@ -132,7 +150,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     const legacy = await misconfiguration(assetId, 'legacy_protocol');
     const hybrid = await misconfiguration(assetId, 'no_hybrid_key_exchange');
     await misconfiguration(assetId, 'weak_certificate', { state: 'dismissed' });
-    await scoped().setMeasurementRuleEnabled((await defaultRule('no_tls13')).id, false);
+    await scoped().setMeasurementRuleEnabled((await ruleOf('no_tls13')).id, false);
     await misconfiguration(assetId, 'no_tls13');
 
     const rows = await scoped().getAssetMisconfigurationTechniques(assetId);
@@ -167,8 +185,8 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
       name: 'Ours: legacy protocol on DIT-PQC', capabilityId: await capabilityIdOf('DIT-PQC'), enabled: true, check: 'tls-pqc', kind: 'legacy_protocol',
       techniques: [{ techniqueExternalId: 'T1557', function: 'renders_unusable' }],
     }));
-    const rule = await defaultRule('legacy_protocol');
-    await scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, [{ techniqueExternalId: 'T1557', function: 'prevent' }, { techniqueExternalId: 'T1557', function: 'renders_unusable' }])));
+    const rule = await ruleOf('legacy_protocol');
+    await scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, 'legacy_protocol', [{ techniqueExternalId: 'T1557', function: 'prevent' }, { techniqueExternalId: 'T1557', function: 'renders_unusable' }])));
 
     expect(pairs(await scoped().getMisconfigurationTechniques({ check: 'tls-pqc', kind: 'legacy_protocol' }))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
     expect(pairs(await scoped().getAssetMisconfigurationTechniques(assetId))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
@@ -178,12 +196,13 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
   it('never reads another tenant\'s misconfigurations or rules', async () => {
     const other = await createTenantWithAdmin(services);
     const otherAsset = await createAsset(other.origin);
+    await writeRules(other.origin);
     await misconfiguration(otherAsset, 'legacy_protocol', { tenant: other.tenantId });
-    const otherRule = (await listFlat(other.origin)).find((rule) => rule.isDefault && rule.misconfigurationKind === 'legacy_protocol')!;
+    const otherRule = await ruleOf('legacy_protocol', other.origin);
 
     expect(await scoped().getAssetMisconfigurationTechniques(otherAsset)).toEqual([]);
     expect(pairs(await scoped(other.origin).getAssetMisconfigurationTechniques(otherAsset))).toEqual(['T1557 prevent']);
-    await expect(scoped().updateMappingRule(otherRule.id, legacyRuleInput(ruleInput(otherRule, [])))).rejects.toThrow();
+    await expect(scoped().updateMappingRule(otherRule.id, legacyRuleInput(ruleInput(otherRule, 'legacy_protocol', [])))).rejects.toThrow();
     expect(pairs((await listFlat(other.origin)).find((rule) => rule.id === otherRule.id)!.techniques)).toEqual(['T1557 prevent']);
   });
 });

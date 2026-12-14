@@ -53,20 +53,17 @@ const oneOf = <T extends string>(values: ReadonlyArray<T>, next: string | null):
 
 interface ConditionRowProps {
   conditionKey: RuleConditionKey,
-  locked: boolean,
   onRemove: () => void,
   children: ReactNode,
 }
 
-const ConditionRow: FunctionComponent<ConditionRowProps> = ({ conditionKey, locked, onRemove, children }) => {
+const ConditionRow: FunctionComponent<ConditionRowProps> = ({ conditionKey, onRemove, children }) => {
   const label = conditionLabel(conditionKey);
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-2 rounded-sm border border-elevation-subtle-soft p-3">
       <div className="flex items-center justify-between gap-2">
         <Text as="span" variant="title-xs">{label}</Text>
-        {!locked && (
-          <IconButton type="button" priority="tertiary" size="sm" icon={<Icon name="x" size={16} />} aria-label={t`Remove the condition ${label}`} onClick={onRemove} />
-        )}
+        <IconButton type="button" priority="tertiary" size="sm" icon={<Icon name="x" size={16} />} aria-label={t`Remove the condition ${label}`} onClick={onRemove} />
       </div>
       {children}
     </div>
@@ -78,10 +75,9 @@ interface TextConditionProps {
   matchName: 'codeMatch' | 'nameMatch',
   valueName: 'code' | 'nameValue',
   label: string,
-  locked: boolean,
 }
 
-const TextCondition: FunctionComponent<TextConditionProps> = ({ control, matchName, valueName, label, locked }) => (
+const TextCondition: FunctionComponent<TextConditionProps> = ({ control, matchName, valueName, label }) => (
   <div className="flex flex-col gap-2">
     <Controller
       control={control}
@@ -92,7 +88,6 @@ const TextCondition: FunctionComponent<TextConditionProps> = ({ control, matchNa
           value={field.value}
           onValueChange={(next) => field.onChange(oneOf(MAPPING_RULE_TEXT_MATCHES, next) ?? 'exact')}
           aria-label={t`How ${label} matches`}
-          disabled={locked}
         >
           {MAPPING_RULE_TEXT_MATCHES.map((match) => <Radio key={match} value={match} label={textMatchLabel(match)} />)}
         </RadioGroup>
@@ -102,7 +97,7 @@ const TextCondition: FunctionComponent<TextConditionProps> = ({ control, matchNa
       control={control}
       name={valueName}
       render={({ field, fieldState }) => (
-        <Input {...field} aria-label={label} disabled={locked} error={fieldState.error?.message} />
+        <Input {...field} aria-label={label} error={fieldState.error?.message} />
       )}
     />
   </div>
@@ -111,14 +106,13 @@ const TextCondition: FunctionComponent<TextConditionProps> = ({ control, matchNa
 interface MeasurementRuleConditionsProps {
   control: Control<RuleFormValues>,
   setValue: UseFormSetValue<RuleFormValues>,
-  locked: boolean,
   families: ReadonlyArray<{ platformTypeKey: string, name: string }>,
   sources: MappingRuleSources | undefined,
   error: string | undefined,
 }
 
 /** The When section: one row per condition, added from a menu and each removed on its own. */
-export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditionsProps> = ({ control, setValue, locked, families, sources, error }) => {
+export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditionsProps> = ({ control, setValue, families, sources, error }) => {
   const shown = useWatch({ control, name: 'conditions' });
   const source = useWatch({ control, name: 'source' });
   const subSource = useWatch({ control, name: 'subSource' });
@@ -190,7 +184,6 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
                     onChange={field.onChange}
                     label={t`Source`}
                     hideLabel
-                    disabled={locked}
                     placeholder={t`Select a source`}
                     emptyMessage={t`No source has reported a finding yet`}
                     renderOption={(option) => (
@@ -217,7 +210,6 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
                 onChange={field.onChange}
                 label={t`Sub-source`}
                 hideLabel
-                disabled={locked}
                 placeholder={t`Select a sub-source`}
                 emptyMessage={t`No source has named a sub-source yet`}
               />
@@ -242,16 +234,15 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
                 }}
                 label={t`Type`}
                 hideLabel
-                disabled={locked}
                 placeholder={t`Select a type`}
               />
             )}
           />
         );
       case 'code':
-        return <TextCondition control={control} matchName="codeMatch" valueName="code" label={t`Code`} locked={locked} />;
+        return <TextCondition control={control} matchName="codeMatch" valueName="code" label={t`Code`} />;
       case 'name':
-        return <TextCondition control={control} matchName="nameMatch" valueName="nameValue" label={t`Finding name`} locked={locked} />;
+        return <TextCondition control={control} matchName="nameMatch" valueName="nameValue" label={t`Finding name`} />;
       case 'tests':
         return (
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
@@ -264,7 +255,6 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
                   value={field.value}
                   onChange={field.onChange}
                   label={t`Defence family tested`}
-                  disabled={locked}
                   placeholder={t`Any family`}
                 />
               )}
@@ -278,7 +268,6 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
                   value={field.value}
                   onChange={(next) => field.onChange(oneOf(EXPECTATION_FUNCTION_VALUES, next))}
                   label={t`Function tested`}
-                  disabled={locked}
                   placeholder={t`Any function`}
                 />
               )}
@@ -300,11 +289,11 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
         <Alert severity={error === undefined ? 'info' : 'error'} title={t`Add one condition at least. Without one, the rule would target every finding.`} />
       )}
       {shown.map((key) => (
-        <ConditionRow key={key} conditionKey={key} locked={locked} onRemove={() => remove(key)}>
+        <ConditionRow key={key} conditionKey={key} onRemove={() => remove(key)}>
           {fieldOf(key)}
         </ConditionRow>
       ))}
-      {!locked && addable.length > 0 && (
+      {addable.length > 0 && (
         <div>
           <Menu>
             <MenuTrigger asChild>
