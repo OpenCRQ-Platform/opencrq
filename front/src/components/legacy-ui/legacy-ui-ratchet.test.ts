@@ -19,7 +19,6 @@ const PENDING = [
   'features/asset-dependencies/components/support-to-primary-links-card.tsx',
   'features/asset-dependencies/components/support-to-support-links-card.tsx',
   'features/dashboard/widgets/risk-treatment-scenario-card.tsx',
-  'features/declared-estate/declared-estate-comparison-popover.tsx',
   'features/dashboard/widgets/scenarios-table-widget.tsx',
   'features/dashboard/widgets/threats-group.tsx',
   'features/dashboard/widgets/treatment-recommendations-group.tsx',

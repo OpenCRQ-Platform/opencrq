@@ -8,6 +8,7 @@ export * from './use-drag-to-scroll';
 export * from './use-edit-selection';
 export * from './use-has-manage-security';
 export * from './use-has-platform-access';
+export * from './use-media-query';
 export * from './use-persisted-column-visibility';
 export * from './use-persisted-page-size';
 export * from './use-persisted-sorting';

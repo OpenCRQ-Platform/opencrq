@@ -91,6 +91,7 @@ const UniqueFindingsList = () => {
         pageIndex={page - 1}
         serverSorted
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
+        fillHeight
         emptyState={<NoUniqueFindingEmptyState searched={search !== ''} />}
         leftHeaderContent={(
           <div className="flex flex-wrap items-center gap-3">

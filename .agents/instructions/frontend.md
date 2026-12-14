@@ -179,6 +179,7 @@ Standardized layout components for list/grid pages. **All data tables must use t
 | `DataPageCardLayout` | Card grid layout with a toolbar showing entity count | Grid-only pages |
 | `DataPageWithCards` | Composite table/grid with built-in view toggle | Entities that support both table and card views |
 | `DataPageToolbar` | Shared toolbar (entity count, pagination, view toggle, create button) | Used internally by the above — rarely used standalone |
+| `ScrollAwayHeaderLayout` | A header above a list that takes the height left: the header folds away once the rows are scrolled and returns when the reader, back at the first row, keeps going up | A list page with figures above its table (a KPI band, a chart) |
 | `EntityCard` | Generic card with title, description, badges, logo, actions | Card rendering inside `DataPageWithCards` |
 | `BadgeGroup` | Responsive badge list with overflow tooltip | Inside `EntityCard` or any card component |
 | `ToggleGroup` | Icon/label toggle group (used for view switching) | Used internally by `DataPageWithCards` |
@@ -189,6 +190,14 @@ rows yet (skeleton rows). `isPlaceholderData` means the rows on screen belong to
 sort, filter or search: after 250 ms the layout dims them, makes them inert and shows a spinner by
 the pager. Never pass `isFetching` to either, since it is also true on a background
 refetch.
+
+A list page with something above its table renders `ScrollAwayHeaderLayout`, with the figures as
+`header` and, as children, the tabs if any and a `DataPageLayout` (or `DataPageWithCards`) given
+`fillHeight`: the rows are then the page's one scroller, under a pinned toolbar and pinned column
+headers, and the page itself never scrolls. Never stack a band and a table in a plain column: the
+toolbar and the column headers then leave with the page, and a short viewport keeps a few rows.
+The layout's parent is a flex column with a bounded height, which `DetailPageLayout` gives with its
+own `fillHeight`.
 
 ## Frontend tests
 

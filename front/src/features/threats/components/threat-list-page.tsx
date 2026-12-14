@@ -4,6 +4,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { ThreatAccessIssue } from '../../xtm/use-reader-access';
 import { DetailPageLayout } from '../../../components/shared/detail-page-layout';
 import { ImportProgressIndicator } from '../../../components/shared/import-progress-indicator';
+import { ScrollAwayHeaderLayout } from '../../../components/ui/scroll-away-header-layout';
 import { ReaderAccessNotice } from './hidden-threats-notice';
 
 const ThreatsProcessingIndicator: FunctionComponent<{ pending: number }> = ({ pending }) => (
@@ -27,6 +28,7 @@ interface ThreatListPageProps {
   kpiBand: ReactNode,
   uploadAction: ReactNode,
   backfillStatus: ReactNode,
+  /** The list, a table that fills the height it is given. */
   children: ReactNode,
 }
 
@@ -55,10 +57,10 @@ export const ThreatListPage: FunctionComponent<ThreatListPageProps> = ({
   }
 
   return (
-    <DetailPageLayout title={t`Threats`} actions={actions}>
-      {notice}
-      {kpiBand}
-      {children}
+    <DetailPageLayout title={t`Threats`} actions={actions} fillHeight>
+      <ScrollAwayHeaderLayout header={<div className="flex flex-col gap-6">{notice}{kpiBand}</div>}>
+        {children}
+      </ScrollAwayHeaderLayout>
     </DetailPageLayout>
   );
 };

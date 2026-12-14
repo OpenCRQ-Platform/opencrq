@@ -4,8 +4,10 @@ import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { useState } from 'react';
 import type { DeclaredEstateComparisonCategory, DeclaredEstateComparisonChart } from './declared-estate-utils';
 import { TooltipHint, TooltipHintProvider } from '../../components/shared';
+import { useMediaQuery } from '../../hooks';
 import { cn } from '../../utils/cn';
 import { getAssetCategoryLabel } from '../../utils/asset-category-utils';
 import { formatDate } from '../../utils/date-utils';
@@ -24,6 +26,10 @@ const inkAt = (ink: string, percent: number): string => `color-mix(in srgb, ${in
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const DECLARED_INK_PERCENT = 20;
+
+/** A short viewport (a 720 px laptop): the card shows its first rows whole and leaves the rest to the table. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- a media query, not copy
+const SHORT_VIEWPORT_QUERY = '(max-height: 800px)';
 
 const categoryInk = (category: AssetCategory): string => assetDomainColor(assetDomain(category));
 
@@ -90,24 +96,40 @@ interface DeclaredEstateComparisonCardProps {
   declaredAt: string | Date | null,
   /** Omitted with no scope, which has no estimate to make. */
   onEstimate?: () => void,
+  /**
+   * On a short viewport, the rows shown whole before "Show all categories"; the card never scrolls
+   * inside itself. Omitted: every row, whatever the viewport.
+   */
+  shortViewportRows?: number,
 }
 
 /**
  * One scope's declaration, or none on the whole tenant: scopes can share assets, so the declarations
  * of several never add up.
  */
-export const DeclaredEstateComparisonCard: FunctionComponent<DeclaredEstateComparisonCardProps> = ({ chart, declaredAt, onEstimate }) => {
+export const DeclaredEstateComparisonCard: FunctionComponent<DeclaredEstateComparisonCardProps> = ({ chart, declaredAt, onEstimate, shortViewportRows }) => {
+  const [expanded, setExpanded] = useState(false);
+  const shortViewport = useMediaQuery(SHORT_VIEWPORT_QUERY);
   const legendInk = categoryInk(chart.rows[0]?.category ?? 'host');
+  const collapsible = shortViewport && shortViewportRows !== undefined && chart.rows.length > shortViewportRows;
+  const rows = collapsible && !expanded ? chart.rows.slice(0, shortViewportRows) : chart.rows;
   return (
     <DashboardWidgetCard elevation={1}>
       <div className="@container flex flex-col gap-4">
         <TooltipHintProvider>
           <ul className="flex flex-col gap-3" aria-label={t`Assets per category, measured and declared`}>
-            {chart.rows.map((row) => (
+            {rows.map((row) => (
               <CategoryRow key={row.category} row={row} largest={chart.largest} declares={chart.declares} />
             ))}
           </ul>
         </TooltipHintProvider>
+        {collapsible && (
+          <span className="flex justify-center">
+            <Button type="button" priority="tertiary" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? t`Show fewer categories` : t`Show all categories`}
+            </Button>
+          </span>
+        )}
         {(chart.declares || onEstimate !== undefined) && (
           <span className="flex flex-wrap items-center gap-x-6 gap-y-2 text-default-secondary">
             {chart.declares && (

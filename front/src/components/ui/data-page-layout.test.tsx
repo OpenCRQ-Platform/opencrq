@@ -159,6 +159,21 @@ describe('DataPageLayout fillHeight', () => {
     expect(container.querySelector('th')?.className).toContain('sticky');
   });
 
+  it('should open the next page at its first row', () => {
+    const { container } = render(
+      <DataPageLayout data={ROWS} total={200} pageIndex={0} isFetching={false} columns={COLUMNS} storageKey="data-page-layout-test" initialPageSize={2} fillHeight onServerPageChange={() => {}} />,
+    );
+    const rows = container.querySelector('table')?.parentElement;
+    if (!rows) {
+      throw new Error('no rows scroller');
+    }
+    rows.scrollTop = 300;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+
+    expect(rows.scrollTop).toBe(0);
+  });
+
   it('should leave the table to the page scroll by default', () => {
     const { container } = render(<DataPageLayout data={ROWS} columns={COLUMNS} storageKey="data-page-layout-test" />);
 

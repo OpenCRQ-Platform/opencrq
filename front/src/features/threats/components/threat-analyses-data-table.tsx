@@ -137,6 +137,7 @@ export const ThreatAnalysesDataTable: FunctionComponent = () => {
       isFetching={isFetching}
       storageKey={STORAGE_KEY}
       catalog
+      fillHeight
       initialColumnVisibility={THREAT_LIST_INITIAL_COLUMN_VISIBILITY}
       renderRowMarks={(row) => (
         <XtmRowMarks counterparts={counterparts.filter((c) => c.key === row.stixId.toLowerCase())} />

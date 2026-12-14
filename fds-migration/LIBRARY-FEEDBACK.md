@@ -76,9 +76,8 @@ so the stopgap goes.
 The vendored legacy `Popover` (`front/src/components/legacy-ui/popover.tsx`) is the other stopgap, for
 the panels a tooltip cannot hold: the notification list (`front/src/features/notifications/components/notification-bell.tsx`),
 the date picker (`front/src/components/shared/date-form-input.tsx`), the metric explanation
-(`front/src/components/shared/metric-info.tsx`), the assets per category of the assets list
-(`front/src/features/declared-estate/declared-estate-comparison-popover.tsx`) and
-`front/src/features/xtm/xtm-counterparts.tsx`. Both go once the FDS `Popover`, reported upstream as a *Component gap*, ships.
+(`front/src/components/shared/metric-info.tsx`) and `front/src/features/xtm/xtm-counterparts.tsx`. Both
+go once the FDS `Popover`, reported upstream as a *Component gap*, ships.
 
 ## Table
 
