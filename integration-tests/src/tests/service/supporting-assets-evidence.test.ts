@@ -1,11 +1,11 @@
 import type { EventOrigin, EvidenceActivityScope } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, ConnectorBackedEvidenceError, createProtectedDB, createSecuredSchema, cve, EVIDENCE_ACTIVITY_DAYS, EvidenceAlreadyExistsError, findingScoreHistory, findingScores, integrationSettings, supportingAssetTags, tags, tagSources, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, ConnectorBackedEvidenceError, createProtectedDB, createSecuredSchema, cve, EVIDENCE_ACTIVITY_DAYS, EvidenceAlreadyExistsError, findingScoreHistory, findingScores, integrationSettings, manualEntryMessages, mitreTechniques, supportingAssetTags, tags, tagSources, TECHNIQUE_T1003 } from '@app/module';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
-import { fileObservations, techniqueMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { holdWriteOpen, waitUntilBlockedByAnotherBackend } from '../../helpers/held-transaction';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -16,6 +16,13 @@ const insertCve = async (tenantId: string, cveTextId: string): Promise<string> =
   const id = uuidv7();
   await db.insert(cve).values([{ id, tenantId, cveId: cveTextId }]);
   return id;
+};
+
+const openaevConnector = async (origin: EventOrigin): Promise<string> => {
+  const serviceAccountId = uuidv7();
+  await services.withOrigin(origin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test Connector Bot' });
+  await services.withOrigin(origin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+  return (await services.withOrigin(origin).integrationSettings.getConnectorId('openaev'))!;
 };
 
 /** What the asset's findings tab lists, in every state. */
@@ -125,6 +132,84 @@ describe('Supporting Assets Service', () => {
           userId: secondUser.userId,
         }),
       ).rejects.toBeInstanceOf(EvidenceAlreadyExistsError);
+    });
+
+    it('should refuse to enter by hand a CVE a source already reports on the asset, and write nothing', async () => {
+      const connectorId = await openaevConnector(adminOrigin);
+      await insertCve(adminTenantId, 'CVE-2023-5555');
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(), cve: 'CVE-2023-5555' })]);
+      const written = async () => ({
+        findings: await db.select().from(assetEvidence),
+        observations: await db.select().from(assetEvidenceSources),
+        history: await db.select().from(assetEvidenceHistory),
+        verdicts: await db.select().from(assetEvidenceVerdicts),
+      });
+      const before = await written();
+
+      await expect(services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+        id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: 'CVE-2023-5555' }, userId: adminUserId,
+      })).rejects.toBeInstanceOf(EvidenceAlreadyExistsError);
+
+      expect(await written()).toEqual(before);
+    });
+
+    it('should file a hand entry\'s definition, finding and observation as a source sending the same message files them', async () => {
+      const connectorId = await openaevConnector(adminOrigin);
+      await insertCve(adminTenantId, 'CVE-2023-3333');
+      const [technique] = await db.select({ externalId: mitreTechniques.externalId, name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
+      const reportedOn = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
+        id: reportedOn, name: 'Asset a source reports', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
+      });
+
+      for (const entry of [{ cve: { publishedId: 'CVE-2023-3333' } }, { mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection' as const }]) {
+        await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: uuidv7(), supportingAssetId: assetId, userId: adminUserId, changedByUserId: adminUserId, ...entry });
+      }
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, manualEntryMessages([
+        { id: 'vuln-1', observedAt: new Date(), assetId: reportedOn, cveCode: 'CVE-2023-3333', technique: null },
+        { id: 'test-1', observedAt: new Date(), assetId: reportedOn, cveCode: null, technique: { ...technique, expectationType: 'detection' } },
+      ]));
+
+      const filedOn = async (supportingAssetId: string) => (await db
+        .select({
+          definitionId: assetEvidence.definitionId,
+          cveId: assetEvidence.cveId,
+          mitreTechniqueId: assetEvidence.mitreTechniqueId,
+          expectationType: assetEvidence.expectationType,
+          securityPlatformType: assetEvidence.securityPlatformType,
+          findingEvaluatedAt: assetEvidence.evaluatedAt,
+          status: assetEvidenceSources.status,
+          result: assetEvidenceSources.result,
+          isExposed: assetEvidenceSources.isExposed,
+          scope: assetEvidenceSources.scope,
+          readsVersion: assetEvidenceSources.readsVersion,
+          observedAt: assetEvidenceSources.observedAt,
+          firstSeenAt: assetEvidenceSources.firstSeenAt,
+          lastSeenAt: assetEvidenceSources.lastSeenAt,
+          evaluatedAt: assetEvidenceSources.evaluatedAt,
+        })
+        .from(assetEvidence)
+        .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
+        .where(eq(assetEvidence.supportingAssetId, supportingAssetId))
+        .orderBy(asc(assetEvidence.definitionId)))
+        .map(({ observedAt, findingEvaluatedAt, firstSeenAt, lastSeenAt, evaluatedAt, ...row }) => ({
+          ...row,
+          datedAsObserved: [findingEvaluatedAt, firstSeenAt, lastSeenAt, evaluatedAt].map((at) => at?.getTime() === observedAt.getTime()),
+        }));
+
+      const byHand = await filedOn(assetId);
+      expect(byHand).toHaveLength(2);
+      expect(byHand).toEqual(await filedOn(reportedOn));
+      expect(await db
+        .select({ userId: assetEvidence.userId, origin: assetEvidenceSources.origin, source: assetEvidenceSources.source, createdBy: assetEvidenceSources.createdBy, verdict: assetEvidence.latestVerdictExposed })
+        .from(assetEvidence)
+        .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
+        .where(eq(assetEvidence.supportingAssetId, assetId))).toEqual(byHand.map(() => ({ userId: adminUserId, origin: 'manual', source: 'manual', createdBy: adminUserId, verdict: null })));
+      expect(await db
+        .select({ state: assetEvidenceHistory.state, origin: assetEvidenceHistory.origin, changedByUserId: assetEvidenceHistory.changedByUserId })
+        .from(assetEvidenceHistory)
+        .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceHistory.assetEvidenceId))
+        .where(eq(assetEvidence.supportingAssetId, assetId))).toEqual(byHand.map(() => ({ state: 'applicable', origin: 'user', changedByUserId: adminUserId })));
     });
 
     it('should delete a hand-attached finding with its history, its score and the score journal', async () => {

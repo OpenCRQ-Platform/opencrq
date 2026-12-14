@@ -5,7 +5,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { union, unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingDefinitionKind, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
 import type { ObservationEffectRow } from './observation-effects';
@@ -2060,8 +2060,19 @@ export const supportingAssetsRepository = defineRepository({
         ));
     }
   },
-  insertAssetEvidence: ({ db }, values: typeof assetEvidence.$inferInsert) =>
-    db.insert(assetEvidence).values([values]),
+  /** The finding the asset holds under a definition, whoever reported it; null when it holds none it can read. */
+  findFindingIdOfDefinition: async ({ db, views }, supportingAssetId: string, definition: { kind: FindingDefinitionKind, identifier: string }): Promise<string | null> => {
+    const [row] = await db
+      .select({ id: views.assetEvidence.id })
+      .from(views.assetEvidence)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
+      .where(and(
+        eq(views.assetEvidence.supportingAssetId, supportingAssetId),
+        eq(views.findingDefinitions.kind, definition.kind),
+        eq(views.findingDefinitions.identifier, definition.identifier),
+      ));
+    return row?.id ?? null;
+  },
   /**
    * Holds the finding for the rest of the transaction, so that a connector sync reaching the same
    * row serializes against the caller instead of slipping an observation in between its source
@@ -2519,6 +2530,13 @@ export const supportingAssetsRepository = defineRepository({
     }
     const rows = await db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).where(inArray(views.cve.cveId, [...codes]));
     return new Map(rows.map((row) => [row.cveId, row.id]));
+  },
+  findTechniqueById: async ({ db, views }, id: string): Promise<{ externalId: string, name: string } | null> => {
+    const [row] = await db
+      .select({ externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
+      .from(views.mitreTechniques)
+      .where(eq(views.mitreTechniques.id, id));
+    return row ?? null;
   },
   /** The ATT&CK techniques by their external id, as a message names them. */
   findTechniqueIdsByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>): Promise<Map<string, string>> => {

@@ -4,7 +4,7 @@ import { parseObservationMessage } from '@app/module';
 import { FINDINGS_SOURCES } from './findings-sources';
 import { findingsSourceReads } from './findings-sources-fixtures';
 
-const READS = findingsSourceReads({ assetId: '0193f2a0-0000-7000-8000-000000000001', techniqueRowId: '0193f2a0-0000-7000-8000-000000000002' });
+const READS = findingsSourceReads({ assetId: '0193f2a0-0000-7000-8000-000000000001' });
 
 const sent = (name: keyof typeof FINDINGS_SOURCES): ReadonlyArray<ObservationMessage> => {
   const source: (read: never) => ReadonlyArray<ObservationMessage> = FINDINGS_SOURCES[name];

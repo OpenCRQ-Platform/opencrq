@@ -49,7 +49,7 @@ import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/ap
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
 import { assetHintIdentities, matchAssetHints, readAssetHints } from './asset-hints';
@@ -178,8 +178,10 @@ type BulkEvidenceRow = FindingColumns & {
   connectorId: string | null,
   sourceFindingId: string,
   origin: EvidenceSourceOrigin,
-  /** The outside source the row comes from, which no connector names. */
+  /** The source of a row no connector names: an outside source, or `manual` for a person. */
   source?: OutsideSourceType,
+  /** The person who entered the finding by hand. */
+  createdBy?: string,
   reason: string | null,
   message: ValidObservationMessage,
   /** What the message's `effects` writes on its observation; absent when it sends none, which leaves the held ones. */
@@ -247,7 +249,8 @@ const buildVerdictChanges = (params: {
   const observationsBySource = new Map<string, { assetEvidenceId: string, rows: Array<BulkEvidenceRow> }>();
   for (const evidence of params.evidences) {
     const upserted = params.upsertedByKey.get(evidenceUniqueKey(evidence));
-    if (!upserted) {
+    // A person's entry is no test: a verdict it logged would move the score as a test run does.
+    if (!upserted || evidence.origin === 'manual') {
       continue;
     }
     const key = sourceKey(upserted.id, evidence.connectorId, evidence.sourceFindingId);
@@ -441,7 +444,7 @@ const upsertEvidenceBatch = async (
       sourceScenarioName: e.message.provenance?.scenario ?? null,
       sourceSimulationId: e.message.provenance?.run ?? null,
       sourceInjectId: e.message.provenance?.inject ?? null,
-      userId: null,
+      userId: e.createdBy ?? null,
       definitionId: e.definitionId,
       createdAt: replay?.at,
     })));
@@ -485,6 +488,7 @@ const upsertEvidenceBatch = async (
       subSource: message.subSource ?? null,
       // A source reads versions when it sends the installed one.
       readsVersion: message.versions?.read ?? (message.versions?.installed !== undefined && message.versions.installed !== null),
+      createdBy: e.createdBy ?? null,
       withdrawnAt: null,
       scope: message.scope ?? '',
       isExposed: e.isExposed,
@@ -1230,7 +1234,7 @@ interface ResolvedObservation extends Partial<FindingColumns> {
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
-  /** The finding a person just added, which their observation joins. */
+  /** The id the finding a person adds is filed under, which their observation joins. */
   assetEvidenceId?: string,
 }
 
@@ -1521,13 +1525,21 @@ interface ObservationBatchOptions {
   replay?: SeedReplay,
 }
 
+/** An outside source is a connector that runs elsewhere: its observations close by its statement as a connector's do. */
+const evidenceOriginOf = (sender: ObservationSender): EvidenceSourceOrigin => {
+  if (sender.kind === 'push') {
+    return sender.identity;
+  }
+  return sender.kind === 'manual' ? 'manual' : 'connector';
+};
+
 const rowOfMessage = (
-  sender: Exclude<ObservationSender, { kind: 'manual' }>,
+  sender: ObservationSender,
   { message, observedAt }: { message: ValidObservationMessage, observedAt: Date },
   target: ResolvedObservation,
   options: ObservationBatchOptions,
 ): BulkEvidenceRow => ({
-  id: uuidv7(),
+  id: target.assetEvidenceId ?? uuidv7(),
   supportingAssetId: target.supportingAssetId,
   cveId: target.cveId,
   mitreTechniqueId: target.mitreTechniqueId,
@@ -1542,9 +1554,9 @@ const rowOfMessage = (
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
   sourceFindingId: storedObservationId(sender, message.id),
-  // An outside source is a connector that runs elsewhere: its observations close by its statement as a connector's do.
-  origin: sender.kind === 'push' ? sender.identity : 'connector',
-  ...(sender.kind === 'outside' ? { source: sender.source } : {}),
+  origin: evidenceOriginOf(sender),
+  ...(sender.kind === 'outside' || sender.kind === 'manual' ? { source: observationSourceOf(sender) } : {}),
+  ...(sender.kind === 'manual' ? { createdBy: sender.userId } : {}),
   reason: options.reasonOf === undefined ? message.evidence ?? null : options.reasonOf(message),
   message,
 });
@@ -1656,50 +1668,24 @@ const applyObservationBatch = async (
     }
   }
 
-  if (sender.kind === 'manual') {
-    const manualReports = reReports.flatMap(({ entry, target }) => (target.assetEvidenceId === undefined ? [] : [{ entry, assetEvidenceId: target.assetEvidenceId }]));
-    await repo.upsertAssetEvidenceSourceBatch(manualReports.map(({ entry, assetEvidenceId }) => ({
-      id: uuidv7(),
-      tenantId,
-      assetEvidenceId,
-      connectorId: null,
-      sourceFindingId: entry.message.id,
-      origin: 'manual' as const,
-      source: 'manual' as const,
-      status: entry.message.status,
-      result: entry.message.result ?? null,
-      observedAt: entry.observedAt,
-      createdBy: sender.userId,
-      lastReportedAt: entry.observedAt,
-      locationPort: entry.message.location?.port ?? null,
-      locationProtocol: entry.message.location?.protocol ?? null,
-      locationPath: entry.message.location?.path ?? null,
-      locationUrl: entry.message.location?.url ?? null,
-    })));
-    await repo.writeEvidenceSourceEffects(tenantId, manualReports.flatMap(({ entry, assetEvidenceId }) => {
-      const effects = effectsById.get(entry.message.id)?.rows;
-      return effects === undefined ? [] : [{ assetEvidenceId, connectorId: null, sourceFindingId: entry.message.id, effects }];
+  if (reReports.length > 0) {
+    const rows = reReports.map(({ entry, target }) => ({
+      index: entry.index,
+      row: { ...rowOfMessage(sender, entry, target, options), effects: effectsById.get(entry.message.id)?.rows },
     }));
-  } else {
-    if (reReports.length > 0) {
-      const rows = reReports.map(({ entry, target }) => ({
-        index: entry.index,
-        row: { ...rowOfMessage(sender, entry, target, options), effects: effectsById.get(entry.message.id)?.rows },
-      }));
-      const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);
-      for (const { index, row } of rows) {
-        const given = answers.get(index)?.answer;
-        if (testsDiffer.has(row.id) && given?.outcome === 'accepted') {
-          answer(index, row.message, row.supportingAssetId, { ...given, note: 'tests_differ' });
-        }
+    const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);
+    for (const { index, row } of rows) {
+      const given = answers.get(index)?.answer;
+      if (testsDiffer.has(row.id) && given?.outcome === 'accepted') {
+        answer(index, row.message, row.supportingAssetId, { ...given, note: 'tests_differ' });
       }
     }
-    for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
-      await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
-    }
-    if (movedAway.length > 0) {
-      await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, options.replay?.at ?? new Date());
-    }
+  }
+  for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
+    await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
+  }
+  if (movedAway.length > 0) {
+    await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, options.replay?.at ?? new Date());
   }
 
   let dismissed = 0;
@@ -2576,8 +2562,10 @@ export const supportingAssetsService = defineService(
   getAssetCountsBySource: async ({ repo }, mappedToOrganizationId: string | null = null) => repo.getAssetCountsBySource(mappedToOrganizationId),
 
   /**
-   * Attaches a finding by hand. A CVE is named by its row or by its published id, which brings a
-   * CVE the tenant does not hold into its scope.
+   * Attaches a finding by hand, through the message every source sends. A CVE is named by its row or
+   * by its published id, which brings a CVE the tenant does not hold into its scope.
+   *
+   * Refused when the asset already holds a finding under that definition, whoever reported it.
    */
   createEvidence: async ({ repo, atomic, eventOrigin }, values: {
     id: string,
@@ -2621,27 +2609,27 @@ export const supportingAssetsService = defineService(
       if (named !== null && cveId === null) {
         throw new CveNotFoundError();
       }
-      try {
-        await atomicRepo.insertAssetEvidence({
-          id: values.id,
-          supportingAssetId: values.supportingAssetId,
-          tenantId: eventOrigin.tenantId,
-          cveId,
-          mitreTechniqueId,
-          expectationType,
-          userId: values.userId ?? null,
-          createdAt: replay?.at,
-        });
-      } catch (error) {
-        if (isUniqueViolationOf(error, ASSET_EVIDENCE_UNIQUE)) {
-          throw new EvidenceAlreadyExistsError();
-        }
-        throw error;
+      const technique = mitreTechniqueId === null ? null : await atomicRepo.findTechniqueById(mitreTechniqueId);
+      if (mitreTechniqueId !== null && technique === null) {
+        throw newError('Technique not found', { mitreTechniqueId });
       }
-      const userId = values.userId!;
       const cveCode = cveId === null ? null : (await atomicRepo.findCveCodes([cveId])).get(cveId) ?? null;
-      const [message] = manualEntryMessages([{ id: uuidv7(), observedAt: now, assetId: values.supportingAssetId, cveCode, mitreTechniqueId, expectationType }]);
-      const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId }, [message], () => Promise.resolve(new Map([[message.id, {
+      const [message] = manualEntryMessages([{
+        id: uuidv7(),
+        observedAt: now,
+        assetId: values.supportingAssetId,
+        cveCode,
+        technique: technique === null || expectationType === null ? null : { ...technique, expectationType },
+      }]);
+      const parsed = parseObservationMessage(message);
+      const definition = 'refusal' in parsed ? null : findingDefinitionOfMessage(parsed.message, { id: values.id, cveId });
+      if (definition === null) {
+        throw newError('A finding added by hand names no definition', { message });
+      }
+      if (await atomicRepo.findFindingIdOfDefinition(values.supportingAssetId, definition) !== null) {
+        throw new EvidenceAlreadyExistsError();
+      }
+      const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId: values.userId! }, [message], () => Promise.resolve(new Map([[message.id, {
         supportingAssetId: values.supportingAssetId,
         cveId,
         mitreTechniqueId,
@@ -2650,6 +2638,10 @@ export const supportingAssetsService = defineService(
       }]])), { replay });
       if (observation?.answer.outcome !== 'accepted') {
         throw newError('The observation of a finding added by hand was not accepted', { answer: observation?.answer });
+      }
+      // A finding filed meanwhile, or one this person cannot read, took the observation in: the transaction rolls it back.
+      if (await atomicRepo.findFindingIdOfDefinition(values.supportingAssetId, definition) !== values.id) {
+        throw new EvidenceAlreadyExistsError();
       }
       await atomicRepo.insertEvidenceHistory({
         id: uuidv7(),
@@ -2661,9 +2653,6 @@ export const supportingAssetsService = defineService(
         changedByUserId: values.changedByUserId ?? null,
         origin: 'user',
       });
-      if (cveId) {
-        await deps.techniqueMapping.resolveTechniquesForCves([cveId]);
-      }
     });
   },
 
