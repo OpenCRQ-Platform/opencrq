@@ -5,7 +5,7 @@ import { failingFixAmount } from './failing-fix-lever';
 
 /** What the data an asset transmits or stores is worth keeping secret, which orders two equal fix shares. */
 export interface CarriedDataValue {
-  /** The highest confidentiality need of the primary assets it carries, null when none declares one. */
+  /** The highest confidentiality need of the primary assets it carries, an unset one (null) ranking between not applicable and low. */
   confidentiality: SecurityNeedLevel | null,
   /** The longest sensitivity lifetime of those primary assets, null when one stays sensitive forever. */
   sensitivityLifetimeYears: number | null,
@@ -13,7 +13,12 @@ export interface CarriedDataValue {
   scenarioCount: number,
 }
 
-const confidentialityRank = (level: SecurityNeedLevel | null): number => (level === null ? -1 : SECURITY_NEED_LEVELS.indexOf(level));
+const confidentialityRank = (level: SecurityNeedLevel | null): number => {
+  if (level === 'not_applicable') {
+    return -2;
+  }
+  return level === null ? -1 : SECURITY_NEED_LEVELS.indexOf(level);
+};
 
 /**
  * The value of the data one asset carries, from the primary assets it transmits or stores. A primary
@@ -25,7 +30,7 @@ export const carriedDataValueOf = (
 ): CarriedDataValue => ({
   confidentiality: primaryAssets.reduce<SecurityNeedLevel | null>(
     (highest, row) => (confidentialityRank(row.confidentiality) > confidentialityRank(highest) ? row.confidentiality : highest),
-    null,
+    primaryAssets[0]?.confidentiality ?? null,
   ),
   sensitivityLifetimeYears: primaryAssets.length === 0 || primaryAssets.some((row) => row.sensitivityLifetimeYears === null)
     ? null

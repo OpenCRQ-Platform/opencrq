@@ -1,5 +1,5 @@
 import type { EventOrigin, PrimaryAssetOnboardingTemplate } from '@app/module';
-import { DuplicatePrimaryAssetReferenceError, DuplicatePrimaryAssetTemplateError, PRIMARY_ASSET_ONBOARDING_TEMPLATES } from '@app/module';
+import { DuplicatePrimaryAssetReferenceError, DuplicatePrimaryAssetTemplateError, PRIMARY_ASSET_ONBOARDING_TEMPLATES, SECURITY_NEED_CRITERIA } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
@@ -265,6 +265,24 @@ describe('Primary Assets Service', () => {
 
       await scoped.updatePrimaryAsset(id, { sensitivityLifetimeYears: null });
       expect(await scoped.getPrimaryAsset(id)).toMatchObject({ sensitivityLifetimeYears: null });
+    });
+
+    it('should store not applicable on each need, apart from an empty one', async () => {
+      const id = uuidv7();
+      const notApplicable = { availability: 'not_applicable', integrity: 'not_applicable', confidentiality: 'not_applicable', traceability: 'not_applicable' } as const;
+      await create(id, notApplicable);
+      const scoped = services.withOrigin(adminOrigin).primaryAssets;
+      expect(await scoped.getPrimaryAsset(id)).toMatchObject(notApplicable);
+
+      await scoped.updatePrimaryAsset(id, { confidentiality: null });
+
+      expect(await scoped.getPrimaryAsset(id)).toMatchObject({ ...notApplicable, confidentiality: null });
+    });
+
+    it.each(SECURITY_NEED_CRITERIA)('should refuse a %s outside the five levels', async (criterion) => {
+      const rejection: unknown = await create(uuidv7(), { [criterion]: 'extreme' }).then(() => undefined, (error: unknown) => error);
+
+      expect(rejection).toMatchObject({ cause: { constraint: `primary_assets_${criterion}_ck` } });
     });
   });
 
