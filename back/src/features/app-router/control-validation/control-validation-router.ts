@@ -152,6 +152,7 @@ const ExpectationFindingReadingSchema = z.object({
     result: z.object({ verdict: z.enum(MEASURED_VERDICTS), measuredAt: z.date().nullable() }).nullable(),
     estate: z.object({ held: z.number().int(), total: z.number().int() }).nullable(),
   })),
+  resultsDisagree: z.boolean(),
   // bounded-by: the controls one security platform family implements
   controls: z.array(ExpectationControlSchema),
 });

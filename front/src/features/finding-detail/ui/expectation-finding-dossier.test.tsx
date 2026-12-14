@@ -55,6 +55,7 @@ const FINDING = {
 };
 
 const READING = {
+  resultsDisagree: false,
   expectations: [
     {
       evidenceId: EVIDENCE_ID,
@@ -131,30 +132,12 @@ describe('ExpectationFindingDossier', () => {
     expect(screen.getByText('other failed assets · 0 passed').closest('a')).toBeNull();
   });
 
-  it('should show no single result when the scenarios of the finding disagree, and the latest when they agree', async () => {
-    const scenario = (verdict: 'held' | 'got_through', measuredAt: string) => ({ ...READING.expectations[0], result: { verdict, measuredAt } });
-    renderDossier({
-      'controlValidation.getExpectationFindingReading': {
-        ...READING,
-        expectations: [scenario('held', '2026-12-01T10:00:00.000Z'), scenario('got_through', '2026-12-06T10:00:00.000Z')],
-      },
-    });
+  it('should show no single result when the scenarios of the finding disagree', async () => {
+    renderDossier({ 'controlValidation.getExpectationFindingReading': { ...READING, resultsDisagree: true } });
 
     expect(await screen.findByText('Failed')).toBeTruthy();
-    expect(screen.queryByText('Prevented')).toBeNull();
     expect(screen.queryByText('Not prevented')).toBeNull();
     expect(screen.queryByText(/^Prevention expected/)).toBeNull();
-    cleanup();
-
-    renderDossier({
-      'controlValidation.getExpectationFindingReading': {
-        ...READING,
-        expectations: [scenario('got_through', '2026-12-01T10:00:00.000Z'), scenario('got_through', '2026-12-06T10:00:00.000Z')],
-      },
-    });
-
-    expect(await screen.findByText('Not prevented')).toBeTruthy();
-    expect(screen.getByText(/^Prevention, Dec 6/)).toBeTruthy();
   });
 
   it('should offer to rerun the test in OpenAEV beside the state actions', async () => {

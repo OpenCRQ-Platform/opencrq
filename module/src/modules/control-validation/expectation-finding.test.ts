@@ -40,7 +40,7 @@ const row = (overrides: Partial<TestExpectationRow>): TestExpectationRow => ({
 });
 
 const input = (overrides: Partial<ExpectationFindingInput>): ExpectationFindingInput => ({
-  finding: { evidenceId: FINDING, definitionId: EDR_DEFINITION, mitreTechniqueId: T1059_001, parentTechniqueId: T1059 },
+  finding: { evidenceId: FINDING, definitionId: EDR_DEFINITION, mitreTechniqueId: T1059_001, parentTechniqueId: T1059, resultsDisagree: false },
   expectations: [row({})],
   fleet: [],
   edges: [edge(CAP_EDR, T1059)],

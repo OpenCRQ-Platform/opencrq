@@ -821,6 +821,10 @@ export const controlValidationRepository = defineRepository({
       securityPlatformType: views.assetEvidence.securityPlatformType,
       sourceScenarioId: views.assetEvidence.sourceScenarioId,
       sourceInjectId: views.assetEvidence.sourceInjectId,
+      resultsDisagree: sql<boolean>`(
+        select count(distinct ${views.assetEvidenceSources.result}) > 1 from ${views.assetEvidenceSources}
+        where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id} and ${views.assetEvidenceSources.status} = 'open'
+      )`,
     })
     .from(views.assetEvidence)
     .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
