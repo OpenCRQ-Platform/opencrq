@@ -1586,9 +1586,9 @@ const resolveObservationEffects = async ({ repo }: ObservationWriteContext, mess
 /**
  * Applies one sender's messages and answers each. A message the schema or its rules refuse writes
  * nothing. A re-report (`open`, or `fixed` with its date) is filed through `upsertEvidenceBatch`, an
- * older one too since it still dates the source's last report; a closing moves only the observation
- * it closes. A batch holds re-reports or closings, never both: each takes its findings in one step
- * (`claimFindingLocks`). `resolve` is handed each standing message with its index in `messages`.
+ * older one too since it still dates the last report and an earlier first sighting; a closing moves
+ * only the observation it closes. A batch holds re-reports or closings, never both: each takes its
+ * findings in one step (`claimFindingLocks`). `resolve` is handed each standing message with its index in `messages`.
  */
 const applyObservationBatch = async (
   ctx: ObservationWriteContext,
@@ -1657,7 +1657,7 @@ const applyObservationBatch = async (
     }
     const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
     if (older) {
-      // A message older than the one the observation holds still dates the source's last report, never what it touches.
+      // A message older than the one the observation holds still dates the observation, never what it touches.
       effectsById.delete(message.id);
     }
     const ignoredEffects = effectsById.get(message.id)?.ignored;

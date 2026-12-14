@@ -137,7 +137,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
   });
 
-  it('keeps every field of the latest message on its observation, which an older or an identical message leaves as it says', async () => {
+  it('keeps every field of the latest message on its observation, of which an older message moves only the dates of first sighting and last report', async () => {
     const { plainToken } = await register('acme');
     const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
     const message = (minutes: number, sent: Partial<ObservationMessage>): ObservationMessage => ({ ...cveMessage({ id: 'm-1', assetId, observedAt: at(minutes), cve: CVE_ID }), ...sent });
@@ -170,10 +170,11 @@ describe('Observations posted by an outside source (HTTP)', () => {
         .from(assetEvidenceSourceSoftware);
       return { ...row, software };
     };
-    const said = ({ lastReportedAt: _reported, updatedAt: _updated, ...rest }: Awaited<ReturnType<typeof observation>>) => rest;
+    const said = ({ firstSeenAt: _first, lastReportedAt: _reported, updatedAt: _updated, ...rest }: Awaited<ReturnType<typeof observation>>) => rest;
 
     expect((await post(plainToken, { messages: [full] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
     const kept = await observation();
+    expect(kept.firstSeenAt).toEqual(at(10));
     expect(said(kept)).toEqual({
       severityLevel: 'high',
       reportedSeverity: 'Important',
@@ -184,7 +185,6 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: 'web',
       subSource: 'acme-web',
       readsVersion: true,
-      firstSeenAt: at(10),
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
     });
 
@@ -196,10 +196,13 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
     const afterOlder = await observation();
     expect([said(afterOlder), afterOlder.updatedAt]).toEqual([said(kept), kept.updatedAt]);
+    expect(afterOlder.firstSeenAt).toEqual(at(5));
     expect(afterOlder.lastReportedAt.getTime()).toBeGreaterThan(kept.lastReportedAt.getTime());
 
     await post(plainToken, { messages: [message(20, {})] });
-    expect(said(await observation())).toEqual({
+    const cleared = await observation();
+    expect(cleared.firstSeenAt).toEqual(at(5));
+    expect(said(cleared)).toEqual({
       severityLevel: null,
       reportedSeverity: null,
       cvssScore: null,
@@ -209,7 +212,6 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: '',
       subSource: null,
       readsVersion: false,
-      firstSeenAt: at(10),
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
     });
   });

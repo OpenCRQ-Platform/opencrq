@@ -2939,10 +2939,7 @@ export const supportingAssetsRepository = defineRepository({
       result: newerOr('result'),
       status: newerOr('status'),
       observedAt: sql`CASE WHEN ${reopensSilence} THEN excluded.observed_at ELSE GREATEST(asset_evidence_sources.observed_at, excluded.observed_at) END`,
-      firstSeenAt: sql`CASE WHEN ${isNewer} THEN LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at) ELSE asset_evidence_sources.first_seen_at END`,
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
-      // The one column an older message moves: the source just listed the observation.
-      lastReportedAt: sql`excluded.last_reported_at`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
       withdrawnAt: newerOr('withdrawn_at'),
       readsVersion: newerOr('reads_version'),
@@ -2952,10 +2949,16 @@ export const supportingAssetsRepository = defineRepository({
       locationPath: location('location_path'),
       locationUrl: location('location_url'),
     };
+    // Dates of sighting, the only columns an older message moves: senders deliver the messages of
+    // one id out of order. Neither is something the observation says, so neither moves updated_at.
+    const sighted = {
+      firstSeenAt: sql`LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at)`,
+      lastReportedAt: sql`excluded.last_reported_at`,
+    };
     await db.insert(assetEvidenceSources).values(rows).onConflictDoUpdate({
       target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
-      set: { ...written, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
-      setWhere: valuesChange(assetEvidenceSources, written),
+      set: { ...written, ...sighted, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
+      setWhere: valuesChange(assetEvidenceSources, { ...written, ...sighted }),
     });
   },
   /** With the asset and the finding each is bound to, which a message for its id must not move. */

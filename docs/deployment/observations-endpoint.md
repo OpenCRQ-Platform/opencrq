@@ -74,10 +74,11 @@ any field the schema does not know, is refused.
 The observation keeps what the latest message sent for it says: a later message without a field
 clears it, except `effects`, `location`, `software` and `provenance.injectorContract`, which a
 message naming none leaves as held. A message older than the one the observation holds is answered
-`ignored` and changes nothing it says: it only dates the source's last report. A definition keeps
-what its first message said: a later message naming it otherwise changes nothing on it.
-`severity.level`, `severity.cvss`, `remediation`, `tags` and `provenance.product` are kept and shown
-on no page yet.
+`ignored` and changes nothing it says: it only moves two dates, the source's last report and, when
+it is earlier, the first sighting. A definition keeps what its first message said: a later message
+naming it otherwise changes nothing on it. An empty `tags` list is kept as no tags, and read back as
+none rather than as an empty list. `severity.level`, `severity.cvss`, `remediation`, `tags` and
+`provenance.product` are kept and shown on no page yet.
 
 ### Naming the asset
 
@@ -154,7 +155,7 @@ since `asOf`, and no others. A source that sends its own closings gets it refuse
 | Outcome | Meaning |
 | --- | --- |
 | `accepted` | Applied. Carries `ignoredEffects` when `effects` named ids OpenCRQ does not know. |
-| `ignored` | Changed nothing: a message older than what the observation already holds or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
+| `ignored` | Changed nothing the observation says: a message older than what the observation already holds, which still dates its last report and an earlier first sighting, or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
 | `asset_unknown` | The asset named is not one this tenant holds, or the hints match no asset, several (`"detail": "several_assets_match"`) or are too weak to name one (`"detail": "hints_too_weak"`). Nothing is written. |
 | `refused` | Not applied, with a `reason`. The other items of the call are applied. |
 
