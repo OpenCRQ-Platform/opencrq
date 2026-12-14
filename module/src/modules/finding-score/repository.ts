@@ -9,7 +9,7 @@ import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
 import type { VulnerabilityFilter } from './vulnerability-filter';
-import { decidingMappingRow, definitionsDecidingControls, misconfigurationDefinitionId } from '../control-points/check-runs';
+import { decidingMappingRow, definitionsDecidingControls, isOneOfDefinitions, misconfigurationDefinitionId } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { escapeLikePattern } from '../../db/like-pattern';
@@ -232,10 +232,13 @@ const findingsCountedBy = (
     ));
   return controls.length === 0
     ? sql`false`
-    : or(...controls.map(({ capabilityId, families }) => and(
-      inArray(views.assetEvidence.definitionId, definitionsDecidingControls(context, [capabilityId])),
-      onFamilies(families),
-    )));
+    : and(
+      isOneOfDefinitions(views.assetEvidence.definitionId, definitionsDecidingControls(context, controls.map(({ capabilityId }) => capabilityId))),
+      or(...controls.map(({ capabilityId, families }) => and(
+        inArray(views.assetEvidence.definitionId, definitionsDecidingControls(context, [capabilityId])),
+        onFamilies(families),
+      ))),
+    );
 };
 
 /** Subqueries, so a count needs no flaw table joined to every finding it reads. */

@@ -48,7 +48,6 @@ const PQC: MeasuredControl = {
     { rung: 'L2', label: 'Hybrid offered, classical fallback limited to listed legacy clients: only listed clients fall back.' },
     { rung: 'L3', label: 'Hybrid enforced: servers refuse classical key exchange.' },
   ],
-  checkName: 'tls-pqc',
   declaredStrengthRung: 'L1',
   declaredCoverageBucket: 'L2',
   strengthRung: 'L1',

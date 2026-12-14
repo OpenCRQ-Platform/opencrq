@@ -52,20 +52,26 @@ export const misconfigurationDefinitionId = (
 )`;
 
 /**
- * The definitions whose mapping names one of `capabilityIds`, through any row a removal leaves
- * standing, a vote left out: those whose findings decide an asset's verdict for that control.
+ * The definitions whose mapping names one of `capabilityIds`, any control when omitted, through any
+ * row a removal leaves standing, a vote left out: those whose findings decide an asset's verdict for
+ * that control.
  */
-export const definitionsDecidingControls = ({ db, views }: ReadContext, capabilityIds: SQL | ReadonlyArray<string>) => {
+export const definitionsDecidingControls = ({ db, views }: ReadContext, capabilityIds?: SQL | ReadonlyArray<string>) => {
   const mappings = views.findingDefinitionMappings;
+  const onControls = (ids: SQL | ReadonlyArray<string>) => (is(ids, SQL) ? inArray(mappings.capabilityId, ids) : inUuids(mappings.capabilityId, [...ids]));
   return db
     .select({ id: mappings.definitionId })
     .from(mappings)
     .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
-    .where(and(
-      is(capabilityIds, SQL) ? inArray(mappings.capabilityId, capabilityIds) : inUuids(mappings.capabilityId, [...capabilityIds]),
-      decidingMappingRow(views),
-    ));
+    .where(and(capabilityIds === undefined ? undefined : onControls(capabilityIds), decidingMappingRow(views)));
 };
+
+/**
+ * `definitionId` is one of `definitions`. Postgres plans an `in` over a subquery as a scan of every
+ * finding, when the mapped definitions file a sliver of a large estate's: an array lets it probe the
+ * definition index instead.
+ */
+export const isOneOfDefinitions = (definitionId: SQLWrapper, definitions: SQLWrapper): SQL => sql`${definitionId} = any(array(${definitions}))`;
 
 /** A mapping row, with its definition joined, saying its definition measures the control it names. */
 const measuringMappingRow = (views: ReadContext['views']): SQL => sql`(
@@ -109,25 +115,27 @@ export const findMeasuredControls = async ({ db, views }: ReadContext): Promise<
     .where(measuringMappingRow(views))
     .groupBy(mappings.capabilityId, mappings.definitionId)
     .as('measuring_definition');
-  // bounded-by: the controls of the catalogue, one row each
-  const rows = await db
-    .select({
-      capabilityId: perDefinition.capabilityId,
-      capabilityExternalId: views.controlCapabilities.externalId,
-      reach: max(perDefinition.reach).mapWith(Number),
-    })
-    .from(perDefinition)
-    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, perDefinition.capabilityId))
-    .groupBy(perDefinition.capabilityId, views.controlCapabilities.externalId)
-    .orderBy(views.controlCapabilities.externalId);
   const rules = views.measurementRules;
-  // bounded-by: the tenant's rules, a few dozen
-  const declared = await db
-    .select({ capabilityId: rules.capabilityId, capabilityExternalId: views.controlCapabilities.externalId, reach: max(rules.reach).mapWith(Number) })
-    .from(rules)
-    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
-    .where(and(eq(rules.enabled, true), eq(rules.measures, true), isNotNull(rules.reach)))
-    .groupBy(rules.capabilityId, views.controlCapabilities.externalId);
+  const [rows, declared] = await Promise.all([
+    // bounded-by: the controls of the catalogue, one row each
+    db
+      .select({
+        capabilityId: perDefinition.capabilityId,
+        capabilityExternalId: views.controlCapabilities.externalId,
+        reach: max(perDefinition.reach).mapWith(Number),
+      })
+      .from(perDefinition)
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, perDefinition.capabilityId))
+      .groupBy(perDefinition.capabilityId, views.controlCapabilities.externalId)
+      .orderBy(views.controlCapabilities.externalId),
+    // bounded-by: the tenant's rules, a few dozen
+    db
+      .select({ capabilityId: rules.capabilityId, capabilityExternalId: views.controlCapabilities.externalId, reach: max(rules.reach).mapWith(Number) })
+      .from(rules)
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
+      .where(and(eq(rules.enabled, true), eq(rules.measures, true), isNotNull(rules.reach)))
+      .groupBy(rules.capabilityId, views.controlCapabilities.externalId),
+  ]);
   const mapped = rows.flatMap(({ reach, ...row }) => (reach === null ? [] : [{ ...row, reach }]));
   const unfiled = declared.filter((rule) => !mapped.some((row) => row.capabilityId === rule.capabilityId));
   return [...mapped, ...unfiled].toSorted((a, b) => a.capabilityExternalId.localeCompare(b.capabilityExternalId));
@@ -252,7 +260,7 @@ export const findCountedFindings = async (
   const evidence = views.assetEvidence;
   const capability = db.select({ id: views.controlCapabilities.id }).from(views.controlCapabilities).where(eq(views.controlCapabilities.externalId, capabilityExternalId));
   return findCountingObservations(context, and(
-    inArray(evidence.definitionId, definitionsDecidingControls(context, sql`(${capability})`)),
+    isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls(context, sql`(${capability})`)),
     inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
   ), undefined, assetFilter);
 };

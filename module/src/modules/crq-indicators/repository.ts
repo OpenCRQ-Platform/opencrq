@@ -14,7 +14,9 @@ import type { DecidingFinding } from '../control-points/check-runs';
 import type { MisconfigurationTarget } from './misconfiguration-counting';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
-import { decidingMappingRow, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, measuringDefinitions } from '../control-points/check-runs';
+import {
+  decidingMappingRow, definitionsDecidingControls, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, isOneOfDefinitions, measuringDefinitions,
+} from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -1051,6 +1053,7 @@ export const crqIndicatorsRepository = defineRepository({
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
       .where(and(
         eq(views.supportingAssets.tenantId, tenantId),
+        isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls({ db, views })),
         inArray(findingListState(views, definitions.kind), ['applicable', 'passed']),
         freshSince === null
           ? sql`(not ${isExpectation} or ${observation.result} = 'fail')`
