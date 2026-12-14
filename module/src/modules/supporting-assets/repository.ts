@@ -2939,9 +2939,9 @@ export const supportingAssetsRepository = defineRepository({
       result: newerOr('result'),
       status: newerOr('status'),
       observedAt: sql`CASE WHEN ${reopensSilence} THEN excluded.observed_at ELSE GREATEST(asset_evidence_sources.observed_at, excluded.observed_at) END`,
-      firstSeenAt: sql`LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at)`,
+      firstSeenAt: sql`CASE WHEN ${isNewer} THEN LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at) ELSE asset_evidence_sources.first_seen_at END`,
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
-      // Moved by an older message too: the source just listed the observation.
+      // The one column an older message moves: the source just listed the observation.
       lastReportedAt: sql`excluded.last_reported_at`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
       withdrawnAt: newerOr('withdrawn_at'),

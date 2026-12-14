@@ -182,7 +182,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
     const older = await post(plainToken, { messages: [message(5, { scope: 'db', subSource: 'other', software: [{ vendor: null, name: 'nginx', version: '1.0' }] })] });
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
     const afterOlder = await observation();
-    expect(said(afterOlder)).toEqual({ ...said(kept), firstSeenAt: at(5) });
+    expect([said(afterOlder), afterOlder.updatedAt]).toEqual([said(kept), kept.updatedAt]);
     expect(afterOlder.lastReportedAt.getTime()).toBeGreaterThan(kept.lastReportedAt.getTime());
 
     await post(plainToken, { messages: [message(20, {})] });
@@ -196,7 +196,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: '',
       subSource: null,
       readsVersion: false,
-      firstSeenAt: at(5),
+      firstSeenAt: at(10),
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
     });
   });

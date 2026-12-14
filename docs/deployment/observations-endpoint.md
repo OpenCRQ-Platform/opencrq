@@ -74,8 +74,7 @@ any field the schema does not know, is refused.
 The observation keeps what the latest message sent for it says: a later message without a field
 clears it, except `effects`, `location`, `software` and `provenance.injectorContract`, which a
 message naming none leaves as held. A message older than the one the observation holds is answered
-`ignored` and changes nothing it says: it only dates the source's last report, and the first
-sighting when it saw the finding earlier than any message before. A definition keeps
+`ignored` and changes nothing it says: it only dates the source's last report. A definition keeps
 what its first message said: a later message naming it otherwise changes nothing on it.
 `severity.level`, `severity.cvss`, `remediation`, `tags` and `provenance.product` are kept and shown
 on no page yet.
