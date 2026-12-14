@@ -7,3 +7,4 @@ export * from './misconfiguration-rules';
 export * from './schema';
 export * from './repository';
 export * from './service';
+export { definitionsDecidingControls } from './check-runs';

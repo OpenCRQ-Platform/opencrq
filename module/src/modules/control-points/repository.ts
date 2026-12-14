@@ -688,6 +688,31 @@ export const controlPointsRepository = defineRepository({
       .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function));
   },
 
+  /**
+   * The rows deciding a control or layer in the mapping of the definition misconfigurations of this
+   * check, kind and detail are filed under, with what asserts each. `ref` must name a combination
+   * `finding_definition_of` files, which raises on any other.
+   */
+  // bounded-by: the controls and layers one definition's mapping names, times the rules and sources asserting each
+  findMisconfigurationMapping: async ({ db, views }, ref: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null }) => {
+    const mappings = views.findingDefinitionMappings;
+    return db
+      .select({
+        capabilityId: mappings.capabilityId,
+        measures: sql<boolean>`(${mappings.measures} and ${mappings.reach} is not null and ${mappings.techniqueExternalId} is null)`,
+        kind: mappings.origin,
+        ruleId: mappings.ruleId,
+        ruleName: views.measurementRules.name,
+        ruleMode: views.measurementRules.mode,
+        source: mappings.source,
+      })
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .leftJoin(views.measurementRules, eq(views.measurementRules.id, mappings.ruleId))
+      .where(and(eq(mappings.definitionId, misconfigurationDefinitionId(views, ref)), decidingMappingRow(views)))
+      .orderBy(asc(mappings.origin), asc(views.measurementRules.name), asc(mappings.source));
+  },
+
   /** Each definition the mapping decides one of `capabilityIds` by, with the capability. */
   // bounded-by: the definitions the rules and sources map to one control and its layers
   findDefinitionsDecidingCapabilities: async ({ db, views }, capabilityIds: ReadonlyArray<string>) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CountedFinding } from './check-runs';
-import { allExpired, assetFindingVerdictsOf, decidingChecks } from './check-runs';
+import { allExpired, assetFindingVerdictsOf, decidingChecks, oneObservationPerFinding } from './check-runs';
 
 const day = (date: number): Date => new Date(Date.UTC(2026, 11, date));
 
@@ -96,5 +96,13 @@ describe('decidingChecks and allExpired', () => {
     expect(decidingChecks([old, recent], day(4))).toEqual([recent]);
     expect(allExpired([old, recent], day(4))).toBe(false);
     expect(allExpired([old], day(4))).toBe(true);
+  });
+});
+
+describe('oneObservationPerFinding', () => {
+  it('keeps one observation of a finding two sources observe, the latest failing one before any later pass', () => {
+    const failing = finding('e1', 'a1', true, day(2));
+    const kept = oneObservationPerFinding([finding('e1', 'a1', true, day(1)), failing, finding('e1', 'a1', false, day(5)), finding('e2', 'a1', false, day(3)), finding('e2', 'a1', false, day(4))]);
+    expect(kept).toEqual([failing, finding('e2', 'a1', false, day(4))]);
   });
 });

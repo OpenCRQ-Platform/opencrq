@@ -1025,7 +1025,7 @@ export const crqIndicatorsRepository = defineRepository({
 
   /**
    * Per control or layer and asset family, the estate's assets one of whose counting findings fails
-   * it now: an open observation of a definition its mapping decides it by, that failed and, for an
+   * it: an open observation of a definition its mapping decides it by, that failed and, for an
    * expectation, was seen at or after `freshSince`. Each asset once.
    */
   findMisconfiguredAssetCounts: async ({ db, views }, tenantId: string, estate: ResolvedEstate, freshSince: Date | null) => {

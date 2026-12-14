@@ -11,10 +11,7 @@ export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
  */
 export const TLS_PQC_REACH = 0.8;
 
-/**
- * The controls an OpenAEV check reads asset by asset, which the control page still routes its Assets
- * and Findings tabs on; the engine reads what a mapping measures instead.
- */
+/** The controls an OpenAEV check reads asset by asset: those whose control page carries an Assets tab. */
 export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName }> = [
   { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc' },
 ];

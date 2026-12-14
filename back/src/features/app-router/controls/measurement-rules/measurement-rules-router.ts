@@ -133,16 +133,6 @@ const OPTIONS_SCHEMA = z.object({
 
 const CAPABILITY_REF_SCHEMA = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
 
-const MISCONFIGURATION_TARGET_SCHEMA = z.object({
-  ruleId: z.uuid(),
-  ruleName: z.string(),
-  capability: CAPABILITY_REF_SCHEMA,
-  /** Set on a layer: the control it belongs to. */
-  control: CAPABILITY_REF_SCHEMA.nullable(),
-  /** The kind's own check measures the target, which the misconfiguration then fails on the asset. */
-  measured: z.boolean(),
-});
-
 const RULE_PREVIEW_SCHEMA = z.object({
   /** The unique findings targeted that hold an applicable finding, and the assets those findings sit on. */
   definitions: z.number().int(),
@@ -198,6 +188,15 @@ const ORIGIN_SCHEMA = z.object({
   ruleName: z.string().nullable(),
   ruleMode: z.enum(MAPPING_RULE_MODES).nullable(),
   source: MAPPING_SOURCE_SCHEMA,
+});
+
+const MISCONFIGURATION_TARGET_SCHEMA = z.object({
+  capability: CAPABILITY_REF_SCHEMA,
+  /** Set on a layer: the control it belongs to. */
+  control: CAPABILITY_REF_SCHEMA.nullable(),
+  /** The definition measures the target, which the misconfiguration then fails on the asset. */
+  measured: z.boolean(),
+  origins: z.array(ORIGIN_SCHEMA),
 });
 
 const MAPPED_VALUE_SCHEMA = z.object({
@@ -300,9 +299,9 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .mutation(({ input, ctx: { services, origin } }) =>
       withNotFoundOn(FindingDefinitionNotFoundError, () => services.withOrigin(origin).controlPoints.restoreMappingValue(input))),
 
-  // bounded-by: one enabled rule per control or layer for a kind, so at most the catalogue's controls
+  // bounded-by: the controls and layers one definition's mapping names
   getMisconfigurationTargets: procedure
-    .input(MISCONFIGURATION_INPUT)
+    .input(MISCONFIGURATION_INPUT.extend({ detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable() }))
     .output(z.array(MISCONFIGURATION_TARGET_SCHEMA))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTargets(input)),
 

@@ -50,7 +50,7 @@ const FINDING = {
 };
 
 const LAYER_TARGET = {
-  ruleName: 'No hybrid key exchange',
+  origins: [{ kind: 'rule', ruleId: '00000000-0000-0000-0000-0000000000f1', ruleName: 'No hybrid key exchange', ruleMode: 'add', source: null }],
   capability: { id: LAYER_ID, externalId: 'DIT-PQC', name: 'Post-quantum key exchange' },
   control: { id: '00000000-0000-0000-0000-0000000000c1', externalId: 'DIT', name: 'Data in Transit Encryption' },
   measured: true,

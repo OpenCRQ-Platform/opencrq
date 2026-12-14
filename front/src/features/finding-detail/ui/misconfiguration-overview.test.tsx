@@ -86,8 +86,7 @@ const FINDING = {
 };
 
 const LAYER_TARGET = {
-  ruleId: '00000000-0000-0000-0000-0000000000f1',
-  ruleName: 'No hybrid key exchange',
+  origins: [{ kind: 'rule', ruleId: '00000000-0000-0000-0000-0000000000f1', ruleName: 'No hybrid key exchange', ruleMode: 'add', source: null }],
   capability: { id: LAYER_ID, externalId: 'DIT-PQC', name: 'Post-quantum key exchange' },
   control: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' },
   measured: true,
@@ -195,7 +194,7 @@ describe('MisconfigurationOverview', () => {
 });
 
 const CONTROL_TARGET = {
-  ruleId: '00000000-0000-0000-0000-0000000000f2', ruleName: 'Legacy protocols', capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
+  origins: [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'manual' }], capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
 };
 
 const protectingControl = ({ capabilityId }: { capabilityId: string }) =>
@@ -210,7 +209,7 @@ const cellOf = (row: HTMLElement, column: string): HTMLElement => {
 };
 
 describe('MisconfigurationControlsCard', () => {
-  it('should give each control or layer a row with its id, name, control, rule and what it does on the asset, the measured one first', async () => {
+  it('should give each control or layer a row with its id, name, control, origin and what it does on the asset, the measured one first', async () => {
     const { calls } = renderControls({
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET, CONTROL_TARGET],
       'crqIndicators.getAssetControlVerdict': 'failed',
@@ -221,10 +220,10 @@ describe('MisconfigurationControlsCard', () => {
     expect(cellOf(layer, 'externalId').textContent).toBe('DIT-PQC');
     expect(cellOf(layer, 'name').textContent).toBe('Post-quantum key exchange');
     expect(cellOf(layer, 'layerOf').textContent).toBe('DIT');
-    expect(cellOf(layer, 'rule').textContent).toBe('No hybrid key exchange');
+    expect(cellOf(layer, 'origin').textContent).toBe('No hybrid key exchange');
     expect(cellOf(control, 'externalId').textContent).toBe('DIT');
     expect(cellOf(control, 'layerOf').textContent).toBe('-');
-    expect(cellOf(control, 'rule').textContent).toBe('Legacy protocols');
+    expect(cellOf(control, 'origin').textContent).toBe('Added by hand');
     expect(within(control).getByText('Lowers its tested efficacy')).toBeTruthy();
     expect(screen.queryByText('Also counts against')).toBeNull();
     expect(calls).toContainEqual(expect.objectContaining({

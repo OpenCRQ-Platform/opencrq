@@ -150,7 +150,7 @@ interface UniqueMisconfigurationOverviewProps {
 
 export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigurationOverviewProps> = ({ tenantId, organizationId, finding }) => {
   const trpc = useTRPC();
-  const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check: finding.check, kind: finding.kind }));
+  const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check: finding.check, kind: finding.kind, detail: finding.detail }));
   const posted = isPostedWeakness(finding.check);
 
   return (

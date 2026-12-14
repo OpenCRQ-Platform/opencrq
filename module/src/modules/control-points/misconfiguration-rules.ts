@@ -1,4 +1,5 @@
 import type { AssetCategory } from '../supporting-assets/constants';
+import type { MappingOriginRef } from './definition-mapping';
 import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
 
 interface CapabilityRef {
@@ -7,15 +8,14 @@ interface CapabilityRef {
   readonly name: string,
 }
 
-/** A control or layer one kind of misconfiguration counts against, through the rule naming it. */
+/** A control or layer the mapping of a misconfiguration's definition decides, with what asserts it. */
 export interface MisconfigurationTarget {
-  readonly ruleId: string,
-  readonly ruleName: string,
   readonly capability: CapabilityRef,
   /** The control a layer belongs to, null when the target is itself a control. */
   readonly control: CapabilityRef | null,
-  /** The kind's own check measures the target, so the misconfiguration fails the asset for it rather than lowering its declaration. */
+  /** The definition measures the target, so the misconfiguration fails the asset for it rather than lowering its declaration. */
   readonly measured: boolean,
+  readonly origins: Array<MappingOriginRef>,
 }
 
 interface CatalogueCapability extends CapabilityRef {
@@ -75,3 +75,30 @@ export const countedAgainstOf = (
 ): Array<string> => [...new Set(targets
   .filter((target) => target.definitionId === definitionId && (category === null || target.families.includes(category)))
   .map((target) => target.capabilityId))];
+
+/**
+ * One target per control or layer the deciding mapping rows name, the targets measured first, then in
+ * the catalogue's order; a capability the catalogue does not hold is left out.
+ */
+export const misconfigurationTargetsOf = (
+  capabilities: ReadonlyArray<CatalogueCapability>,
+  rows: ReadonlyArray<MappingOriginRef & { capabilityId: string, measures: boolean }>,
+): Array<MisconfigurationTarget> => {
+  const capabilityById = new Map(capabilities.map((capability) => [capability.id, capability]));
+  const position = new Map(capabilities.map((capability, index) => [capability.id, index]));
+  const refOf = ({ id, externalId, name }: CapabilityRef): CapabilityRef => ({ id, externalId, name });
+  return [...Map.groupBy(rows, (row) => row.capabilityId)].flatMap(([capabilityId, asserted]): Array<MisconfigurationTarget> => {
+    const capability = capabilityById.get(capabilityId);
+    if (capability === undefined) {
+      return [];
+    }
+    const control = capability.parentId === null ? undefined : capabilityById.get(capability.parentId);
+    return [{
+      capability: refOf(capability),
+      control: control === undefined ? null : refOf(control),
+      measured: asserted.some((row) => row.measures),
+      origins: [...new Map(asserted.map(({ kind, ruleId, ruleName, ruleMode, source }) => [`${kind}:${ruleId ?? source}`, { kind, ruleId, ruleName, ruleMode, source }])).values()],
+    }];
+  }).sort((one, other) => Number(other.measured) - Number(one.measured)
+    || (position.get(one.capability.id) ?? 0) - (position.get(other.capability.id) ?? 0));
+};

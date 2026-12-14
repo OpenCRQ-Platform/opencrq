@@ -67,9 +67,8 @@ export const definitionsDecidingControls = ({ db, views }: ReadContext, capabili
 };
 
 /**
- * `definitionId` is one of `definitions`. Postgres plans an `in` over a subquery as a scan of every
- * finding, when the mapped definitions file a sliver of a large estate's: an array lets it probe the
- * definition index instead.
+ * `definitionId` is one of `definitions`, as an array: Postgres plans an `in` over a subquery as a
+ * scan of every finding, where the array lets it probe the definition index for the mapped few.
  */
 export const isOneOfDefinitions = (definitionId: SQLWrapper, definitions: SQLWrapper): SQL => sql`${definitionId} = any(array(${definitions}))`;
 
@@ -200,7 +199,7 @@ export interface AssetFindingVerdict {
 /**
  * The open observations, those `observations` keeps, of the applicable and passed findings `where`
  * keeps on the assets `assetFilter` keeps: a resolved or set aside finding never counts, whatever its
- * observations still say. An expectation's observation counts by its result, a defect's fails.
+ * open observations say. An expectation's observation counts by its result, a defect's fails.
  */
 const findCountingObservations = async (
   { db, views }: ReadContext,
@@ -212,7 +211,7 @@ const findCountingObservations = async (
   const definitions = views.findingDefinitions;
   const observation = views.assetEvidenceSources;
   const isExpectation = sql`${definitions.kind} = 'expectation'`;
-  // bounded-by: the open observations of the counting findings of the assets `assetFilter` keeps, a few per tested port
+  // bounded-by: the open observations of the assets `assetFilter` keeps, of the findings of a definition the mapping decides a control by or of one check, a few per tested port
   return db
     .select({
       evidenceId: evidence.id,
@@ -276,7 +275,12 @@ export const findAssetControlObservations = async (
   const { db, views } = context;
   const mappings = views.findingDefinitionMappings;
   const [observations, deciding] = await Promise.all([
-    findCountingObservations(context, undefined, undefined, (assetId) => eq(assetId, supportingAssetId)),
+    findCountingObservations(
+      context,
+      isOneOfDefinitions(views.assetEvidence.definitionId, definitionsDecidingControls(context)),
+      undefined,
+      (assetId) => eq(assetId, supportingAssetId),
+    ),
     // bounded-by: the definitions of one asset's findings, a control or two each
     db
       .selectDistinct({
@@ -299,8 +303,19 @@ export const findAssetControlObservations = async (
 };
 
 /** The latest of `observations`, the smaller finding id first on a tie. */
-const latestOf = (observations: ReadonlyArray<CountedFinding>): CountedFinding => observations
+const latestOf = <Observation extends Pick<CountedFinding, 'evidenceId' | 'observedAt'>>(observations: ReadonlyArray<Observation>): Observation => observations
   .reduce((one, other) => (other.observedAt > one.observedAt || (other.observedAt.getTime() === one.observedAt.getTime() && other.evidenceId < one.evidenceId) ? other : one));
+
+/**
+ * One observation per finding, a finding two sources observe being one finding: the latest failing
+ * one when one fails, the latest otherwise.
+ */
+export const oneObservationPerFinding = <Observation extends Pick<CountedFinding, 'evidenceId' | 'observedAt' | 'failed'>>(
+  observations: ReadonlyArray<Observation>,
+): Array<Observation> => [...Map.groupBy(observations, (observation) => observation.evidenceId).values()].map((all) => {
+  const failing = all.filter((observation) => observation.failed);
+  return latestOf(failing.length > 0 ? failing : all);
+});
 
 /**
  * Each asset's result from the observations of its counted findings, read from those `decidingChecks`

@@ -47,7 +47,7 @@ import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses/service';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
-import { allExpired, decidingChecks } from '../control-points/check-runs';
+import { allExpired, decidingChecks, oneObservationPerFinding } from '../control-points/check-runs';
 import { protectedFamilies as familiesProtectedBy } from '../crq-indicators/misconfigured-controls';
 import { deriveAssetProtection } from './asset-protection';
 import { readExpectationFinding, readTestExpectationResults, readUniqueTechniqueFinding } from './expectation-finding';
@@ -511,10 +511,10 @@ const readAssetResults = (
       const checks = all.filter((observation) => observation.isCheck);
       return allExpired(checks, since ?? null)
         ? []
-        : decidingChecks(checks, since ?? null).map((check) => ({ capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }));
+        : oneObservationPerFinding(decidingChecks(checks, since ?? null))
+          .map((check) => ({ capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }));
     }),
-    defects: perControl.flatMap(([capabilityId, all]) => all
-      .filter((observation) => !observation.ages)
+    defects: perControl.flatMap(([capabilityId, all]) => oneObservationPerFinding(all.filter((observation) => !observation.ages))
       .map((defect) => ({ capabilityId, evidenceId: defect.evidenceId, kind: defect.kind, changedAt: defect.observedAt }))),
   };
 };

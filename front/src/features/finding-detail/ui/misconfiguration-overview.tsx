@@ -13,6 +13,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
+import { mappingOriginsText } from '../../definition-mapping/definition-mapping-vocabulary';
 import { stateDurationLabel } from '../../finding-score';
 import { ProtectingControlDrawer } from '../../supporting-assets/components/protecting-control-drawer';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
@@ -92,10 +93,10 @@ const targetColumns = (supportingAssetId: string, dismissed: boolean): Array<Col
     cell: ({ row }): ReactElement => (row.original.control === null ? <EmptyValue /> : <ControlIdPill externalId={row.original.control.externalId} />),
   },
   {
-    id: 'rule',
-    header: t`Measurement rule`,
+    id: 'origin',
+    header: t`Origin`,
     size: 320,
-    cell: ({ row }): ReactElement => <CutText value={row.original.ruleName} />,
+    cell: ({ row }): ReactElement => <CutText value={mappingOriginsText(row.original.origins)} />,
   },
   {
     id: 'effect',
@@ -112,7 +113,7 @@ const MisconfigurationTargetsTable: FunctionComponent<{
   targets: Array<MisconfigurationTarget> | undefined,
 }> = ({ tenantId, supportingAssetId, dismissed, targets }) => {
   const { open, drawer } = useAssetControlDrawer(supportingAssetId);
-  const rows = (targets ?? []).map((target) => ({ ...target, id: target.ruleId }));
+  const rows = (targets ?? []).map((target) => ({ ...target, id: target.capability.id }));
   return (
     <TooltipHintProvider>
       <Paper elevation={1} className="flex flex-col gap-4 p-6">
@@ -143,7 +144,10 @@ export const MisconfigurationControlsCard: FunctionComponent<{ evidenceId: strin
 }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
+  const { data: targets } = useQuery({
+    ...trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind, detail: finding?.misconfigurationDetail ?? null }),
+    enabled: finding !== undefined,
+  });
   if (!finding) {
     return null;
   }

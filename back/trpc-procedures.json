@@ -8544,11 +8544,24 @@
               "outside_weakness",
               "unrecognised_line"
             ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "check",
-          "kind"
+          "kind",
+          "detail"
         ]
       }
     },
