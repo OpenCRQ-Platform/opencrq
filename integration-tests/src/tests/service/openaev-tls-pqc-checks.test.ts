@@ -8,6 +8,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, tlsPqcMessage } from '../../helpers/finding-messages';
+import { definitionMappingState } from '../../helpers/mapping-rules';
 import { recordDataChanges } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -367,9 +368,12 @@ describe('OpenAEV tls-pqc checks', () => {
   it('writes nothing when the same results are synced again', async () => {
     const openaev = fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_HYBRID)], { 'oaev-portal': [warning] }, [endpoint('oaev-portal', 443, { hybrid_pqc: false })])]);
     await sync(openaev);
+    const mapping = await definitionMappingState();
+    expect(mapping.rows.length).toBeGreaterThan(0);
 
     const events = await recordDataChanges(() => sync(openaev));
 
-    expect(events.filter(({ table }) => table.startsWith('asset_evidence'))).toEqual([]);
+    expect(events.filter(({ table }) => table.startsWith('asset_evidence') || table.startsWith('finding_definition_mapping'))).toEqual([]);
+    expect(await definitionMappingState()).toEqual(mapping);
   });
 });

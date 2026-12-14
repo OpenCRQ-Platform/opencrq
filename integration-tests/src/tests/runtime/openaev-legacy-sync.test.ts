@@ -10,6 +10,7 @@ import type { FakeOpenaevTenant } from '../../helpers/fake-openaev';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { evidenceRowsOfAsset } from '../../helpers/evidence-rows';
 import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
+import { definitionMappingState } from '../../helpers/mapping-rules';
 import { startFakeOpenaevLegacy } from '../../helpers/fake-openaev-legacy';
 import { testConnectorsConfig } from '../../setup/mock';
 import { db } from '../../setup/db';
@@ -187,7 +188,11 @@ describe('OpenAEV sync without the snapshot export, against a fake OpenAEV', () 
       serveLegacyData();
 
       await runSync();
+      const mapping = await definitionMappingState();
+      expect(mapping.rows.length).toBeGreaterThan(0);
       await expectReplayedSyncSilent(() => runSync(), { bookkeepingTables: ['openaev_sync_streams', 'openaev_assets'] });
+
+      expect(await definitionMappingState()).toEqual(mapping);
 
       expect(fake.requestsTo('POST', '/assets/search', OAEV_TENANT)).toHaveLength(2);
     });

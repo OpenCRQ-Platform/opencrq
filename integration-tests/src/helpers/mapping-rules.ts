@@ -1,6 +1,8 @@
 import type { EventOrigin, LegacyPair, MappingRuleCondition, MappingRuleControl, MappingRuleInput } from '@app/module';
-import { conditionOfLegacyPair, EMPTY_MAPPING_RULE_CONDITION, securityPlatformFamilies, securityPlatformFamilyControls } from '@app/module';
-import { eq } from 'drizzle-orm';
+import {
+  conditionOfLegacyPair, EMPTY_MAPPING_RULE_CONDITION, findingDefinitionMappingChanges, findingDefinitionMappings, securityPlatformFamilies, securityPlatformFamilyControls,
+} from '@app/module';
+import { count, eq } from 'drizzle-orm';
 import type { TestServices } from '../setup/test-context';
 import { db } from '../setup/db';
 
@@ -53,4 +55,15 @@ export const mapEveryFamilyByRules = async (services: TestServices, origin: Even
       controls: controls.map((control) => ({ capabilityId: control.capabilityId, measures: false, reach: null })),
     });
   }
+};
+
+/** Every row of every definition's mapping, and how many lines its log holds, to compare across a sync. */
+export const definitionMappingState = async (): Promise<{ rows: Array<string>, loggedChanges: number }> => {
+  const mappings = findingDefinitionMappings;
+  const rows = await db.select({
+    definitionId: mappings.definitionId, capabilityId: mappings.capabilityId, techniqueExternalId: mappings.techniqueExternalId,
+    function: mappings.function, origin: mappings.origin, measures: mappings.measures, reach: mappings.reach,
+  }).from(mappings);
+  const [{ loggedChanges }] = await db.select({ loggedChanges: count() }).from(findingDefinitionMappingChanges);
+  return { rows: rows.map((row) => JSON.stringify(row)).sort(), loggedChanges };
 };
