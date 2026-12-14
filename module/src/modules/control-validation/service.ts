@@ -1,9 +1,8 @@
 import type { MeasuredValidityPolicy } from '../finding-score/engine';
-import type { ExpectationFunction, ExpectationType, FindingDefinitionKind } from '../supporting-assets/constants';
+import type { AssetCategory, ExpectationType } from '../supporting-assets/constants';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type {
   ControlValidation,
   ControlValidationSummary,
@@ -11,7 +10,7 @@ import type {
   ValidationCell,
   ValidationEvidenceRow,
 } from './engine';
-import type { AssetCheckResult, ProtectingControl } from './asset-protection';
+import type { AssetCheckResult, AssetDefect, ProtectingControl } from './asset-protection';
 import type { ExpectationFindingReading, TestExpectationResults, UniqueTechniqueFindingReading } from './expectation-finding';
 import type { ProvenPostureCounts } from './proven-posture-history';
 import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, FleetNarrowing, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
@@ -48,8 +47,8 @@ import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses/service';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
-import { decidingChecks } from '../control-points/check-runs';
-import { targetsOfKind } from '../control-points/misconfiguration-rules';
+import { allExpired, decidingChecks, oneObservationPerFinding } from '../control-points/check-runs';
+import { protectedFamilies as familiesProtectedBy } from '../crq-indicators/misconfigured-controls';
 import { deriveAssetProtection } from './asset-protection';
 import { readExpectationFinding, readTestExpectationResults, readUniqueTechniqueFinding } from './expectation-finding';
 import { EXPECTATION_TYPE_TO_FUNCTION, PROVEN_POSTURE_HISTORY_RETENTION_DAYS } from './constants';
@@ -494,34 +493,30 @@ const replayProvenPosture = async (
   return replayed;
 };
 
-const isCheckDefinition = (definition: { kind: FindingDefinitionKind, testsFunction: ExpectationFunction | null }): boolean =>
-  definition.kind === 'expectation' && definition.testsFunction === null;
-
 /**
- * The asset's checks under each control or layer a rule counts them against, as the control's
- * Findings tab lists them, each kept only while it decides the asset: the findings `decidingChecks`
- * reads the asset's result from, none once they expired. A check is an expectation that tests no
- * defence; a misconfiguration is a defect, read apart.
+ * The asset's counting observations under each control or layer the mapping decides them by, on an
+ * asset of a family it protects, as the control's Findings tab lists them. A check, an expectation
+ * that tests no defence, is kept only while it decides the asset: the observations `decidingChecks`
+ * reads the result from, none once they expired. A defect counts while its observation is open.
  */
-const readAssetChecks = async (
-  repo: Repo,
-  supportingAssetId: string,
-  rules: ReadonlyArray<MisconfigurationRuleTarget>,
+const readAssetResults = (
+  observations: Awaited<ReturnType<Repo['findAssetControlObservations']>>,
+  categoryId: AssetCategory,
   since: Date | undefined,
-): Promise<Array<AssetCheckResult>> => {
-  const targets = [...new Map(rules.map((rule) => [rule.capabilityId, rule])).values()];
-  const counted = await Promise.all(targets.map(async (rule) => ({ rule, findings: await repo.findAssetCountedFindings(supportingAssetId, rule.capabilityExternalId) })));
-  const definitions = await repo.findDefinitionReadings([...new Set(counted.flatMap(({ findings }) => findings.map((finding) => finding.evidenceId)))]);
-  const checkIds = new Set(definitions.filter(isCheckDefinition).map((definition) => definition.evidenceId));
-  const perTarget = counted.map(({ rule, findings: all }) => {
-    const findings = all.filter((finding) => checkIds.has(finding.evidenceId));
-    const deciding = decidingChecks(findings, since ?? null);
-    const fresh = since === undefined || deciding.some((check) => check.observedAt.getTime() >= since.getTime());
-    return fresh
-      ? deciding.map((check) => ({ capabilityId: rule.capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }))
-      : [];
-  });
-  return perTarget.flat();
+): { checks: Array<AssetCheckResult>, defects: Array<AssetDefect> } => {
+  const protecting = observations.filter((observation) => familiesProtectedBy(observation.capabilityExternalId).includes(categoryId));
+  const perControl = [...Map.groupBy(protecting, (observation) => observation.capabilityId)];
+  return {
+    checks: perControl.flatMap(([capabilityId, all]) => {
+      const checks = all.filter((observation) => observation.isCheck);
+      return allExpired(checks, since ?? null)
+        ? []
+        : oneObservationPerFinding(decidingChecks(checks, since ?? null))
+          .map((check) => ({ capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }));
+    }),
+    defects: perControl.flatMap(([capabilityId, all]) => oneObservationPerFinding(all.filter((observation) => !observation.ages))
+      .map((defect) => ({ capabilityId, evidenceId: defect.evidenceId, kind: defect.kind, changedAt: defect.observedAt }))),
+  };
 };
 
 const readAssetProtection = async (
@@ -540,19 +535,16 @@ const readAssetProtection = async (
     return { inScope: false, controls: [] };
   }
 
-  const [categoryTechniques, findingTechniqueIds, hereRows, settings, rules, foundDefects] = await Promise.all([
+  const [categoryTechniques, findingTechniqueIds, hereRows, settings, observations] = await Promise.all([
     deps.attackSurfaces.getApplicableTechniques(asset.categoryId),
     repo.findApplicableFindingTechniqueIds(supportingAssetId),
     repo.findAssetValidationEvidence(estate, supportingAssetId),
     deps.crqIndicatorSettings.getCrqIndicatorSettings(),
-    repo.findMisconfigurationRuleTargets(),
-    repo.findAssetMisconfigurationDefects(supportingAssetId),
+    repo.findAssetControlObservations(supportingAssetId),
   ]);
   const policy: MeasuredValidityPolicy = { measuredValidityDays: settings.measuredValidityDays };
   const now = new Date();
-  const checks = await readAssetChecks(repo, supportingAssetId, rules, freshSince(policy, now));
-  const defects = foundDefects.flatMap((defect) => targetsOfKind(rules, defect.check, defect.kind)
-    .map((rule) => ({ capabilityId: rule.capabilityId, evidenceId: defect.evidenceId, kind: defect.kind, changedAt: defect.changedAt })));
+  const { checks, defects } = readAssetResults(observations, asset.categoryId, freshSince(policy, now));
   const assetTechniqueIds = [...new Set([...categoryTechniques.map((technique) => technique.id), ...findingTechniqueIds])];
   const readTechniqueIds = [...new Set([...assetTechniqueIds, ...hereRows.map((row) => row.mitreTechniqueId)])];
   const techniques = await repo.findTechniques(readTechniqueIds);

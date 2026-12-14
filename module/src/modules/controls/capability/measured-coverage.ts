@@ -1,6 +1,5 @@
 import type { OpenaevCheckName } from '../../openaev-connector/schema';
 import type { CoverageBucket, StrengthRung } from './constants';
-import { isWithinValidity } from '../../crq-indicator-settings/test-result-validity';
 import { coverageCoefficient } from './constants';
 
 /** What the injector contract of a `tls-pqc` inject names as its injector. */
@@ -12,38 +11,13 @@ export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
  */
 export const TLS_PQC_REACH = 0.8;
 
-export interface MeasuredInjector {
-  readonly capabilityExternalId: string,
-  readonly checkName: OpenaevCheckName,
-  readonly injectorType: string,
-  readonly reach: number,
-}
-
-/**
- * The controls and layers an OpenAEV injector can read asset by asset, by catalogue id, with the
- * injector, the check whose findings decide whether one asset is protected and what a pass proves.
- * Every other control keeps a declared coverage, which a test can lower and never raise
- * (`tested-efficacy.ts`).
- */
-export const MEASURED_CONTROLS: ReadonlyArray<MeasuredInjector> = [
-  { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc', injectorType: TLS_PQC_INJECTOR_TYPE, reach: TLS_PQC_REACH },
+/** The controls an OpenAEV check reads asset by asset: those whose control page carries an Assets tab. */
+export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName }> = [
+  { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc' },
 ];
 
 export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName | null =>
   MEASURED_CONTROLS.find((control) => control.capabilityExternalId === capabilityExternalId)?.checkName ?? null;
-
-export const measuredInjectorsOf = (capabilityExternalId: string): ReadonlyArray<MeasuredInjector> =>
-  MEASURED_CONTROLS.filter((control) => control.capabilityExternalId === capabilityExternalId);
-
-/** What a pass proves on a control the non-empty `injectors` read: the largest of their reaches. */
-export const largestReach = (injectors: ReadonlyArray<MeasuredInjector>): number =>
-  Math.max(...injectors.map((injector) => injector.reach));
-
-/** What a reading of verdicts counts for: the control or layer, and the check its injector runs. */
-export interface MeasuredReading {
-  readonly capabilityExternalId: string,
-  readonly checkName: OpenaevCheckName,
-}
 
 /** A data carrier's latest verdict a check reached it with, null while none did. */
 export type MeasuredAssetVerdict = 'passed' | 'failed' | null;
@@ -52,55 +26,20 @@ export type MeasuredAssetVerdict = 'passed' | 'failed' | null;
 export interface MeasuredAsset {
   readonly verdict: MeasuredAssetVerdict,
   readonly thirdPartyIds: ReadonlyArray<string>,
-  /** For a passing asset, the share of it the passing injector proves. */
-  readonly reach?: number,
 }
 
-/** A data carrier as one injector's check last read it. */
-export interface InjectorCarrier {
+/** A data carrier as its findings last read it for one control. */
+export interface MeasuredCarrierReading {
   readonly supportingAssetId: string,
   readonly verdict: MeasuredAssetVerdict,
-  readonly checkedAt: Date | null,
+  /** Every observation behind `verdict` is past the tenant's validity of a test result. */
+  readonly expired: boolean,
   readonly thirdPartyIds: ReadonlyArray<string>,
 }
 
-/**
- * Whether a verdict still counts at `now`: within the tenant's validity of a test result, the rule
- * OpenAEV expectations follow (`isFreshMeasurement`). Null days never expire one.
- */
-export const isFreshVerdict = (checkedAt: Date | null, validityDays: number | null, now: Date): boolean =>
-  (checkedAt === null ? validityDays === null : isWithinValidity(checkedAt, { measuredValidityDays: validityDays }, now));
-
-/**
- * One verdict per data carrier across the injectors reading a control, from the latest verdict of
- * each: a stale one reads as untested, one failure fails the asset since one harvestable flow is
- * enough, and otherwise a pass proves the largest reach among the injectors that passed. The
- * carriers are those of the first reading, which every reading of one scenario shares.
- */
-export const carriersAcrossInjectors = (
-  readings: ReadonlyArray<{ readonly reach: number, readonly carriers: ReadonlyArray<InjectorCarrier> }>,
-  isFresh: (checkedAt: Date | null) => boolean,
-): Array<MeasuredAsset & { readonly supportingAssetId: string }> => {
-  const [first] = readings;
-  if (first === undefined) {
-    return [];
-  }
-  const verdictsByAsset = Map.groupBy(
-    readings.flatMap(({ reach, carriers }) => carriers
-      .filter((carrier) => carrier.verdict !== null && isFresh(carrier.checkedAt))
-      .map((carrier) => ({ supportingAssetId: carrier.supportingAssetId, verdict: carrier.verdict, reach }))),
-    (row) => row.supportingAssetId,
-  );
-  return first.carriers.map(({ supportingAssetId, thirdPartyIds }) => {
-    const verdicts = verdictsByAsset.get(supportingAssetId) ?? [];
-    if (verdicts.some((row) => row.verdict === 'failed')) {
-      return { supportingAssetId, thirdPartyIds, verdict: 'failed' as const };
-    }
-    return verdicts.length === 0
-      ? { supportingAssetId, thirdPartyIds, verdict: null }
-      : { supportingAssetId, thirdPartyIds, verdict: 'passed' as const, reach: Math.max(...verdicts.map((row) => row.reach)) };
-  });
-};
+/** Each carrier at the verdict it counts at: an expired one reads as untested. */
+export const countedCarriers = (carriers: ReadonlyArray<MeasuredCarrierReading>): Array<MeasuredAsset & { readonly supportingAssetId: string }> =>
+  carriers.map(({ supportingAssetId, verdict, expired, thirdPartyIds }) => ({ supportingAssetId, thirdPartyIds, verdict: expired ? null : verdict }));
 
 export interface ThirdPartyFailures {
   readonly thirdPartyId: string,
@@ -129,11 +68,7 @@ export const countMeasuredAssets = (verdicts: ReadonlyArray<MeasuredAssetVerdict
 
 /** `reach` is what a pass proves when no carrier says otherwise, and what a fixed asset will prove. */
 export const countMeasuredCarriers = (carriers: ReadonlyArray<MeasuredAsset>, reach: number): MeasuredAssetCounts => {
-  const passing = carriers.filter((carrier) => carrier.verdict === 'passed');
-  const counts = {
-    ...countMeasuredAssets(carriers.map((carrier) => carrier.verdict), reach),
-    ...(passing.length === 0 ? {} : { reach: passing.reduce((sum, carrier) => sum + (carrier.reach ?? reach), 0) / passing.length }),
-  };
+  const counts = countMeasuredAssets(carriers.map((carrier) => carrier.verdict), reach);
   const failingEndpoints = carriers.filter((carrier) => carrier.verdict === 'failed' && carrier.thirdPartyIds.length > 0);
   if (failingEndpoints.length === 0) {
     return counts;

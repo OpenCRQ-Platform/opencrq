@@ -709,6 +709,7 @@ describe('statement observation of the CRQ price recompute', () => {
     // or the observation sprang a leak; both deserve a human look.
     expect(reads).toEqual([
       'asset_evidence',
+      'asset_evidence_sources',
       'attack_outcome_mitre_techniques',
       'attack_outcome_mixture_groups',
       'attack_outcome_mixtures',
@@ -729,6 +730,9 @@ describe('statement observation of the CRQ price recompute', () => {
       'crq_indicator_tef_inputs',
       'declared_estate',
       'entry_openings',
+      'finding_definition_mapping_removals',
+      'finding_definition_mappings',
+      'finding_definitions',
       'loss_categories',
       'loss_drivers',
       'measurement_rules',

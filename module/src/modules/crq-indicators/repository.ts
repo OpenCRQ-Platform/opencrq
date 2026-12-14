@@ -9,13 +9,14 @@ import type { CrqRunFamily } from './run-profile';
 import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { LayerParentPosture } from '../controls/capability/layers';
-import type { MeasuredAssetVerdict, MeasuredReading } from '../controls/capability/measured-coverage';
-import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
+import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
 import type { DecidingFinding } from '../control-points/check-runs';
+import type { MisconfigurationTarget } from './misconfiguration-counting';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
-import { MEASURED_CONTROLS } from '../controls/capability/measured-coverage';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
-import { findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMisconfigurationRuleTargets } from '../control-points/check-runs';
+import {
+  decidingMappingRow, definitionsDecidingControls, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, isOneOfDefinitions, measuringDefinitions,
+} from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
@@ -23,7 +24,6 @@ import { SILENT_FLAW_THREAT } from '../cve/silent-flaw-threat';
 import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingListState } from '../supporting-assets/latest-evidence-state';
-import { TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
 import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
@@ -1024,38 +1024,81 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
-   * Per control or layer and asset family, the estate's assets carrying an applicable misconfiguration
-   * of a kind an enabled rule counts against it, each asset once.
+   * Per control or layer and asset family, the estate's assets one of whose counting findings fails
+   * it: an open observation of a definition its mapping decides it by, that failed and, for an
+   * expectation, was seen at or after `freshSince`. Each asset once.
    */
-  findMisconfiguredAssetCounts: async ({ db, views }, tenantId: string, estate: ResolvedEstate) => {
+  findMisconfiguredAssetCounts: async ({ db, views }, tenantId: string, estate: ResolvedEstate, freshSince: Date | null) => {
     const evidence = views.assetEvidence;
-    const rules = views.measurementRules;
+    const definitions = views.findingDefinitions;
+    const observation = views.assetEvidenceSources;
+    const mappings = views.findingDefinitionMappings;
+    const isExpectation = sql`${definitions.kind} = 'expectation'`;
+    const observedAt = sql`coalesce(${observation.lastSeenAt}, ${observation.observedAt})`;
+    // bounded-by: the controls of the catalogue times the asset families
     return db
       .select({
-        capabilityId: rules.capabilityId,
+        capabilityId: mappings.capabilityId,
         categoryId: views.supportingAssets.categoryId,
         assets: countDistinct(evidence.supportingAssetId),
       })
       .from(evidence)
-      .innerJoin(rules, and(
-        eq(rules.type, 'misconfiguration'),
-        eq(rules.enabled, true),
-        eq(rules.misconfigurationCheck, evidence.misconfigurationCheck),
-        eq(rules.misconfigurationKind, evidence.misconfigurationKind),
+      .innerJoin(definitions, eq(definitions.id, evidence.definitionId))
+      .innerJoin(observation, and(
+        eq(observation.tenantId, evidence.tenantId),
+        eq(observation.assetEvidenceId, evidence.id),
+        eq(observation.status, 'open'),
       ))
+      .innerJoin(mappings, and(eq(mappings.definitionId, evidence.definitionId), decidingMappingRow(views)))
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
       .where(and(
         eq(views.supportingAssets.tenantId, tenantId),
-        isNotNull(evidence.misconfigurationKind),
-        eq(evidence.currentState, 'applicable'),
+        isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls({ db, views })),
+        inArray(findingListState(views, definitions.kind), ['applicable', 'passed']),
+        freshSince === null
+          ? sql`(not ${isExpectation} or ${observation.result} = 'fail')`
+          : sql`(not ${isExpectation} or (${observation.result} = 'fail' and ${observedAt} >= ${freshSince}))`,
         estateFilter({ db, views }, estate, evidence.supportingAssetId),
       ))
-      .groupBy(rules.capabilityId, views.supportingAssets.categoryId);
+      .groupBy(mappings.capabilityId, views.supportingAssets.categoryId);
   },
 
-  /** The enabled misconfiguration rules, with the name of the control or layer each counts a kind against. */
-  findMisconfigurationRuleTargets: async ({ db, views }): Promise<Array<MisconfigurationRuleTarget & { capabilityName: string }>> =>
-    findMisconfigurationRuleTargets({ db, views }),
+  /**
+   * The controls and layers the mapping of the definitions of one misconfiguration kind found on the
+   * assets decides, each saying whether such a definition measures it.
+   */
+  findMisconfigurationTargetsOnAssets: async (
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, check: MisconfigurationCheck, kind: MisconfigurationKind,
+  ): Promise<Array<MisconfigurationTarget>> => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    const mappings = views.findingDefinitionMappings;
+    const definitionsFound = db
+      .selectDistinct({ id: views.assetEvidence.definitionId })
+      .from(views.assetEvidence)
+      .where(and(
+        inUuids(views.assetEvidence.supportingAssetId, [...supportingAssetIds]),
+        eq(views.assetEvidence.misconfigurationCheck, check),
+        eq(views.assetEvidence.misconfigurationKind, kind),
+      ));
+    // bounded-by: the controls of the catalogue
+    return db
+      .select({
+        capabilityExternalId: views.controlCapabilities.externalId,
+        capabilityName: views.controlCapabilities.name,
+        measures: sql<boolean>`bool_or(${mappings.measures} and ${mappings.reach} is not null and ${mappings.techniqueExternalId} is null)`,
+      })
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, mappings.capabilityId))
+      .where(and(inArray(mappings.definitionId, definitionsFound), decidingMappingRow(views)))
+      .groupBy(views.controlCapabilities.externalId, views.controlCapabilities.name)
+      .orderBy(asc(views.controlCapabilities.externalId));
+  },
+
+  /** The controls and layers the mapping says an expectation measures, with the reach of a pass. */
+  findMeasuredControls: async ({ db, views }) => findMeasuredControls({ db, views }),
 
   /** The estate's assets per family. */
   findEstateAssetCountsByCategory: async ({ db, views }, tenantId: string, estate: ResolvedEstate) => db
@@ -1071,9 +1114,9 @@ export const crqIndicatorsRepository = defineRepository({
    * exposure and its result read from its findings (`findAssetFindingVerdicts`).
    */
   findScenarioDataCarrierVerdicts: async (
-    { db, views }, riskScenarioId: string, measure: MeasuredReading, freshSince: Date | null = null,
-  ): Promise<Array<CheckedAssetRow & { thirdPartyIds: Array<string>, exposure: SupportingAssetExposure, finding: DecidingFinding | null }>> => {
-    const families = protectedFamilies(measure.capabilityExternalId);
+    { db, views }, riskScenarioId: string, capabilityExternalId: string, freshSince: Date | null = null,
+  ): Promise<Array<CheckedAssetRow & { thirdPartyIds: Array<string>, exposure: SupportingAssetExposure, expired: boolean, finding: DecidingFinding | null }>> => {
+    const families = protectedFamilies(capabilityExternalId);
     if (families.length === 0) {
       return [];
     }
@@ -1098,7 +1141,7 @@ export const crqIndicatorsRepository = defineRepository({
     }
     const carrierIds = carriers.map((row) => row.supportingAssetId);
     const [latest, endpoints] = await Promise.all([
-      findAssetFindingVerdicts({ db, views }, measure.capabilityExternalId, (assetId) => inUuids(assetId, carrierIds), freshSince),
+      findAssetFindingVerdicts({ db, views }, capabilityExternalId, (assetId) => inUuids(assetId, carrierIds), freshSince),
       db
         .select({ supportingAssetId: views.thirdPartyAssets.supportingAssetId, thirdPartyId: views.thirdPartyAssets.thirdPartyId })
         .from(views.thirdPartyAssets)
@@ -1112,6 +1155,7 @@ export const crqIndicatorsRepository = defineRepository({
         ...carrier,
         verdict: reading?.verdict ?? null,
         checkedAt: reading?.checkedAt ?? null,
+        expired: reading?.expired ?? false,
         finding: reading?.finding ?? null,
         thirdPartyIds: (thirdPartiesByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.thirdPartyId),
       };
@@ -1202,13 +1246,12 @@ export const crqIndicatorsRepository = defineRepository({
    * with the finding behind it. An asset with no counted finding has no row.
    */
   findLatestCheckVerdictsOfAssets: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, measure: MeasuredReading, freshSince: Date | null = null,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, capabilityExternalId: string, freshSince: Date | null = null,
   ) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
-    const rows = await findAssetFindingVerdicts({ db, views }, measure.capabilityExternalId, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
-    return rows.map((row) => ({ ...row, counted: { verdict: row.verdict, checkedAt: row.checkedAt } }));
+    return findAssetFindingVerdicts({ db, views }, capabilityExternalId, (assetId) => inUuids(assetId, [...supportingAssetIds]), freshSince);
   },
 
   /** Each asset's result for every kind of `checkName`, read from its findings, with the run that reported the deciding one. */
@@ -1281,7 +1324,11 @@ export const crqIndicatorsRepository = defineRepository({
       .orderBy(sources.supportingAssetId, asc(sources.firstSeenAt), asc(sources.id));
   },
 
-  /** The misconfiguration findings not dismissed on the assets, a check keying one finding per asset, defect and port. */
+  /**
+   * The misconfiguration findings not dismissed on the assets whose definition measures a control, a
+   * check keying one finding per asset, defect and port: a supplier endpoint is judged on what
+   * measures a control alone, never on a weakness another check reports.
+   */
   findOpenMisconfigurationsOfAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
       return [];
@@ -1298,46 +1345,16 @@ export const crqIndicatorsRepository = defineRepository({
       .from(evidence)
       .where(and(
         inUuids(evidence.supportingAssetId, [...supportingAssetIds]),
-        // A supplier endpoint is judged on a measured control's check alone, never on an OpenAEV weakness.
-        inArray(evidence.misconfigurationCheck, MEASURED_CONTROLS.map((control) => control.checkName)),
+        inArray(evidence.definitionId, measuringDefinitions({ db, views })),
         ne(evidence.currentState, 'dismissed'),
       ))
       .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.misconfigurationPort, evidence.id);
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
 
-  /** The estate's counting findings a rule counts against the control or layer, as its Findings tab lists them. */
+  /** The estate's counting observations of the findings the mapping decides the control or layer by, as its Findings tab lists them. */
   findEstateCountedFindings: async ({ db, views }, capabilityExternalId: string, estate: ResolvedEstate) =>
     findCountedFindings({ db, views }, capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId)),
-
-  /**
-   * The estate's applicable misconfigurations of these kinds, each on the families listed, whose kind
-   * is no check of its test: no run ever reports them passed.
-   */
-  findCountedDefects: async (
-    { db, views },
-    kinds: ReadonlyArray<{ check: MisconfigurationCheck, kind: MisconfigurationKind, families: ReadonlyArray<AssetCategory> }>,
-    estate: ResolvedEstate,
-  ) => {
-    const defects = kinds.filter((pair) => pair.families.length > 0 && !(TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).includes(pair.kind));
-    if (defects.length === 0) {
-      return [];
-    }
-    const evidence = views.assetEvidence;
-    // bounded-by: the estate's applicable misconfigurations of a few kinds
-    return db
-      .select({ evidenceId: evidence.id, supportingAssetId: evidence.supportingAssetId })
-      .from(evidence)
-      .where(and(
-        or(...defects.map(({ check, kind, families }) => and(
-          eq(evidence.misconfigurationCheck, check),
-          eq(evidence.misconfigurationKind, kind),
-          inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
-        ))),
-        eq(evidence.currentState, 'applicable'),
-        estateFilter({ db, views }, estate, evidence.supportingAssetId),
-      ));
-  },
 
   findFindingListings: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
     if (evidenceIds.length === 0) {
@@ -1366,8 +1383,8 @@ export const crqIndicatorsRepository = defineRepository({
     .orderBy(sql`${views.controlCapabilities.parentId} is not null`, asc(views.controlCapabilities.externalId)),
 
   /** Every asset of the estate with a result for `measure`, read from its findings (`findAssetFindingVerdicts`). */
-  findCheckedAssetTests: async ({ db, views }, measure: MeasuredReading, estate: ResolvedEstate, freshSince: Date | null = null) =>
-    findAssetFindingVerdicts({ db, views }, measure.capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId), freshSince),
+  findCheckedAssetTests: async ({ db, views }, capabilityExternalId: string, estate: ResolvedEstate, freshSince: Date | null = null) =>
+    findAssetFindingVerdicts({ db, views }, capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId), freshSince),
 
   /**
    * The harvest now, decrypt later scenarios and the assets of the estate carrying their data, one row
@@ -1506,11 +1523,11 @@ export const crqIndicatorsRepository = defineRepository({
    * `freshSince` counting as tested but neither passed nor failed.
    */
   countLatestCheckVerdicts: async (
-    { db, views }, measure: MeasuredReading, freshSince?: Date,
+    { db, views }, capabilityExternalId: string, freshSince: Date | null,
   ): Promise<{ passed: number, failed: number, targeted: number }> => {
     // bounded-by: the tenant view, the counted findings of the tenant
-    const rows = await findAssetFindingVerdicts({ db, views }, measure.capabilityExternalId, () => undefined, freshSince ?? null);
-    const fresh = rows.filter((row) => freshSince === undefined || row.checkedAt >= freshSince);
+    const rows = await findAssetFindingVerdicts({ db, views }, capabilityExternalId, () => undefined, freshSince);
+    const fresh = rows.filter((row) => !row.expired);
     return {
       passed: fresh.filter((row) => row.verdict === 'passed').length,
       failed: fresh.filter((row) => row.verdict === 'failed').length,

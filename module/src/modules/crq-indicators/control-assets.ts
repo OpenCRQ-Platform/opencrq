@@ -1,9 +1,6 @@
-import type { CheckVerdict } from '../openaev-connector/schema';
 import type { FindingListState } from '../supporting-assets/constants';
 import type { ControlAssetVerdict } from './control-asset-verdicts';
-import type { TestResultValidity } from '../crq-indicator-settings/test-result-validity';
-import { decidingChecks } from '../control-points/check-runs';
-import { isWithinValidity } from '../crq-indicator-settings/test-result-validity';
+import { allExpired, decidingChecks } from '../control-points/check-runs';
 import { CONTROL_ASSET_VERDICTS } from './control-asset-verdicts';
 
 export interface ControlAssetScenario {
@@ -46,8 +43,8 @@ export const controlAssetToComplete = (asset: {
 };
 
 /**
- * What an asset's findings say of a control and its layers: those a measurement rule counts against
- * them, as their Findings tab lists them.
+ * What an asset's findings say of a control and its layers: those the mapping decides them by, as
+ * their Findings tab lists them.
  */
 export interface ControlAssetFindings {
   /** The worst finding wins: one fresh failure fails the asset, a result older than the validity expires. */
@@ -75,78 +72,47 @@ export interface ControlAsset {
   toComplete: ControlAssetToComplete | null,
 }
 
-interface VerdictReading {
-  verdict: CheckVerdict,
-  checkedAt: Date,
-}
-
-const latestFirst = (one: VerdictReading, other: VerdictReading): number => other.checkedAt.getTime() - one.checkedAt.getTime();
-
-const latestOf = <Test extends VerdictReading>(tests: ReadonlyArray<Test>): Test | undefined => [...tests].sort(latestFirst).at(0);
-
-/**
- * The verdict of one asset across the control's measured readings. A fresh failure on any of them
- * fails it, since one harvestable flow is enough; then a fresh pass; then a pass or failure older
- * than the validity, which has expired; then a reading that reached it without testing it, untested.
- */
-export const controlAssetVerdictOf = <Test extends VerdictReading>(
-  latest: ReadonlyArray<Test>,
-  counted: ReadonlyArray<Test>,
-  validity: TestResultValidity,
-  now: Date,
-): { verdict: ControlAssetVerdict, test: Test | null } => {
-  const fresh = counted.filter((test) => isWithinValidity(test.checkedAt, validity, now));
-  const failed = latestOf(fresh.filter((test) => test.verdict === 'failed'));
-  if (failed !== undefined) {
-    return { verdict: 'failed', test: failed };
+/** An asset's verdict for a measured control from its findings' result: past the validity it has expired, with none it is untested. */
+export const controlAssetVerdictOf = (reading: { verdict: 'passed' | 'failed', expired: boolean } | undefined): ControlAssetVerdict => {
+  if (reading === undefined) {
+    return 'untested';
   }
-  const passed = latestOf(fresh);
-  if (passed !== undefined) {
-    return { verdict: 'passed', test: passed };
-  }
-  const stale = latestOf(counted);
-  if (stale !== undefined) {
-    return { verdict: 'expired', test: stale };
-  }
-  return { verdict: 'untested', test: latestOf(latest) ?? null };
+  return reading.expired ? 'expired' : reading.verdict;
 };
 
-/** One finding of an asset a measurement rule counts against a member of the control, applicable or passed, with its Last seen. */
+/** One open observation of a finding the mapping decides a member of the control by, applicable or passed, with its Last seen. */
 export interface CountedCheck {
   evidenceId: string,
   isExposed: boolean,
   observedAt: Date,
+  /** An expectation's result ages against the validity; a defect stands while its observation is open. */
+  ages: boolean,
 }
 
 /**
- * An asset's findings for a control and its layers. Each member reads its checks as the asset's
- * Protected by tab does (`decidingChecks`), a member whose checks all fell out of the validity
- * listing none of them; an applicable defect no run reports passed always counts. The counts are of
- * those listed findings, by their list state.
+ * An asset's findings for a control and its layers. Each member reads its observations as the
+ * asset's Protected by tab does (`decidingChecks`), a member whose observations all fell out of the
+ * validity listing none of them. The counts are of those listed findings, by their list state.
  */
 export const controlAssetFindingsOf = (
   checksPerMember: ReadonlyArray<ReadonlyArray<CountedCheck>>,
-  defectIds: ReadonlyArray<string>,
   listed: ReadonlyMap<string, { listState: FindingListState, sources: ReadonlyArray<string> }>,
   freshSince: Date | null,
 ): ControlAssetFindings => {
-  const fresh = checksPerMember.flatMap((checks) => {
-    const deciding = decidingChecks(checks, freshSince);
-    return freshSince === null || deciding.some((check) => check.observedAt.getTime() >= freshSince.getTime()) ? deciding : [];
-  });
+  const fresh = checksPerMember.flatMap((checks) => (allExpired(checks, freshSince) ? [] : decidingChecks(checks, freshSince)));
   const all = checksPerMember.flat();
-  const ids = new Set([...fresh.map((check) => check.evidenceId), ...defectIds]);
+  const ids = new Set(fresh.map((check) => check.evidenceId));
   const inState = (state: FindingListState) => [...ids].filter((id) => listed.get(id)?.listState === state).length;
   const latest = (checks: ReadonlyArray<CountedCheck>) => (checks.length === 0 ? null : new Date(Math.max(...checks.map((check) => check.observedAt.getTime()))));
-  const result: ControlAssetVerdict = fresh.length > 0 || defectIds.length > 0
-    ? (defectIds.length > 0 || fresh.some((check) => check.isExposed) ? 'failed' : 'passed')
+  const result: ControlAssetVerdict = fresh.length > 0
+    ? (fresh.some((check) => check.isExposed) ? 'failed' : 'passed')
     : (all.length > 0 ? 'expired' : 'untested');
   return {
     result,
     lastSeenAt: result === 'expired' ? latest(all) : latest(fresh),
     applicableFindingCount: inState('applicable'),
     passedFindingCount: inState('passed'),
-    sources: [...new Set([...all.map((check) => check.evidenceId), ...defectIds].flatMap((id) => listed.get(id)?.sources ?? []))].sort(),
+    sources: [...new Set(all.map((check) => check.evidenceId).flatMap((id) => listed.get(id)?.sources ?? []))].sort(),
   };
 };
 

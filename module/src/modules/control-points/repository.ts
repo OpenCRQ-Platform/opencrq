@@ -4,12 +4,14 @@ import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingRuleCondition } from './mapping-rules';
+import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
 import { findingDefinitionKind } from '../supporting-assets/finding-kind';
+import { decidingMappingRow, misconfigurationDefinitionId } from './check-runs';
 import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT } from './constants';
 import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
@@ -633,8 +635,7 @@ export const controlPointsRepository = defineRepository({
    */
   findAssetMisconfigurationTechniques: async ({ db, views }, supportingAssetId: string) => {
     const evidence = views.assetEvidence;
-    const rules = views.measurementRules;
-    const named = views.measurementRuleTechniques;
+    const mappings = views.findingDefinitionMappings;
     const techniques = views.mitreTechniques;
     return db
       .selectDistinct({
@@ -650,48 +651,77 @@ export const controlPointsRepository = defineRepository({
           where ${views.assetEvidenceSources.assetEvidenceId} = ${evidence.id}
         )`,
         mitreTechniqueId: techniques.id,
-        techniqueExternalId: named.techniqueExternalId,
+        techniqueExternalId: sql<string>`${mappings.techniqueExternalId}`,
         name: techniques.name,
-        function: named.function,
+        function: sql<CatalogueEdgeFunction>`${mappings.function}`,
       })
       .from(evidence)
-      .innerJoin(rules, and(
-        eq(rules.type, 'misconfiguration'),
-        eq(rules.enabled, true),
-        eq(rules.misconfigurationCheck, evidence.misconfigurationCheck),
-        eq(rules.misconfigurationKind, evidence.misconfigurationKind),
-      ))
-      .innerJoin(named, eq(named.ruleId, rules.id))
-      .innerJoin(techniques, eq(techniques.externalId, named.techniqueExternalId))
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, evidence.definitionId))
+      .innerJoin(mappings, and(eq(mappings.definitionId, evidence.definitionId), isNotNull(mappings.function), decidingMappingRow(views)))
+      .innerJoin(techniques, eq(techniques.externalId, mappings.techniqueExternalId))
       .where(and(
         eq(evidence.supportingAssetId, supportingAssetId),
         isNotNull(evidence.misconfigurationKind),
         eq(evidence.currentState, 'applicable'),
       ))
-      .orderBy(asc(named.techniqueExternalId), asc(named.function), asc(evidence.misconfigurationKind), asc(evidence.misconfigurationPort), asc(evidence.id));
+      .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function), asc(evidence.misconfigurationKind), asc(evidence.misconfigurationPort), asc(evidence.id));
   },
 
   findKindTechniques: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationDefectKind) => {
-    const rules = views.measurementRules;
-    const named = views.measurementRuleTechniques;
+    const mappings = views.findingDefinitionMappings;
     const techniques = views.mitreTechniques;
     return db
       .selectDistinct({
         mitreTechniqueId: techniques.id,
-        techniqueExternalId: named.techniqueExternalId,
+        techniqueExternalId: sql<string>`${mappings.techniqueExternalId}`,
         name: techniques.name,
-        function: named.function,
+        function: sql<CatalogueEdgeFunction>`${mappings.function}`,
       })
-      .from(rules)
-      .innerJoin(named, eq(named.ruleId, rules.id))
-      .innerJoin(techniques, eq(techniques.externalId, named.techniqueExternalId))
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .innerJoin(techniques, eq(techniques.externalId, mappings.techniqueExternalId))
       .where(and(
-        eq(rules.type, 'misconfiguration'),
-        eq(rules.enabled, true),
-        eq(rules.misconfigurationCheck, check),
-        eq(rules.misconfigurationKind, kind),
+        eq(mappings.definitionId, misconfigurationDefinitionId(views, { check, kind, detail: null })),
+        isNotNull(mappings.function),
+        decidingMappingRow(views),
       ))
-      .orderBy(asc(named.techniqueExternalId), asc(named.function));
+      .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function));
+  },
+
+  /**
+   * The rows deciding a control or layer in the mapping of the definition misconfigurations of this
+   * check, kind and detail are filed under, with what asserts each. `ref` must name a combination
+   * `finding_definition_of` files, which raises on any other.
+   */
+  // bounded-by: the controls and layers one definition's mapping names, times the rules and sources asserting each
+  findMisconfigurationMapping: async ({ db, views }, ref: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null }) => {
+    const mappings = views.findingDefinitionMappings;
+    return db
+      .select({
+        capabilityId: mappings.capabilityId,
+        measures: sql<boolean>`(${mappings.measures} and ${mappings.reach} is not null and ${mappings.techniqueExternalId} is null)`,
+        kind: mappings.origin,
+        ruleId: mappings.ruleId,
+        ruleName: views.measurementRules.name,
+        ruleMode: views.measurementRules.mode,
+        source: mappings.source,
+      })
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .leftJoin(views.measurementRules, eq(views.measurementRules.id, mappings.ruleId))
+      .where(and(eq(mappings.definitionId, misconfigurationDefinitionId(views, ref)), decidingMappingRow(views)))
+      .orderBy(asc(mappings.origin), asc(views.measurementRules.name), asc(mappings.source));
+  },
+
+  /** Each definition the mapping decides one of `capabilityIds` by, with the capability. */
+  // bounded-by: the definitions the rules and sources map to one control and its layers
+  findDefinitionsDecidingCapabilities: async ({ db, views }, capabilityIds: ReadonlyArray<string>) => {
+    const mappings = views.findingDefinitionMappings;
+    return db
+      .selectDistinct({ definitionId: mappings.definitionId, capabilityId: mappings.capabilityId })
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .where(and(inUuids(mappings.capabilityId, [...capabilityIds]), decidingMappingRow(views)));
   },
 
   /** The catalogue's controls and layers, in its order. */

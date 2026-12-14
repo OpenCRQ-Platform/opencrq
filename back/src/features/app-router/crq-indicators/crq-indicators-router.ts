@@ -388,7 +388,6 @@ const ScenarioMeasuredLeversSchema = z.object({
 });
 
 const MeasuredControlTestsSchema = z.object({
-  checkName: z.enum(OPENAEV_CHECK_NAMES),
   tested: z.number().int(),
   passed: z.number().int(),
   failed: z.number().int(),
@@ -456,7 +455,6 @@ const ScenarioMeasuredControlSchema = z.object({
   name: z.string(),
   parentId: z.uuid().nullable(),
   rungLabels: z.array(z.object({ rung: z.enum(STRENGTH_RUNGS), label: z.string() })),
-  checkName: z.enum(OPENAEV_CHECK_NAMES),
   declaredStrengthRung: z.enum(STRENGTH_RUNGS),
   declaredCoverageBucket: z.enum(COVERAGE_BUCKETS),
   strengthRung: z.enum(STRENGTH_RUNGS),
@@ -478,8 +476,9 @@ const ScenarioMeasuredControlSchema = z.object({
     stale: z.boolean(),
     finding: z.object({
       evidenceId: z.uuid(),
-      check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+      name: z.string(),
+      check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
       port: z.number().int().nullable(),
     }).nullable(),
   })),

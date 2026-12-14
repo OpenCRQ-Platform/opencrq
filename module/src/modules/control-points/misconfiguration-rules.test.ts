@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countedAgainstOf, countedKinds, countedKindsOfControl } from './misconfiguration-rules';
+import { controlMembersOf, countedAgainstOf, countedDefinitionTargetsOf, countedMembers, misconfigurationTargetsOf } from './misconfiguration-rules';
 
 const CAPABILITIES = [
   { id: 'dit', externalId: 'DIT', name: 'Data in Transit Encryption', parentId: null },
@@ -7,35 +7,60 @@ const CAPABILITIES = [
   { id: 'pki', externalId: 'PKI', name: 'PKI', parentId: null },
 ];
 
-const rule = (capabilityId: string, kind: 'no_hybrid_key_exchange' | 'legacy_protocol', enabled = true) =>
-  ({ type: 'misconfiguration', enabled, capabilityId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind });
-
-describe('countedKindsOfControl', () => {
-  it('names the kinds enabled rules count against the control or its layers, each on the families its target protects', () => {
-    const counted = countedKindsOfControl([rule('dit-pqc', 'no_hybrid_key_exchange'), rule('pki', 'legacy_protocol'), rule('dit', 'legacy_protocol', false)], CAPABILITIES, 'dit');
-    expect(counted?.members.map((member) => member.externalId)).toEqual(['DIT', 'DIT-PQC']);
-    expect(counted?.targets).toEqual([{ check: 'tls-pqc', kind: 'no_hybrid_key_exchange', capabilityId: 'dit-pqc', families: ['container_workload', 'host', 'network_device', 'web_application'] }]);
+describe('controlMembersOf and countedDefinitionTargetsOf', () => {
+  it('reads the control and its layers, each definition deciding one of them on the families it protects', () => {
+    const members = controlMembersOf(CAPABILITIES, 'dit') ?? [];
+    expect(members.map((member) => member.externalId)).toEqual(['DIT', 'DIT-PQC']);
+    expect(countedDefinitionTargetsOf(members, [{ definitionId: 'hybrid', capabilityId: 'dit-pqc' }, { definitionId: 'legacy', capabilityId: 'pki' }]))
+      .toEqual([{ definitionId: 'hybrid', capabilityId: 'dit-pqc', families: ['container_workload', 'host', 'network_device', 'web_application'] }]);
   });
 
   it('answers undefined for a capability the catalogue does not hold', () => {
-    expect(countedKindsOfControl([], CAPABILITIES, 'nope')).toBeUndefined();
+    expect(controlMembersOf(CAPABILITIES, 'nope')).toBeUndefined();
   });
 });
 
-describe('countedKinds and countedAgainstOf', () => {
+describe('countedMembers and countedAgainstOf', () => {
   const targets = [
-    { check: 'tls-pqc' as const, kind: 'legacy_protocol' as const, capabilityId: 'dit', families: ['host' as const] },
-    { check: 'tls-pqc' as const, kind: 'legacy_protocol' as const, capabilityId: 'dit-pqc', families: ['web_application' as const] },
+    { definitionId: 'legacy', capabilityId: 'dit', families: ['host' as const] },
+    { definitionId: 'legacy', capabilityId: 'dit-pqc', families: ['web_application' as const] },
   ];
 
-  it('names each kind once, on the families of every member counting it, or of the one member chosen', () => {
-    expect(countedKinds(targets, null)).toEqual([{ check: 'tls-pqc', kind: 'legacy_protocol', families: ['host', 'web_application'] }]);
-    expect(countedKinds(targets, 'dit-pqc')).toEqual([{ check: 'tls-pqc', kind: 'legacy_protocol', families: ['web_application'] }]);
+  it('lists every member on its families, or the one member chosen', () => {
+    const members = controlMembersOf(CAPABILITIES, 'dit') ?? [];
+    expect(countedMembers(members, null).map((member) => member.capabilityId)).toEqual(['dit', 'dit-pqc']);
+    expect(countedMembers(members, 'dit-pqc')).toEqual([{ capabilityId: 'dit-pqc', families: ['container_workload', 'host', 'network_device', 'web_application'] }]);
   });
 
   it('counts a finding against the members protecting its asset\'s family alone', () => {
-    expect(countedAgainstOf(targets, 'tls-pqc', 'legacy_protocol', 'host')).toEqual(['dit']);
-    expect(countedAgainstOf(targets, 'tls-pqc', 'legacy_protocol', 'identity')).toEqual([]);
-    expect(countedAgainstOf(targets, 'tls-pqc', 'legacy_protocol', null)).toEqual(['dit', 'dit-pqc']);
+    expect(countedAgainstOf(targets, 'legacy', 'host')).toEqual(['dit']);
+    expect(countedAgainstOf(targets, 'legacy', 'identity')).toEqual([]);
+    expect(countedAgainstOf(targets, 'legacy', null)).toEqual(['dit', 'dit-pqc']);
+    expect(countedAgainstOf(targets, 'other', null)).toEqual([]);
+  });
+});
+
+describe('misconfigurationTargetsOf', () => {
+  const rule = (ruleId: string, ruleName: string) => ({ kind: 'rule' as const, ruleId, ruleName, ruleMode: 'add' as const, source: null });
+  const source = { kind: 'source' as const, ruleId: null, ruleName: null, ruleMode: null, source: 'openaev' as const };
+
+  it('gives each control or layer one target with every rule and source asserting it, the measured ones first', () => {
+    expect(misconfigurationTargetsOf(CAPABILITIES, [
+      { capabilityId: 'pki', measures: false, ...source },
+      { capabilityId: 'dit', measures: false, ...rule('r1', 'Legacy') },
+      { capabilityId: 'dit-pqc', measures: false, ...rule('r2', 'Hybrid') },
+      { capabilityId: 'dit-pqc', measures: true, ...rule('r2', 'Hybrid') },
+      { capabilityId: 'dit-pqc', measures: false, ...source },
+      { capabilityId: 'gone', measures: true, ...source },
+    ])).toEqual([
+      {
+        capability: { id: 'dit-pqc', externalId: 'DIT-PQC', name: 'Post-Quantum Key Exchange' },
+        control: { id: 'dit', externalId: 'DIT', name: 'Data in Transit Encryption' },
+        measured: true,
+        origins: [rule('r2', 'Hybrid'), source],
+      },
+      { capability: { id: 'dit', externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false, origins: [rule('r1', 'Legacy')] },
+      { capability: { id: 'pki', externalId: 'PKI', name: 'PKI' }, control: null, measured: false, origins: [source] },
+    ]);
   });
 });

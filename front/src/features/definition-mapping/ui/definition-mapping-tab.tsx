@@ -24,11 +24,9 @@ import { formatDate } from '../../../utils';
 import { edgeFunctionLabel } from '../../controls/capability/ui/function-badge';
 import { observationSourceSlug } from '../../finding-detail/observations-utils';
 import { MonoChip } from '../../finding-detail/ui/mono-chip';
-import { getConnectorNameBySource } from '../../integrations';
 import { SourceStack } from '../../integrations/components/source-stack';
-import { productName } from '../../xtm/xtm-counterparts';
 import { MAPPING_STATUS_FILTERS, mappingStatusOf, reachPercent, replacedSources, ruleOf, statusCounts, techniquesThrough, withStatus } from '../definition-mapping-utils';
-import { mappingCauseLabel, mappingChangeLabel, mappingEffectLabel, ruleModeHint, testsFunctionLabel } from '../definition-mapping-vocabulary';
+import { mappingCauseLabel, mappingChangeLabel, mappingEffectLabel, mappingOriginsText, mappingSourceName, ruleModeHint, testsFunctionLabel } from '../definition-mapping-vocabulary';
 
 type FindingMapping = inferRouterOutputs<TRPCRouter>['measurementRules']['getFindingMapping'];
 export type FindingMappingAddress = inferRouterInputs<TRPCRouter>['measurementRules']['getFindingMapping'];
@@ -41,20 +39,6 @@ type ValueRef = { definitionId: string, capabilityId: string, techniqueExternalI
 
 const RULES_FROM = '/$tenantId/{-$organizationId}';
 
-const sourceName = (source: ObservationSource): string => {
-  if (source === 'manual') {
-    return t`Added by hand`;
-  }
-  if (source === 'unknown') {
-    return t`Deleted connector`;
-  }
-  return source === 'xtm_one' ? productName('xtmone') : getConnectorNameBySource(source) ?? source;
-};
-
-const originName = (origin: Origin): string => (origin.kind === 'rule' ? origin.ruleName ?? '' : sourceName(origin.source ?? 'unknown'));
-
-const originsText = (origins: ReadonlyArray<Origin>): string => origins.map(originName).join(', ');
-
 const SourceOrigin: FunctionComponent<{ source: ObservationSource }> = ({ source }) => {
   const slug = observationSourceSlug(source);
   let mark: ReactElement = <Icon name="circle-alert" size={16} className="text-default-secondary" />;
@@ -66,7 +50,7 @@ const SourceOrigin: FunctionComponent<{ source: ObservationSource }> = ({ source
   return (
     <span className="flex min-w-0 items-center gap-2">
       {mark}
-      <CutText value={sourceName(source)} />
+      <CutText value={mappingSourceName(source)} />
     </span>
   );
 };
@@ -79,7 +63,7 @@ const OriginCell: FunctionComponent<{ origins: ReadonlyArray<Origin> }> = ({ ori
   if (origins.length > 1) {
     const count = origins.length;
     return (
-      <TooltipHint hint={originsText(origins)}>
+      <TooltipHint hint={mappingOriginsText(origins)}>
         <span>{t`${count} origins`}</span>
       </TooltipHint>
     );
@@ -264,7 +248,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     } satisfies ColumnDefWithOptionsHeader<ControlRow, unknown>]),
     {
       id: 'origin',
-      accessorFn: (row) => originsText(row.origins),
+      accessorFn: (row) => mappingOriginsText(row.origins),
       header: t`Origin`,
       size: 200,
       cell: ({ row }): ReactElement => <Greyed value={row.original}><OriginCell origins={row.original.origins} /></Greyed>,
@@ -336,7 +320,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     },
     {
       id: 'origin',
-      accessorFn: (row) => originsText(row.origins),
+      accessorFn: (row) => mappingOriginsText(row.origins),
       header: t`Origin`,
       size: 200,
       cell: ({ row }): ReactElement => <Greyed value={row.original}><OriginCell origins={row.original.origins} /></Greyed>,
@@ -407,7 +391,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     },
     {
       id: 'origin',
-      accessorFn: (row) => originsText(changeOrigins(row)),
+      accessorFn: (row) => mappingOriginsText(changeOrigins(row)),
       header: t`Origin`,
       size: 200,
       cell: ({ row }): ReactElement => <OriginCell origins={changeOrigins(row.original)} />,
@@ -429,7 +413,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
   const replacingRules = mapping?.replacedBy ?? [];
   const listFormat = new Intl.ListFormat(i18n.locale || 'en', { type: 'conjunction' });
   const replacingNames = listFormat.format(replacingRules.map((rule) => rule.ruleName));
-  const replacedNames = listFormat.format(replacedSources([...controls, ...techniques]).map(sourceName));
+  const replacedNames = listFormat.format(replacedSources([...controls, ...techniques]).map(mappingSourceName));
 
   return (
     <TooltipHintProvider>

@@ -8780,9 +8780,6 @@ msgstr "Measured over the assets mapped below. The choice of a subsidiary or of 
 msgid "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
 msgstr "Measured: {passed} of {tested} tested assets negotiate a hybrid post-quantum key exchange, so the tests confirm at least {proven} on those."
 
-msgid "Measurement rule"
-msgstr "Measurement rule"
-
 msgid "Measures the control"
 msgstr "Measures the control"
 

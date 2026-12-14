@@ -1,5 +1,7 @@
 import { t } from '@lingui/core/macro';
-import type { ExpectationFunction, FindingDefinitionKind, MappingChange, MappingChangeCause, MappingEffect, MappingRuleMode } from '@app/module/client';
+import type { ExpectationFunction, FindingDefinitionKind, MappingChange, MappingChangeCause, MappingEffect, MappingOrigin, MappingRuleMode, ObservationSource } from '@app/module/client';
+import { getConnectorNameBySource } from '../integrations';
+import { productName } from '../xtm/xtm-counterparts';
 
 export const definitionKindLabel = (kind: FindingDefinitionKind): string => {
   switch (kind) {
@@ -61,3 +63,17 @@ export const mappingCauseLabel = (cause: MappingChangeCause): string => {
 export const ruleModeHint = (mode: MappingRuleMode): string => (mode === 'add'
   ? t`Add: its controls and techniques join what the sources of this finding say.`
   : t`Replace: what the sources of this finding say no longer counts. The rules that target it decide alone.`);
+
+export const mappingSourceName = (source: ObservationSource): string => {
+  if (source === 'manual') {
+    return t`Added by hand`;
+  }
+  if (source === 'unknown') {
+    return t`Deleted connector`;
+  }
+  return source === 'xtm_one' ? productName('xtmone') : getConnectorNameBySource(source) ?? source;
+};
+
+/** The rules and sources asserting a value of a definition's mapping, by name. */
+export const mappingOriginsText = (origins: ReadonlyArray<{ kind: MappingOrigin, ruleName: string | null, source: ObservationSource | null }>): string =>
+  origins.map((origin) => (origin.kind === 'rule' ? origin.ruleName ?? '' : mappingSourceName(origin.source ?? 'unknown'))).join(', ');

@@ -36,7 +36,7 @@ export {
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TYPES,
 } from './modules/control-points/constants';
-export type { MappingChange, MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './modules/control-points/constants';
+export type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './modules/control-points/constants';
 export type { MappingEffect } from './modules/control-points/definition-mapping';
 export { hasRegularExpressionBackreference } from './modules/control-points/mapping-rules';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';

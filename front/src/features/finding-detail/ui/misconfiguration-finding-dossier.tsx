@@ -39,7 +39,10 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   const { organizationId } = useParams({ strict: false });
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: otherAssets } = useQuery(trpc.findingScore.getOtherAssetsOfFinding.queryOptions({ evidenceId, organizationId: organizationId ?? null }));
-  const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind }));
+  const { data: targets } = useQuery({
+    ...trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind, detail: finding?.misconfigurationDetail ?? null }),
+    enabled: finding !== undefined,
+  });
 
   if (!finding) {
     return null;

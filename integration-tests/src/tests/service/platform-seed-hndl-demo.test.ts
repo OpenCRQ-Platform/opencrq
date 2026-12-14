@@ -36,6 +36,7 @@ import {
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
   TLS_PQC_CHECK_KINDS,
+  TLS_PQC_REACH,
   users,
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
@@ -351,7 +352,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       }
       if (definition.kind === 'expectation') {
         MEASURED_CONTROLS.filter((control) => control.checkName === definition.check)
-          .forEach((control) => controls.set(capabilityIdOf.get(control.capabilityExternalId)!, { measures: true, reach: control.reach }));
+          .forEach((control) => controls.set(capabilityIdOf.get(control.capabilityExternalId)!, { measures: true, reach: TLS_PQC_REACH }));
       }
       return { controls: Object.fromEntries(controls), techniques: [...techniques].sort() };
     };

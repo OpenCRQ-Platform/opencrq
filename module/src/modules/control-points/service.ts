@@ -9,9 +9,8 @@ import type { FindingMapping } from './definition-mapping';
 import { isLockTimeout, isStatementTimeout, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
-import { measuredCheckOf } from '../controls/capability/measured-coverage';
-import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
-import { countedKindsOfControl } from './misconfiguration-rules';
+import { isMisconfigurationDefectKind, isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK } from '../supporting-assets/constants';
+import { controlMembersOf, countedDefinitionTargetsOf, misconfigurationTargetsOf } from './misconfiguration-rules';
 import { hasMappingRuleCondition, hasRegularExpressionBackreference, legacyPairOf } from './mapping-rules';
 import { MAPPING_CHANGE_LIMIT } from './constants';
 import { findingMappingOf } from './definition-mapping';
@@ -341,38 +340,32 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   /**
-   * What one kind of `check` counts against: the control or layer of each enabled rule naming it, a
-   * layer with its control, the target the check measures first. Empty when no rule attaches the kind.
+   * The controls and layers the mapping of the definition misconfigurations of this check, kind and
+   * detail are filed under decides, the measured ones first. Empty for a combination no definition files.
    */
-  getMisconfigurationTargets: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }): Promise<Array<MisconfigurationTarget>> => {
-    const [rules, capabilities] = await Promise.all([repo.listMeasurementRules(), repo.findCapabilities()]);
-    const capabilityById = new Map(capabilities.map((capability) => [capability.id, capability]));
-    const refOf = ({ id, externalId, name }: { id: string, externalId: string, name: string }) => ({ id, externalId, name });
-    return rules.flatMap((rule): Array<MisconfigurationTarget> => {
-      const capability = capabilityById.get(rule.capabilityId);
-      if (!rule.enabled || rule.type !== 'misconfiguration' || rule.misconfigurationCheck !== input.check
-        || rule.misconfigurationKind !== input.kind || capability === undefined) {
-        return [];
-      }
-      const control = capability.parentId === null ? undefined : capabilityById.get(capability.parentId);
-      return [{
-        ruleId: rule.id,
-        ruleName: rule.name,
-        capability: refOf(capability),
-        control: control === undefined ? null : refOf(control),
-        measured: measuredCheckOf(capability.externalId) === input.check,
-      }];
-    }).sort((one, other) => Number(other.measured) - Number(one.measured));
+  getMisconfigurationTargets: async (
+    { repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null },
+  ): Promise<Array<MisconfigurationTarget>> => {
+    const filed = input.check === TESTED_MISCONFIGURATION_CHECK ? isTlsPqcCheckKind(input.kind) : input.detail !== null;
+    if (!filed) {
+      return [];
+    }
+    const [rows, capabilities] = await Promise.all([repo.findMisconfigurationMapping(input), repo.findCapabilities()]);
+    return misconfigurationTargetsOf(capabilities, rows);
   },
 
   /**
-   * The control and its layers, and each kind an enabled misconfiguration rule counts against one of
-   * them: what a control's findings are. Undefined for a capability the catalogue does not hold.
+   * The control and its layers, and each definition the mapping decides one of them by: what a
+   * control's findings are. Undefined for a capability the catalogue does not hold.
    */
   getControlCountedKinds: async ({ repo, eventOrigin }, capabilityId: string): Promise<ControlCountedKinds | undefined> => {
     requireTenantId(eventOrigin);
-    const [rules, capabilities] = await Promise.all([repo.listMeasurementRules(), repo.findCapabilities()]);
-    return countedKindsOfControl(rules, capabilities, capabilityId);
+    const members = controlMembersOf(await repo.findCapabilities(), capabilityId);
+    if (members === undefined) {
+      return undefined;
+    }
+    const deciding = await repo.findDefinitionsDecidingCapabilities(members.map((member) => member.id));
+    return { members, targets: countedDefinitionTargetsOf(members, deciding) };
   },
 
   /**

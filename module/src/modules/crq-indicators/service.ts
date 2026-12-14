@@ -37,7 +37,6 @@ import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { DecidingFinding } from '../control-points/check-runs';
-import type { MisconfigurationRuleTarget } from '../control-points/misconfiguration-rules';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { CheckedAssetRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
@@ -52,7 +51,6 @@ import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
 import { OPEN_ESTATE } from '../organizations/estate-filter';
-import { isTlsPqcCheckKind } from '../supporting-assets/constants';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { ATTACK_OUTCOMES, attackOutcomesService, borrowedFrequencyOf, frequencyCatalogOutcomeId, harvestTechniquesOf, outcomeCatalogId, PATHS_WITHOUT_INITIAL_ACCESS } from '../attack-outcomes';
@@ -72,10 +70,11 @@ import { thirdPartiesService } from '../third-parties/service';
 import { annualLossBasketsOf } from '../budget-reviews/review-baskets';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
+import { OPENAEV_CHECK_NAMES } from '../openaev-connector/schema';
 import { coverageCoefficient } from '../controls/capability/constants';
 import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers';
 import {
-  isFreshVerdict, largestReach, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredCoverageRange, measuredInjectorsOf, measuredStrengthRung, untestedAssets,
+  measuredCoverage, measuredCoverageRange, measuredStrengthRung, untestedAssets,
 } from '../controls/capability/measured-coverage';
 import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, controlAssetVerdictOf } from './control-assets';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
@@ -108,7 +107,7 @@ import { crqIndicatorsRepository } from './repository';
 import { computesSubject, familyRunOwnership, FULL_RUN_PROFILE, PRICE_RUN_PROFILE, runProfileCovers, runProfileTokens } from './run-profile';
 import { summariseXtmExposure } from './xtm-exposure';
 import { readMeasuredCarriers, withMeasuredCoverage } from './measured-controls';
-import { protectedFamilies, withMisconfigurations } from './misconfigured-controls';
+import { withMisconfigurations } from './misconfigured-controls';
 import { misconfigurationCountingOf } from './misconfiguration-counting';
 
 type CrqRepo = InferRepository<typeof crqIndicatorsRepository>;
@@ -1104,13 +1103,13 @@ export interface ScenarioMeasuredLevers {
 const measuredLeversOf = async (
   repo: CrqRepo,
   riskScenarioIds: ReadonlyArray<string>,
-  capabilityExternalIds: ReadonlyArray<string> = MEASURED_CONTROLS.map((control) => control.capabilityExternalId),
+  capabilityExternalIds?: ReadonlyArray<string>,
 ): Promise<Array<ScenarioMeasuredLevers>> => {
   if (riskScenarioIds.length === 0) {
     return [];
   }
   const [capabilities, latestRuns, leverRuns] = await Promise.all([
-    repo.findCapabilitiesByExternalIds(capabilityExternalIds),
+    repo.findCapabilitiesByExternalIds(capabilityExternalIds ?? (await repo.findMeasuredControls()).map((control) => control.capabilityExternalId)),
     repo.findLatestRunsByScenarioIds([...riskScenarioIds]),
     repo.findFamilyRunsByScenarioIds('levers', [...riskScenarioIds]),
   ]);
@@ -1213,6 +1212,12 @@ export interface MeasuredCarrier extends CheckedAssetRow {
   finding: DecidingFinding | null,
 }
 
+/** An endpoint's result across the measured controls: one failure fails it, the latest such reading speaking. */
+const worstCountedVerdict = <Reading extends { verdict: 'passed' | 'failed', checkedAt: Date }>(readings: ReadonlyArray<Reading>): Reading | undefined => {
+  const failing = readings.filter((reading) => reading.verdict === 'failed');
+  return [...(failing.length > 0 ? failing : readings)].sort((one, other) => other.checkedAt.getTime() - one.checkedAt.getTime()).at(0);
+};
+
 /** Failing first, then passing, then untested, each by name, the order a reader acts on them. */
 const VERDICT_ORDER = { failed: 0, passed: 1, untested: 2 } as const;
 
@@ -1246,7 +1251,6 @@ export interface ScenarioMeasuredControl {
   /** Set when the control is a layer, whose rung labels then name its levels. */
   parentId: string | null,
   rungLabels: Array<{ rung: StrengthRung, label: string }>,
-  checkName: OpenaevCheckName,
   declaredStrengthRung: StrengthRung,
   declaredCoverageBucket: CoverageBucket,
   /** The declared rung, lifted to the first one above absent when one of the scenario's assets passes. */
@@ -1295,7 +1299,6 @@ export interface ScenarioOutsideHarvestReach {
 
 /** What a measured control's check found across the tenant's assets, whatever scenario carries them. */
 export interface MeasuredControlTests {
-  checkName: OpenaevCheckName,
   /** The assets whose latest verdict is a pass or a fail within the validity of a test result. */
   tested: number,
   passed: number,
@@ -1304,7 +1307,7 @@ export interface MeasuredControlTests {
   inScope: number,
   /** The rung the passing assets prove at least, absent while none passes. */
   provenStrengthRung: StrengthRung,
-  /** The share of an asset a pass proves, a catalogue constant of the injector. */
+  /** The share of an asset a pass proves, as the mapping of the definitions measuring the control gives it. */
   reach: number,
 }
 
@@ -1475,39 +1478,24 @@ interface EngineDeps {
 }
 
 /**
- * Each asset's findings for the control and its layers, `controlAssetFindingsOf` reading the checks a
- * rule counts against each member as its Findings tab lists them and the applicable defects no run
- * reports passed, on an asset of a family that member protects: the engine applies it nowhere else.
+ * Each asset's findings for the control and its layers, `controlAssetFindingsOf` reading the counting
+ * observations of the findings the mapping decides each member by, on an asset of a family that
+ * member protects: the engine applies it nowhere else.
  */
 const readControlAssetFindings = async (
   repo: CrqRepo,
-  rules: ReadonlyArray<MisconfigurationRuleTarget>,
   memberExternalIds: ReadonlyArray<string>,
   estate: ResolvedEstate,
   freshSince: Date | null,
 ): Promise<Map<string, ControlAssetFindings>> => {
-  const counted = rules.filter((rule) => memberExternalIds.includes(rule.capabilityExternalId));
-  const targets = [...new Set(counted.map((rule) => rule.capabilityExternalId))];
-  const [runsPerTarget, defects] = await Promise.all([
-    Promise.all(targets.map(async (capabilityExternalId) => (await repo.findEstateCountedFindings(capabilityExternalId, estate))
-      .filter((finding) => isTlsPqcCheckKind(finding.kind)))),
-    repo.findCountedDefects(counted.map(({ check, kind, capabilityExternalId }) => ({ check, kind, families: protectedFamilies(capabilityExternalId) })), estate),
-  ]);
-  const listings = await repo.findFindingListings([...new Set([
-    ...runsPerTarget.flat().map((run) => run.evidenceId),
-    ...defects.map((defect) => defect.evidenceId),
-  ])]);
+  const perMember = await Promise.all(memberExternalIds.map((capabilityExternalId) => repo.findEstateCountedFindings(capabilityExternalId, estate)));
+  const listings = await repo.findFindingListings([...new Set(perMember.flat().map((observation) => observation.evidenceId))]);
   const listed = new Map(listings.map(({ evidenceId, ...listing }) => [evidenceId, listing]));
-  const assetIds = new Set([...runsPerTarget.flat().map((run) => run.supportingAssetId), ...defects.map((defect) => defect.supportingAssetId)]);
-  const checksOf = (supportingAssetId: string) => runsPerTarget.map((runs) => runs
-    .filter((run) => run.supportingAssetId === supportingAssetId)
-    .map(({ evidenceId, failed, observedAt }): CountedCheck => ({ evidenceId, isExposed: failed, observedAt })));
-  return new Map([...assetIds].map((supportingAssetId) => [supportingAssetId, controlAssetFindingsOf(
-    checksOf(supportingAssetId),
-    defects.filter((defect) => defect.supportingAssetId === supportingAssetId).map((defect) => defect.evidenceId),
-    listed,
-    freshSince,
-  )]));
+  const assetIds = new Set(perMember.flat().map((observation) => observation.supportingAssetId));
+  const observationsOf = (supportingAssetId: string) => perMember.map((observations) => observations
+    .filter((observation) => observation.supportingAssetId === supportingAssetId)
+    .map(({ evidenceId, failed, observedAt, ages }): CountedCheck => ({ evidenceId, isExposed: failed, observedAt, ages })));
+  return new Map([...assetIds].map((supportingAssetId) => [supportingAssetId, controlAssetFindingsOf(observationsOf(supportingAssetId), listed, freshSince)]));
 };
 
 /**
@@ -1533,10 +1521,8 @@ const readControlAssets = async (
   }
   const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
   const policy = { measuredValidityDays: settings.measuredValidityDays };
-  const readings = members.flatMap(({ externalId }) => {
-    const checkName = measuredCheckOf(externalId);
-    return checkName === null ? [] : [{ capabilityExternalId: externalId, checkName }];
-  });
+  const measured = new Set((await repo.findMeasuredControls()).map((control) => control.capabilityExternalId));
+  const readings = members.flatMap(({ externalId }) => (measured.has(externalId) ? [externalId] : []));
   if (readings.length === 0) {
     return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
   }
@@ -1548,7 +1534,7 @@ const readControlAssets = async (
     repo.findHarvestScenarioUnqualifiedLinks(organizationId, estate),
     repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
     withFindings
-      ? repo.findMisconfigurationRuleTargets().then((rules) => readControlAssetFindings(repo, rules, memberIds, estate, freshSince))
+      ? readControlAssetFindings(repo, memberIds, estate, freshSince)
       : Promise.resolve(new Map<string, ControlAssetFindings>()),
   ]);
   const actedOnTechniques = new Set(actedOn);
@@ -1589,7 +1575,7 @@ const readControlAssets = async (
       supportingAssetId: summary.id,
       name: summary.name,
       derivedName: summary.derivedName,
-      findings: withFindings ? (findings.get(summary.id) ?? controlAssetFindingsOf([], [], new Map(), freshSince)) : null,
+      findings: withFindings ? (findings.get(summary.id) ?? controlAssetFindingsOf([], new Map(), freshSince)) : null,
       scenarios: (scenariosByAsset.get(summary.id) ?? [])
         .map(({ id, name, organizationId: scope }) => ({ id, name, organizationId: scope }))
         .sort((one, other) => one.name.localeCompare(other.name) || one.id.localeCompare(other.id)),
@@ -1854,20 +1840,24 @@ const runAttackRunEngine = async (
   }
   const categoryIds = [...new Set(applicablePairs.map((pair) => pair.categoryId))];
   const noReview: ReviewPricing = { baskets: [], differences: [], figures: [], exceedances: [] };
-  const [declaredControls, reviewPricing, misconfiguredAssets, estateAssets] = await Promise.all([
+  const freshSince = validityStart(settings, readAt);
+  const [declaredControls, reviewPricing, misconfiguredAssets, estateAssets, measuredControls] = await Promise.all([
     repo.findAttackRunControlInputs(techniqueIds, tenantId, scenario.organizationId, { rendersUnusableBlocks: harvestTechniqueExternalIds === null }),
     priceBudgetReviews ? deps.budgetReviews.getBudgetReviewPricing(scenario.organizationId) : Promise.resolve(noReview),
-    repo.findMisconfiguredAssetCounts(tenantId, estate),
+    repo.findMisconfiguredAssetCounts(tenantId, estate, freshSince),
     repo.findEstateAssetCountsByCategory(tenantId, estate),
+    repo.findMeasuredControls(),
   ]);
 
-  const auditedControls = withMisconfigurations(declaredControls, misconfiguredAssets, estateAssets);
+  const auditedControls = withMisconfigurations(
+    declaredControls, misconfiguredAssets, estateAssets, new Set(measuredControls.map((control) => control.capabilityExternalId)),
+  );
   const controls = harvestTechniqueExternalIds === null
     ? auditedControls
     : await withMeasuredCoverage(
       auditedControls,
-      (reading) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading, validityStart(settings, readAt)),
-      (checkedAt) => isFreshVerdict(checkedAt, settings.measuredValidityDays, readAt),
+      measuredControls,
+      (capabilityExternalId) => repo.findScenarioDataCarrierVerdicts(riskScenarioId, capabilityExternalId, freshSince),
     );
 
   const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
@@ -2073,18 +2063,14 @@ export const crqIndicatorsService = defineService(
     if (scenario === 'other-outcome') {
       return [];
     }
-    const [postures, settings] = await Promise.all([
-      repo.findCapabilityPosturesByExternalIds(MEASURED_CONTROLS.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId),
-      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
-    ]);
+    const [measuredControls, settings] = await Promise.all([repo.findMeasuredControls(), deps.crqIndicatorSettings.getCrqIndicatorSettings()]);
+    const postures = await repo.findCapabilityPosturesByExternalIds(measuredControls.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId);
     const parents = await repo.findCapabilityPosturesByExternalIds(
       postures.flatMap((posture) => posture.parentExternalId ?? []),
       tenantId,
       scenario.organizationId,
     );
     const now = new Date();
-    const isFresh = (checkedAt: Date | null) => isFreshVerdict(checkedAt, settings.measuredValidityDays, now);
-    const capabilityExternalIds = [...new Set(MEASURED_CONTROLS.map((control) => control.capabilityExternalId))];
     const toCompleteOf = new Map<string, Promise<number>>();
     const countToComplete = (controlId: string): Promise<number> => {
       const pending = toCompleteOf.get(controlId)
@@ -2093,26 +2079,19 @@ export const crqIndicatorsService = defineService(
       toCompleteOf.set(controlId, pending);
       return pending;
     };
-    return Promise.all(capabilityExternalIds.flatMap((capabilityExternalId) => {
-      const { checkName } = measuredInjectorsOf(capabilityExternalId)[0];
+    return Promise.all(measuredControls.flatMap((measured) => {
+      const { capabilityExternalId } = measured;
       const posture = postures.find((row) => row.externalId === capabilityExternalId);
       const parent = parents.find((row) => row.externalId === posture?.parentExternalId);
       const cap = parent === undefined ? undefined : layerCoverageCap(parent);
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
         const assetsControlId = posture.parentId ?? posture.id;
         const [carriers, toComplete, techniques] = await Promise.all([
-          repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }, validityStart(settings, now)),
+          repo.findScenarioDataCarrierVerdicts(riskScenarioId, capabilityExternalId, validityStart(settings, now)),
           countToComplete(assetsControlId),
           repo.findTechniqueIdsOfCapabilities([posture.id]),
         ]);
-        const read = await readMeasuredCarriers(
-          capabilityExternalId,
-          (reading) => (reading.checkName === checkName ? Promise.resolve(carriers) : repo.findScenarioDataCarrierVerdicts(riskScenarioId, reading, validityStart(settings, now))),
-          isFresh,
-        );
-        if (read === null) {
-          throw newError('A measured control has no injector', { capabilityExternalId });
-        }
+        const read = await readMeasuredCarriers(measured, () => Promise.resolve(carriers));
         const { counts } = read;
         const verdictOf = new Map(read.carriers.map((carrier) => [carrier.supportingAssetId, carrier.verdict]));
         const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
@@ -2127,7 +2106,6 @@ export const crqIndicatorsService = defineService(
           name: posture.name,
           parentId: posture.parentId,
           rungLabels: posture.rungLabels,
-          checkName,
           declaredStrengthRung: posture.strengthRung,
           declaredCoverageBucket: posture.coverageBucket,
           strengthRung,
@@ -2196,19 +2174,17 @@ export const crqIndicatorsService = defineService(
 
   /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
   getMeasuredControlTests: async ({ repo, deps }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {
-    const injectors = measuredInjectorsOf(capabilityExternalId);
-    if (injectors.length === 0) {
+    const measured = (await repo.findMeasuredControls()).find((control) => control.capabilityExternalId === capabilityExternalId);
+    if (measured === undefined) {
       return null;
     }
-    const [{ checkName }] = injectors;
-    const reach = largestReach(injectors);
+    const { reach } = measured;
     const { measuredValidityDays } = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
     const { passed, failed, targeted } = await repo.countLatestCheckVerdicts(
-      { capabilityExternalId, checkName },
-      measuredValidityDays === null ? undefined : new Date(Date.now() - measuredValidityDays * DAY_MS),
+      capabilityExternalId,
+      measuredValidityDays === null ? null : new Date(Date.now() - measuredValidityDays * DAY_MS),
     );
     return {
-      checkName,
       tested: passed + failed,
       passed,
       failed,
@@ -2246,15 +2222,13 @@ export const crqIndicatorsService = defineService(
   getAssetControlVerdict: async (
     { repo, deps }, params: { supportingAssetId: string, capabilityExternalId: string },
   ): Promise<ControlAssetVerdict | null> => {
-    const checkName = measuredCheckOf(params.capabilityExternalId);
-    if (checkName === null) {
+    const measured = await repo.findMeasuredControls();
+    if (!measured.some((control) => control.capabilityExternalId === params.capabilityExternalId)) {
       return null;
     }
     const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
-    const rows = await repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], { capabilityExternalId: params.capabilityExternalId, checkName }, validityStart(settings, new Date()));
-    const latest = rows.map(({ verdict, checkedAt }) => ({ verdict, checkedAt }));
-    const counted = rows.flatMap((row) => (row.counted === null ? [] : [row.counted]));
-    return controlAssetVerdictOf(latest, counted, { measuredValidityDays: settings.measuredValidityDays }, new Date()).verdict;
+    const [row] = await repo.findLatestCheckVerdictsOfAssets([params.supportingAssetId], params.capabilityExternalId, validityStart(settings, new Date()));
+    return controlAssetVerdictOf(row);
   },
 
   /**
@@ -2267,14 +2241,14 @@ export const crqIndicatorsService = defineService(
   getMisconfigurationFixLevers: async (
     { repo }, params: { supportingAssetIds: Array<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
   ): Promise<Array<MisconfigurationFixLever>> => {
-    const [carried, rules] = await Promise.all([
+    const [carried, targets] = await Promise.all([
       repo.findHarvestScenariosCarriedByAssets(params.supportingAssetIds),
-      repo.findMisconfigurationRuleTargets(),
+      repo.findMisconfigurationTargetsOnAssets(params.supportingAssetIds, params.checkName, params.kind),
     ]);
     if (carried.length === 0) {
       return [];
     }
-    const counting = misconfigurationCountingOf(rules, params.checkName, params.kind);
+    const counting = misconfigurationCountingOf(targets);
     const scenarioIds = [...new Set(carried.map((scenario) => scenario.id))];
     const [latestRuns, endpoints, levers] = await Promise.all([
       repo.findLatestRunsByScenarioIds(scenarioIds),
@@ -2337,11 +2311,11 @@ export const crqIndicatorsService = defineService(
     const [endpoints, settings] = await Promise.all([deps.thirdParties.getThirdPartyEndpoints(thirdPartyId), deps.crqIndicatorSettings.getCrqIndicatorSettings()]);
     const endpointIds = endpoints.map((endpoint) => endpoint.id);
     const freshSince = validityStart(settings, new Date());
-    const checkNames = [...new Set(MEASURED_CONTROLS.map((control) => control.checkName))];
+    const measuredControls = await repo.findMeasuredControls();
     const [checks, results, misconfigurations, carried, openaevAssets] = await Promise.all([
-      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, checkName, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, { capabilityExternalId, checkName }, freshSince) }))),
-      Promise.all(checkNames.map(async (checkName) => ({ checkName, rows: await repo.findAssetCheckResults(endpointIds, checkName, freshSince) }))),
+      Promise.all(measuredControls.map(async ({ capabilityExternalId }) =>
+        ({ capabilityExternalId, rows: await repo.findLatestCheckVerdictsOfAssets(endpointIds, capabilityExternalId, freshSince) }))),
+      Promise.all(OPENAEV_CHECK_NAMES.map(async (checkName) => ({ checkName, rows: await repo.findAssetCheckResults(endpointIds, checkName, freshSince) }))),
       repo.findOpenMisconfigurationsOfAssets(endpointIds),
       repo.findHarvestScenariosCarriedByAssets(endpointIds),
       repo.findOpenaevAssetsOfAssets(endpointIds),
@@ -2352,7 +2326,8 @@ export const crqIndicatorsService = defineService(
     const carriersByScenarioId = Map.groupBy(carried, (row) => row.id);
     const misconfigurationsByAssetId = Map.groupBy(misconfigurations, (row) => row.supportingAssetId);
     const failingByCapability = new Map(checks.map(({ capabilityExternalId, rows }) =>
-      [capabilityExternalId, new Set(rows.filter((row) => row.counted?.verdict === 'failed').map((row) => row.supportingAssetId))]));
+      [capabilityExternalId, new Set(rows.filter((row) => row.verdict === 'failed').map((row) => row.supportingAssetId))]));
+    const countedOf = (supportingAssetId: string) => worstCountedVerdict(checks.flatMap(({ rows }) => rows.filter((row) => row.supportingAssetId === supportingAssetId)));
     return {
       endpoints: endpoints.map((endpoint): ThirdPartyPostQuantumEndpoint => ({
         id: endpoint.id,
@@ -2363,7 +2338,7 @@ export const crqIndicatorsService = defineService(
         checks: results.flatMap(({ checkName, rows }) => rows
           .filter((row) => row.supportingAssetId === endpoint.id)
           .map((row): ThirdPartyEndpointCheck => {
-            const counted = checks.find((check) => check.checkName === checkName)?.rows.find((check) => check.supportingAssetId === endpoint.id);
+            const counted = countedOf(endpoint.id);
             return {
               checkName,
               verdict: row.verdict,
@@ -2415,11 +2390,10 @@ export const crqIndicatorsService = defineService(
     if (scenario === 'other-outcome') {
       return [];
     }
+    const capabilityExternalIds = (await repo.findMeasuredControls()).map((control) => control.capabilityExternalId);
     const [levers, postures] = await Promise.all([
-      measuredLeversOf(repo, [riskScenarioId]),
-      repo.findCapabilityPosturesByExternalIds(
-        MEASURED_CONTROLS.map((control) => control.capabilityExternalId), requireTenantId(eventOrigin), scenario.organizationId,
-      ),
+      measuredLeversOf(repo, [riskScenarioId], capabilityExternalIds),
+      repo.findCapabilityPosturesByExternalIds(capabilityExternalIds, requireTenantId(eventOrigin), scenario.organizationId),
     ]);
     return levers.flatMap((entry) => {
       const posture = postures.find((row) => row.id === entry.controlId);
@@ -2475,11 +2449,12 @@ export const crqIndicatorsService = defineService(
     if (scenario === 'unreadable' || scenario === 'other-outcome') {
       return null;
     }
+    const capabilityExternalIds = (await repo.findMeasuredControls()).map((control) => control.capabilityExternalId);
     const [levers, carriersByCheck, capabilities] = await Promise.all([
-      measuredLeversOf(repo, [riskScenarioId]),
-      Promise.all(MEASURED_CONTROLS.map(async ({ capabilityExternalId, checkName }) =>
-        ({ capabilityExternalId, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, { capabilityExternalId, checkName }) }))),
-      repo.findCapabilitiesByExternalIds(MEASURED_CONTROLS.map((control) => control.capabilityExternalId)),
+      measuredLeversOf(repo, [riskScenarioId], capabilityExternalIds),
+      Promise.all(capabilityExternalIds.map(async (capabilityExternalId) =>
+        ({ capabilityExternalId, carriers: await repo.findScenarioDataCarrierVerdicts(riskScenarioId, capabilityExternalId) }))),
+      repo.findCapabilitiesByExternalIds(capabilityExternalIds),
     ]);
     const failingOf = new Map(carriersByCheck.map(({ capabilityExternalId, carriers }) =>
       [capabilityExternalId, carriers.filter((carrier) => carrier.verdict === 'failed')]));

@@ -386,22 +386,22 @@ describe('Asset protecting controls', () => {
       }],
     });
 
-    it('should count each check against the control its rule names, failed by one failed port', async () => {
+    it('should count each check against every control the mapping of its definition names, failed by one failed port', async () => {
       await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
       await runCheck({ misconfigurationKinds: [], port: 8443, injectId: 'inject-2' });
 
       const dit = await control('DIT');
       expect(dit).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 }, defectCount: 0, sources: ['openaev'], findingCount: 1 });
       expect(dit?.results).toEqual([expect.objectContaining({ type: 'check', misconfigurationKind: 'legacy_protocol', failing: 1, passed: 0 })]);
-      expect(await control('DIT-PQC')).toMatchObject({ result: 'passed', compliance: { held: 2, total: 2 }, findingCount: 2 });
+      expect(await control('DIT-PQC')).toMatchObject({ result: 'failed', compliance: { held: 2, total: 3 }, findingCount: 3 });
       expect((await control('PKI'))?.compliance ?? null).toBeNull();
     });
 
-    it('should count a check for the control its rule names whatever run produced it', async () => {
+    it('should count a check for the controls its mapping names whatever run produced it', async () => {
       await runCheck({ misconfigurationKinds: ['legacy_protocol'], simulationId: 'simulation-9' });
 
       expect(await control('DIT')).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 } });
-      expect(await control('DIT-PQC')).toMatchObject({ result: 'passed', compliance: { held: 1, total: 1 } });
+      expect(await control('DIT-PQC')).toMatchObject({ result: 'failed', compliance: { held: 1, total: 2 } });
     });
 
     it('should count a simulated attack only through a security platform family implementing the control', async () => {
