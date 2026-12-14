@@ -22,8 +22,9 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterClearAll, FilterPill, FilterPillItem, FilterPillLabel, FilterPillSeparator } from '../../../components/ui/filter-pill';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { ListNoResults } from '../../../components/ui/list-no-results';
+import { ScrollAwayHeaderLayout } from '../../../components/ui/scroll-away-header-layout';
 import { useConfirmationDialog, usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
-import { declaredEstateComparisonChartOf, DeclaredEstateComparisonPopover } from '../../declared-estate';
+import { DeclaredEstateComparisonCard, declaredEstateComparisonChartOf } from '../../declared-estate';
 import { ScoreGaugeMark } from '../../finding-score';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { ManageScopeAssetsButton, useOpenScopeDrawer } from '../../organizations';
@@ -68,6 +69,8 @@ interface SupportingAsset {
 
 const TABLE_ID = 'supportingAssets';
 const PAGE_LIMIT = 50;
+/** Category rows the chart shows whole on a short viewport before "Show all categories". */
+const SHORT_VIEWPORT_CHART_ROWS = 3;
 const DEFAULT_SORTING = [{ id: 'name', desc: false }];
 
 /** The sentinel the `source` filter takes for an asset with no observation at all. */
@@ -431,7 +434,11 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
   }[emptyState];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5">
+    <ScrollAwayHeaderLayout
+      header={chart !== null && chart.rows.length > 0 && (
+        <DeclaredEstateComparisonCard chart={chart} declaredAt={declaredAt} onEstimate={estimateEstate} shortViewportRows={SHORT_VIEWPORT_CHART_ROWS} />
+      )}
+    >
       <DataPageLayout
         data={enrichedData}
         total={total}
@@ -537,16 +544,11 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
               count={activeFilterCount}
               onClearAll={() => applyFilters(SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS)}
             />
-            <span className="flex items-center gap-1">
-              <Text as="span" variant="content-compact" className="text-default-secondary">
-                {plural(total, { one: '# asset', other: '# assets' })}
-                {' · '}
-                {plural(observationCount, { one: '# source observation', other: '# source observations' })}
-              </Text>
-              {chart !== null && chart.rows.length > 0 && (
-                <DeclaredEstateComparisonPopover chart={chart} declaredAt={declaredAt} onEstimate={estimateEstate} />
-              )}
-            </span>
+            <Text as="span" variant="content-compact" className="text-default-secondary">
+              {plural(total, { one: '# asset', other: '# assets' })}
+              {' · '}
+              {plural(observationCount, { one: '# source observation', other: '# source observations' })}
+            </Text>
           </div>
         )}
         onCreate={() => setCreateSheetOpen(true)}
@@ -587,6 +589,6 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
           submitButtonText={<Trans>Go to the risk scope</Trans>}
         />
       )}
-    </div>
+    </ScrollAwayHeaderLayout>
   );
 };

@@ -14,6 +14,7 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { DataPageWithCards } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
+import { ScrollAwayHeaderLayout } from '../../../components/ui/scroll-away-header-layout';
 import { useConfirmationDialog } from '../../../hooks';
 import { RiskScopeFilter } from '../../organizations/components/risk-scope-filter';
 import { filterByRiskScope } from '../../organizations/risk-scope-filter-utils';
@@ -197,9 +198,9 @@ export const TreatmentPlansDataTable: FunctionComponent<TreatmentPlansDataTableP
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      {(isLoading || plans.length > 0) && <TreatmentPlansKpiBand plans={isLoading ? undefined : plans} />}
+    <ScrollAwayHeaderLayout header={(isLoading || plans.length > 0) && <TreatmentPlansKpiBand plans={isLoading ? undefined : plans} />}>
       <DataPageWithCards
+        fillHeight
         data={plans}
         columns={columns}
         isLoading={isLoading}
@@ -255,6 +256,6 @@ export const TreatmentPlansDataTable: FunctionComponent<TreatmentPlansDataTableP
         title={<Trans>Delete treatment plan</Trans>}
         description={<Trans>This will permanently delete this risk treatment plan and the control targets it holds. This action cannot be undone.</Trans>}
       />
-    </div>
+    </ScrollAwayHeaderLayout>
   );
 };

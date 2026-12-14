@@ -13,6 +13,7 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
+import { ScrollAwayHeaderLayout } from '../../../components/ui/scroll-away-header-layout';
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatMonthYear } from '../../../utils/date-utils';
@@ -161,15 +162,17 @@ export const BudgetReviewsDataTable: FunctionComponent<BudgetReviewsDataTablePro
 
   return (
     <>
-      <div className="flex flex-col gap-5">
-        {(isLoading || reviews.length > 0) && (
+      <ScrollAwayHeaderLayout
+        header={(isLoading || reviews.length > 0) && (
           <BudgetReviewsKpiBand
             reviews={isLoading ? undefined : reviews}
             toleranceCounts={toleranceScopes}
             tenantWide={organizationId === undefined}
           />
         )}
+      >
         <DataPageLayout
+          fillHeight
           data={reviews}
           columns={columns}
           isLoading={isLoading}
@@ -199,7 +202,7 @@ export const BudgetReviewsDataTable: FunctionComponent<BudgetReviewsDataTablePro
             />
           )}
         />
-      </div>
+      </ScrollAwayHeaderLayout>
       <BudgetReviewCreateDrawer
         open={isCreateOpen}
         onOpenChange={setCreateOpen}

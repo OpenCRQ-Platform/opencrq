@@ -12651,8 +12651,14 @@ msgstr "Afficher"
 msgid "Show all"
 msgstr "Tout afficher"
 
+msgid "Show all categories"
+msgstr "Afficher toutes les catégories"
+
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
+
+msgid "Show fewer categories"
+msgstr "Afficher moins de catégories"
 
 msgid "Show fewer techniques"
 msgstr "Afficher moins de techniques"

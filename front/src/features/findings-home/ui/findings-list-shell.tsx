@@ -4,11 +4,13 @@ import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { RouteTab } from '../../../components/shared';
 import { RouteTabs } from '../../../components/shared';
+import { ScrollAwayHeaderLayout } from '../../../components/ui/scroll-away-header-layout';
 import { useTRPC } from '../../../lib';
 import { FindingsKpiPanel, UniqueFindingsKpiPanel } from './findings-kpi-panel';
 
 interface FindingsListShellProps {
   view: 'all' | 'unique',
+  /** The list, a `DataPageLayout` with `fillHeight`. */
   children: ReactNode,
 }
 
@@ -51,8 +53,8 @@ export const FindingsListShell: FunctionComponent<FindingsListShellProps> = ({ v
   const isLoading = !isScopeResolved || isLoadingCounts || (!isClosedScope && isLoadingBaselines);
 
   return (
-    <div className="flex flex-col gap-5">
-      {view === 'unique'
+    <ScrollAwayHeaderLayout
+      header={view === 'unique'
         ? (
           <UniqueFindingsKpiPanel
             counts={counts}
@@ -62,8 +64,9 @@ export const FindingsListShell: FunctionComponent<FindingsListShellProps> = ({ v
           />
         )
         : <FindingsKpiPanel counts={counts} baselines={isClosedScope ? null : baselines} isLoading={isLoading} />}
+    >
       <RouteTabs tabs={tabs} />
       {children}
-    </div>
+    </ScrollAwayHeaderLayout>
   );
 };

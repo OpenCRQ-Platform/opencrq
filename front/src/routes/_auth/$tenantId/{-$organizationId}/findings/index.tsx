@@ -129,6 +129,7 @@ const FindingsPage = () => {
         pageIndex={page - 1}
         serverSorted
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
+        fillHeight
         headerActions={scope && (
           <ManageScopeAssetsButton organizationId={scope.id} priority="secondary">
             <Trans>Manage assets</Trans>
