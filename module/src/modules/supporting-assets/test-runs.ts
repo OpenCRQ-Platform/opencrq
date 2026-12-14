@@ -8,6 +8,26 @@ export interface TestRunReading {
   openOnly?: boolean,
 }
 
+/** The scenario of an observation joined to its finding: the scope it names, else the finding's own. */
+export const observationScenario = ({ views }: Pick<RepositoryContext, 'views'>) =>
+  sql<string | null>`case when ${views.assetEvidenceSources.scope} <> '' then ${views.assetEvidenceSources.scope} else ${views.assetEvidence.sourceScenarioId} end`;
+
+/**
+ * The scenario of a logged verdict joined to its finding: that of the observation the verdict came
+ * from, else the finding's own. `views.assetEvidenceSources` must not be in the caller's query.
+ */
+export const verdictScenario = ({ views }: Pick<RepositoryContext, 'views'>) => {
+  const observation = views.assetEvidenceSources;
+  const verdict = views.assetEvidenceVerdicts;
+  return sql<string | null>`coalesce((
+    select ${observationScenario({ views })} from ${observation}
+    where ${observation.assetEvidenceId} = ${verdict.assetEvidenceId}
+      and ${observation.connectorId} is not distinct from ${verdict.connectorId}
+      and ${observation.sourceFindingId} is not distinct from ${verdict.sourceFindingId}
+    limit 1
+  ), ${views.assetEvidence.sourceScenarioId})`;
+};
+
 /** When a run's observation was last seen, over the views of `viewsByTestRun` alone. */
 export const testRunSeenAt = sql.raw('"asset_evidence"."run_seen_at"');
 
@@ -25,7 +45,7 @@ export const viewsByTestRun = (
   const finding = views.assetEvidence;
   const observation = views.assetEvidenceSources;
   const ownScenario = sql`(${observation.scope} = '' or ${observation.scope} = ${finding.sourceScenarioId})`;
-  const scenario = sql<string | null>`case when ${observation.scope} <> '' then ${observation.scope} else ${finding.sourceScenarioId} end`;
+  const scenario = observationScenario({ views });
   // alias() takes a table, not the secured view.
   const newer = db
     .select({ id: observation.id, assetEvidenceId: observation.assetEvidenceId, scope: observation.scope, observedAt: observation.observedAt })

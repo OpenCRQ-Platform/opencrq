@@ -4,6 +4,7 @@ import type { RepositoryContext } from '../../registry';
 import type { EvidenceState, FindingListState } from './constants';
 import { and, desc, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import { findingDefinitionKind } from './finding-kind';
+import { verdictScenario } from './test-runs';
 
 /**
  * One finding's latest history row, for a `leftJoinLateral(..., LATERAL_ON)` beside the finding, or
@@ -49,33 +50,42 @@ export const verdictState = (isExposed: SQLWrapper) =>
   sql<EvidenceState>`case when ${isExposed} then 'applicable' when not ${isExposed} then 'dismissed' end`;
 
 /**
- * The latest test verdict of each finding `findings` keeps, as delivered by `upTo`, to join back on
- * those same findings: a reading of a past instant, which the stored verdict cannot answer. One
- * sorted pass over their verdicts, for a read covering many findings: a probe per finding loses past
- * a few thousand, and a pass over the tenant's whole log slows several times once its rows are not
- * stored in finding order.
+ * The latest test verdict of each test of the findings `findings` keeps, one per finding and
+ * scenario, as delivered by `upTo`, to join back on those same findings: a reading of a past instant,
+ * which the stored verdict cannot answer. One sorted pass over their verdicts, for a read covering
+ * many findings: a probe per finding loses past a few thousand, and a pass over the tenant's whole
+ * log slows several times once its rows are not stored in finding order.
  */
-// bounded-by: restricted inside to the findings its caller joins it back on
 export const latestVerdictsOf = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   findings: SQL,
   { upTo }: { upTo: Date },
-) => db
-  .selectDistinctOn([views.assetEvidenceVerdicts.assetEvidenceId], {
-    assetEvidenceId: views.assetEvidenceVerdicts.assetEvidenceId,
-    state: verdictState(views.assetEvidenceVerdicts.isExposed).as('state'),
-    observedAt: views.assetEvidenceVerdicts.observedAt,
-  })
-  .from(views.assetEvidenceVerdicts)
-  .innerJoin(views.assetEvidence, eq(views.assetEvidenceVerdicts.assetEvidenceId, views.assetEvidence.id))
-  .where(and(lte(views.assetEvidenceVerdicts.recordedAt, upTo), findings))
-  .orderBy(
-    views.assetEvidenceVerdicts.assetEvidenceId,
-    desc(views.assetEvidenceVerdicts.recordedAt),
-    desc(views.assetEvidenceVerdicts.observedAt),
-    desc(views.assetEvidenceVerdicts.id),
-  )
-  .as('latest_verdict');
+) => {
+  const verdict = views.assetEvidenceVerdicts;
+  const verdicts = db
+    .select({
+      id: verdict.id,
+      assetEvidenceId: verdict.assetEvidenceId,
+      scenario: verdictScenario({ views }).as('scenario'),
+      isExposed: verdict.isExposed,
+      observedAt: verdict.observedAt,
+      recordedAt: verdict.recordedAt,
+    })
+    .from(verdict)
+    .innerJoin(views.assetEvidence, eq(verdict.assetEvidenceId, views.assetEvidence.id))
+    .where(and(lte(verdict.recordedAt, upTo), findings))
+    .as('test_verdict');
+  // bounded-by: restricted inside to the findings its caller joins it back on
+  return db
+    .selectDistinctOn([verdicts.assetEvidenceId, verdicts.scenario], {
+      assetEvidenceId: verdicts.assetEvidenceId,
+      state: verdictState(verdicts.isExposed).as('state'),
+      observedAt: verdicts.observedAt,
+    })
+    .from(verdicts)
+    .orderBy(verdicts.assetEvidenceId, verdicts.scenario, desc(verdicts.recordedAt), desc(verdicts.observedAt), desc(verdicts.id))
+    .as('latest_verdict');
+};
 
 /**
  * A finding's latest test verdict as the finding stores it (`asset_evidence.latest_verdict_*`, kept by

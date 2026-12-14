@@ -17,7 +17,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
-import { testRunSeenAt, viewsByTestRun } from '../supporting-assets/test-runs';
+import { observationScenario, testRunSeenAt, verdictScenario, viewsByTestRun } from '../supporting-assets/test-runs';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
@@ -1192,59 +1192,65 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * The technique results {@link findValidationEvidence} selects, each with every test verdict logged
-   * on it, in the order the live read breaks them, its changes of state in order, and its
-   * observations reporting a result.
+   * The technique results {@link findValidationEvidence} selects, one per finding and scenario, each
+   * with every test verdict logged on it, in the order the live read breaks them, its changes of state
+   * in order, and its observations reporting a result.
+   *
+   * A verdict and a change of state belong to the scenario of the observation they came from: a
+   * finding merged from several holds each one's past apart. A change of state no observation marks
+   * is the whole finding's.
    */
   findValidationEvidenceTimeline: async ({ db, views }, estate: ResolvedEstate) => {
+    const runs = viewsByTestRun({ db, views });
     const rows = await db
-      .select({ id: views.assetEvidence.id, ...validationEvidenceColumns({ views }) })
-      .from(views.assetEvidence)
-      .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
-      .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
+      .select({ id: runs.assetEvidence.id, ...validationEvidenceColumns({ views: runs }) })
+      .from(runs.assetEvidence)
+      .innerJoin(runs.mitreTechniques, eq(runs.assetEvidence.mitreTechniqueId, runs.mitreTechniques.id))
+      .innerJoin(runs.supportingAssets, eq(runs.assetEvidence.supportingAssetId, runs.supportingAssets.id))
       .where(and(
-        isNotNull(views.assetEvidence.mitreTechniqueId),
-        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+        isNotNull(runs.assetEvidence.mitreTechniqueId),
+        estateFilter({ db, views }, estate, runs.assetEvidence.supportingAssetId),
       ));
+    const sources = views.assetEvidenceSources;
+    const verdict = views.assetEvidenceVerdicts;
     const verdicts = await db
       .select({
-        assetEvidenceId: views.assetEvidenceVerdicts.assetEvidenceId,
-        id: views.assetEvidenceVerdicts.id,
-        state: verdictState(views.assetEvidenceVerdicts.isExposed),
-        observedAt: views.assetEvidenceVerdicts.observedAt,
-        recordedAt: views.assetEvidenceVerdicts.recordedAt,
+        assetEvidenceId: verdict.assetEvidenceId,
+        scenario: verdictScenario({ views }),
+        id: verdict.id,
+        state: verdictState(verdict.isExposed),
+        observedAt: verdict.observedAt,
+        recordedAt: verdict.recordedAt,
       })
-      .from(views.assetEvidenceVerdicts)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceVerdicts.assetEvidenceId))
+      .from(verdict)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, verdict.assetEvidenceId))
       .where(and(
         isNotNull(views.assetEvidence.mitreTechniqueId),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
-      .orderBy(
-        views.assetEvidenceVerdicts.assetEvidenceId,
-        asc(views.assetEvidenceVerdicts.recordedAt),
-        asc(views.assetEvidenceVerdicts.observedAt),
-        asc(views.assetEvidenceVerdicts.id),
-      );
+      .orderBy(verdict.assetEvidenceId, asc(verdict.recordedAt), asc(verdict.observedAt), asc(verdict.id));
 
     const history = views.assetEvidenceHistory;
     const standing = await db
       .select({
         assetEvidenceId: history.assetEvidenceId,
+        marked: sql<boolean>`${sources.id} is not null`,
+        scenario: observationScenario({ views }),
         at: history.stateChangedAt,
         standing: sql<boolean>`${listStateOf(history.state, history.origin, sql`'expectation'`)} in ('applicable', 'passed')`,
       })
       .from(history)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
+      .leftJoin(sources, eq(sources.id, history.assetEvidenceSourceId))
       .where(and(
         isNotNull(views.assetEvidence.mitreTechniqueId),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
       .orderBy(history.assetEvidenceId, asc(history.stateChangedAt), asc(history.id));
-    const sources = views.assetEvidenceSources;
     const observations = await db
       .select({
         assetEvidenceId: sources.assetEvidenceId,
+        scenario: observationScenario({ views }),
         seenAt: sql<Date>`coalesce(${sources.lastSeenAt}, ${sources.observedAt})`.mapWith(sources.observedAt),
         // Closing an observation stamps its `observedAt`, a withdrawal its `withdrawnAt`.
         closedAt: sql<Date | null>`case when ${sources.status} = 'open' then null else coalesce(${sources.withdrawnAt}, ${sources.observedAt}) end`.mapWith(sources.observedAt),
@@ -1257,23 +1263,36 @@ export const controlValidationRepository = defineRepository({
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
 
-    const byEvidence = <R extends { assetEvidenceId: string }, T>(list: ReadonlyArray<R>, entryOf: (row: R) => T): Map<string, Array<T>> => {
+    const testOf = (assetEvidenceId: string, scenario: string | null): string => JSON.stringify([assetEvidenceId, scenario]);
+    const testsOfFinding = Map.groupBy(rows, (row) => row.id);
+    const byTest = <R extends { assetEvidenceId: string, scenario: string | null, marked?: boolean }, T>(
+      list: ReadonlyArray<R>,
+      entryOf: (row: R) => T,
+    ): Map<string, Array<T>> => {
       const grouped = new Map<string, Array<T>>();
       for (const row of list) {
-        const group = grouped.get(row.assetEvidenceId) ?? [];
-        group.push(entryOf(row));
-        grouped.set(row.assetEvidenceId, group);
+        const tests = row.marked === false
+          ? (testsOfFinding.get(row.assetEvidenceId) ?? []).map((test) => testOf(test.id, test.sourceScenarioId))
+          : [testOf(row.assetEvidenceId, row.scenario)];
+        for (const test of tests) {
+          const group = grouped.get(test) ?? [];
+          group.push(entryOf(row));
+          grouped.set(test, group);
+        }
       }
       return grouped;
     };
-    const verdictsByEvidence = byEvidence(verdicts, ({ id, state, observedAt, recordedAt }): TimelineVerdict => ({ id, state, observedAt, recordedAt }));
-    const standingByEvidence = byEvidence(standing, ({ at, standing: stands }): TimelineStanding => ({ at, standing: stands }));
-    const observationsByEvidence = byEvidence(observations, ({ seenAt, closedAt }): TimelineObservation => ({ seenAt, closedAt }));
-    return rows.map(({ id, ...row }) => ({
-      ...row,
-      verdicts: verdictsByEvidence.get(id) ?? [],
-      standing: standingByEvidence.get(id) ?? [],
-      observations: observationsByEvidence.get(id) ?? [],
-    }));
+    const verdictsByTest = byTest(verdicts, ({ id, state, observedAt, recordedAt }): TimelineVerdict => ({ id, state, observedAt, recordedAt }));
+    const standingByTest = byTest(standing, ({ at, standing: stands }): TimelineStanding => ({ at, standing: stands }));
+    const observationsByTest = byTest(observations, ({ seenAt, closedAt }): TimelineObservation => ({ seenAt, closedAt }));
+    return rows.map(({ id, ...row }) => {
+      const test = testOf(id, row.sourceScenarioId);
+      return {
+        ...row,
+        verdicts: verdictsByTest.get(test) ?? [],
+        standing: standingByTest.get(test) ?? [],
+        observations: observationsByTest.get(test) ?? [],
+      };
+    });
   },
 });

@@ -77,16 +77,19 @@ export const insertSyncedVerdict = async (
     changedByUserId: null,
     origin: state === 'applicable' ? 'exposed' : 'not_exposed',
   }]);
+  const observed = expectationType !== null && options.observed !== false;
+  const sourceFindingId = options.scope ? `openaev:${evidenceId}:${options.scope}` : `openaev:${evidenceId}`;
   await db.insert(assetEvidenceVerdicts).values([{
     id: uuidv7(),
     tenantId,
     assetEvidenceId: evidenceId,
     connectorId: options.connectorId ?? null,
+    sourceFindingId: observed ? sourceFindingId : null,
     isExposed: state === 'applicable',
     observedAt: at,
     recordedAt: at,
   }]);
-  if (expectationType !== null && options.observed !== false) {
+  if (observed) {
     const replayedAt = !options.scope && evaluatedAt !== null && evaluatedAt > at ? evaluatedAt : at;
     const observation = {
       status: 'open' as const,
@@ -103,7 +106,7 @@ export const insertSyncedVerdict = async (
       assetEvidenceId: evidenceId,
       connectorId: options.connectorId ?? null,
       source: 'openaev',
-      sourceFindingId: options.scope ? `openaev:${evidenceId}:${options.scope}` : `openaev:${evidenceId}`,
+      sourceFindingId,
       scope: options.scope ?? '',
       ...observation,
     }]).onConflictDoUpdate({

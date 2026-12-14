@@ -6,10 +6,11 @@ import {
   controlCapabilityEdges,
   controlCapabilityTechniqueOverrides,
   controlProvenPostureHistory,
+  mergeFindings,
   securityPlatformFamilyControls,
   TECHNIQUE_T1027,
 } from '@app/module';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
@@ -303,6 +304,45 @@ describe('Proven posture history', () => {
       { tested: 1, tests: 1, changedAt: midnightOf(daysAgo(29)), replayed: true },
       { tested: 0, tests: 0, changedAt: midnightOf(daysAgo(9)), replayed: true },
     ]);
+  });
+
+  it('replays each scenario of a merged finding on its own past, as it did before the merge', async () => {
+    const assetId = await createAsset('Workstation');
+    const scenarioResult = async (scenarioId: string, state: 'applicable' | 'dismissed', at: Date): Promise<string> => {
+      const id = uuidv7();
+      await db.insert(assetEvidence).values([{
+        id, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
+        securityPlatformType: EDR_PLATFORM_TYPE, sourceScenarioId: scenarioId, sourceSimulationId: `simulation-${scenarioId}`, evaluatedAt: at,
+      }]);
+      await insertSyncedVerdict(id, state, at, { scope: scenarioId });
+      return id;
+    };
+    const replayedLines = async () => (await edrPreventionLines()).filter(({ replayed }) => replayed)
+      .map(({ tested, tests, heldTests, changedAt }) => ({ tested, tests, heldTests, changedAt }));
+    let before: Awaited<ReturnType<typeof replayedLines>> = [];
+    await db.execute(sql`alter table asset_evidence drop constraint asset_evidence_uq`);
+    try {
+      const held = await scenarioResult('scenario-1', 'dismissed', daysAgo(30));
+      const gotThrough = await scenarioResult('scenario-2', 'applicable', daysAgo(20));
+      await db.insert(assetEvidenceHistory).values([{
+        id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: gotThrough, state: 'dismissed', stateChangedAt: daysAgo(10), origin: 'user', reason: 'Accepted',
+      }]);
+      await record();
+      before = await replayedLines();
+      await db.delete(controlProvenPostureHistory).where(eq(controlProvenPostureHistory.tenantId, adminTenantId));
+
+      await mergeFindings(db, [gotThrough], [held]);
+    } finally {
+      await db.execute(sql`alter table asset_evidence add constraint asset_evidence_uq unique (supporting_asset_id, definition_id)`);
+    }
+    await record();
+
+    expect(before).toEqual([
+      { tested: 1, tests: 1, heldTests: 1, changedAt: midnightOf(daysAgo(29)) },
+      { tested: 1, tests: 2, heldTests: 1, changedAt: midnightOf(daysAgo(19)) },
+      { tested: 1, tests: 1, heldTests: 1, changedAt: midnightOf(daysAgo(9)) },
+    ]);
+    expect(await replayedLines()).toEqual(before);
   });
 
   it('never reads nor touches another tenant’s lines', async () => {
