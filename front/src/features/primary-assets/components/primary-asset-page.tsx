@@ -9,8 +9,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
 import { useRef, useState } from 'react';
 import type { PrimaryAssetFormPart } from './primary-asset-form-fields';
-import { CardField, InfoField, SectionCard } from '../../../components/shared';
-import { EmptyValue } from '../../../components/ui/empty-value';
+import { CardField, DescriptionField, InfoField, SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { PrimaryAssetDependenciesCard } from '../../asset-dependencies/components/primary-asset-dependencies-card';
 import { formatDuration, securityCriterionLabel } from '../primary-asset-fields-labels';
@@ -66,9 +65,7 @@ export const PrimaryAssetPage: FunctionComponent<{ primaryAsset: PageAsset }> = 
           <InfoField title={t`Business function`} value={primaryAsset.businessFunction} />
           <InfoField title={t`Owner`} value={primaryAsset.owner?.name} />
         </div>
-        <CardField title={t`Description`}>
-          <p className="whitespace-pre-wrap break-words">{primaryAsset.description ?? <EmptyValue />}</p>
-        </CardField>
+        <DescriptionField title={t`Description`} value={primaryAsset.description} />
       </SectionCard>
 
       <div className="grid grid-cols-2 items-start gap-6">

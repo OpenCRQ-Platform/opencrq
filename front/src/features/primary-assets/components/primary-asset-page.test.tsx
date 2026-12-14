@@ -15,6 +15,11 @@ vi.mock('./primary-asset-update-sheet', () => ({
 }));
 
 beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  });
   i18n.load('en', {});
   i18n.activate('en');
 });

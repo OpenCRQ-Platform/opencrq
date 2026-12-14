@@ -4,14 +4,15 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCopyToClipboard } from './use-copy-to-clipboard';
 
+// Defined rather than assigned: a file run earlier in the same worker may leave `clipboard` as a getter (user-event's stub).
+const stubClipboard = (writeText: () => Promise<void>) => {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true });
+};
+
 describe('useCopyToClipboard', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    Object.assign(navigator, {
-      clipboard: {
-        writeText: vi.fn().mockResolvedValue(undefined),
-      },
-    });
+    stubClipboard(vi.fn().mockResolvedValue(undefined));
   });
 
   afterEach(() => {
@@ -81,11 +82,7 @@ describe('useCopyToClipboard', () => {
   });
 
   it('should handle clipboard API failure gracefully', async () => {
-    Object.assign(navigator, {
-      clipboard: {
-        writeText: vi.fn().mockRejectedValue(new Error('Permission denied')),
-      },
-    });
+    stubClipboard(vi.fn().mockRejectedValue(new Error('Permission denied')));
     const { result } = renderHook(() => useCopyToClipboard());
     await act(async () => {
       await result.current.copy('test');
