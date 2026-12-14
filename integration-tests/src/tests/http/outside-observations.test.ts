@@ -1,5 +1,5 @@
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, controlCapabilities, findingDefinitionMappings, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceSourceSoftware, controlCapabilities, findingDefinitionMappings, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
 import { asc, count, eq } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
@@ -122,6 +122,83 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
     expect(retried.statusCode).toBe(200);
     expect({ observations: await observationsOfAsset(), history: await historyCount() }).toEqual(before);
+  });
+
+  it('keeps every field of the latest message on its observation, which an older or an identical message leaves as it says', async () => {
+    const { plainToken } = await register('acme');
+    const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
+    const message = (minutes: number, sent: Partial<ObservationMessage>): ObservationMessage => ({ ...cveMessage({ id: 'm-1', assetId, observedAt: at(minutes), cve: CVE_ID }), ...sent });
+    const full = message(10, {
+      scope: 'web',
+      subSource: 'acme-web',
+      severity: { level: 'high', reported: 'Important', cvss: 8.1 },
+      remediation: 'Upgrade httpd to 2.4.62.',
+      tags: ['internet-facing', 'pci'],
+      provenance: { product: 'Acme Scanner 4.2' },
+      versions: { installed: '2.4.1' },
+      software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
+    });
+    const observation = async () => {
+      const [row] = await db.select({
+        severityLevel: assetEvidenceSources.severityLevel,
+        reportedSeverity: assetEvidenceSources.reportedSeverity,
+        cvssScore: assetEvidenceSources.cvssScore,
+        remediation: assetEvidenceSources.remediation,
+        tags: assetEvidenceSources.tags,
+        reportingProduct: assetEvidenceSources.reportingProduct,
+        scope: assetEvidenceSources.scope,
+        subSource: assetEvidenceSources.subSource,
+        readsVersion: assetEvidenceSources.readsVersion,
+        firstSeenAt: assetEvidenceSources.firstSeenAt,
+        lastReportedAt: assetEvidenceSources.lastReportedAt,
+        updatedAt: assetEvidenceSources.updatedAt,
+      }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'acme:m-1'));
+      const software = await db.select({ vendor: assetEvidenceSourceSoftware.vendor, name: assetEvidenceSourceSoftware.name, version: assetEvidenceSourceSoftware.version })
+        .from(assetEvidenceSourceSoftware);
+      return { ...row, software };
+    };
+    const said = ({ lastReportedAt: _reported, updatedAt: _updated, ...rest }: Awaited<ReturnType<typeof observation>>) => rest;
+
+    expect((await post(plainToken, { messages: [full] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    const kept = await observation();
+    expect(said(kept)).toEqual({
+      severityLevel: 'high',
+      reportedSeverity: 'Important',
+      cvssScore: 8.1,
+      remediation: 'Upgrade httpd to 2.4.62.',
+      tags: ['internet-facing', 'pci'],
+      reportingProduct: 'Acme Scanner 4.2',
+      scope: 'web',
+      subSource: 'acme-web',
+      readsVersion: true,
+      firstSeenAt: at(10),
+      software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
+    });
+
+    await post(plainToken, { messages: [full] });
+    const resent = await observation();
+    expect([said(resent), resent.updatedAt]).toEqual([said(kept), kept.updatedAt]);
+
+    const older = await post(plainToken, { messages: [message(5, { scope: 'db', subSource: 'other', software: [{ vendor: null, name: 'nginx', version: '1.0' }] })] });
+    expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
+    const afterOlder = await observation();
+    expect(said(afterOlder)).toEqual({ ...said(kept), firstSeenAt: at(5) });
+    expect(afterOlder.lastReportedAt.getTime()).toBeGreaterThan(kept.lastReportedAt.getTime());
+
+    await post(plainToken, { messages: [message(20, {})] });
+    expect(said(await observation())).toEqual({
+      severityLevel: null,
+      reportedSeverity: null,
+      cvssScore: null,
+      remediation: null,
+      tags: null,
+      reportingProduct: null,
+      scope: '',
+      subSource: null,
+      readsVersion: false,
+      firstSeenAt: at(5),
+      software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
+    });
   });
 
   it('files one finding with two observations when the endpoint and the XTM One push report the same CVE', async () => {

@@ -495,6 +495,11 @@ const upsertEvidenceBatch = async (
       externalReference: message.provenance?.link ?? null,
       sourceInjectorContractId: message.provenance?.injectorContract ?? null,
       reportedSeverity: message.severity?.reported ?? null,
+      severityLevel: message.severity?.level ?? null,
+      cvssScore: message.severity?.cvss ?? null,
+      remediation: message.remediation ?? null,
+      tags: message.tags?.length ? [...message.tags] : null,
+      reportingProduct: message.provenance?.product ?? null,
       reportedCweIds: message.subject.cwe?.length ? [...message.subject.cwe] : null,
       installedVersion: message.versions?.installed ?? null,
       fixedVersion: message.versions?.fixed ?? null,
@@ -517,11 +522,9 @@ const upsertEvidenceBatch = async (
   }
   const softwareReports = sourceReports.flatMap(({ row, software }) => {
     const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-    // Only a connector names software; an XTM One push carries none.
-    const { connectorId } = row;
-    return software === undefined || connectorId === null || (standing && !supersedes(row, standing)) ? [] : [{
+    return software === undefined || (standing && !supersedes(row, standing)) ? [] : [{
       assetEvidenceId: row.assetEvidenceId,
-      connectorId,
+      connectorId: row.connectorId,
       sourceFindingId: row.sourceFindingId,
       software,
     }];

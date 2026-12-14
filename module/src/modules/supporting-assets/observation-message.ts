@@ -6,7 +6,9 @@ import {
   FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
   FINDING_DEFINITION_KIND_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
+  OBSERVATION_CVSS_MAX,
   OBSERVATION_RESULT_VALUES,
+  OBSERVATION_SEVERITY_LEVELS,
   OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
   OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
@@ -16,8 +18,6 @@ export const OBSERVATION_MESSAGE_VERSION = '1.0';
 
 export const OBSERVATION_LOCATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_PROTOCOL_MAX_LENGTH = 32;
-
-export const OBSERVATION_SEVERITY_LEVELS = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
 const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
@@ -125,7 +125,7 @@ export const observationMessageSchema = z.strictObject({
   severity: z.strictObject({
     level: z.enum(OBSERVATION_SEVERITY_LEVELS).nullable().optional(),
     reported: text(OBSERVATION_SHORT_TEXT_MAX_LENGTH),
-    cvss: z.number().min(0).max(10).nullable().optional(),
+    cvss: z.number().min(0).max(OBSERVATION_CVSS_MAX).nullable().optional(),
   }).optional(),
   software: z.array(z.strictObject({ vendor: softwareText.nullable().default(null), name: softwareText, version: softwareText })).max(OBSERVATION_SOFTWARE_MAX).optional(),
   versions: z.strictObject({
