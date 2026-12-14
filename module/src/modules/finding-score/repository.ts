@@ -824,12 +824,29 @@ const estateRunVerdictsUpTo = (
 );
 
 /**
- * The names of the sources behind a set of observations joined to their connector: a connector's
- * source, or an outside source's type, which no connector carries.
+ * The name of the source behind an observation joined, left, to its connector: a connector's source,
+ * or an outside source's type, which no connector carries. Null for a finding attached by hand.
  */
+const reportedSourceName = (views: RepositoryContext['views']) =>
+  sql<string | null>`coalesce(${views.integrationSettings.source}, case when ${isOutsideObservation(views)} then ${views.assetEvidenceSources.source} end)`;
+
 const reportedSourceNames = (views: RepositoryContext['views']) => {
-  const name = sql`coalesce(${views.integrationSettings.source}, case when ${isOutsideObservation(views)} then ${views.assetEvidenceSources.source} end)`;
+  const name = reportedSourceName(views);
   return sql<Array<string>>`coalesce(array_agg(distinct ${name}) filter (where ${name} is not null), array[]::text[])`;
+};
+
+/** The sources reporting the findings `where` selects, by name, in order; `where` may read the findings and their scores. */
+const reportedSourcesWhere = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, where: SQL | undefined): Promise<Array<string>> => {
+  const name = reportedSourceName(views);
+  const rows = await db
+    .selectDistinct({ source: sql<string>`${name}`.as('source_name') })
+    .from(views.assetEvidenceSources)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+    .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+    .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+    .where(and(where, sql`${name} is not null`))
+    .orderBy(sql`source_name`);
+  return rows.map((row) => row.source);
 };
 
 /**
@@ -2598,14 +2615,7 @@ export const findingScoreRepository = defineRepository({
         .innerJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, views.supportingAssetSources.id))
         .where(and(memberWhere, isNotNull(views.supportingAssetMachineProperties.platform)))
         .orderBy(asc(views.supportingAssetMachineProperties.platform)),
-      db
-        .selectDistinct({ source: views.integrationSettings.source })
-        .from(views.assetEvidence)
-        .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-        .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
-        .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-        .where(memberWhere)
-        .orderBy(asc(views.integrationSettings.source)),
+      reportedSourcesWhere({ db, views }, memberWhere),
     ]);
 
     return {
@@ -2616,7 +2626,7 @@ export const findingScoreRepository = defineRepository({
       tactics,
       affectedAssetCount: figures?.affectedAssetCount ?? 0,
       platforms: platforms.flatMap((row) => (row.platform === null ? [] : [row.platform])),
-      sources: sources.map((row) => row.source),
+      sources,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
     };
@@ -2656,25 +2666,9 @@ export const findingScoreRepository = defineRepository({
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
         .where(and(memberWhere, isNotNull(views.assetEvidence.misconfigurationPort)))
         .orderBy(asc(views.assetEvidence.misconfigurationPort)),
-      // An external connector is no connector of the tenant: its observations name it by their own source.
-      params.check === 'outside-weakness'
-        ? db
-          .selectDistinct({ source: views.assetEvidenceSources.source })
-          .from(views.assetEvidence)
-          .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-          .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-          .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
-          .where(memberWhere)
-          .orderBy(asc(views.assetEvidenceSources.source))
-        : db
-          .selectDistinct({ source: views.integrationSettings.source })
-          .from(views.assetEvidence)
-          .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-          .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-          .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
-          .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-          .where(memberWhere)
-          .orderBy(asc(views.integrationSettings.source)),
+      reportedSourcesWhere({ db, views }, and(memberWhere, exists(db.select({ one: sql`1` })
+        .from(views.supportingAssets)
+        .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
       db.select({ value: count() }).from(perAsset).where(eq(perAsset.passed, true)),
     ]);
     return {
@@ -2686,7 +2680,7 @@ export const findingScoreRepository = defineRepository({
       passedAssetCount: passed?.value ?? 0,
       thirdPartyAssetCount: figures?.thirdPartyAssetCount ?? 0,
       ports: ports.flatMap((row) => (row.port === null ? [] : [row.port])),
-      sources: sources.map((row) => row.source),
+      sources,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
       /** The finding a test reported last, whose test a rerun launches again. */
@@ -2828,20 +2822,11 @@ export const findingScoreRepository = defineRepository({
     return row;
   },
 
-  findUniqueCveFindingSources: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> => {
-    const rows = await db
-      .selectDistinct({ source: views.integrationSettings.source })
-      .from(views.assetEvidenceSources)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
-      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-      .where(and(
-        uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
-        ofCve({ db, views }, params.cveId),
-      ))
-      .orderBy(asc(views.integrationSettings.source));
-    return rows.map((row) => row.source);
-  },
+  findUniqueCveFindingSources: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> =>
+    reportedSourcesWhere({ db, views }, and(
+      uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
+      ofCve({ db, views }, params.cveId),
+    )),
 
   /** The inputs of the CVE's unique score, a level per truncated figure rather than a row per finding. */
   findUniqueCveFindingLevels: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }) => {
