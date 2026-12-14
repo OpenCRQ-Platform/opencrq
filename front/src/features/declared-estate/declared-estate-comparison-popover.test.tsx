@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DeclaredEstateComparisonChart } from './declared-estate-utils';
@@ -51,6 +52,31 @@ describe('DeclaredEstateComparisonPopover', () => {
 
     fireEvent.click(trigger());
     expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Assets per category' }));
+  });
+
+  it('should close on a single Escape after a mouse open', async () => {
+    const user = userEvent.setup();
+    render(<DeclaredEstateComparisonPopover chart={chart} declaredAt={null} />, { wrapper });
+
+    await user.click(trigger());
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('list')).toBeNull());
+  });
+
+  it('should close on a single Escape after a keyboard open, and give the focus back to its button', async () => {
+    const user = userEvent.setup();
+    render(<DeclaredEstateComparisonPopover chart={chart} declaredAt={null} />, { wrapper });
+
+    await user.tab();
+    expect(document.activeElement).toBe(trigger());
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('list')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger()));
   });
 
   it('should close before handing over to the estimate', () => {
