@@ -45,8 +45,11 @@ export const findingSourceUnappliedMessages = pgTable('finding_source_unapplied_
   /** Null for a closing, which has none, and for an item that names no readable id. */
   messageId: text('message_id'),
   outcome: text('outcome').notNull().$type<UnappliedObservationOutcome>(),
-  /** The refusal code, null on a message whose asset is unknown. */
+  /** The refusal code, or on a message whose asset is unknown why its hints named none, null when they named nothing. */
   reason: text('reason'),
+  /** What a message whose asset is unknown named its asset by, cut to `UNAPPLIED_SENT_MAX_LENGTH`. */
+  sourceAssetId: text('source_asset_id'),
+  hints: text('hints'),
 }, (table) => [
   foreignKey({
     name: 'finding_source_unapplied_messages_registration_tenant_fk',

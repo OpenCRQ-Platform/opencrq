@@ -14,13 +14,13 @@ const refusalSentence = (reason: ObservationRefusal): string => {
     case 'moved_asset': return t`Its id was first sent on another asset`;
     case 'moved_subject': return t`Its id was first sent for another finding`;
     case 'closing_not_allowed': return t`A closing statement from a source that sends its own closings`;
-    case 'kind_not_accepted': return t`A kind of finding this source cannot send`;
   }
 };
 
 const callRefusalSentence = (reason: FindingSourceCallRefusal): string => {
   switch (reason) {
     case 'rate_limited': return t`Over 60 calls a minute`;
+    case 'too_many_at_once': return t`Over 4 calls at once`;
     case 'body_too_large': return t`A body over 1 MiB`;
     case 'not_json': return t`A body that is not JSON`;
     case 'too_many_messages': return t`More than 200 messages`;
@@ -32,15 +32,25 @@ const isCode = <V extends string>(codes: ReadonlyArray<V>, value: string): value
 
 const OBSERVATION_REFUSALS: ReadonlyArray<ObservationRefusal> = [
   'invalid_message', 'unknown_version', 'result_not_allowed', 'result_missing', 'status_not_allowed', 'subject_missing',
-  'subject_not_cve', 'location_invalid', 'moved_asset', 'moved_subject', 'closing_not_allowed', 'kind_not_accepted',
+  'subject_not_cve', 'location_invalid', 'moved_asset', 'moved_subject', 'closing_not_allowed',
 ];
 
-const CALL_REFUSALS: ReadonlyArray<FindingSourceCallRefusal> = ['rate_limited', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request'];
+const CALL_REFUSALS: ReadonlyArray<FindingSourceCallRefusal> = ['rate_limited', 'too_many_at_once', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request'];
+
+const assetUnknownSentence = (reason: string | null): string => {
+  switch (reason) {
+    case 'several_assets_match': return t`Its hints match several assets`;
+    case 'hints_too_weak': return t`Its hints are too weak to name an asset: send a fully qualified name or another identifier`;
+    case 'subject_unknown': return t`Its asset was found, but OpenCRQ holds no such CVE or technique`;
+    case null:
+    default: return t`No asset matches it`;
+  }
+};
 
 /** A row of the Not applied table, read as a sentence; a code this screen does not know yet reads as itself. */
 export const unappliedReason = (row: { outcome: 'refused' | 'asset_unknown' | 'call_refused', reason: string | null }): string => {
   if (row.outcome === 'asset_unknown') {
-    return t`No asset matches it`;
+    return assetUnknownSentence(row.reason);
   }
   const reason = row.reason ?? '';
   if (row.outcome === 'call_refused') {

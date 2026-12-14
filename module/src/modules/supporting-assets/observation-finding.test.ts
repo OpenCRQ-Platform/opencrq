@@ -69,4 +69,14 @@ describe('findingColumnsOf', () => {
       .toEqual({ ...none, misconfigurationCheck: 'xtm-one-weakness', misconfigurationKind: 'xtm_one_weakness', misconfigurationDetail: 'SMB signing not required' });
     expect(findingColumnsOf('microsoft_graph', weakness, references)).toBeNull();
   });
+
+  it('files an external connector\'s misconfiguration by its code, else its name, whatever the connector', () => {
+    const coded = valid({ kind: 'misconfiguration', subject: { code: ' SMB-SIGNING-OFF ', name: 'SMB signing not required' } });
+    const named = valid({ kind: 'misconfiguration', subject: { name: ' SMB signing not required ' } });
+    const outside = { ...none, misconfigurationCheck: 'outside-weakness', misconfigurationKind: 'outside_weakness' };
+
+    expect(findingColumnsOf('acme_scanner', coded, references)).toEqual({ ...outside, misconfigurationDetail: 'SMB-SIGNING-OFF' });
+    expect(findingColumnsOf('other_scanner', coded, references)).toEqual({ ...outside, misconfigurationDetail: 'SMB-SIGNING-OFF' });
+    expect(findingColumnsOf('acme_scanner', named, references)).toEqual({ ...outside, misconfigurationDetail: 'SMB signing not required' });
+  });
 });

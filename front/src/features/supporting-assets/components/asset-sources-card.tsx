@@ -5,8 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { AssetCategory, AssetCriticality } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { OpenaevSourceAsset } from '../source-external-url';
-import { InfoTooltip, MetricInfo } from '../../../components/shared';
-import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
+import { CutText, InfoTooltip, MetricInfo, TooltipHintProvider } from '../../../components/shared';
+import { getConnectorIconBySource, getConnectorNameBySource, PushedSourceMark, pushedSourceName } from '../../integrations';
 import { ProductMark } from '../../xtm/xtm-counterparts';
 import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetExposureLabel } from '../../../utils';
@@ -27,9 +27,43 @@ interface AssetSourceEntry extends OpenaevSourceAsset {
   reportedCriticality: AssetCriticality,
 }
 
+/** An external connector that named the asset by its own id, which reports findings only. */
+interface OutsideSourceEntry {
+  sourceType: string,
+  sourceAssetId: string,
+  pairedAt: Date | string,
+}
+
 interface AssetSourcesCardProps {
   sources: Array<AssetSourceEntry>,
+  outsideSources?: Array<OutsideSourceEntry>,
 }
+
+const OutsideSourceRow: FunctionComponent<{ entry: OutsideSourceEntry, isLast: boolean }> = ({ entry, isLast }) => {
+  const pairedAt = formatDate(entry.pairedAt);
+  return (
+    <div className="flex items-center justify-between gap-4 py-3" style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}>
+      <span className="flex min-w-0 items-center gap-2">
+        <span data-testid="asset-outside-source-mark" className="flex shrink-0"><PushedSourceMark sourceType={entry.sourceType} size={20} /></span>
+        <span className="truncate font-medium">{pushedSourceName(entry)}</span>
+        <InfoTooltip label={t`About this source`}>
+          <span><Trans>An external connector, which sends findings on this asset.</Trans></span>
+          <span>
+            <Trans>Source asset id:</Trans>
+            {' '}
+            <span className="font-content-code">{entry.sourceAssetId}</span>
+          </span>
+          <span><Trans>Matched on: {pairedAt}</Trans></span>
+        </InfoTooltip>
+      </span>
+      <TooltipHintProvider>
+        <Text variant="content-compact" className="min-w-0 max-w-[50%] font-content-code text-default-secondary">
+          <CutText value={entry.sourceAssetId} />
+        </Text>
+      </TooltipHintProvider>
+    </div>
+  );
+};
 
 /** One reporting connector, per row: the id it knows the asset by, first/last seen, reading, and a link out. */
 const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl: string | null, isLast: boolean }> = ({ entry, connectorUrl, isLast }) => {
@@ -51,10 +85,7 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
   ].filter((v): v is string => v !== null).join(' · ');
 
   return (
-    <div
-      className="flex items-center justify-between gap-4 py-3"
-      style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}
-    >
+    <div className="flex items-center justify-between gap-4 py-3" style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}>
       <span className="flex min-w-0 items-center gap-2">
         {/* Every row keeps a 20 px logo slot, so the names line up whatever the source. */}
         {pushedByXtmOne
@@ -106,12 +137,13 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
 };
 
 /** One row per reporting source: the id it knows the asset by and its own reading, plus a link to open it in the connector. */
-export const AssetSourcesCard: FunctionComponent<AssetSourcesCardProps> = ({ sources }) => {
+export const AssetSourcesCard: FunctionComponent<AssetSourcesCardProps> = ({ sources, outsideSources }) => {
   const trpc = useTRPC();
   const { data: connectors } = useQuery(trpc.connectors.listConnectors.queryOptions());
   const urlBySource = new Map<string, string | null>((connectors ?? []).map((c) => [c.source, c.url]));
+  const outside = outsideSources ?? [];
 
-  if (sources.length === 0) {
+  if (sources.length === 0 && outside.length === 0) {
     return <Text variant="content-compact" className="text-default-secondary">{t`This asset was created by hand.`}</Text>;
   }
 
@@ -122,8 +154,11 @@ export const AssetSourcesCard: FunctionComponent<AssetSourcesCardProps> = ({ sou
           key={`${entry.connectorId ?? 'none'}-${index}`}
           entry={entry}
           connectorUrl={entry.source === null ? null : (urlBySource.get(entry.source) ?? null)}
-          isLast={index === sources.length - 1}
+          isLast={index === sources.length - 1 && outside.length === 0}
         />
+      ))}
+      {outside.map((entry, index) => (
+        <OutsideSourceRow key={`${entry.sourceType}-${entry.sourceAssetId}`} entry={entry} isLast={index === outside.length - 1} />
       ))}
     </div>
   );
@@ -133,7 +168,7 @@ export const AssetSourcesCard: FunctionComponent<AssetSourcesCardProps> = ({ sou
 export const AssetSourcesCardInfo: FunctionComponent = () => (
   <MetricInfo
     title={t`Sources`}
-    what={t`Every connector currently reporting this asset, plus the category fields someone filled in by hand.`}
-    how={t`One row per connector that has an observation on this asset in the tenant, and one for a hand-typed observation when there is one.`}
+    what={t`Every connector currently reporting this asset, every external connector sending findings on it, plus the category fields someone filled in by hand.`}
+    how={t`One row per connector that has an observation on this asset in the tenant, one per id an external connector knows it by, and one for a hand-typed observation when there is one.`}
   />
 );

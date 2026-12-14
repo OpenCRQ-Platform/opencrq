@@ -44,6 +44,7 @@ const UniqueMisconfigurationFindingLayout = () => {
     <div className="flex flex-col gap-6">
       <UniqueMisconfigurationFindingHeader
         type={checkFindingType(finding.check, finding.kind)}
+        check={finding.check}
         kind={finding.kind}
         detail={finding.detail}
         affectedAssetCount={finding.affectedAssetCount}

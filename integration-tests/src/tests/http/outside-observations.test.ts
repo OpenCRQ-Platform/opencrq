@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage } from '../../helpers/finding-messages';
+import { cveMessage, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
@@ -15,6 +15,7 @@ import { getTestServer } from '../../setup/test-server';
 const services = createTestServices(db);
 
 const CVE_ID = 'CVE-2026-79901';
+const TECHNIQUE = 'T1003';
 
 describe('Observations posted by an outside source (HTTP)', () => {
   let adminOrigin: EventOrigin;
@@ -220,5 +221,16 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect((await list(null)).items.map((row) => ({ cveId: row.cveId, sources: row.sources }))).toEqual([{ cveId: CVE_ID, sources: ['acme'] }]);
     expect((await list('acme')).items.map((row) => row.cveId)).toEqual([CVE_ID]);
     expect((await list('microsoft_graph')).items).toEqual([]);
+    expect((await scoped.getUniqueCveFinding({ cveId: CVE_ID, mappedToOrganizationId: null }))?.sources).toEqual(['acme']);
+  });
+
+  it('names an outside source on the page of a unique expectation finding only it reports', async () => {
+    const { plainToken } = await register('acme');
+    const message = techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', family: 'endpoint' });
+    expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+
+    const page = await services.withOrigin(adminOrigin).findingScore.getUniqueTechniqueFinding({ externalId: TECHNIQUE, expectationType: 'prevention', mappedToOrganizationId: null });
+
+    expect(page).toMatchObject({ affectedAssetCount: 1, sources: ['acme'] });
   });
 });

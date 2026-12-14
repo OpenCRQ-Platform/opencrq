@@ -2,7 +2,7 @@ import { fastify } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import type { ObservationsRouteDeps } from './observations-routes';
 import { OBSERVATION_LIMIT_BYTES, OBSERVATIONS_BODY_LIMIT_BYTES, OBSERVATIONS_PATH, registerObservationsRoutes } from './observations-routes';
-import { createRateLimiter } from './rate-limiter';
+import { createInFlightGate, createRateLimiter } from './rate-limiter';
 
 const ACCOUNT = { serviceAccountId: 'sa-1', tenantId: 'tenant-1' };
 const SOURCE = { id: 'registration-1', sourceType: 'acme', closesItself: true };
@@ -14,6 +14,7 @@ const buildServer = (overrides: Partial<ObservationsRouteDeps> = {}) => {
     apply: vi.fn((_account, _source, items: ReadonlyArray<unknown>) => Promise.resolve(items.map((_, index) => ({ id: `m${index}`, answer: { outcome: 'accepted' as const } })))),
     record: vi.fn().mockResolvedValue(undefined),
     limiter: createRateLimiter({ capacity: 60, windowMs: 60_000 }),
+    inFlight: createInFlightGate({ max: 4 }),
     logError: vi.fn(),
     ...overrides,
   };
@@ -122,5 +123,33 @@ describe('POST /api/observations', () => {
     expect((await post(server, { messages: [] })).statusCode).toBe(429);
     expect(vi.mocked(deps.record).mock.calls.map(([, , call]) => call)).toEqual([{ answers: [] }, { refusal: 'rate_limited' }]);
     expect(deps.logError).toHaveBeenCalled();
+  });
+
+  it('answers 429 while the source already runs as many calls as it may at once, recording the spell once', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const apply = vi.fn(async () => {
+      await held;
+      return [];
+    });
+    const { server, deps } = buildServer({ apply, inFlight: createInFlightGate({ max: 1 }) });
+    const first = post(server, { messages: [] });
+    await vi.waitFor(() => expect(apply).toHaveBeenCalled());
+    const crowded = await post(server, { messages: [] });
+    expect(crowded.statusCode).toBe(429);
+    expect(crowded.headers['retry-after']).toBe('1');
+    expect((await post(server, { messages: [] })).statusCode).toBe(429);
+    release();
+    expect((await first).statusCode).toBe(200);
+    expect((await post(server, { messages: [] })).statusCode).toBe(200);
+    expect(vi.mocked(deps.record).mock.calls.map(([, , call]) => call)).toEqual([{ refusal: 'too_many_at_once' }, { answers: [] }, { answers: [] }]);
+  });
+
+  it('frees the place of a call whose applying failed', async () => {
+    const { server } = buildServer({ apply: vi.fn().mockRejectedValue(new Error('boom')), inFlight: createInFlightGate({ max: 1 }) });
+    expect((await post(server, { messages: [] })).statusCode).toBe(500);
+    expect((await post(server, { messages: [] })).statusCode).toBe(500);
   });
 });

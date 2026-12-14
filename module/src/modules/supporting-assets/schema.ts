@@ -14,7 +14,7 @@ import { serviceAccounts } from '../service-accounts/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -164,6 +164,8 @@ export const supportingAssetSources = pgTable('supporting_asset_sources', {
 }, (table) => [
   unique('supporting_asset_sources_tenant_source_uq').on(table.tenantId, table.connectorId, table.sourceAssetId).nullsNotDistinct(),
   index('supporting_asset_sources_asset_idx').on(table.supportingAssetId),
+  index('supporting_asset_sources_tenant_source_asset_idx').on(table.tenantId, table.sourceAssetId),
+  index('supporting_asset_sources_tenant_external_reference_idx').on(table.tenantId, table.externalReference),
   check('supporting_asset_sources_criticality_rule_ck', sql`${table.reportedCriticalityRule} IN (${literals(ASSET_CRITICALITY_RULE_VALUES)})`),
 ]);
 
@@ -222,6 +224,11 @@ export const supportingAssetMachineProperties = pgTable('supporting_asset_machin
   index('supporting_asset_machine_properties_tenant_hostname_idx').on(table.tenantId, table.hostname),
   index('supporting_asset_machine_properties_tenant_hw_uuid_idx').on(table.tenantId, table.hardwareUuid),
   index('supporting_asset_machine_properties_tenant_agent_ref_idx').on(table.tenantId, table.agentExternalReference),
+  index('supporting_asset_machine_properties_tenant_directory_device_idx').on(table.tenantId, table.directoryDeviceId),
+  index('supporting_asset_machine_properties_tenant_cloud_vm_idx').on(table.tenantId, table.cloudVmId),
+  index('supporting_asset_machine_properties_tenant_cloud_resource_idx').on(table.tenantId, table.cloudResourceId),
+  // Probed once per MAC sent: a pending list would be read again by every probe.
+  index('supporting_asset_machine_properties_macs_idx').using('gin', table.macAddresses).with({ fastupdate: false }),
 ]);
 
 defineSecurityPolicies(supportingAssetMachineProperties, tenantIsolationPolicy);
@@ -918,6 +925,36 @@ export const findingSourceRegistrations = pgTable('finding_source_registrations'
 ]);
 
 defineSecurityPolicies(findingSourceRegistrations, tenantIsolationPolicy);
+
+/**
+ * The asset an outside source's own id for it was matched to, once, by the hints of a message: its
+ * later messages are resolved by the id alone, whatever their hints. Kept apart from
+ * `supporting_asset_sources`, since an outside source reports nothing of the asset itself.
+ */
+export const findingSourceAssetPairings = pgTable('finding_source_asset_pairings', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  registrationId: uuid('registration_id').notNull(),
+  sourceAssetId: text('source_asset_id').notNull(),
+  supportingAssetId: uuid('supporting_asset_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique('finding_source_asset_pairings_source_asset_uq').on(table.tenantId, table.registrationId, table.sourceAssetId),
+  index('finding_source_asset_pairings_asset_idx').on(table.supportingAssetId, table.tenantId),
+  check('finding_source_asset_pairings_source_asset_id_ck', sql`octet_length(${table.sourceAssetId}) <= ${sql.raw(String(OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES))}`),
+  foreignKey({
+    name: 'finding_source_asset_pairings_registration_tenant_fk',
+    columns: [table.registrationId, table.tenantId],
+    foreignColumns: [findingSourceRegistrations.id, findingSourceRegistrations.tenantId],
+  }).onDelete('cascade'),
+  foreignKey({
+    name: 'finding_source_asset_pairings_asset_tenant_fk',
+    columns: [table.supportingAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
+  }).onDelete('cascade'),
+]);
+
+defineSecurityPolicies(findingSourceAssetPairings, tenantIsolationPolicy);
 
 /**
  * When a connector last walked one asset's findings whole, which is what turns its silence about a

@@ -15,6 +15,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'not_checked': return t`Not checked`;
     case 'openaev_weakness': return t`Weakness reported by OpenAEV`;
     case 'xtm_one_weakness': return t`Weakness reported through XTM One`;
+    case 'outside_weakness': return t`Weakness reported by an external connector`;
     case 'unrecognised_line': return t`Unrecognised line`;
     default: return kind satisfies never;
   }
@@ -24,7 +25,11 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
 export const configurationCheckName = (kind: MisconfigurationKind): string =>
   (isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_NAMES[kind] : misconfigurationKindLabel(kind));
 
-export const configurationCheckLabel = (): string => t`Configuration check`;
+/** A weakness an external connector posted, which no test OpenCRQ or OpenAEV runs stands behind. */
+export const isPostedWeakness = (check: MisconfigurationCheck): boolean => check === 'outside-weakness';
+
+export const configurationCheckLabel = (check?: MisconfigurationCheck): string =>
+  (check !== undefined && isPostedWeakness(check) ? t`Reported weakness` : t`Configuration check`);
 
 /** As the backend files it: a `tls-pqc` check's own result is an expectation, a line its connector does not recognise a misconfiguration. */
 export const checkFindingType = (check: MisconfigurationCheck, kind: MisconfigurationKind): Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'> =>

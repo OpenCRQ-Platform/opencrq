@@ -22,3 +22,29 @@ export const createRateLimiter = ({ capacity, windowMs, now = Date.now }: { capa
 };
 
 export type RateLimiter = ReturnType<typeof createRateLimiter>;
+
+/** The calls of one key that may run at once, held in this process's memory as the bucket is. */
+export const createInFlightGate = ({ max }: { max: number }) => {
+  const running = new Map<string, number>();
+  return {
+    /** Holds a place for `key`: false, and nothing held, when `max` calls of it are already running. */
+    enter: (key: string): boolean => {
+      const held = running.get(key) ?? 0;
+      if (held >= max) {
+        return false;
+      }
+      running.set(key, held + 1);
+      return true;
+    },
+    leave: (key: string): void => {
+      const held = (running.get(key) ?? 1) - 1;
+      if (held > 0) {
+        running.set(key, held);
+      } else {
+        running.delete(key);
+      }
+    },
+  };
+};
+
+export type InFlightGate = ReturnType<typeof createInFlightGate>;

@@ -252,6 +252,8 @@ export const MISCONFIGURATION_CHECK_VALUES = [
   'openaev-weakness',
   /** A finding without a CVE XTM One pushed (a code scanner alert, a scanner misconfiguration), read from its push. */
   'xtm-one-weakness',
+  /** A misconfiguration an external connector posted, named by its code, else by its name. */
+  'outside-weakness',
 ] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
 
@@ -260,6 +262,9 @@ export const TESTED_MISCONFIGURATION_CHECK = 'tls-pqc' satisfies Misconfiguratio
 
 /** The longest wording of a defect a check may give (`misconfigurationDetail`). */
 export const MISCONFIGURATION_DETAIL_MAX_LENGTH = 512;
+
+/** The longest asset id a source may name its asset by, in bytes: what a btree index entry of a pairing holds. */
+export const OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES = 2048;
 
 export const REPORTED_CWE_IDS_MAX = 10;
 
@@ -280,6 +285,8 @@ export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
   'openaev_weakness',
   /** A weakness of an `xtm-one-weakness` finding, named by its `misconfigurationDetail`: the scanner's own words. */
   'xtm_one_weakness',
+  /** A weakness of an `outside-weakness` finding, named by its `misconfigurationDetail`: the connector's code, else its name. */
+  'outside_weakness',
 ] as const;
 export type MisconfigurationDefectKind = (typeof MISCONFIGURATION_DEFECT_KIND_VALUES)[number];
 

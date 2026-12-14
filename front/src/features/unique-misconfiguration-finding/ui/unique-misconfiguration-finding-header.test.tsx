@@ -22,6 +22,7 @@ const renderHeader = (
   counts: { affected: number, passed: number, thirdParty: number },
   detail: string | null = null,
   type: 'misconfiguration' | 'expectation' = 'expectation',
+  posted?: { sources: Array<string> },
 ) => {
   const rootRoute = createRootRoute({ component: Outlet });
   const findingRoute = createRoute({
@@ -30,12 +31,13 @@ const renderHeader = (
     component: (): ReactNode => (
       <UniqueMisconfigurationFindingHeader
         type={type}
-        kind="no_hybrid_key_exchange"
+        check={posted === undefined ? 'tls-pqc' : 'outside-weakness'}
+        kind={posted === undefined ? 'no_hybrid_key_exchange' : 'outside_weakness'}
         detail={detail}
         affectedAssetCount={counts.affected}
         passedAssetCount={counts.passed}
         thirdPartyAssetCount={counts.thirdParty}
-        sources={['openaev']}
+        sources={posted?.sources ?? ['openaev']}
       />
     ),
   });
@@ -81,6 +83,15 @@ describe('UniqueMisconfigurationFindingHeader', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('TLS 1.0 enabled');
     expect(hrefOf('Failed assets')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled`);
     expect(hrefOf('Operated by a third party')).toBe(`${BASE}/assets?detail=TLS+1.0+enabled&operatedBy=third-party`);
+  });
+
+  it('should count no passed asset on a weakness an external connector reported, and name that connector as its source', async () => {
+    renderHeader({ affected: 1, passed: 0, thirdParty: 0 }, 'SMB-SIGNING-OFF', 'misconfiguration', { sources: ['acme-scanner'] });
+
+    expect(await screen.findByText('Applicable asset')).toBeTruthy();
+    expect(screen.queryByText(/Passed asset/)).toBeNull();
+    expect(screen.getByTitle('acme-scanner')).toBeTruthy();
+    expect(screen.getByText('1 source')).toBeTruthy();
   });
 
   it('should not link a count of none', async () => {

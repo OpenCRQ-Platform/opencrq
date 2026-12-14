@@ -1,14 +1,23 @@
 import type { ConnectorState } from '../connectors/status';
 
 /** Why a pushed source's call was refused whole, before any of its messages was read. */
-export const FINDING_SOURCE_CALL_REFUSAL_VALUES = ['rate_limited', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request'] as const;
+export const FINDING_SOURCE_CALL_REFUSAL_VALUES = ['rate_limited', 'too_many_at_once', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request'] as const;
 export type FindingSourceCallRefusal = (typeof FINDING_SOURCE_CALL_REFUSAL_VALUES)[number];
 
 /** The outcomes a pushed source is shown as messages not applied: an ignored message is a replay, not a fault. */
 export const UNAPPLIED_OBSERVATION_OUTCOME_VALUES = ['refused', 'asset_unknown'] as const;
 export type UnappliedObservationOutcome = (typeof UNAPPLIED_OBSERVATION_OUTCOME_VALUES)[number];
 
+/**
+ * Why a message answered `asset_unknown` was not applied when its asset was found: the subject names
+ * a CVE or a technique the tenant does not hold. The answer stays the one the contract gives.
+ */
+export const UNAPPLIED_SUBJECT_UNKNOWN = 'subject_unknown';
+
 export const FINDING_SOURCE_ACTIVITY_RETENTION_DAYS = 7;
+
+/** The longest asset id and hints a message not applied keeps of what it sent. */
+export const UNAPPLIED_SENT_MAX_LENGTH = 512;
 
 /** The messages not applied a call keeps, in its order: its counts still number them all. */
 export const UNAPPLIED_MESSAGES_KEPT_PER_CALL = 20;
