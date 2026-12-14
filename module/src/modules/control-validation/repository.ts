@@ -595,7 +595,7 @@ export const controlValidationRepository = defineRepository({
           views.assetEvidence.definitionId,
           views.assetEvidence.securityPlatformType,
           views.assetEvidence.expectationType,
-        )}), 0)`.as('pair_set'),
+        )}), ${pairs.empty})`.as('pair_set'),
       })
       .from(views.assetEvidence)
       .where(where)
