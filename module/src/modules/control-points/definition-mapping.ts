@@ -1,6 +1,6 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { ExpectationFunction, FindingDefinitionKind, ObservationSource } from '../supporting-assets/constants';
-import type { MappingChange, MappingChangeCause, MappingOrigin } from './constants';
+import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode } from './constants';
 
 /**
  * What a value does to its control or layer: a failure lowers it, an expectation whose mapping
@@ -21,11 +21,12 @@ export interface MappingDefinition {
   assets: number,
 }
 
-/** A rule, by its id and current name, or a source type, whose connections assert as one. */
+/** A rule, by its id, current name and mode, or a source type, whose connections assert as one. */
 export interface MappingOriginRef {
   kind: MappingOrigin,
   ruleId: string | null,
   ruleName: string | null,
+  ruleMode: MappingRuleMode | null,
   source: ObservationSource | null,
 }
 
@@ -43,9 +44,13 @@ interface ValueRow {
   origin: MappingOrigin,
   ruleId: string | null,
   ruleName: string | null,
+  ruleMode: MappingRuleMode | null,
   source: ObservationSource | null,
   lastAssertedAt: Date,
 }
+
+/** What an open observation asserts while a `replace` rule keeps it out of the mapping. */
+type SourceValueRow = Omit<ValueRow, 'origin' | 'ruleId' | 'ruleName' | 'ruleMode' | 'lastAssertedAt'> & { lastAssertedAt: Date | null };
 
 interface ValueRef {
   definitionId: string,
@@ -75,6 +80,8 @@ interface MappedValue {
   origins: Array<MappingOriginRef>,
   lastAssertedAt: Date,
   removed: boolean,
+  /** Asserted by a source a `replace` rule targeting the definition keeps out, so it counts for nothing. */
+  replaced: boolean,
 }
 
 export interface MappedControl extends MappedValue {
@@ -99,6 +106,8 @@ export interface MappedTechnique extends MappedValue {
 
 export interface FindingMapping {
   definitions: Array<MappingDefinition>,
+  /** The enabled `replace` rules targeting one of the definitions, by rule id. */
+  replacedBy: Array<{ ruleId: string, ruleName: string }>,
   controls: Array<MappedControl>,
   techniques: Array<MappedTechnique>,
   changes: Array<MappingChangeRow>,
@@ -123,7 +132,11 @@ const effectOf = (definition: MappingDefinition | undefined, measures: boolean):
 
 export const findingMappingOf = (input: {
   definitions: ReadonlyArray<MappingDefinition>,
+  /** One row per definition and enabled `replace` rule targeting it. */
+  replacing: ReadonlyArray<{ definitionId: string, ruleId: string, ruleName: string }>,
   values: ReadonlyArray<ValueRow>,
+  /** Every value the open observations assert; the ones of a definition no `replace` rule targets are already among `values`. */
+  sourceValues: ReadonlyArray<SourceValueRow>,
   removals: ReadonlyArray<ValueRef>,
   changes: ReadonlyArray<MappingChangeRow>,
   tactics: ReadonlyArray<{ techniqueExternalId: string, tactic: string }>,
@@ -131,7 +144,21 @@ export const findingMappingOf = (input: {
   const definitionById = new Map(input.definitions.map((definition) => [definition.id, definition]));
   const removed = new Set(input.removals.map(refKey));
   const tacticsOf = Map.groupBy(input.tactics, (row) => row.techniqueExternalId);
-  const grouped = Map.groupBy(input.values, (value) => `${refKey(value)}:${value.function ?? ''}`);
+  const replacingDefinitions = new Set(input.replacing.map((row) => row.definitionId));
+  const replacedBy = [...new Map(input.replacing.map(({ ruleId, ruleName }) => [ruleId, { ruleId, ruleName }])).values()];
+  const replacedRows = input.sourceValues
+    .filter((value) => replacingDefinitions.has(value.definitionId))
+    .map((value): ValueRow & { replaced: boolean } => ({
+      ...value,
+      origin: 'source',
+      ruleId: null,
+      ruleName: null,
+      ruleMode: null,
+      lastAssertedAt: value.lastAssertedAt ?? new Date(0),
+      replaced: true,
+    }));
+  const rowsOf = [...input.values.map((value) => ({ ...value, replaced: false })), ...replacedRows];
+  const grouped = Map.groupBy(rowsOf, (value) => `${refKey(value)}:${value.function ?? ''}:${value.replaced ? 'replaced' : ''}`);
   const controls: Array<MappedControl> = [];
   const techniques: Array<MappedTechnique> = [];
   for (const rows of grouped.values()) {
@@ -142,8 +169,9 @@ export const findingMappingOf = (input: {
     const base = {
       definitionId: first.definitionId,
       capabilityId: first.capabilityId,
-      origins: rows.map(({ origin, ruleId, ruleName, source }) => ({ kind: origin, ruleId, ruleName, source })),
+      origins: rows.map(({ origin, ruleId, ruleName, ruleMode, source }) => ({ kind: origin, ruleId, ruleName, ruleMode, source })),
       lastAssertedAt: new Date(Math.max(...rows.map((row) => row.lastAssertedAt.getTime()))),
+      replaced: first.replaced,
     };
     const controlRemoved = removed.has(refKey({ ...first, techniqueExternalId: null }));
     if (first.techniqueExternalId === null) {
@@ -171,5 +199,5 @@ export const findingMappingOf = (input: {
       });
     }
   }
-  return { definitions: [...input.definitions], controls, techniques, changes: [...input.changes] };
+  return { definitions: [...input.definitions], replacedBy, controls, techniques, changes: [...input.changes] };
 };

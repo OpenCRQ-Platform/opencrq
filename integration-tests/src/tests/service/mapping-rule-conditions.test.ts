@@ -119,10 +119,10 @@ describe('Mapping rules on what a source says', () => {
 
     await expect(scoped().createMappingRule(ruleInput('Nothing', osh, {}))).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
     await expect(scoped().createMappingRule(ruleInput('Broken', osh, { name: { match: 'regex', value: 'smb (' } }))).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
-    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '[' } }), 10)).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
+    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '[' } }), 10, 'add')).rejects.toBeInstanceOf(MeasurementRuleRefusedError);
     await expect(scoped().createMappingRule(ruleInput('Repeated', osh, { name: { match: 'regex', value: '(smb) \\1' } }))).rejects.toThrow(/refers back to a group/);
-    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '^(a)\\1$' } }), 10)).rejects.toThrow(/refers back to a group/);
-    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '^a\\\\1$' } }), 10)).resolves.toMatchObject({ total: 0 });
+    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '^(a)\\1$' } }), 10, 'add')).rejects.toThrow(/refers back to a group/);
+    await expect(scoped().previewMappingRule(condition({ code: { match: 'regex', value: '^a\\\\1$' } }), 10, 'add')).resolves.toMatchObject({ definitions: 0, uniqueFindings: [] });
 
     expect(await scoped().listMeasurementRules()).toHaveLength(before.length);
   });
@@ -159,6 +159,18 @@ describe('Mapping rules on what a source says', () => {
     expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
     await openaev('obs-1', assetId, SMB, { effects: { controls: [{ id: 'OSH' }, { id: 'SEG' }] } });
     expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
+    const mapping = await scoped().getFindingMapping({ type: 'misconfiguration', check: 'openaev-weakness', kind: 'openaev_weakness', detail: SMB });
+    expect(mapping.replacedBy).toEqual([{ ruleId: id, ruleName: 'SMB is a network matter' }]);
+    expect(mapping.controls.map((control) => `${control.externalId}:${control.replaced}:${control.origins.map((origin) => origin.ruleMode ?? origin.source).join()}`).sort()).toEqual([
+      'NDR:false:replace', 'OSH:true:openaev', 'SEG:true:openaev',
+    ]);
+    expect(await scoped().previewMappingRule(input.condition, 10, 'replace')).toMatchObject({
+      definitions: 1,
+      assets: 1,
+      uniqueFindings: [{ id: definitionId, name: SMB, sources: ['openaev'], assets: 1 }],
+      replaced: { definitions: 1, sources: ['openaev'], example: { definitionName: SMB, source: 'openaev' } },
+    });
+    expect((await scoped().previewMappingRule(input.condition, 10, 'add')).replaced).toBeNull();
 
     await scoped().setMeasurementRuleEnabled(id, false);
     expect(await valuesOf(definitionId)).toEqual(['openaev:OSH', 'openaev:SEG']);
@@ -358,7 +370,7 @@ describe('Mapping rules on what a source says', () => {
     await db.transaction(async (holder) => {
       await holder.execute(sql`LOCK TABLE asset_evidence IN ACCESS EXCLUSIVE MODE`);
       const [preview, list] = await Promise.allSettled([
-        scoped().previewMappingRule(condition({ name: { match: 'regex', value: '^smb' } }), 10),
+        scoped().previewMappingRule(condition({ name: { match: 'regex', value: '^smb' } }), 10, 'add'),
         scoped().listMeasurementRulesWithMatches(),
       ]);
       expect(preview.status === 'rejected' && preview.reason instanceof MappingRuleTooSlowError).toBe(true);

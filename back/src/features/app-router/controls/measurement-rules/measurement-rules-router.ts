@@ -144,17 +144,37 @@ const MISCONFIGURATION_TARGET_SCHEMA = z.object({
 });
 
 const RULE_PREVIEW_SCHEMA = z.object({
-  total: z.number().int(),
-  /** The definitions the applicable findings are filed under. */
+  /** The unique findings targeted that hold an applicable finding, and the assets those findings sit on. */
   definitions: z.number().int(),
-  findings: z.array(z.object({
+  assets: z.number().int(),
+  uniqueFindings: z.array(z.object({
     id: z.uuid(),
-    supportingAssetId: z.uuid(),
-    assetName: z.string().nullable(),
-    assetDerivedName: z.string().nullable(),
-    port: z.number().int().nullable(),
-    definitionName: z.string(),
+    kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+    identifier: z.string(),
+    code: z.string().nullable(),
+    name: z.string(),
+    testsTechniques: z.array(z.string()).nullable(),
+    testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+    /** The check, kind and detail of a misconfiguration or of a checked expectation, which address its page. */
+    check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+    misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+    detail: z.string().nullable(),
+    sources: z.array(z.string()),
+    subSources: z.array(z.string()),
+    assets: z.number().int(),
   })),
+  /** Asked for a `replace` rule only: what its sources assert on the unique findings targeted, which the rule drops. */
+  replaced: z.object({
+    definitions: z.number().int(),
+    sources: z.array(z.string()),
+    example: z.object({ definitionName: z.string(), source: z.string(), capabilityExternalId: z.string(), capabilityName: z.string() }).nullable(),
+  }).nullable(),
+});
+
+const RULE_SOURCES_SCHEMA = z.object({
+  reported: z.array(z.object({ source: z.string(), subSource: z.string().nullable() })),
+  /** Outside sources registered, which may not have sent any observation yet. */
+  registered: z.array(z.string()),
 });
 
 const FINDING_MAPPING_ADDRESS = z.discriminatedUnion('type', [
@@ -176,6 +196,7 @@ const ORIGIN_SCHEMA = z.object({
   kind: z.enum(MAPPING_ORIGIN_VALUES),
   ruleId: z.uuid().nullable(),
   ruleName: z.string().nullable(),
+  ruleMode: z.enum(MAPPING_RULE_MODES).nullable(),
   source: MAPPING_SOURCE_SCHEMA,
 });
 
@@ -185,6 +206,8 @@ const MAPPED_VALUE_SCHEMA = z.object({
   origins: z.array(ORIGIN_SCHEMA),
   lastAssertedAt: z.date(),
   removed: z.boolean(),
+  /** A source's value a `replace` rule keeps out of the mapping. */
+  replaced: z.boolean(),
 });
 
 const FINDING_MAPPING_SCHEMA = z.object({
@@ -199,6 +222,7 @@ const FINDING_MAPPING_SCHEMA = z.object({
     testsFamily: z.string().nullable(),
     assets: z.number().int(),
   })),
+  replacedBy: z.array(z.object({ ruleId: z.uuid(), ruleName: z.string() })),
   controls: z.array(MAPPED_VALUE_SCHEMA.extend({
     externalId: z.string(),
     name: z.string(),
@@ -246,11 +270,17 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMeasurementRuleOptions()),
 
   previewMappingRule: procedure
-    .input(z.object({ condition: CONDITION_SCHEMA, limit: PREVIEW_LIMIT }))
+    .input(z.object({ condition: CONDITION_SCHEMA, limit: PREVIEW_LIMIT, mode: z.enum(MAPPING_RULE_MODES).default('add') }))
     .output(RULE_PREVIEW_SCHEMA)
     .query(({ input, ctx: { services, origin } }) =>
       withBadRequestOn(MeasurementRuleRefusedError, () =>
-        withBadRequestOn(MappingRuleTooSlowError, () => services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit)))),
+        withBadRequestOn(MappingRuleTooSlowError, () =>
+          services.withOrigin(origin).controlPoints.previewMappingRule(input.condition, input.limit, input.mode)))),
+
+  // bounded-by: MAPPING_RULE_SOURCE_OPTION_LIMIT pairs of a source type and sub-source, and as many registered types
+  getMappingRuleSources: procedure
+    .output(RULE_SOURCES_SCHEMA)
+    .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMappingRuleSources()),
 
   // bounded-by: the definitions of one unique finding, one per defence family, and the newest MAPPING_CHANGE_LIMIT changes
   getFindingMapping: procedure

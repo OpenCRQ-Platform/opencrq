@@ -8463,6 +8463,11 @@
       }
     },
     {
+      "path": "measurementRules.getMappingRuleSources",
+      "type": "query",
+      "input": null
+    },
+    {
       "path": "measurementRules.getMeasurementRuleOptions",
       "type": "query",
       "input": null
@@ -8688,6 +8693,14 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "mode": {
+            "default": "add",
+            "type": "string",
+            "enum": [
+              "add",
+              "replace"
+            ]
           }
         },
         "required": [

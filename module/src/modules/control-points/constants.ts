@@ -30,6 +30,9 @@ export type MappingRuleMode = (typeof MAPPING_RULE_MODES)[number];
 export const MEASUREMENT_RULE_NAME_MAX_LENGTH = 200;
 export const MEASUREMENT_RULE_PREVIEW_LIMIT = 50;
 export const MAPPING_CHANGE_LIMIT = 500;
+/** Above the source types and sub-sources a tenant's observations name, which the condition pickers list. */
+export const MAPPING_RULE_SOURCE_OPTION_LIMIT = 200;
+export const MAPPING_RULE_REPLACED_SOURCE_LIMIT = 10;
 /** Above the edges of any control in the catalogue, which bounds what a rule may name. */
 export const MEASUREMENT_RULE_TECHNIQUE_LIMIT = 1000;
 

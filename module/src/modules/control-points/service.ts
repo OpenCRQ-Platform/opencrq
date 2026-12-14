@@ -315,7 +315,7 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     repo.findAssetMisconfigurationTechniques(supportingAssetId),
 
   /** Refused for a condition set a rule could not hold, or a pattern that does not compile. */
-  previewMappingRule: async ({ repo, atomic }, condition: MappingRuleCondition, limit: number) => {
+  previewMappingRule: async ({ repo, atomic }, condition: MappingRuleCondition, limit: number, mode: MappingRuleMode) => {
     const normalised = normalisedCondition(condition);
     if (!hasMappingRuleCondition(normalised)) {
       throw new MeasurementRuleRefusedError('A rule needs at least one condition');
@@ -323,9 +323,11 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     await checkConditionPatterns(repo, normalised);
     return withRuleTimeouts(() => atomic(async ({ repo: bounded }) => {
       await bounded.boundStatements(MAPPING_RULE_READ_TIMEOUT);
-      return bounded.previewMappingRule(normalised, limit);
+      return bounded.previewMappingRule(normalised, limit, mode === 'replace');
     }));
   },
+
+  getMappingRuleSources: async ({ repo }) => repo.findMappingRuleSources(),
 
   /** Any rule, a default one included, all its controls at once. */
   setMeasurementRuleEnabled: async ({ atomic, eventOrigin }, ruleGroupId: string, enabled: boolean): Promise<void> => {
@@ -464,15 +466,17 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     const definitionIds = address.type === 'misconfiguration'
       ? await repo.findMisconfigurationDefinitionIds(address)
       : await repo.findTechniqueDefinitionIds(address.externalId, address.expectationType === 'prevention' ? 'prevent' : 'detect');
-    const [definitions, values, removals, changes] = await Promise.all([
+    const [definitions, values, removals, changes, replacing] = await Promise.all([
       repo.findDefinitions(definitionIds),
       repo.findMappingValues(definitionIds),
       repo.findMappingRemovals(definitionIds),
       repo.findMappingChanges(definitionIds, MAPPING_CHANGE_LIMIT),
+      repo.findReplacingRules(definitionIds),
     ]);
-    const techniqueIds = [...new Set(values.flatMap((value) => (value.techniqueExternalId === null ? [] : [value.techniqueExternalId])))];
+    const sourceValues = replacing.length === 0 ? [] : await repo.findSourceEffectValues([...new Set(replacing.map((row) => row.definitionId))]);
+    const techniqueIds = [...new Set([...values, ...sourceValues].flatMap((value) => (value.techniqueExternalId === null ? [] : [value.techniqueExternalId])))];
     const tactics = await repo.findTechniqueTactics(techniqueIds);
-    return findingMappingOf({ definitions, values, removals, changes, tactics });
+    return findingMappingOf({ definitions, replacing, values, sourceValues, removals, changes, tactics });
   },
 
   /** The value stays out of the definition's mapping whatever asserts it, until restored: a control or layer takes its techniques along. */
