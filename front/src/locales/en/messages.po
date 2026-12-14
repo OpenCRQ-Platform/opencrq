@@ -13730,6 +13730,9 @@ msgstr "The controls that detect it are ranked and credited the same way."
 msgid "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 msgstr "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 
+msgid "The criticality details could not be loaded."
+msgstr "The criticality details could not be loaded."
+
 msgid "The CVE values were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "The CVE values were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 

@@ -53,6 +53,22 @@ describe('criticalityDetailsOf', () => {
     expect(details.retained).toEqual({ criticality: 'high', origin: 'technical_relations' });
   });
 
+  it('should name the business context when it gives the same level as the lift', () => {
+    const details = criticalityDetailsOf(inputs({
+      stored: 'high',
+      reports: [{ source: 'microsoft_graph', reportedCriticality: 'low' }],
+      lift: { criticality: 'high', identity: kim },
+      businessContext: businessContext('high'),
+    }));
+
+    expect(details.retained).toEqual({ criticality: 'high', origin: 'business_context' });
+  });
+
+  it('should name XTM One among the sources of a declared criticality it reports', () => {
+    expect(criticalityDetailsOf(inputs({ stored: 'high', reports: [{ source: 'xtm_one', reportedCriticality: 'high' }] })).declared)
+      .toEqual({ criticality: 'high', origin: { kind: 'connector', sources: ['xtm_one'] } });
+  });
+
   it('should not count a lift a value saved by hand overrides', () => {
     const setAt = new Date('2026-12-02T10:00:00Z');
     const details = criticalityDetailsOf(inputs({

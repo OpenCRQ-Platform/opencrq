@@ -1,6 +1,7 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { CriticalityLiftIdentity, DerivedCriterionOrigin, RetainedCriticalityOrigin } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
+import { XTM_ONE_REPORTING_SOURCE } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { assetNameText } from '../../utils/asset-name-utils';
 import { formatDate, formatList, getAssetCriticalityLabel } from '../../utils';
@@ -26,7 +27,7 @@ export const declaredOriginLabel = (origin: CriticalityDetailsView['declared']['
       return name === null ? t`Set by hand on ${date}` : t`Set by hand by ${name} on ${date}`;
     }
     case 'connector': {
-      const connectors = formatList(origin.sources.map((source) => getConnectorNameBySource(source) ?? source));
+      const connectors = formatList(origin.sources.map((source) => (source === XTM_ONE_REPORTING_SOURCE ? t`XTM One` : getConnectorNameBySource(source) ?? source)));
       return t`Reported by ${connectors}`;
     }
     case 'unknown': return t`No source states it`;

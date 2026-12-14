@@ -13730,6 +13730,9 @@ msgstr "Les contrôles qui la détectent sont classés et crédités de la même
 msgid "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 msgstr "Criticité à laquelle équivaut un actif qui n'en déclare aucune : dans le score du finding, et dans la simulation, pour pondérer les actifs que l'attaquant traverse."
 
+msgid "The criticality details could not be loaded."
+msgstr "Le détail de la criticité n'a pas pu être chargé."
+
 msgid "The CVE values were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them."
 msgstr "La valeur des CVE a été calculée alors que ce scénario n'avait pas de perte annuelle attendue : aucune correction n'a pu être chiffrée. Renseignez la fréquence des événements de menace (TEF) et la magnitude de la perte (LM) du scénario, puis recalculez-la."
 

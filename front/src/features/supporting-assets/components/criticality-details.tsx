@@ -106,9 +106,12 @@ const CriticalityDetailsContent: FunctionComponent<{ details: CriticalityDetails
 
 const CriticalityDetailsBody: FunctionComponent<{ assetId: string }> = ({ assetId }) => {
   const trpc = useTRPC();
-  const { data, isPending } = useQuery(trpc.supportingAssets.getCriticalityDetails.queryOptions({ id: assetId }));
+  const { data, isPending, isError } = useQuery(trpc.supportingAssets.getCriticalityDetails.queryOptions({ id: assetId }));
   if (isPending) {
     return <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>Loading…</Trans></Text>;
+  }
+  if (isError) {
+    return <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>The criticality details could not be loaded.</Trans></Text>;
   }
   if (!data) {
     return <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>This asset is no longer available.</Trans></Text>;

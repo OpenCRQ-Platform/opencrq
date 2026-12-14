@@ -8,6 +8,9 @@ export type DeclaredCriticalityOrigin =
   | { kind: 'connector', sources: Array<string> }
   | { kind: 'unknown' };
 
+/** The source a criticality pushed by XTM One reports under: its source rows carry no connector to name one. */
+export const XTM_ONE_REPORTING_SOURCE = 'xtm_one';
+
 export const RETAINED_CRITICALITY_ORIGINS = ['declared', 'business_context', 'technical_relations'] as const;
 export type RetainedCriticalityOrigin = (typeof RETAINED_CRITICALITY_ORIGINS)[number];
 
@@ -52,9 +55,9 @@ export const criticalityDetailsOf = (inputs: CriticalityDetailsInputs): Critical
     : declaredCriticality === 'unknown' || sources.length === 0 ? { kind: 'unknown' } : { kind: 'connector', sources };
   const technicalRelations = inputs.lift === null ? null : { ...inputs.lift, counted: inputs.manual === null };
   const retained = retainedCriticalityOfLevel(inputs.stored, inputs.businessContext.level);
-  const origin: RetainedCriticalityOrigin = retained.source === 'derived'
-    ? 'business_context'
-    : technicalRelations?.counted === true && severity(technicalRelations.criticality) > severity(declaredCriticality) ? 'technical_relations' : 'declared';
+  const origin: RetainedCriticalityOrigin = severity(retained.criticality) <= severity(declaredCriticality)
+    ? 'declared'
+    : inputs.businessContext.level === retained.criticality || technicalRelations?.counted !== true ? 'business_context' : 'technical_relations';
   return {
     retained: { criticality: retained.criticality, origin },
     declared: { criticality: declaredCriticality, origin: declaredOrigin },

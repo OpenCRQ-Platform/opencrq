@@ -45,7 +45,7 @@ import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
 import { ASSET_CRITICALITY_VALUES, DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
-import { criticalityDetailsOf } from './criticality-details';
+import { criticalityDetailsOf, XTM_ONE_REPORTING_SOURCE } from './criticality-details';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -1945,7 +1945,7 @@ export const supportingAssetsService = defineService(
       ...criticalityDetailsOf({
         stored: asset.criticality,
         manual: manual === undefined || manualCriticality === undefined ? null : { criticality: manualCriticality, setByUserName: manual.setByUserName, setAt: manual.setAt },
-        reports: sources.filter((source) => source.origin !== 'user').map((source) => ({ source: source.source, reportedCriticality: source.reportedCriticality })),
+        reports: sources.filter((source) => source.origin !== 'user').map((source) => ({ source: source.origin === 'xtm_one' ? XTM_ONE_REPORTING_SOURCE : source.source, reportedCriticality: source.reportedCriticality })),
         lift: lift === null ? null : { criticality: lift.criticality, identity: liftIdentityOf(lift) },
         businessContext: derived(id),
       }),
