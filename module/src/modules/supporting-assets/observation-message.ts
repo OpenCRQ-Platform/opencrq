@@ -32,10 +32,12 @@ export const OBSERVATION_TECHNIQUE_ID = /^T\d{4}(\.\d{3})?$/;
 
 const LIST_MAX_LENGTH = 64;
 
-const text = (max = OBSERVATION_TEXT_MAX_LENGTH) => z.string().max(max).nullable().optional();
+/** Postgres refuses U+0000 in a text column: a message carrying it is refused here, never at the write. */
+const textValue = () => z.string().refine((value) => !value.includes('\u0000'));
+const text = (max = OBSERVATION_TEXT_MAX_LENGTH) => textValue().max(max).nullable().optional();
 const techniqueId = z.string().regex(OBSERVATION_TECHNIQUE_ID);
 const cweId = z.string().regex(OBSERVATION_CWE_ID);
-const softwareText = z.string().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
+const softwareText = textValue().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
 
 export const OBSERVATION_HINT_MACS_MAX = 16;
 
@@ -50,7 +52,7 @@ const assetHints = z.strictObject({
   cloudId: text(),
   hardwareUuid: text(),
   directoryDeviceId: text(),
-  macAddresses: z.array(z.string().max(OBSERVATION_SHORT_TEXT_MAX_LENGTH)).max(OBSERVATION_HINT_MACS_MAX).nullable().optional(),
+  macAddresses: z.array(textValue().max(OBSERVATION_SHORT_TEXT_MAX_LENGTH)).max(OBSERVATION_HINT_MACS_MAX).nullable().optional(),
   defenderMachineId: text(),
   endpointUrl: text(),
   directoryObjectId: text(),
@@ -67,21 +69,21 @@ export interface SentAsset {
 
 const observedAsset = z.union([
   z.strictObject({
-    sourceAssetId: z.string().min(1).refine((value) => new TextEncoder().encode(value).length <= OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES),
+    sourceAssetId: textValue().min(1).refine((value) => new TextEncoder().encode(value).length <= OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES),
     hints: assetHints.optional(),
   }),
   z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
 ]);
 
-const scope = z.string().max(OBSERVATION_TEXT_MAX_LENGTH);
+const scope = textValue().max(OBSERVATION_TEXT_MAX_LENGTH);
 
 /**
  * A field the schema does not know is refused at every level, so a field that exists for one source
  * cannot slip in.
  */
 export const observationMessageSchema = z.strictObject({
-  version: z.string().max(16),
-  id: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH),
+  version: textValue().max(16),
+  id: textValue().min(1).max(OBSERVATION_TEXT_MAX_LENGTH),
   observedAt: z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]).nullable().optional(),
   status: z.enum(OBSERVATION_STATUS_VALUES).default('open'),
   asset: observedAsset,
@@ -101,7 +103,7 @@ export const observationMessageSchema = z.strictObject({
   }).optional(),
   effects: z.strictObject({
     controls: z.array(z.strictObject({
-      id: z.string().min(1).max(64),
+      id: textValue().min(1).max(64),
       techniques: z.array(z.strictObject({ id: techniqueId, function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })).max(LIST_MAX_LENGTH).optional(),
       measures: z.strictObject({ reach: z.number().min(0).max(1) }).optional(),
     })).max(LIST_MAX_LENGTH).optional(),
@@ -110,9 +112,9 @@ export const observationMessageSchema = z.strictObject({
   scope: scope.optional(),
   location: z.strictObject({
     port: z.number().nullable().optional(),
-    protocol: z.string().nullable().optional(),
-    path: z.string().nullable().optional(),
-    url: z.string().nullable().optional(),
+    protocol: textValue().nullable().optional(),
+    path: textValue().nullable().optional(),
+    url: textValue().nullable().optional(),
   }).optional(),
   provenance: z.strictObject({
     scenario: text(),
@@ -136,7 +138,7 @@ export const observationMessageSchema = z.strictObject({
   }).optional(),
   evidence: text(),
   remediation: text(),
-  tags: z.array(z.string().min(1).max(LIST_MAX_LENGTH)).max(LIST_MAX_LENGTH).optional(),
+  tags: z.array(textValue().min(1).max(LIST_MAX_LENGTH)).max(LIST_MAX_LENGTH).optional(),
 });
 
 /**

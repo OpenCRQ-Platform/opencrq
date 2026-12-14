@@ -124,6 +124,19 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect({ observations: await observationsOfAsset(), history: await historyCount() }).toEqual(before);
   });
 
+  it('refuses a message carrying U+0000 in a text field and writes nothing for it, while the rest of the call is applied', async () => {
+    const { plainToken } = await register('acme');
+
+    const res = await post(plainToken, { messages: [cve('m-1'), { ...cve('m-2'), remediation: 'a\u0000b' }, { ...cve('m-3'), evidence: 'a\u0000b' }] });
+
+    expect(res.json()).toEqual({ answers: [
+      { id: 'm-1', outcome: 'accepted' },
+      { id: 'm-2', outcome: 'refused', reason: 'invalid_message' },
+      { id: 'm-3', outcome: 'refused', reason: 'invalid_message' },
+    ] });
+    expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
+  });
+
   it('keeps every field of the latest message on its observation, which an older or an identical message leaves as it says', async () => {
     const { plainToken } = await register('acme');
     const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));

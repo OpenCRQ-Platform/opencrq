@@ -24,6 +24,26 @@ describe('fitObservationMessage', () => {
     expect(fitObservationMessage(technique)).toEqual(technique);
   });
 
+  it('removes U+0000, which Postgres refuses in text, from what a source read, so its message is still taken', () => {
+    const message = fitObservationMessage({
+      ...technique,
+      scope: 'scenario\u0000-1',
+      provenance: { product: 'Acme\u0000' },
+      software: [{ vendor: 'ac\u0000me', name: 'httpd\u0000', version: '2.4\u0000' }],
+      remediation: 'a\u0000b',
+      tags: ['\u0000', 'p\u0000ci'],
+    });
+
+    expect(message).toMatchObject({
+      scope: 'scenario-1',
+      provenance: { product: 'Acme' },
+      software: [{ vendor: 'acme', name: 'httpd', version: '2.4' }],
+      remediation: 'ab',
+      tags: ['pci'],
+    });
+    expect(parseObservationMessage(message)).toHaveProperty('message');
+  });
+
   it('cuts what a source read past the bounds, so its message is never refused for its lengths', () => {
     const message = fitObservationMessage({
       ...technique,
