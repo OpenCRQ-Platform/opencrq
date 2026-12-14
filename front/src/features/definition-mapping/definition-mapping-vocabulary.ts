@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import type { ExpectationFunction, FindingDefinitionKind, MappingChange, MappingChangeCause, MappingEffect } from '@app/module/client';
+import type { ExpectationFunction, FindingDefinitionKind, MappingChange, MappingChangeCause, MappingEffect, MappingRuleMode } from '@app/module/client';
 
 export const definitionKindLabel = (kind: FindingDefinitionKind): string => {
   switch (kind) {
@@ -52,7 +52,12 @@ export const mappingCauseLabel = (cause: MappingChangeCause): string => {
     case 'source_asserted': return t`Asserted by a source`;
     case 'source_closed': return t`Source observation closed`;
     case 'source_changed': return t`No longer sent by the source`;
-    case 'rule_replaces_sources': return t`Replaced by a rule`;
+    case 'rule_replaces_sources': return t`A rule replaces the sources`;
     default: return cause satisfies never;
   }
 };
+
+/** What a rule's mode does, read in the tooltip of an origin naming the rule. */
+export const ruleModeHint = (mode: MappingRuleMode): string => (mode === 'add'
+  ? t`Add: its controls and techniques join what the sources of this finding say.`
+  : t`Replace: what the sources of this finding say no longer counts. The rules that target it decide alone.`);

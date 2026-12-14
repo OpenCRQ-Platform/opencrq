@@ -1,15 +1,16 @@
 import type { ObservationSource } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip, Icon } from '@filigran/design-system';
+import { Alert, Button, Chip, Icon } from '@filigran/design-system';
+import { i18n } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { MappingStatusFilter } from '../definition-mapping-utils';
+import type { MappingStatus, MappingStatusFilter } from '../definition-mapping-utils';
 import { CutText, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
@@ -26,8 +27,8 @@ import { MonoChip } from '../../finding-detail/ui/mono-chip';
 import { getConnectorNameBySource } from '../../integrations';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { productName } from '../../xtm/xtm-counterparts';
-import { MAPPING_STATUS_FILTERS, reachPercent, ruleOf, statusCounts, techniquesThrough, withStatus } from '../definition-mapping-utils';
-import { mappingCauseLabel, mappingChangeLabel, mappingEffectLabel, testsFunctionLabel } from '../definition-mapping-vocabulary';
+import { MAPPING_STATUS_FILTERS, mappingStatusOf, reachPercent, replacedSources, ruleOf, statusCounts, techniquesThrough, withStatus } from '../definition-mapping-utils';
+import { mappingCauseLabel, mappingChangeLabel, mappingEffectLabel, ruleModeHint, testsFunctionLabel } from '../definition-mapping-vocabulary';
 
 type FindingMapping = inferRouterOutputs<TRPCRouter>['measurementRules']['getFindingMapping'];
 export type FindingMappingAddress = inferRouterInputs<TRPCRouter>['measurementRules']['getFindingMapping'];
@@ -87,34 +88,40 @@ const OriginCell: FunctionComponent<{ origins: ReadonlyArray<Origin> }> = ({ ori
     return <SourceOrigin source={first.source ?? 'unknown'} />;
   }
   const name = first.ruleName ?? '';
-  return first.ruleId === null
+  const ruleName = first.ruleId === null
     ? <CutText value={name} />
     : (
       <Link from={RULES_FROM} to="settings/engine/measurement-rules" search={{ rule: first.ruleId }} className="block min-w-0 truncate text-filigran-brand-primary">
         {name}
       </Link>
     );
+  return first.ruleMode === null ? ruleName : <TooltipHint hint={ruleModeHint(first.ruleMode)}>{ruleName}</TooltipHint>;
 };
 
 /** The origin a change of the log names: the rule or the source behind it, none for a person's own change. */
 const changeOrigins = (change: ChangeRow): Array<Origin> => {
   if (change.origin === 'source') {
-    return [{ kind: 'source', ruleId: null, ruleName: null, source: change.source }];
+    return [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: change.source }];
   }
-  return change.ruleName === null ? [] : [{ kind: 'rule', ruleId: change.ruleId, ruleName: change.ruleName, source: null }];
+  return change.ruleName === null ? [] : [{ kind: 'rule', ruleId: change.ruleId, ruleName: change.ruleName, ruleMode: null, source: null }];
 };
 
-const statusLabel = (removed: boolean): string => (removed ? t`Removed` : t`Applied`);
-
-const StatusCell: FunctionComponent<{ removed: boolean }> = ({ removed }) => <Chip label={statusLabel(removed)} />;
-
-const filterLabel = (filter: MappingStatusFilter): string => {
-  switch (filter) {
-    case 'all': return t`All`;
-    case 'applied': return t`Applied`;
+const statusLabel = (status: MappingStatus): string => {
+  switch (status) {
     case 'removed': return t`Removed`;
+    case 'replaced': return t`Replaced`;
+    default: return t`Applied`;
   }
 };
+
+const StatusCell: FunctionComponent<{ value: { removed: boolean, replaced: boolean } }> = ({ value }) => <Chip label={statusLabel(mappingStatusOf(value))} />;
+
+const filterLabel = (filter: MappingStatusFilter): string => (filter === 'all' ? t`All` : statusLabel(filter));
+
+/** A source's value a replace rule keeps out reads greyed, so the eye skips what does not count. */
+const Greyed: FunctionComponent<{ value: { replaced: boolean }, children: ReactNode }> = ({ value, children }) => (
+  value.replaced ? <span className="block min-w-0 opacity-60">{children}</span> : children
+);
 
 const valueRefKey = (ref: ValueRef): string => `${ref.definitionId}:${ref.capabilityId}:${ref.techniqueExternalId ?? ''}`;
 
@@ -178,12 +185,12 @@ const expectationColumns = <Row extends { definitionId: string }>(definitions: R
   },
 ];
 
-const lastAssertedColumn = <Row extends { lastAssertedAt: Date | string }>(): ColumnDefWithOptionsHeader<Row, unknown> => ({
+const lastAssertedColumn = <Row extends { lastAssertedAt: Date | string, replaced: boolean }>(): ColumnDefWithOptionsHeader<Row, unknown> => ({
   id: 'lastAssertedAt',
   accessorFn: (row) => row.lastAssertedAt,
   header: t`Last asserted`,
   size: 130,
-  cell: ({ row }): ReactElement => <span>{formatDate(row.original.lastAssertedAt)}</span>,
+  cell: ({ row }): ReactElement => <Greyed value={row.original}><span>{formatDate(row.original.lastAssertedAt)}</span></Greyed>,
 });
 
 interface DefinitionMappingTabProps {
@@ -225,14 +232,14 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       accessorKey: 'externalId',
       header: t`ID`,
       size: 110,
-      cell: ({ row }): ReactElement => <MonoChip>{row.original.externalId}</MonoChip>,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><MonoChip>{row.original.externalId}</MonoChip></Greyed>,
     },
     {
       id: 'name',
       accessorKey: 'name',
       header: groupsExpectations ? t`Control` : t`Control or layer`,
       size: 220,
-      cell: ({ row }): ReactElement => <CutText value={row.original.name} />,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><CutText value={row.original.name} /></Greyed>,
     },
     ...(anyLayer ? [{
       id: 'layerOf',
@@ -246,7 +253,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       accessorFn: (row) => mappingEffectLabel(row.effect, row.layerOf !== null),
       header: t`Effect`,
       size: 190,
-      cell: ({ row }): ReactElement => <CutText value={mappingEffectLabel(row.original.effect, row.original.layerOf !== null)} />,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><CutText value={mappingEffectLabel(row.original.effect, row.original.layerOf !== null)} /></Greyed>,
     },
     ...(groupsExpectations ? [] : [{
       id: 'reach',
@@ -260,15 +267,15 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       accessorFn: (row) => originsText(row.origins),
       header: t`Origin`,
       size: 200,
-      cell: ({ row }): ReactElement => <OriginCell origins={row.original.origins} />,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><OriginCell origins={row.original.origins} /></Greyed>,
     },
     lastAssertedColumn<ControlRow>(),
     {
       id: 'status',
-      accessorFn: (row) => statusLabel(row.removed),
+      accessorFn: (row) => statusLabel(mappingStatusOf(row)),
       header: t`Status`,
       size: 110,
-      cell: ({ row }): ReactElement => <StatusCell removed={row.original.removed} />,
+      cell: ({ row }): ReactElement => <StatusCell value={row.original} />,
     },
     {
       id: 'actions',
@@ -281,8 +288,8 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
         <RowMenu
           canEdit={canEdit}
           ruleId={ruleOf(row.original.origins)}
-          removed={row.original.removed}
-          canRestore
+          removed={row.original.removed || row.original.replaced}
+          canRestore={!row.original.replaced}
           onRemove={() => requestRemoval({ ...row.original, techniqueExternalId: null }, row.original.externalId)}
           onRestore={() => restore.mutate({ definitionId: row.original.definitionId, capabilityId: row.original.capabilityId, techniqueExternalId: null })}
         />
@@ -297,14 +304,14 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       accessorKey: 'techniqueExternalId',
       header: t`ID`,
       size: 110,
-      cell: ({ row }): ReactElement => <MonoChip>{row.original.techniqueExternalId}</MonoChip>,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><MonoChip>{row.original.techniqueExternalId}</MonoChip></Greyed>,
     },
     {
       id: 'name',
       accessorFn: (row) => row.name ?? '',
       header: t`Technique`,
       size: 200,
-      cell: ({ row }): ReactElement => (row.original.name === null ? <EmptyValue /> : <CutText value={row.original.name} />),
+      cell: ({ row }): ReactElement => (row.original.name === null ? <EmptyValue /> : <Greyed value={row.original}><CutText value={row.original.name} /></Greyed>),
     },
     {
       id: 'tactics',
@@ -325,22 +332,22 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       accessorKey: 'throughExternalId',
       header: t`Through`,
       size: 100,
-      cell: ({ row }): ReactElement => <span>{row.original.throughExternalId}</span>,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><span>{row.original.throughExternalId}</span></Greyed>,
     },
     {
       id: 'origin',
       accessorFn: (row) => originsText(row.origins),
       header: t`Origin`,
       size: 200,
-      cell: ({ row }): ReactElement => <OriginCell origins={row.original.origins} />,
+      cell: ({ row }): ReactElement => <Greyed value={row.original}><OriginCell origins={row.original.origins} /></Greyed>,
     },
     lastAssertedColumn<TechniqueRow>(),
     {
       id: 'status',
-      accessorFn: (row) => statusLabel(row.removed),
+      accessorFn: (row) => statusLabel(mappingStatusOf(row)),
       header: t`Status`,
       size: 110,
-      cell: ({ row }): ReactElement => <StatusCell removed={row.original.removed} />,
+      cell: ({ row }): ReactElement => <StatusCell value={row.original} />,
     },
     {
       id: 'actions',
@@ -353,8 +360,8 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
         <RowMenu
           canEdit={canEdit}
           ruleId={ruleOf(row.original.origins)}
-          removed={row.original.removed}
-          canRestore={!row.original.removedWithControl}
+          removed={row.original.removed || row.original.replaced}
+          canRestore={!row.original.removedWithControl && !row.original.replaced}
           onRemove={() => requestRemoval(row.original, row.original.techniqueExternalId)}
           onRestore={() => restore.mutate({ definitionId: row.original.definitionId, capabilityId: row.original.capabilityId, techniqueExternalId: row.original.techniqueExternalId })}
         />
@@ -419,6 +426,10 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
   const pending = pendingRemoval;
   const pendingCount = pending?.techniques ?? 0;
   const pendingLabel = pending?.label ?? '';
+  const replacingRules = mapping?.replacedBy ?? [];
+  const listFormat = new Intl.ListFormat(i18n.locale || 'en', { type: 'conjunction' });
+  const replacingNames = listFormat.format(replacingRules.map((rule) => rule.ruleName));
+  const replacedNames = listFormat.format(replacedSources([...controls, ...techniques]).map(sourceName));
 
   return (
     <TooltipHintProvider>
@@ -458,18 +469,33 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
           </SectionCard>
         )}
 
+        {replacingRules.length > 0 && (
+          <Alert
+            severity="warning"
+            title={replacedNames === ''
+              ? plural(replacingRules.length, {
+                one: `A rule in Replace mode targets this finding, ${replacingNames}: what its sources say about it no longer counts.`,
+                other: `Rules in Replace mode target this finding, ${replacingNames}: what its sources say about it no longer counts.`,
+              })
+              : plural(replacingRules.length, {
+                one: `A rule in Replace mode targets this finding, ${replacingNames}: what ${replacedNames} says about it no longer counts.`,
+                other: `Rules in Replace mode target this finding, ${replacingNames}: what ${replacedNames} says about it no longer counts.`,
+              })}
+          />
+        )}
+
         {unmapped
           ? (
             <ListEmptyCard
               title={<Trans>Not mapped</Trans>}
-              body={t`No mapping rule or source maps this finding: it lowers no control and opens no technique, so it moves no risk figure.`}
+              body={t`No rule and no source says what this finding touches: it lowers no control and opens no technique.`}
               actions={canEdit && firstDefinition !== undefined
                 ? (
                   <Button
                     onClick={() => void navigate({
                       from: RULES_FROM,
                       to: 'settings/engine/measurement-rules',
-                      search: { newKind: firstDefinition.kind, newCode: firstDefinition.identifier },
+                      search: { newKind: firstDefinition.kind, newCode: firstDefinition.code ?? undefined, newName: firstDefinition.name },
                     })}
                   >
                     {t`Create a mapping rule`}
