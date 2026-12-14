@@ -301,5 +301,7 @@ export const DEFAULT_EVIDENCE_STATE: EvidenceState = 'applicable';
 export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'user', 'reset'] as const;
 export type EvidenceHistoryOrigin = (typeof EVIDENCE_HISTORY_ORIGINS)[number];
 
+export type EvidenceHistoryTransition = 'closed' | 'reopened';
+
 /** The causes derived from a finding's sources, as opposed to a person's decision or handover. */
 export const SYNC_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported'] as const satisfies ReadonlyArray<EvidenceHistoryOrigin>;

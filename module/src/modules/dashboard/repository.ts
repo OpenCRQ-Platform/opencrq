@@ -117,50 +117,6 @@ const paceBand = (views: ReadContext['views']) => sql<PaceBandKey>`coalesce(${vi
 const dayFrom = (at: SQLWrapper, since: Date) =>
   sql<string | null>`case when ${at} < ${since} then null else to_char(${at} at time zone 'UTC', 'YYYY-MM-DD') end`;
 
-/**
- * Every history row of a CVE finding, tagged `closed` when it enters `dismissed` and `reopened` when
- * it leaves it. A repeated state is no transition, so a connector re-asserting a dismissal does not
- * close the finding twice.
- */
-const findingTransitions = ({ db, views }: ReadContext, organizationId?: string) => {
-  const ordered = db
-    .select({
-      historyId: views.assetEvidenceHistory.id,
-      assetEvidenceId: views.assetEvidenceHistory.assetEvidenceId,
-      state: views.assetEvidenceHistory.state,
-      stateChangedAt: views.assetEvidenceHistory.stateChangedAt,
-      findingCreatedAt: sql<Date>`${views.assetEvidence.createdAt}`.as('finding_created_at'),
-      findingBand: paceBand(views).as('finding_band'),
-      previousState: sql<string | null>`lag(${views.assetEvidenceHistory.state}) over (
-        partition by ${views.assetEvidenceHistory.assetEvidenceId}
-        order by ${views.assetEvidenceHistory.stateChangedAt}, ${views.assetEvidenceHistory.id}
-      )`.as('previous_state'),
-    })
-    .from(views.assetEvidenceHistory)
-    .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
-    .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-    .where(and(
-      isNotNull(views.assetEvidence.cveId),
-      organizationId ? inOrganizationReach({ db, views }, views.assetEvidence.supportingAssetId, organizationId) : undefined,
-    ))
-    .as('ordered_history');
-
-  return db
-    .select({
-      historyId: ordered.historyId,
-      assetEvidenceId: ordered.assetEvidenceId,
-      stateChangedAt: ordered.stateChangedAt,
-      findingCreatedAt: ordered.findingCreatedAt,
-      findingBand: ordered.findingBand,
-      transitionKind: sql<FindingTransitionBucket['kind'] | null>`case
-        when ${ordered.state} = 'dismissed' and ${ordered.previousState} is distinct from 'dismissed' then 'closed'
-        when ${ordered.state} <> 'dismissed' and ${ordered.previousState} = 'dismissed' then 'reopened'
-      end`.as('transition_kind'),
-    })
-    .from(ordered)
-    .as('finding_transitions');
-};
-
 const inScopeScenarios = (context: ReadContext, organizationId?: string, riskScenarioId?: string) => and(
   not(scopeMapsNoAsset(context)),
   organizationId ? eq(context.views.riskScenarios.organizationId, organizationId) : undefined,
@@ -848,36 +804,41 @@ export const dashboardRepository = defineRepository({
       ))
       .groupBy(sql`1`, sql`2`),
 
-  findFindingTransitionsByDay: async ({ db, views }, since: Date, organizationId?: string): Promise<Array<FindingTransitionBucket>> => {
-    const transitions = findingTransitions({ db, views }, organizationId);
-    return db
+  /** Reads the closing and reopening rows `asset_evidence_history` stores, never the rows that repeat a state. */
+  findFindingTransitionsByDay: async ({ db, views }, since: Date, organizationId?: string): Promise<Array<FindingTransitionBucket>> =>
+    db
       .select({
-        band: transitions.findingBand,
-        day: dayFrom(transitions.stateChangedAt, since),
-        kind: sql<FindingTransitionBucket['kind']>`${transitions.transitionKind}`,
+        band: paceBand(views),
+        day: dayFrom(views.assetEvidenceHistory.stateChangedAt, since),
+        kind: sql<FindingTransitionBucket['kind']>`${views.assetEvidenceHistory.transition}`,
         count: sql<number>`count(*)::int`,
       })
-      .from(transitions)
-      .where(isNotNull(transitions.transitionKind))
-      .groupBy(sql`1`, sql`2`, sql`3`);
-  },
+      .from(views.assetEvidenceHistory)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .where(and(
+        isNotNull(views.assetEvidenceHistory.transition),
+        isNotNull(views.assetEvidence.cveId),
+        organizationId ? inOrganizationReach({ db, views }, views.assetEvidence.supportingAssetId, organizationId) : undefined,
+      ))
+      .groupBy(sql`1`, sql`2`, sql`3`),
 
   /** One row per band holding a closure since `since`, and the row over all of them with a null band. */
   findTimeOpenOfClosuresSince: async ({ db, views }, since: Date, organizationId?: string): Promise<Array<TimeOpenRow>> => {
-    const transitions = findingTransitions({ db, views }, organizationId);
-    const lastReopenedAt = sql`max(case when ${transitions.transitionKind} = 'reopened' then ${transitions.stateChangedAt} end) over (
-      partition by ${transitions.assetEvidenceId}
-      order by ${transitions.stateChangedAt}, ${transitions.historyId}
-      rows between unbounded preceding and current row
-    )`;
     const spells = db
       .select({
-        spellBand: transitions.findingBand,
-        transitionKind: transitions.transitionKind,
-        stateChangedAt: transitions.stateChangedAt,
-        daysOpen: sql<number>`greatest(0, extract(epoch from ${transitions.stateChangedAt} - coalesce(${lastReopenedAt}, ${transitions.findingCreatedAt})) / 86400)::float8`.as('days_open'),
+        spellBand: paceBand(views).as('spell_band'),
+        daysOpen: sql<number>`greatest(0, extract(epoch from ${views.assetEvidenceHistory.stateChangedAt} - coalesce(${views.assetEvidenceHistory.lastReopenedAt}, ${views.assetEvidence.createdAt})) / 86400)::float8`.as('days_open'),
       })
-      .from(transitions)
+      .from(views.assetEvidenceHistory)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .where(and(
+        eq(views.assetEvidenceHistory.transition, 'closed'),
+        gte(views.assetEvidenceHistory.stateChangedAt, since),
+        isNotNull(views.assetEvidence.cveId),
+        organizationId ? inOrganizationReach({ db, views }, views.assetEvidence.supportingAssetId, organizationId) : undefined,
+      ))
       .as('finding_spells');
     return db
       .select({
@@ -886,7 +847,6 @@ export const dashboardRepository = defineRepository({
         meanDays: sql<number | null>`avg(${spells.daysOpen})`,
       })
       .from(spells)
-      .where(and(eq(spells.transitionKind, 'closed'), gte(spells.stateChangedAt, since)))
       .groupBy(sql`rollup(${spells.spellBand})`);
   },
 

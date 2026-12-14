@@ -629,7 +629,7 @@ const seedFindings = async (
         evaluatedAt: lastReportedAt,
         createdAt,
         updatedAt: currentStateSince,
-        // The triggers are off for this bulk write, so the stored state and verdict are written with the row.
+        // The triggers are off for this bulk write, so the stored state and verdict are written with the row, as is the history's `transition`.
         currentState,
         currentStateChangedAt: currentStateSince,
         currentStateSince,
@@ -684,6 +684,7 @@ const seedFindings = async (
           changedByUserId: null,
           origin: 'no_longer_reported',
           observedAt: currentStateSince,
+          transition: 'closed',
         });
       }
 

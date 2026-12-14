@@ -307,6 +307,13 @@
       "when": 1797326810531,
       "tag": "0043_tenant_access_changed",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797343590192,
+      "tag": "0044_history_transitions",
+      "breakpoints": true
     }
   ],
   "version": "7",
