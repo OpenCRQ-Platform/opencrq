@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CounterpartProvider, XtmCounterpart } from './xtm-counterpart-utils';
 import type { ReaderAuthorization } from './xtm-providers';
 import { normaliseCounterpartKey, resetCounterpartCache, resolveCounterparts, sanitiseFacts, xtmConnections } from './xtm-counterpart-utils';
-import { openaevProvider, openctiProvider, XTM_ONE_LOOKUP_PATH, xtmOneProvider } from './xtm-providers';
+import { openaevProvider, openctiProvider, xtmOneProvider } from './xtm-providers';
 
 const NO_READER: ReaderAuthorization = () => Promise.resolve(null);
 const READER = 'reader-1';
@@ -245,7 +245,7 @@ describe('xtmOneProvider', () => {
     expect(p.supports('ASSET')).toBe(true);
     expect(p.supports('VULNERABILITY')).toBe(false);
     const found = await p.resolve('ASSET', ['web-01']);
-    expect(fetchImpl.mock.calls[0][0]).toBe(`https://xtm-one.example${XTM_ONE_LOOKUP_PATH}`);
+    expect(fetchImpl.mock.calls[0][0]).toBe('https://xtm-one.example/api/v1/inventory/assets/lookup');
     expect(JSON.parse(String(fetchImpl.mock.calls[0][1].body))).toEqual({ keys: ['web-01'] });
     expect(authHeaderOf(fetchImpl.mock.calls[0][1])).toBe('Bearer reader-xtm-one-jwt');
     expect(found).toEqual([{
