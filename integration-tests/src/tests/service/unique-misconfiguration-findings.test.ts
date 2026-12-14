@@ -48,19 +48,30 @@ describe('Misconfigurations as unique findings', () => {
     kind: MisconfigurationKind,
     options: { port?: number | null, state?: 'applicable' | 'dismissed', createdAt?: Date, evaluatedAt?: Date, check?: MisconfigurationCheck, detail?: string } = {},
   ): Promise<string> => {
-    const id = uuidv7();
     const createdAt = options.createdAt ?? new Date();
-    await db.insert(assetEvidence).values([{
-      id,
+    const port = options.port === undefined ? 443 : options.port;
+    const [filed] = await db.insert(assetEvidence).values([{
+      id: uuidv7(),
       supportingAssetId,
       tenantId,
       misconfigurationCheck: options.check ?? 'tls-pqc',
       misconfigurationKind: kind,
-      misconfigurationPort: options.port === undefined ? 443 : options.port,
+      misconfigurationPort: port,
       misconfigurationDetail: options.detail ?? null,
       createdAt,
       evaluatedAt: options.evaluatedAt ?? createdAt,
-    }]);
+    }]).onConflictDoNothing().returning({ id: assetEvidence.id });
+    if (filed === undefined) {
+      // A second port of a check the asset already holds is an observation of its finding.
+      const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+        .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind)));
+      await db.insert(assetEvidenceSources).values([{
+        source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}:${port}`,
+        locationPort: port, observedAt: createdAt, evaluatedAt: options.evaluatedAt ?? createdAt,
+      }]);
+      return id;
+    }
+    const { id } = filed;
     await db.insert(assetEvidenceHistory).values([{
       id: uuidv7(), tenantId, assetEvidenceId: id, stateChangedAt: createdAt, observedAt: createdAt, state: 'applicable', origin: 'exposed',
     }]);
@@ -72,14 +83,16 @@ describe('Misconfigurations as unique findings', () => {
     }
     await db.insert(assetEvidenceSources).values([{
       source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date(),
+      isExposed: options.state !== 'dismissed',
     }]);
     return id;
   };
 
   /** One run's verdict on a finding, as the sync logs it. */
-  const run = async (assetEvidenceId: string, isExposed: boolean, observedAt: Date): Promise<void> => {
+  const run = async (assetEvidenceId: string, isExposed: boolean, observedAt: Date, port?: number): Promise<void> => {
     await db.insert(assetEvidenceVerdicts).values([{
-      id: uuidv7(), tenantId, assetEvidenceId, connectorId: openaevConnectorId, sourceFindingId: `finding-${assetEvidenceId}`, isExposed, observedAt, recordedAt: observedAt,
+      id: uuidv7(), tenantId, assetEvidenceId, connectorId: openaevConnectorId, sourceFindingId: port === undefined ? `finding-${assetEvidenceId}` : `finding-${assetEvidenceId}:${port}`,
+      isExposed, observedAt, recordedAt: observedAt,
     }]);
   };
 
@@ -280,31 +293,35 @@ describe('Misconfigurations as unique findings', () => {
     });
 
     it('should read an asset in the state of its worst port, and count it passed only when every port passed', async () => {
-      const passedPort = await misconfiguration(assetIds[0], 'no_hybrid_key_exchange', { port: 9443, state: 'dismissed', createdAt: daysAgo(3) });
-      await run(passedPort, false, daysAgo(1));
+      const gatewayId = await misconfiguration(assetIds[0], 'no_hybrid_key_exchange', { port: 9443, createdAt: daysAgo(3) });
+      await run(gatewayId, false, daysAgo(1), 9443);
       await run(dismissedId, false, daysAgo(1));
 
-      const all = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'all', page: 1, limit: 50 });
-      expect(all.total).toBe(4);
-      const gateway = all.items.find((row) => row.supportingAssetId === assetIds[0]);
-      expect(gateway).toMatchObject({ currentState: 'applicable', passed: false });
-      expect(gateway?.evidenceId).not.toBe(passedPort);
-      expect(all.items.find((row) => row.supportingAssetId === assetIds[3])).toMatchObject({ evidenceId: dismissedId, currentState: 'dismissed', passed: true });
-
+      const assets = async () => (await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'all', page: 1, limit: 50 })).items;
+      const all = await assets();
+      expect(all).toHaveLength(4);
+      expect(all.find((row) => row.supportingAssetId === assetIds[0])).toMatchObject({ evidenceId: gatewayId, currentState: 'applicable', passed: false });
+      expect(all.find((row) => row.supportingAssetId === assetIds[3])).toMatchObject({ evidenceId: dismissedId, currentState: 'dismissed', passed: true });
       expect(await scoped().findingScore.getUniqueMisconfigurationFinding(ref)).toMatchObject({ affectedAssetCount: 3, passedAssetCount: 1 });
+
+      await db.insert(assetEvidenceSources).values([{
+        source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: dismissedId, connectorId: openaevConnectorId, sourceFindingId: `finding-${dismissedId}:993`,
+        locationPort: 993, isExposed: true, status: 'open', observedAt: daysAgo(2),
+      }]);
+
+      expect((await assets()).find((row) => row.supportingAssetId === assetIds[3])).toMatchObject({ evidenceId: dismissedId, passed: false });
+      expect(await scoped().findingScore.getUniqueMisconfigurationFinding(ref)).toMatchObject({ passedAssetCount: 0 });
     });
 
     it('should count the assets tested each month, failed when one run of the month reported the defect', async () => {
-      const [gateway443, gateway8443] = (await db.select({ id: assetEvidence.id, port: assetEvidence.misconfigurationPort }).from(assetEvidence)
-        .where(and(eq(assetEvidence.supportingAssetId, assetIds[0]), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'))))
-        .sort((a, b) => (a.port ?? 0) - (b.port ?? 0))
-        .map((row) => row.id);
+      const [{ id: gateway }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+        .where(and(eq(assetEvidence.supportingAssetId, assetIds[0]), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange')));
       const thisMonth = new Date();
       const lastMonth = new Date(Date.UTC(thisMonth.getUTCFullYear(), thisMonth.getUTCMonth() - 1, 15));
-      await run(gateway443, false, thisMonth);
-      await run(gateway8443, true, thisMonth);
+      await run(gateway, false, thisMonth);
+      await run(gateway, true, thisMonth, 8443);
       await run(dismissedId, false, thisMonth);
-      await run(gateway443, false, lastMonth);
+      await run(gateway, false, lastMonth);
       await run(dismissedId, false, new Date(Date.UTC(thisMonth.getUTCFullYear() - 2, 0, 15)));
 
       const months = await scoped().findingScore.getUniqueMisconfigurationMonthlyTests({ ...ref, timeZone: 'UTC' });
@@ -346,7 +363,7 @@ describe('Misconfigurations as unique findings', () => {
     it('should list the changes of the kind\'s findings newest first, each with the change it followed', async () => {
       const events = await scoped().findingScore.listUniqueMisconfigurationEvents({ ...ref, page: 1, limit: 2 });
 
-      expect(events.total).toBe(6);
+      expect(events.total).toBe(5);
       expect(events.items).toHaveLength(2);
       const dismissal = (await scoped().findingScore.listUniqueMisconfigurationEvents({ ...ref, page: 1, limit: 50 })).items
         .find((event) => event.evidenceId === dismissedId && event.state === 'dismissed');

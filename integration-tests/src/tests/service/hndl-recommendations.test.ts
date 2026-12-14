@@ -1,6 +1,7 @@
 import type { EventOrigin, MisconfigurationKind } from '@app/module';
 import {
   assetEvidence,
+  assetEvidenceSources,
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   controlCapabilities,
@@ -12,7 +13,7 @@ import {
   thirdPartyAssets,
   threatAnalysisOutcomeProbabilities,
 } from '@app/module';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
@@ -67,8 +68,10 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
       eq(assetEvidence.supportingAssetId, supportingAssetId),
       eq(assetEvidence.misconfigurationKind, kind),
-      port === null ? isNull(assetEvidence.misconfigurationPort) : eq(assetEvidence.misconfigurationPort, port),
     ));
+    await db.insert(assetEvidenceSources).values({
+      id: uuidv7(), tenantId, assetEvidenceId: id, source: 'openaev', sourceFindingId: `tls-pqc:${id}:${port}`, status: 'open', locationPort: port, observedAt: new Date(),
+    }).onConflictDoNothing();
     return id;
   };
 

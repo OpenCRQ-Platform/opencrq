@@ -1,8 +1,8 @@
 import type { EventOrigin, ExpectationType } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, mitreTechniquesData } from '@app/module';
+import { assetEvidenceHistory, mitreTechniquesData } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { insertSyncedVerdict } from '../../helpers/evidence-rows';
+import { fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -49,10 +49,9 @@ describe('OpenAEV results on an asset technique tab', () => {
       evaluatedAt?: Date,
     },
   ): Promise<void> => {
-    const evidenceId = uuidv7();
     scenario += 1;
-    await db.insert(assetEvidence).values([{
-      id: evidenceId,
+    const { id: evidenceId, scope } = await fileTechniqueResult({
+      id: uuidv7(),
       supportingAssetId: options.supportingAssetId ?? assetId,
       tenantId: options.tenant ?? tenantId,
       mitreTechniqueId: techniqueId(options.technique),
@@ -60,11 +59,12 @@ describe('OpenAEV results on an asset technique tab', () => {
       securityPlatformType: options.securityPlatformType,
       sourceScenarioId: `scenario-${scenario}`,
       evaluatedAt: options.evaluatedAt ?? RUN_AT,
-    }]);
+    });
     for (const [index, verdict] of verdicts.entries()) {
-      const at = verdict.at ?? new Date(RUN_AT.getTime() + index * 1000);
+      // A later scenario's run is dated by its own evaluation, which its finding does not carry.
+      const at = verdict.at ?? new Date((scope === '' ? RUN_AT : options.evaluatedAt ?? RUN_AT).getTime() + index * 1000);
       if (verdict.origin === undefined) {
-        await insertSyncedVerdict(evidenceId, verdict.state, at);
+        await insertSyncedVerdict(evidenceId, verdict.state, at, { scope });
         continue;
       }
       await db.insert(assetEvidenceHistory).values([{

@@ -28,7 +28,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { insertSyncedVerdict } from '../../helpers/evidence-rows';
+import { fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
@@ -82,30 +82,26 @@ describe('Control Validation Service', () => {
       evaluatedAt?: Date,
       tenantId?: string,
     },
-  ): Promise<string> => {
-    const id = uuidv7();
-    await db.insert(assetEvidence).values([{
-      id,
-      supportingAssetId: options.supportingAssetId,
-      tenantId: options.tenantId ?? adminTenantId,
-      mitreTechniqueId: options.mitreTechniqueId ?? TECHNIQUE_T1027,
-      expectationType: options.expectationType ?? 'prevention',
-      securityPlatformType: options.securityPlatformType ?? EDR_PLATFORM_TYPE,
-      sourceScenarioId: options.scenarioId === undefined ? 'scenario-1' : options.scenarioId,
-      sourceScenarioName: options.scenarioName === undefined ? 'Ransomware drill' : options.scenarioName,
-      sourceSimulationId: options.simulationId === undefined ? 'simulation-1' : options.simulationId,
-      evaluatedAt: options.evaluatedAt ?? daysAgo(1),
-    }]);
-    return id;
-  };
+  ): Promise<{ id: string, scope: string }> => fileTechniqueResult({
+    id: uuidv7(),
+    supportingAssetId: options.supportingAssetId,
+    tenantId: options.tenantId ?? adminTenantId,
+    mitreTechniqueId: options.mitreTechniqueId ?? TECHNIQUE_T1027,
+    expectationType: options.expectationType ?? 'prevention',
+    securityPlatformType: options.securityPlatformType ?? EDR_PLATFORM_TYPE,
+    sourceScenarioId: options.scenarioId === undefined ? 'scenario-1' : options.scenarioId,
+    sourceScenarioName: options.scenarioName === undefined ? 'Ransomware drill' : options.scenarioName,
+    sourceSimulationId: options.simulationId === undefined ? 'simulation-1' : options.simulationId,
+    evaluatedAt: options.evaluatedAt ?? daysAgo(1),
+  });
 
   const insertMeasuredResult = async (
     state: 'applicable' | 'dismissed',
     options: Parameters<typeof insertResult>[0],
   ): Promise<string> => {
-    const evidenceId = await insertResult(options);
-    await insertSyncedVerdict(evidenceId, state, options.evaluatedAt ?? daysAgo(1));
-    return evidenceId;
+    const { id, scope } = await insertResult(options);
+    await insertSyncedVerdict(id, state, options.evaluatedAt ?? daysAgo(1), { scope });
+    return id;
   };
 
   // Mirrors the worst-of roll-up of the engine: one contradicted technique contradicts the control.
@@ -301,7 +297,7 @@ describe('Control Validation Service', () => {
       await services.withOrigin(adminOrigin)
         .crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
       const assetId = await createAsset('Workstation');
-      const evidenceId = await insertResult({ supportingAssetId: assetId, evaluatedAt: daysAgo(90) });
+      const { id: evidenceId } = await insertResult({ supportingAssetId: assetId, evaluatedAt: daysAgo(90) });
       await insertSyncedVerdict(evidenceId, 'applicable', daysAgo(1));
 
       expect(await stateOf(edrCapabilityId)).toBe('contradicted');
@@ -311,7 +307,7 @@ describe('Control Validation Service', () => {
       await services.withOrigin(adminOrigin)
         .crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
       const assetId = await createAsset('Workstation');
-      const evidenceId = await insertResult({ supportingAssetId: assetId, evaluatedAt: daysAgo(1) });
+      const { id: evidenceId } = await insertResult({ supportingAssetId: assetId, evaluatedAt: daysAgo(1) });
       await insertSyncedVerdict(evidenceId, 'applicable', daysAgo(90));
 
       expect(await stateOf(edrCapabilityId)).toBe('contradicted');
@@ -541,9 +537,9 @@ describe('Control Validation Service', () => {
     it('pages the lines with their asset counts, on one technique or all of them', async () => {
       const held = await createAsset('Held workstation');
       const breached = await createAsset('Breached workstation');
+      await insertMeasuredResult('dismissed', { supportingAssetId: held, scenarioId: 'scenario-2', scenarioName: 'Credential theft' });
       await insertMeasuredResult('dismissed', { supportingAssetId: held });
       await insertMeasuredResult('applicable', { supportingAssetId: breached });
-      await insertMeasuredResult('dismissed', { supportingAssetId: held, scenarioId: 'scenario-2', scenarioName: 'Credential theft' });
       await insertMeasuredResult('dismissed', { supportingAssetId: held, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection' });
       const read = services.withOrigin(adminOrigin).controlValidation;
 
@@ -680,10 +676,10 @@ describe('Control Validation Service', () => {
 
     it('gives XTM One the newest lines first, each with its first five assets', async () => {
       const assetIds = await Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => createAsset(name)));
+      await insertMeasuredResult('dismissed', { supportingAssetId: assetIds[0], scenarioId: 'scenario-2', scenarioName: 'Credential theft' });
       for (const [index, assetId] of assetIds.entries()) {
         await insertMeasuredResult(index === 5 ? 'applicable' : 'dismissed', { supportingAssetId: assetId, evaluatedAt: daysAgo(3) });
       }
-      await insertMeasuredResult('dismissed', { supportingAssetId: assetIds[0], scenarioId: 'scenario-2', scenarioName: 'Credential theft' });
 
       const lines = await services.withOrigin(adminOrigin).controlValidation.getControlValidationEvidence(edrCapabilityId);
       expect(lines.map((line) => [line.scenarioName, line.assets.map((asset) => asset.name)])).toEqual([
@@ -738,37 +734,34 @@ describe('Control Validation Service', () => {
 
     it('gives XTM One the newest 500 lines', async () => {
       const assetId = await createAsset('Workstation');
-      const ids = Array.from({ length: 501 }, () => uuidv7());
-      await db.insert(assetEvidence).values(ids.map((id, index) => ({
+      const id = uuidv7();
+      const runAt = (index: number) => new Date(daysAgo(10).getTime() + index * 60_000);
+      await db.insert(assetEvidence).values([{
         id,
         supportingAssetId: assetId,
         tenantId: adminTenantId,
         mitreTechniqueId: TECHNIQUE_T1027,
         expectationType: 'prevention' as const,
         securityPlatformType: EDR_PLATFORM_TYPE,
-        sourceScenarioId: `scenario-${index}`,
-        sourceScenarioName: `Scenario ${index}`,
-        sourceSimulationId: `simulation-${index}`,
-        evaluatedAt: new Date(daysAgo(10).getTime() + index * 60_000),
-      })));
-      await db.insert(assetEvidenceVerdicts).values(ids.map((id, index) => ({
-        id: uuidv7(),
-        tenantId: adminTenantId,
-        assetEvidenceId: id,
-        connectorId: null,
-        isExposed: false,
-        observedAt: new Date(daysAgo(10).getTime() + index * 60_000),
-        recordedAt: new Date(daysAgo(10).getTime() + index * 60_000),
-      })));
-      await db.insert(assetEvidenceSources).values(ids.map((id, index) => ({
+        sourceScenarioId: 'scenario-0',
+        sourceScenarioName: 'Scenario 0',
+        sourceSimulationId: 'simulation-0',
+        evaluatedAt: runAt(500),
+      }]);
+      await db.insert(assetEvidenceVerdicts).values([{
+        id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: id, connectorId: null, isExposed: false, observedAt: runAt(500), recordedAt: runAt(500),
+      }]);
+      await db.insert(assetEvidenceSources).values(Array.from({ length: 501 }, (_, index) => ({
         id: uuidv7(),
         tenantId: adminTenantId,
         assetEvidenceId: id,
         source: 'openaev' as const,
-        sourceFindingId: `openaev:${id}`,
+        sourceFindingId: `openaev:${id}:${index}`,
+        scope: `scenario-${index}`,
         result: 'pass' as const,
         isExposed: false,
-        observedAt: new Date(daysAgo(10).getTime() + index * 60_000),
+        observedAt: runAt(index),
+        evaluatedAt: runAt(index),
       })));
 
       const lines = await services.withOrigin(adminOrigin).controlValidation.getControlValidationEvidence(edrCapabilityId);

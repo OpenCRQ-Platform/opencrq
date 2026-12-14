@@ -1,6 +1,7 @@
 import type { EventOrigin, IntegrationSource, PostureCrossing, TechniqueTestReading } from '@app/module';
 import {
   assetEvidence,
+  assetEvidenceSources,
   controlStateAt,
   controlTechniqueTestResults,
   controlValidationRepository,
@@ -21,7 +22,7 @@ import {
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
-import { insertSyncedVerdict } from '../../helpers/evidence-rows';
+import { fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
@@ -63,9 +64,8 @@ const insertResult = async ({
   sourceScenarioId = 'scenario-1',
   tenantId,
 }: Result & { tenantId: string }) => {
-  const id = uuidv7();
-  await db.insert(assetEvidence).values([{
-    id,
+  const { id, scope } = await fileTechniqueResult({
+    id: uuidv7(),
     supportingAssetId,
     tenantId,
     mitreTechniqueId,
@@ -75,8 +75,8 @@ const insertResult = async ({
     sourceScenarioName: 'Endpoint drill',
     sourceSimulationId: 'simulation-1',
     evaluatedAt: at,
-  }]);
-  await insertSyncedVerdict(id, held ? 'dismissed' : 'applicable', at);
+  });
+  await insertSyncedVerdict(id, held ? 'dismissed' : 'applicable', at, { scope });
 };
 
 const insertAssets = async (
@@ -353,6 +353,7 @@ describe('per-technique test results', () => {
       }
       await measure();
       await db.update(assetEvidence).set({ evaluatedAt: daysAgo(100), latestVerdictObservedAt: daysAgo(100) });
+      await db.update(assetEvidenceSources).set({ evaluatedAt: daysAgo(100), observedAt: daysAgo(100), lastSeenAt: daysAgo(100) });
 
       expect(await measure()).toMatchObject({ written: 0, crossings: [{ capabilityId: edrId, axes: [], organizationIds: [scopeId] }] });
       expect(await db.select().from(controlTechniqueTestResults)).toEqual([]);

@@ -1,5 +1,5 @@
 import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, mitreTechniques } from '@app/module';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../setup/db';
 
@@ -50,15 +50,17 @@ export const evidenceRowsOfAsset = async (supportingAssetId: string) => {
 /**
  * What a sync records when a test moves a finding: the history row of the state it argues for and
  * the verdict behind it, both dated `at`, and on a technique expectation the open observation that
- * reports it, last seen at the later of `at` and the finding's evaluation, as a replay refreshes it.
+ * reports it, evaluated and last seen at the later of `at` and the finding's evaluation, as a replay
+ * refreshes it.
  * A test reading the state and one reading the test results then see the same run. `observed: false`
- * leaves the observations to a test that writes its own.
+ * leaves the observations to a test that writes its own, and `scope` files the run under a scenario
+ * other than the finding's own.
  */
 export const insertSyncedVerdict = async (
   evidenceId: string,
   state: 'applicable' | 'dismissed',
   at: Date,
-  options: { reason?: string | null, connectorId?: string | null, observed?: boolean } = {},
+  options: { reason?: string | null, connectorId?: string | null, observed?: boolean, scope?: string } = {},
 ): Promise<void> => {
   const [{ tenantId, expectationType, evaluatedAt }] = await db
     .select({ tenantId: assetEvidence.tenantId, expectationType: assetEvidence.expectationType, evaluatedAt: assetEvidence.evaluatedAt })
@@ -85,25 +87,49 @@ export const insertSyncedVerdict = async (
     recordedAt: at,
   }]);
   if (expectationType !== null && options.observed !== false) {
+    const replayedAt = !options.scope && evaluatedAt !== null && evaluatedAt > at ? evaluatedAt : at;
     const observation = {
       status: 'open' as const,
       result: state === 'applicable' ? 'fail' as const : 'pass' as const,
       isExposed: state === 'applicable',
       observedAt: at,
-      lastSeenAt: evaluatedAt !== null && evaluatedAt > at ? evaluatedAt : at,
-      evaluatedAt: at,
+      lastSeenAt: replayedAt,
+      evaluatedAt: replayedAt,
     };
+    const isNewer = sql`excluded.observed_at >= ${assetEvidenceSources.observedAt}`;
     await db.insert(assetEvidenceSources).values([{
       id: uuidv7(),
       tenantId,
       assetEvidenceId: evidenceId,
       connectorId: options.connectorId ?? null,
       source: 'openaev',
-      sourceFindingId: `openaev:${evidenceId}`,
+      sourceFindingId: options.scope ? `openaev:${evidenceId}:${options.scope}` : `openaev:${evidenceId}`,
+      scope: options.scope ?? '',
       ...observation,
     }]).onConflictDoUpdate({
       target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
-      set: observation,
+      // As a sync does: an older verdict written last leaves the newer one, and widens the dates.
+      set: {
+        status: sql`case when ${isNewer} then excluded.status else ${assetEvidenceSources.status} end`,
+        result: sql`case when ${isNewer} then excluded.result else ${assetEvidenceSources.result} end`,
+        isExposed: sql`case when ${isNewer} then excluded.is_exposed else ${assetEvidenceSources.isExposed} end`,
+        observedAt: sql`greatest(${assetEvidenceSources.observedAt}, excluded.observed_at)`,
+        lastSeenAt: sql`greatest(${assetEvidenceSources.lastSeenAt}, excluded.last_seen_at)`,
+        evaluatedAt: sql`greatest(${assetEvidenceSources.evaluatedAt}, excluded.evaluated_at)`,
+      },
     });
   }
+};
+
+/**
+ * A technique result filed as a sync files it: the first scenario testing a definition on an asset
+ * makes the finding, and a later one finds it there. `scope` is what `insertSyncedVerdict` takes to
+ * record the run: empty on the finding's own scenario, the later one's otherwise.
+ */
+export const fileTechniqueResult = async (values: typeof assetEvidence.$inferInsert): Promise<{ id: string, scope: string }> => {
+  const [{ id }] = await db.insert(assetEvidence).values([values]).onConflictDoUpdate({
+    target: [assetEvidence.supportingAssetId, assetEvidence.definitionId],
+    set: { updatedAt: sql`${assetEvidence.updatedAt}` },
+  }).returning({ id: assetEvidence.id });
+  return { id, scope: id === values.id ? '' : (values.sourceScenarioId ?? '') };
 };

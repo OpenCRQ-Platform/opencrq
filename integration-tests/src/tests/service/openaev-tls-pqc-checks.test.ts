@@ -3,7 +3,7 @@ import { assetEvidence, assetEvidenceSources, assetEvidenceVerdicts, supportingA
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectStatus } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -119,21 +119,29 @@ describe('OpenAEV tls-pqc checks', () => {
       now: () => new Date(),
     });
 
-  /** Each check of an asset, as `kind:port state`, by kind then port. */
+  /** Each port of each check of an asset, as `kind:port state`, by kind then port: applicable while the port's observation is open and exposed. */
   const checksOf = async (supportingAssetId: string) => (await db
-    .select({ kind: assetEvidence.misconfigurationKind, port: assetEvidence.misconfigurationPort, state: assetEvidence.currentState })
-    .from(assetEvidence)
+    .select({ kind: assetEvidence.misconfigurationKind, port: assetEvidenceSources.locationPort, status: assetEvidenceSources.status, isExposed: assetEvidenceSources.isExposed })
+    .from(assetEvidenceSources)
+    .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
     .where(eq(assetEvidence.supportingAssetId, supportingAssetId))
-    .orderBy(asc(assetEvidence.misconfigurationKind), asc(assetEvidence.misconfigurationPort)))
-    .map(({ kind, port, state }) => `${kind}:${port ?? ''} ${state}`);
+    .orderBy(asc(assetEvidence.misconfigurationKind), asc(assetEvidenceSources.locationPort)))
+    .map(({ kind, port, status, isExposed }) => `${kind}:${port ?? ''} ${status === 'open' && isExposed ? 'applicable' : 'dismissed'}`);
 
-  /** The runs of one check of an asset, oldest first. */
+  /** The runs of one check of an asset on one port, oldest first. */
   const runsOf = async (supportingAssetId: string, kind: MisconfigurationKind, port: number) => db
     .select({ injectId: assetEvidenceVerdicts.sourceInjectId, isExposed: assetEvidenceVerdicts.isExposed })
     .from(assetEvidenceVerdicts)
     .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
-    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind), eq(assetEvidence.misconfigurationPort, port)))
+    .innerJoin(assetEvidenceSources, and(
+      eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id),
+      eq(assetEvidenceSources.sourceFindingId, assetEvidenceVerdicts.sourceFindingId),
+    ))
+    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind), eq(assetEvidenceSources.locationPort, port)))
     .orderBy(asc(assetEvidenceVerdicts.observedAt));
+
+  const findingOf = async (supportingAssetId: string, kind: MisconfigurationKind): Promise<string> => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
+    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind))))[0].id;
 
   const layerVerdict = async (supportingAssetId: string) =>
     services.withOrigin(adminOrigin).crqIndicators.getAssetControlVerdict({ supportingAssetId, capabilityExternalId: 'DIT-PQC' });
@@ -190,12 +198,12 @@ describe('OpenAEV tls-pqc checks', () => {
 
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange:8443 applicable']);
     expect(await layerVerdict(portalId)).toBe('failed');
-    const locations = await db.selectDistinct({ port: assetEvidence.misconfigurationPort, location: assetEvidenceSources.locationPort })
+    const locations = await db.selectDistinct({ location: assetEvidenceSources.locationPort })
       .from(assetEvidenceSources)
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
       .where(eq(assetEvidence.supportingAssetId, portalId))
-      .orderBy(asc(assetEvidence.misconfigurationPort));
-    expect(locations).toEqual([{ port: 443, location: 443 }, { port: 8443, location: 8443 }]);
+      .orderBy(asc(assetEvidenceSources.locationPort));
+    expect(locations).toEqual([{ location: 443 }, { location: 8443 }]);
   });
 
   it('fails the layer on an asset without TLS 1.3 as on one without the hybrid key exchange, and passes it on one with both', async () => {
@@ -275,10 +283,8 @@ describe('OpenAEV tls-pqc checks', () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
 
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange: dismissed']);
-    const [portless] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-      .where(and(eq(assetEvidence.supportingAssetId, portalId), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'), isNull(assetEvidence.misconfigurationPort)));
-    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(portless.id);
-    expect(detail?.history.at(-1)).toMatchObject({ state: 'dismissed', origin: 'no_longer_reported' });
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(await findingOf(portalId, 'no_hybrid_key_exchange'));
+    expect(detail?.history.at(-1)).toMatchObject({ state: 'dismissed' });
     expect(await layerVerdict(portalId)).toBe('passed');
   });
 
@@ -296,10 +302,6 @@ describe('OpenAEV tls-pqc checks', () => {
 
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_HYBRID)], undefined, [endpoint('oaev-portal', 443, { hybrid_pqc: false })])]));
 
-    const [portless] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-      .where(and(eq(assetEvidence.supportingAssetId, portalId), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'), isNull(assetEvidence.misconfigurationPort)));
-    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(portless.id);
-    expect(detail?.history.at(-1)).toMatchObject({ state: 'dismissed', origin: 'no_longer_reported' });
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 applicable', 'no_hybrid_key_exchange: dismissed']);
     expect(await layerVerdict(portalId)).toBe('failed');
   });

@@ -229,11 +229,11 @@ describe('Dashboard Findings Service', () => {
       ]);
     });
 
+    // One finding per asset and CVE record: two sources meet on one asset through two spellings of the id.
     it('should deduplicate the same CVE attached to the same asset by several sources', async () => {
       const asset = await createSupportingAsset('Asset');
-      const cveUuid = await insertCve('CVE-DUP', { cvss: 7.5 });
-      await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
-      const newerEvidence = await attachEvidence(asset, cveUuid, {
+      await attachEvidence(asset, await insertCve('CVE-DUP', { cvss: 7.5 }), { createdAt: daysAgo(10) });
+      const newerEvidence = await attachEvidence(asset, await insertCve(' cve-dup', { cvss: 7.5 }), {
         createdAt: daysAgo(2),
         userId: null,
         sourceScenarioId: 'scenario-duplicate-2',
@@ -349,10 +349,9 @@ describe('Dashboard Findings Service', () => {
 
     it('should break a recency tie between two sources on the higher evidence id', async () => {
       const asset = await createSupportingAsset('Asset');
-      const cveUuid = await insertCve('CVE-TIE', { cvss: 7.5 });
       const sameInstant = daysAgo(10);
-      await attachEvidence(asset, cveUuid, { createdAt: sameInstant });
-      const higher = await attachEvidence(asset, cveUuid, { createdAt: sameInstant, sourceScenarioId: 'later-source' });
+      await attachEvidence(asset, await insertCve('CVE-TIE', { cvss: 7.5 }), { createdAt: sameInstant });
+      const higher = await attachEvidence(asset, await insertCve('cve-tie', { cvss: 7.5 }), { createdAt: sameInstant, sourceScenarioId: 'later-source' });
       await insertHistory(higher, 'dismissed', sameInstant);
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
@@ -362,9 +361,8 @@ describe('Dashboard Findings Service', () => {
 
     it('should keep, of two sources of one CVE on an asset, the one whose state changed last', async () => {
       const asset = await createSupportingAsset('Asset');
-      const cveUuid = await insertCve('CVE-RECENT', { cvss: 7.5 });
-      const dismissedLater = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
-      await attachEvidence(asset, cveUuid, { createdAt: daysAgo(5), sourceScenarioId: 'later-source' });
+      const dismissedLater = await attachEvidence(asset, await insertCve('CVE-RECENT', { cvss: 7.5 }), { createdAt: daysAgo(10) });
+      await attachEvidence(asset, await insertCve('cve-recent', { cvss: 7.5 }), { createdAt: daysAgo(5), sourceScenarioId: 'later-source' });
       await insertHistory(dismissedLater, 'dismissed', daysAgo(1));
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
@@ -529,7 +527,7 @@ describe('Dashboard Findings Service', () => {
     it('should rank the techniques by their findings, then by ATT&CK id', async () => {
       const first = await createSupportingAsset('First');
       const second = await createSupportingAsset('Second');
-      for (const asset of [first, first, second]) {
+      for (const asset of [first, second, await createSupportingAsset('Third')]) {
         await attachTechniqueFinding(asset, 'T1566');
       }
       await attachTechniqueFinding(second, 'T1190');
