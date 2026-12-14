@@ -4,6 +4,7 @@ import type { FunctionComponent } from 'react';
 import { ImportProgressIndicator } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { useOptionalTenant } from '../../../providers';
+import { backfillRefetchInterval } from '../opencti-backfill-utils';
 
 /**
  * Badge for the OpenCTI Live Stream's initial historical catch-up — hidden once the connector
@@ -16,7 +17,7 @@ export const OpenctiBackfillIndicator: FunctionComponent = () => {
   const tenantContext = useOptionalTenant();
   const { data } = useQuery(trpc.opencti.getBackfillProgress.queryOptions(undefined, {
     enabled: !!tenantContext,
-    refetchInterval: 15_000,
+    refetchInterval: backfillRefetchInterval,
   }));
 
   if (!data?.isCatchingUp) {
@@ -29,7 +30,7 @@ export const OpenctiBackfillIndicator: FunctionComponent = () => {
     <ImportProgressIndicator
       label={<Trans>Initial import from the OpenCTI Live Stream</Trans>}
       progressPercent={progressPercent}
-      detail={<Trans>{mirroredObjectCount} objects imported so far</Trans>}
+      detail={mirroredObjectCount === null ? undefined : <Trans>{mirroredObjectCount} objects imported so far</Trans>}
     />
   );
 };
