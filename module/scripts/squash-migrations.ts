@@ -198,7 +198,12 @@ const readHandWritten = async (database: string) => withPool(database, async (po
       SELECT pg_get_triggerdef(t.oid) || ';' AS statement
       FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND NOT t.tgisinternal ORDER BY c.relname, t.tgname`);
-    return { extensions: extensions.rows, functions: functions.rows, triggers: triggers.rows };
+    // drizzle-kit cannot write the column list of `ON DELETE SET NULL (column)`, so such a key is read back whole.
+    const columnListKeys = await client.query<{ table: string, name: string, definition: string }>(`
+      SELECT c.relname AS "table", k.conname AS name, pg_get_constraintdef(k.oid) AS definition
+      FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND k.contype = 'f' AND k.confdelsetcols IS NOT NULL ORDER BY c.relname, k.conname`);
+    return { extensions: extensions.rows, functions: functions.rows, triggers: triggers.rows, columnListKeys: columnListKeys.rows };
   } finally {
     client.release();
   }
@@ -227,7 +232,12 @@ const main = async (): Promise<void> => {
   mkdirSync(MIGRATIONS, { recursive: true });
   mustRunCommand('yarn', ['drizzle-kit', 'generate', '--name', 'baseline'], { cwd: MODULE_ROOT });
   const baselineFile = join(MIGRATIONS, '0000_baseline.sql');
-  const generated = readFileSync(baselineFile, 'utf8').trimEnd();
+  const generated = handWritten.columnListKeys.reduce((statements, { table, name, definition }) => {
+    const plain = new RegExp(`ALTER TABLE "${table}" ADD CONSTRAINT "${name}" FOREIGN KEY [^;]*;`);
+    return plain.test(statements)
+      ? statements.replace(plain, () => `ALTER TABLE "${table}" ADD CONSTRAINT "${name}" ${definition};`)
+      : fail(`drizzle-kit generated no statement for the key ${table}.${name}, whose column list the baseline must carry`);
+  }, readFileSync(baselineFile, 'utf8').trimEnd());
 
   // A generated column, a default or an index expression calls its function as the table is
   // created, so those functions come first; the others may take a table's row type, so they come after.

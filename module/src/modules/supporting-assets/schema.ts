@@ -541,13 +541,12 @@ export const supportingAssetCriticalityLifts = pgTable('supporting_asset_critica
     columns: [table.supportingAssetId, table.tenantId],
     foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
   }).onDelete('cascade'),
-  // On `id` alone, unlike the device's key: a composite `set null` would null `tenant_id` with it,
-  // and Drizzle cannot name the one column `ON DELETE SET NULL (from_asset_id)` clears. Only the
-  // job writes a lift, from relations whose two ends already share the tenant.
+  // The migration writes `ON DELETE SET NULL ("from_asset_id")`, which Drizzle cannot express: a plain
+  // `set null` here would also null `tenant_id`.
   foreignKey({
     name: 'supporting_asset_criticality_lifts_from_fk',
-    columns: [table.fromAssetId],
-    foreignColumns: [supportingAssets.id],
+    columns: [table.fromAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
   }).onDelete('set null'),
 ]);
 

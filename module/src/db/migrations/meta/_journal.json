@@ -293,6 +293,13 @@
       "when": 1797256209213,
       "tag": "0041_derived_criticality",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797324405158,
+      "tag": "0042_slim_mentallo",
+      "breakpoints": true
     }
   ],
   "version": "7",
