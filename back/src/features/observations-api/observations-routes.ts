@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FindingSourceCallRefusal, IgnoredEffects, ObservationAnswer, OutsideAnswer } from '@app/module';
 import { z } from 'zod';
-import type { RateLimiter } from './rate-limiter';
+import type { InFlightGate, RateLimiter } from './rate-limiter';
 
 /**
  * `POST /api/observations` {messages}: an outside connector's observation messages and closings, as
@@ -37,6 +37,8 @@ export interface ObservationsRouteDeps {
   record: (account: ServiceAccountIdentity, source: OutsideSource, call: { answers: ReadonlyArray<OutsideAnswer> } | { refusal: FindingSourceCallRefusal }) => Promise<void>,
   /** Keyed by registration. */
   limiter: RateLimiter,
+  /** Keyed by registration: what bounds the database work one token can hold at once. */
+  inFlight: InFlightGate,
   logError: (error: unknown, message: string) => void,
 }
 
@@ -44,6 +46,8 @@ interface WireAnswer {
   id: string | null,
   outcome: ObservationAnswer['outcome'],
   reason?: string,
+  /** Why the hints of a message whose asset is unknown named none: they named several. */
+  detail?: string,
   /** The ids of an accepted message's `effects` written nowhere. */
   ignoredEffects?: IgnoredEffects,
 }
@@ -52,6 +56,7 @@ const toWire = ({ id, answer }: OutsideAnswer): WireAnswer => ({
   id,
   outcome: answer.outcome,
   ...('reason' in answer ? { reason: answer.reason } : {}),
+  ...(answer.outcome === 'asset_unknown' && answer.detail !== undefined ? { detail: answer.detail } : {}),
   ...(answer.outcome === 'accepted' && answer.ignoredEffects !== undefined ? { ignoredEffects: answer.ignoredEffects } : {}),
 });
 
@@ -73,6 +78,7 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
   const callers = new WeakMap<FastifyRequest, { account: ServiceAccountIdentity, source: OutsideSource }>();
   // A throttled source keeps calling: its refusal is recorded once per spell, not once per call.
   const throttled = new Set<string>();
+  const crowded = new Set<string>();
   const record: ObservationsRouteDeps['record'] = async (account, source, call) => {
     try {
       await deps.record(account, source, call);
@@ -131,6 +137,16 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
       await record(caller.account, caller.source, { refusal: tooMany ? 'too_many_messages' : 'invalid_request' });
       return reply.code(400).send({ error: 'Invalid request', issues: parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), code: issue.code })) });
     }
+    const { source } = caller;
+    // Taken after the body is read rather than at the door, so a caller dropping its connection cannot free a place its work still holds.
+    if (!deps.inFlight.enter(source.id)) {
+      if (!crowded.has(source.id)) {
+        crowded.add(source.id);
+        await record(caller.account, source, { refusal: 'too_many_at_once' });
+      }
+      return reply.code(429).header('Retry-After', '1').send({ error: 'Too many requests' });
+    }
+    crowded.delete(source.id);
     const { messages } = parsed.data;
     const oversized = messages.map((item) => Buffer.byteLength(JSON.stringify(item) ?? '') > OBSERVATION_LIMIT_BYTES);
     try {
@@ -144,6 +160,8 @@ export const registerObservationsRoutes = (server: FastifyInstance, deps: Observ
     } catch (error) {
       deps.logError(error, 'Applying the observations an outside source posted failed');
       return reply.code(500).send({ error: 'Applying the observations failed' });
+    } finally {
+      deps.inFlight.leave(source.id);
     }
   });
 };

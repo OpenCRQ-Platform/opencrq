@@ -38,9 +38,9 @@ interface ConfigurationCheckCardProps {
 export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardProps> = ({ check, kind, detail, linkToUnique, children, footer }) => {
   const name = detail ?? configurationCheckName(kind);
   return (
-    <DossierCard label={configurationCheckLabel()} className="h-full">
+    <DossierCard label={configurationCheckLabel(check)} className="h-full">
       <DossierCardGrid>
-        <DossierField label={configurationCheckLabel()} className="col-span-2">
+        <DossierField label={configurationCheckLabel(check)} className="col-span-2">
           {linkToUnique
             ? (
               <Link

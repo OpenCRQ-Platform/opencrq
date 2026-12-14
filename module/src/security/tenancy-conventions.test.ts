@@ -167,6 +167,7 @@ const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   asset_technique_scores: 'Figures the recompute computes; findAssetTechniqueScores, which names each score\'s finding, joins views.assetEvidence.',
   dependency_rule_suppressions: 'findDependencyRulePreviewAssets lists only views.supportingAssets rows and countDependencyRuleMatches counts every asset; findRuleSuppressions serves the apply job alone, which refuses any other origin.',
   entry_openings: 'findThreateningOpenings joins views.supportingAssets and views.assetEvidence; findEntryOpenings serves the attack run engine and findEntryOpeningKeyPage the recompute.',
+  finding_source_asset_pairings: 'Every member read inner-joins views.supportingAssets (findOutsideSourcePairings, findOutsideSourcePairingsByAssetId); pairings are written only by an external connector, whose origin reads every asset.',
   finding_score_history: 'Figures the recompute computes; findFindingScoreHistory joins views.assetEvidence on the finding.',
   finding_scores: 'Figures the recompute computes, every member read starting from or inner-joining views.assetEvidence.',
   openaev_scan_measurements: 'findLastScan joins views.supportingAssets, and countScanCoverage counts every asset.',

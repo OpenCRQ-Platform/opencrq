@@ -92,6 +92,16 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...everyField, effects: { controls: [{ id: 'DIT-PQC', measures: { reach: 1.5 } }] } })).toBe('invalid_message');
   });
 
+  it('accepts every hint the identity matcher reads, and refuses one it does not know or a list beyond its bound', () => {
+    const hints = {
+      hostname: 'web', fqdn: 'web.corp.example', cloudId: 'vm-7', hardwareUuid: 'hw-1', directoryDeviceId: 'dev-1',
+      macAddresses: ['aa:bb:cc:dd:ee:01'], defenderMachineId: 'mde-1', endpointUrl: 'https://llm.corp.example/v1', directoryObjectId: 'obj-1', sid: 'S-1-5-21-1-2-3-1001',
+    };
+    expect(refusal({ ...vulnerability, asset: { sourceAssetId: 'device-1', hints } })).toBeNull();
+    expect(refusal({ ...vulnerability, asset: { sourceAssetId: 'device-1', hints: { ipAddress: '10.0.0.4' } } })).toBe('invalid_message');
+    expect(refusal({ ...vulnerability, asset: { sourceAssetId: 'device-1', hints: { macAddresses: Array.from({ length: 17 }, () => 'aa:bb:cc:dd:ee:01') } } })).toBe('invalid_message');
+  });
+
   it('refuses a version it does not know', () => {
     expect(refusal({ ...vulnerability, version: '2.0' })).toBe('unknown_version');
   });

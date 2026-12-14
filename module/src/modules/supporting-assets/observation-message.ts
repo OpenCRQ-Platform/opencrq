@@ -7,6 +7,7 @@ import {
   FINDING_DEFINITION_KIND_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   OBSERVATION_RESULT_VALUES,
+  OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
   OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
 } from './constants';
@@ -36,10 +37,39 @@ const techniqueId = z.string().regex(OBSERVATION_TECHNIQUE_ID);
 const cweId = z.string().regex(OBSERVATION_CWE_ID);
 const softwareText = z.string().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
 
-const assetHints = z.strictObject({ hostname: text(), fqdn: text(), cloudId: text() });
+export const OBSERVATION_HINT_MACS_MAX = 16;
+
+/**
+ * What a connector knows of an asset, each read as the identity matcher reads the same value off a
+ * connector's own asset: a machine's names, cloud, hardware and directory ids, MAC addresses and
+ * Defender machine id, an AI target's endpoint, an identity's directory object id or SID.
+ */
+const assetHints = z.strictObject({
+  hostname: text(),
+  fqdn: text(),
+  cloudId: text(),
+  hardwareUuid: text(),
+  directoryDeviceId: text(),
+  macAddresses: z.array(z.string().max(OBSERVATION_SHORT_TEXT_MAX_LENGTH)).max(OBSERVATION_HINT_MACS_MAX).nullable().optional(),
+  defenderMachineId: text(),
+  endpointUrl: text(),
+  directoryObjectId: text(),
+  sid: text(),
+});
+
+export type ObservationAssetHints = z.output<typeof assetHints>;
+
+/** What a message named its asset by: the source's own id, absent when it named OpenCRQ's, and its hints. */
+export interface SentAsset {
+  sourceAssetId: string | null,
+  hints: ObservationAssetHints | null,
+}
 
 const observedAsset = z.union([
-  z.strictObject({ sourceAssetId: z.string().min(1).max(OBSERVATION_TEXT_MAX_LENGTH), hints: assetHints.optional() }),
+  z.strictObject({
+    sourceAssetId: z.string().min(1).refine((value) => new TextEncoder().encode(value).length <= OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES),
+    hints: assetHints.optional(),
+  }),
   z.strictObject({ assetId: z.guid(), hints: assetHints.optional() }),
 ]);
 
@@ -153,8 +183,10 @@ export type ObservationRefusal =
   | 'location_invalid'
   | 'moved_asset'
   | 'moved_subject'
-  | 'closing_not_allowed'
-  | 'kind_not_accepted';
+  | 'closing_not_allowed';
+
+/** Why a message's hints named no asset when they named some: too many, or too weak to name one alone. */
+export type AssetUnknownDetail = 'several_assets_match' | 'hints_too_weak';
 
 export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_closed';
 
@@ -175,7 +207,7 @@ export type ObservationAnswer =
   | { outcome: 'accepted', note?: ObservationAcceptedNote, ignoredEffects?: IgnoredEffects }
   | { outcome: 'ignored', reason: ObservationIgnoredReason }
   | { outcome: 'refused', reason: ObservationRefusal }
-  | { outcome: 'asset_unknown' };
+  | { outcome: 'asset_unknown', detail?: AssetUnknownDetail };
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
 

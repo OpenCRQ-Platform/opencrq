@@ -202,7 +202,7 @@ describe('Definition mapping', () => {
     await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
     const ndr = await capabilityIdOf('NDR');
     const pairs = [
-      ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'openaev_weakness' && kind !== 'xtm_one_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),
+      ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'openaev_weakness' && kind !== 'xtm_one_weakness' && kind !== 'outside_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),
       { check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const },
       { check: 'xtm-one-weakness' as const, kind: 'xtm_one_weakness' as const },
     ];

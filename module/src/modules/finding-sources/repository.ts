@@ -172,7 +172,7 @@ export const findingSourcesRepository = defineRepository({
   findUnappliedMessages: ({ db, views }, registrationId: string, since: Date, outcome: UnappliedObservationOutcome | null, limit: number) => {
     const messages = views.findingSourceUnappliedMessages;
     return db
-      .select({ id: messages.id, receivedAt: messages.receivedAt, messageId: messages.messageId, outcome: messages.outcome, reason: messages.reason })
+      .select({ id: messages.id, receivedAt: messages.receivedAt, messageId: messages.messageId, outcome: messages.outcome, reason: messages.reason, sourceAssetId: messages.sourceAssetId, hints: messages.hints })
       .from(messages)
       .where(and(eq(messages.registrationId, registrationId), gte(messages.receivedAt, since), outcome === null ? undefined : eq(messages.outcome, outcome)))
       .orderBy(desc(messages.receivedAt), desc(messages.id))

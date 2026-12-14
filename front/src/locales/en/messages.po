@@ -2144,9 +2144,6 @@ msgstr "A harvest that succeeds is never detected, so no incident base rate exis
 msgid "A high worst finding, or a breadth lifting a medium one into this band."
 msgstr "A high worst finding, or a breadth lifting a medium one into this band."
 
-msgid "A kind of finding this source cannot send"
-msgstr "A kind of finding this source cannot send"
-
 msgid "A line takes every function its controls map to in the CSF 2.0 crosswalk, and counts its whole spend in each."
 msgstr "A line takes every function its controls map to in the CSF 2.0 crosswalk, and counts its whole spend in each."
 
@@ -2924,6 +2921,9 @@ msgstr "An expectation without its result"
 
 msgid "An expression cannot refer back to an earlier group, which would slow every sync."
 msgstr "An expression cannot refer back to an earlier group, which would slow every sync."
+
+msgid "An external connector, which sends findings on this asset."
+msgstr "An external connector, which sends findings on this asset."
 
 msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
@@ -6202,8 +6202,8 @@ msgstr "Every call is refused until you rotate a new token. The connector and it
 msgid "Every column splits the same total, the mean annual loss exposure of each scenario's latest simulation. The six largest primary assets and scenarios are shown, the rest folded into one node."
 msgstr "Every column splits the same total, the mean annual loss exposure of each scenario's latest simulation. The six largest primary assets and scenarios are shown, the rest folded into one node."
 
-msgid "Every connector currently reporting this asset, plus the category fields someone filled in by hand."
-msgstr "Every connector currently reporting this asset, plus the category fields someone filled in by hand."
+msgid "Every connector currently reporting this asset, every external connector sending findings on it, plus the category fields someone filled in by hand."
+msgstr "Every connector currently reporting this asset, every external connector sending findings on it, plus the category fields someone filled in by hand."
 
 msgid "Every connector currently reporting this finding."
 msgstr "Every connector currently reporting this finding."
@@ -7264,6 +7264,9 @@ msgstr "High findings"
 msgid "High: {high}"
 msgstr "High: {high}"
 
+msgid "Hints sent"
+msgstr "Hints sent"
+
 msgid "History"
 msgstr "History"
 
@@ -7805,6 +7808,9 @@ msgstr "It will be locked: its answers, owners and due dates can no longer chang
 msgid "Iterations"
 msgstr "Iterations"
 
+msgid "Its asset was found, but OpenCRQ holds no such CVE or technique"
+msgstr "Its asset was found, but OpenCRQ holds no such CVE or technique"
+
 msgid "Its conditions on entity type are more than this line can state. Read the filter."
 msgstr "Its conditions on entity type are more than this line can state. Read the filter."
 
@@ -7822,6 +7828,12 @@ msgstr "Its findings are not scored yet. The score appears once the next recompu
 
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
+
+msgid "Its hints are too weak to name an asset: send a fully qualified name or another identifier"
+msgstr "Its hints are too weak to name an asset: send a fully qualified name or another identifier"
+
+msgid "Its hints match several assets"
+msgstr "Its hints match several assets"
 
 msgid "Its id was first sent for another finding"
 msgstr "Its id was first sent for another finding"
@@ -7994,6 +8006,9 @@ msgstr "Last observation"
 #. js-lingui-explicit-id
 msgid "Last read {lastRead}"
 msgstr "Last read {lastRead}"
+
+msgid "Last reported"
+msgstr "Last reported"
 
 msgid "Last result"
 msgstr "Last result"
@@ -8581,6 +8596,9 @@ msgstr "Match an organization"
 
 msgid "Match the third party to an organization of the threat intelligence to see whether it is named as a victim."
 msgstr "Match the third party to an organization of the threat intelligence to see whether it is named as a victim."
+
+msgid "Matched on: {pairedAt}"
+msgstr "Matched on: {pairedAt}"
 
 msgid "Matched:"
 msgstr "Matched:"
@@ -10500,8 +10518,8 @@ msgstr "One part is low: either the flaw hardly lands here, or what it touches c
 msgid "One posture question. Not a likelihood."
 msgstr "One posture question. Not a likelihood."
 
-msgid "One row per connector that has an observation on this asset in the tenant, and one for a hand-typed observation when there is one."
-msgstr "One row per connector that has an observation on this asset in the tenant, and one for a hand-typed observation when there is one."
+msgid "One row per connector that has an observation on this asset in the tenant, one per id an external connector knows it by, and one for a hand-typed observation when there is one."
+msgstr "One row per connector that has an observation on this asset in the tenant, one per id an external connector knows it by, and one for a hand-typed observation when there is one."
 
 msgid "One row per control: the ALE reduction of its best single upgrade in each scenario, summed across the scenarios it appears in, so a control is credited once per scenario, not once per candidate upgrade. The chip names the axis to move. Rows within 2× of each other share a tier and are not ranked against one another, because a ±30% weight error would reorder them. Hover a row to project it onto the timeline; select it to open the control."
 msgstr "One row per control: the ALE reduction of its best single upgrade in each scenario, summed across the scenarios it appears in, so a control is credited once per scenario, not once per candidate upgrade. The chip names the axis to move. Rows within 2× of each other share a tier and are not ranked against one another, because a ±30% weight error would reorder them. Hover a row to project it onto the timeline; select it to open the control."
@@ -10994,6 +11012,9 @@ msgstr "Outside tolerance today"
 
 msgid "Outside tolerance without the period's build work"
 msgstr "Outside tolerance without the period's build work"
+
+msgid "Over 4 calls at once"
+msgstr "Over 4 calls at once"
 
 msgid "Over 60 calls a minute"
 msgstr "Over 60 calls a minute"
@@ -12231,6 +12252,12 @@ msgstr "Reported by"
 
 msgid "Reported by {connector}"
 msgstr "Reported by {connector}"
+
+msgid "Reported on"
+msgstr "Reported on"
+
+msgid "Reported weakness"
+msgstr "Reported weakness"
 
 msgid "Reported: {reported}"
 msgstr "Reported: {reported}"
@@ -13800,6 +13827,9 @@ msgstr "Sort by"
 
 msgid "Source"
 msgstr "Source"
+
+msgid "Source asset ID"
+msgstr "Source asset ID"
 
 msgid "Source asset id:"
 msgstr "Source asset id:"
@@ -16747,6 +16777,9 @@ msgstr "Weakest path"
 
 msgid "Weakness classes (CWE)"
 msgstr "Weakness classes (CWE)"
+
+msgid "Weakness reported by an external connector"
+msgstr "Weakness reported by an external connector"
 
 msgid "Weakness reported by OpenAEV"
 msgstr "Weakness reported by OpenAEV"

@@ -15,7 +15,10 @@ export const connectionComesFirst = (state: ConnectorState): boolean => state ==
 
 export const observationsEndpoint = (origin: string): string => `${origin}${OBSERVATIONS_PATH}`;
 
-/** An outside source names the asset by its OpenCRQ id: a `sourceAssetId` it alone knows matches none. */
+/**
+ * Two messages naming an asset each way: by the connector's own id with what it knows of the asset,
+ * matched once and kept, and by OpenCRQ's id.
+ */
 export const exampleCall = (endpoint: string): string => [
   `curl -X POST ${endpoint} \\`,
   '  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\',
@@ -23,9 +26,17 @@ export const exampleCall = (endpoint: string): string => [
   '    "version": "1.0",',
   '    "id": "dmz-web-01:CVE-2024-38063",',
   '    "observedAt": "2026-12-13T02:10:00Z",',
-  '    "asset": { "assetId": "0193f1c2-5b7e-7d2a-9c41-2f6a8e0b4d17" },',
+  '    "asset": { "sourceAssetId": "dmz-web-01", "hints": { "hostname": "dmz-web-01", "fqdn": "dmz-web-01.corp.example" } },',
   '    "kind": "vulnerability",',
   '    "subject": { "code": "CVE-2024-38063" },',
   '    "severity": { "level": "critical" }',
+  '  }, {',
+  '    "version": "1.0",',
+  '    "id": "dmz-web-02:SMB-SIGNING-OFF",',
+  '    "observedAt": "2026-12-13T02:10:00Z",',
+  '    "asset": { "assetId": "0193f1c2-5b7e-7d2a-9c41-2f6a8e0b4d17" },',
+  '    "kind": "misconfiguration",',
+  '    "subject": { "code": "SMB-SIGNING-OFF", "name": "SMB signing not required" },',
+  '    "severity": { "level": "high" }',
   '  }]}\'',
 ].join('\n');

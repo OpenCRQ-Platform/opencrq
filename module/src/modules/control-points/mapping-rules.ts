@@ -56,7 +56,7 @@ export interface LegacyPair {
   readonly kind: MisconfigurationDefectKind,
 }
 
-const WEAKNESS_KINDS: ReadonlyArray<MisconfigurationDefectKind> = ['openaev_weakness', 'xtm_one_weakness'];
+const WEAKNESS_KINDS: ReadonlyArray<MisconfigurationDefectKind> = ['openaev_weakness', 'xtm_one_weakness', 'outside_weakness'];
 
 /**
  * The condition a check and kind stand for: a weakness of any source, or a `tls-pqc` check by its code.

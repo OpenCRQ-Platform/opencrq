@@ -1,6 +1,6 @@
 import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource, TlsPqcCheckKind } from './constants';
 import type { ValidObservationMessage } from './observation-message';
-import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND } from './constants';
+import { RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND } from './constants';
 
 /** The columns a finding is keyed by, read from the message that observes it. */
 export interface FindingColumns {
@@ -54,7 +54,7 @@ const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | 
 /**
  * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, an
  * OpenAEV `tls-pqc` check by its code on the port of its location, a weakness by its name under the
- * check of its source, a technique a defence was tested on by the technique, the function and the
+ * check of its source, an external connector's by its code else its name, a technique a defence was tested on by the technique, the function and the
  * defence family it tests, within the scope it was played in. Null when the message names nothing the
  * tenant holds or the source can file.
  */
@@ -71,6 +71,11 @@ export const findingColumnsOf = (source: ObservationSource, message: ValidObserv
   }
   if (message.kind === 'misconfiguration') {
     const weakness = WEAKNESS_CHECK_BY_SOURCE[source];
+    if (weakness === undefined && !RESERVED_FINDING_SOURCE_TYPES.includes(source)) {
+      // Keyed as its definition is, so two connectors naming one code in their own words make one finding.
+      const detail = message.subject.code?.trim() || message.subject.name?.trim();
+      return detail ? { ...none, misconfigurationCheck: 'outside-weakness', misconfigurationKind: 'outside_weakness', misconfigurationDetail: detail } : null;
+    }
     const detail = message.subject.name?.trim();
     return weakness === undefined || !detail ? null : { ...none, misconfigurationCheck: weakness.check, misconfigurationKind: weakness.kind, misconfigurationDetail: detail };
   }
