@@ -12583,14 +12583,8 @@ msgstr "Show"
 msgid "Show all"
 msgstr "Show all"
 
-msgid "Show all categories"
-msgstr "Show all categories"
-
 msgid "Show all techniques"
 msgstr "Show all techniques"
-
-msgid "Show fewer categories"
-msgstr "Show fewer categories"
 
 msgid "Show fewer techniques"
 msgstr "Show fewer techniques"
