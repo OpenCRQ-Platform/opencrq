@@ -180,7 +180,6 @@ type BulkEvidenceRow = FindingColumns & {
   origin: EvidenceSourceOrigin,
   /** The source of a row no connector names: an outside source, or `manual` for a person. */
   source?: OutsideSourceType,
-  /** The person who entered the finding by hand. */
   createdBy?: string,
   reason: string | null,
   message: ValidObservationMessage,
@@ -1525,12 +1524,15 @@ interface ObservationBatchOptions {
   replay?: SeedReplay,
 }
 
-/** An outside source is a connector that runs elsewhere: its observations close by its statement as a connector's do. */
 const evidenceOriginOf = (sender: ObservationSender): EvidenceSourceOrigin => {
   if (sender.kind === 'push') {
     return sender.identity;
   }
-  return sender.kind === 'manual' ? 'manual' : 'connector';
+  if (sender.kind === 'manual') {
+    return 'manual';
+  }
+  // An outside source is a connector that runs elsewhere: its observations close by its statement as a connector's do.
+  return 'connector';
 };
 
 const rowOfMessage = (

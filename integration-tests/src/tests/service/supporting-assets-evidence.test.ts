@@ -41,6 +41,13 @@ const rowVersions = async (table: VersionedTable): Promise<Map<string, string>> 
 const movedRowIds = (before: Map<string, string>, after: Map<string, string>): Array<string> =>
   [...after].filter(([id, version]) => before.get(id) !== version).map(([id]) => id);
 
+const findingRows = async () => ({
+  findings: await db.select().from(assetEvidence).orderBy(asc(assetEvidence.id)),
+  observations: await db.select().from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.id)),
+  history: await db.select().from(assetEvidenceHistory).orderBy(asc(assetEvidenceHistory.id)),
+  verdicts: await db.select().from(assetEvidenceVerdicts),
+});
+
 describe('Supporting Assets Service', () => {
   let adminOrigin: EventOrigin;
   let adminUserId: string;
@@ -138,19 +145,53 @@ describe('Supporting Assets Service', () => {
       const connectorId = await openaevConnector(adminOrigin);
       await insertCve(adminTenantId, 'CVE-2023-5555');
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(), cve: 'CVE-2023-5555' })]);
-      const written = async () => ({
-        findings: await db.select().from(assetEvidence),
-        observations: await db.select().from(assetEvidenceSources),
-        history: await db.select().from(assetEvidenceHistory),
-        verdicts: await db.select().from(assetEvidenceVerdicts),
-      });
-      const before = await written();
+      const before = await findingRows();
 
       await expect(services.withOrigin(adminOrigin).supportingAssets.createEvidence({
         id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: 'CVE-2023-5555' }, userId: adminUserId,
       })).rejects.toBeInstanceOf(EvidenceAlreadyExistsError);
 
-      expect(await written()).toEqual(before);
+      expect(await findingRows()).toEqual(before);
+    });
+
+    it('should refuse a hand entry when the same finding is filed while it runs, and keep nothing of the entry', async () => {
+      const syncedId = uuidv7();
+      const syncing = holdWriteOpen((tx) => tx.insert(assetEvidence).values({
+        id: syncedId, tenantId: adminTenantId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection',
+      }));
+      await syncing.locked;
+
+      const entering = services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+        id: uuidv7(), supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', userId: adminUserId, changedByUserId: adminUserId,
+      });
+      // Blocked on the definition the held write files, so the entry got past the check made before its message is sent.
+      const blocked = await waitUntilBlockedByAnotherBackend();
+      syncing.commit();
+      await syncing.done;
+
+      expect(blocked).toBe(true);
+      await expect(entering).rejects.toBeInstanceOf(EvidenceAlreadyExistsError);
+      expect(await db.select({ id: assetEvidence.id, userId: assetEvidence.userId }).from(assetEvidence)).toEqual([{ id: syncedId, userId: null }]);
+      expect(await db.select().from(assetEvidenceSources)).toEqual([]);
+      expect(await db.select().from(assetEvidenceHistory).where(eq(assetEvidenceHistory.origin, 'user'))).toEqual([]);
+    });
+
+    it('should refuse a hand entry when the asset holds the same finding under a marking the person is not cleared for, and write nothing', async () => {
+      const member = await createTenantUser(services, db, adminOrigin);
+      const redMarking = (await services.withOrigin(adminOrigin).markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
+      const hiddenId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+        id: hiddenId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', userId: adminUserId,
+      });
+      await db.update(assetEvidence).set({ markingRefs: [redMarking] }).where(eq(assetEvidence.id, hiddenId));
+      expect(await findingsOf(member.origin, assetId)).toEqual([]);
+      const before = await findingRows();
+
+      await expect(services.withOrigin(member.origin).supportingAssets.createEvidence({
+        id: uuidv7(), supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', userId: member.userId,
+      })).rejects.toBeInstanceOf(EvidenceAlreadyExistsError);
+
+      expect(await findingRows()).toEqual(before);
     });
 
     it('should file a hand entry\'s definition, finding and observation as a source sending the same message files them', async () => {
@@ -198,7 +239,7 @@ describe('Supporting Assets Service', () => {
         }));
 
       const byHand = await filedOn(assetId);
-      expect(byHand).toHaveLength(2);
+      expect(byHand.map(({ datedAsObserved }) => datedAsObserved)).toEqual([[true, true, true, true], [true, true, true, true]]);
       expect(byHand).toEqual(await filedOn(reportedOn));
       expect(await db
         .select({ userId: assetEvidence.userId, origin: assetEvidenceSources.origin, source: assetEvidenceSources.source, createdBy: assetEvidenceSources.createdBy, verdict: assetEvidence.latestVerdictExposed })

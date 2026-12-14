@@ -251,12 +251,15 @@ describe('Finding definitions', () => {
     ]);
   });
 
-  it('should file a technique entered by hand under the definition the database trigger files it under, its name and tests included', async () => {
+  it.each([
+    { expectationType: 'detection' as const, testsFunction: 'detect' },
+    { expectationType: 'prevention' as const, testsFunction: 'prevent' },
+  ])('should file a technique entered by hand for $expectationType under its external id, its name and what it tests', async ({ expectationType, testsFunction }) => {
     const assetId = await asset();
     const findingId = uuidv7();
 
     await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-      id: findingId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', userId,
+      id: findingId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType, userId,
     });
 
     const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
@@ -272,8 +275,8 @@ describe('Finding definitions', () => {
       where e.id = ${findingId}`);
     expect(filed.stored).toEqual(filed.trigger);
     expect(filed.stored).toEqual({
-      id: findingId, kind: 'expectation', identifier: 'T1003:detection:', code: 'T1003:detection:', name: technique.name,
-      tests_techniques: ['T1003'], tests_function: 'detect', tests_family: null,
+      id: findingId, kind: 'expectation', identifier: `T1003:${expectationType}:`, code: `T1003:${expectationType}:`, name: technique.name,
+      tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null,
     });
   });
 
