@@ -1,10 +1,12 @@
 import type { EventOrigin } from '@app/module';
 import { crqIndicatorRuns, crqIndicatorsRepository, cve, mitreTechniquesData, PRICE_RUN_PROFILE } from '@app/module';
 import { and, eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AttackRunScenario } from '../../helpers/attack-run-scenario';
 import { EXPOSED_ESTATE, LOG4SHELL, recomputeFindingScores, runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -419,6 +421,39 @@ describe('the actors\' CVE floors, read from the findings', () => {
     expect(dismissed.stoppedAtInitialAccess).toBe(applicable.stoppedAtInitialAccess);
     expect(dismissed.ale).toBeLessThan(applicable.ale);
     expect(reopened).toEqual(applicable);
+  }, 600_000);
+
+  it('should keep the floor while one source still reports the CVE, and drop it once none does', async () => {
+    const scenario = await seedAttackRunScenario(services, adminOrigin, tenantId, {
+      cves: [{ ...privilegeEscalation, epss: 0.9, onAssets: [] }],
+      actorCves: [privilegeEscalation.cveId],
+    });
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'scanner bot' });
+    await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const scanner = services.withOrigin({ type: 'connector', serviceAccountId, tenantId });
+    const scannerId = (await scanner.integrationSettings.getConnectorId('openaev'))!;
+    const assetId = scenario.assetIdByName.get('Crown jewel 1')!;
+    const report = async (scope: string, at: number, fixed: boolean) => {
+      await fileObservations(scanner, scannerId, [cveMessage({
+        id: `${scope}:${privilegeEscalation.cveId}`, assetId, scope, observedAt: new Date(Date.UTC(2026, 0, at)), cve: privilegeEscalation.cveId, fixed,
+      })]);
+      await recomputeFindingScores(services, adminOrigin);
+    };
+
+    const unknown = await priced(scenario);
+    await report('port-443', 1, false);
+    await report('port-8443', 1, false);
+    const exposed = await priced(scenario);
+    await report('port-8443', 2, true);
+    const oneStillOpen = await priced(scenario);
+    await report('port-443', 3, true);
+    const bothFixed = await priced(scenario);
+
+    process.stdout.write(`actor CVE floor, two observations closing one after the other: ALE ${exposed.ale} -> ${oneStillOpen.ale} -> ${bothFixed.ale}\n`);
+    expect(exposed.ale).toBeGreaterThan(unknown.ale);
+    expect(oneStillOpen).toEqual(exposed);
+    expect(bothFixed.ale).toBeLessThan(exposed.ale);
   }, 600_000);
 });
 
