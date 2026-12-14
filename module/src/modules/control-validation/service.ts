@@ -480,7 +480,7 @@ const replayProvenPosture = async (
   for (const day of days) {
     signal?.throwIfAborted();
     const derived = deriveControlValidation(
-      { rows: evidenceAsOf(timeline, day), edges, definitionControls, techniqueExternalIds: new Map() },
+      { rows: evidenceAsOf(timeline, day, freshSince(policy, day)), edges, definitionControls, techniqueExternalIds: new Map() },
       { policy, now: day },
     );
     for (const counts of linesOwed(countProvenPosture(derived, credited, reachableIds), replayed.last)) {
@@ -574,8 +574,7 @@ const readAssetProtection = async (
   const [protectedFamilies, capabilities, fleetCoverage] = await Promise.all([
     deps.controlCapabilities.getProtectedFamilies(candidateIds),
     repo.findCapabilities(candidateIds),
-    // The pair set holds the platforms the tallies saw, a result of another having no tally to count in.
-    repo.findFleetCoverage(estate, { ...fleetNarrowing, securityPlatformTypes: [...new Set(fleetTallies.map((tally) => tally.platformTypeKey))] }),
+    repo.findFleetCoverage(estate, fleetNarrowing, fleetTallies),
   ]);
 
   const controls = deriveAssetProtection(

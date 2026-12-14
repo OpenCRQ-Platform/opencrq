@@ -1007,7 +1007,15 @@ default family rules give the same controls the platform family table names, and
 disables, adds or points at another control moves the vote at the next count. It is filed under the
 parent technique, the only one the engine prices. With a validation validity window
 (`measuredValidityDays`), an observation last seen before it casts no vote; without one, a scenario no
-longer run keeps its last result, with no age weight. The engine reads a row only
+longer run keeps its last result, with no age weight. Every other reader of these results counts the
+same standing set: the fleet folds and their host count (`findFleetCoverage`, which carries the
+definition, so one that does not vote for the control adds no host), a technique's expectation
+tallies (`findExpectationEstateTallies`) and the findings missing an expectation
+(`findMissingExpectationPlatforms`). The proven posture's replay (`evidenceAsOf`,
+`proven-posture-history.ts`) counts a finding on a past day only if it stood then, by its history's
+`state_changed_at`, with an observation open that day, closed at its `observed_at` or `withdrawn_at`,
+and seen within the window ending that day. The replay cannot date an observation closed and reopened
+since, which it reads as open throughout. The engine reads a row only
 on a cell `testedCellReader` (`attack-run-law.ts`) names: a technique the control has an edge on for
 that function, and on prevent a technique of its phishing stage it has an edge under. Elsewhere the
 control declares nothing, so the row is stored for the screens and never read: the law drops it when

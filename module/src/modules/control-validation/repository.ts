@@ -7,7 +7,7 @@ import type { CapabilityFunction } from '../controls/capability/constants';
 import type { EvidenceLineSortKey } from './constants';
 import type { FleetCoverage, FleetTally } from './asset-protection';
 import type { FoldedValidationResults, ProvenVerdict } from './engine';
-import type { TimelineVerdict } from './proven-posture-history';
+import type { TimelineObservation, TimelineStanding, TimelineVerdict } from './proven-posture-history';
 import type { TechniqueTestCount, TechniqueTestGrain } from './technique-test-results';
 import { definitionsVotingFor, findAssetControlObservations, findVotableControlIds, isOneOfDefinitions, votingDefinitionControls } from '../control-points/check-runs';
 import { inUuids } from '../../db/uuid-array';
@@ -16,7 +16,7 @@ import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
-import { findingListState, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
+import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
@@ -52,9 +52,6 @@ export interface ValidationEvidenceNarrowing {
    */
   measuredSince?: Date,
 }
-
-/** A narrowing naming the families, whose pairs a fleet coverage set is made of. */
-export type FleetNarrowing = ValidationEvidenceNarrowing & { securityPlatformTypes: Array<string> };
 
 /** A narrowing given an empty list, which no result can pass. */
 const keepsNothing = ({ mitreTechniqueIds, securityPlatformTypes }: ValidationEvidenceNarrowing): boolean =>
@@ -574,23 +571,31 @@ export const controlValidationRepository = defineRepository({
 
   /**
    * How many assets of the estate the narrowing keeps were tested, fresh, on each technique by each
-   * set of families and expectation types: one count per set, so an asset a control counts through
-   * two of them still counts once.
+   * set of the tallies' definitions, families and expectation types: one count per set, so an asset a
+   * control counts through two of them still counts once.
    */
   findFleetCoverage: async (
     { db, views },
     estate: ResolvedEstate,
-    narrowing: FleetNarrowing,
+    narrowing: ValidationEvidenceNarrowing,
+    tallies: ReadonlyArray<FleetTally>,
   ): Promise<Array<FleetCoverage>> => {
-    if (keepsNothing(narrowing)) {
+    // A result of a family no tally saw has no tally to count in.
+    const fleetNarrowing = { ...narrowing, securityPlatformTypes: [...new Set(tallies.map((tally) => tally.platformTypeKey))] };
+    if (keepsNothing(fleetNarrowing)) {
       return [];
     }
-    const { where } = freshResults({ db, views }, estate, narrowing);
-    const pairs = fleetPairSet(narrowing.securityPlatformTypes);
+    const { where } = freshResults({ db, views }, estate, fleetNarrowing);
+    const pairs = fleetPairSet(tallies);
     const perAsset = db
       .select({
         techniqueId: views.assetEvidence.mitreTechniqueId,
-        pairSet: sql<string>`bit_or(${pairs.setOf(views.assetEvidence.securityPlatformType, views.assetEvidence.expectationType)})`.as('pair_set'),
+        pairSet: sql<string>`coalesce(bit_or(${pairs.setOf(
+          views.assetEvidence.mitreTechniqueId,
+          views.assetEvidence.definitionId,
+          views.assetEvidence.securityPlatformType,
+          views.assetEvidence.expectationType,
+        )}), 0)`.as('pair_set'),
       })
       .from(views.assetEvidence)
       .where(where)
@@ -600,7 +605,7 @@ export const controlValidationRepository = defineRepository({
       .select({ techniqueId: sql<string>`${perAsset.techniqueId}`, pairSet: perAsset.pairSet, assetCount: count() })
       .from(perAsset)
       .groupBy(perAsset.techniqueId, perAsset.pairSet);
-    return groups.map(({ pairSet, ...group }) => ({ ...group, pairs: pairs.pairsIn(pairSet) }));
+    return groups.map(({ pairSet, ...group }) => ({ ...group, pairs: pairs.pairsIn(group.techniqueId, pairSet) }));
   },
 
   /**
@@ -850,9 +855,8 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * How the estate fared with each expectation of one technique, counted as the CVE finding's controls
-   * tab counts it (`findTechniqueTestRecords`): every spoken result, of every security platform,
-   * whatever its age, held when its latest verdict held.
+   * How the estate fared with each expectation of one technique: every spoken result still standing,
+   * of every security platform, whatever its age, held when its latest verdict held.
    */
   findExpectationEstateTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => {
     const latestRun = storedFindingVerdict({ views });
@@ -870,6 +874,7 @@ export const controlValidationRepository = defineRepository({
         eq(views.assetEvidence.mitreTechniqueId, mitreTechniqueId),
         isNotNull(views.assetEvidence.expectationType),
         latestRun.spoken,
+        standingVote({ views }, undefined),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
       .groupBy(views.assetEvidence.expectationType);
@@ -897,8 +902,9 @@ export const controlValidationRepository = defineRepository({
     .limit(1)).at(0),
 
   /**
-   * The estate's findings still missing one expectation of a technique, by security platform: how
-   * many, how many a test let through, and how many of those within the validity window from `since`.
+   * The estate's findings still standing and missing one expectation of a technique, by security
+   * platform: how many, how many a test let through, and how many of those the count reads, within
+   * the validity window from `since`.
    */
   findMissingExpectationPlatforms: async ({ db, views }, estate: ResolvedEstate, missing: {
     mitreTechniqueId: string,
@@ -907,7 +913,7 @@ export const controlValidationRepository = defineRepository({
   }) => {
     const latestRun = storedFindingVerdict({ views });
     const gotThrough = sql`${latestRun.state} = 'applicable'`;
-    const fresh = measuredSince({ views }, missing.since) ?? sql`true`;
+    const fresh = and(measuredSince({ views }, missing.since), standingVote({ views }, missing.since))!;
     return db
       .select({
         securityPlatformType: views.assetEvidence.securityPlatformType,
@@ -921,6 +927,7 @@ export const controlValidationRepository = defineRepository({
         eq(views.assetEvidence.mitreTechniqueId, missing.mitreTechniqueId),
         eq(views.assetEvidence.expectationType, missing.expectationType),
         eq(views.assetEvidence.currentState, 'applicable'),
+        standingVote({ views }, undefined),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ))
       .groupBy(views.assetEvidence.securityPlatformType, views.assetEvidence.definitionId);
@@ -1173,7 +1180,8 @@ export const controlValidationRepository = defineRepository({
 
   /**
    * The technique results {@link findValidationEvidence} selects, each with every test verdict logged
-   * on it, in the order the live read breaks them.
+   * on it, in the order the live read breaks them, its changes of state in order, and its
+   * observations reporting a result.
    */
   findValidationEvidenceTimeline: async ({ db, views }, estate: ResolvedEstate) => {
     const rows = await db
@@ -1206,12 +1214,53 @@ export const controlValidationRepository = defineRepository({
         asc(views.assetEvidenceVerdicts.id),
       );
 
-    const verdictsByEvidence = new Map<string, Array<TimelineVerdict>>();
-    for (const { assetEvidenceId, ...verdict } of verdicts) {
-      const list = verdictsByEvidence.get(assetEvidenceId) ?? [];
-      list.push(verdict);
-      verdictsByEvidence.set(assetEvidenceId, list);
-    }
-    return rows.map(({ id, ...row }) => ({ ...row, verdicts: verdictsByEvidence.get(id) ?? [] }));
+    const history = views.assetEvidenceHistory;
+    const standing = await db
+      .select({
+        assetEvidenceId: history.assetEvidenceId,
+        at: history.stateChangedAt,
+        standing: sql<boolean>`${listStateOf(history.state, history.origin, sql`'expectation'`)} in ('applicable', 'passed')`,
+      })
+      .from(history)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
+      .where(and(
+        isNotNull(views.assetEvidence.mitreTechniqueId),
+        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+      ))
+      .orderBy(history.assetEvidenceId, asc(history.stateChangedAt), asc(history.id));
+    const sources = views.assetEvidenceSources;
+    const observations = await db
+      .select({
+        assetEvidenceId: sources.assetEvidenceId,
+        seenAt: sql<Date>`coalesce(${sources.lastSeenAt}, ${sources.observedAt})`.mapWith(sources.observedAt),
+        // Closing an observation stamps its `observedAt`, a withdrawal its `withdrawnAt`.
+        closedAt: sql<Date | null>`case when ${sources.status} = 'open' then null else coalesce(${sources.withdrawnAt}, ${sources.observedAt}) end`.mapWith(sources.observedAt),
+      })
+      .from(sources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, sources.assetEvidenceId))
+      .where(and(
+        isNotNull(views.assetEvidence.mitreTechniqueId),
+        isNotNull(sources.result),
+        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+      ));
+
+    const byEvidence = <R extends { assetEvidenceId: string }, T>(list: ReadonlyArray<R>, entryOf: (row: R) => T): Map<string, Array<T>> => {
+      const grouped = new Map<string, Array<T>>();
+      for (const row of list) {
+        const group = grouped.get(row.assetEvidenceId) ?? [];
+        group.push(entryOf(row));
+        grouped.set(row.assetEvidenceId, group);
+      }
+      return grouped;
+    };
+    const verdictsByEvidence = byEvidence(verdicts, ({ id, state, observedAt, recordedAt }): TimelineVerdict => ({ id, state, observedAt, recordedAt }));
+    const standingByEvidence = byEvidence(standing, ({ at, standing: stands }): TimelineStanding => ({ at, standing: stands }));
+    const observationsByEvidence = byEvidence(observations, ({ seenAt, closedAt }): TimelineObservation => ({ seenAt, closedAt }));
+    return rows.map(({ id, ...row }) => ({
+      ...row,
+      verdicts: verdictsByEvidence.get(id) ?? [],
+      standing: standingByEvidence.get(id) ?? [],
+      observations: observationsByEvidence.get(id) ?? [],
+    }));
   },
 });

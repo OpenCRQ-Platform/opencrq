@@ -92,20 +92,20 @@ export interface AssetResultLine {
 }
 
 export interface FleetPair {
+  definitionId: string,
   platformTypeKey: string,
   expectationType: ExpectationType,
 }
 
-/** The fresh results of one family and expectation type on one technique, all of one definition. */
+/** The fresh results of one definition, family and expectation type on one technique. */
 export interface FleetTally extends FleetPair {
   techniqueId: string,
-  definitionId: string,
   held: number,
   total: number,
   lastRunAt: Date | null,
 }
 
-/** How many assets were tested on one technique by exactly these families and expectation types. */
+/** How many assets were tested on one technique by exactly these definitions, families and expectation types. */
 export interface FleetCoverage {
   techniqueId: string,
   pairs: Array<FleetPair>,
@@ -223,7 +223,7 @@ export const deriveAssetProtection = (
 
   const tallies = groupByTechnique(input.fleet.tallies);
   const coverage = groupByTechnique(input.fleet.coverage);
-  const pairKey = (pair: FleetPair): string => `${pair.platformTypeKey}:${pair.expectationType}`;
+  const pairKey = (pair: FleetPair): string => `${pair.definitionId}:${pair.platformTypeKey}:${pair.expectationType}`;
   /** The rule the loop below applies to this asset's rows, on the fleet's folds. */
   const fleetOf = (capabilityId: string, techniqueId: string): TechniqueTestScope & { assetCount: number } => {
     const onCell = (pair: FleetPair): boolean =>
@@ -233,7 +233,6 @@ export const deriveAssetProtection = (
     for (const tally of counted) {
       recordRuns(reading, tally);
     }
-    // A coverage pair names no definition: on one technique, it is the definition of its tally.
     const countedPairs = new Set(counted.map(pairKey));
     const assetCount = (coverage.get(techniqueId) ?? [])
       .filter((group) => group.pairs.some((pair) => countedPairs.has(pairKey(pair))))

@@ -103,7 +103,7 @@ describe('deriveAssetProtection', () => {
       const latest = new Date('2026-09-29T12:00:00Z');
       const fleet = fleetOf({
         tallies: [tally({ held: 3, total: 4 }), tally({ definitionId: XDR_PREVENTION, platformTypeKey: 'XDR', held: 0, total: 2, lastRunAt: latest })],
-        coverage: [{ techniqueId: T1110, pairs: [{ platformTypeKey: 'ISPM', expectationType: 'prevention' }], assetCount: 5 }],
+        coverage: [{ techniqueId: T1110, pairs: [{ definitionId: ISPM_PREVENTION, platformTypeKey: 'ISPM', expectationType: 'prevention' }], assetCount: 5 }],
       }, T1110, { definitionControls: [{ definitionId: ISPM_PREVENTION, capabilityId: CAP_IDP }, { definitionId: XDR_PREVENTION, capabilityId: CAP_IDP }] });
 
       expect(fleet).toEqual({ prevention: { held: 3, total: 6 }, detection: null, lastRunAt: latest, assetCount: 5 });
@@ -113,8 +113,8 @@ describe('deriveAssetProtection', () => {
       const fleet = fleetOf({
         tallies: [tally({ definitionId: EDR_PREVENTION, platformTypeKey: 'EDR' }), tally({ definitionId: ISPM_DETECTION, expectationType: 'detection' })],
         coverage: [
-          { techniqueId: T1110, pairs: [{ platformTypeKey: 'EDR', expectationType: 'prevention' }], assetCount: 3 },
-          { techniqueId: T1110, pairs: [{ platformTypeKey: 'ISPM', expectationType: 'detection' }], assetCount: 4 },
+          { techniqueId: T1110, pairs: [{ definitionId: EDR_PREVENTION, platformTypeKey: 'EDR', expectationType: 'prevention' }], assetCount: 3 },
+          { techniqueId: T1110, pairs: [{ definitionId: ISPM_DETECTION, platformTypeKey: 'ISPM', expectationType: 'detection' }], assetCount: 4 },
         ],
       });
 
@@ -126,7 +126,7 @@ describe('deriveAssetProtection', () => {
         tallies: [tally({ total: 2 }), tally({ definitionId: XDR_PREVENTION, platformTypeKey: 'XDR', total: 2 })],
         coverage: [{
           techniqueId: T1110,
-          pairs: [{ platformTypeKey: 'ISPM', expectationType: 'prevention' }, { platformTypeKey: 'XDR', expectationType: 'prevention' }],
+          pairs: [{ definitionId: ISPM_PREVENTION, platformTypeKey: 'ISPM', expectationType: 'prevention' }, { definitionId: XDR_PREVENTION, platformTypeKey: 'XDR', expectationType: 'prevention' }],
           assetCount: 2,
         }],
       }, T1110, { definitionControls: [{ definitionId: ISPM_PREVENTION, capabilityId: CAP_IDP }, { definitionId: XDR_PREVENTION, capabilityId: CAP_IDP }] });
@@ -134,13 +134,19 @@ describe('deriveAssetProtection', () => {
       expect(fleet?.assetCount).toBe(2);
     });
 
-    it('counts a coverage pair through the definition its tally names on that technique', () => {
+    it('counts the assets of the definition that votes, beside another of the same family and expectation type that does not', () => {
+      const voting = { definitionId: ISPM_PREVENTION, platformTypeKey: 'ISPM', expectationType: 'prevention' } as const;
+      const silent = { definitionId: XDR_PREVENTION, platformTypeKey: 'ISPM', expectationType: 'prevention' } as const;
       const fleet = fleetOf({
-        tallies: [tally({ definitionId: XDR_PREVENTION, platformTypeKey: 'ISPM', total: 3 })],
-        coverage: [{ techniqueId: T1110, pairs: [{ platformTypeKey: 'ISPM', expectationType: 'prevention' }], assetCount: 3 }],
+        tallies: [tally({ total: 3 }), tally({ definitionId: XDR_PREVENTION, total: 4 })],
+        coverage: [
+          { techniqueId: T1110, pairs: [voting], assetCount: 2 },
+          { techniqueId: T1110, pairs: [silent], assetCount: 3 },
+          { techniqueId: T1110, pairs: [voting, silent], assetCount: 1 },
+        ],
       });
 
-      expect(fleet).toEqual({ prevention: null, detection: null, lastRunAt: null, assetCount: 0 });
+      expect(fleet).toEqual({ prevention: { held: 1, total: 3 }, detection: null, lastRunAt: new Date('2026-09-27T12:00:00Z'), assetCount: 3 });
     });
 
     it('lets the edge on the parent count the sub-technique results, kept under the sub-technique', () => {

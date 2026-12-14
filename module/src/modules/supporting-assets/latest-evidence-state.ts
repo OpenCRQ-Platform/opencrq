@@ -97,9 +97,13 @@ export const storedFindingVerdict = ({ views }: Pick<RepositoryContext, 'views'>
  * joins the definition and passes its column: the probe, a correlated subquery, keeps Postgres
  * from running the query in parallel, which doubles its time on a large estate.
  */
-export const findingListState = (views: RepositoryContext['views'], definitionKind: SQLWrapper = findingDefinitionKind(views)) => sql<FindingListState>`case
-  when ${views.assetEvidence.currentState} = 'applicable' then 'applicable'
-  when ${views.assetEvidence.currentStateOrigin} = 'not_exposed' and ${definitionKind} = 'expectation' then 'passed'
-  when ${views.assetEvidence.currentStateOrigin} in ('not_exposed', 'no_longer_reported') then 'resolved'
+export const findingListState = (views: RepositoryContext['views'], definitionKind: SQLWrapper = findingDefinitionKind(views)) =>
+  listStateOf(views.assetEvidence.currentState, views.assetEvidence.currentStateOrigin, definitionKind);
+
+/** `findingListState` of any state and cause, such as a history row's. */
+export const listStateOf = (state: SQLWrapper, origin: SQLWrapper, definitionKind: SQLWrapper) => sql<FindingListState>`case
+  when ${state} = 'applicable' then 'applicable'
+  when ${origin} = 'not_exposed' and ${definitionKind} = 'expectation' then 'passed'
+  when ${origin} in ('not_exposed', 'no_longer_reported') then 'resolved'
   else 'set_aside'
 end`;
