@@ -8,6 +8,7 @@ import {
   assetPostureHistory,
   assetTechniqueScores,
   AttackOutcome_HarvestNowDecryptLater,
+  controlCapabilities,
   crqIndicatorsRepository,
   cve,
   dependencyRules,
@@ -16,7 +17,6 @@ import {
   findingScoreHistory,
   findingScoreRepository,
   findingScores,
-  measurementRules,
   measurementRuleTechniques,
   mitreTechniques,
   openaevScanMeasurements,
@@ -30,11 +30,12 @@ import {
   supportToPrimaryLinks,
   tags,
 } from '@app/module';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { legacyRuleInput } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -409,11 +410,19 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         expect(await hiddenOf(member)).toEqual([{ verdict: 'held', shownAs: 'out_of_category' }]);
       });
 
+      /** A rule of the tenant: a legacy protocol lowers DIT and opens T1557, plus the technique given, which DIT does not act on. */
+      const legacyProtocolOpens = async (externalId: string): Promise<void> => {
+        const [dit] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
+        const { id: ruleId } = await services.withOrigin(admin).controlPoints.createMappingRule(legacyRuleInput({
+          check: 'tls-pqc', kind: 'legacy_protocol', name: 'Legacy protocol', capabilityId: dit.id, enabled: true,
+          techniques: [{ techniqueExternalId: 'T1557', function: 'prevent' }],
+        }));
+        await db.insert(measurementRuleTechniques).values({ tenantId, ruleId, techniqueExternalId: externalId, function: 'prevent' });
+      };
+
       it('should read the row a misconfiguration opens as its visible row reads it, through the functions kept', async () => {
         const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
-        const [rule] = await db.select({ id: measurementRules.id }).from(measurementRules)
-          .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.misconfigurationKind, 'legacy_protocol')));
-        await db.insert(measurementRuleTechniques).values({ tenantId, ruleId: rule.id, techniqueExternalId: externalId, function: 'prevent' });
+        await legacyProtocolOpens(externalId);
         await db.insert(assetEvidence).values({
           id: uuidv7(), supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
         });
@@ -426,9 +435,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       it('should count a technique a misconfiguration the reader cannot see opens, naming neither the finding nor its technique', async () => {
         await db.delete(assetTechniqueScores).where(eq(assetTechniqueScores.mitreTechniqueId, outside));
         const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
-        const [rule] = await db.select({ id: measurementRules.id }).from(measurementRules)
-          .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.misconfigurationKind, 'legacy_protocol')));
-        await db.insert(measurementRuleTechniques).values({ tenantId, ruleId: rule.id, techniqueExternalId: externalId, function: 'prevent' });
+        await legacyProtocolOpens(externalId);
         const hiddenMisconfiguration = uuidv7();
         await db.insert(assetEvidence).values({
           id: hiddenMisconfiguration, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
@@ -436,7 +443,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         });
 
         const read = await services.withOrigin(member).findingScore.getAssetTechniqueScores(open);
-        // The built-in rule's own technique, which the category carries, comes with the one added here.
+        // The rule's other technique, which the category carries, comes with this one.
         expect(read.hidden).toHaveLength(2);
         expect(read.hidden).toEqual(expect.arrayContaining([{ verdict: 'open_untested', shownAs: 'not_assessed' }, { verdict: 'open_untested', shownAs: null }]));
         expect(JSON.stringify(read)).not.toContain(hiddenMisconfiguration);

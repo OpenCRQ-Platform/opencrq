@@ -1,5 +1,8 @@
-import type { LegacyPair, MappingRuleCondition, MappingRuleControl, MappingRuleInput } from '@app/module';
-import { conditionOfLegacyPair, EMPTY_MAPPING_RULE_CONDITION } from '@app/module';
+import type { EventOrigin, LegacyPair, MappingRuleCondition, MappingRuleControl, MappingRuleInput } from '@app/module';
+import { conditionOfLegacyPair, EMPTY_MAPPING_RULE_CONDITION, securityPlatformFamilies, securityPlatformFamilyControls } from '@app/module';
+import { eq } from 'drizzle-orm';
+import type { TestServices } from '../setup/test-context';
+import { db } from '../setup/db';
 
 interface OneControlRule {
   name: string,
@@ -33,3 +36,21 @@ export const ruleInput = (
   mode: options.mode ?? 'add',
   controls: [{ capabilityId, measures: options.measures !== undefined, reach: options.measures ?? null }],
 });
+
+/** Rules of the tenant mapping each security platform family's tests to the controls the catalogue says it implements. */
+export const mapEveryFamilyByRules = async (services: TestServices, origin: EventOrigin): Promise<void> => {
+  const rows = await db
+    .select({ family: securityPlatformFamilies.platformTypeKey, capabilityId: securityPlatformFamilyControls.capabilityId })
+    .from(securityPlatformFamilyControls)
+    .innerJoin(securityPlatformFamilies, eq(securityPlatformFamilies.id, securityPlatformFamilyControls.familyId));
+  const byFamily = Map.groupBy(rows, (row) => row.family);
+  for (const [family, controls] of byFamily) {
+    await services.withOrigin(origin).controlPoints.createMappingRule({
+      name: `${family} family`,
+      enabled: true,
+      condition: condition({ kind: 'expectation', testsFamily: family }),
+      mode: 'add',
+      controls: controls.map((control) => ({ capabilityId: control.capabilityId, measures: false, reach: null })),
+    });
+  }
+};

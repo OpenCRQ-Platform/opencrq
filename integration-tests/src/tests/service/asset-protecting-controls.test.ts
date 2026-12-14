@@ -196,7 +196,11 @@ describe('Asset protecting controls', () => {
   });
 
   describe('tested on this asset', () => {
-    it('should mark only a control a security platform family implements as testable', async () => {
+    it('should mark as testable only a control the family of a test filed on the tenant implements', async () => {
+      expect(await control('IDP')).toMatchObject({ testable: false, testedHere: null });
+
+      await insertMeasuredResult('applicable', { supportingAssetId: await createAsset('Customer portal'), technique: 'T1110' });
+
       expect(await control('IDP')).toMatchObject({ testable: true, testedHere: null });
       expect(await control('WAF')).toMatchObject({ testable: false, testedHere: null });
     });

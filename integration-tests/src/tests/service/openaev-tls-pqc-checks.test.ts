@@ -359,7 +359,9 @@ describe('OpenAEV tls-pqc checks', () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
     const other = await createTenantWithAdmin(services);
 
-    expect(await services.withOrigin(other.origin).crqIndicators.getAssetControlVerdict({ supportingAssetId: portalId, capabilityExternalId: 'DIT-PQC' })).toBe('untested');
+    expect(await layerVerdict(portalId)).toBe('passed');
+    // No check of its own measures the layer for the other tenant.
+    expect(await services.withOrigin(other.origin).crqIndicators.getAssetControlVerdict({ supportingAssetId: portalId, capabilityExternalId: 'DIT-PQC' })).toBeNull();
   });
 
   it('writes nothing when the same results are synced again', async () => {
