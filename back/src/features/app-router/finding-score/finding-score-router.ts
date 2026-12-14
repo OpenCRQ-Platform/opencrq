@@ -6,7 +6,7 @@ import {
   CONTROL_EXTERNAL_ID_MAX_LENGTH,
   CONTROL_FILTER_MAX_CONTROLS,
   countedAgainstOf,
-  countedKinds,
+  countedMembers,
   COVERAGE_BUCKETS,
   CVE_ID_PATTERN,
   DECLARED_CRITICALITY_VALUES,
@@ -468,7 +468,7 @@ const FindingListRowSchema = z.object({
   firstSeenAt: z.date(),
 });
 
-/** A finding of a control's list, with the members of the control a measurement rule counts it against. */
+/** A finding of a control's list, with the members of the control the mapping of its definition decides. */
 const ControlFindingRowSchema = FindingListRowSchema.extend({
   countsAgainst: z.array(z.uuid()),
 });
@@ -487,6 +487,7 @@ const ControlUniqueFindingRowSchema = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
   detail: z.string().nullable(),
+  definitionId: z.uuid(),
   countsAgainst: z.array(z.uuid()),
   /** The assets whose worst port of the kind is applicable. */
   affectedAssetCount: z.number().int(),
@@ -789,8 +790,8 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     }),
 
   /**
-   * The findings a measurement rule counts against a control or one of its layers, from every
-   * source, as the findings list reads them.
+   * The findings the mapping decides a control or one of its layers by, from every source, as the
+   * findings list reads them.
    */
   listControlFindings: procedure
     .input(pagedInput(FINDING_SORT_KEYS).extend(ControlFindingsInput.shape))
@@ -804,7 +805,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       const [page, validity] = await Promise.all([
         svc.findingScore.listMisconfigurationKindFindings({
           ...input,
-          misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
+          countedBy: countedMembers(counted.members, countsAgainst),
           mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
           sortBy: input.sortBy ?? 'lastEvaluatedAt',
         }),
@@ -814,13 +815,13 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         ...page,
         items: withStaleTests(page.items, validity).map((item) => ({
           ...item,
-          countsAgainst: countedAgainstOf(counted.targets, item.misconfigurationCheck, item.misconfigurationKind, item.assetCategoryId),
+          countsAgainst: countedAgainstOf(counted.targets, item.definitionId, item.assetCategoryId),
         })),
       };
     }),
 
-  /** `listControlFindings` grouped by check and kind, whatever the port. */
-  // bounded-by: the kinds the control's measurement rules count, one row each
+  /** The misconfigurations of `listControlFindings` grouped by definition, check and kind, whatever the port. */
+  // bounded-by: the misconfiguration definitions the mapping decides the control by, one row each
   listControlUniqueFindings: procedure
     .input(ControlFindingsInput)
     .output(z.array(ControlUniqueFindingRowSchema))
@@ -832,10 +833,10 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       }
       const groups = await svc.findingScore.listMisconfigurationKindGroups({
         ...input,
-        misconfigurationKinds: countedKinds(counted.targets, countsAgainst),
+        countedBy: countedMembers(counted.members, countsAgainst),
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
       });
-      return groups.map((group) => ({ ...group, countsAgainst: countedAgainstOf(counted.targets, group.check, group.kind, null) }));
+      return groups.map((group) => ({ ...group, countsAgainst: countedAgainstOf(counted.targets, group.definitionId, null) }));
     }),
 
   getUniqueTechniqueFinding: procedure

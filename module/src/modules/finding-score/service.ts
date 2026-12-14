@@ -15,10 +15,10 @@ import type {
 import type { AttackClaim, ClaimJustification } from '../technique-mapping/attack-claims';
 import type { EventOrigin, ExtractPublicFromDef, InferRepository } from '../../registry';
 import type {
+  CountingControlRef,
   EvidenceScope,
   FindingSortKey,
   ListedFindingsFilter,
-  MisconfigurationKindRef,
   UniqueFindingListOptions,
   UniqueFindingScope,
   UniqueFindingSortKey,
@@ -168,7 +168,8 @@ export interface ScoredFindingPage {
     misconfigurationKind: MisconfigurationKind | null,
     misconfigurationPort: number | null,
     misconfigurationDetail: string | null,
-    /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
+    definitionId: string,
+    /** Whether the mapping of the misconfiguration's definition decides a control; null on any other finding. */
     misconfigurationCounted: boolean | null,
     /** The check's own line, set on a line the connector does not recognise alone. */
     misconfigurationLine: string | null,
@@ -2004,13 +2005,13 @@ export const findingScoreService = defineService(
   },
 
   /**
-   * The findings of the misconfiguration kinds a control's measurement rules count against it and its
-   * layers, every state the filter keeps, from every source.
+   * The findings the mapping decides a control and its layers by, every state the filter keeps, from
+   * every source.
    */
   listMisconfigurationKindFindings: async (
     { repo, eventOrigin },
     params: {
-      misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
+      countedBy: ReadonlyArray<CountingControlRef>,
       page: number,
       limit: number,
       states: ReadonlyArray<FindingListState> | null,
@@ -2027,7 +2028,7 @@ export const findingScoreService = defineService(
       source: null,
       search: params.search,
       mappedToOrganizationId: params.mappedToOrganizationId,
-      misconfigurationKinds: params.misconfigurationKinds,
+      countedBy: params.countedBy,
     };
     const [items, byState] = await Promise.all([
       repo.findListedFindingsPage({ ...filter, limit: params.limit, offset: (params.page - 1) * params.limit, sortBy: params.sortBy, sortDesc: params.sortDesc }),
@@ -2037,11 +2038,11 @@ export const findingScoreService = defineService(
     return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
   },
 
-  /** `listMisconfigurationKindFindings` grouped by check, kind and wording whatever the port. */
+  /** The misconfigurations of `listMisconfigurationKindFindings` grouped by definition, check, kind and wording whatever the port. */
   listMisconfigurationKindGroups: async (
     { repo, eventOrigin },
     params: {
-      misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef>,
+      countedBy: ReadonlyArray<CountingControlRef>,
       states: ReadonlyArray<FindingListState> | null,
       search: string | null,
       mappedToOrganizationId: string | null,
@@ -2054,7 +2055,7 @@ export const findingScoreService = defineService(
       source: null,
       search: params.search,
       mappedToOrganizationId: params.mappedToOrganizationId,
-      misconfigurationKinds: params.misconfigurationKinds,
+      countedBy: params.countedBy,
     });
     return groups.map((group) => ({
       ...group,

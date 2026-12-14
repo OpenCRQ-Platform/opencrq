@@ -6,47 +6,24 @@ import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, c
 const NOW = new Date('2026-12-06T12:00:00Z');
 const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * 86_400_000);
 
-const test = (verdict: 'passed' | 'failed' | 'skipped', days: number, injectId = `inject-${verdict}-${days}`) => ({
-  verdict,
-  checkedAt: daysAgo(days),
-  injectId,
-});
-
-const NO_EXPIRY = { measuredValidityDays: null };
-const THIRTY_DAYS = { measuredValidityDays: 30 };
-
 describe('controlAssetVerdictOf', () => {
-  it('fails an asset on a fresh failure of any reading, even beside a later pass', () => {
-    const failure = test('failed', 5);
-    expect(controlAssetVerdictOf([], [test('passed', 1), failure], NO_EXPIRY, NOW)).toEqual({ verdict: 'failed', test: failure });
+  it('reads the verdict of the findings deciding the asset', () => {
+    expect(controlAssetVerdictOf({ verdict: 'failed', expired: false })).toBe('failed');
+    expect(controlAssetVerdictOf({ verdict: 'passed', expired: false })).toBe('passed');
   });
 
-  it('passes an asset whose fresh verdicts all passed, on the latest of them', () => {
-    const latest = test('passed', 1);
-    expect(controlAssetVerdictOf([], [test('passed', 9), latest], NO_EXPIRY, NOW)).toEqual({ verdict: 'passed', test: latest });
+  it('expires a verdict whose observations are all past the validity, a failure included', () => {
+    expect(controlAssetVerdictOf({ verdict: 'failed', expired: true })).toBe('expired');
   });
 
-  it('expires a verdict older than the validity, a failure included', () => {
-    const old = test('failed', 41);
-    expect(controlAssetVerdictOf([old], [old], THIRTY_DAYS, NOW)).toEqual({ verdict: 'expired', test: old });
-  });
-
-  it('keeps a verdict of any age with no validity set', () => {
-    expect(controlAssetVerdictOf([], [test('failed', 400)], NO_EXPIRY, NOW).verdict).toBe('failed');
-  });
-
-  it('reads an asset reached only by skipped runs as untested, with the latest of them', () => {
-    const skip = test('skipped', 2);
-    expect(controlAssetVerdictOf([skip], [], NO_EXPIRY, NOW)).toEqual({ verdict: 'untested', test: skip });
-  });
-
-  it('reads an asset no test reached as untested, with no test', () => {
-    expect(controlAssetVerdictOf([], [], NO_EXPIRY, NOW)).toEqual({ verdict: 'untested', test: null });
+  it('reads an asset no counted finding reaches as untested', () => {
+    expect(controlAssetVerdictOf(undefined)).toBe('untested');
   });
 });
 
 describe('controlAssetFindingsOf', () => {
-  const check = (evidenceId: string, isExposed: boolean, days: number): CountedCheck => ({ evidenceId, isExposed, observedAt: daysAgo(days) });
+  const check = (evidenceId: string, isExposed: boolean, days: number): CountedCheck => ({ evidenceId, isExposed, observedAt: daysAgo(days), ages: true });
+  const defect = (evidenceId: string, days: number): CountedCheck => ({ evidenceId, isExposed: true, observedAt: daysAgo(days), ages: false });
   const listed = (entries: Array<[string, FindingListState, Array<string>?]>) =>
     new Map(entries.map(([id, listState, sources]) => [id, { listState, sources: sources ?? ['openaev'] }]));
   const THIRTY_DAYS_AGO = daysAgo(30);
@@ -54,7 +31,6 @@ describe('controlAssetFindingsOf', () => {
   it('fails the asset on one fresh failing check of any member, worst finding winning', () => {
     const findings = controlAssetFindingsOf(
       [[check('a', false, 2)], [check('b', true, 3)]],
-      [],
       listed([['a', 'passed'], ['b', 'applicable']]),
       THIRTY_DAYS_AGO,
     );
@@ -62,27 +38,31 @@ describe('controlAssetFindingsOf', () => {
   });
 
   it('passes the asset when every fresh check passed', () => {
-    expect(controlAssetFindingsOf([[check('a', false, 2), check('b', false, 5)]], [], listed([['a', 'passed'], ['b', 'passed']]), THIRTY_DAYS_AGO))
+    expect(controlAssetFindingsOf([[check('a', false, 2), check('b', false, 5)]], listed([['a', 'passed'], ['b', 'passed']]), THIRTY_DAYS_AGO))
       .toMatchObject({ result: 'passed', passedFindingCount: 2, applicableFindingCount: 0 });
   });
 
   it('reads only the fresh checks of a member that has one, as the asset filter lists them', () => {
-    expect(controlAssetFindingsOf([[check('a', false, 2), check('old', true, 90)]], [], listed([['a', 'passed'], ['old', 'applicable']]), THIRTY_DAYS_AGO))
+    expect(controlAssetFindingsOf([[check('a', false, 2), check('old', true, 90)]], listed([['a', 'passed'], ['old', 'applicable']]), THIRTY_DAYS_AGO))
       .toMatchObject({ result: 'passed', applicableFindingCount: 0, passedFindingCount: 1 });
   });
 
   it('expires the asset whose checks all fell out of the validity, listing none of them', () => {
-    expect(controlAssetFindingsOf([[check('old', true, 90)]], [], listed([['old', 'applicable']]), THIRTY_DAYS_AGO))
+    expect(controlAssetFindingsOf([[check('old', true, 90)]], listed([['old', 'applicable']]), THIRTY_DAYS_AGO))
       .toEqual({ result: 'expired', lastSeenAt: daysAgo(90), applicableFindingCount: 0, passedFindingCount: 0, sources: ['openaev'] });
   });
 
-  it('fails the asset on an applicable defect no run reports passed', () => {
-    expect(controlAssetFindingsOf([[]], ['defect'], listed([['defect', 'applicable', ['opencti']]]), THIRTY_DAYS_AGO))
-      .toEqual({ result: 'failed', lastSeenAt: null, applicableFindingCount: 1, passedFindingCount: 0, sources: ['opencti'] });
+  it('fails the asset on an open defect, whatever its age', () => {
+    expect(controlAssetFindingsOf([[defect('defect', 90)]], listed([['defect', 'applicable', ['opencti']]]), THIRTY_DAYS_AGO))
+      .toEqual({ result: 'failed', lastSeenAt: daysAgo(90), applicableFindingCount: 1, passedFindingCount: 0, sources: ['opencti'] });
+  });
+
+  it('ages nothing without a validity', () => {
+    expect(controlAssetFindingsOf([[check('old', true, 900)]], listed([['old', 'applicable']]), null)).toMatchObject({ result: 'failed', applicableFindingCount: 1 });
   });
 
   it('reads an asset with no counted finding as untested', () => {
-    expect(controlAssetFindingsOf([], [], new Map(), THIRTY_DAYS_AGO))
+    expect(controlAssetFindingsOf([], new Map(), THIRTY_DAYS_AGO))
       .toEqual({ result: 'untested', lastSeenAt: null, applicableFindingCount: 0, passedFindingCount: 0, sources: [] });
   });
 });

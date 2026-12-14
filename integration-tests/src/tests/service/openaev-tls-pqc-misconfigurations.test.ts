@@ -84,6 +84,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     repositoryContextOf(db, adminOrigin),
     tenantId,
     { mode: 'open' },
+    null,
   );
 
   beforeEach(async () => {

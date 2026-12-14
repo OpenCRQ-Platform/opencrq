@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { InjectorCarrier } from './measured-coverage';
 import {
-  carriersAcrossInjectors,
+  countedCarriers,
   countMeasuredAssets,
   countMeasuredCarriers,
-  isFreshVerdict,
   measuredCheckOf,
   measuredCoverage,
   measuredCoverageOfWorld,
   measuredCoverageRange,
-  measuredInjectorsOf,
   measuredStrengthRung,
   ownFailingAssets,
   TLS_PQC_REACH,
@@ -154,62 +151,15 @@ describe('countMeasuredCarriers', () => {
       .toEqual(countMeasuredAssets(['failed', 'passed'], 0.8));
   });
 
-  it('averages the reach of the passing assets, each at the reach its pass proved', () => {
-    expect(countMeasuredCarriers([
-      { verdict: 'passed', thirdPartyIds: [], reach: 0.8 },
-      { verdict: 'passed', thirdPartyIds: [], reach: 0.6 },
-      { verdict: 'failed', thirdPartyIds: [] },
-    ], 1).reach).toBeCloseTo(0.7, 12);
-  });
 });
 
-describe('isFreshVerdict', () => {
-  const now = new Date('2026-12-06T12:00:00Z');
-
-  it('keeps a verdict within the validity of a test result, and not one past it', () => {
-    expect(isFreshVerdict(new Date('2026-11-06T12:00:00Z'), 30, now)).toBe(true);
-    expect(isFreshVerdict(new Date('2026-11-06T11:59:59Z'), 30, now)).toBe(false);
-  });
-
-  it('never expires a verdict when the window is off', () => {
-    expect(isFreshVerdict(new Date('2020-01-01T00:00:00Z'), null, now)).toBe(true);
-  });
-});
-
-describe('carriersAcrossInjectors', () => {
-  const carrier = (supportingAssetId: string, verdict: InjectorCarrier['verdict'], checkedAt: Date | null = new Date()): InjectorCarrier =>
-    ({ supportingAssetId, verdict, checkedAt, thirdPartyIds: [] });
-  const fresh = (checkedAt: Date | null) => checkedAt !== null && checkedAt.getFullYear() > 2000;
-  const stale = new Date('2000-01-01T00:00:00Z');
-
-  it('fails an asset one injector failed, whatever another says, since one harvestable flow is enough', () => {
-    const [asset] = carriersAcrossInjectors([
-      { reach: 0.8, carriers: [carrier('asset', 'passed')] },
-      { reach: 0.5, carriers: [carrier('asset', 'failed')] },
-    ], fresh);
-    expect(asset.verdict).toBe('failed');
-  });
-
-  it('passes an asset at the largest reach among the injectors that passed it', () => {
-    const [asset] = carriersAcrossInjectors([
-      { reach: 0.5, carriers: [carrier('asset', 'passed')] },
-      { reach: 0.8, carriers: [carrier('asset', 'passed')] },
-    ], fresh);
-    expect(asset).toMatchObject({ verdict: 'passed', reach: 0.8 });
-  });
-
-  it('reads a stale verdict as untested, and a stale failure fails nothing', () => {
-    const [onlyStale, staleFailure] = carriersAcrossInjectors([
-      { reach: 0.8, carriers: [carrier('one', 'passed', stale), carrier('two', 'passed')] },
-      { reach: 0.5, carriers: [carrier('one', null), carrier('two', 'failed', stale)] },
-    ], fresh);
-    expect(onlyStale.verdict).toBeNull();
-    expect(staleFailure).toMatchObject({ verdict: 'passed', reach: 0.8 });
-  });
-
-  it('keeps every carrier of the first reading, untested where no injector reached it', () => {
-    expect(carriersAcrossInjectors([{ reach: 0.8, carriers: [carrier('one', null), carrier('two', 'passed')] }], fresh)
-      .map((asset) => asset.verdict)).toEqual([null, 'passed']);
+describe('countedCarriers', () => {
+  it('reads an expired verdict as untested, so an expired failure fails nothing', () => {
+    expect(countedCarriers([
+      { supportingAssetId: 'one', verdict: 'failed', expired: true, thirdPartyIds: [] },
+      { supportingAssetId: 'two', verdict: 'passed', expired: false, thirdPartyIds: [] },
+      { supportingAssetId: 'three', verdict: null, expired: false, thirdPartyIds: [] },
+    ]).map((carrier) => carrier.verdict)).toEqual([null, 'passed', null]);
   });
 });
 
@@ -220,10 +170,8 @@ describe('measuredCheckOf', () => {
     expect(measuredCheckOf('EDR')).toBeNull();
   });
 
-  it('gives the tls-pqc check a reach of 0.8, and no other control a reach', () => {
+  it('gives the default tls-pqc rule a reach of 0.8', () => {
     expect(TLS_PQC_REACH).toBe(0.8);
-    expect(measuredInjectorsOf('DIT-PQC').map((injector) => injector.reach)).toEqual([0.8]);
-    expect(measuredInjectorsOf('DIT')).toEqual([]);
   });
 
   it('keeps a test from raising the declaration of every other control', () => {

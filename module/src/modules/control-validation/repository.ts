@@ -9,7 +9,7 @@ import type { FleetCoverage, FleetTally } from './asset-protection';
 import type { FoldedValidationResults, ProvenVerdict } from './engine';
 import type { TimelineVerdict } from './proven-posture-history';
 import type { TechniqueTestCount, TechniqueTestGrain } from './technique-test-results';
-import { findCountedFindings, findMisconfigurationRuleTargets } from '../control-points/check-runs';
+import { findAssetControlObservations } from '../control-points/check-runs';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
@@ -759,49 +759,8 @@ export const controlValidationRepository = defineRepository({
       ));
   },
 
-  /** What each finding's definition files it as: its kind, and the defence an expectation tests, if any. */
-  findDefinitionReadings: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
-    if (evidenceIds.length === 0) {
-      return [];
-    }
-    // bounded-by: the findings given
-    return db
-      .select({ evidenceId: views.assetEvidence.id, kind: views.findingDefinitions.kind, testsFunction: views.findingDefinitions.testsFunction })
-      .from(views.assetEvidence)
-      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
-      .where(inUuids(views.assetEvidence.id, evidenceIds));
-  },
-
-  findMisconfigurationRuleTargets: async ({ db, views }) => findMisconfigurationRuleTargets({ db, views }),
-
-  /** The asset's counting findings a rule counts against the control or layer named, as its Findings tab lists them. */
-  findAssetCountedFindings: async ({ db, views }, supportingAssetId: string, capabilityExternalId: string) =>
-    findCountedFindings({ db, views }, capabilityExternalId, (assetId) => eq(assetId, supportingAssetId)),
-
-  /**
-   * The asset's applicable findings its definition files as misconfigurations, which no run ever
-   * reports passed: a defect that counts while it stays applicable. An expectation is never one,
-   * whatever its result.
-   */
-  findAssetMisconfigurationDefects: async ({ db, views }, supportingAssetId: string) => {
-    // bounded-by: one asset's misconfigurations
-    const rows = await db
-      .select({
-        evidenceId: views.assetEvidence.id,
-        check: views.assetEvidence.misconfigurationCheck,
-        kind: views.assetEvidence.misconfigurationKind,
-        changedAt: views.assetEvidence.currentStateChangedAt,
-      })
-      .from(views.assetEvidence)
-      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
-      .where(and(
-        eq(views.assetEvidence.supportingAssetId, supportingAssetId),
-        eq(views.assetEvidence.currentState, 'applicable'),
-        eq(views.findingDefinitions.kind, 'misconfiguration'),
-        isNotNull(views.assetEvidence.misconfigurationKind),
-      ));
-    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
-  },
+  /** The asset's counting observations under each control or layer the mapping of their definition decides. */
+  findAssetControlObservations: async ({ db, views }, supportingAssetId: string) => findAssetControlObservations({ db, views }, supportingAssetId),
 
   /** The connectors reporting each finding, by their source slug; a finding nothing reports has none. */
   findEvidenceSources: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {

@@ -47,11 +47,11 @@ export interface AssetProtectionInput {
   /** The fresh results of the scope's estate on the techniques above, this asset's included. */
   fleet: FleetFolds,
   /**
-   * This asset's checks of a test that reports a pass, each under a control or layer a rule counts
-   * its kind against, with the run that decides it; only those a fresh result decides.
+   * This asset's checks of a test that reports a pass, each under a control or layer the mapping
+   * decides it by, with the run that decides it; only those a fresh result decides.
    */
   checks: ReadonlyArray<AssetCheckResult>,
-  /** This asset's applicable misconfigurations no run reports passed, under each control or layer a rule counts them against. */
+  /** This asset's defects, findings no run reports passed, under each control or layer the mapping decides them by. */
   defects: ReadonlyArray<AssetDefect>,
   /** The connectors reporting each finding above, by their source slug. */
   evidenceSources: ReadonlyMap<string, ReadonlyArray<string>>,
@@ -62,7 +62,8 @@ export interface AssetProtectionInput {
 export interface AssetCheckResult {
   capabilityId: string,
   evidenceId: string,
-  kind: MisconfigurationKind,
+  /** Null for a check whose definition files no misconfiguration kind. */
+  kind: MisconfigurationKind | null,
   isExposed: boolean,
   observedAt: Date,
 }
@@ -70,7 +71,8 @@ export interface AssetCheckResult {
 export interface AssetDefect {
   capabilityId: string,
   evidenceId: string,
-  kind: MisconfigurationKind,
+  /** Null for a defect whose definition files no misconfiguration kind, a vulnerability's. */
+  kind: MisconfigurationKind | null,
   changedAt: Date,
 }
 
@@ -371,8 +373,8 @@ const checkLines = (
     sources: sourcesOf(ports.map((port) => port.evidenceId)),
   }));
 
-const checkOrder = (kind: MisconfigurationKind): number => {
-  const order = (TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).indexOf(kind);
+const checkOrder = (kind: MisconfigurationKind | null): number => {
+  const order = kind === null ? -1 : (TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).indexOf(kind);
   return order === -1 ? TLS_PQC_CHECK_KINDS.length : order;
 };
 
@@ -393,7 +395,7 @@ const defectLines = (
   defects: ReadonlyArray<AssetDefect>,
   sourcesOf: (evidenceIds: ReadonlyArray<string>) => Array<string>,
 ): Array<AssetResultLine> => [...Map.groupBy(defects, (defect) => defect.kind)]
-  .sort(([a], [b]) => a.localeCompare(b))
+  .sort(([a], [b]) => (a ?? '').localeCompare(b ?? ''))
   .map(([kind, found]) => ({
     type: 'defect',
     misconfigurationKind: kind,

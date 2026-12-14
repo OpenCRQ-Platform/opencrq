@@ -93,7 +93,7 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
         if (finding === null) {
           return <EmptyValue />;
         }
-        const name = misconfigurationDefectLabel(finding.kind, finding.port);
+        const name = finding.kind === null ? finding.name : misconfigurationDefectLabel(finding.kind, finding.port);
         return (
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId"

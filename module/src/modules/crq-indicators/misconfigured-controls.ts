@@ -1,7 +1,6 @@
 import type { AssetCategory } from '../supporting-assets/constants';
 import type { TestedResult } from '../controls/capability/tested-efficacy';
 import { CONTROL_FAMILY_PROTECTION } from '../controls/capability/data/control-family-protection';
-import { measuredCheckOf } from '../controls/capability/measured-coverage';
 
 export interface MisconfigurableControl {
   readonly controlId: string,
@@ -14,9 +13,9 @@ export const protectedFamilies = (capabilityExternalId: string): ReadonlyArray<A
   (CONTROL_FAMILY_PROTECTION as Readonly<Record<string, ReadonlyArray<AssetCategory>>>)[capabilityExternalId] ?? [];
 
 /**
- * Each control with the misconfigurations a rule counts against it, as failed tests on the families it
+ * Each control with the misconfigurations its mapping counts against it, as failed tests on the families it
  * protects: `n` the estate's assets of those families carrying one, `N` all of them, a rate of 0. A
- * measured control is left out, its verdicts already deciding each asset, and so is a control with
+ * control a mapping measures is left out, its verdicts already deciding each asset, and so is a control with
  * no such asset. An asset of a family the control does not protect is none of its: the run never
  * applies the control there.
  */
@@ -24,6 +23,7 @@ export const withMisconfigurations = <Control extends MisconfigurableControl>(
   controls: ReadonlyArray<Control>,
   misconfigured: ReadonlyArray<{ capabilityId: string, categoryId: AssetCategory, assets: number }>,
   estate: ReadonlyArray<{ categoryId: AssetCategory, assets: number }>,
+  measuredExternalIds: ReadonlySet<string>,
 ): Array<Control> => {
   if (misconfigured.length === 0) {
     return [...controls];
@@ -32,7 +32,7 @@ export const withMisconfigurations = <Control extends MisconfigurableControl>(
   const byControl = Map.groupBy(misconfigured, (row) => row.capabilityId);
   return controls.map((control) => {
     const rows = byControl.get(control.controlId);
-    if (rows === undefined || measuredCheckOf(control.capabilityExternalId) !== null) {
+    if (rows === undefined || measuredExternalIds.has(control.capabilityExternalId)) {
       return control;
     }
     const families = new Set(protectedFamilies(control.capabilityExternalId));

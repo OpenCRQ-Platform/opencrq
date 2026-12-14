@@ -1,10 +1,9 @@
-import type { SQL, SQLWrapper } from 'drizzle-orm';
+import type { SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, is, max, SQL, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
-import type { MisconfigurationRuleTarget } from './misconfiguration-rules';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
@@ -15,98 +14,218 @@ type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
 /** The OpenAEV asset a check's source names first in its identity, `<asset>:<check>:<kind>:<port>`. */
 const openaevAssetIdOf = (sourceFindingId: SQLWrapper) => sql<string>`split_part(${sourceFindingId}, ':', 1)`;
 
-/** The enabled misconfiguration rules, with the control or layer each counts a kind against. */
-export const findMisconfigurationRuleTargets = async (
-  { db, views }: ReadContext,
-): Promise<Array<MisconfigurationRuleTarget & { capabilityName: string }>> => {
-  const rules = views.measurementRules;
-  // bounded-by: the tenant's misconfiguration rules, a handful per kind
+/**
+ * The mapping rows no removal drops: a removal naming no technique drops the control with every
+ * technique mapped through it. The removals are kept beside the mapping, never subtracted from it.
+ */
+const standingMapping = (views: ReadContext['views']): SQL => {
+  const mappings = views.findingDefinitionMappings;
+  const removals = views.findingDefinitionMappingRemovals;
+  return sql`not exists (
+    select 1 from ${removals}
+    where ${removals.definitionId} = ${mappings.definitionId}
+      and ${removals.capabilityId} = ${mappings.capabilityId}
+      and (${removals.techniqueExternalId} is null or ${removals.techniqueExternalId} = ${mappings.techniqueExternalId})
+  )`;
+};
+
+/** An expectation testing a technique for a defence family votes in tested efficacy and decides no asset alone. */
+const decidesAlone = (views: ReadContext['views']): SQL =>
+  sql`(${views.findingDefinitions.kind} <> 'expectation' or ${views.findingDefinitions.testsFamily} is null)`;
+
+/** A mapping row, with its definition joined, that decides the control it names. */
+export const decidingMappingRow = (views: ReadContext['views']): SQL => sql`(${decidesAlone(views)} and ${standingMapping(views)})`;
+
+/** The definition a misconfiguration of this check, kind and detail is filed under, null while none was filed. */
+export const misconfigurationDefinitionId = (
+  views: ReadContext['views'],
+  ref: { check: SQLWrapper | string, kind: SQLWrapper | string, detail: SQLWrapper | string | null },
+) => sql<string | null>`(
+  select ${views.findingDefinitions.id}
+  from ${views.findingDefinitions}, (
+    select filing.kind as filed_kind, filing.identifier as filed_identifier
+    from public.finding_definition_of(
+      null::uuid, null::uuid, null::text, null::text, null::text, null::text, null::text, ${ref.check}::text, ${ref.kind}::text, ${ref.detail}::text
+    ) filing
+  ) filed
+  where ${views.findingDefinitions.kind} = filed.filed_kind and ${views.findingDefinitions.identifier} = filed.filed_identifier
+)`;
+
+/**
+ * The definitions whose mapping names one of `capabilityIds`, through any row a removal leaves
+ * standing, a vote left out: those whose findings decide an asset's verdict for that control.
+ */
+export const definitionsDecidingControls = ({ db, views }: ReadContext, capabilityIds: SQL | ReadonlyArray<string>) => {
+  const mappings = views.findingDefinitionMappings;
+  return db
+    .select({ id: mappings.definitionId })
+    .from(mappings)
+    .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+    .where(and(
+      is(capabilityIds, SQL) ? inArray(mappings.capabilityId, capabilityIds) : inUuids(mappings.capabilityId, [...capabilityIds]),
+      decidingMappingRow(views),
+    ));
+};
+
+/** A mapping row, with its definition joined, saying its definition measures the control it names. */
+const measuringMappingRow = (views: ReadContext['views']): SQL => sql`(
+  ${views.findingDefinitionMappings.measures}
+  and ${views.findingDefinitionMappings.reach} is not null
+  and ${views.findingDefinitionMappings.techniqueExternalId} is null
+  and ${decidingMappingRow(views)}
+)`;
+
+/** The definitions the mapping says measure a control or layer. */
+export const measuringDefinitions = ({ db, views }: ReadContext) => db
+  .select({ id: views.findingDefinitionMappings.definitionId })
+  .from(views.findingDefinitionMappings)
+  .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.findingDefinitionMappings.definitionId))
+  .where(measuringMappingRow(views));
+
+/** A control or layer a mapping says an expectation measures, with what one pass proves of an asset. */
+export interface MeasuredControl {
+  capabilityId: string,
+  capabilityExternalId: string,
+  reach: number,
+}
+
+/**
+ * The controls and layers the tenant's mapping says an expectation measures. One definition's reach
+ * is the lowest a rule gives it, else the lowest a source gives, as its Mapping tab reads it; a
+ * control's is the largest of its definitions', what a pass by its widest test proves.
+ */
+export const findMeasuredControls = async ({ db, views }: ReadContext): Promise<Array<MeasuredControl>> => {
+  const mappings = views.findingDefinitionMappings;
+  // bounded-by: the definitions measuring a control, one row each
+  const perDefinition = db
+    .select({
+      capabilityId: mappings.capabilityId,
+      reach: sql<number>`coalesce(min(${mappings.reach}) filter (where ${mappings.origin} = 'rule'), min(${mappings.reach}))`.as('definition_reach'),
+    })
+    .from(mappings)
+    .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+    .where(measuringMappingRow(views))
+    .groupBy(mappings.capabilityId, mappings.definitionId)
+    .as('measuring_definition');
+  // bounded-by: the controls of the catalogue, one row each
   const rows = await db
     .select({
-      check: rules.misconfigurationCheck,
-      kind: rules.misconfigurationKind,
-      capabilityId: rules.capabilityId,
+      capabilityId: perDefinition.capabilityId,
       capabilityExternalId: views.controlCapabilities.externalId,
-      capabilityName: views.controlCapabilities.name,
+      reach: max(perDefinition.reach).mapWith(Number),
     })
-    .from(rules)
-    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
-    .where(and(eq(rules.type, 'misconfiguration'), eq(rules.enabled, true)))
-    .orderBy(asc(rules.name), asc(rules.id));
-  return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+    .from(perDefinition)
+    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, perDefinition.capabilityId))
+    .groupBy(perDefinition.capabilityId, views.controlCapabilities.externalId)
+    .orderBy(views.controlCapabilities.externalId);
+  return rows.flatMap(({ reach, ...row }) => (reach === null ? [] : [{ ...row, reach }]));
 };
 
 /**
- * The findings of one asset its result is read from: those last seen at or after `freshSince`, so a
- * port no run reaches any more never decides the asset, else all of them when none is, which their
- * reader then reads as expired.
+ * The observations of one asset its result is read from: an expectation's while seen at or after
+ * `freshSince`, so a port no run reaches any more never decides the asset, and a defect's always,
+ * since it stands until its source says it is gone. All of them when none is, which their reader
+ * then reads as expired.
  */
-export const decidingChecks = <Check extends { observedAt: Date }>(checks: ReadonlyArray<Check>, freshSince: Date | null): Array<Check> => {
-  const fresh = freshSince === null ? [...checks] : checks.filter((check) => check.observedAt.getTime() >= freshSince.getTime());
+export const decidingChecks = <Check extends { observedAt: Date, ages: boolean }>(checks: ReadonlyArray<Check>, freshSince: Date | null): Array<Check> => {
+  const fresh = freshSince === null ? [...checks] : checks.filter((check) => !check.ages || check.observedAt.getTime() >= freshSince.getTime());
   return fresh.length > 0 ? fresh : [...checks];
 };
 
-/** A finding as a findings list shows it, in one of the two states that count: applicable or passed. */
+/** Whether `decidingChecks` had to fall back on observations all past the validity. */
+export const allExpired = (checks: ReadonlyArray<{ observedAt: Date, ages: boolean }>, freshSince: Date | null): boolean =>
+  freshSince !== null && checks.length > 0 && checks.every((check) => check.ages && check.observedAt.getTime() < freshSince.getTime());
+
+/**
+ * One open observation of a finding in one of the two states that count, applicable or passed, with
+ * the result it gives.
+ */
 export interface CountedFinding {
   evidenceId: string,
   supportingAssetId: string,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  /** The definition's name, what names a finding that carries no misconfiguration kind. */
+  name: string,
+  check: MisconfigurationCheck | null,
+  kind: MisconfigurationKind | null,
+  /** Where the observation was made. */
   port: number | null,
   failed: boolean,
-  /** Its Last seen, which the tenant's validity of a test result applies to. */
+  /** The observation's Last seen, which the tenant's validity of a test result applies to. */
   observedAt: Date,
+  /** An expectation's result ages against that validity; a defect stands while its observation is open. */
+  ages: boolean,
 }
 
-/** The finding that decided an asset's result for a measured control or layer. */
+/** The finding that decided an asset's result for a control or layer, at the observation that decided it. */
 export interface DecidingFinding {
   evidenceId: string,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  name: string,
+  check: MisconfigurationCheck | null,
+  kind: MisconfigurationKind | null,
   port: number | null,
 }
 
-/** An asset's result for a measured control or layer, read from the findings its Findings tab lists. */
+/** An asset's result for a control or layer, read from the observations of its counted findings. */
 export interface AssetFindingVerdict {
   supportingAssetId: string,
   verdict: Exclude<CheckVerdict, 'skipped'>,
-  /** The latest Last seen among the findings the result is read from. */
+  /** The latest Last seen among the observations the result is read from. */
   checkedAt: Date,
-  /** The latest applicable one when one fails the asset, the latest passed one otherwise. */
+  /** Every observation the result is read from is past the tenant's validity of a test result. */
+  expired: boolean,
+  /** The latest failing one when one fails the asset, the latest passing one otherwise. */
   finding: DecidingFinding,
 }
 
 /**
- * The applicable and passed findings `where` keeps on the assets `assetFilter` keeps: the rows a
- * findings list shows that count, a resolved or set aside one never counting. A finding no source
- * dated was last seen when it was first.
+ * The open observations, those `observations` keeps, of the applicable and passed findings `where`
+ * keeps on the assets `assetFilter` keeps: a resolved or set aside finding never counts, whatever its
+ * observations still say. An expectation's observation counts by its result, a defect's fails.
  */
-const findCountingFindings = async (
+const findCountingObservations = async (
   { db, views }: ReadContext,
   where: SQL | undefined,
+  observations: SQL | undefined,
   assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
-): Promise<Array<CountedFinding>> => {
+): Promise<Array<CountedFinding & { definitionId: string }>> => {
   const evidence = views.assetEvidence;
-  // bounded-by: the counting findings of the assets `assetFilter` keeps, a few per tested port
-  const rows = await db
+  const definitions = views.findingDefinitions;
+  const observation = views.assetEvidenceSources;
+  const isExpectation = sql`${definitions.kind} = 'expectation'`;
+  // bounded-by: the open observations of the counting findings of the assets `assetFilter` keeps, a few per tested port
+  return db
     .select({
       evidenceId: evidence.id,
       supportingAssetId: evidence.supportingAssetId,
+      definitionId: definitions.id,
+      name: definitions.name,
       check: evidence.misconfigurationCheck,
       kind: evidence.misconfigurationKind,
-      port: evidence.misconfigurationPort,
-      failed: sql<boolean>`${evidence.currentState} = 'applicable'`,
-      observedAt: sql<Date>`coalesce(${evidence.evaluatedAt}, ${evidence.createdAt})`.mapWith(evidence.createdAt),
+      port: observation.locationPort,
+      failed: sql<boolean>`case when ${isExpectation} then ${observation.result} = 'fail' else true end`,
+      observedAt: sql<Date>`coalesce(${observation.lastSeenAt}, ${observation.observedAt})`.mapWith(observation.observedAt),
+      ages: sql<boolean>`${isExpectation}`,
     })
     .from(evidence)
-    .where(and(where, inArray(findingListState(views), ['applicable', 'passed']), assetFilter(evidence.supportingAssetId)));
-  return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+    .innerJoin(definitions, eq(definitions.id, evidence.definitionId))
+    .innerJoin(observation, and(
+      eq(observation.tenantId, evidence.tenantId),
+      eq(observation.assetEvidenceId, evidence.id),
+      eq(observation.status, 'open'),
+      sql`(not ${isExpectation} or ${observation.result} is not null)`,
+    ))
+    .where(and(
+      where,
+      observations,
+      inArray(findingListState(views, definitions.kind), ['applicable', 'passed']),
+      assetFilter(evidence.supportingAssetId),
+    ));
 };
 
 /**
- * The counting findings (`findCountingFindings`) of the kinds an enabled misconfiguration rule counts
- * against the control or layer `capabilityExternalId`, on the assets of the families it protects: the
- * rows its Findings tab lists that count.
+ * The counting observations (`findCountingObservations`) of the findings whose definition the mapping
+ * decides the control or layer `capabilityExternalId` by, on the assets of the families it protects:
+ * what its Findings tab lists that counts.
  */
 export const findCountedFindings = async (
   context: ReadContext,
@@ -118,43 +237,66 @@ export const findCountedFindings = async (
   if (families.length === 0) {
     return [];
   }
-  const rules = views.measurementRules;
-  // bounded-by: the tenant's misconfiguration rules, a handful per kind
-  const kinds = await db
-    .selectDistinct({ check: rules.misconfigurationCheck, kind: rules.misconfigurationKind })
-    .from(rules)
-    .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, rules.capabilityId))
-    .where(and(
-      eq(rules.type, 'misconfiguration'),
-      eq(rules.enabled, true),
-      eq(views.controlCapabilities.externalId, capabilityExternalId),
-    ));
-  const pairs = kinds.flatMap(({ check, kind }) => (check === null || kind === null ? [] : [{ check, kind }]));
-  if (pairs.length === 0) {
-    return [];
-  }
   const evidence = views.assetEvidence;
-  return findCountingFindings(context, and(
-    or(...pairs.map(({ check, kind }) => and(eq(evidence.misconfigurationCheck, check), eq(evidence.misconfigurationKind, kind)))),
+  const capability = db.select({ id: views.controlCapabilities.id }).from(views.controlCapabilities).where(eq(views.controlCapabilities.externalId, capabilityExternalId));
+  return findCountingObservations(context, and(
+    inArray(evidence.definitionId, definitionsDecidingControls(context, sql`(${capability})`)),
     inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
-  ), assetFilter);
+  ), undefined, assetFilter);
 };
 
 /**
- * Each asset's result from its counted findings, read from those `decidingChecks` keeps: failed when
- * one is applicable, passed otherwise.
+ * One asset's counting observations (`findCountingObservations`), once under each control or layer
+ * the mapping of its finding's definition decides, whatever family that control protects.
+ */
+export const findAssetControlObservations = async (
+  context: ReadContext,
+  supportingAssetId: string,
+): Promise<Array<CountedFinding & { capabilityId: string, capabilityExternalId: string, isCheck: boolean }>> => {
+  const { db, views } = context;
+  const mappings = views.findingDefinitionMappings;
+  const [observations, deciding] = await Promise.all([
+    findCountingObservations(context, undefined, undefined, (assetId) => eq(assetId, supportingAssetId)),
+    // bounded-by: the definitions of one asset's findings, a control or two each
+    db
+      .selectDistinct({
+        definitionId: mappings.definitionId,
+        capabilityId: mappings.capabilityId,
+        capabilityExternalId: views.controlCapabilities.externalId,
+        isCheck: sql<boolean>`${views.findingDefinitions.kind} = 'expectation' and ${views.findingDefinitions.testsFunction} is null`,
+      })
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, mappings.capabilityId))
+      .where(and(
+        inArray(mappings.definitionId, db.select({ id: views.assetEvidence.definitionId }).from(views.assetEvidence).where(eq(views.assetEvidence.supportingAssetId, supportingAssetId))),
+        decidingMappingRow(views),
+      )),
+  ]);
+  const controlsOf = Map.groupBy(deciding, (row) => row.definitionId);
+  return observations.flatMap(({ definitionId, ...observation }) => (controlsOf.get(definitionId) ?? [])
+    .map(({ capabilityId, capabilityExternalId, isCheck }) => ({ ...observation, capabilityId, capabilityExternalId, isCheck })));
+};
+
+/** The latest of `observations`, the smaller finding id first on a tie. */
+const latestOf = (observations: ReadonlyArray<CountedFinding>): CountedFinding => observations
+  .reduce((one, other) => (other.observedAt > one.observedAt || (other.observedAt.getTime() === one.observedAt.getTime() && other.evidenceId < one.evidenceId) ? other : one));
+
+/**
+ * Each asset's result from the observations of its counted findings, read from those `decidingChecks`
+ * keeps: failed when one fails, the worst winning, passed otherwise.
  */
 export const assetFindingVerdictsOf = (findings: ReadonlyArray<CountedFinding>, freshSince: Date | null): Array<AssetFindingVerdict> =>
   [...Map.groupBy(findings, (row) => row.supportingAssetId)].map(([supportingAssetId, all]) => {
     const deciding = decidingChecks(all, freshSince);
     const failing = deciding.filter((finding) => finding.failed);
-    const decider = (failing.length > 0 ? failing : deciding)
-      .reduce((one, other) => (other.observedAt > one.observedAt || (other.observedAt.getTime() === one.observedAt.getTime() && other.evidenceId < one.evidenceId) ? other : one));
+    const decider = latestOf(failing.length > 0 ? failing : deciding);
     return {
       supportingAssetId,
       verdict: failing.length > 0 ? 'failed' : 'passed',
       checkedAt: new Date(Math.max(...deciding.map((finding) => finding.observedAt.getTime()))),
-      finding: { evidenceId: decider.evidenceId, check: decider.check, kind: decider.kind, port: decider.port },
+      expired: allExpired(all, freshSince),
+      finding: { evidenceId: decider.evidenceId, name: decider.name, check: decider.check, kind: decider.kind, port: decider.port },
     };
   });
 
@@ -216,9 +358,9 @@ const findLatestRunsOf = async ({ db, views }: ReadContext, evidenceIds: Readonl
 };
 
 /**
- * Each asset's result for every kind of `checkName`, read from its counting findings
- * (`assetFindingVerdictsOf`), with the run that last reported the deciding one. An asset with no
- * counting finding, or whose deciding finding no run reported, has no row.
+ * Each asset's result for the check `checkName`, read from the counting observations it made
+ * (`assetFindingVerdictsOf`), with the run that last reported the deciding finding. An asset with
+ * no counting observation, or whose deciding finding no run reported, has no row.
  */
 export const findAssetCheckVerdicts = async (
   context: ReadContext,
@@ -227,7 +369,7 @@ export const findAssetCheckVerdicts = async (
   freshSince: Date | null = null,
 ): Promise<Array<AssetFindingVerdict & FindingRun>> => {
   const verdicts = assetFindingVerdictsOf(
-    await findCountingFindings(context, eq(context.views.assetEvidence.misconfigurationCheck, checkName), assetFilter),
+    await findCountingObservations(context, undefined, eq(context.views.assetEvidenceSources.subSource, checkName), assetFilter),
     freshSince,
   );
   const runs = await findLatestRunsOf(context, verdicts.map((verdict) => verdict.finding.evidenceId));

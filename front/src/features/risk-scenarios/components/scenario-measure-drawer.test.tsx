@@ -66,8 +66,8 @@ const PQC: MeasuredControl = {
   reach: 0.8,
   cappedByControl: null,
   carriers: [
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, finding: { evidenceId: FAILED_FINDING_ID, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 } },
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, finding: { evidenceId: PASSED_FINDING_ID, check: 'tls-pqc', kind: 'no_tls13', port: null } },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, finding: { evidenceId: FAILED_FINDING_ID, name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 } },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, finding: { evidenceId: PASSED_FINDING_ID, name: 'tls-pqc:no_tls13', check: 'tls-pqc', kind: 'no_tls13', port: null } },
     { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], stale: false, finding: null },
   ],
   assetsToComplete: { controlId: '0193a000-0000-7000-8000-000000000002', organizationId: '0193a000-0000-7000-8000-0000000000f1', count: 0 },

@@ -1,4 +1,4 @@
-import type { SQL, SQLWrapper } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -9,6 +9,7 @@ import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
 import type { VulnerabilityFilter } from './vulnerability-filter';
+import { decidingMappingRow, definitionsDecidingControls, misconfigurationDefinitionId } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { escapeLikePattern } from '../../db/like-pattern';
@@ -198,8 +199,8 @@ export interface ListedFindingsFilter {
   wayIn?: { exposures: Array<SupportingAssetExposure>, setAsideOn: Array<AssetCategory> } | null,
   /** Matches the flaw's id or name, and the asset's name outside one asset's list. */
   search?: string | null,
-  /** Narrows to the misconfigurations of these kinds; none matches nothing, null lets every finding through. */
-  misconfigurationKinds?: ReadonlyArray<MisconfigurationKindRef> | null,
+  /** Narrows to the findings the mapping decides these controls by; none matches nothing, null lets every finding through. */
+  countedBy?: ReadonlyArray<CountingControlRef> | null,
   asset?: {
     supportingAssetId: string,
     mitreTechniqueExternalId: string | null,
@@ -209,31 +210,30 @@ export interface ListedFindingsFilter {
   },
 }
 
-/** A misconfiguration kind, on the assets of the families listed alone. */
-export interface MisconfigurationKindRef {
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+/** A control or layer, whose findings count on the assets of the families listed alone. */
+export interface CountingControlRef {
+  capabilityId: string,
   families: ReadonlyArray<AssetCategory>,
 }
 
-const findingsOfMisconfigurationKinds = (
-  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
-  kinds: ReadonlyArray<MisconfigurationKindRef> | null | undefined,
+const findingsCountedBy = (
+  context: Pick<RepositoryContext, 'db' | 'views'>,
+  controls: ReadonlyArray<CountingControlRef> | null | undefined,
 ) => {
-  if (kinds === null || kinds === undefined) {
+  if (controls === null || controls === undefined) {
     return undefined;
   }
+  const { db, views } = context;
   const onFamilies = (families: ReadonlyArray<AssetCategory>) => (families.length === 0
     ? sql`false`
     : inArray(
       views.assetEvidence.supportingAssetId,
       db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families])),
     ));
-  return kinds.length === 0
+  return controls.length === 0
     ? sql`false`
-    : or(...kinds.map(({ check, kind, families }) => and(
-      eq(views.assetEvidence.misconfigurationCheck, check),
-      eq(views.assetEvidence.misconfigurationKind, kind),
+    : or(...controls.map(({ capabilityId, families }) => and(
+      inArray(views.assetEvidence.definitionId, definitionsDecidingControls(context, [capabilityId])),
       onFamilies(families),
     )));
 };
@@ -305,7 +305,7 @@ const listedFindingsWhere = (
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     findingsOfVulnerability({ db, views }, filter.vulnerability ?? null),
     findingsOnWayIn({ db, views }, filter.wayIn ?? null),
-    findingsOfMisconfigurationKinds({ db, views }, filter.misconfigurationKinds),
+    findingsCountedBy({ db, views }, filter.countedBy),
     asset?.mitreTechniqueExternalId
       ? inArray(
         views.assetEvidence.mitreTechniqueId,
@@ -514,20 +514,6 @@ const techniqueGroupKey = (group: { mitreTechniqueRef: string | null, expectatio
  * The function's columns are renamed: the secured view writes its own unqualified, and the function
  * returns an `id` and a `kind` too.
  */
-const misconfigurationDefinitionId = (
-  views: RepositoryContext['views'],
-  ref: { check: SQLWrapper | string, kind: SQLWrapper | string, detail: SQLWrapper | string | null },
-) => sql<string | null>`(
-  select ${views.findingDefinitions.id}
-  from ${views.findingDefinitions}, (
-    select filing.kind as filed_kind, filing.identifier as filed_identifier
-    from public.finding_definition_of(
-      null::uuid, null::uuid, null::text, null::text, null::text, null::text, null::text, ${ref.check}::text, ${ref.kind}::text, ${ref.detail}::text
-    ) filing
-  ) filed
-  where ${views.findingDefinitions.kind} = filed.filed_kind and ${views.findingDefinitions.identifier} = filed.filed_identifier
-)`;
-
 /**
  * The stored misconfiguration unique findings matching `where`, each with the definition it reads.
  * Read in a statement of its own: `finding_definition_of` is not parallel safe, so a statement
@@ -2075,13 +2061,12 @@ export const findingScoreRepository = defineRepository({
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        definitionId: views.assetEvidence.definitionId,
         misconfigurationCounted: sql<boolean | null>`case when ${views.assetEvidence.misconfigurationKind} is null then null else exists (
           select 1
-          from ${views.measurementRules}
-          where ${views.measurementRules.type} = 'misconfiguration'
-            and ${views.measurementRules.enabled}
-            and ${views.measurementRules.misconfigurationCheck} = ${views.assetEvidence.misconfigurationCheck}
-            and ${views.measurementRules.misconfigurationKind} = ${views.assetEvidence.misconfigurationKind}
+          from ${views.findingDefinitionMappings}
+          where ${views.findingDefinitionMappings.definitionId} = ${views.assetEvidence.definitionId}
+            and ${decidingMappingRow(views)}
         ) end`,
         // The line itself is the only wording an unrecognised one has.
         misconfigurationLine: sql<string | null>`case when ${views.assetEvidence.misconfigurationKind} = ${UNRECOGNISED_LINE_KIND} then (
@@ -2178,8 +2163,8 @@ export const findingScoreRepository = defineRepository({
    * it passed, the sources reporting it and its first sighting. A group is kept when one of its
    * findings stands in one of the filter's states.
    */
-  // bounded-by: the misconfiguration kinds of `filter.misconfigurationKinds`, one row each
-  findMisconfigurationKindGroups: async ({ db, views }, filter: ListedFindingsFilter & { misconfigurationKinds: ReadonlyArray<MisconfigurationKindRef> }) => {
+  // bounded-by: the misconfiguration definitions the mapping decides `filter.countedBy` by, one row each
+  findMisconfigurationKindGroups: async ({ db, views }, filter: ListedFindingsFilter & { countedBy: ReadonlyArray<CountingControlRef> }) => {
     const states = filter.states ?? null;
     const where = and(
       // A group is a kind, so the search reads the kind and never an asset's name.
@@ -2191,6 +2176,7 @@ export const findingScoreRepository = defineRepository({
         check: sql<MisconfigurationCheck>`${views.assetEvidence.misconfigurationCheck}`.as('check'),
         kind: sql<MisconfigurationKind>`${views.assetEvidence.misconfigurationKind}`.as('kind'),
         detail: sql<string | null>`${views.assetEvidence.misconfigurationDetail}`.as('detail'),
+        definitionId: sql<string>`${views.assetEvidence.definitionId}`.as('definition_id'),
         worstRank: sql<number>`min(${misconfigurationStateRank(views)})`.as('worst_rank'),
         inStates: (states === null
           ? sql<boolean>`true`
@@ -2202,19 +2188,23 @@ export const findingScoreRepository = defineRepository({
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
       .innerJoin(...definitionJoin(views))
       .where(and(where, isMisconfiguration(views)))
-      .groupBy(views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind, views.assetEvidence.misconfigurationDetail, views.assetEvidence.supportingAssetId)
+      .groupBy(
+        views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind, views.assetEvidence.misconfigurationDetail,
+        views.assetEvidence.definitionId, views.assetEvidence.supportingAssetId,
+      )
       .as('misconfiguration_per_asset');
     const groups = await db
       .select({
         check: perAsset.check,
         kind: perAsset.kind,
         detail: perAsset.detail,
+        definitionId: perAsset.definitionId,
         affectedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = 0)`.mapWith(Number),
         passedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = ${MISCONFIGURATION_PASSED_RANK})`.mapWith(Number),
         firstSeenAt: sql<Date>`min(${perAsset.firstSeenAt})`.mapWith((value: string | Date) => new Date(value)),
       })
       .from(perAsset)
-      .groupBy(perAsset.check, perAsset.kind, perAsset.detail)
+      .groupBy(perAsset.check, perAsset.kind, perAsset.detail, perAsset.definitionId)
       .having(sql`bool_or(${perAsset.inStates})`)
       .orderBy(asc(perAsset.check), asc(perAsset.kind), sql`${perAsset.detail} asc nulls first`);
     if (groups.length === 0) {

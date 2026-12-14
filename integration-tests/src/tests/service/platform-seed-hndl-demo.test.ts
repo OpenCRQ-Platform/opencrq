@@ -16,6 +16,7 @@ import {
   findingDefinitionMappings,
   findingDefinitions,
   MEASURED_CONTROLS,
+  TLS_PQC_REACH,
   measurementRules,
   measurementRuleTechniques,
   openctiStreamObjects,
@@ -351,7 +352,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       }
       if (definition.kind === 'expectation') {
         MEASURED_CONTROLS.filter((control) => control.checkName === definition.check)
-          .forEach((control) => controls.set(capabilityIdOf.get(control.capabilityExternalId)!, { measures: true, reach: control.reach }));
+          .forEach((control) => controls.set(capabilityIdOf.get(control.capabilityExternalId)!, { measures: true, reach: TLS_PQC_REACH }));
       }
       return { controls: Object.fromEntries(controls), techniques: [...techniques].sort() };
     };

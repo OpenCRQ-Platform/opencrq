@@ -11,7 +11,7 @@ import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
 import { measuredCheckOf } from '../controls/capability/measured-coverage';
 import { isMisconfigurationDefectKind } from '../supporting-assets/constants';
-import { countedKindsOfControl } from './misconfiguration-rules';
+import { controlMembersOf, countedDefinitionTargetsOf } from './misconfiguration-rules';
 import { hasMappingRuleCondition, hasRegularExpressionBackreference, legacyPairOf } from './mapping-rules';
 import { MAPPING_CHANGE_LIMIT } from './constants';
 import { findingMappingOf } from './definition-mapping';
@@ -366,13 +366,17 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   /**
-   * The control and its layers, and each kind an enabled misconfiguration rule counts against one of
-   * them: what a control's findings are. Undefined for a capability the catalogue does not hold.
+   * The control and its layers, and each definition the mapping decides one of them by: what a
+   * control's findings are. Undefined for a capability the catalogue does not hold.
    */
   getControlCountedKinds: async ({ repo, eventOrigin }, capabilityId: string): Promise<ControlCountedKinds | undefined> => {
     requireTenantId(eventOrigin);
-    const [rules, capabilities] = await Promise.all([repo.listMeasurementRules(), repo.findCapabilities()]);
-    return countedKindsOfControl(rules, capabilities, capabilityId);
+    const members = controlMembersOf(await repo.findCapabilities(), capabilityId);
+    if (members === undefined) {
+      return undefined;
+    }
+    const deciding = await repo.findDefinitionsDecidingCapabilities(members.map((member) => member.id));
+    return { members, targets: countedDefinitionTargetsOf(members, deciding) };
   },
 
   /**

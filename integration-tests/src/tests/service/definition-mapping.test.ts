@@ -10,6 +10,7 @@ import {
   findingDefinitions,
   isTlsPqcCheckKind,
   MEASURED_CONTROLS,
+  TLS_PQC_REACH,
   measurementRules,
   measurementRuleTechniques,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
@@ -242,7 +243,7 @@ describe('Definition mapping', () => {
         controls[row.capabilityId] = { measures: false, reach: null };
       });
       measured.filter((control) => control.checkName === finding.check && finding.kind !== null && isTlsPqcCheckKind(finding.kind)).forEach((control) => {
-        controls[control.capabilityId] = { measures: true, reach: control.reach };
+        controls[control.capabilityId] = { measures: true, reach: TLS_PQC_REACH };
       });
       return { controls, techniques: [...techniques].sort() };
     };
