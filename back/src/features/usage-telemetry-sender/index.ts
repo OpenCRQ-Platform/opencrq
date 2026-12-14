@@ -78,8 +78,8 @@ const tick = async (): Promise<void> => {
         return await sendMetrics(exporter, buildResourceMetrics({
           resource: resourceFromAttributes(attributes),
           // This process's own edition: XTM One's grant reaches it only from the process manager
-          // that runs it beside the `http` process, so a `worker` started on its own reports
-          // Community Edition.
+          // that runs it beside the `http` process, so a `worker` started on its own counts only an
+          // installed Filigran license, which every process reads itself.
           isEnterpriseEdition: isEnterpriseEdition(),
           inventory,
           series,
