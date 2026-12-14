@@ -29,6 +29,8 @@ export const DebouncedSearchField: FunctionComponent<DebouncedSearchFieldProps> 
       value={value}
       onChange={(event) => setValue(event.target.value)}
       onClear={() => setValue('')}
+      // Handling Enter keeps it from submitting a form the search sits in.
+      onSubmit={flush}
       onBlur={(event) => {
         flush();
         onBlur?.(event);
