@@ -23,7 +23,7 @@ import { FilterClearAll, FilterPill, FilterPillItem, FilterPillLabel, FilterPill
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { ListNoResults } from '../../../components/ui/list-no-results';
 import { useConfirmationDialog, usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
-import { DeclaredEstateComparisonCard, declaredEstateComparisonChartOf } from '../../declared-estate';
+import { declaredEstateComparisonChartOf, DeclaredEstateComparisonPopover } from '../../declared-estate';
 import { ScoreGaugeMark } from '../../finding-score';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { ManageScopeAssetsButton, useOpenScopeDrawer } from '../../organizations';
@@ -66,8 +66,6 @@ interface SupportingAsset {
 
 const TABLE_ID = 'supportingAssets';
 const PAGE_LIMIT = 50;
-/** Category rows the chart shows whole on a short viewport before "Show all categories". */
-const SHORT_VIEWPORT_CHART_ROWS = 3;
 const DEFAULT_SORTING = [{ id: 'name', desc: false }];
 
 /** The sentinel the `source` filter takes for an asset with no observation at all. */
@@ -430,17 +428,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     'estate-empty': estateEmptyCard,
   }[emptyState];
 
-  // The page itself never scrolls: the chart keeps its height and the table takes the rest, with its
-  // rows scrolling inside it (Design standards s.3, one scroller). On a short viewport (a 720 px
-  // laptop) the chart gives way: it shows its first rows whole behind "Show all categories", never a
-  // scroller of its own, so the table keeps several rows.
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      {chart !== null && chart.rows.length > 0 && (
-        <div className="shrink-0">
-          <DeclaredEstateComparisonCard chart={chart} declaredAt={declaredAt} onEstimate={estimateEstate} shortViewportRows={SHORT_VIEWPORT_CHART_ROWS} />
-        </div>
-      )}
       <DataPageLayout
         data={enrichedData}
         total={total}
@@ -546,11 +535,16 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
               count={activeFilterCount}
               onClearAll={() => applyFilters(SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS)}
             />
-            <Text as="span" variant="content-compact" className="text-default-secondary">
-              {plural(total, { one: '# asset', other: '# assets' })}
-              {' · '}
-              {plural(observationCount, { one: '# source observation', other: '# source observations' })}
-            </Text>
+            <span className="flex items-center gap-1">
+              <Text as="span" variant="content-compact" className="text-default-secondary">
+                {plural(total, { one: '# asset', other: '# assets' })}
+                {' · '}
+                {plural(observationCount, { one: '# source observation', other: '# source observations' })}
+              </Text>
+              {chart !== null && chart.rows.length > 0 && (
+                <DeclaredEstateComparisonPopover chart={chart} declaredAt={declaredAt} onEstimate={estimateEstate} />
+              )}
+            </span>
           </div>
         )}
         onCreate={() => setCreateSheetOpen(true)}
