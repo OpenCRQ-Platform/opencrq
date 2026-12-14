@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
@@ -984,22 +984,6 @@ export const controlValidationRepository = defineRepository({
         or(isNotNull(own.sourceInjectId), sql`${views.assetEvidence.sourceScenarioId} is not distinct from ${own.sourceScenarioId}`),
       ));
   },
-
-  /** The other assets of the estate still missing the expectation, which its unique finding lists. */
-  countOtherAssetsMissingExpectation: async ({ db, views }, estate: ResolvedEstate, finding: {
-    supportingAssetId: string,
-    mitreTechniqueId: string,
-    expectationType: ExpectationType,
-  }) => (await db
-    .select({ value: sql<number>`count(distinct ${views.assetEvidence.supportingAssetId})`.mapWith(Number) })
-    .from(views.assetEvidence)
-    .where(and(
-      eq(views.assetEvidence.mitreTechniqueId, finding.mitreTechniqueId),
-      eq(views.assetEvidence.expectationType, finding.expectationType),
-      eq(views.assetEvidence.currentState, 'applicable'),
-      ne(views.assetEvidence.supportingAssetId, finding.supportingAssetId),
-      estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
-    ))).at(0)?.value ?? 0,
 
   findSupportingAsset: async ({ db, views }, supportingAssetId: string) => (await db
     .select({ id: views.supportingAssets.id, categoryId: views.supportingAssets.categoryId })

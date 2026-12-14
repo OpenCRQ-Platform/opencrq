@@ -38,7 +38,6 @@ export interface ExpectationFindingInput {
   edges: ReadonlyArray<EffectiveEdge>,
   platformControls: ReadonlyArray<PlatformFamilyControl>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
-  otherAffectedAssetCount: number,
 }
 
 export interface TestExpectation {
@@ -70,7 +69,6 @@ export interface ExpectationFindingReading {
   expectations: Array<TestExpectation>,
   /** Every control the finding's family implements, the ones it votes on first; empty when the family maps to none. */
   controls: Array<ExpectationControl>,
-  otherAffectedAssetCount: number,
 }
 
 const EXPECTATION_ORDER: Record<ExpectationType, number> = { prevention: 0, detection: 1 };
@@ -136,7 +134,7 @@ export const readExpectationFinding = (
     return [{ capabilityId, externalId: capability.externalId, name: capability.name, effect: effectOf(own, covered, context) }];
   }).toSorted(byVoteThenCatalogue);
 
-  return { expectations, controls, otherAffectedAssetCount: input.otherAffectedAssetCount };
+  return { expectations, controls };
 };
 
 /** A result of the test a finding belongs to, beside that finding. */

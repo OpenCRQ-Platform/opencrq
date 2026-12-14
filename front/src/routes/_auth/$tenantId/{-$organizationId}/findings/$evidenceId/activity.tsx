@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import type { MisconfigurationCheck } from '@app/module/client';
+import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { createFileRoute } from '@tanstack/react-router';
@@ -10,16 +10,17 @@ import { useTRPC } from '../../../../../../lib';
 type FindingDetail = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['getEvidenceDetail']>;
 
 /** A check logs every run: its history is the runs, not the source reports. */
-const CheckActivityTab = ({ evidenceId, check, history }: {
+const CheckActivityTab = ({ evidenceId, check, kind, history }: {
   evidenceId: string,
   check: MisconfigurationCheck,
+  kind: MisconfigurationKind,
   history: FindingDetail['history'],
 }) => {
   const trpc = useTRPC();
   const { data: runs } = useQuery(trpc.supportingAssets.listEvidenceRuns.queryOptions({ evidenceId, limit: CHECK_RUNS_LIMIT }));
   return (
     <div className="flex flex-col gap-5">
-      <FindingActivityCard history={history} kind={misconfigurationFlawKind(check)} />
+      <FindingActivityCard history={history} kind={misconfigurationFlawKind(check, kind)} />
       <CheckRunHistoryCard runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} />
     </div>
   );
@@ -37,8 +38,8 @@ const FindingActivityTab = () => {
     return <FindingActivityCard history={finding.history} kind="technique" />;
   }
 
-  if (finding.misconfigurationCheck !== null && !isPostedWeakness(finding.misconfigurationCheck)) {
-    return <CheckActivityTab evidenceId={evidenceId} check={finding.misconfigurationCheck} history={finding.history} />;
+  if (finding.misconfigurationCheck !== null && finding.misconfigurationKind !== null && !isPostedWeakness(finding.misconfigurationCheck)) {
+    return <CheckActivityTab evidenceId={evidenceId} check={finding.misconfigurationCheck} kind={finding.misconfigurationKind} history={finding.history} />;
   }
 
   return (

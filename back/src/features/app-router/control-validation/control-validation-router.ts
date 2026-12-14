@@ -154,7 +154,6 @@ const ExpectationFindingReadingSchema = z.object({
   })),
   // bounded-by: the controls one security platform family implements
   controls: z.array(ExpectationControlSchema),
-  otherAffectedAssetCount: z.number().int(),
 });
 
 const UniqueTechniqueFindingReadingSchema = z.object({

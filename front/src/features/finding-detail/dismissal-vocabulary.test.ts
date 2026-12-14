@@ -28,9 +28,10 @@ describe('dismissedStateLabel', () => {
   });
 
   it('reads a tls-pqc check that held as passed, and a weakness its source fixed as resolved', () => {
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('tls-pqc'), origin: 'not_exposed', dismissalType: null })).toBe('Passed');
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('xtm-one-weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('openaev-weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('tls-pqc', 'no_tls13'), origin: 'not_exposed', dismissalType: null })).toBe('Passed');
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('xtm-one-weakness', 'xtm_one_weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('openaev-weakness', 'openaev_weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('tls-pqc', 'unrecognised_line'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
   });
 
   it('keeps a person\'s decision set aside, by the type it was filed under', () => {

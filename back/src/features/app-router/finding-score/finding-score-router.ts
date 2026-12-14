@@ -1129,12 +1129,23 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).findingScore.getAssetTechniqueTestDetail(input.supportingAssetId, input.mitreTechniqueId)),
 
+  /** What a finding's header counts beside its asset, whatever its kind; the pass count is null for a definition no test passes. */
+  getOtherAssetsOfFinding: procedure
+    .input(estateInput.extend({ evidenceId: z.uuid() }))
+    .output(z.object({ impactedAssetCount: z.number().int(), passedAssetCount: z.number().int().nullable() }).nullable())
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.getOtherAssetsOfFinding({
+        evidenceId: input.evidenceId,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+      });
+    }),
+
   getFindingScoreBreakdown: procedure
     .input(z.object({ evidenceId: z.uuid() }))
     .output(z.union([
       ScoredFindingSchema.extend({
         columns: FindingScoreColumnsSchema,
-        otherImpactedAssetCount: z.number().int(),
         factors: ScoreTermsSchema,
         composition: CompositionSchema,
         resistance: z.object({
@@ -1156,7 +1167,6 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         band: z.null(),
         pendingVector: z.boolean(),
         columns: FindingScoreColumnsSchema,
-        otherImpactedAssetCount: z.number().int(),
       }),
     ]).nullable())
     .query(({ input, ctx: { services, origin } }) =>
