@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { union, unionAll } from 'drizzle-orm/pg-core';
@@ -1017,72 +1017,63 @@ export const supportingAssetsRepository = defineRepository({
     // under, against every value the batch carries under either name.
     const referenceValues = [...new Set([...identities.sourceAssetIds, ...(identities.machine?.agentExternalReferences ?? [])])];
     const ownKeyValues = [...new Set([...referenceValues, ...(identities.sameAsSourceAssetIds ?? [])])];
+    const sources = views.supportingAssetSources;
+    type PropertyTable = typeof views.supportingAssetMachineProperties | typeof views.supportingAssetAiTargetProperties | typeof views.supportingAssetIdentityProperties;
     const queries = [];
-    if (ownKeyValues.length > 0 || identities.externalReferences.length > 0) {
-      queries.push(
-        db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
-          .from(views.supportingAssetSources)
-          .where(and(
-            eq(views.supportingAssetSources.tenantId, tenantId),
-            or(
-              ownKeyValues.length > 0 ? inArray(views.supportingAssetSources.sourceAssetId, ownKeyValues) : undefined,
-              identities.externalReferences.length > 0 ? inArray(views.supportingAssetSources.externalReference, identities.externalReferences) : undefined,
-            ),
-          )),
-      );
-    }
+    // One indexed lookup per identifier, never an OR across them: an OR spanning several columns
+    // reads every row of the tenant.
+    const unionOf = (lookups: Array<ReturnType<typeof sourceLookup> | ReturnType<typeof propertyLookup>>) => {
+      const [first, second, ...rest] = lookups;
+      if (first !== undefined) {
+        queries.push(second === undefined ? first : union(first, second, ...rest));
+      }
+    };
+    const sourceLookup = (lookup: SQL) => db.select({ supportingAssetId: sources.supportingAssetId })
+      .from(sources)
+      .where(and(eq(sources.tenantId, tenantId), lookup));
+    const propertyLookup = (props: PropertyTable, lookup: SQL) => db.select({ supportingAssetId: sources.supportingAssetId })
+      .from(props)
+      .innerJoin(sources, eq(sources.id, props.supportingAssetSourceId))
+      .where(and(eq(props.tenantId, tenantId), lookup));
+    unionOf([
+      ...(ownKeyValues.length > 0 ? [sourceLookup(inArray(sources.sourceAssetId, ownKeyValues))] : []),
+      ...(identities.externalReferences.length > 0 ? [sourceLookup(inArray(sources.externalReference, identities.externalReferences))] : []),
+    ]);
     if (identities.machine) {
       const m = identities.machine;
       const props = views.supportingAssetMachineProperties;
-      // One indexed lookup per identifier, never an OR across them: an OR spanning several columns
-      // reads every machine of the tenant.
-      const lookups = [
+      unionOf([
         m.hostnames.length > 0 ? inArray(props.hostname, m.hostnames) : undefined,
         m.hardwareUuids.length > 0 ? inArray(props.hardwareUuid, m.hardwareUuids) : undefined,
         m.directoryDeviceIds.length > 0 ? inArray(props.directoryDeviceId, m.directoryDeviceIds) : undefined,
         m.cloudVmIds.length > 0 ? inArray(props.cloudVmId, m.cloudVmIds) : undefined,
         m.cloudResourceIds.length > 0 ? inArray(props.cloudResourceId, m.cloudResourceIds) : undefined,
-        m.macAddresses.length > 0 ? arrayOverlaps(props.macAddresses, m.macAddresses) : undefined,
         referenceValues.length > 0 ? inArray(props.agentExternalReference, referenceValues) : undefined,
-      ].flatMap((lookup) => (lookup === undefined
-        ? []
-        : [db.select({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
-          .from(props)
-          .innerJoin(views.supportingAssetSources, eq(views.supportingAssetSources.id, props.supportingAssetSourceId))
-          .where(and(eq(props.tenantId, tenantId), lookup))]));
-      const [first, second, ...rest] = lookups;
-      if (first !== undefined) {
-        queries.push(second === undefined ? first : union(first, second, ...rest));
+      ].flatMap((lookup) => (lookup === undefined ? [] : [propertyLookup(props, lookup)])));
+      if (m.macAddresses.length > 0) {
+        // Driven from the MACs sent, one index probe each: an overlap with the whole list is
+        // estimated as a scan of every machine of the tenant.
+        queries.push(db.select({ supportingAssetId: sources.supportingAssetId })
+          .from(sql`unnest(${sql.param(m.macAddresses)}::text[]) as hint_mac(mac)`)
+          .innerJoin(props, sql`${props.macAddresses} @> array[hint_mac.mac]`)
+          .innerJoin(sources, eq(sources.id, props.supportingAssetSourceId))
+          .where(eq(props.tenantId, tenantId)));
       }
     }
     if (identities.aiTarget && identities.aiTarget.normalizedEndpointUrls.length > 0) {
-      queries.push(
-        db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
-          .from(views.supportingAssetSources)
-          .leftJoin(views.supportingAssetAiTargetProperties, eq(views.supportingAssetAiTargetProperties.supportingAssetSourceId, views.supportingAssetSources.id))
-          .where(and(
-            eq(views.supportingAssetSources.tenantId, tenantId),
-            inArray(views.supportingAssetAiTargetProperties.normalizedEndpointUrl, identities.aiTarget.normalizedEndpointUrls),
-          )),
-      );
+      const props = views.supportingAssetAiTargetProperties;
+      unionOf([propertyLookup(props, inArray(props.normalizedEndpointUrl, identities.aiTarget.normalizedEndpointUrls))]);
     }
-    if (identities.identity && (identities.identity.directoryObjectIds.length > 0 || identities.identity.sids.length > 0)) {
+    if (identities.identity) {
       const i = identities.identity;
-      queries.push(
-        db.selectDistinct({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
-          .from(views.supportingAssetSources)
-          .leftJoin(views.supportingAssetIdentityProperties, eq(views.supportingAssetIdentityProperties.supportingAssetSourceId, views.supportingAssetSources.id))
-          .where(and(
-            eq(views.supportingAssetSources.tenantId, tenantId),
-            or(
-              i.directoryObjectIds.length > 0 ? inArray(views.supportingAssetIdentityProperties.directoryObjectId, i.directoryObjectIds) : undefined,
-              // One list against both columns: an account reaches us under whichever SID its
-              // source knew, and the two never collide — a SID names one security principal.
-              i.sids.length > 0 ? inArray(views.supportingAssetIdentityProperties.cloudSid, i.sids) : undefined,
-              i.sids.length > 0 ? inArray(views.supportingAssetIdentityProperties.onPremSid, i.sids) : undefined,
-            ),
-          )),
-      );
+      const props = views.supportingAssetIdentityProperties;
+      unionOf([
+        i.directoryObjectIds.length > 0 ? inArray(props.directoryObjectId, i.directoryObjectIds) : undefined,
+        // One list against both columns: an account reaches us under whichever SID its source
+        // knew, and the two never collide, since a SID names one security principal.
+        i.sids.length > 0 ? inArray(props.cloudSid, i.sids) : undefined,
+        i.sids.length > 0 ? inArray(props.onPremSid, i.sids) : undefined,
+      ].flatMap((lookup) => (lookup === undefined ? [] : [propertyLookup(props, lookup)])));
     }
     if (identities.application && (identities.application.names.length > 0 || identities.application.urlHosts.length > 0)) {
       const a = identities.application;

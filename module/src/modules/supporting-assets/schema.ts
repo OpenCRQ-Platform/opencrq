@@ -164,6 +164,8 @@ export const supportingAssetSources = pgTable('supporting_asset_sources', {
 }, (table) => [
   unique('supporting_asset_sources_tenant_source_uq').on(table.tenantId, table.connectorId, table.sourceAssetId).nullsNotDistinct(),
   index('supporting_asset_sources_asset_idx').on(table.supportingAssetId),
+  index('supporting_asset_sources_tenant_source_asset_idx').on(table.tenantId, table.sourceAssetId),
+  index('supporting_asset_sources_tenant_external_reference_idx').on(table.tenantId, table.externalReference),
   check('supporting_asset_sources_criticality_rule_ck', sql`${table.reportedCriticalityRule} IN (${literals(ASSET_CRITICALITY_RULE_VALUES)})`),
 ]);
 
@@ -225,7 +227,8 @@ export const supportingAssetMachineProperties = pgTable('supporting_asset_machin
   index('supporting_asset_machine_properties_tenant_directory_device_idx').on(table.tenantId, table.directoryDeviceId),
   index('supporting_asset_machine_properties_tenant_cloud_vm_idx').on(table.tenantId, table.cloudVmId),
   index('supporting_asset_machine_properties_tenant_cloud_resource_idx').on(table.tenantId, table.cloudResourceId),
-  index('supporting_asset_machine_properties_macs_idx').using('gin', table.macAddresses),
+  // Probed once per MAC sent: a pending list would be read again by every probe.
+  index('supporting_asset_machine_properties_macs_idx').using('gin', table.macAddresses).with({ fastupdate: false }),
 ]);
 
 defineSecurityPolicies(supportingAssetMachineProperties, tenantIsolationPolicy);
