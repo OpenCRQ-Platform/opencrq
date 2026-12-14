@@ -1250,15 +1250,17 @@ type ObservationWriteContext = Omit<
 
 type HeldObservation = Awaited<ReturnType<SupportingAssetsRepo['findObservationsBySourceIds']>>[number];
 
-const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservation): boolean => (resolved.assetEvidenceId === undefined
-  ? held.cveId === resolved.cveId
-    && held.mitreTechniqueId === resolved.mitreTechniqueId
-    && held.expectationType === resolved.expectationType
-    && (held.securityPlatformType ?? null) === (resolved.securityPlatformType ?? null)
-    && (held.misconfigurationCheck ?? null) === (resolved.misconfigurationCheck ?? null)
-    && (held.misconfigurationKind ?? null) === (resolved.misconfigurationKind ?? null)
-    && (held.misconfigurationDetail ?? null) === (resolved.misconfigurationDetail ?? null)
-  : held.assetEvidenceId === resolved.assetEvidenceId);
+/** On its asset, the finding a message names is its definition's, whichever source filed it first. */
+const observesSameFinding = (held: HeldObservation, resolved: ResolvedObservation, message: ValidObservationMessage): boolean => {
+  if (resolved.assetEvidenceId !== undefined) {
+    return held.assetEvidenceId === resolved.assetEvidenceId;
+  }
+  if (message.kind === 'vulnerability') {
+    return held.cveId === (resolved.cveId ?? null);
+  }
+  const definition = findingDefinitionOfMessage(message, { id: held.assetEvidenceId, cveId: null });
+  return definition !== null && definition.kind === held.definitionKind && definition.identifier === held.definitionIdentifier;
+};
 
 const observationSourceOf = (sender: ObservationSender): ObservationSource => {
   if (sender.kind === 'connector' || sender.kind === 'outside') {
@@ -1621,7 +1623,7 @@ const applyObservationBatch = async (
       continue;
     }
     const held = heldById.get(storedObservationId(sender, message.id)) ?? [];
-    const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target));
+    const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target, message));
     if (bound === undefined && held.length > 0) {
       const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
       // A connector's id on another asset is its device or asset matched anew: the observation follows it.

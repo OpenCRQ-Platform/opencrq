@@ -2918,6 +2918,8 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        definitionKind: views.findingDefinitions.kind,
+        definitionIdentifier: views.findingDefinitions.identifier,
         origin: views.assetEvidenceSources.origin,
         status: views.assetEvidenceSources.status,
         result: views.assetEvidenceSources.result,
@@ -2925,6 +2927,7 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.assetEvidence.definitionId))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .where(and(
         eq(views.assetEvidenceSources.source, source),
