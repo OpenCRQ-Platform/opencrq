@@ -157,7 +157,7 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
   });
 
   it('writes nothing when the hints match several assets, none, or are too weak to name one, and keeps what was sent for the connector\'s page', async () => {
-    await sync('openaev', [host('oaev-1', { hostname: 'web.corp.example' }), host('oaev-2', { hostname: 'web.corp.example' }), host('oaev-3', { hostname: 'ubuntu' })]);
+    await sync('openaev', [host('oaev-1', { hostname: 'web.corp.example', hardwareUuid: 'hw-a' }), host('oaev-2', { hostname: 'web.corp.example', hardwareUuid: 'hw-b' }), host('oaev-3', { hostname: 'ubuntu' })]);
     const { id, plainToken } = await register('acme');
 
     const answers = await post(plainToken, { messages: [

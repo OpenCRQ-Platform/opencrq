@@ -165,9 +165,9 @@ const TIERS: ReadonlyArray<{ matches: Tier, vetoed: Tier }> = [
 
 /**
  * The one asset a message's hints name among the candidates, or `several` when they name more than
- * one, whether on one tier or on two: the matcher keeps the asset its strongest key names, but a
- * message whose hints disagree is not sure enough of its asset to be written on either. A candidate
- * observation is one whose category belongs to its asset's family, as the matcher reads them.
+ * one, on any tiers: a message whose hints disagree is not sure enough of its asset to be written on
+ * either. A candidate observation is one whose category belongs to its asset's family, as the
+ * matcher reads them.
  */
 export const matchAssetHints = (hints: NormalizedAssetHints, candidates: ReadonlyArray<Candidate>): AssetHintMatch => {
   const observationsByAsset = Map.groupBy(candidates, (candidate) => candidate.assetId);

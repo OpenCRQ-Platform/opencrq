@@ -42,6 +42,7 @@ const assetUnknownSentence = (reason: string | null): string => {
     case 'several_assets_match': return t`Its hints match several assets`;
     case 'hints_too_weak': return t`Its hints are too weak to name an asset: send a fully qualified name or another identifier`;
     case 'subject_unknown': return t`Its asset was found, but OpenCRQ holds no such CVE or technique`;
+    case null:
     default: return t`No asset matches it`;
   }
 };
