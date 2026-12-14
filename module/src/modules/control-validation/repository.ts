@@ -17,6 +17,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
+import { testRunSeenAt, viewsByTestRun } from '../supporting-assets/test-runs';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
@@ -81,19 +82,16 @@ const measuredSince = (ctx: Pick<RepositoryContext, 'views'>, since: Date | unde
 
 /**
  * A technique result still standing in its scenario, the one a vote is cast by: a finding neither
- * resolved nor set aside, with an open observation reporting a result, seen since `since` when the
- * tenant has a window.
+ * resolved nor set aside, read through its open observation reporting a result (`standingRuns`),
+ * seen since `since` when the tenant has a window.
  */
-const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => {
-  const sources = views.assetEvidenceSources;
-  return sql`(${findingListState(views, sql`'expectation'`)} in ('applicable', 'passed') and exists (
-    select 1 from ${sources}
-    where ${sources.assetEvidenceId} = ${views.assetEvidence.id}
-      and ${sources.status} = 'open'
-      and ${sources.result} is not null
-      ${since === undefined ? sql`` : sql`and coalesce(${sources.lastSeenAt}, ${sources.observedAt}) >= ${since.toISOString()}::timestamptz`}
-  ))`;
-};
+const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => and(
+  sql`${findingListState(views, sql`'expectation'`)} in ('applicable', 'passed')`,
+  since === undefined ? undefined : sql`${testRunSeenAt} >= ${since.toISOString()}::timestamptz`,
+)!;
+
+/** The views a vote is read through: one row per scenario's open observation reporting a result. */
+const standingRuns = (ctx: Pick<RepositoryContext, 'db' | 'views'>) => ({ db: ctx.db, views: viewsByTestRun(ctx, { openOnly: true }) });
 
 /** The results the folds read: standing votes of a family and an expectation type, fresh, each with its stored latest verdict. */
 const freshResults = (
@@ -354,7 +352,8 @@ export const controlValidationRepository = defineRepository({
    * and reading the finding's state instead of its latest verdict would launder that opinion into a
    * measurement.
    */
-  findValidationEvidence: async ({ db, views }, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing = {}) => {
+  findValidationEvidence: async (findings, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing = {}) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -375,10 +374,11 @@ export const controlValidationRepository = defineRepository({
    * thousand groups instead of one row per result.
    */
   findFoldedValidationResults: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
   ): Promise<Array<FoldedValidationResults>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -419,12 +419,13 @@ export const controlValidationRepository = defineRepository({
    * `query`'s filters keep and the number of lines there are: none comes back past the last page.
    */
   findEvidenceLinePage: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     { filing, sortBy, sortDesc, offset, limit, ...filters }: EvidenceLinePageQuery,
   ) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -461,13 +462,14 @@ export const controlValidationRepository = defineRepository({
 
   /** {@link findEvidenceLinePage}'s two counts, for a page that came back empty. */
   countEvidenceLines: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     filing: LineFiling,
     filters: EvidenceLineFilters,
   ) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return { total: 0, unfilteredTotal: 0 };
     }
@@ -483,12 +485,13 @@ export const controlValidationRepository = defineRepository({
 
   /** The techniques the control's evidence lines are filed on. */
   findEvidenceLineTechniqueIds: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     filing: LineFiling,
   ): Promise<Array<string>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -498,13 +501,14 @@ export const controlValidationRepository = defineRepository({
 
   /** The first `perLine` assets of each of `lines`, the ones that gave way first, then by name. */
   findFirstEvidenceLineAssets: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     scored: ScoredTechniques,
     lines: ReadonlyArray<EvidenceLineKey>,
     perLine: number,
   ) => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing) || lines.length === 0) {
       return [];
     }
@@ -548,7 +552,8 @@ export const controlValidationRepository = defineRepository({
    * The fresh results of the estate the narrowing keeps, per technique, family and expectation type:
    * the fleet's tallies, which add up across whichever of them a control counts.
    */
-  findFleetTallies: async ({ db, views }, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing): Promise<Array<FleetTally>> => {
+  findFleetTallies: async (findings, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing): Promise<Array<FleetTally>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -575,11 +580,12 @@ export const controlValidationRepository = defineRepository({
    * control counts through two of them still counts once.
    */
   findFleetCoverage: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
     tallies: ReadonlyArray<FleetTally>,
   ): Promise<Array<FleetCoverage>> => {
+    const { db, views } = standingRuns(findings);
     // A result of a family no tally saw has no tally to count in.
     const fleetNarrowing = { ...narrowing, securityPlatformTypes: [...new Set(tallies.map((tally) => tally.platformTypeKey))] };
     if (keepsNothing(fleetNarrowing)) {
@@ -616,10 +622,11 @@ export const controlValidationRepository = defineRepository({
    * however many scenarios or platform types reached it.
    */
   countTechniqueTests: async (
-    { db, views },
+    findings,
     estate: ResolvedEstate,
     narrowing: ValidationEvidenceNarrowing,
   ): Promise<Array<TechniqueTestCount>> => {
+    const { db, views } = standingRuns(findings);
     if (keepsNothing(narrowing)) {
       return [];
     }
@@ -767,7 +774,9 @@ export const controlValidationRepository = defineRepository({
   },
 
   /** {@link findValidationEvidence} for one asset, kept to the expectations whose definition tests a defence. */
-  findAssetValidationEvidence: async ({ db, views }, estate: ResolvedEstate, supportingAssetId: string) => {
+  findAssetValidationEvidence: async (findings, estate: ResolvedEstate, supportingAssetId: string) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({ evidenceId: views.assetEvidence.id, ...validationEvidenceColumns({ views }), runVerdict: latestRun.state, runAt: latestRun.observedAt })
@@ -822,12 +831,14 @@ export const controlValidationRepository = defineRepository({
    * The expectation results one test left on one asset for one technique: those of its inject, else,
    * for a result naming no inject, those of its scenario that name none either.
    */
-  findTestExpectations: async ({ db, views }, test: {
+  findTestExpectations: async (findings, test: {
     supportingAssetId: string,
     mitreTechniqueId: string,
     sourceInjectId: string | null,
     sourceScenarioId: string | null,
   }) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({
@@ -858,7 +869,8 @@ export const controlValidationRepository = defineRepository({
    * How the estate fared with each expectation of one technique: every spoken result still standing,
    * of every security platform, whatever its age, held when its latest verdict held.
    */
-  findExpectationEstateTallies: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => {
+  findExpectationEstateTallies: async (findings, estate: ResolvedEstate, mitreTechniqueId: string) => {
+    const { db, views } = standingRuns(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
       .select({
@@ -906,11 +918,12 @@ export const controlValidationRepository = defineRepository({
    * platform: how many, how many a test let through, and how many of those the count reads, within
    * the validity window from `since`.
    */
-  findMissingExpectationPlatforms: async ({ db, views }, estate: ResolvedEstate, missing: {
+  findMissingExpectationPlatforms: async (findings, estate: ResolvedEstate, missing: {
     mitreTechniqueId: string,
     expectationType: ExpectationType,
     since: Date | undefined,
   }) => {
+    const { db, views } = standingRuns(findings);
     const latestRun = storedFindingVerdict({ views });
     const gotThrough = sql`${latestRun.state} = 'applicable'`;
     const fresh = and(measuredSince({ views }, missing.since), standingVote({ views }, missing.since))!;

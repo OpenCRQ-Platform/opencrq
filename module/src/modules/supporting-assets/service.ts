@@ -160,21 +160,9 @@ const assertValidEvidenceFinding = (row: {
   }
 };
 
-// Mirrors the `asset_evidence_uq` DB unique constraint (nulls treated as equal). `connectorId`
-// is deliberately absent: the same CVE or technique on the same asset is one finding whatever
-// number of connectors report it (CAP-3); per-connector provenance lives on assetEvidenceSources.
-const evidenceUniqueKey = (row: {
-  supportingAssetId: string,
-  cveId: string | null,
-  mitreTechniqueId: string | null,
-  expectationType: ExpectationType | null,
-  securityPlatformType?: string | null,
-  sourceScenarioId?: string | null,
-  misconfigurationCheck?: MisconfigurationCheck | null,
-  misconfigurationKind?: MisconfigurationKind | null,
-  misconfigurationPort?: number | null,
-  misconfigurationDetail?: string | null,
-}): string => JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column] ?? null));
+// Mirrors the `asset_evidence_uq` DB unique constraint.
+const evidenceUniqueKey = (row: { supportingAssetId: string, definitionId: string }): string =>
+  JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column]));
 
 /**
  * One re-report of an observation message, filed on its finding: the finding's columns, read from
@@ -198,30 +186,27 @@ type BulkEvidenceRow = FindingColumns & {
   effects?: ReadonlyArray<ObservationEffectRow>,
 };
 
+/** A re-report with the definition its batch filed it under, which with its asset names its finding. */
+type FiledEvidenceRow = BulkEvidenceRow & { definitionId: string };
+
 type UpsertedEvidenceRow = {
   id: string,
   isNew: boolean,
   supportingAssetId: string,
+  definitionId: string,
   cveId: string | null,
-  mitreTechniqueId: string | null,
-  expectationType: ExpectationType | null,
-  securityPlatformType: string | null,
-  sourceScenarioId: string | null,
-  misconfigurationCheck: MisconfigurationCheck | null,
-  misconfigurationKind: MisconfigurationKind | null,
-  misconfigurationPort: number | null,
-  misconfigurationDetail: string | null,
 };
 
 type EvidenceSourceRefsUpdateRow = {
   id: string,
+  sourceScenarioId: string | null,
   sourceScenarioName: string | null,
   sourceSimulationId: string | null,
   sourceInjectId: string | null,
 };
 
-const dedupeEvidenceByMostRecent = (evidences: Array<BulkEvidenceRow>): Array<BulkEvidenceRow> => {
-  const mostRecentByKey = new Map<string, BulkEvidenceRow>();
+const dedupeEvidenceByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<FiledEvidenceRow> => {
+  const mostRecentByKey = new Map<string, FiledEvidenceRow>();
   for (const evidence of evidences) {
     const key = evidenceUniqueKey(evidence);
     const current = mostRecentByKey.get(key);
@@ -235,8 +220,8 @@ const dedupeEvidenceByMostRecent = (evidences: Array<BulkEvidenceRow>): Array<Bu
 // One source row per (finding, connector, source finding id), the key the source upsert conflicts
 // on: two sources of one connector reporting the same finding, such as two of its assets folded
 // onto one, each keep their own row.
-const dedupeSourcesByMostRecent = (evidences: Array<BulkEvidenceRow>): Array<BulkEvidenceRow> => {
-  const mostRecentByKey = new Map<string, BulkEvidenceRow>();
+const dedupeSourcesByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<FiledEvidenceRow> => {
+  const mostRecentByKey = new Map<string, FiledEvidenceRow>();
   for (const evidence of evidences) {
     const key = JSON.stringify([evidenceUniqueKey(evidence), evidence.connectorId, evidence.sourceFindingId]);
     const current = mostRecentByKey.get(key);
@@ -253,7 +238,7 @@ const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFi
 type SourceStandingRow = { isExposed: boolean, evaluatedAt: Date | null };
 
 const buildVerdictChanges = (params: {
-  evidences: Array<BulkEvidenceRow>,
+  evidences: Array<FiledEvidenceRow>,
   upsertedByKey: ReadonlyMap<string, UpsertedEvidenceRow>,
   standings: ReadonlyMap<string, SourceStandingRow>,
   tenantId: string,
@@ -423,11 +408,18 @@ const upsertEvidenceBatch = async (
     const held = definitions.get(findingId);
     return held !== undefined && definitionTestsDiffer(held, definition) ? [findingId] : [];
   }));
+  const filed: Array<FiledEvidenceRow> = evidences.map((e) => {
+    const definitionId = definitions.get(e.id)?.id;
+    if (definitionId === undefined) {
+      throw newError('assetEvidence: a finding is filed under a definition');
+    }
+    return { ...e, definitionId };
+  });
   // Collapse duplicates targeting the same DB row before the upsert: Postgres rejects a
   // batch INSERT ... ON CONFLICT that targets the same row twice. Keep the most recent
   // evaluatedAt among duplicates. The upsert locks its rows in batch order, so the batch is sorted
   // into the one order findings are locked in (`compareFindingKeys`).
-  const dedupedForUpsert = dedupeEvidenceByMostRecent(evidences).toSorted(compareFindingKeys);
+  const dedupedForUpsert = dedupeEvidenceByMostRecent(filed).toSorted(compareFindingKeys);
 
   const upsertResults: Array<UpsertedEvidenceRow> = [];
   for (let i = 0; i < dedupedForUpsert.length; i += BATCH_CHUNK_SIZE) {
@@ -450,7 +442,7 @@ const upsertEvidenceBatch = async (
       sourceSimulationId: e.message.provenance?.run ?? null,
       sourceInjectId: e.message.provenance?.inject ?? null,
       userId: null,
-      definitionId: definitions.get(e.id)?.id,
+      definitionId: e.definitionId,
       createdAt: replay?.at,
     })));
     upsertResults.push(...results);
@@ -467,12 +459,12 @@ const upsertEvidenceBatch = async (
     }
   }
   const now = replay?.at ?? new Date();
-  const verdictRows = buildVerdictChanges({ evidences, upsertedByKey, standings, tenantId: eventOrigin.tenantId, now });
+  const verdictRows = buildVerdictChanges({ evidences: filed, upsertedByKey, standings, tenantId: eventOrigin.tenantId, now });
 
-  const connectorSources = await repo.findConnectorSources([...new Set(evidences.flatMap((e) => (e.connectorId === null ? [] : [e.connectorId])))]);
+  const connectorSources = await repo.findConnectorSources([...new Set(filed.flatMap((e) => (e.connectorId === null ? [] : [e.connectorId])))]);
   // Per-source observation: one row per canonical finding for this connector's own sync,
   // carrying its own first/last seen and reported severity (CAP-4/CAP-5).
-  const sourceReports = dedupeSourcesByMostRecent(evidences).flatMap((e) => {
+  const sourceReports = dedupeSourcesByMostRecent(filed).flatMap((e) => {
     const upserted = upsertedByKey.get(evidenceUniqueKey(e));
     if (!upserted) {
       return [];
@@ -554,7 +546,7 @@ const upsertEvidenceBatch = async (
   const changedEvidenceIds = new Map((await rederiveFindings(repo, eventOrigin.tenantId, { evidenceIds }, null, replay?.at ?? new Date()))
     .map(({ row }) => [row.assetEvidenceId, row.state]));
   const agreeingByEvidenceId = new Map<string, BulkEvidenceRow>();
-  for (const evidence of evidences) {
+  for (const evidence of filed) {
     const evidenceId = upsertedByKey.get(evidenceUniqueKey(evidence))?.id;
     const changedTo = evidenceId === undefined ? undefined : changedEvidenceIds.get(evidenceId);
     if (evidenceId === undefined || changedTo === undefined || evidence.isExposed !== (changedTo === 'applicable')) {
@@ -565,8 +557,9 @@ const upsertEvidenceBatch = async (
       agreeingByEvidenceId.set(evidenceId, evidence);
     }
   }
-  const sourceRefsUpdates: Array<EvidenceSourceRefsUpdateRow> = [...agreeingByEvidenceId].map(([id, { message }]) => ({
+  const sourceRefsUpdates: Array<EvidenceSourceRefsUpdateRow> = [...agreeingByEvidenceId].map(([id, { message, sourceScenarioId }]) => ({
     id,
+    sourceScenarioId: sourceScenarioId ?? null,
     sourceScenarioName: message.provenance?.scenario ?? null,
     sourceSimulationId: message.provenance?.run ?? null,
     sourceInjectId: message.provenance?.inject ?? null,

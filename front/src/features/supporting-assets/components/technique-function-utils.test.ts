@@ -15,6 +15,7 @@ const ALL = ['prevent', 'detect', 'renders_unusable'];
 const misconfiguration = (evidenceId: string, fn: TechniqueMisconfiguration['function']): TechniqueMisconfiguration => ({
   evidenceId,
   check: 'tls-pqc',
+  findingName: 'No hybrid post-quantum key exchange',
   kind: 'no_hybrid_key_exchange',
   findingKind: 'misconfiguration',
   port: 443,

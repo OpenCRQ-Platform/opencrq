@@ -79,7 +79,7 @@ export const EndpointMisconfigurationsCell: FunctionComponent<{ endpoint: PostQu
   return (
     <CutText value={labels.join(', ')}>
       {endpoint.misconfigurations.map((misconfiguration, index) => (
-        <Fragment key={misconfiguration.id}>
+        <Fragment key={`${misconfiguration.id}:${misconfiguration.port ?? ''}`}>
           {index > 0 && ', '}
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId"

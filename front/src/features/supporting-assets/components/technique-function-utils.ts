@@ -8,8 +8,9 @@ import type { TechniqueTests } from './technique-tests-utils';
  */
 export interface TechniqueMisconfiguration {
   evidenceId: string,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  check: MisconfigurationCheck | null,
+  kind: MisconfigurationKind | null,
+  findingName: string,
   findingKind: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
   port: number | null,
   function: CatalogueEdgeFunction,

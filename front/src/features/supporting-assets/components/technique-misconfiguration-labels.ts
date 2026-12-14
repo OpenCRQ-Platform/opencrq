@@ -1,7 +1,15 @@
 import { plural, t } from '@lingui/core/macro';
 import type { TechniqueMisconfiguration } from './technique-function-utils';
-import { configurationCheckName, misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName, misconfigurationDefectLabel, misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { openingFindingCount } from './technique-function-utils';
+
+/** A finding opening a technique by its check or defect, by its definition's name when its source named neither. */
+export const openingFindingLabel = ({ findingKind, kind, port, findingName }: TechniqueMisconfiguration): string => {
+  if (kind === null) {
+    return findingName;
+  }
+  return findingKind === 'expectation' ? configurationCheckName(kind) : misconfigurationDefectLabel(kind, port);
+};
 
 /** The one misconfiguration opening the technique by its defect, or how many do. */
 export const misconfigurationsValue = (misconfigurations: ReadonlyArray<TechniqueMisconfiguration>): string => {
@@ -10,7 +18,7 @@ export const misconfigurationsValue = (misconfigurations: ReadonlyArray<Techniqu
     return t`No misconfiguration`;
   }
   return count === 1
-    ? misconfigurationKindLabel(misconfigurations[0].kind)
+    ? (misconfigurations[0].kind === null ? misconfigurations[0].findingName : misconfigurationKindLabel(misconfigurations[0].kind))
     : plural(count, { one: '# misconfiguration', other: '# misconfigurations' });
 };
 
@@ -21,6 +29,6 @@ export const expectationsValue = (expectations: ReadonlyArray<TechniqueMisconfig
     return t`No failed expectation`;
   }
   return count === 1
-    ? configurationCheckName(expectations[0].kind)
+    ? (expectations[0].kind === null ? expectations[0].findingName : configurationCheckName(expectations[0].kind))
     : plural(count, { one: '# failed expectation', other: '# failed expectations' });
 };

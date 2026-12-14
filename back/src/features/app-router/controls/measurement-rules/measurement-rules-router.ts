@@ -318,14 +318,15 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .output(z.array(NAMED_TECHNIQUE_SCHEMA))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTechniques(input)),
 
-  // bounded-by: the asset's applicable misconfigurations times the techniques their rules name
+  // bounded-by: the asset's applicable findings times the techniques the rules mapping their definitions name
   getAssetMisconfigurationTechniques: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))
     .output(z.array(NAMED_TECHNIQUE_SCHEMA.extend({
       evidenceId: z.uuid(),
-      check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+      check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
       port: z.number().int().nullable(),
+      findingName: z.string(),
       /** A failed `tls-pqc` check is an expectation, a defect a misconfiguration. */
       findingKind: z.enum(['misconfiguration', 'expectation']),
       /** The reporting connectors' own slugs. */

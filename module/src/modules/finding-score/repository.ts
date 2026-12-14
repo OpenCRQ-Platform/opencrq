@@ -29,6 +29,8 @@ import { findingAsset } from '../supporting-assets/finding-asset';
 import { reportedObservation } from '../supporting-assets/reported-observation';
 import { findingKindOfColumns } from '../supporting-assets/finding-kind';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
+import { viewsByTestRun } from '../supporting-assets/test-runs';
+import { findingPort } from '../supporting-assets/finding-port';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
 import {
   assetPostureHistory,
@@ -935,6 +937,7 @@ const memberEventsPage = async (
       dismissalReasonCode: history.dismissalReasonCode,
       changedByUserId: history.changedByUserId,
       origin: history.origin,
+      sourceId: history.assetEvidenceSourceId,
     })
     .from(history)
     .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
@@ -952,7 +955,11 @@ const memberEventsPage = async (
         assetName: views.supportingAssets.name,
         assetDerivedName: views.supportingAssets.derivedName,
         securityPlatformType: views.assetEvidence.securityPlatformType,
-        port: views.assetEvidence.misconfigurationPort,
+        // A row a merge marked was made on its observation's port.
+        port: sql<number | null>`coalesce((
+          select ${views.assetEvidenceSources.locationPort} from ${views.assetEvidenceSources}
+          where ${views.assetEvidenceSources.id} = ${changesPage.sourceId}
+        ), ${views.assetEvidence.misconfigurationPort})`,
         stateChangedAt: changesPage.stateChangedAt,
         observedAt: changesPage.observedAt,
         state: changesPage.state,
@@ -1139,10 +1146,12 @@ export const findingScoreRepository = defineRepository({
    * Passing `supportingAssetId` narrows the reading to one asset; omitting it reads the estate.
    */
   findTechniqueTestRecords: async (
-    { db, views },
+    findings,
     techniqueIds: Array<string>,
     supportingAssetId?: string,
   ) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     if (techniqueIds.length === 0) {
       return [];
     }
@@ -1231,7 +1240,9 @@ export const findingScoreRepository = defineRepository({
   },
 
   /** Over every technique the asset was tested on, counted as `findTechniqueTestRecords` counts them. */
-  findAssetTechniqueTestRecords: async ({ db, views }, supportingAssetId: string) => {
+  findAssetTechniqueTestRecords: async (findings, supportingAssetId: string) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestVerdict = storedFindingVerdict({ views });
     return db
       .select({
@@ -1249,7 +1260,9 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.assetEvidence.mitreTechniqueId, views.assetEvidence.expectationType);
   },
 
-  findTechniqueTestPlatforms: async ({ db, views }, mitreTechniqueId: string, supportingAssetId: string) => {
+  findTechniqueTestPlatforms: async (findings, mitreTechniqueId: string, supportingAssetId: string) => {
+    const { db } = findings;
+    const views = viewsByTestRun(findings);
     const latestVerdict = storedFindingVerdict({ views });
     return db
       .select({
@@ -2062,7 +2075,7 @@ export const findingScoreRepository = defineRepository({
         expectationType: views.assetEvidence.expectationType,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
-        misconfigurationPort: views.assetEvidence.misconfigurationPort,
+        misconfigurationPort: findingPort(views),
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
         definitionId: views.assetEvidence.definitionId,
         misconfigurationCounted: sql<boolean | null>`case when ${views.assetEvidence.misconfigurationKind} is null then null else exists (
@@ -2653,12 +2666,13 @@ export const findingScoreRepository = defineRepository({
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
         .where(memberWhere),
       db
-        .selectDistinct({ port: views.assetEvidence.misconfigurationPort })
+        .selectDistinct({ port: sql<number>`coalesce(${views.assetEvidenceSources.locationPort}, ${views.assetEvidence.misconfigurationPort})` })
         .from(views.assetEvidence)
         .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-        .where(and(memberWhere, isNotNull(views.assetEvidence.misconfigurationPort)))
-        .orderBy(asc(views.assetEvidence.misconfigurationPort)),
+        .leftJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
+        .where(and(memberWhere, sql`coalesce(${views.assetEvidenceSources.locationPort}, ${views.assetEvidence.misconfigurationPort}) is not null`))
+        .orderBy(sql`1`),
       reportedSourcesWhere({ db, views }, and(memberWhere, exists(db.select({ one: sql`1` })
         .from(views.supportingAssets)
         .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),

@@ -282,7 +282,7 @@ describe('the four readings', () => {
 });
 
 describe('the misconfigurations opening a technique', () => {
-  const LEGACY = { evidenceId: 'legacy', check: 'tls-pqc', kind: 'legacy_protocol', findingKind: 'misconfiguration', port: 443, function: 'prevent', sources: ['openaev'] } as const;
+  const LEGACY = { evidenceId: 'legacy', check: 'tls-pqc', kind: 'legacy_protocol', findingName: 'Legacy TLS protocol accepted', findingKind: 'misconfiguration', port: 443, function: 'prevent', sources: ['openaev'] } as const;
   const HYBRID = { ...LEGACY, evidenceId: 'hybrid', kind: 'no_hybrid_key_exchange', function: 'renders_unusable' } as const;
 
   const openOn = async (subject: DrawerTechnique): Promise<HTMLElement> => {
@@ -314,6 +314,13 @@ describe('the misconfigurations opening a technique', () => {
     expect(within(drawer).getByText('TLS 1.3 supported')).toBeTruthy();
     expect(within(drawer).getByText('Expectation')).toBeTruthy();
     expect(drawer.textContent).not.toContain('2 misconfigurations');
+  });
+
+  it('names a finding its source gave no check by its definition', async () => {
+    const POSTED = { ...LEGACY, evidenceId: 'posted', check: null, kind: null, port: null, findingName: 'Admin console reachable without MFA' } as const;
+    const drawer = await openOn(technique({ misconfigurations: [POSTED] }));
+
+    expect(within(drawer).getAllByText('Admin console reachable without MFA').length).toBeGreaterThan(0);
   });
 
   it('reads a technique a misconfiguration makes relevant outside the category as opened by it, with no category banner', async () => {
