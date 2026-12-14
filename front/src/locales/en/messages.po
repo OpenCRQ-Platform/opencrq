@@ -3082,8 +3082,8 @@ msgctxt "OpenAEV source link"
 msgid "Asset"
 msgstr "Asset"
 
-msgid "Asset detail"
-msgstr "Asset detail"
+msgid "Asset details"
+msgstr "Asset details"
 
 msgid "Asset linked to the scenario's data."
 msgstr "Asset linked to the scenario's data."
@@ -5452,9 +5452,6 @@ msgstr "Edit"
 msgid "Edit {planName}"
 msgstr "Edit {planName}"
 
-msgid "Edit {primaryAssetName}"
-msgstr "Edit {primaryAssetName}"
-
 msgid "Edit {reviewName}"
 msgstr "Edit {reviewName}"
 
@@ -5497,8 +5494,16 @@ msgstr "Edit the cost"
 msgid "Edit the dependency rule"
 msgstr "Edit the dependency rule"
 
+#. js-lingui-explicit-id
+msgid "Edit the details of {name}"
+msgstr "Edit the details of {name}"
+
 msgid "Edit the link with {name}"
 msgstr "Edit the link with {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the recovery objectives of {name}"
+msgstr "Edit the recovery objectives of {name}"
 
 msgid "Edit the risk scope threshold"
 msgstr "Edit the risk scope threshold"
@@ -5509,6 +5514,10 @@ msgstr "Edit the risk tolerance"
 #. js-lingui-explicit-id
 msgid "Edit the risk tolerance of {name}"
 msgstr "Edit the risk tolerance of {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the security needs of {name}"
+msgstr "Edit the security needs of {name}"
 
 msgid "Edit the supplier"
 msgstr "Edit the supplier"
@@ -12140,6 +12149,9 @@ msgstr "Security"
 
 msgid "Security information and event management: log collection and alerting"
 msgstr "Security information and event management: log collection and alerting"
+
+msgid "Security need"
+msgstr "Security need"
 
 msgid "Security needs"
 msgstr "Security needs"

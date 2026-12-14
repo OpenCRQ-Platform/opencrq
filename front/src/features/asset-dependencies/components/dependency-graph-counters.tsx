@@ -1,5 +1,5 @@
 import { plural } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { Icon, Text } from '@filigran/design-system';
 import type { DependencyGraphModel, DependencyHighlight } from '../dependency-graph-utils';
@@ -14,6 +14,8 @@ interface DependencyGraphCountersProps {
   onSelect: (id: string | null) => void,
   /** The three readings are the dependency chain's: an identity is no asset anyone owns. */
   countsAlone?: boolean,
+  /** Controls of the card set first on the counters' row. */
+  leading?: ReactNode,
 }
 
 interface Counter {
@@ -59,6 +61,7 @@ export const DependencyGraphCounters: FunctionComponent<DependencyGraphCountersP
   selectedId,
   onSelect,
   countsAlone,
+  leading,
 }) => {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const highlights = dependencyHighlights(model);
@@ -71,7 +74,13 @@ export const DependencyGraphCounters: FunctionComponent<DependencyGraphCountersP
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-1 px-2 py-1.5">
+      <div className={cn('flex flex-wrap items-center gap-1', leading === undefined ? 'px-2 py-1.5' : 'px-4 py-3')}>
+        {leading !== undefined && (
+          <>
+            <span className="flex flex-wrap items-center gap-3">{leading}</span>
+            <span aria-hidden className="mx-2 h-5 border-l border-elevation-subtle-soft" />
+          </>
+        )}
         <Text as="span" variant="content-compact" className="px-2 text-default-secondary">
           {plural(assetCount, { one: '# supporting asset', other: '# supporting assets' })}
         </Text>
