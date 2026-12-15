@@ -412,8 +412,10 @@ const PURGEABLE_DEFINITION_KINDS = ['vulnerability', 'misconfiguration'] as cons
 
 /**
  * Whether the purge takes a finding: a vulnerability or a misconfiguration no observation holds open,
- * whose sources last sent a message on it before `silentSince`. The observation's own date is the
- * source's clock, which may run ahead; a finding with no observation at all is dated by its own last write.
+ * whose sources last said anything of it before `silentSince`. Said is the later of the last message
+ * received and the observation's own date, which a connector's walk moves when it closes it; that date
+ * is the source's clock, ignored once ahead of ours. A finding with no observation at all is dated by
+ * its own last write.
  */
 const unobservedSince = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
@@ -421,7 +423,9 @@ const unobservedSince = (
   silentSince: Date,
 ): SQL | undefined => {
   const observations = views.assetEvidenceSources;
-  const lastSaid = db.select({ at: sql`max(${observations.lastReportedAt})` })
+  const lastSaid = db.select({
+    at: sql`max(case when ${observations.observedAt} <= now() then greatest(${observations.lastReportedAt}, ${observations.observedAt}) else ${observations.lastReportedAt} end)`,
+  })
     .from(observations)
     .where(eq(observations.assetEvidenceId, finding.id));
   return and(
