@@ -1,5 +1,5 @@
 import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
@@ -11,7 +11,7 @@ import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
 import { findingPort } from '../supporting-assets/finding-port';
-import { decidingMappingRow, misconfigurationDefinitionId } from './check-runs';
+import { decidingMappingRow, findingsOpeningTechniques, misconfigurationDefinitionId } from './check-runs';
 import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT } from './constants';
 import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
@@ -33,7 +33,6 @@ export interface MeasurementRuleRow {
   capabilityId: string,
   capabilityExternalId: string,
   enabled: boolean,
-  isDefault: boolean,
   /** Set on a `misconfiguration` rule only, both or neither. */
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationDefectKind | null,
@@ -120,7 +119,6 @@ export const controlPointsRepository = defineRepository({
       capabilityId: views.measurementRules.capabilityId,
       capabilityExternalId: views.controlCapabilities.externalId,
       enabled: views.measurementRules.enabled,
-      isDefault: views.measurementRules.isDefault,
       misconfigurationCheck: views.measurementRules.misconfigurationCheck,
       misconfigurationKind: views.measurementRules.misconfigurationKind,
       source: views.measurementRules.source,
@@ -146,7 +144,6 @@ export const controlPointsRepository = defineRepository({
       id: views.measurementRules.id,
       type: views.measurementRules.type,
       enabled: views.measurementRules.enabled,
-      isDefault: views.measurementRules.isDefault,
       capabilityId: views.measurementRules.capabilityId,
     })
     .from(views.measurementRules)
@@ -201,7 +198,7 @@ export const controlPointsRepository = defineRepository({
 
   /** False when the rule is gone or out of the caller's reach. */
   updateMeasurementRule: async (
-    { db }, id: string, value: Omit<Partial<typeof measurementRules.$inferInsert>, 'id' | 'tenantId' | 'isDefault' | 'createdAt' | 'updatedAt'>,
+    { db }, id: string, value: Omit<Partial<typeof measurementRules.$inferInsert>, 'id' | 'tenantId' | 'createdAt' | 'updatedAt'>,
   ): Promise<boolean> =>
     (await db.update(measurementRules).set({ ...value, updatedAt: dbNow() }).where(eq(measurementRules.id, id)).returning()).length > 0,
 
@@ -213,13 +210,12 @@ export const controlPointsRepository = defineRepository({
     if (ids.length === 0) {
       return;
     }
-    await db.delete(measurementRules).where(and(inUuids(measurementRules.id, ids), eq(measurementRules.isDefault, false)));
+    await db.delete(measurementRules).where(inUuids(measurementRules.id, ids));
   },
 
-  /** The ids of the rows of the rules, default ones included. */
-  findRuleGroupRowIds: async ({ db, views }, ruleGroupIds: ReadonlyArray<string>): Promise<Array<{ id: string, isDefault: boolean }>> => (ruleGroupIds.length === 0
+  findRuleGroupRowIds: async ({ db, views }, ruleGroupIds: ReadonlyArray<string>): Promise<Array<{ id: string }>> => (ruleGroupIds.length === 0
     ? []
-    : db.select({ id: views.measurementRules.id, isDefault: views.measurementRules.isDefault }).from(views.measurementRules)
+    : db.select({ id: views.measurementRules.id }).from(views.measurementRules)
       .where(inUuids(views.measurementRules.ruleGroupId, ruleGroupIds))),
 
   withMappingCause: async ({ rawDb }, cause: MappingChangeCause, write: () => Promise<void>): Promise<void> =>
@@ -641,6 +637,7 @@ export const controlPointsRepository = defineRepository({
     const mappings = views.findingDefinitionMappings;
     const techniques = views.mitreTechniques;
     const observations = views.assetEvidenceSources;
+    const opening = findingsOpeningTechniques(views, evidence, supportingAssetId);
     return db
       .selectDistinct({
         evidenceId: evidence.id,
@@ -661,14 +658,10 @@ export const controlPointsRepository = defineRepository({
         function: sql<CatalogueEdgeFunction>`${mappings.function}`,
       })
       .from(evidence)
-      .innerJoin(definitions, eq(definitions.id, evidence.definitionId))
-      .innerJoin(mappings, and(eq(mappings.definitionId, evidence.definitionId), isNotNull(mappings.function), decidingMappingRow(views)))
+      .innerJoin(definitions, opening.definition)
+      .innerJoin(mappings, opening.mapping)
       .innerJoin(techniques, eq(techniques.externalId, mappings.techniqueExternalId))
-      .where(and(
-        eq(evidence.supportingAssetId, supportingAssetId),
-        ne(definitions.kind, 'vulnerability'),
-        eq(evidence.currentState, 'applicable'),
-      ))
+      .where(opening.finding)
       .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function), asc(definitions.name), asc(evidence.id));
   },
 

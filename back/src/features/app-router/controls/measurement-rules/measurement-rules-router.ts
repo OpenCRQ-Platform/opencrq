@@ -87,8 +87,6 @@ const RULE_ROW_SCHEMA = z.object({
   /** The rule's id, what enabling, editing and deleting name; each control keeps a row id of its own. */
   id: z.uuid(),
   name: z.string(),
-  /** A built-in rule: only whether it is enabled and its techniques may change, and it is never removed. */
-  isDefault: z.boolean(),
   enabled: z.boolean(),
   condition: z.object({
     source: z.string().nullable(),
@@ -259,7 +257,7 @@ const withRuleErrors = <T>(fn: () => Promise<T>): Promise<T> => withNotFoundOn(M
 
 /** Every member reads the rules, and changing them takes the right to edit the engine settings. */
 export const measurementRulesRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
-  // eslint-disable-next-line app/no-unbounded-list-query -- the built-in rules and the few an administrator writes by hand
+  // eslint-disable-next-line app/no-unbounded-list-query -- the few rules an administrator writes by hand
   listMeasurementRules: procedure
     .output(z.array(RULE_ROW_SCHEMA))
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.listMeasurementRulesWithMatches()),

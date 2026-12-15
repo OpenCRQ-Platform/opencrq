@@ -95,8 +95,16 @@ describe('the votes a technique test casts on tested efficacy', () => {
   const capabilityIdOf = async (externalId: string): Promise<string> =>
     (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id;
 
-  const ruleIdOf = async (name: string, of: Tenant = tenant): Promise<string> =>
-    (await services.withOrigin(of.origin).controlPoints.listMeasurementRulesWithMatches()).find((rule) => rule.name === name)!.id;
+  /** Removes from the mapping of the tenant's EDR tests the controls the connector declares for the family. */
+  const removeFamilyControls = async (of: Tenant = tenant): Promise<void> => {
+    const definitions = await db.selectDistinct({ id: findingDefinitionMappings.definitionId }).from(findingDefinitionMappings)
+      .where(eq(findingDefinitionMappings.tenantId, of.tenantId));
+    for (const { id: definitionId } of definitions) {
+      for (const control of ['EDR', 'OSH']) {
+        await services.withOrigin(of.origin).controlPoints.removeMappingValue({ definitionId, capabilityId: await capabilityIdOf(control), techniqueExternalId: null });
+      }
+    }
+  };
 
   const setWindow = (measuredValidityDays: number | null) =>
     services.withOrigin(tenant.origin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays });
@@ -218,32 +226,29 @@ describe('the votes a technique test casts on tested efficacy', () => {
     expect((await votes()).EDR).toEqual({ tests: 1, heldTests: 1, hostsTested: 1 });
   });
 
-  it('should move the vote with the mapping rules, whichever control they name', async () => {
+  it('should move the vote with the mapping, whichever control a rule names', async () => {
     await tested(await host());
-    const defaultRule = await ruleIdOf('EDR family');
     const rules = services.withOrigin(tenant.origin).controlPoints;
+    expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
 
-    await rules.setMeasurementRuleEnabled(defaultRule, false);
-    expect(await votes()).toEqual({});
-
-    const { id: siemRule } = await rules.createMappingRule(ruleInput('EDR tests vote for SIEM', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'EDR' }));
+    const { id: siemRule } = await rules.createMappingRule(ruleInput('EDR tests vote for SIEM', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'EDR' }, { mode: 'replace' }));
     expect(Object.keys(await votes())).toEqual(['SIEM']);
 
     await rules.setMeasurementRuleEnabled(siemRule, false);
-    expect(await votes()).toEqual({});
-
-    await rules.setMeasurementRuleEnabled(defaultRule, true);
     expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
+
+    await removeFamilyControls();
+    expect(await votes()).toEqual({});
   });
 
-  it('should count each tenant on its own findings and its own rules', async () => {
+  it('should count each tenant on its own findings and its own mapping', async () => {
     const otherTenantId = await createTenant(services, adminUserId);
     const other = await withConnector(otherTenantId, { type: 'client', userId: adminUserId, tenantId: otherTenantId });
     await tested(await host());
     await tested(await host(other), { of: other, passed: true });
     await tested(await host(other), { of: other, passed: true });
 
-    await services.withOrigin(tenant.origin).controlPoints.setMeasurementRuleEnabled(await ruleIdOf('EDR family'), false);
+    await removeFamilyControls();
 
     expect(await votes()).toEqual({});
     expect(await votes(other)).toEqual({

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AttackDocumentInput, FakeOpenaev, FakeOpenaevTenant } from '../../helpers/fake-openaev';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { evidenceRowsOfAsset } from '../../helpers/evidence-rows';
+import { definitionMappingState } from '../../helpers/mapping-rules';
 import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
 import { startFakeOpenaev } from '../../helpers/fake-openaev';
 import { testConnectorsConfig } from '../../setup/mock';
@@ -263,8 +264,12 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       await db.update(integrationSettings).set({ lastReportedAt: daysAgo(2) }).where(eq(integrationSettings.id, connectorId));
       const before = await writeStamps();
       expect(before.evidence.length).toBeGreaterThan(0);
+      const mapping = await definitionMappingState();
+      expect(mapping.rows.length).toBeGreaterThan(0);
 
       await expectReplayedSyncSilent(() => runSync(), { bookkeepingTables: ['openaev_sync_streams', 'openaev_assets'] });
+
+      expect(await definitionMappingState()).toEqual(mapping);
 
       expect(await writeStamps()).toEqual(before);
       expect((await db.select({ lastReportedAt: integrationSettings.lastReportedAt }).from(integrationSettings).where(eq(integrationSettings.id, connectorId)))[0].lastReportedAt!.getTime())

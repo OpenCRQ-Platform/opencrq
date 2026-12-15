@@ -32,7 +32,6 @@ import { organizations } from '../organizations/schema';
 import { treatmentPlans } from '../treatment-plans/schema';
 import { users } from '../users/schema';
 import { budgetReviews } from '../budget-reviews/schema';
-import { insertDefaultMeasurementRules } from '../control-points/default-rules';
 import { orderByFolded } from '../../db/fold-text';
 import { tenants, tenantUsers } from './schema';
 
@@ -86,7 +85,6 @@ const provisionTenant = async (tx: Transaction, tenant: typeof tenants.$inferIns
   await tx.insert(lossDrivers).values(buildLossDriverRows(tenant.id)).onConflictDoNothing();
   // Depends on all three catalogs above, so it comes last.
   await tx.insert(lossDriverActivations).values(buildLossActivationRows(tenant.id)).onConflictDoNothing();
-  await insertDefaultMeasurementRules(tx, [tenant.id]);
 
   if (options.provisionOnboarding) {
     const organizationId = uuidv7();

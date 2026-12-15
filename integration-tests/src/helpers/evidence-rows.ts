@@ -1,4 +1,7 @@
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, mitreTechniques } from '@app/module';
+import {
+  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSources, assetEvidenceVerdicts, controlCapabilities, cve, defenceFamilyEffects,
+  findingDefinitions, mitreTechniques,
+} from '@app/module';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../setup/db';
@@ -100,7 +103,7 @@ export const insertSyncedVerdict = async (
       evaluatedAt: replayedAt,
     };
     const isNewer = sql`excluded.observed_at >= ${assetEvidenceSources.observedAt}`;
-    await db.insert(assetEvidenceSources).values([{
+    const [{ id: sourceId }] = await db.insert(assetEvidenceSources).values([{
       id: uuidv7(),
       tenantId,
       assetEvidenceId: evidenceId,
@@ -120,8 +123,27 @@ export const insertSyncedVerdict = async (
         lastSeenAt: sql`greatest(${assetEvidenceSources.lastSeenAt}, excluded.last_seen_at)`,
         evaluatedAt: sql`greatest(${assetEvidenceSources.evaluatedAt}, excluded.evaluated_at)`,
       },
-    });
+    }).returning({ id: assetEvidenceSources.id });
+    await declareFamilyEffects(sourceId);
   }
+};
+
+/** Writes on OpenAEV observations of one finding the controls the connector declares for the family its definition tests, as its sync does. */
+export const declareFamilyEffects = async (...sourceIds: Array<string>): Promise<void> => {
+  const [observation] = await db
+    .select({ tenantId: assetEvidenceSources.tenantId, family: findingDefinitions.testsFamily })
+    .from(assetEvidenceSources)
+    .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+    .innerJoin(findingDefinitions, eq(findingDefinitions.id, assetEvidence.definitionId))
+    .where(eq(assetEvidenceSources.id, sourceIds[0]));
+  const declared = (defenceFamilyEffects(observation?.family ?? '').controls ?? []).map((control) => control.id);
+  if (observation === undefined || declared.length === 0) {
+    return;
+  }
+  const controls = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(inArray(controlCapabilities.externalId, declared));
+  await db.insert(assetEvidenceSourceEffects)
+    .values(sourceIds.flatMap((sourceId) => controls.map((control) => ({ id: uuidv7(), tenantId: observation.tenantId, assetEvidenceSourceId: sourceId, capabilityId: control.id }))))
+    .onConflictDoNothing();
 };
 
 /**

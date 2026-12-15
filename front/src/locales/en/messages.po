@@ -203,11 +203,7 @@ msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
 msgstr "{0, plural, one {# risk scenario} other {# risk scenarios}}"
 
-#. placeholder {0}: builtInRules.length
-msgid "{0, plural, one {# rule, shipped with every tenant: only its techniques and whether it is enabled can change} other {# rules, shipped with every tenant: only their techniques and whether they are enabled can change}}"
-msgstr "{0, plural, one {# rule, shipped with every tenant: only its techniques and whether it is enabled can change} other {# rules, shipped with every tenant: only their techniques and whether they are enabled can change}}"
-
-#. placeholder {0}: yourRules.length
+#. placeholder {0}: shownRules.length
 msgid "{0, plural, one {# rule} other {# rules}}"
 msgstr "{0, plural, one {# rule} other {# rules}}"
 
@@ -2079,9 +2075,6 @@ msgstr "A budget review sets a fiscal year's security spend against the annual l
 
 msgid "A build line's work"
 msgstr "A build line's work"
-
-msgid "A built-in rule: only whether it is enabled and the techniques it opens can change."
-msgstr "A built-in rule: only whether it is enabled and the techniques it opens can change."
 
 msgid "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
 msgstr "A ceiling, not a promise: it assumes a control that works every time, which none does, so it ranks what is worth treating rather than announcing a gain. Techniques overlap, so the amounts do not add up across techniques."
@@ -3956,12 +3949,6 @@ msgstr "Build work of the period"
 
 msgid "Building management"
 msgstr "Building management"
-
-msgid "Built-in rule"
-msgstr "Built-in rule"
-
-msgid "Built-in rules"
-msgstr "Built-in rules"
 
 msgid "Bundle analysis failed. Please check the file and try again."
 msgstr "Bundle analysis failed. Please check the file and try again."

@@ -1,6 +1,6 @@
 import type { SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, desc, eq, inArray, is, isNotNull, max, SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, is, isNotNull, max, ne, SQL, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
@@ -35,6 +35,32 @@ const decidesAlone = (views: ReadContext['views']): SQL =>
 
 /** A mapping row, with its definition joined, that decides the control it names. */
 export const decidingMappingRow = (views: ReadContext['views']): SQL => sql`(${decidesAlone(views)} and ${standingMapping(views)})`;
+
+interface AssetFindingColumns {
+  readonly supportingAssetId: PgColumn,
+  readonly definitionId: PgColumn,
+  readonly currentState: PgColumn,
+}
+
+/**
+ * The applicable findings of an asset whose definition's mapping opens a technique on it, with
+ * `findingDefinitions` joined on `definition` and `findingDefinitionMappings` on `mapping`. The reader
+ * who sees a finding and the one whose markings hide it select through it alike, so that a marking
+ * never changes what a finding weighs.
+ */
+export const findingsOpeningTechniques = (views: ReadContext['views'], finding: AssetFindingColumns, supportingAssetId: string) => ({
+  definition: eq(views.findingDefinitions.id, finding.definitionId),
+  mapping: and(
+    eq(views.findingDefinitionMappings.definitionId, finding.definitionId),
+    isNotNull(views.findingDefinitionMappings.function),
+    decidingMappingRow(views),
+  ),
+  finding: and(
+    eq(finding.supportingAssetId, supportingAssetId),
+    ne(views.findingDefinitions.kind, 'vulnerability'),
+    eq(finding.currentState, 'applicable'),
+  ),
+});
 
 /**
  * A mapping row, with its definition joined, through which an expectation testing a defence votes on

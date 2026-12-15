@@ -285,6 +285,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
   it('should read the control as absent on a scenario linking no asset carrying its data', async () => {
     const records = await createPrimaryAsset('Customer records');
     await scoped().controlCapabilities.upsertAssessment(pqcId, 'L2', 'L3', null);
+    await record([verdict(await createAsset('unlinked'), 'passed', hoursAgo(1))]);
 
     expect(await pqcOf(await createScenario(records))).toMatchObject({ assets: 0, coverage: 0 });
   });

@@ -32,12 +32,11 @@ export const replacedWarning = (replaced: NonNullable<MappingRulePreview['replac
 interface MeasurementRuleModeProps {
   value: MappingRuleMode,
   onChange: (mode: MappingRuleMode) => void,
-  locked: boolean,
   /** What the preview of a replace rule found it drops, absent while the preview is not read. */
   replaced: MappingRulePreview['replaced'] | undefined,
 }
 
-export const MeasurementRuleMode: FunctionComponent<MeasurementRuleModeProps> = ({ value, onChange, locked, replaced }) => {
+export const MeasurementRuleMode: FunctionComponent<MeasurementRuleModeProps> = ({ value, onChange, replaced }) => {
   const warning = value === 'replace' && replaced !== undefined && replaced !== null ? replacedWarning(replaced) : null;
   return (
     <section className="flex flex-col gap-3" aria-labelledby="measurement-rule-mode">
@@ -51,11 +50,10 @@ export const MeasurementRuleMode: FunctionComponent<MeasurementRuleModeProps> = 
           }
         }}
         aria-label={t`Mode`}
-        disabled={locked}
         className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3"
       >
         {MAPPING_RULE_MODES.map((mode) => (
-          <RadioCard key={mode} value={mode} title={modeLabel(mode)} description={modeDescription(mode)} disabled={locked} />
+          <RadioCard key={mode} value={mode} title={modeLabel(mode)} description={modeDescription(mode)} />
         ))}
       </RadioGroup>
       {warning !== null && <Alert severity="warning" title={warning} />}

@@ -1,20 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  DEFAULT_FAMILY_RULES,
-  DEFAULT_MEASUREMENT_RULE_CATALOG_ID,
-  DEFAULT_MEASURES_RULE,
-  defaultFamilyRuleGroupId,
-  defaultFamilyRuleId,
-  defaultMeasuresRuleId,
-  deriveSeedId,
-  insertDefaultMeasurementRules,
-  schema,
-  TLS_PQC_CHECK_CODES,
-  TLS_PQC_CHECK_KINDS,
-  TLS_PQC_CHECK_NAMES,
-} from '@app/module';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { deriveSeedId, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES } from '@app/module';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,9 +19,19 @@ const TENANTS = { main: uuidv7(), oneDisabled: uuidv7(), oneTechnique: uuidv7(),
 const MEASURES = 'measures the post-quantum key exchange';
 const LONG_PATTERN = `*${'.'.repeat(150)}`;
 
+/** The rules every tenant was given at the time, as their ids were derived. */
+const CATALOG_ID = '41b8ca13-93d2-40ef-8bbd-b73e4939144c';
+const DEFAULT_MEASURES_RULE = { name: 'tls-pqc: every check measures the post-quantum key exchange', capabilityExternalId: 'DIT-PQC', reach: 0.8 } as const;
+const EDR_FAMILY_RULES = [{ family: 'EDR', capabilityExternalId: 'EDR' }, { family: 'EDR', capabilityExternalId: 'OSH' }] as const;
+const defaultFamilyRuleId = (tenantId: string, rule: { family: string, capabilityExternalId: string }): string =>
+  deriveSeedId(`${tenantId}:family:${rule.family}:${rule.capabilityExternalId}`, CATALOG_ID);
+const defaultFamilyRuleGroupId = (tenantId: string): string => defaultFamilyRuleId(tenantId, EDR_FAMILY_RULES[0]);
+const defaultMeasuresRuleId = (tenantId: string): string =>
+  deriveSeedId(`${tenantId}:measures:hybrid_key_exchange:${DEFAULT_MEASURES_RULE.capabilityExternalId}`, CATALOG_ID);
+
 /** The id the per-check measures rules had, the hybrid key exchange check's being the one kept. */
 const perCheckRuleId = (tenantId: string, code: string): string =>
-  deriveSeedId(`${tenantId}:measures:${code}:${DEFAULT_MEASURES_RULE.capabilityExternalId}`, DEFAULT_MEASUREMENT_RULE_CATALOG_ID);
+  deriveSeedId(`${tenantId}:measures:${code}:${DEFAULT_MEASURES_RULE.capabilityExternalId}`, CATALOG_ID);
 
 /**
  * Replays the migration on a database at the schema before it, seeded with the rules it converts: what
@@ -110,7 +106,7 @@ describe('the migration to mapping rules on the message', () => {
   };
 
   const edrFamily = async (tenantId: string) => {
-    for (const family of DEFAULT_FAMILY_RULES.filter((row) => row.family === 'EDR')) {
+    for (const family of EDR_FAMILY_RULES) {
       await rule(tenantId, {
         id: defaultFamilyRuleId(tenantId, family), name: `EDR family: ${family.capabilityExternalId}`, control: family.capabilityExternalId,
         kind: 'expectation', testsFamily: 'EDR', isDefault: true,
@@ -206,7 +202,7 @@ describe('the migration to mapping rules on the message', () => {
       'ssl.v3-enabled -> SEG f rule', 'tls-1.0-weak1 -> NDR f rule',
     ]);
     expect(before.oneDisabled).toHaveLength(TLS_PQC_CHECK_KINDS.length - 1);
-    expect(before.untouched).toHaveLength(TLS_PQC_CHECK_KINDS.length + DEFAULT_FAMILY_RULES.filter((row) => row.family === 'EDR').length);
+    expect(before.untouched).toHaveLength(TLS_PQC_CHECK_KINDS.length + EDR_FAMILY_RULES.length);
     expect(after).toEqual(before);
   });
 
@@ -228,9 +224,9 @@ describe('the migration to mapping rules on the message', () => {
     const main = family(await rulesOf(TENANTS.main));
     expect(main.filter((row) => row.name === 'EDR family')).toHaveLength(1);
     expect(main.filter((row) => row.name === 'EDR family (built-in)').map((row) => row.rule_group_id))
-      .toEqual(DEFAULT_FAMILY_RULES.filter((row) => row.family === 'EDR').map(() => defaultFamilyRuleGroupId(TENANTS.main, 'EDR')));
+      .toEqual(EDR_FAMILY_RULES.map(() => defaultFamilyRuleGroupId(TENANTS.main)));
     const untouched = family(await rulesOf(TENANTS.untouched));
-    expect(new Set(untouched.map((row) => `${row.name} ${row.rule_group_id}`))).toEqual(new Set([`EDR family ${defaultFamilyRuleGroupId(TENANTS.untouched, 'EDR')}`]));
+    expect(new Set(untouched.map((row) => `${row.name} ${row.rule_group_id}`))).toEqual(new Set([`EDR family ${defaultFamilyRuleGroupId(TENANTS.untouched)}`]));
   });
 
   it('should merge the six tls-pqc rules only where the tenant left them as seeded, and keep the others as converted', async () => {
@@ -246,9 +242,5 @@ describe('the migration to mapping rules on the message', () => {
       expect(kept.filter((row) => !row.enabled).map((row) => row.code_value)).toEqual(tenantId === TENANTS.oneDisabled ? [change] : []);
       expect(kept.filter((row) => row.techniques.length > 0).map((row) => row.code_value)).toEqual(tenantId === TENANTS.oneTechnique ? [change] : []);
     }
-
-    // The default rules a later boot inserts do not bring the merged rule back next to the kept ones.
-    await insertDefaultMeasurementRules(drizzle(pool, { schema }), [TENANTS.oneDisabled]);
-    expect(await measures(TENANTS.oneDisabled)).toHaveLength(TLS_PQC_CHECK_KINDS.length);
   });
 });

@@ -5,6 +5,7 @@ import type { EventOrigin } from '@app/module';
 import {
   assetEvidence,
   assetEvidenceHistory,
+  assetEvidenceSourceEffects,
   assetEvidenceSources,
   assetEvidenceVerdicts,
   AttackOutcome_Espionage,
@@ -12,12 +13,10 @@ import {
   controlCapabilities,
   controlCapabilityEdges,
   crqIndicatorRuns,
+  defenceFamilyEffects,
   deriveSeedId,
   findingDefinitionMappings,
   findingDefinitions,
-  MEASURED_CONTROLS,
-  measurementRules,
-  measurementRuleTechniques,
   openctiStreamObjects,
   organizations,
   PRICE_RUN_PROFILE,
@@ -27,8 +26,6 @@ import {
   RiskScenario_HndlQuantResearchThirdParty,
   riskScenarios,
   runPlatformSeed,
-  securityPlatformFamilies,
-  securityPlatformFamilyControls,
   supportingAssets,
   supportToPrimaryLinks,
   tenants,
@@ -36,10 +33,11 @@ import {
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
   TLS_PQC_CHECK_KINDS,
-  TLS_PQC_REACH,
+  tlsPqcCheckEffects,
   users,
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -279,7 +277,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     expect(fromAtomicTestings).toEqual(before);
   });
 
-  it('should move no figure of any scenario whatever techniques the misconfiguration rules name', { timeout: 600_000 }, async () => {
+  it('should move no figure of any scenario whatever techniques the checks declare', { timeout: 600_000 }, async () => {
     const others = await db.select({ id: riskScenarios.id }).from(riskScenarios)
       .where(and(eq(riskScenarios.tenantId, tenantId), inArray(riskScenarios.name, ['Data Breach on Retail Lending Platform', 'Ransomware on Trade Finance Platform'])));
     expect(others).toHaveLength(2);
@@ -289,31 +287,43 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       const run = await engine.runAttackRunEngine(riskScenarioId, tenantId, undefined, PRICE_RUN_PROFILE);
       return run !== null && 'result' in run ? { riskScenarioId, aleMean: run.aleAfter, result: run.result } : { riskScenarioId, run };
     }));
-    const held = await db.select().from(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+    const effects = assetEvidenceSourceEffects;
+    const checkEffects = await db
+      .select({
+        id: effects.id, tenantId: effects.tenantId, assetEvidenceSourceId: effects.assetEvidenceSourceId, capabilityId: effects.capabilityId,
+        techniqueExternalId: effects.techniqueExternalId, function: effects.function, measures: effects.measures, reach: effects.reach,
+      })
+      .from(effects)
+      .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.id, effects.assetEvidenceSourceId))
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+      .where(and(eq(effects.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
+    const held = checkEffects.filter((row) => row.techniqueExternalId !== null);
     expect(held.length).toBeGreaterThan(0);
-    const asNamedByDefault = await figures();
+    const dropTechniques = () => db.delete(effects).where(inArray(effects.id, held.map((row) => row.id)));
+    const asDeclared = await figures();
 
-    await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
+    await dropTechniques();
     const noneNamed = await figures();
 
-    const misconfigurationRules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId }).from(measurementRules)
-      .where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration')));
+    const controlRows = checkEffects.filter((row) => row.techniqueExternalId === null);
     const edges = await db.select({ capabilityId: controlCapabilityEdges.capabilityId, techniqueExternalId: controlCapabilityEdges.techniqueExternalId, function: controlCapabilityEdges.function })
-      .from(controlCapabilityEdges).where(inArray(controlCapabilityEdges.capabilityId, misconfigurationRules.map((rule) => rule.capabilityId)));
-    await db.insert(measurementRuleTechniques).values(misconfigurationRules.flatMap((rule) => edges
-      .filter((edge) => edge.capabilityId === rule.capabilityId)
-      .map((edge) => ({ tenantId, ruleId: rule.id, techniqueExternalId: edge.techniqueExternalId, function: edge.function }))));
+      .from(controlCapabilityEdges).where(inArray(controlCapabilityEdges.capabilityId, [...new Set(controlRows.map((row) => row.capabilityId))]));
+    const everyEdge = controlRows.flatMap((row) => edges.filter((edge) => edge.capabilityId === row.capabilityId).map((edge) => ({
+      id: uuidv7(), tenantId, assetEvidenceSourceId: row.assetEvidenceSourceId, capabilityId: row.capabilityId,
+      techniqueExternalId: edge.techniqueExternalId, function: edge.function,
+    })));
+    await db.insert(effects).values(everyEdge);
     const everyEdgeNamed = await figures();
 
-    await db.delete(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId));
-    await db.insert(measurementRuleTechniques).values(held);
+    await db.delete(effects).where(inArray(effects.id, everyEdge.map((row) => row.id)));
+    await db.insert(effects).values(held);
 
-    expect(asNamedByDefault.every((scenario) => 'aleMean' in scenario && scenario.aleMean !== null)).toBe(true);
-    expect(noneNamed).toEqual(asNamedByDefault);
-    expect(everyEdgeNamed).toEqual(asNamedByDefault);
+    expect(asDeclared.every((scenario) => 'aleMean' in scenario && scenario.aleMean !== null)).toBe(true);
+    expect(noneNamed).toEqual(asDeclared);
+    expect(everyEdgeNamed).toEqual(asDeclared);
   });
 
-  it('should map each definition to the controls today\'s measurement rules, platform families and measured layer give', async () => {
+  it('should map each definition to the controls its observations declare', async () => {
     const definitions = await db
       .selectDistinct({
         id: findingDefinitions.id,
@@ -326,35 +336,24 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       .from(findingDefinitions)
       .innerJoin(assetEvidence, eq(assetEvidence.definitionId, findingDefinitions.id))
       .where(sql`${findingDefinitions.kind} <> 'vulnerability'`);
-    const rules = await db
-      .select({ id: measurementRules.id, tenantId: measurementRules.tenantId, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
-      .from(measurementRules)
-      .where(and(eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
-    const ruleTechniques = Map.groupBy(await db.select().from(measurementRuleTechniques), (row) => row.ruleId);
-    const familyControls = Map.groupBy(await db
-      .select({ family: securityPlatformFamilies.platformTypeKey, capabilityId: securityPlatformFamilyControls.capabilityId })
-      .from(securityPlatformFamilyControls)
-      .innerJoin(securityPlatformFamilies, eq(securityPlatformFamilies.id, securityPlatformFamilyControls.familyId)), (row) => row.family);
     const capabilityIdOf = new Map((await db.select({ id: controlCapabilities.id, externalId: controlCapabilities.externalId }).from(controlCapabilities))
       .map((row) => [row.externalId, row.id]));
     const mapped = Map.groupBy(await db.select().from(findingDefinitionMappings), (row) => row.definitionId);
 
+    const declaredOf = (definition: (typeof definitions)[number]) => {
+      if (definition.kind !== 'expectation') {
+        return [];
+      }
+      const checkKind = TLS_PQC_CHECK_KINDS.find((kind) => kind === definition.misconfigurationKind);
+      const declared = definition.check === 'tls-pqc' && checkKind !== undefined ? tlsPqcCheckEffects(checkKind) : defenceFamilyEffects(definition.family ?? '');
+      return declared.controls ?? [];
+    };
     const expectedOf = (definition: (typeof definitions)[number]) => {
-      const controls = new Map<string, { measures: boolean, reach: number | null }>();
-      const techniques = new Set<string>();
-      for (const rule of rules.filter((candidate) => candidate.tenantId === definition.tenantId && candidate.check === definition.check
-        && candidate.kind === definition.misconfigurationKind)) {
-        controls.set(rule.capabilityId, { measures: false, reach: null });
-        (ruleTechniques.get(rule.id) ?? []).forEach((row) => techniques.add(`${rule.capabilityId}:${row.techniqueExternalId}:${row.function}`));
-      }
-      if (definition.kind === 'expectation') {
-        (familyControls.get(definition.family ?? '') ?? []).forEach((row) => controls.set(row.capabilityId, { measures: false, reach: null }));
-      }
-      if (definition.kind === 'expectation') {
-        MEASURED_CONTROLS.filter((control) => control.checkName === definition.check)
-          .forEach((control) => controls.set(capabilityIdOf.get(control.capabilityExternalId)!, { measures: true, reach: TLS_PQC_REACH }));
-      }
-      return { controls: Object.fromEntries(controls), techniques: [...techniques].sort() };
+      const controls = declaredOf(definition);
+      return {
+        controls: Object.fromEntries(controls.map((control) => [capabilityIdOf.get(control.id)!, { measures: control.measures !== undefined, reach: control.measures?.reach ?? null }])),
+        techniques: controls.flatMap((control) => (control.techniques ?? []).map((technique) => `${capabilityIdOf.get(control.id)!}:${technique.id}:${technique.function}`)).sort(),
+      };
     };
     const actualOf = (definitionId: string) => {
       const rows = mapped.get(definitionId) ?? [];

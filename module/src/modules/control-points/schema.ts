@@ -32,7 +32,6 @@ const literals = (values: ReadonlyArray<string>) => sql.raw(values.map((value) =
  * A mapping rule on one control or layer: the finding definitions its condition targets touch it. A
  * rule naming several controls is one row per control, sharing `ruleGroupId`, name, condition and
  * mode. A `misconfiguration` rule also holds the check and kind the engine still reads it by.
- * `isDefault` marks the tenant's built-in rules, which can be disabled and not removed.
  */
 export const measurementRules = pgTable('measurement_rules', {
   id: uuid('id').primaryKey(),
@@ -42,7 +41,6 @@ export const measurementRules = pgTable('measurement_rules', {
   type: text('type').notNull().$type<MeasurementRuleType>(),
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(true),
-  isDefault: boolean('is_default').notNull().default(false),
   /** The source reporting the misconfiguration, a check today. */
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationDefectKind>(),

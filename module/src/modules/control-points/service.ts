@@ -63,7 +63,6 @@ export interface MeasurementRuleGroup {
   /** The rule's own id, its first control's row id when it was created. */
   id: string,
   name: string,
-  isDefault: boolean,
   /** Whether any of its controls is, a rule being switched as a whole. */
   enabled: boolean,
   condition: MappingRuleCondition,
@@ -241,7 +240,6 @@ const groupsOf = (
   return {
     id: first.ruleGroupId,
     name: first.name,
-    isDefault: first.isDefault,
     enabled: rows.some((row) => row.enabled),
     condition: conditionOfRow(first),
     mode: first.mode,
@@ -328,7 +326,7 @@ export const controlPointsService = defineService('controlPoints', controlPoints
 
   getMappingRuleSources: async ({ repo }) => repo.findMappingRuleSources(),
 
-  /** Any rule, a default one included, all its controls at once. */
+  /** Any rule, all its controls at once. */
   setMeasurementRuleEnabled: async ({ atomic, eventOrigin }, ruleGroupId: string, enabled: boolean): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     await withRuleTimeouts(() => atomic(async ({ repo }) => {
@@ -394,10 +392,7 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     }));
   },
 
-  /**
-   * A default rule keeps its name, condition, mode and controls; only whether it is enabled and each
-   * control's techniques change. A control left out of a rule's controls leaves it, one added joins it.
-   */
+  /** A control left out of a rule's controls leaves it, one added joins it. */
   updateMappingRule: async ({ repo: outer, atomic, eventOrigin }, ruleGroupId: string, rule: MappingRuleInput): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     const input = { ...rule, condition: normalisedCondition(rule.condition) };
@@ -406,17 +401,6 @@ export const controlPointsService = defineService('controlPoints', controlPoints
       await repo.lockTenantMappingRules(tenantId);
       const rows = await ruleGroupOf(repo, ruleGroupId);
       const controls = new Map(input.controls.map((control) => [control.capabilityId, control]));
-      if (rows.some((row) => row.isDefault)) {
-        for (const row of rows) {
-          const techniques = controls.get(row.capabilityId)?.techniques;
-          if (techniques !== undefined) {
-            await checkRuleTechniques(repo, row.capabilityId, techniques);
-            await repo.setRuleTechniques(tenantId, row.id, techniques);
-          }
-        }
-        await repo.setRuleGroupEnabled(ruleGroupId, input.enabled);
-        return;
-      }
       await checkMappingRuleInput(repo, input, ruleGroupId);
       for (const control of input.controls) {
         await checkRuleTechniques(repo, control.capabilityId, control.techniques ?? []);
@@ -444,13 +428,12 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     }));
   },
 
-  /** The default rules are never removed. */
   deleteMeasurementRules: async ({ atomic, eventOrigin }, ruleGroupIds: ReadonlyArray<string>): Promise<void> => {
     const tenantId = requireTenantId(eventOrigin);
     await withRuleTimeouts(() => atomic(async ({ repo }) => {
       await repo.lockTenantMappingRules(tenantId);
       const rows = await repo.findRuleGroupRowIds(ruleGroupIds);
-      await repo.deleteMeasurementRules(rows.filter((row) => !row.isDefault).map((row) => row.id));
+      await repo.deleteMeasurementRules(rows.map((row) => row.id));
     }));
   },
 

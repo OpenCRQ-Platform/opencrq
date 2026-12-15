@@ -100,14 +100,7 @@ const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, stor
       header: t`Rule`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.name,
       cell: ({ row }): ReactElement => (
-        <span className="flex min-w-0 items-center gap-2">
-          {row.original.isDefault && (
-            <TooltipHint hint={t`Built-in rule`}>
-              <Icon name="lock" size={16} className="shrink-0 text-default-secondary" aria-label={t`Built-in rule`} />
-            </TooltipHint>
-          )}
-          <CutText value={row.original.name} className="font-medium" />
-        </span>
+        <CutText value={row.original.name} className="font-medium" />
       ),
     },
     ...heldConditionColumns(rules).map((column): ColumnDefWithOptionsHeader<MeasurementRule, unknown> => ({
@@ -187,15 +180,13 @@ const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, stor
             <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => onOpen(row.original)}>
               {t`Edit`}
             </IconActionsItem>
-            {!row.original.isDefault && (
-              <IconActionsItem
-                className="text-feedback-error-primary"
-                startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
-                onClick={() => onDelete(row.original)}
-              >
-                {t`Delete`}
-              </IconActionsItem>
-            )}
+            <IconActionsItem
+              className="text-feedback-error-primary"
+              startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
+              onClick={() => onDelete(row.original)}
+            >
+              {t`Delete`}
+            </IconActionsItem>
           </IconActions>
         </div>
       ),
@@ -263,8 +254,6 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const sourceValues = [...new Set([...allRules.map(ruleSourceValue), ...(filters.source === undefined ? [] : [filters.source])])].sort();
   const sourceLabel = (value: string) => (value === ANY_SOURCE ? t`Any source` : ruleSourceName(value));
   const shownRules = filterRules(allRules, filters, allTargets);
-  const yourRules = shownRules.filter((rule) => !rule.isDefault);
-  const builtInRules = shownRules.filter((rule) => rule.isDefault);
   const activeFilters = [filters.search, filters.source, filters.type, filters.mode, filters.status, countsAgainst]
     .filter((value) => value !== undefined && value !== '').length;
   const clearFilters = () => setFilters({ search: undefined, source: undefined, type: undefined, mode: undefined, status: undefined, countsAgainst: undefined });
@@ -347,28 +336,14 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
         <SectionCard
           titleVariant="heading"
           title={t`Your rules`}
-          titleAdornment={<Text variant="content-compact" className="text-default-secondary">{plural(yourRules.length, { one: '# rule', other: '# rules' })}</Text>}
+          titleAdornment={<Text variant="content-compact" className="text-default-secondary">{plural(shownRules.length, { one: '# rule', other: '# rules' })}</Text>}
         >
           <RulesTable
             {...tableProps}
-            rules={yourRules}
+            rules={shownRules}
             storageKey="measurement-rules-own"
             emptyState={activeFilters > 0 ? noMatch : <ListEmptyCard title={<Trans>No mapping rules yet</Trans>} body={intro} actions={null} />}
           />
-        </SectionCard>
-        <SectionCard
-          titleVariant="heading"
-          title={t`Built-in rules`}
-          titleAdornment={(
-            <Text variant="content-compact" className="text-default-secondary">
-              {plural(builtInRules.length, {
-                one: '# rule, shipped with every tenant: only its techniques and whether it is enabled can change',
-                other: '# rules, shipped with every tenant: only their techniques and whether they are enabled can change',
-              })}
-            </Text>
-          )}
-        >
-          <RulesTable {...tableProps} rules={builtInRules} storageKey="measurement-rules-built-in" emptyState={noMatch} />
         </SectionCard>
       </TooltipHintProvider>
       {canEdit && <MeasurementRuleDrawer open={drawerEditor !== null} rule={drawerEditor?.rule ?? null} prefill={editor === null ? prefill : undefined} onClose={closeDrawer} />}

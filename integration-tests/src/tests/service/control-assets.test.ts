@@ -218,8 +218,9 @@ describe('the assets a control covers', () => {
       expect(await verdictOf(archive)).toBe('expired');
       expect(await verdictOf(untestedCarrier)).toBe('untested');
       expect(await verdictOf(portal, 'DIT')).toBeNull();
+      // No check of its own measures the layer for the other tenant.
       expect(await services.withOrigin((await createTenantWithAdmin(services)).origin).crqIndicators
-        .getAssetControlVerdict({ supportingAssetId: portal, capabilityExternalId: 'DIT-PQC' })).toBe('untested');
+        .getAssetControlVerdict({ supportingAssetId: portal, capabilityExternalId: 'DIT-PQC' })).toBeNull();
     });
 
     it('answers null for a scope that does not exist', async () => {

@@ -1,9 +1,9 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, controlCapabilities, crqIndicatorsRepository, findingScores } from '@app/module';
+import { assetEvidence, controlCapabilities, crqIndicatorsRepository, findingDefinitions, findingScores } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -216,7 +216,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     expect((await assetFindings()).find((item) => item.misconfigurationKind === 'unrecognised_line')).toMatchObject({ currentState: 'dismissed', stateOrigin: 'no_longer_reported' });
   });
 
-  it('says a misconfiguration no enabled rule maps to a control has no effect on the engine', async () => {
+  it('says a check has no effect on the engine once a person removed every control the connector declares for it', async () => {
     await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [
       finding(WEAK_CERTIFICATE, ['oaev-portal']),
       finding('portal.example:993: TLS handshake failed (no answer) [handshake failed]', ['oaev-portal']),
@@ -224,12 +224,15 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     const countedOf = async () => Object.fromEntries((await assetFindings()).map((item) => [item.misconfigurationKind, item.misconfigurationCounted]));
     expect(await countedOf()).toEqual({ weak_certificate: true });
 
-    const rules = await services.withOrigin(adminOrigin).controlPoints.listMeasurementRules();
-    const weakCertificate = rules.find((candidate) => candidate.isDefault && candidate.misconfigurationKind === 'weak_certificate')!;
-    const everyCheck = rules.find((candidate) => candidate.isDefault && candidate.measures)!;
-    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(weakCertificate.ruleGroupId, false);
+    const [{ id: definitionId }] = await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
+      .where(and(eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.identifier, 'certificate_not_weak')));
+    const remove = async (externalId: string) => {
+      const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId));
+      await services.withOrigin(adminOrigin).controlPoints.removeMappingValue({ definitionId, capabilityId, techniqueExternalId: null });
+    };
+    await remove('DIT');
     expect(await countedOf()).toEqual({ weak_certificate: true });
-    await services.withOrigin(adminOrigin).controlPoints.setMeasurementRuleEnabled(everyCheck.ruleGroupId, false);
+    await remove('DIT-PQC');
 
     expect(await countedOf()).toEqual({ weak_certificate: false });
     expect(await misconfiguredAssetCounts()).toEqual([]);

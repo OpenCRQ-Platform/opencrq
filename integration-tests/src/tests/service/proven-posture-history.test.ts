@@ -15,6 +15,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { mapEveryFamilyByRules } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -101,6 +102,7 @@ describe('Proven posture history', () => {
     adminUserId = setup.userId;
     const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
     edrCapabilityId = capabilities.find((capability) => capability.externalId === 'EDR')!.id;
+    await mapEveryFamilyByRules(services, adminOrigin);
   });
 
   it('writes one tenant-level line per reachable control and credited function on the first run, tested or not', async () => {
@@ -347,6 +349,7 @@ describe('Proven posture history', () => {
 
   it('never reads nor touches another tenant’s lines', async () => {
     const tenantBId = await createTenant(services, adminUserId);
+    await mapEveryFamilyByRules(services, { type: 'client', userId: adminUserId, tenantId: tenantBId });
     await record(tenantBId);
     const tenantBLines = await linesOf(tenantBId);
     expect(tenantBLines.length).toBeGreaterThan(0);

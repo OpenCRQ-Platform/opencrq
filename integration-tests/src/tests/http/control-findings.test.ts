@@ -1,5 +1,6 @@
 import type { EventOrigin } from '@app/module';
-import { controlCapabilities } from '@app/module';
+import { controlCapabilities, findingDefinitions } from '@app/module';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
@@ -105,10 +106,10 @@ describe('Control findings (HTTP/tRPC)', () => {
     expect(res.json.result.data.total).toBe(2);
   });
 
-  it('should list nothing against the control once the rule mapping a kind to it is disabled', async () => {
-    const rules = await scoped().controlPoints.listMeasurementRules();
-    const legacy = rules.find((rule) => rule.misconfigurationKind === 'legacy_protocol')!;
-    await scoped().controlPoints.setMeasurementRuleEnabled(legacy.ruleGroupId, false);
+  it('should list nothing against the control once a person removes it from the mapping of the kind', async () => {
+    const [legacy] = await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
+      .where(and(eq(findingDefinitions.tenantId, DEFAULT_TENANT_ID), eq(findingDefinitions.identifier, 'legacy_protocol_refused')));
+    await scoped().controlPoints.removeMappingValue({ definitionId: legacy.id, capabilityId: ditId, techniqueExternalId: null });
 
     const res = await list({ countsAgainst: ditId });
 

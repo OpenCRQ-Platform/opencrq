@@ -32,7 +32,6 @@ const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: nu
 const rule = (id: string, overrides: Partial<MeasurementRule>): MeasurementRule => ({
   id,
   name: `Rule ${id}`,
-  isDefault: false,
   enabled: true,
   condition: NO_CONDITION,
   mode: 'add',
@@ -55,7 +54,7 @@ const rule = (id: string, overrides: Partial<MeasurementRule>): MeasurementRule 
 const RULES = [
   rule('00000000-0000-4000-8000-000000000001', { name: 'Tenable XZ', condition: { ...NO_CONDITION, source: 'tenable', code: { match: 'exact', value: 'CVE-2024-3094' } } }),
   rule('00000000-0000-4000-8000-000000000002', { name: 'Any TLS', condition: { ...NO_CONDITION, code: { match: 'regex', value: '^tls' } }, mode: 'replace' }),
-  rule('00000000-0000-4000-8000-000000000003', { name: 'Classical key exchange', isDefault: true, condition: { ...NO_CONDITION, kind: 'misconfiguration' } }),
+  rule('00000000-0000-4000-8000-000000000003', { name: 'Classical key exchange', condition: { ...NO_CONDITION, kind: 'misconfiguration' } }),
 ];
 
 const renderList = () => {
@@ -80,49 +79,41 @@ const renderList = () => {
 
 const headersOf = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((header) => header.textContent?.trim() ?? '').filter((text) => text !== '');
 
-const tables = async () => {
+const table = async () => {
   await screen.findByText('Classical key exchange');
-  const [own, builtIn] = screen.getAllByRole('table');
-  if (own === undefined || builtIn === undefined) {
-    throw new Error('Two rule tables expected');
-  }
-  return { own, builtIn };
+  return screen.getByRole('table');
 };
 
 describe('MeasurementRulesDataTable', () => {
-  it('splits the rules into your rules and the built-in rules', async () => {
+  it('lists every rule in one card, with no built-in section', async () => {
     renderList();
-    const { own, builtIn } = await tables();
+    const own = await table();
     expect(screen.getByText('Your rules')).toBeTruthy();
-    expect(screen.getByText('Built-in rules')).toBeTruthy();
+    expect(screen.queryByText('Built-in rules')).toBeNull();
+    expect(screen.getByText('3 rules')).toBeTruthy();
     expect(within(own).getByText('Tenable XZ')).toBeTruthy();
-    expect(within(own).queryByText('Classical key exchange')).toBeNull();
-    expect(within(builtIn).getByText('Classical key exchange')).toBeTruthy();
+    expect(within(own).getByText('Classical key exchange')).toBeTruthy();
   });
 
-  it('shows a condition column only where a rule of the card holds the condition', async () => {
+  it('shows a condition column only where a rule holds the condition', async () => {
     renderList();
-    const { own, builtIn } = await tables();
-    expect(headersOf(own)).toEqual(expect.arrayContaining(['Source', 'Code']));
-    expect(headersOf(own)).not.toContain('Type');
-    expect(headersOf(builtIn)).toContain('Type');
-    expect(headersOf(builtIn)).not.toContain('Source');
-    expect(headersOf(builtIn)).not.toContain('Code');
+    const own = await table();
+    expect(headersOf(own)).toEqual(expect.arrayContaining(['Source', 'Type', 'Code']));
+    expect(headersOf(own)).not.toContain('Sub-source');
+    expect(headersOf(own)).not.toContain('Finding name');
   });
 
   it('reads an unset condition as Any, a regular expression between slashes and an exact value plain', async () => {
     renderList();
-    const { own } = await tables();
-    expect(within(own).getByText('Any')).toBeTruthy();
+    const own = await table();
+    expect(within(own).getAllByText('Any')).not.toHaveLength(0);
     expect(within(own).getByText('/^tls/')).toBeTruthy();
     expect(within(own).getByText('CVE-2024-3094')).toBeTruthy();
     expect(within(own).getByText('Replace')).toBeTruthy();
   });
 
-  it('carries a lock on a built-in rule only', async () => {
+  it('carries a lock on no rule', async () => {
     renderList();
-    const { own, builtIn } = await tables();
-    expect(within(builtIn).getAllByLabelText('Built-in rule')).not.toHaveLength(0);
-    expect(within(own).queryAllByLabelText('Built-in rule')).toHaveLength(0);
+    expect(within(await table()).queryAllByLabelText('Built-in rule')).toHaveLength(0);
   });
 });

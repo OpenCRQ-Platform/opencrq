@@ -28,7 +28,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
+import { declareFamilyEffects, fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
@@ -751,7 +751,7 @@ describe('Control Validation Service', () => {
       await db.insert(assetEvidenceVerdicts).values([{
         id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: id, connectorId: null, isExposed: false, observedAt: runAt(500), recordedAt: runAt(500),
       }]);
-      await db.insert(assetEvidenceSources).values(Array.from({ length: 501 }, (_, index) => ({
+      const sources = await db.insert(assetEvidenceSources).values(Array.from({ length: 501 }, (_, index) => ({
         id: uuidv7(),
         tenantId: adminTenantId,
         assetEvidenceId: id,
@@ -762,7 +762,8 @@ describe('Control Validation Service', () => {
         isExposed: false,
         observedAt: runAt(index),
         evaluatedAt: runAt(index),
-      })));
+      }))).returning({ id: assetEvidenceSources.id });
+      await declareFamilyEffects(...sources.map((source) => source.id));
 
       const lines = await services.withOrigin(adminOrigin).controlValidation.getControlValidationEvidence(edrCapabilityId);
       expect(lines).toHaveLength(500);

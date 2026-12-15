@@ -13,12 +13,11 @@ interface ControlCardProps {
   control: Control<RuleFormValues>,
   setValue: UseFormSetValue<RuleFormValues>,
   targetOptions: Array<{ value: string, label: string }>,
-  locked: boolean,
   testable: boolean,
-  onRemove: (() => void) | null,
+  onRemove: () => void,
 }
 
-const ControlCard: FunctionComponent<ControlCardProps> = ({ index, control, setValue, targetOptions, locked, testable, onRemove }) => {
+const ControlCard: FunctionComponent<ControlCardProps> = ({ index, control, setValue, targetOptions, testable, onRemove }) => {
   const draft = useWatch({ control, name: `controls.${index}` });
   return (
     <div className="flex flex-col gap-4 rounded-sm border border-elevation-subtle-soft p-4">
@@ -40,7 +39,6 @@ const ControlCard: FunctionComponent<ControlCardProps> = ({ index, control, setV
                 onBlur={field.onBlur}
                 label={t`Control or layer`}
                 required
-                disabled={locked}
                 placeholder={t`Select a control or layer`}
                 emptyMessage={t`No control or layer found`}
                 error={fieldState.error?.message}
@@ -48,9 +46,7 @@ const ControlCard: FunctionComponent<ControlCardProps> = ({ index, control, setV
             )}
           />
         </div>
-        {onRemove !== null && (
-          <IconButton type="button" priority="tertiary" size="sm" icon={<Icon name="x" size={16} />} aria-label={t`Remove the control`} onClick={onRemove} />
-        )}
+        <IconButton type="button" priority="tertiary" size="sm" icon={<Icon name="x" size={16} />} aria-label={t`Remove the control`} onClick={onRemove} />
       </div>
       {testable && (
         <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-end gap-4">
@@ -58,7 +54,7 @@ const ControlCard: FunctionComponent<ControlCardProps> = ({ index, control, setV
             control={control}
             name={`controls.${index}.measures`}
             render={({ field }) => (
-              <Switch checked={field.value} onCheckedChange={field.onChange} disabled={locked} label={t`A pass measures it`} />
+              <Switch checked={field.value} onCheckedChange={field.onChange} label={t`A pass measures it`} />
             )}
           />
           {draft.measures && (
@@ -76,7 +72,6 @@ const ControlCard: FunctionComponent<ControlCardProps> = ({ index, control, setV
                   step={1}
                   label={t`Reach of a pass (%)`}
                   helperText={t`The share of the asset a pass speaks for.`}
-                  disabled={locked}
                   error={fieldState.error?.message}
                 />
               )}
@@ -104,14 +99,13 @@ interface MeasurementRuleControlsProps {
   control: Control<RuleFormValues>,
   setValue: UseFormSetValue<RuleFormValues>,
   targetOptions: Array<{ value: string, label: string }>,
-  locked: boolean,
   /** The rule targets expectations only, whose pass may measure a control. */
   testable: boolean,
   error: string | undefined,
 }
 
 /** What it touches: one card per control or layer, each with the techniques it opens. */
-export const MeasurementRuleControls: FunctionComponent<MeasurementRuleControlsProps> = ({ control, setValue, targetOptions, locked, testable, error }) => {
+export const MeasurementRuleControls: FunctionComponent<MeasurementRuleControlsProps> = ({ control, setValue, targetOptions, testable, error }) => {
   const controls = useFieldArray({ control, name: 'controls', keyName: 'fieldKey' });
   return (
     <section className="flex flex-col gap-3" aria-labelledby="measurement-rule-touches">
@@ -132,18 +126,15 @@ export const MeasurementRuleControls: FunctionComponent<MeasurementRuleControlsP
           control={control}
           setValue={setValue}
           targetOptions={targetOptions}
-          locked={locked}
           testable={testable}
-          onRemove={locked ? null : () => controls.remove(index)}
+          onRemove={() => controls.remove(index)}
         />
       ))}
-      {!locked && (
-        <div>
-          <Button type="button" priority="secondary" size="sm" startIcon={<Icon name="plus" size={16} />} onClick={() => controls.append(emptyControlDraft())}>
-            {t`Add a control or layer`}
-          </Button>
-        </div>
-      )}
+      <div>
+        <Button type="button" priority="secondary" size="sm" startIcon={<Icon name="plus" size={16} />} onClick={() => controls.append(emptyControlDraft())}>
+          {t`Add a control or layer`}
+        </Button>
+      </div>
     </section>
   );
 };

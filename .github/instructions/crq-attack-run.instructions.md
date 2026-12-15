@@ -827,10 +827,12 @@ lowers or measures are the rows of `finding_definition_mappings` its definition 
 (`decidingMappingRow`, `control-points/check-runs.ts`), read as `apply_mapping_rules()` wrote them from
 the tenant's mapping rules, in add or replace mode, and from the effects a source's message asserts;
 a row a removal drops counts for nothing. An expectation testing a technique for a defence family is a
-vote in tested efficacy and decides no asset alone. Every tenant gets enabled defaults
-(`DEFAULT_MISCONFIGURATION_RULES`, `DEFAULT_MEASURES_RULE`): no hybrid key exchange and no TLS 1.3
-(which rules out a hybrid key exchange) against `DIT-PQC`, legacy protocol and weak certificate against
-`DIT`, and every `tls-pqc` check measuring `DIT-PQC`, so the six checks all decide the layer. Each kind
+vote in tested efficacy and decides no asset alone. No tenant starts with a rule: the OpenAEV
+connector and the platform seed declare in each message's `effects` what it touches, through one
+function (`tlsPqcCheckEffects`, `defenceFamilyEffects`, `supporting-assets/openaev-effects.ts`): no
+hybrid key exchange and no TLS 1.3 (which rules out a hybrid key exchange) against `DIT-PQC`, legacy
+protocol and weak certificate against `DIT`, every `tls-pqc` check measuring `DIT-PQC`, so the six
+checks all decide the layer, and a technique test the controls its defence family implements. Each kind
 is a check of its own, one finding per asset with one observation per port, passed or failed
 (`buildTlsPqcMessages`); a failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
 definition no row names moves no figure. The mapping is read at every reading
@@ -867,7 +869,7 @@ scanner too, and its VULNERABILITY expectation never reads as a patch scan.
 **The per-asset score.** With `d = min(coefficient(bucket), cap)` the declared share of an asset and
 `r` the reach of a pass, read from the mapping: one definition's is the lowest a rule gives it, else the
 lowest a source gives, and the control's the largest of its definitions' (0.8 for the `tls-pqc`
-checks in the default rule, `TLS_PQC_REACH`: the check negotiates with the asset's TLS services and
+checks the connector declares, `TLS_PQC_REACH`: the check negotiates with the asset's TLS services and
 never sees its SSH or IKE flows):
 
 | The asset | Score |
