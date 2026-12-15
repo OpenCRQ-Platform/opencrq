@@ -2536,17 +2536,19 @@ export const supportingAssetsRepository = defineRepository({
     return matched;
   },
   /**
-   * Opens a call of the write path over the observations it is about to write, held or not yet
-   * (`mapping_call_begin`): the mapping is derived once, by `deriveMappingCall`, which the transaction
-   * must reach before it commits.
+   * Opens a call of the write path over the observations it is about to write, held or not yet: the
+   * mapping is derived once, by `deriveMappingCall`, which the transaction must reach before it commits.
    */
   beginMappingCall: async ({ db }, tenantId: string, observationIds: ReadonlyArray<string>): Promise<void> => {
-    for (let i = 0; i < observationIds.length; i += MAPPING_CALL_CHUNK) {
-      await db.insert(findingDefinitionMappingCalls).values(observationIds.slice(i, i + MAPPING_CALL_CHUNK).map((id) => ({ id, tenantId })));
+    const sorted = observationIds.toSorted();
+    for (let i = 0; i < sorted.length; i += MAPPING_CALL_CHUNK) {
+      // The insert's statement trigger (`mapping_call_begin`) opens the call and snapshots what these observations carry.
+      await db.insert(findingDefinitionMappingCalls).values(sorted.slice(i, i + MAPPING_CALL_CHUNK).map((id) => ({ id, tenantId })));
     }
   },
-  /** Derives the mapping of every definition the open call touched (`mapping_call_derive`), and closes the call. */
+  /** Derives the mapping of every definition the open call touched, and closes the call. */
   deriveMappingCall: async ({ db }, tenantId: string): Promise<void> => {
+    // The delete's statement trigger (`mapping_call_derive`) is what derives.
     await db.delete(findingDefinitionMappingCalls).where(eq(findingDefinitionMappingCalls.tenantId, tenantId));
   },
   /**
