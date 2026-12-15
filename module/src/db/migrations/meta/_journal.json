@@ -510,6 +510,13 @@
       "when": 1797294500461,
       "tag": "0072_observation_keeps_every_field",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797298044778,
+      "tag": "0073_observation_keeps_its_own_test",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -2247,6 +2247,9 @@ export const supportingAssetsRepository = defineRepository({
         firstSeenAt: observation.firstSeenAt,
         sourceFindingId: observation.sourceFindingId,
         externalReference: observation.externalReference,
+        scenarioName: observation.scenarioName,
+        runId: observation.runId,
+        injectId: observation.injectId,
         openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, observation.connectorId),
       })
       .from(observation)
@@ -2926,6 +2929,9 @@ export const supportingAssetsRepository = defineRepository({
       // A read that found no contract says nothing about the one held.
       sourceInjectorContractId: sql`CASE WHEN ${isNewer} AND excluded.source_injector_contract_id IS NOT NULL
         THEN excluded.source_injector_contract_id ELSE asset_evidence_sources.source_injector_contract_id END`,
+      scenarioName: newerOr('scenario_name'),
+      runId: newerOr('run_id'),
+      injectId: newerOr('inject_id'),
       reportedSeverity: newerOr('reported_severity'),
       severityLevel: newerOr('severity_level'),
       cvssScore: newerOr('cvss_score'),

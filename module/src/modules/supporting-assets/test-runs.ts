@@ -33,10 +33,9 @@ export const testRunSeenAt = sql.raw('"asset_evidence"."run_seen_at"');
 
 /**
  * `views` with `assetEvidence` read once per scenario a test result was reported in, through the
- * latest observation reporting it: the observation's scenario, verdict and dates in place of its
- * finding's. A finding holds every scenario that tested its definition on the asset, each one test
- * however many sources report it. The run and the scenario's name are the finding's own, on its own
- * scenario only.
+ * latest observation reporting it: the observation's scenario, its name, its run and inject, its
+ * verdict and dates in place of its finding's. A finding holds every scenario that tested its
+ * definition on the asset, each one test however many sources report it.
  */
 export const viewsByTestRun = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
@@ -44,7 +43,6 @@ export const viewsByTestRun = (
 ): SecuredSchema => {
   const finding = views.assetEvidence;
   const observation = views.assetEvidenceSources;
-  const ownScenario = sql`(${observation.scope} = '' or ${observation.scope} = ${finding.sourceScenarioId})`;
   const scenario = observationScenario({ views });
   // alias() takes a table, not the secured view.
   const newer = db
@@ -63,9 +61,9 @@ export const viewsByTestRun = (
     .select({
       ...columns,
       sourceScenarioId: sql<string | null>`${scenario}`.as('source_scenario_id'),
-      sourceScenarioName: sql<string | null>`case when ${ownScenario} then ${finding.sourceScenarioName} end`.as('source_scenario_name'),
-      sourceSimulationId: sql<string | null>`case when ${ownScenario} then ${finding.sourceSimulationId} end`.as('source_simulation_id'),
-      sourceInjectId: sql<string | null>`case when ${ownScenario} then ${finding.sourceInjectId} end`.as('source_inject_id'),
+      sourceScenarioName: sql<string | null>`${observation.scenarioName}`.as('source_scenario_name'),
+      sourceSimulationId: sql<string | null>`${observation.runId}`.as('source_simulation_id'),
+      sourceInjectId: sql<string | null>`${observation.injectId}`.as('source_inject_id'),
       evaluatedAt: sql<Date | null>`${observation.evaluatedAt}`.mapWith(observation.evaluatedAt).as('evaluated_at'),
       latestVerdictExposed: sql<boolean | null>`${observation.isExposed}`.as('latest_verdict_exposed'),
       latestVerdictObservedAt: sql<Date | null>`${observation.observedAt}`.mapWith(observation.observedAt).as('latest_verdict_observed_at'),

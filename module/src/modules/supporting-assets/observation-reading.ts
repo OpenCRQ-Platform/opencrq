@@ -7,8 +7,7 @@ import { TESTED_MISCONFIGURATION_CHECK } from './constants';
  * `tls-pqc` scope names its OpenAEV asset and port, and the port is read apart.
  */
 export const observationScope = (
-  observation: { origin: EvidenceSourceOrigin, scope: string, createdByName: string | null, scopeAssetName: string | null },
-  finding: { sourceScenarioId: string | null, sourceScenarioName: string | null },
+  observation: { origin: EvidenceSourceOrigin, scope: string, createdByName: string | null, scopeAssetName: string | null, scenarioName: string | null },
 ): string | null => {
   if (observation.origin === 'manual') {
     return observation.createdByName;
@@ -16,8 +15,8 @@ export const observationScope = (
   if (observation.scopeAssetName !== null) {
     return observation.scopeAssetName;
   }
-  if (observation.scope !== '' && observation.scope === finding.sourceScenarioId && finding.sourceScenarioName !== null) {
-    return finding.sourceScenarioName;
+  if (observation.scenarioName !== null) {
+    return observation.scenarioName;
   }
   if (observation.scope.startsWith(`${TESTED_MISCONFIGURATION_CHECK}:`)) {
     return observation.scope.split(':')[1] ?? null;

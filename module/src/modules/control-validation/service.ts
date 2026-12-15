@@ -221,9 +221,10 @@ export interface ValidationEvidenceLine {
   techniqueExternalId: string,
   function: CapabilityFunction,
   scenarioId: string | null,
-  /** The scenario name and simulation of the line's latest result. */
+  /** The scenario name, simulation and inject of the line's latest result. */
   scenarioName: string | null,
   simulationId: string | null,
+  injectId: string | null,
   /** The OpenAEV tenant of the asset measured last, which the scenario and its simulations belong to. */
   openaevTenantId: string | null,
   securityPlatformType: string,
@@ -276,6 +277,7 @@ const toLine = (row: EvidenceLineRow): ValidationEvidenceLine => ({
   scenarioId: row.scenarioId,
   scenarioName: row.scenarioName,
   simulationId: row.simulationId,
+  injectId: row.injectId,
   openaevTenantId: row.openaevTenantId,
   securityPlatformType: row.securityPlatformType,
   verdict: row.contradicted > 0 ? 'contradicted' : 'validated',

@@ -187,6 +187,7 @@ const lineResults = (
       scenarioId: sql<string | null>`${views.assetEvidence.sourceScenarioId}`.as('scenario_id'),
       scenarioName: sql<string | null>`${views.assetEvidence.sourceScenarioName}`.as('scenario_name'),
       simulationId: sql<string | null>`${views.assetEvidence.sourceSimulationId}`.as('simulation_id'),
+      injectId: sql<string | null>`${views.assetEvidence.sourceInjectId}`.as('inject_id'),
     })
     .from(views.assetEvidence)
     .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
@@ -254,10 +255,11 @@ type LineResults = ReturnType<typeof lineResults>;
 
 /**
  * `column` of the line's latest result: a line names the replay of its scenario that was measured
- * last, and of two measured at the same instant, the greater simulation id, then the greater name.
+ * last, and of two measured at the same instant, the greater simulation id, then the greater name,
+ * then the greater inject.
  */
 const latestOf = <T>(results: LineResults, column: SQL.Aliased<T>) =>
-  sql<T>`(array_agg(${column} order by ${results.measuredAt} desc, coalesce(${results.simulationId}, '') desc, coalesce(${results.scenarioName}, '') desc))[1]`;
+  sql<T>`(array_agg(${column} order by ${results.measuredAt} desc, coalesce(${results.simulationId}, '') desc, coalesce(${results.scenarioName}, '') desc, coalesce(${results.injectId}, '') desc))[1]`;
 
 /**
  * The control's evidence lines, one per (cell, function, family, vote key): contradicted when one of
@@ -282,6 +284,7 @@ const evidenceLines = (
       voteKey: results.voteKey,
       scenarioId: sql<string | null>`max(${results.scenarioId})`.as('line_scenario_id'),
       simulationId: latestOf<string | null>(results, results.simulationId).as('line_simulation_id'),
+      injectId: latestOf<string | null>(results, results.injectId).as('line_inject_id'),
       scenarioName: latestOf<string | null>(results, results.scenarioName).as('line_scenario_name'),
       latestSupportingAssetId: latestOf<string>(results, results.supportingAssetId).as('line_supporting_asset_id'),
       evaluatedAt: sql<Date>`max(${results.measuredAt})`.as('line_evaluated_at'),
@@ -440,6 +443,7 @@ export const controlValidationRepository = defineRepository({
         scenarioId: lines.scenarioId,
         scenarioName: lines.scenarioName,
         simulationId: lines.simulationId,
+        injectId: lines.injectId,
         openaevTenantId: openaevTenantOfAsset({ db, views }, lines.latestSupportingAssetId),
         evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidenceSources.evaluatedAt),
         validated: sql<number>`${lines.validated}`.mapWith(Number),
@@ -809,27 +813,40 @@ export const controlValidationRepository = defineRepository({
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds));
   },
 
-  /** A technique expectation finding with what names its test, none for a finding of another kind. */
-  findExpectationFinding: async ({ db, views }, evidenceId: string) => (await db
-    .select({
-      evidenceId: views.assetEvidence.id,
-      definitionId: views.assetEvidence.definitionId,
-      supportingAssetId: views.assetEvidence.supportingAssetId,
-      mitreTechniqueId: views.mitreTechniques.id,
-      parentTechniqueId: views.mitreTechniques.parentTechniqueId,
-      expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
-      securityPlatformType: views.assetEvidence.securityPlatformType,
-      sourceScenarioId: views.assetEvidence.sourceScenarioId,
-      sourceInjectId: views.assetEvidence.sourceInjectId,
-      resultsDisagree: sql<boolean>`(
-        select count(distinct ${views.assetEvidenceSources.result}) > 1 from ${views.assetEvidenceSources}
-        where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id} and ${views.assetEvidenceSources.status} = 'open'
-      )`,
-    })
-    .from(views.assetEvidence)
-    .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
-    .where(and(eq(views.assetEvidence.id, evidenceId), isNotNull(views.assetEvidence.expectationType)))
-    .limit(1)).at(0),
+  /**
+   * A technique expectation finding with what names its test, none for a finding of another kind: its
+   * inject is that of the run `findTestExpectations` reads on its own scenario, the finding's own when
+   * no result was reported there.
+   */
+  findExpectationFinding: async ({ db, views }, evidenceId: string) => {
+    const observation = views.assetEvidenceSources;
+    const ownScenarioRuns = sql`from ${observation}
+      where ${observation.assetEvidenceId} = ${views.assetEvidence.id}
+        and ${observation.result} is not null
+        and ${observationScenario({ views })} is not distinct from ${views.assetEvidence.sourceScenarioId}`;
+    return (await db
+      .select({
+        evidenceId: views.assetEvidence.id,
+        definitionId: views.assetEvidence.definitionId,
+        supportingAssetId: views.assetEvidence.supportingAssetId,
+        mitreTechniqueId: views.mitreTechniques.id,
+        parentTechniqueId: views.mitreTechniques.parentTechniqueId,
+        expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
+        securityPlatformType: views.assetEvidence.securityPlatformType,
+        sourceScenarioId: views.assetEvidence.sourceScenarioId,
+        sourceInjectId: sql<string | null>`case when exists (select 1 ${ownScenarioRuns})
+          then (select ${observation.injectId} ${ownScenarioRuns} order by coalesce(${observation.observedAt}, '-infinity') desc, ${observation.id} desc limit 1)
+          else ${views.assetEvidence.sourceInjectId} end`,
+        resultsDisagree: sql<boolean>`(
+          select count(distinct ${observation.result}) > 1 from ${observation}
+          where ${observation.assetEvidenceId} = ${views.assetEvidence.id} and ${observation.status} = 'open'
+        )`,
+      })
+      .from(views.assetEvidence)
+      .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+      .where(and(eq(views.assetEvidence.id, evidenceId), isNotNull(views.assetEvidence.expectationType)))
+      .limit(1)).at(0);
+  },
 
   /**
    * The expectation results one test left on one asset for one technique: those of its inject, else,

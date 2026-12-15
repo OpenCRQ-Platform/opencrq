@@ -173,17 +173,18 @@ export const CapabilityValidationEvidence = ({
           connectorSource: 'openaev',
           sourceScenarioId: row.original.scenarioId,
           sourceSimulationId: row.original.simulationId,
-          sourceInjectId: null,
+          sourceInjectId: row.original.injectId,
           sourceFindingId: null,
           openaevUrl,
           openaevTenantId: row.original.openaevTenantId,
         });
-        if (links.simulation === undefined) {
+        const link = links.inject ?? links.simulation;
+        if (link === undefined) {
           return null;
         }
         return (
           <a
-            href={links.simulation}
+            href={link}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 hover:underline"

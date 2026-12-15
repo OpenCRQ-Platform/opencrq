@@ -713,11 +713,11 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         }).nullable(),
         sourceFindingId: z.string().nullable(),
         externalReference: z.string().nullable(),
+        /** The run and the inject the observation's latest message named. */
+        runId: z.string().nullable(),
+        injectId: z.string().nullable(),
         openaevTenantId: z.string().nullable(),
       })),
-      sourceScenarioId: z.string().nullable(),
-      sourceSimulationId: z.string().nullable(),
-      sourceInjectId: z.string().nullable(),
     }).nullable())
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
