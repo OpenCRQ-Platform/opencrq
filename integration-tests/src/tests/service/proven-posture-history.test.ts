@@ -102,9 +102,9 @@ describe('Proven posture history', () => {
     });
     for (const { family } of await db.select({ family: securityPlatformFamilies.platformTypeKey }).from(securityPlatformFamilies)) {
       const evidenceId = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: evidenceId, supportingAssetId: assetId, tenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention', securityPlatformType: family, sourceScenarioId: 'every-family',
-      }]);
+      }]));
       const [{ id: sourceId }] = await db.insert(assetEvidenceSources).values([{
         id: uuidv7(), tenantId, assetEvidenceId: evidenceId, source: 'openaev', sourceFindingId: `every-family:${family}`, status: 'open', result: null,
       }]).returning({ id: assetEvidenceSources.id });
