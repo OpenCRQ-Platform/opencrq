@@ -1,14 +1,16 @@
 -- Hand-written, kept above the generated statements: takes at once every lock the migration needs.
 -- A sync writes a finding then its history and a dismissal writes the history then, through its
 -- trigger, the finding, so a lock taken on one table while a writer holds the other can deadlock.
--- A wait shorter than the deadlock check gives both locks up and retries instead. The share locks
--- block the writers, whose history trigger would still run the old function and leave the backfill
--- short of their rows, and let every reader through.
+-- A wait shorter than the deadlock check gives both locks up and retries instead. Writers that keep
+-- the tables busy past 30 s get a queued wait, which holds or fails on a deadlock, rather than an
+-- endless silent loop. The share locks block the writers, whose history trigger would still run the
+-- old function and leave the backfill short of their rows, and let every reader through.
 DO $$
 DECLARE
   previous_lock_timeout text := current_setting('lock_timeout');
+  retry_until timestamptz := clock_timestamp() + interval '30 seconds';
 BEGIN
-  LOOP
+  WHILE clock_timestamp() < retry_until LOOP
     BEGIN
       PERFORM set_config(
         'lock_timeout',
@@ -18,12 +20,17 @@ BEGIN
       LOCK TABLE tenants IN SHARE ROW EXCLUSIVE MODE;
       LOCK TABLE asset_evidence IN SHARE ROW EXCLUSIVE MODE;
       LOCK TABLE asset_evidence_history IN SHARE MODE;
-      EXIT;
+      PERFORM set_config('lock_timeout', previous_lock_timeout, true);
+      RETURN;
     EXCEPTION WHEN lock_not_available THEN
       PERFORM pg_sleep(0.05 + random() * 0.2);
     END;
   END LOOP;
+  RAISE WARNING 'Writers kept the finding tables locked for 30 s: waiting for them to take the migration locks';
   PERFORM set_config('lock_timeout', previous_lock_timeout, true);
+  LOCK TABLE tenants IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE asset_evidence IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE asset_evidence_history IN SHARE MODE;
 END
 $$;
 --> statement-breakpoint
