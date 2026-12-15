@@ -24,6 +24,8 @@ const TECHNIQUE = 'T1003';
 const CREDENTIAL_THEFT = 'scenario-credential-theft';
 const LATERAL_MOVEMENT = 'scenario-lateral-movement';
 
+const daysAgo = (days: number): Date => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
 describe('an observation keeps its own test', () => {
   let tenantId: string;
   let adminOrigin: EventOrigin;
@@ -117,6 +119,55 @@ describe('an observation keeps its own test', () => {
     ]);
   });
 
+  it('should read the results of the latest run of a finding\'s scenario on its list as on its page, a same-state run moving no finding', async () => {
+    const expectation = (tested: 'prevent' | 'detect', observedAt: Date, inject: string, passed: boolean) => techniqueMessage({
+      id: `${OPENAEV_ASSET}:${TECHNIQUE}:${tested}:EDR:${CREDENTIAL_THEFT}`, assetId, observedAt, technique: TECHNIQUE, tested, family: 'EDR',
+      scenario: CREDENTIAL_THEFT, passed, provenance: { scenario: 'Credential theft', run: inject.replace('inject', 'run'), inject },
+    });
+    await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
+      expectation('prevent', daysAgo(3), 'inject-1', false),
+      expectation('detect', daysAgo(3), 'inject-1', true),
+    ]);
+    await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
+      expectation('prevent', daysAgo(2), 'inject-2', false),
+      expectation('detect', daysAgo(2), 'inject-2', false),
+    ]);
+    const [prevention] = await db.select({ id: assetEvidence.id, injectId: assetEvidence.sourceInjectId }).from(assetEvidence)
+      .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.expectationType, 'prevention')));
+    expect(prevention.injectId).toBe('inject-1');
+
+    const [listed] = await services.withOrigin(adminOrigin).controlValidation.getTestExpectationResults([prevention.id]);
+    const page = await services.withOrigin(adminOrigin).controlValidation.getExpectationFindingReading(prevention.id);
+
+    expect(listed).toEqual({ evidenceId: prevention.id, prevention: 'got_through', detection: 'got_through' });
+    expect(page?.expectations.map(({ expectationType, result }) => ({ expectationType, verdict: result?.verdict }))).toEqual([
+      { expectationType: 'prevention', verdict: 'got_through' },
+      { expectationType: 'detection', verdict: 'got_through' },
+    ]);
+  });
+
+  it('should cast one vote for a test naming no scenario that two assets last reported in one run, whichever run moved each finding', async () => {
+    const [otherAssetId] = [...(await services.withOrigin(openaev.origin).supportingAssets.bulkUpsertAssets([{
+      name: 'web-03', exposure: 'internet_facing', categoryId: 'host', connectorId: openaev.id, source: 'openaev',
+      sourceAssetId: 'oaev-asset-9', criticality: 'high', firstSeenAt: new Date(), lastSeenAt: new Date(),
+      properties: { family: 'machine', hostname: 'web-03.corp.example' },
+    }])).values()];
+    const unscoped = (onAsset: string, observedAt: Date, run: string) => techniqueMessage({
+      id: `${onAsset}:${TECHNIQUE}:prevention:EDR`, assetId: onAsset, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', provenance: { run },
+    });
+    await fileObservations(services.withOrigin(openaev.origin), openaev.id, [unscoped(assetId, daysAgo(4), 'run-s1')]);
+    await fileObservations(services.withOrigin(openaev.origin), openaev.id, [unscoped(otherAssetId, daysAgo(3), 'run-s3')]);
+    await fileObservations(services.withOrigin(openaev.origin), openaev.id, [unscoped(assetId, daysAgo(1), 'run-s5'), unscoped(otherAssetId, daysAgo(1), 'run-s5')]);
+    expect((await db.select({ run: assetEvidence.sourceSimulationId }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId)).orderBy(asc(assetEvidence.sourceSimulationId))).map(({ run }) => run))
+      .toEqual(['run-s1', 'run-s3']);
+    const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
+    const edr = capabilities.find((capability) => capability.externalId === 'EDR')!.id;
+
+    const detail = await services.withOrigin(adminOrigin).controlValidation.getControlValidation(edr);
+
+    expect(detail.cells).toEqual([expect.objectContaining({ techniqueExternalId: TECHNIQUE, function: 'prevent', totalVotes: 1 })]);
+  });
+
   describe('the migration filling them on the observations already stored', () => {
     const OTHER_ASSET = 'oaev-asset-8';
 
@@ -167,6 +218,21 @@ describe('an observation keeps its own test', () => {
       ]);
       expect(await db.select({ id: assetEvidenceSources.id, updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.id))).toEqual(before);
       expect(await db.select({ history: count() }).from(assetEvidenceHistory)).toEqual([{ history }]);
+    });
+
+    it('should name no scenario on an observation of another source, even on a finding naming one', async () => {
+      await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', inject: 'inject-1' });
+      await db.insert(assetEvidenceSources).values({
+        id: uuidv7(), tenantId, assetEvidenceId: await findingId(), origin: 'manual', source: 'manual', connectorId: null, sourceFindingId: null, scope: '',
+      });
+      await asBeforeTheMigration();
+
+      await migrate();
+
+      expect((await db.select({ source: assetEvidenceSources.source, scenarioName: assetEvidenceSources.scenarioName }).from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.source)))).toEqual([
+        { source: 'manual', scenarioName: null },
+        { source: 'openaev', scenarioName: 'Credential theft' },
+      ]);
     });
 
     it('should take the run and the inject of each observation\'s latest verdict line, and none where it has no line', async () => {
