@@ -560,8 +560,7 @@ const seedFindings = async (
       const createdAt = daysAgo(now, ageInDays);
       const drawnDismissed = prng() < SHARE_DISMISSED;
       const drawnDismissedAt = drawnDismissed ? daysAgo(now, 1 + Math.floor(prng() * Math.min(30, ageInDays))) : createdAt;
-      // Four draws no finding reads any more: dropping them would shift every later draw and seed
-      // another estate than the one measured.
+      // Four unread draws, kept so every later draw is unchanged.
       for (let unread = 0; unread < 4; unread++) {
         prng();
       }
