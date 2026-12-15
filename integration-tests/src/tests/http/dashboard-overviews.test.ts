@@ -7,6 +7,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -55,7 +56,7 @@ describe('Dashboard overviews payload (HTTP/tRPC)', () => {
     };
     const attach = async (supportingAssetId: string, cveId: string) => {
       const id = uuidv7();
-      await db.insert(assetEvidence).values([{ id, supportingAssetId, tenantId, cveId, userId: adminId }]);
+      await db.insert(assetEvidence).values(await withDefinitions([{ id, supportingAssetId, tenantId, cveId, userId: adminId }]));
       return id;
     };
 

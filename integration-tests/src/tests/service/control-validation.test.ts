@@ -32,6 +32,7 @@ import { declareFamilyEffects, fileTechniqueResult, insertSyncedVerdict } from '
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -744,7 +745,7 @@ describe('Control Validation Service', () => {
       const assetId = await createAsset('Workstation');
       const id = uuidv7();
       const runAt = (index: number) => new Date(daysAgo(10).getTime() + index * 60_000);
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id,
         supportingAssetId: assetId,
         tenantId: adminTenantId,
@@ -755,7 +756,7 @@ describe('Control Validation Service', () => {
         sourceScenarioName: 'Scenario 0',
         sourceSimulationId: 'simulation-0',
         evaluatedAt: runAt(500),
-      }]);
+      }]));
       await db.insert(assetEvidenceVerdicts).values([{
         id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: id, connectorId: null, isExposed: false, observedAt: runAt(500), recordedAt: runAt(500),
       }]);

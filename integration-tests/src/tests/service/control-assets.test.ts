@@ -17,6 +17,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { recordCheckRuns } from '../../helpers/check-runs';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -75,9 +76,9 @@ describe('the assets a control covers', () => {
 
   // A run already holds the checks it failed: the finding is the same one.
   const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind) => {
-    await db.insert(assetEvidence).values({
+    await db.insert(assetEvidence).values(await withDefinition({
       id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: kind === 'unrecognised_line' ? null : 443,
-    }).onConflictDoNothing();
+    })).onConflictDoNothing();
   };
 
   const assetsOf = async (origin: EventOrigin = adminOrigin, capabilityId = ditId, scope: string | null = null) => {

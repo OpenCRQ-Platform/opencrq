@@ -25,6 +25,7 @@ import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
 import { seedAttackRunScenario } from './attack-run-scenario';
 import { FULLY_ANSWERED_PROFILE_ANSWERS } from './financial-profile-answers';
+import { withDefinition } from './finding-definitions';
 import { DISRUPTION_DESCRIPTION, MALWARE_BY_OUTCOME } from './threat-analyses-fixtures';
 
 export interface ObservedJobFixtureContext {
@@ -54,16 +55,15 @@ const scoringEstate: ObservedJobFixture = async ({ services, db, tenantId, admin
   const cveId = uuidv7();
   // A weakness class, so the run also reads the tenant's weakness link.
   await db.insert(cve).values([{ id: cveId, tenantId, cveId: 'CVE-2024-0001', epss: 0.5, kev: true, kevUpdatedAt: new Date(), cwe: ['CWE-287'] }]);
-  await db.insert(assetEvidence).values([{ id: uuidv7(), supportingAssetId: assetId, tenantId, cveId }]);
+  await db.insert(assetEvidence).values([await withDefinition({ supportingAssetId: assetId, tenantId, cveId }, db)]);
   // A technique finding beside the CVE one, which the run never scores and only clears.
-  await db.insert(assetEvidence).values([{
-    id: uuidv7(),
+  await db.insert(assetEvidence).values([await withDefinition({
     supportingAssetId: assetId,
     tenantId,
     mitreTechniqueId: TECHNIQUE_T1003,
     expectationType: 'prevention',
     evaluatedAt: new Date(),
-  }]);
+  }, db)]);
 };
 
 /**
@@ -363,7 +363,7 @@ const provenPostureEstate: ObservedJobFixture = async ({ services, db, tenantId,
   });
   const evidenceId = uuidv7();
   const measuredAt = new Date(Date.now() - 3 * 86_400_000);
-  await db.insert(assetEvidence).values([{
+  await db.insert(assetEvidence).values([await withDefinition({
     id: evidenceId,
     supportingAssetId: assetId,
     tenantId,
@@ -372,7 +372,7 @@ const provenPostureEstate: ObservedJobFixture = async ({ services, db, tenantId,
     securityPlatformType: 'EDR',
     sourceScenarioId: 'observed-scenario',
     evaluatedAt: measuredAt,
-  }]);
+  }, db)]);
   await db.insert(assetEvidenceHistory).values([{
     id: uuidv7(),
     tenantId,

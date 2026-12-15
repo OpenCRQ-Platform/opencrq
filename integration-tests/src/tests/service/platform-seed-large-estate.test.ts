@@ -323,7 +323,7 @@ describe('Platform Seed - large estate profile', () => {
       .where(and(GENERATED_ASSET_NAME, eq(assetEvidence.currentState, 'dismissed')));
     expect(dismissed.closedNoLaterThanOpened).toBe(0);
 
-    // A retirement is learned at the walk whose statement closed the observation, never after it.
+    // A retirement is learned when its observation is closed, never after it.
     const [retirements] = await db
       .select({
         count: sql<number>`count(*)::int`,
@@ -356,7 +356,7 @@ describe('Platform Seed - large estate profile', () => {
     expect(await historyRows()).toBe(before);
   });
 
-  it('should store on every finding the state and verdict its logs hold, since the seed writes them without its triggers', async () => {
+  it('should store on every finding the state and verdict its logs hold', async () => {
     let outcome: { changed: number, total: number } | undefined;
     await db.transaction(async (tx) => {
       await tx.execute(sql`create temp table stored_before on commit drop as

@@ -47,11 +47,8 @@ describe('the large estate ids', () => {
 
   const SCRAMBLED = {
     asset: ids.largeEstateAssetId,
-    finding: ids.largeEstateFindingId,
-    findingHistory: (index: number) => ids.largeEstateFindingHistoryId(index, 0),
     dependency: ids.largeEstateDependencyId,
     assetSource: ids.largeEstateAssetSourceId,
-    findingSource: ids.largeEstateFindingSourceId,
   };
 
   const idsOf = (make: (index: number) => string) => Array.from({ length: 2_000 }, (_, index) => make(index));

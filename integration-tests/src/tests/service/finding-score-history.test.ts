@@ -7,6 +7,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { MAXIMAL_CVSS_VECTOR } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -61,9 +62,9 @@ describe('Finding score history and daily metrics', () => {
       kevUpdatedAt: signals.kev ? new Date() : null,
     }]);
     const evidenceId = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id: evidenceId, supportingAssetId: assetId, tenantId: ownerTenantId, cveId: cveRowId,
-    }]);
+    }]));
     return evidenceId;
   };
 

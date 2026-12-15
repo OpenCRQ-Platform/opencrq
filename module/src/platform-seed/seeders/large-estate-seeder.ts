@@ -21,13 +21,10 @@
  * exercises the cost of a neighbour's estate; a uniform site, segment and host tree where a real
  * park's chains are ragged; and no lifeline rows, so the daily metric series stays as short as the
  * ordinary seed leaves it.
- *
- * The score projection is written here rather than left to the recompute job that owns it in
- * production: scoring hundreds of thousands of findings in the worker takes far longer than a boot,
- * and a Findings page with no projection has nothing to page over, which is what is being measured.
  */
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import type { AssetCategory, AssetCriticality, EvidenceState, SupportingAssetExposure } from '../../modules/supporting-assets/schema';
+import { eq, sql } from 'drizzle-orm';
+import type { ObservationMessage, ValidObservationMessage } from '../../modules/supporting-assets/observation-message';
+import type { AssetCategory, AssetCriticality, SupportingAssetExposure } from '../../modules/supporting-assets/schema';
 import type { SeedContext } from '../platform-seed-registry';
 import {
   AttackOutcome_DataBreachResale,
@@ -41,16 +38,12 @@ import {
   BusinessValueCategory_PersonalData,
   BusinessValueCategory_ServicesUnderCommitments,
 } from '../../modules/business-value-categories/data';
-import { composeParts } from '../../modules/finding-score/engine';
 import { deriveAssetName } from '../../modules/supporting-assets/derived-name';
-import { UNEVALUATED_LET_THROUGH } from '../../modules/finding-score/constants';
 import { createPrng, deriveSeed } from '../../modules/crq-indicators/engine/prng';
 import { cve, cveAffectedVersions, cveReferences } from '../../modules/cve/schema';
-import { cveTechniqueMapping } from '../../modules/technique-mapping/schema';
 import { deriveSeedId } from '../../seed-ids';
 import { declaredEstate } from '../../modules/declared-estate/schema';
 import { financialProfiles } from '../../modules/financial-profiles/schema';
-import { findingScores } from '../../modules/finding-score/schema';
 import {
   LossDriver_CrisisCommunications,
   LossDriver_ForensicsIncidentManagement,
@@ -60,11 +53,10 @@ import {
 import { organizationAssets, organizationCountries, organizations } from '../../modules/organizations/schema';
 import { primaryAssetBusinessValueCategories } from '../../modules/business-value-categories/schema';
 import { primaryAssets } from '../../modules/primary-assets/schema';
-import { resolveSeverityBand } from '../../modules/finding-score/bands';
 import { riskScenarioBusinessValueCategories, riskScenarioPrimaryAssets, riskScenarios } from '../../modules/risk-scenarios/schema';
 import { scenarioLossEstimates } from '../../modules/scenario-loss-estimates/schema';
 import { supportToPrimaryLinks, supportToSupportLinks } from '../../modules/asset-dependencies/schema';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetMachineProperties, supportingAssets, supportingAssetSources } from '../../modules/supporting-assets/schema';
+import { supportingAssetMachineProperties, supportingAssets, supportingAssetSources } from '../../modules/supporting-assets/schema';
 import { countryCatalogId } from '../../modules/countries/data';
 import { sectorCatalogId } from '../../modules/sectors/data';
 import { acmeCorpDeclaredEstate } from '../data/declared-estate';
@@ -76,9 +68,6 @@ import {
   largeEstateAssetId,
   largeEstateAssetSourceId,
   largeEstateDependencyId,
-  largeEstateFindingHistoryId,
-  largeEstateFindingId,
-  largeEstateFindingSourceId,
   largeEstateLossEstimateId,
   largeEstatePrimaryAssetId,
   largeEstatePrimaryLinkId,
@@ -88,6 +77,7 @@ import {
   User_Admin,
 } from '../data/ids';
 import { registerPlatformSeed } from '../platform-seed-registry';
+import { seededDefenderMessages } from '../findings-sources';
 import { deriveAcmeQuestionnaireEstimates } from './scenario-loss-estimates-seeder';
 
 /**
@@ -221,12 +211,13 @@ const NAME_PREFIX_BY_CATEGORY: Record<AssetCategory, string> = {
 };
 
 /**
- * The notify triggers fire once per row, and a million of them would put a million messages on the
- * `data_changed` queue for a seed nobody is watching. User triggers only: the foreign keys keep
- * checking every row this seeder writes. Nothing rings for these rows, so no job waiting on a
- * table's doorbell wakes for them and the estate is picked up by the daily passes alone.
+ * Their notify triggers fire once per row, and a million of them would put a million messages on the
+ * `data_changed` queue for a seed nobody is watching. Only those: the triggers projecting a finding's
+ * state and applying the mapping rules are the path every finding takes. Nothing rings for these
+ * rows, so no job waiting on a table's doorbell wakes for them and the estate is picked up by the
+ * daily passes alone.
  */
-const BULK_TABLES = [
+const QUIET_TABLES = [
   'supporting_assets',
   'supporting_asset_sources',
   'supporting_asset_machine_properties',
@@ -234,11 +225,21 @@ const BULK_TABLES = [
   'asset_evidence_sources',
   'asset_evidence_history',
   'asset_evidence_verdicts',
-  'finding_scores',
   'support_to_support_links',
   'support_to_primary_links',
   'organization_assets',
 ] as const;
+
+/** What one call to the service carries: a sync run sends a large estate's findings in pages too. */
+const MESSAGES_PER_CALL = 5_000;
+
+const DISMISSAL_REASON = 'No longer reported by the vulnerability scanner.';
+
+/** A closing takes no reason from its evidence, so a dismissal states its own. */
+const reasonOf = (message: ValidObservationMessage): string | null =>
+  message.status === 'not_reported' ? DISMISSAL_REASON : message.evidence ?? null;
+
+const acmeDefenderOrigin = { type: 'job', tenantId: Tenant_Acme, jobKind: 'microsoft-graph-sync', interactive: false } as const;
 
 /** Each hangs on mapped supporting assets of its own. */
 const PRIMARY_ASSET_SPECS = [
@@ -497,44 +498,31 @@ const seedAssets = async (
   return firstSeenDaysAgo;
 };
 
-/**
- * One stored exploitation claim per CVE the profile draws on, or nothing when it has none. The
- * engine names a `weakestTechniqueId` only from the exploitation side, so an impact or weakness
- * row named there is a projection no recompute would produce. A CVE the topology rule alone
- * answers stays unnamed: that rule reads the asset, and the first recompute names it.
- */
-const resolveWeakestTechniques = async (
-  { db, services }: SeedContext,
-  cveRowIds: Array<string>,
-): Promise<Map<string, string>> => {
-  await services.withOrigin({ type: 'system' }).techniqueMapping.resolveTechniquesForCves(cveRowIds);
-  const mappings = await db
-    .select({ cveId: cveTechniqueMapping.cveId, mitreTechniqueId: cveTechniqueMapping.mitreTechniqueId })
-    .from(cveTechniqueMapping)
-    .where(and(
-      eq(cveTechniqueMapping.tenantId, Tenant_Acme),
-      inArray(cveTechniqueMapping.cveId, cveRowIds),
-      eq(cveTechniqueMapping.role, 'exploitation_technique'),
-      ne(cveTechniqueMapping.lane, 'structural'),
-    ))
-    .orderBy(cveTechniqueMapping.cveId, cveTechniqueMapping.mitreTechniqueId);
-  const byCveId = new Map<string, string>();
-  for (const mapping of mappings) {
-    if (!byCveId.has(mapping.cveId)) {
-      byCveId.set(mapping.cveId, mapping.mitreTechniqueId);
-    }
-  }
-  return byCveId;
-};
+interface SeededFinding {
+  assetId: string,
+  deviceId: string,
+  cve: string,
+}
 
+/** One dated call to the service. Of two at one instant, the lower `order` runs first. */
+interface Send {
+  at: Date,
+  order: number,
+  messages: Array<ObservationMessage>,
+}
+
+/**
+ * Files the findings through the supporting assets service as Microsoft Defender's messages, each
+ * call dated as received: a finding opened the day it appeared, closed the day its asset's walk left
+ * it out, and the open ones re-reported by the walk that last saw their asset.
+ */
 const seedFindings = async (
-  ctx: SeedContext,
+  { db, services }: SeedContext,
   { assetCount, findingCount, now, firstSeenDaysAgo }:
     { assetCount: number, findingCount: number, now: Date, firstSeenDaysAgo: Int16Array },
 ): Promise<void> => {
-  const { db } = ctx;
   const cveRows = await db
-    .select({ id: cve.id })
+    .select({ id: cve.id, code: cve.cveId })
     .from(cve)
     .where(eq(cve.tenantId, Tenant_Acme))
     .orderBy(cve.id);
@@ -545,37 +533,22 @@ const seedFindings = async (
     return;
   }
 
-  const techniqueByCveId = await resolveWeakestTechniques(ctx, cveRows.map((row) => row.id));
   const counts = planFindingsPerAsset(assetCount, findingCount, cveRows.length);
-  // Scattered rather than sequential: a connector fills that table over months, and a seeder
-  // writing in order would hand every reader index locality no production tenant has.
-  const stride = coprimeStride(findingCount);
   const prng = createPrng(deriveSeed(Organization_AcmeRetailNetwork, 'large-estate-scores'));
-  let evidence: Array<typeof assetEvidence.$inferInsert> = [];
-  let evidenceSources: Array<typeof assetEvidenceSources.$inferInsert> = [];
-  let history: Array<typeof assetEvidenceHistory.$inferInsert> = [];
-  let verdicts: Array<typeof assetEvidenceVerdicts.$inferInsert> = [];
-  let scores: Array<typeof findingScores.$inferInsert> = [];
-  let written = 0;
-
-  const flush = async () => {
-    // eslint-disable-next-line app/no-finding-table-write -- hundreds of thousands of findings for performance measures, which filing message by message through the service cannot seed in the time a measure allows
-    await insertInBatches(evidence, (rows) => db.insert(assetEvidence).values(rows));
-    evidence = [];
-    // eslint-disable-next-line app/no-finding-table-write -- hundreds of thousands of findings for performance measures, which filing message by message through the service cannot seed in the time a measure allows
-    await insertInBatches(evidenceSources, (rows) => db.insert(assetEvidenceSources).values(rows));
-    evidenceSources = [];
-    await insertInBatches(history, (rows) => db.insert(assetEvidenceHistory).values(rows));
-    history = [];
-    await insertInBatches(verdicts, (rows) => db.insert(assetEvidenceVerdicts).values(rows));
-    verdicts = [];
-    await insertInBatches(scores, (rows) => db.insert(findingScores).values(rows));
-    scores = [];
+  const sends = new Map<string, Send>();
+  const send = (at: Date, order: number, messages: ReadonlyArray<ObservationMessage>) => {
+    const key = `${at.getTime()}:${order}`;
+    const entry = sends.get(key) ?? { at, order, messages: [] };
+    sends.set(key, entry);
+    entry.messages.push(...messages);
   };
 
   for (let assetIndex = 0; assetIndex < assetCount; assetIndex++) {
     const drawn = new Set<number>();
     const assetLastSeen = assetLastSeenAt(now, prng);
+    const assetId = largeEstateAssetId(assetIndex);
+    const deviceId = `defender-large-estate-${assetIndex}`;
+    const reportedAtLastWalk: Array<SeededFinding> = [];
     for (let position = 0; position < counts[assetIndex]; position++) {
       // The same pair twice is one finding, and the unique index says so: a collision walks to the
       // next CVE rather than dropping the finding the plan counted on.
@@ -584,136 +557,49 @@ const seedFindings = async (
         cveIndex = (cveIndex + 1) % cveRows.length;
       }
       drawn.add(cveIndex);
-      const cveId = cveRows[cveIndex].id;
+      const finding = { assetId, deviceId, cve: cveRows[cveIndex].code };
 
-      const findingIndex = (written * stride) % findingCount;
-      written += 1;
-      const evidenceId = largeEstateFindingId(findingIndex);
-      // Three orderings a flat draw breaks, closed by the three bounds below: a finding predating
-      // the asset it hangs on, a dismissal predating the finding it closes, and a sighting
-      // predating the finding it reports.
+      // Three orderings a flat draw breaks, closed by the bounds below: a finding predating the
+      // asset it hangs on, a dismissal predating the finding it closes, and a sighting predating
+      // the finding it reports.
       const ageInDays = 1 + Math.floor(prng() * Math.min(240, firstSeenDaysAgo[assetIndex]));
       const createdAt = daysAgo(now, ageInDays);
       const drawnDismissed = prng() < SHARE_DISMISSED;
       const drawnDismissedAt = drawnDismissed ? daysAgo(now, 1 + Math.floor(prng() * Math.min(30, ageInDays))) : createdAt;
+      // Four draws no finding reads any more: dropping them would shift every later draw and seed
+      // another estate than the one measured.
+      for (let unread = 0; unread < 4; unread++) {
+        prng();
+      }
+      send(createdAt, 0, seededDefenderMessages({ observedAt: createdAt, findings: [finding] }));
       // Only a walk of its asset retires a finding, so one created after the asset's last walk stays open.
       const dismissed = drawnDismissed && createdAt.getTime() < assetLastSeen.getTime() - 60_000;
-      // Learned at a walk, so never after the asset's last one, and after the opening row: readers
-      // break a tie between the two on the id, which carries no order.
-      const currentStateSince = dismissed
-        ? new Date(Math.max(createdAt.getTime() + 1, Math.min(drawnDismissedAt.getTime(), assetLastSeen.getTime())))
-        : createdAt;
-      const currentState: EvidenceState = dismissed ? 'dismissed' : 'applicable';
-      // A dismissed finding stopped being reported when it was dismissed, before the walk that left it out.
-      const lastReportedAt = dismissed
-        ? new Date(Math.min(currentStateSince.getTime(), assetLastSeen.getTime() - 60_000))
-        : new Date(Math.max(assetLastSeen.getTime(), createdAt.getTime()));
-
-      evidence.push({
-        id: evidenceId,
-        supportingAssetId: largeEstateAssetId(assetIndex),
-        tenantId: Tenant_Acme,
-        cveId,
-        userId: null,
-        evaluatedAt: lastReportedAt,
-        createdAt,
-        updatedAt: currentStateSince,
-        // The triggers are off for this bulk write, so the stored state and verdict are written with the row.
-        currentState,
-        currentStateChangedAt: currentStateSince,
-        currentStateSince,
-        currentStateOrigin: dismissed ? 'no_longer_reported' : 'exposed',
-        latestVerdictExposed: true,
-        latestVerdictObservedAt: createdAt,
-      });
-
-      evidenceSources.push({
-        id: largeEstateFindingSourceId(findingIndex),
-        tenantId: Tenant_Acme,
-        assetEvidenceId: evidenceId,
-        connectorId: IntegrationSetting_AcmeMicrosoftGraph,
-        sourceFindingId: `defender-large-estate-finding-${findingIndex}`,
-        source: 'microsoft_graph',
-        status: dismissed ? 'not_reported' : 'open',
-        isExposed: true,
-        firstSeenAt: createdAt,
-        lastSeenAt: lastReportedAt,
-        lastReportedAt,
-        evaluatedAt: lastReportedAt,
-        observedAt: dismissed ? assetLastSeen : lastReportedAt,
-      });
-
-      // The sync writes a finding's opening row when it first reports it.
-      history.push({
-        id: largeEstateFindingHistoryId(findingIndex, 0),
-        tenantId: Tenant_Acme,
-        assetEvidenceId: evidenceId,
-        stateChangedAt: createdAt,
-        state: 'applicable',
-        reason: null,
-        changedByUserId: null,
-        origin: 'exposed',
-        observedAt: createdAt,
-      });
-      verdicts.push({
-        id: largeEstateFindingHistoryId(findingIndex, 0),
-        tenantId: Tenant_Acme,
-        assetEvidenceId: evidenceId,
-        connectorId: IntegrationSetting_AcmeMicrosoftGraph,
-        sourceFindingId: `defender-large-estate-finding-${findingIndex}`,
-        isExposed: true,
-        observedAt: createdAt,
-        recordedAt: createdAt,
-      });
-
       if (dismissed) {
-        history.push({
-          id: largeEstateFindingHistoryId(findingIndex, 1),
-          tenantId: Tenant_Acme,
-          assetEvidenceId: evidenceId,
-          stateChangedAt: currentStateSince,
-          state: 'dismissed',
-          reason: 'No longer reported by the vulnerability scanner.',
-          changedByUserId: null,
-          origin: 'no_longer_reported',
-          observedAt: currentStateSince,
-        });
+        // Learned at a walk, so never after the asset's last one, and after the opening: of two
+        // writes at one instant, the state cannot tell which came first.
+        const goneAt = new Date(Math.max(createdAt.getTime() + 1, Math.min(drawnDismissedAt.getTime(), assetLastSeen.getTime())));
+        send(goneAt, 1, seededDefenderMessages({ observedAt: goneAt, findings: [finding] }).map((message) => ({ ...message, status: 'not_reported' as const })));
+      } else if (assetLastSeen.getTime() > createdAt.getTime()) {
+        reportedAtLastWalk.push(finding);
       }
-
-      const reachability = 0.2 + prng() * 0.8;
-      const threat = prng();
-      const exploitationRoll = prng();
-      const potentialImpact = 0.2 + prng() * 0.8;
-      const weakestTechniqueId = techniqueByCveId.get(cveId) ?? null;
-      const exploitationLetThrough = weakestTechniqueId === null ? UNEVALUATED_LET_THROUGH : exploitationRoll;
-      const impactLetThrough = UNEVALUATED_LET_THROUGH;
-      // The engine's own composition, called rather than copied, so the seeded band and the one the
-      // recompute writes over it cannot drift apart.
-      const { exploitability, impact, score } = composeParts(
-        ((reachability + threat) / 2) * exploitationLetThrough,
-        potentialImpact * impactLetThrough,
-      );
-      scores.push({
-        assetEvidenceId: evidenceId,
-        tenantId: Tenant_Acme,
-        score,
-        band: resolveSeverityBand(score),
-        exploitability,
-        impact,
-        potentialImpact,
-        exploitationLetThrough,
-        impactLetThrough,
-        reachability,
-        threat,
-        weakestTechniqueId,
-        scoreChangedAt: currentStateSince,
-      });
     }
-    if (evidence.length >= ASSETS_PER_FLUSH) {
-      await flush();
+    // Received now, each dated by the walk that saw it, so a reader windowing on recency has a spread to find.
+    send(now, 2, seededDefenderMessages({ observedAt: assetLastSeen, findings: reportedAtLastWalk }));
+  }
+
+  const defender = services.withOrigin(acmeDefenderOrigin).supportingAssets;
+  let analyzed = false;
+  for (const { at, order, messages } of [...sends.values()].toSorted((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order)) {
+    if (order === 1 && !analyzed) {
+      // Inside one transaction the planner still costs these tables at their size before the seed,
+      // so every closing would read the findings table whole.
+      await db.execute(sql.raw('analyze asset_evidence, asset_evidence_sources, asset_evidence_history, asset_evidence_verdicts, finding_definitions, supporting_assets, supporting_asset_sources, cve'));
+      analyzed = true;
+    }
+    for (let start = 0; start < messages.length; start += MESSAGES_PER_CALL) {
+      await defender.applyObservations(IntegrationSetting_AcmeMicrosoftGraph, messages.slice(start, start + MESSAGES_PER_CALL), { at, reasonOf });
     }
   }
-  await flush();
 };
 
 const seedScopeAndScenarios = async (
@@ -901,18 +787,16 @@ registerPlatformSeed('large-estate', async (ctx) => {
   await db.insert(cve).values(buildAcmeCveRows(now, 'large-estate'));
   await db.insert(cveReferences).values(buildAcmeCveReferenceRows('large-estate'));
   await db.insert(cveAffectedVersions).values(buildAcmeCveAffectedVersionRows('large-estate'));
-  for (const table of BULK_TABLES) {
-    await db.execute(sql.raw(`ALTER TABLE ${table} DISABLE TRIGGER USER`));
+  for (const table of QUIET_TABLES) {
+    await db.execute(sql.raw(`ALTER TABLE ${table} DISABLE TRIGGER ${table}_notify_data_changed`));
   }
-  // The trigger filing a finding's definition is what fills its not-null `definition_id`.
-  await db.execute(sql.raw('ALTER TABLE asset_evidence ENABLE TRIGGER asset_evidence_file_definition'));
   const firstSeenDaysAgo = await seedAssets(ctx, { assetCount: options.assets, now });
   await seedScopeAndScenarios(ctx, { assetCount: options.assets, mappedCount: options.mappedAssets, now });
   await seedFindings(ctx, { assetCount: options.assets, findingCount: options.findings, now, firstSeenDaysAgo });
   // The seed runs in one transaction, so a failure restores the triggers by rolling back. Re-enabling
   // them on the way out of an error would run inside the aborted transaction and mask it.
-  for (const table of BULK_TABLES) {
-    await db.execute(sql.raw(`ALTER TABLE ${table} ENABLE TRIGGER USER`));
+  for (const table of QUIET_TABLES) {
+    await db.execute(sql.raw(`ALTER TABLE ${table} ENABLE TRIGGER ${table}_notify_data_changed`));
   }
   // This scope's financial profile is written after `scenario-loss-estimates` derived the others.
   await deriveAcmeQuestionnaireEstimates(ctx.services);

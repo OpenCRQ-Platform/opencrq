@@ -11,6 +11,7 @@ import { fileObservations, weaknessMessage } from '../../helpers/finding-message
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { legacyRuleInput } from '../../helpers/mapping-rules';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -561,7 +562,7 @@ describe('Asset protecting controls', () => {
       const originB: EventOrigin = { type: 'client', userId: adminUserId, tenantId: tenantBId };
       const assetB = await createAsset('Tenant B portal', originB);
       const evidenceId = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: evidenceId,
         supportingAssetId: assetB,
         tenantId: tenantBId,
@@ -570,7 +571,7 @@ describe('Asset protecting controls', () => {
         securityPlatformType: ISPM,
         sourceScenarioId: 'scenario-b',
         evaluatedAt: daysAgo(1),
-      }]);
+      }]));
       await insertSyncedVerdict(evidenceId, 'dismissed', daysAgo(1));
 
       const t1110 = (await control('IDP'))?.standsOn.find((entry) => entry.externalId === 'T1110');

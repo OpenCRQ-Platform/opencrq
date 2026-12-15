@@ -13,6 +13,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { getWorkerDbName, pgConfig } from '../../setup/pg-config';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -277,9 +278,9 @@ describe('data_changed doorbell hygiene', () => {
   it('should not ring when only a sync date moves, in the via-FK trigger function', async () => {
     const assetId = await createAsset('Evidence asset');
     const evidenceId = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id: evidenceId, supportingAssetId: assetId, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention',
-    }]);
+    }]));
     const sourceId = uuidv7();
     await db.insert(assetEvidenceSources).values([{ source: 'unknown', id: sourceId, tenantId, assetEvidenceId: evidenceId, reportedSeverity: 'low' }]);
     const inserted = await waitForEvent((event) => event.table === 'asset_evidence_sources' && event.op === 'INSERT');

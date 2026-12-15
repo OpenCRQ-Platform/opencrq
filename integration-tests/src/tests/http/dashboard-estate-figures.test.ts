@@ -8,6 +8,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -58,16 +59,16 @@ describe('Dashboard estate figure endpoints (HTTP/tRPC)', () => {
       { id: exploitedCveId, tenantId, cveId: 'CVE-2026-0501', cvss: 9.1, kev: true, kevUpdatedAt: new Date() },
       { id: plainCveId, tenantId, cveId: 'CVE-2026-0502', cvss: 5.0 },
     ]);
-    await db.insert(assetEvidence).values([
+    await db.insert(assetEvidence).values(await withDefinitions([
       { id: uuidv7(), supportingAssetId: exposedId, tenantId, cveId: exploitedCveId, userId: adminId },
       { id: uuidv7(), supportingAssetId: internalId, tenantId, cveId: plainCveId, userId: adminId },
-    ]);
+    ]));
     await services.withOrigin(origin).findingScore.recomputeFindingScores();
 
     const techniqueEvidenceId = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id: techniqueEvidenceId, supportingAssetId: exposedId, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(),
-    }]);
+    }]));
     await insertSyncedVerdict(techniqueEvidenceId, 'dismissed', new Date());
 
     openScopeId = uuidv7();

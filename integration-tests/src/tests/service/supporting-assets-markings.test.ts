@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -175,10 +176,10 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
     findings = { open: uuidv7(), red: uuidv7() };
     cveFindings = { open: uuidv7(), red: uuidv7() };
     for (const key of ['open', 'red'] as const) {
-      await db.insert(assetEvidence).values({
+      await db.insert(assetEvidence).values(await withDefinition({
         id: findings[key], supportingAssetId: assetIds.get(key)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(),
-      });
-      await db.insert(assetEvidence).values({ id: cveFindings[key], supportingAssetId: assetIds.get(key)!, tenantId, cveId, evaluatedAt: new Date() });
+      }));
+      await db.insert(assetEvidence).values(await withDefinition({ id: cveFindings[key], supportingAssetId: assetIds.get(key)!, tenantId, cveId, evaluatedAt: new Date() }));
     }
     await db.insert(findingScores).values([
       { assetEvidenceId: cveFindings.open, tenantId, score: 6, band: 'medium' },

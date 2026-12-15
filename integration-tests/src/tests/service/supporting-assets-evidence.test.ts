@@ -9,6 +9,7 @@ import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/fi
 import { holdWriteOpen, waitUntilBlockedByAnotherBackend } from '../../helpers/held-transaction';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinition, withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -97,7 +98,8 @@ describe('Supporting Assets Service', () => {
 
       await expect(attach(foreignCveId)).rejects.toThrow('CVE not found');
       await expect(attach(uuidv7())).rejects.toThrow('CVE not found');
-      await expect(db.insert(assetEvidence).values({ id: uuidv7(), tenantId: adminTenantId, supportingAssetId: assetId, cveId: foreignCveId }))
+      const { definitionId } = await withDefinition({ tenantId: adminTenantId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection' });
+      await expect(db.insert(assetEvidence).values({ id: uuidv7(), tenantId: adminTenantId, supportingAssetId: assetId, cveId: foreignCveId, definitionId }))
         .rejects.toMatchObject({ cause: { code: '23503', constraint: 'asset_evidence_cve_tenant_fk' } });
       expect(await db.select().from(assetEvidence)).toHaveLength(0);
     });
@@ -156,9 +158,9 @@ describe('Supporting Assets Service', () => {
 
     it('should refuse a hand entry when the same finding is filed while it runs, and keep nothing of the entry', async () => {
       const syncedId = uuidv7();
-      const syncing = holdWriteOpen((tx) => tx.insert(assetEvidence).values({
+      const syncing = holdWriteOpen(async (tx) => tx.insert(assetEvidence).values(await withDefinition({
         id: syncedId, tenantId: adminTenantId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection',
-      }));
+      }, tx)));
       await syncing.locked;
 
       const entering = services.withOrigin(adminOrigin).supportingAssets.createEvidence({
@@ -859,10 +861,10 @@ describe('Supporting Assets Service', () => {
         ['closes', 'applicable' as const, false, 'wording of the larger id'],
       ])('%s a finding on two sources tied at one instant with the wording their ids settle', async (_, priorState, isExposed, expectedReason) => {
         const evidenceId = uuidv7();
-        await db.insert(assetEvidence).values({
+        await db.insert(assetEvidence).values(await withDefinition({
           id: evidenceId, tenantId: adminTenantId, supportingAssetId: assetId,
           mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'SIEM',
-        });
+        }));
         if (priorState !== null) {
           await insertSyncedVerdict(evidenceId, priorState, new Date('2026-01-01T00:00:00Z'), { connectorId, observed: false });
         }
@@ -1165,12 +1167,12 @@ describe('Supporting Assets Service', () => {
       changes: Array<[Date, 'applicable' | 'dismissed']>,
     ): Promise<void> => {
       const id = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id, tenantId: adminTenantId, supportingAssetId,
         cveId: 'cveId' in flaw ? flaw.cveId : null,
         mitreTechniqueId: 'mitreTechniqueId' in flaw ? flaw.mitreTechniqueId : null,
         expectationType: 'mitreTechniqueId' in flaw ? 'detection' : null,
-      }]);
+      }]));
       for (const [stateChangedAt, state] of changes) {
         await db.insert(assetEvidenceHistory).values({
           id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: id, stateChangedAt, observedAt: stateChangedAt, state, origin: state === 'applicable' ? 'exposed' : 'not_exposed',

@@ -25,6 +25,7 @@ import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { recordCheckRuns } from '../../helpers/check-runs';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -62,9 +63,9 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
 
   // A run already holds the checks it failed: the finding is the same one.
   const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind, port: number | null = 443) => {
-    await db.insert(assetEvidence).values({
+    await db.insert(assetEvidence).values(await withDefinition({
       id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
-    }).onConflictDoNothing();
+    })).onConflictDoNothing();
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
       eq(assetEvidence.supportingAssetId, supportingAssetId),
       eq(assetEvidence.misconfigurationKind, kind),

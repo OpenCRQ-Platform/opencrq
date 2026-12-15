@@ -6,6 +6,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -36,9 +37,9 @@ describe('Evidence lists (HTTP/tRPC)', () => {
     await db.insert(cve).values([{ id: cveUuid, tenantId, cveId: 'CVE-2021-44228', cveTitle: 'Log4Shell' }]);
     cveEvidenceId = uuidv7();
     await scoped.supportingAssets.createEvidence({ id: cveEvidenceId, supportingAssetId, cve: { rowId: cveUuid }, userId: adminId });
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id: uuidv7(), supportingAssetId, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'SIEM',
-    }]);
+    }]));
   });
 
   it('should page the assets a CVE is found on', async () => {

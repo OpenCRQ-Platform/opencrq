@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -85,7 +86,7 @@ describe('Writes keyed on an id refuse the rows a member cannot read', () => {
     const cveRowId = uuidv7();
     await db.insert(cve).values({ id: cveRowId, tenantId, cveId: 'CVE-2026-0001' });
     findingId = uuidv7();
-    await db.insert(assetEvidence).values({ id: findingId, supportingAssetId: red, tenantId, cveId: cveRowId, userId: adminId });
+    await db.insert(assetEvidence).values(await withDefinition({ id: findingId, supportingAssetId: red, tenantId, cveId: cveRowId, userId: adminId }));
   });
 
   const dismiss = (origin: EventOrigin) => services.withOrigin(origin).supportingAssets.dismissEvidence({

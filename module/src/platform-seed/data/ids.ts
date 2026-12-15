@@ -364,16 +364,12 @@ export const FinancialProfile_AcmeRetailNetwork = '019edb28-0013-7000-8000-00000
 // === Large estate profile ===
 export const Organization_AcmeRetailNetwork = '019edb28-0017-7000-8000-000000000001';
 export const largeEstateAssetId = (index: number): string => scrambledRowId('0018', index);
-export const largeEstateFindingId = (index: number): string => scrambledRowId('0019', index);
-export const largeEstateFindingHistoryId = (index: number, historyIndex: number): string =>
-  scrambledRowId('001a', index * 10 + historyIndex);
 export const largeEstateDependencyId = (index: number): string => scrambledRowId('001b', index);
 export const largeEstatePrimaryLinkId = (index: number): string => seededRowId('001c', index);
 export const largeEstatePrimaryAssetId = (index: number): string => seededRowId('001d', index);
 export const largeEstateScenarioId = (index: number): string => seededRowId('001e', index);
 export const largeEstateLossEstimateId = (index: number): string => seededRowId('001f', index);
 export const largeEstateAssetSourceId = (index: number): string => scrambledRowId('0020', index);
-export const largeEstateFindingSourceId = (index: number): string => scrambledRowId('0021', index);
 
 // === Treatment Plans ===
 export const TreatmentPlan_HardenIdentity = '019edb28-0022-7000-8000-000000000001';

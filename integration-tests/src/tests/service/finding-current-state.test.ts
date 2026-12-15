@@ -9,6 +9,7 @@ import { rederiveFindingStates } from '../../helpers/finding-state-rederivation'
 import { overlappingWrites } from '../../helpers/overlapping-writes';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -43,14 +44,14 @@ describe('The stored current state of a finding', () => {
   ): Promise<string> => {
     const id = uuidv7();
     const tenantId = options.tenantId ?? adminTenantId;
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId: options.supportingAssetId ?? assetId,
       tenantId,
       cveId: await insertCve(tenantId),
       userId: adminUserId,
       ...(options.createdAt ? { createdAt: options.createdAt } : {}),
-    }]);
+    }]));
     return id;
   };
 

@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -62,7 +63,7 @@ describe('A unique CVE finding\'s techniques', () => {
   ): Promise<string> => {
     const id = uuidv7();
     const owner = options.tenantId ?? tenantId;
-    await db.insert(assetEvidence).values([{ id, supportingAssetId, tenantId: owner, cveId: cveRef, userId }]);
+    await db.insert(assetEvidence).values(await withDefinitions([{ id, supportingAssetId, tenantId: owner, cveId: cveRef, userId }]));
     await db.insert(findingScores).values([{
       assetEvidenceId: id, tenantId: owner, score: 60, band: resolveSeverityBand(60),
     }]);

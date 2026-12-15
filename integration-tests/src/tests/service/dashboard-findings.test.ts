@@ -9,6 +9,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -100,7 +101,7 @@ describe('Dashboard Findings Service', () => {
     } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId: adminTenantId,
@@ -108,7 +109,7 @@ describe('Dashboard Findings Service', () => {
       userId: options.userId === undefined ? adminUserId : options.userId,
       sourceScenarioId: options.sourceScenarioId ?? null,
       createdAt: options.createdAt ?? daysAgo(30),
-    }]);
+    }]));
     return id;
   };
 
@@ -118,14 +119,14 @@ describe('Dashboard Findings Service', () => {
   const attachTechniqueFinding = async (supportingAssetId: string, externalId: string): Promise<string> => {
     const id = uuidv7();
     scenario += 1;
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId: adminTenantId,
       mitreTechniqueId: TECHNIQUE_BY_EXTERNAL_ID.get(externalId)!.id,
       expectationType: 'detection',
       sourceScenarioId: `scenario-${scenario}`,
-    }]);
+    }]));
     return id;
   };
 
@@ -594,9 +595,9 @@ describe('Dashboard Findings Service', () => {
       const daysOpen = 30;
       const findings = Array.from({ length: 134 }, (_, index) => ({ cveId: uuidv7(), evidenceId: uuidv7(), createdAt: daysAgo(index * 3) }));
       await db.insert(cve).values(findings.map((finding, index) => ({ id: finding.cveId, tenantId: adminTenantId, cveId: `CVE-STEADY-${index}` })));
-      await db.insert(assetEvidence).values(findings.map((finding) => ({
+      await db.insert(assetEvidence).values(await withDefinitions(findings.map((finding) => ({
         id: finding.evidenceId, supportingAssetId: asset, tenantId: adminTenantId, cveId: finding.cveId, createdAt: finding.createdAt,
-      })));
+      }))));
       await db.insert(assetEvidenceHistory).values(findings
         .filter((finding) => finding.createdAt.getTime() + daysOpen * DAY_MS <= Date.now())
         .map((finding) => {

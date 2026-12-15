@@ -7,6 +7,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -155,7 +156,7 @@ describe('Asset protecting controls (HTTP/tRPC)', () => {
     const insertResult = async (technique: string, securityPlatformType: string): Promise<string> => {
       const evidenceId = uuidv7();
       const evaluatedAt = new Date(Date.now() - 86_400_000);
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: evidenceId,
         supportingAssetId,
         tenantId,
@@ -166,7 +167,7 @@ describe('Asset protecting controls (HTTP/tRPC)', () => {
         sourceScenarioName: 'Credential attack drill',
         sourceSimulationId: 'simulation-1',
         evaluatedAt,
-      }]);
+      }]));
       await insertSyncedVerdict(evidenceId, 'applicable', evaluatedAt);
       return evidenceId;
     };

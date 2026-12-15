@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -34,24 +35,24 @@ describe('The findings lists by list state', () => {
 
   const cveFinding = async (cveId: string): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{ id, supportingAssetId: assetId, tenantId: adminTenantId, cveId: await insertCve(cveId) }]);
+    await db.insert(assetEvidence).values(await withDefinitions([{ id, supportingAssetId: assetId, tenantId: adminTenantId, cveId: await insertCve(cveId) }]));
     return id;
   };
 
   const techniqueFinding = async (expectationType: 'prevention' | 'detection' = 'prevention'): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType,
-    }]);
+    }]));
     return id;
   };
 
   const checkFinding = async (port: number, kind: 'no_tls13' | 'no_hybrid_key_exchange' | 'unrecognised_line' = 'no_tls13'): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId: assetId, tenantId: adminTenantId,
       misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
-    }]);
+    }]));
     return id;
   };
 
@@ -68,10 +69,10 @@ describe('The findings lists by list state', () => {
 
   const weaknessFinding = async (check: 'openaev-weakness' | 'xtm-one-weakness', detail: string): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId: assetId, tenantId: adminTenantId,
       misconfigurationCheck: check, misconfigurationKind: check === 'openaev-weakness' ? 'openaev_weakness' : 'xtm_one_weakness', misconfigurationDetail: detail,
-    }]);
+    }]));
     return id;
   };
 
@@ -194,9 +195,9 @@ describe('The findings lists by list state', () => {
       const failedCheck = await checkFinding(8443, 'no_hybrid_key_exchange');
       await recordCauses(failedCheck, 'exposed');
       const failedTechnique = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: failedTechnique, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection',
-      }]);
+      }]));
       await recordCauses(failedTechnique, 'exposed');
       const read = services.withOrigin(adminOrigin).findingScore;
 

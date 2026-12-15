@@ -7,6 +7,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { legacyRuleInput } from '../../helpers/mapping-rules';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -72,9 +73,9 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     { state = 'applicable', port = 443, tenant = tenantId }: { state?: 'applicable' | 'dismissed', port?: number, tenant?: string } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values({
+    await db.insert(assetEvidence).values(await withDefinition({
       id, tenantId: tenant, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port, currentState: state,
-    });
+    }));
     if (tenant === tenantId) {
       await db.insert(assetEvidenceSources).values({ source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date() });
     }

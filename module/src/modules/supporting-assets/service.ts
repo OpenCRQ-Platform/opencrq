@@ -1525,7 +1525,7 @@ const closeUnreportedInScopes = async (
 };
 
 interface ObservationBatchOptions {
-  /** Why each message was sent, kept on its observation and on the history row a closing writes; its evidence when absent. */
+  /** Why each message was sent, kept on its observation (its evidence when absent) and on the history row a closing writes (none when absent). */
   reasonOf?: (message: ValidObservationMessage) => string | null,
   replay?: SeedReplay,
 }
@@ -3406,7 +3406,7 @@ export const supportingAssetsService = defineService(
    * applied under its registration: the later of two messages for an id stands, and an id sent on
    * another asset moves there, closing the observation it left. Returns one answer per message.
    */
-  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, dated?: SeedReplay) => {
+  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, dated?: SeedReplay & Pick<ObservationBatchOptions, 'reasonOf'>) => {
     const replay = seedReplayOf(dated);
     if (messages.length === 0) {
       return [];
@@ -3422,7 +3422,7 @@ export const supportingAssetsService = defineService(
         connector,
         messages.map(fitObservationMessage),
         (standing) => resolveConnectorObservations(ctx, connector, standing.map(({ message }) => message)),
-        { replay },
+        { replay, reasonOf: dated?.reasonOf },
       );
       return applied;
     });

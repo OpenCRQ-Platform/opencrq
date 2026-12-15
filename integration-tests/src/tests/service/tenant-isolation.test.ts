@@ -19,6 +19,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createAdminUser, createTenant, createTenantUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -243,16 +244,16 @@ describe('Multi-tenant Isolation', () => {
 
     const createFinding = async (origin: EventOrigin, tenantId: string) => {
       const assetEvidenceId = uuidv7();
-      await db.insert(assetEvidence).values({
+      await db.insert(assetEvidence).values(await withDefinition({
         id: assetEvidenceId, supportingAssetId: await createAsset(origin), tenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
-      });
+      }));
       return assetEvidenceId;
     };
 
     it('should refuse in the database a finding filed under another tenant than its asset', async () => {
-      await expect(db.insert(assetEvidence).values({
-        id: uuidv7(), supportingAssetId: await createAsset(userBOrigin), tenantId: tenantAId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
-      })).rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'asset_evidence_asset_tenant_fk' } });
+      await expect(db.insert(assetEvidence).values(await withDefinition({
+        supportingAssetId: await createAsset(userBOrigin), tenantId: tenantAId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
+      }))).rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'asset_evidence_asset_tenant_fk' } });
     });
 
     it('should refuse in the database a finding history row filed under another tenant than its finding', async () => {
