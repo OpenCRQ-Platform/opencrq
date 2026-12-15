@@ -35,7 +35,7 @@ import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
 import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
-import { isUniqueViolationOf } from '../../db/pg-errors';
+import { isLockTimeout, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
@@ -76,6 +76,9 @@ import { diffMemberships, matchPushedGroup, normalizePushedGroups } from './asse
 
 // PostgreSQL limit: 65535 params per query. With ~10 cols per row, 1000 rows stays safe.
 const BATCH_CHUNK_SIZE = 1000;
+
+/** Findings or definitions the purge reads, locks and deletes in one transaction. */
+const PURGE_PAGE_SIZE = 1000;
 
 /**
  * Takes what failed when a push's call was recorded, after its observations committed: the push
@@ -1741,6 +1744,8 @@ const applyObservationBatch = async (
         closedIds.add(id);
       }
     }
+    // A closing is a message received, whatever date its source gives it.
+    await repo.setEvidenceSourcesReportedAt(closings.map(({ bound }) => bound.id), receivedAt);
     for (const { entry, bound } of closings) {
       if (!closedIds.has(bound.id)) {
         // The observation already says it, or an open of the same instant outweighs it.
@@ -3374,6 +3379,70 @@ export const supportingAssetsService = defineService(
       await repo.reopenRetiredObservations(sourceIds);
     }
     return refreshed;
+  },
+
+  /**
+   * Deletes, whole, the tenant's findings no source observes any more (`unobservedSince`), then the
+   * definitions of a vulnerability or a misconfiguration no finding carries, a page per transaction.
+   * `signal` is read between two pages, and the next run walks again from the start. A page of
+   * definitions waits for the messages in flight, and is left to the next run when one holds it too
+   * long. Runs as a job, whose origin no marking narrows: a finding out of a member's clearance would
+   * otherwise read as absent.
+   */
+  purgeUnobservedFindings: async ({ atomic, eventOrigin }, params: { silentSince: Date, signal?: AbortSignal }) => {
+    if (eventOrigin.type !== 'job') {
+      throw newError('The finding purge runs as a job, whose origin no marking narrows');
+    }
+    const tenantId = requireTenantId(eventOrigin);
+    const { silentSince, signal } = params;
+    let findings = 0;
+    let after: string | null = null;
+    while (signal?.aborted !== true) {
+      const cursor = after;
+      const page = await atomic(async ({ repo: atomicRepo }) => {
+        const ids = await atomicRepo.findFindingIdsPage(cursor, PURGE_PAGE_SIZE);
+        const locked = await atomicRepo.lockUnobservedFindings(ids, silentSince);
+        return { last: ids.at(-1) ?? null, read: ids.length, deleted: await atomicRepo.deleteUnobservedFindings(locked, silentSince) };
+      });
+      findings += page.deleted;
+      after = page.last;
+      if (page.read < PURGE_PAGE_SIZE) {
+        break;
+      }
+    }
+    let definitions = 0;
+    let afterDefinition: { kind: string, identifier: string } | null = null;
+    let definitionsHeld = false;
+    while (signal?.aborted !== true) {
+      const cursor = afterDefinition;
+      try {
+        const page = await atomic(async ({ repo: atomicRepo }) => {
+          const rows = await atomicRepo.findPurgeableDefinitionsPage(cursor, PURGE_PAGE_SIZE);
+          const candidates = rows.filter((row) => !row.carried).map((row) => row.id);
+          if (candidates.length > 0) {
+            await atomicRepo.holdTenantFilings(tenantId);
+          }
+          const last = rows.at(-1);
+          return {
+            last: last === undefined ? null : { kind: last.kind, identifier: last.identifier },
+            read: rows.length,
+            deleted: await atomicRepo.deleteDefinitionsWithoutFinding(candidates),
+          };
+        });
+        definitions += page.deleted;
+        afterDefinition = page.last;
+        if (page.read < PURGE_PAGE_SIZE) {
+          break;
+        }
+      } catch (error) {
+        if (!isLockTimeout(error)) {
+          throw error;
+        }
+        definitionsHeld = true;
+        break;
+      }
+    }
+    return { findings, definitions, definitionsHeld, aborted: signal?.aborted === true };
   },
 
   /**

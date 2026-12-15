@@ -240,7 +240,7 @@ describe('XTM One evidence push', () => {
     expect(await db.select({ id: assetEvidence.id }).from(assetEvidence)).toHaveLength(0);
   });
 
-  it('ignores a push older than the one applied, yet dates its last report, and takes an undated withdrawal at its receipt', async () => {
+  it('ignores a push older than the one applied, yet dates its last report, and takes an undated withdrawal at its receipt, as its last report too', async () => {
     const assetId = await pushedHost('xtm-host-1');
     await push([finding('f-1', { observedAt: new Date('2026-12-02T00:00:00Z') })]);
     const reportedAt = async () => (await db.select({ at: assetEvidenceSources.lastReportedAt, observedAt: assetEvidenceSources.observedAt, status: assetEvidenceSources.status })
@@ -259,6 +259,7 @@ describe('XTM One evidence push', () => {
     const withdrawn = await reportedAt();
     expect(withdrawn.status).toBe('withdrawn');
     expect(withdrawn.observedAt.getTime()).toBeGreaterThanOrEqual(receivedFrom.getTime());
+    expect(withdrawn.at.getTime()).toBeGreaterThanOrEqual(receivedFrom.getTime());
   });
 
   it('keeps a closing XTM One holds against an older open, which only a connector\'s statement closing gives way to', async () => {
