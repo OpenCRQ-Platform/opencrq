@@ -1870,6 +1870,15 @@ export const supportingAssetsService = defineService(
   deleteSupportingAssets: async ({ atomic }, ids: Array<string>) => await atomic(async ({ repo, deps }) =>
     await deleteAssetsAndStampEstate(repo, deps, ids)),
   getByHostnames: async ({ repo }, hostnames: Array<string>) => repo.findByHostnames(hostnames),
+  /**
+   * The findings XTM One pushed and still reports, by their source key (`xtm_one:<source>:<finding id>`):
+   * the OpenCRQ finding (asset evidence) each stands on, for XTM One's link back to it.
+   */
+  getPushedFindings: async ({ repo }, sourceFindingIds: Array<string>) =>
+    (await repo.findPushedEvidenceSources(sourceFindingIds))
+      .flatMap((row) => (row.withdrawnAt === null && row.sourceFindingId !== null
+        ? [{ sourceFindingId: row.sourceFindingId, assetEvidenceId: row.assetEvidenceId }]
+        : [])),
   getSupportingAsset: async ({ repo }, id: string) => {
     const asset = await repo.findSupportingAssetById(id);
     if (!asset) {
