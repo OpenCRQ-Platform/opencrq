@@ -557,8 +557,8 @@ export const supportingAssetCriticalityLifts = pgTable('supporting_asset_critica
 defineSecurityPolicies(supportingAssetCriticalityLifts, tenantIsolationPolicy);
 
 /**
- * What a finding observes, once per tenant whatever number of assets carry it, filed by the
- * `asset_evidence_file_definition` trigger as the finding is written.
+ * What a finding observes, once per tenant whatever number of assets carry it, filed by the batch
+ * that writes the finding.
  */
 export const findingDefinitions = pgTable('finding_definitions', {
   id: uuid('id').primaryKey(),
@@ -617,8 +617,7 @@ export const assetEvidence = pgTable('asset_evidence', {
    * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
    */
   misconfigurationDetail: text('misconfiguration_detail'),
-  /** Filed by the sync batch that writes the finding, else by the `asset_evidence_file_definition` trigger from the columns above. */
-  definitionId: uuid('definition_id').notNull().$defaultFn(() => sql`default`),
+  definitionId: uuid('definition_id').notNull(),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
   sourceScenarioId: text('source_scenario_id'),
