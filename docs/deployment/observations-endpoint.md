@@ -61,14 +61,17 @@ any field the schema does not know, is refused.
 | `location` | no | `port`, `protocol`, `path` and `url` where the source made the observation. | On the observation. |
 | `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. |
 | `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
-| `evidence` | no | Why the source reports it. | On the observation. |
+| `evidence` | no | Why the source reports it, naming no run: `provenance.runName` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
 | `tags` | no | The source's own labels. | On the observation. |
 | `tests` | for an expectation | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
 | `provenance.product` | no | The source's product that made the observation. | On the observation. |
 | `provenance.link` | no | A link back to the observation at the source. | On the observation. |
 | `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held: see below. |
-| `provenance.scenario`, `provenance.inject`, `provenance.run` | no | The scenario, inject and run the test was played in. | On the observation, the finding and its verdict history. |
+| `provenance.scenario` | no | The name of the scenario the test was played in. | On the observation, the finding and its verdict history. |
+| `provenance.run` | no | The identifier of the run the test was played in. | On the observation, the finding and its verdict history. |
+| `provenance.runName` | no | The name of that run. | On the observation, and in the history line the observation writes on its finding: see below. |
+| `provenance.inject` | no | The identifier of the inject the test was played in. | On the observation, the finding and its verdict history. |
 | `subSource` | no | The tool behind the source. | On the observation. |
 
 The observation keeps what the latest message sent for it says: a later message without a field
@@ -83,6 +86,11 @@ definition keeps what its first message said: a later message naming it otherwis
 it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
 `severity.level`, `severity.cvss`, `remediation`, `tags` and `provenance.product` are kept and shown
 on no page yet.
+
+When an observation changes the state of its finding, the line it adds to the finding's history reads
+its `evidence` followed by `in simulation` and its `provenance.runName`, or its `evidence` alone when
+it names no run. The line is worded when it is written: a later message naming another run changes
+the observation, never a line already written.
 
 ### Naming the asset
 

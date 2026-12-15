@@ -160,13 +160,14 @@ between two writes redelivers the page rather than losing it.
   platform type counts as exposed
   unless it is among those that succeeded; when OpenAEV names no reporting platform type, a
   `SUCCESS` verdict reads as not exposed and anything else, `PARTIAL` included, as exposed. The
-  reason reads like `Not detected by EDR in simulation <name>`. A technique OpenCRQ's MITRE catalog
-  does not hold is skipped.
+  reason reads like `Not detected by EDR`, and the simulation's name goes with its identifier, so
+  the history line of the finding reads `Not detected by EDR in simulation <name>`. A technique
+  OpenCRQ's MITRE catalog does not hold is skipped.
 - **A document whose simulation is not `FINISHED`** (scheduled, running, paused, canceled) writes
   nothing: the previous verdict stays in place until the replay finishes, when OpenAEV delivers the
   document again.
 - **CVE observations** become one evidence per asset and CVE, with the reason
-  `Reported by OpenAEV in simulation <name>`. Only documents whose type is `CVE` and whose value is
+  `Reported by OpenAEV`, its history line reading `Reported by OpenAEV in simulation <name>`. Only documents whose type is `CVE` and whose value is
   a well-formed CVE identifier (trimmed and upper-cased) are kept. OpenAEV carries no CVSS score
   or exploit information, so the CVE is created without them.
 
@@ -405,8 +406,8 @@ completes, but `last_reported_at` stays where it was, so the next run reads the 
 - The CVE findings of each OpenAEV tenant, `CVE` findings and `Vulnerability` findings whose name
   names a CVE (a name that does not is ignored, as is one whose status says `not vulnerable`).
 - The finished exercises changed since the last completed run, **never more than 7 days back**, the
-  oldest first. An exercise finished more than 7 days before the first run is not read. The reason of
-  an attack evidence names the simulation and the inject title.
+  oldest first. An exercise finished more than 7 days before the first run is not read. An attack
+  evidence names the simulation as the snapshot mode does, and never the inject title.
 - For each exercise, the techniques its scenario no longer reports on an asset it visited are
   retired (`No longer reported by OpenAEV`), under that scenario.
 - The descriptions of generic assets, within the same budget as the snapshot mode, at the end of the
