@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { uuidv7 } from 'uuidv7';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -29,8 +29,12 @@ import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-d
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageWithCards } from '../../../components/ui/data-page-layout';
 import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
+import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platform';
 import { useTRPC } from '../../../lib';
 import { isCurrentEntry } from '../../../utils';
+import { EnterpriseEditionDialog, useEnterpriseEdition } from '../../edition';
+import { useXtmOneSettings } from '../../xtm-one/hooks/use-xtm-one-settings';
+import { toHttpUrl } from '../../xtm-one/utils/to-http-url';
 import { tenantsListSearchSchema } from '../tenants-list-search';
 import { TenantCard } from './tenant-card';
 import { TenantRenameDrawer } from './tenant-rename-drawer';
@@ -51,6 +55,11 @@ export const TenantsDataTable: FunctionComponent = () => {
   const confirmationDialog = useConfirmationDialog();
   const { confirm, requestConfirmation } = confirmationDialog;
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [eeDialogOpen, setEeDialogOpen] = useState(false);
+  const eeReturnFocusRef = useRef<HTMLElement | null>(null);
+  const isEnterpriseEdition = useEnterpriseEdition();
+  const canManagePlatform = useCanManagePlatform();
+  const { data: xtmOneSettings } = useXtmOneSettings();
   const { editId, openEdit, closeEdit } = useEditSelection();
 
   const { data: tenants, isLoading } = useQuery(trpc.tenants.getTenantsWithMemberCount.queryOptions());
@@ -64,6 +73,19 @@ export const TenantsDataTable: FunctionComponent = () => {
 
   const { data: canCreateTenantsData } = useQuery(trpc.platformCapabilities.hasPlatformCapability.queryOptions({ capabilityId: PlatformCapability_CreateTenants }));
   const canCreateTenants = canCreateTenantsData === true;
+  // The backend refuses a second tenant on Community Edition: the button then explains it instead of opening a drawer that cannot succeed.
+  const createNeedsEnterpriseEdition = canCreateTenants && !isEnterpriseEdition && tenants !== undefined && tenants.length > 0;
+  // On Community Edition the button waits for the list: before it, the drawer could be offered for a create that is refused.
+  const createOffered = canCreateTenants && (isEnterpriseEdition || tenants !== undefined);
+  const handleCreate = () => {
+    if (createNeedsEnterpriseEdition) {
+      // The button belongs to the data page, so the dialog cannot hand focus back to a trigger of its own.
+      eeReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setEeDialogOpen(true);
+    } else {
+      setCreateDrawerOpen(true);
+    }
+  };
   const createTenant = useMutation(trpc.tenants.createTenantsTransaction.mutationOptions({
     meta: { successMessage: msg`Tenant created successfully.` },
     onSuccess: refreshTenants,
@@ -182,7 +204,8 @@ export const TenantsDataTable: FunctionComponent = () => {
         storageKey="tenants"
         defaultView="grid"
         onClickRow={(row) => handleNavigate(row.original.id)}
-        onCreate={canCreateTenants ? () => setCreateDrawerOpen(true) : undefined}
+        onCreate={createOffered ? handleCreate : undefined}
+        createEndIcon={createNeedsEnterpriseEdition ? <span aria-hidden><Chip label={t`EE`} severity="ee" size="sm" /></span> : undefined}
         onDeleteItems={canCreateTenants ? deleteTenants.mutate : undefined}
         leftHeaderContent={(
           <DebouncedSearchField
@@ -215,6 +238,20 @@ export const TenantsDataTable: FunctionComponent = () => {
           }}
         />
       </FormDrawer>
+
+      <EnterpriseEditionDialog
+        open={eeDialogOpen}
+        onOpenChange={setEeDialogOpen}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          eeReturnFocusRef.current?.focus();
+        }}
+        title={t`Multiple tenants are an Enterprise Edition feature`}
+        adminDescription={t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant.`}
+        memberDescription={t`Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant.`}
+        canManagePlatform={canManagePlatform}
+        xtmOneUrl={toHttpUrl(xtmOneSettings?.configured === true ? xtmOneSettings.url : null)}
+      />
 
       {renamedTenant !== undefined && (
         <TenantRenameDrawer

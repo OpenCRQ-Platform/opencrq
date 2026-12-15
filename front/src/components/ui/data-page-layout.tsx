@@ -214,6 +214,7 @@ interface BaseDataPageLayoutProps<T extends { id: string }, G extends string> {
   viewToggle?: ReactNode,
   headerActions?: ReactNode,
   onCreate?: () => void,
+  createEndIcon?: ReactNode,
   onClickRow?: (row: { original: T }) => void,
   initialSorting?: Array<{ id: string, desc: boolean }>,
   /** Columns the table starts with hidden, keyed by column id. */
@@ -314,6 +315,7 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
   sortingStorageKey,
   leftHeaderContent,
   onCreate,
+  createEndIcon,
   viewToggle,
   headerActions,
   onClickRow,
@@ -587,6 +589,7 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
       viewToggle={viewToggle}
       headerActions={headerActions}
       onCreate={onCreate}
+      createEndIcon={createEndIcon}
     />
   ) : <></>;
 
@@ -604,6 +607,7 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
             viewToggle={viewToggle}
             headerActions={headerActions}
             onCreate={onCreate}
+            createEndIcon={createEndIcon}
           />
         )}
         {emptyState}
@@ -736,6 +740,7 @@ interface DataPageCardLayoutProps<T extends { id: string }> {
   viewToggle?: ReactNode,
   headerActions?: ReactNode,
   onCreate?: () => void,
+  createEndIcon?: ReactNode,
   emptyState?: ReactNode,
   /** Fits the grid to the height its parent gives it: the cards scroll under the toolbar, as a table's rows do. */
   fillHeight?: boolean,
@@ -749,6 +754,7 @@ export const DataPageCardLayout = <T extends { id: string }>({
   viewToggle,
   headerActions,
   onCreate,
+  createEndIcon,
   emptyState,
   fillHeight,
 }: DataPageCardLayoutProps<T>): ReactNode => {
@@ -759,6 +765,7 @@ export const DataPageCardLayout = <T extends { id: string }>({
       viewToggle={viewToggle}
       headerActions={headerActions}
       onCreate={onCreate}
+      createEndIcon={createEndIcon}
     />
   );
 
@@ -803,6 +810,7 @@ interface DataPageWithCardsProps<T extends { id: string }> {
   leftHeaderContent?: ReactNode,
   headerActions?: ReactNode,
   onCreate?: () => void,
+  createEndIcon?: ReactNode,
   onClickRow?: (row: { original: T }) => void,
   initialSorting?: Array<{ id: string, desc: boolean }>,
   initialColumnVisibility?: ColumnVisibilityState,
@@ -823,6 +831,7 @@ export const DataPageWithCards = <T extends { id: string }>({
   leftHeaderContent,
   headerActions,
   onCreate,
+  createEndIcon,
   onClickRow,
   initialSorting,
   initialColumnVisibility,
@@ -852,6 +861,7 @@ export const DataPageWithCards = <T extends { id: string }>({
         viewToggle={viewToggle}
         headerActions={headerActions}
         onCreate={onCreate}
+        createEndIcon={createEndIcon}
         emptyState={emptyState}
         fillHeight={fillHeight}
       />
@@ -866,6 +876,7 @@ export const DataPageWithCards = <T extends { id: string }>({
       storageKey={storageKey}
       leftHeaderContent={leftHeaderContent}
       onCreate={onCreate}
+      createEndIcon={createEndIcon}
       viewToggle={viewToggle}
       headerActions={headerActions}
       onClickRow={onClickRow}
@@ -896,6 +907,7 @@ interface DataPageWithTtpMatrixProps<T extends { id: string }> {
   leftHeaderContent?: ReactNode,
   headerActions?: ReactNode,
   onCreate?: () => void,
+  createEndIcon?: ReactNode,
   onClickRow?: (row: { original: T }) => void,
   initialSorting?: Array<{ id: string, desc: boolean }>,
   /**
@@ -936,6 +948,7 @@ export const DataPageWithTtpMatrix = <T extends { id: string }>({
   leftHeaderContent,
   headerActions,
   onCreate,
+  createEndIcon,
   onClickRow,
   initialSorting,
   segments,
@@ -1000,6 +1013,7 @@ export const DataPageWithTtpMatrix = <T extends { id: string }>({
           viewToggle={combinedViewToggle}
           headerActions={headerActions}
           onCreate={onCreate}
+          createEndIcon={createEndIcon}
         />
         {matrixHeader}
         <TtpMatrixView
@@ -1024,6 +1038,7 @@ export const DataPageWithTtpMatrix = <T extends { id: string }>({
       sortingStorageKey={sortingStorageKey}
       leftHeaderContent={combinedLeftContent}
       onCreate={onCreate}
+      createEndIcon={createEndIcon}
       viewToggle={combinedViewToggle}
       headerActions={headerActions}
       onClickRow={onClickRow}

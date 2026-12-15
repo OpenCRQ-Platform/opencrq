@@ -5,7 +5,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { renderWithTrpc } from '../../../providers/trpc-test-harness';
+import { PlatformCapability_CreateTenants } from '@app/module/client';
+import { NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { TenantsDataTable } from './tenants-data-table';
 
 beforeAll(() => {
@@ -31,10 +32,12 @@ const TENANTS = [
   { id: 'tenant-globex', name: 'Globex', memberCount: 1 },
 ];
 
-const renderTable = (canCreateTenants: boolean) => {
+const renderTable = (canCreateTenants: boolean, { edition = 'ee', tenants = TENANTS, canManagePlatform = true }: { edition?: 'ce' | 'ee', tenants?: unknown, canManagePlatform?: boolean } = {}) => {
   const answers = {
-    'tenants.getTenantsWithMemberCount': TENANTS,
-    'platformCapabilities.hasPlatformCapability': canCreateTenants,
+    authStatus: { edition, featureFlags: [] },
+    'xtmOne.getSettings': { configured: true, url: 'https://xtm.example.test' },
+    'tenants.getTenantsWithMemberCount': tenants,
+    'platformCapabilities.hasPlatformCapability': ({ capabilityId }: { capabilityId: string }) => (capabilityId === PlatformCapability_CreateTenants ? canCreateTenants : canManagePlatform),
   };
   const rootRoute = createRootRoute({ component: Outlet });
   const scopeRoute = createRoute({
@@ -116,5 +119,60 @@ describe('TenantsDataTable, actions by capability', () => {
     await screen.findByText('Globex');
     await untilQueriesSettle(rendered);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+});
+
+describe('TenantsDataTable, Enterprise Edition gate on creation', () => {
+  it('opens the Enterprise Edition dialog, not the drawer, on a Community platform holding a tenant', async () => {
+    const rendered = renderTable(true, { edition: 'ce' });
+
+    const create = await screen.findByRole('button', { name: /^Create/ });
+    expect(within(create).getByText('EE')).toBeTruthy();
+    await userEvent.click(create);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Multiple tenants are an Enterprise Edition feature')).toBeTruthy();
+    expect(screen.queryByText('Create a new tenant')).toBeNull();
+    const link = within(dialog).getByRole('link', { name: /Install the license in XTM One/ });
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(rendered.calls.some(({ path }) => path === 'tenants.createTenantsTransaction')).toBe(false);
+  });
+
+  it('tells a reader who cannot manage the platform to ask an administrator, with no link', async () => {
+    renderTable(true, { edition: 'ce', canManagePlatform: false });
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Create/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/^Ask an administrator/)).toBeTruthy();
+    expect(within(dialog).queryByRole('link')).toBeNull();
+  });
+
+  it('opens the drawer with no chip on a Community platform with no tenant yet', async () => {
+    renderTable(true, { edition: 'ce', tenants: [] });
+
+    const create = await screen.findByRole('button', { name: /^Create/ });
+    expect(within(create).queryByText('EE')).toBeNull();
+    await userEvent.click(create);
+
+    expect(await screen.findByText('Create a new tenant')).toBeTruthy();
+  });
+
+  it('opens the drawer with no chip on Enterprise Edition', async () => {
+    renderTable(true, { edition: 'ee' });
+
+    const create = await screen.findByRole('button', { name: /^Create/ });
+    expect(within(create).queryByText('EE')).toBeNull();
+    await userEvent.click(create);
+
+    expect(await screen.findByText('Create a new tenant')).toBeTruthy();
+  });
+
+  it('offers no Create on a Community platform until the tenants are known', async () => {
+    const rendered = renderTable(true, { edition: 'ce', tenants: NEVER });
+
+    // Only the tenants read is still pending: the capability and the edition have answered.
+    await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(1));
+    expect(screen.queryByRole('button', { name: /^Create/ })).toBeNull();
   });
 });
