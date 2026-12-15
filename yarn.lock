@@ -68,8 +68,8 @@ __metadata:
     "@dnd-kit/modifiers": "npm:9.0.0"
     "@dnd-kit/sortable": "npm:10.0.0"
     "@dnd-kit/utilities": "npm:3.2.2"
-    "@filigran/chatbot": "npm:14.0.0"
-    "@filigran/design-system": "npm:1.16.0"
+    "@filigran/chatbot": "npm:15.0.1"
+    "@filigran/design-system": "npm:1.17.0"
     "@fontsource-variable/geologica": "npm:5.3.1"
     "@fontsource-variable/ibm-plex-sans": "npm:5.3.1"
     "@fontsource/ibm-plex-mono": "npm:5.3.2"
@@ -1618,26 +1618,26 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@filigran/chatbot@npm:14.0.0":
-  version: 14.0.0
-  resolution: "@filigran/chatbot@npm:14.0.0"
+"@filigran/chatbot@npm:15.0.1":
+  version: 15.0.1
+  resolution: "@filigran/chatbot@npm:15.0.1"
   dependencies:
     remark-parse: "npm:^11.0.0"
     unified: "npm:^11.0.0"
   peerDependencies:
-    "@filigran/design-system": ^1.16.0
+    "@filigran/design-system": ^1.17.0
     react: ">=18"
     react-dom: ">=18"
     react-markdown: ">=10"
     remark-breaks: ">=4"
     remark-gfm: ">=4"
-  checksum: 10c0/b27333a3e74864db434afb033d6099a418c7f48a14dcc16a9c7d21a35abaa36060d9c718f160ea46f7fbda5113e4fa1ab94d1ebbc352ee90f7da574a936b7319
+  checksum: 10c0/24ef806d3ec2aefce45b3ad0d600a696e7a29f4adfd39550a81abd307f6b66a437085680e619e3436625dc4aff86a14432bca7ab352bb4b810a41a312d84aec5
   languageName: node
   linkType: hard
 
-"@filigran/design-system@npm:1.16.0":
-  version: 1.16.0
-  resolution: "@filigran/design-system@npm:1.16.0"
+"@filigran/design-system@npm:1.17.0":
+  version: 1.17.0
+  resolution: "@filigran/design-system@npm:1.17.0"
   dependencies:
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
@@ -1678,7 +1678,7 @@ __metadata:
     react-dom: ^19.0.0
   bin:
     filigran-design-system: bin/install-skills.mjs
-  checksum: 10c0/f2cf6498a0f0d1fa9c44168d8fd65e09b67fd6ede46fd242905846b380d0f7b08499058681346753cb2b9c0982a4be5442d99dda0d639987ab5cdd7c31d314b0
+  checksum: 10c0/8570eca85ac3f6e813ad34427744de3623ebd5071e26c6dd0fe21e4877e02f157e90216c376c6e1d0e9028886d3225112443d420073edc19e4e74755f91d9d43
   languageName: node
   linkType: hard
 
