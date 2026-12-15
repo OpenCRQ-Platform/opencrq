@@ -24,7 +24,7 @@ import {
 } from '@app/module';
 import { and, eq, inArray, isNotNull, isNull, sql, TransactionRollbackError } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { rederiveFindingStates } from '../../helpers/finding-state-rederivation';
+import { rederiveFindingStates, rederiveFindingTransitions } from '../../helpers/finding-state-rederivation';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -387,5 +387,28 @@ describe('Platform Seed - large estate profile', () => {
 
     expect(outcome?.total).toBeGreaterThan(0);
     expect(outcome?.changed).toBe(0);
+  });
+
+  it('should store the transitions the history derives, since the seed writes it without its trigger', async () => {
+    let outcome: { stored: number, missing: number, extra: number } | undefined;
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`create temp table transitions_before on commit drop as
+        select id, tenant_id, asset_evidence_id, state_changed_at, transition, last_reopened_at from asset_evidence_transitions`);
+      await tx.execute(rederiveFindingTransitions);
+      const { rows } = await tx.execute<{ stored: number, missing: number, extra: number }>(sql`
+        select (select count(*) from transitions_before)::int as stored,
+          (select count(*) from (select * from asset_evidence_transitions except select * from transitions_before) a)::int as missing,
+          (select count(*) from (select * from transitions_before except select * from asset_evidence_transitions) b)::int as extra`);
+      outcome = rows[0];
+      tx.rollback();
+    }).catch((error: unknown) => {
+      if (!(error instanceof TransactionRollbackError)) {
+        throw error;
+      }
+    });
+
+    expect(outcome?.stored).toBeGreaterThan(0);
+    expect(outcome?.missing).toBe(0);
+    expect(outcome?.extra).toBe(0);
   });
 });

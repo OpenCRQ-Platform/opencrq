@@ -794,6 +794,7 @@ export const dashboardRepository = defineRepository({
         band: paceBand(views),
         day: dayFrom(views.assetEvidence.createdAt, since),
         count: sql<number>`count(*)::int`,
+        open: sql<number>`(count(*) filter (where ${views.assetEvidence.currentState} <> 'dismissed'))::int`,
         firstDay: sql<string>`to_char(min(${views.assetEvidence.createdAt}) at time zone 'UTC', 'YYYY-MM-DD')`,
       })
       .from(views.assetEvidence)
@@ -804,20 +805,20 @@ export const dashboardRepository = defineRepository({
       ))
       .groupBy(sql`1`, sql`2`),
 
-  /** Reads the closing and reopening rows `asset_evidence_history` stores, never the rows that repeat a state. */
+  /** The closings and reopenings since `since`, from the table that stores them: never a row that repeats a state. */
   findFindingTransitionsByDay: async ({ db, views }, since: Date, organizationId?: string): Promise<Array<FindingTransitionBucket>> =>
     db
       .select({
         band: paceBand(views),
-        day: dayFrom(views.assetEvidenceHistory.stateChangedAt, since),
-        kind: sql<FindingTransitionBucket['kind']>`${views.assetEvidenceHistory.transition}`,
+        day: sql<string>`to_char(${views.assetEvidenceTransitions.stateChangedAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+        kind: sql<FindingTransitionBucket['kind']>`${views.assetEvidenceTransitions.transition}`,
         count: sql<number>`count(*)::int`,
       })
-      .from(views.assetEvidenceHistory)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
+      .from(views.assetEvidenceTransitions)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidenceTransitions.assetEvidenceId, views.assetEvidence.id))
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .where(and(
-        isNotNull(views.assetEvidenceHistory.transition),
+        gte(views.assetEvidenceTransitions.stateChangedAt, since),
         isNotNull(views.assetEvidence.cveId),
         organizationId ? inOrganizationReach({ db, views }, views.assetEvidence.supportingAssetId, organizationId) : undefined,
       ))
@@ -828,14 +829,14 @@ export const dashboardRepository = defineRepository({
     const spells = db
       .select({
         spellBand: paceBand(views).as('spell_band'),
-        daysOpen: sql<number>`greatest(0, extract(epoch from ${views.assetEvidenceHistory.stateChangedAt} - coalesce(${views.assetEvidenceHistory.lastReopenedAt}, ${views.assetEvidence.createdAt})) / 86400)::float8`.as('days_open'),
+        daysOpen: sql<number>`greatest(0, extract(epoch from ${views.assetEvidenceTransitions.stateChangedAt} - coalesce(${views.assetEvidenceTransitions.lastReopenedAt}, ${views.assetEvidence.createdAt})) / 86400)::float8`.as('days_open'),
       })
-      .from(views.assetEvidenceHistory)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
+      .from(views.assetEvidenceTransitions)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidenceTransitions.assetEvidenceId, views.assetEvidence.id))
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .where(and(
-        eq(views.assetEvidenceHistory.transition, 'closed'),
-        gte(views.assetEvidenceHistory.stateChangedAt, since),
+        eq(views.assetEvidenceTransitions.transition, 'closed'),
+        gte(views.assetEvidenceTransitions.stateChangedAt, since),
         isNotNull(views.assetEvidence.cveId),
         organizationId ? inOrganizationReach({ db, views }, views.assetEvidence.supportingAssetId, organizationId) : undefined,
       ))

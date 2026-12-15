@@ -1,4 +1,5 @@
 import type { SeverityBand } from '../finding-score/bands';
+import type { EvidenceHistoryTransition } from '../supporting-assets/constants';
 import { SEVERITY_BANDS } from '../finding-score/bands';
 
 /** A finding no recompute has scored yet has no band: it counts in the total and in no row. */
@@ -9,13 +10,15 @@ export interface FindingCreationBucket {
   band: PaceBandKey,
   day: string | null,
   count: number,
+  /** Of `count`, the findings open today. */
+  open: number,
   firstDay: string,
 }
 
 export interface FindingTransitionBucket {
   band: PaceBandKey,
-  day: string | null,
-  kind: 'closed' | 'reopened',
+  day: string,
+  kind: EvidenceHistoryTransition,
   count: number,
 }
 
@@ -90,18 +93,14 @@ interface DayFlow {
 }
 
 interface Ledger {
+  openNow: number,
   openBeforeHorizon: number,
   days: Map<string, DayFlow>,
 }
 
-const emptyLedger = (): Ledger => ({ openBeforeHorizon: 0, days: new Map() });
+const emptyLedger = (): Ledger => ({ openNow: 0, openBeforeHorizon: 0, days: new Map() });
 
-const record = (ledger: Ledger, day: string | null, field: keyof DayFlow, count: number): void => {
-  const sign = field === 'closed' ? -1 : 1;
-  if (day === null) {
-    ledger.openBeforeHorizon += sign * count;
-    return;
-  }
+const record = (ledger: Ledger, day: string, field: keyof DayFlow, count: number): void => {
   const flow = ledger.days.get(day) ?? { created: 0, closed: 0, reopened: 0 };
   flow[field] += count;
   ledger.days.set(day, flow);
@@ -114,6 +113,19 @@ interface PaceCalendar {
   /** `YYYY-MM`: the month of the first finding when it came on the 1st, else the month after. */
   firstFullMonth: string | null,
 }
+
+/**
+ * What is open before the horizon is today's open count less what the window since the horizon added:
+ * a finding's stored state is its last history row in the order the transitions use, so no read of
+ * what happened before the horizon is needed.
+ */
+const settleOpenBeforeHorizon = (ledger: Ledger): void => {
+  let flowed = 0;
+  for (const flow of ledger.days.values()) {
+    flowed += flow.created + flow.reopened - flow.closed;
+  }
+  ledger.openBeforeHorizon = ledger.openNow - flowed;
+};
 
 const sumDays = (ledger: Ledger, field: keyof DayFlow, from: string, until: string): number => {
   let sum = 0;
@@ -208,13 +220,18 @@ export const buildRemediationPace = (
     return ledger;
   };
   for (const bucket of creations) {
-    record(ledgerOf(bucket.band), bucket.day, 'created', bucket.count);
-    record(total, bucket.day, 'created', bucket.count);
+    for (const ledger of [ledgerOf(bucket.band), total]) {
+      ledger.openNow += bucket.open;
+      if (bucket.day !== null) {
+        record(ledger, bucket.day, 'created', bucket.count);
+      }
+    }
   }
   for (const bucket of transitions) {
     record(ledgerOf(bucket.band), bucket.day, bucket.kind, bucket.count);
     record(total, bucket.day, bucket.kind, bucket.count);
   }
+  [...ledgers.values(), total].forEach(settleOpenBeforeHorizon);
 
   const firstDay = creations.reduce<string | null>(
     (first, bucket) => (first === null || bucket.firstDay < first ? bucket.firstDay : first),

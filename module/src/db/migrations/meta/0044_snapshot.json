@@ -1,5 +1,5 @@
 {
-  "id": "0efb6018-fbf5-4574-9b41-fd9f4ce0c38f",
+  "id": "19fef2fb-4710-4a79-800c-466c6c4917eb",
   "prevId": "b6ab4c5b-83b1-4cbb-a174-5f507e8beb5a",
   "version": "7",
   "dialect": "postgresql",
@@ -6961,18 +6961,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "transition": {
-          "name": "transition",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_reopened_at": {
-          "name": "last_reopened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -7026,46 +7014,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "asset_evidence_history_transition_idx": {
-          "name": "asset_evidence_history_transition_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "transition",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state_changed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "asset_evidence_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_reopened_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"asset_evidence_history\".\"transition\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -7114,12 +7062,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "asset_evidence_history_transition_chk": {
-          "name": "asset_evidence_history_transition_chk",
-          "value": "\"asset_evidence_history\".\"transition\" IN ('closed', 'reopened')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.asset_evidence_source_software": {
@@ -7438,6 +7381,150 @@
         "asset_evidence_sources_pushed_ck": {
           "name": "asset_evidence_sources_pushed_ck",
           "value": "\"asset_evidence_sources\".\"origin\" = 'connector' OR \"asset_evidence_sources\".\"connector_id\" IS NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.asset_evidence_transitions": {
+      "name": "asset_evidence_transitions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_evidence_id": {
+          "name": "asset_evidence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_changed_at": {
+          "name": "state_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transition": {
+          "name": "transition",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_reopened_at": {
+          "name": "last_reopened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "asset_evidence_transitions_tenant_evidence_idx": {
+          "name": "asset_evidence_transitions_tenant_evidence_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_evidence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "asset_evidence_transitions_tenant_changed_idx": {
+          "name": "asset_evidence_transitions_tenant_changed_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state_changed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "transition",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_evidence_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_reopened_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "asset_evidence_transitions_tenant_id_tenants_id_fk": {
+          "name": "asset_evidence_transitions_tenant_id_tenants_id_fk",
+          "tableFrom": "asset_evidence_transitions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "asset_evidence_transitions_evidence_tenant_fk": {
+          "name": "asset_evidence_transitions_evidence_tenant_fk",
+          "tableFrom": "asset_evidence_transitions",
+          "tableTo": "asset_evidence",
+          "columnsFrom": [
+            "asset_evidence_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "asset_evidence_transitions_transition_chk": {
+          "name": "asset_evidence_transitions_transition_chk",
+          "value": "\"asset_evidence_transitions\".\"transition\" IN ('closed', 'reopened')"
         }
       },
       "isRLSEnabled": false

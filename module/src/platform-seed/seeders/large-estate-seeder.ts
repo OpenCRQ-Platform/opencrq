@@ -233,6 +233,7 @@ const BULK_TABLES = [
   'asset_evidence',
   'asset_evidence_sources',
   'asset_evidence_history',
+  'asset_evidence_transitions',
   'asset_evidence_verdicts',
   'finding_scores',
   'support_to_support_links',
@@ -629,7 +630,7 @@ const seedFindings = async (
         evaluatedAt: lastReportedAt,
         createdAt,
         updatedAt: currentStateSince,
-        // The triggers are off for this bulk write, so the stored state and verdict are written with the row, as is the history's `transition`.
+        // The triggers are off for this bulk write, so the stored state and verdict are written with the row.
         currentState,
         currentStateChangedAt: currentStateSince,
         currentStateSince,
@@ -684,7 +685,6 @@ const seedFindings = async (
           changedByUserId: null,
           origin: 'no_longer_reported',
           observedAt: currentStateSince,
-          transition: 'closed',
         });
       }
 
@@ -722,6 +722,19 @@ const seedFindings = async (
     }
   }
   await flush();
+  // The history trigger is off, so the transitions are derived once from what it was fed, by the function it calls;
+  // the findings other seeders wrote with it on already hold theirs.
+  await db.execute(sql`
+    INSERT INTO asset_evidence_transitions (id, tenant_id, asset_evidence_id, state_changed_at, transition, last_reopened_at)
+    SELECT d.id, f.tenant_id, f.asset_evidence_id, d.state_changed_at, d.transition, d.last_reopened_at
+    FROM (
+      SELECT h.tenant_id, h.asset_evidence_id, array_agg(h ORDER BY h.state_changed_at, h.id) AS history
+      FROM asset_evidence_history h
+      WHERE h.tenant_id = ${Tenant_Acme}
+      GROUP BY h.tenant_id, h.asset_evidence_id
+    ) f
+    CROSS JOIN LATERAL asset_evidence_history_transitions(f.history) d
+    ON CONFLICT (id) DO NOTHING`);
 };
 
 const seedScopeAndScenarios = async (

@@ -788,20 +788,7 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
   dismissalReasonCode: text('dismissal_reason_code').$type<DismissalReasonCode>(),
   changedByUserId: uuid('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   origin: text('origin').notNull().$type<EvidenceHistoryOrigin>(),
-  /**
-   * What the row did to the finding's closure, derived from the finding's whole history in
-   * `(state_changed_at, id)` order by `asset_evidence_history_refresh_state`: `closed` when it enters
-   * `dismissed` (a first row included), `reopened` when it leaves it, null when it repeats the side
-   * of the previous row. A writer never sets it.
-   */
-  transition: text('transition').$type<EvidenceHistoryTransition>(),
-  /**
-   * On a `closed` row, the `state_changed_at` of the latest `reopened` row at or before it, null when
-   * the finding was never reopened. Kept with `transition` by the same trigger.
-   */
-  lastReopenedAt: timestamp('last_reopened_at', { withTimezone: true }),
 }, (table) => [
-  check('asset_evidence_history_transition_chk', sql`${table.transition} IN ('closed', 'reopened')`),
   foreignKey({
     name: EVIDENCE_HISTORY_TENANT_FK,
     columns: [table.assetEvidenceId, table.tenantId],
@@ -811,14 +798,40 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
   // they read the index alone rather than a finding's rows scattered across the heap.
   index('asset_evidence_history_tenant_evidence_idx')
     .on(table.tenantId, table.assetEvidenceId, table.stateChangedAt.desc().nullsFirst(), table.id.desc().nullsFirst(), table.state, table.origin, table.observedAt),
-  // The remediation pace reads a tenant's closures and reopenings alone, with what it needs from the
-  // row, so it never walks the rows that repeat a state.
-  index('asset_evidence_history_transition_idx')
-    .on(table.tenantId, table.transition, table.stateChangedAt, table.assetEvidenceId, table.lastReopenedAt)
-    .where(sql`${table.transition} IS NOT NULL`),
 ]);
 
 defineSecurityPolicies(assetEvidenceHistory, tenantIsolationPolicy);
+
+/**
+ * The history rows that close or reopen a finding, one row each under the history row's own id,
+ * derived from the finding's whole history in `(state_changed_at, id)` order by
+ * `asset_evidence_history_transitions` and kept by `asset_evidence_history_refresh_state`: a writer
+ * never touches it. `closed` is a row entering `dismissed` (a first row included), `reopened` one
+ * leaving it; a row repeating the side of the previous one is no transition and has no row here.
+ */
+export const assetEvidenceTransitions = pgTable('asset_evidence_transitions', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceId: uuid('asset_evidence_id').notNull(),
+  stateChangedAt: timestamp('state_changed_at', { withTimezone: true }).notNull(),
+  transition: text('transition').notNull().$type<EvidenceHistoryTransition>(),
+  /** On a `closed` row, the `state_changed_at` of the latest `reopened` row before it, null when the finding was never reopened. */
+  lastReopenedAt: timestamp('last_reopened_at', { withTimezone: true }),
+}, (table) => [
+  check('asset_evidence_transitions_transition_chk', sql`${table.transition} IN ('closed', 'reopened')`),
+  foreignKey({
+    name: 'asset_evidence_transitions_evidence_tenant_fk',
+    columns: [table.assetEvidenceId, table.tenantId],
+    foreignColumns: [assetEvidence.id, assetEvidence.tenantId],
+  }).onDelete('cascade'),
+  // Serves the key's lookup and the trigger's reconciliation of one finding.
+  index('asset_evidence_transitions_tenant_evidence_idx').on(table.tenantId, table.assetEvidenceId),
+  // The remediation pace reads a tenant's transitions since a date, with all it needs from the row.
+  index('asset_evidence_transitions_tenant_changed_idx')
+    .on(table.tenantId, table.stateChangedAt, table.transition, table.assetEvidenceId, table.lastReopenedAt),
+]);
+
+defineSecurityPolicies(assetEvidenceTransitions, tenantIsolationPolicy);
 
 /**
  * The test results behind a finding, one row each time one of its sources changed verdict: what
